@@ -166,8 +166,178 @@ Pending (Aditya): SSM runbooks on (needs `ssm:SendCommand` on the connection rol
    diagnosis in XamPulse vs Datadog / New Relic.
 6. Group-by in lists (tag, ASG, account), then a minimal dashboard as a grid of saved Metrics views.
 
+## 7c. Infrastructure layers and observed dependencies (2026-11-25, Smartscape-style)
+
+* **Layers view** (Infrastructure → Layers): Services, Processes, Containers, Hosts, Zones, each with how many
+  items have an open incident; selecting an item shows what it runs on (down to its zone), what runs on it, its
+  incidents, what it talks to and what uses it. Not a whole-estate graph (users found that unreadable).
+  Data: zones from the cached DescribeInstances lookup; process groups per host from `xp_metric_points`
+  (`processLatestAll`, latest scrape only, busiest 15, T1 filters under ~1%); incidents from `IncidentService`.
+* **Agent 1.4.0** (`xpec2receiver/connections.go`): `xp.net.connections` per direction, process, peer, port
+  (and `peer_process` for a peer on the same host), every network namespace (containers too), public addresses
+  counted as "public" and never stored, at most 300 series. `xp.net.listening` gains `process`.
+  Release built in `~/Desktop/xampulse-release-1.4.0` (end to end checked into the dev ClickHouse).
+* **Server** (`ObservedConnections`): peers named from the same account only: inventory private IPs (instances,
+  network interfaces), then DescribeNetworkInterfaces descriptions (ELB app/name/id, RDSNetworkInterface,
+  ElastiCache, Lambda, EKS), else the address as an "Unknown peer" (DEPENDENCY). Client to server, one entry per
+  flow when both agents see it. Managed resources something connects to become OBSERVED; instances stay DISCOVERED.
+  Active = seen in 15 min, idle = within 72 h.
+* Not built: request rates, errors and latency per connection (needs OpenTelemetry traces or eBPF; parked
+  decision, ask first).
+* **1.4.0 live on UAT (2026-11-25)**, but almost no process names: the agent runs as user `xampulse` with only
+  CAP_DAC_READ_SEARCH, and reading /proc/<pid>/fd links or /proc/<pid>/ns/net needs CAP_SYS_PTRACE (ptrace READ
+  mode). User chose "both": **agent 1.4.1** names containers through the Docker API (`docker.go`, already allowed via
+  the docker group; `container` / `peer_container` labels) and the installer unit adds CAP_SYS_PTRACE. The unit is
+  written by the SSM document embedded in the CloudFormation templates, so it needs the templates uploaded and the
+  stack updated; `UNIT_VERSION` makes an install with unchanged binaries still rewrite an older unit.
+* **Views** (Infrastructure → Layers): Map (cytoscape fcose per tier, items plus the other ends of their
+  connections, selection fades all but the neighbourhood, "hide items with no connections" on above 30), List, and
+  Stack (SVG bands like Smartscape's host view).
+
 ## 8. Known bugs outside the steps
 
 * Setup wizard does not keep the existing bucket/KMS settings when changing monitoring.
 * Update-stack "before" values come from XamOps' last plan, not the stack's real parameters.
 * Old XamOps cluster agent on the UAT app box posts to the ngrok domain every few seconds (unrelated, noisy).
+
+## 7d. Logs (2026-11-25)
+
+UAT's real day (≈250k lines) showed: 71% of lines (Docker) had no container name, Java stack traces arrived one
+line per frame (8,476 frame lines for 187 exceptions), and a Kafka reconnect loop was ~20% of all lines.
+* **Container names on log lines**: `ContainerNameService` maps container_id to name from the container metrics
+  (docker_stats labels, 1h rollup, 30 days, cached 1 min per tenant) for search, context, live tail, the new
+  Container facet and the noise view. `container:<name>` filters through a parameterised lookup in the WHERE (log SQL
+  stays free of literals: the generated-DSL test forbids quotes); a hex value matches the id by prefix.
+* **Stack traces joined** in the agent (1.4.2): filelog `recombine` per file; continuations are indented lines,
+  "Caused by:", "Suppressed:", Java exception class lines, Python "Traceback"/"XxxError:", Go "goroutine N [".
+  Checked end to end: 9 Docker lines became 3, the ERROR line carrying its whole trace.
+* **Noise view** (`/logs/noise`): LOOP = steady (in ≥90% of the 10-minute windows that had any logs over ≥30 min:
+  ingest gaps are not pauses) and a warning, a hidden failure or ≥1% of lines; HIDDEN_FAILURE = failure words in a
+  line at INFO or lower (descriptive "timeout"/"can't" removed after real help text matched); HEAVY = ≥5% of lines.
+* Fixed on the way: a pattern's "show lines" searched for literal '#' (server templates) and stripped quotes; it now
+  searches the template's two longest literal parts.
+
+## 7e. CPU and memory spikes: the exact cause (2026-11-26)
+
+UAT's real spike (2026-11-25 05:48 UTC, CPU to 100%) showed where XamPulse fell short: container CPU read Docker's
+`container.cpu.utilization` gauge, which stays at its first value on real hosts (0.099 for xamops-service all day), a
+process named "java" could not be told apart from the other javas or joined to its container, and Top processes had
+no "usually" to compare with.
+* **Container CPU from Docker's counter**: `container.cpu.usage.total` (ns, cumulative) as a rate, per container id;
+  `ContainerCpu` turns ns/s into % of one CPU (a reset is no value, never a spike). Containers list, Container 360,
+  Change Intelligence's container_cpu effect and the metric catalog all read it.
+* **Process → container**: agent 1.4.3 sends `process.cgroup` (hostmetrics resource attribute); V012 keeps it in the
+  landing views' identity keys. `Cgroups.parse` reads the Docker/containerd/CRI-O id (cgroup v1 and v2, systemd and
+  cgroupfs drivers, and the relative `/../<id>` form inside a cgroup namespace) or the systemd service of a host process.
+  Checked on the 1.4.3 collector: every process resource carried it.
+* **Top processes**: "Runs in" (container link, or the service) and "Usually" (median of the hour before, same name in
+  the same place). Layers groups processes by name and place; connections find their process by host, name and
+  container (older agents: by name).
+* **Explain the peak** (`GET /hosts/{id}/explain?signal=CPU|MEMORY`): the worst minute in the range, the spike window
+  [peak−2m, peak+3m) against the 60 minutes before, ranked processes (% of host) and containers (% of one CPU, MB),
+  then Investigate's supported leads in those minutes. On the real spike it named java in xamops-service, 8.7% → 41.3%
+  of the host, and the xamops-service container 16.5% → 61.4% of one CPU. Notes say when the hour before is thin.
+
+## 7f. APM: traces (started 2026-11-26)
+
+Goal: follow a request through the services (Datadog APM, Dynatrace PurePath, New Relic APM), and say which endpoint
+or job was busy when a host spiked.
+* **Path**: app (OpenTelemetry SDK or Java agent) → the XamPulse agent on the same host (OTLP on 127.0.0.1:4317/4318;
+  containers reach it on the Docker bridge addresses, :4318 HTTP, through a small forwarder in the agent, so a bridge
+  that is missing never stops the collector) → span-attribute redaction with the account's rules → existing edge
+  (token) → gateway (strips client xp.*, stamps tenant/instance/retain) → ClickHouse. On by default, like Datadog's
+  agent: nothing is collected unless an app sends spans. Agent 1.5.0.
+* **Storage** (V013): `xp_land_traces` (the exporter's exact columns, probed from otelcol-contrib 0.131.0 with
+  create_schema), `xp_spans` (tenant, the useful attributes as columns, first exception, retain_days), and
+  `xp_span_stats_1m` (calls, errors, time, latency quantiles per service/operation/host/minute). Row policies and grants
+  like every other table.
+* **Access**: the APM tab uses the `xp-logs` key (traces carry application data like logs do); no new grant migration.
+* **UI**: APM tab (services, service map from client→server spans, uninstrumented databases and external hosts),
+  service page (requests, errors, latency, endpoints, calls out, slow and failed traces), trace waterfall with span
+  details and the trace's logs; log lines link to their trace; Explain names the operations that grew on the host.
+* **Built (2026-11-26)**: V013 (also pulls trace_id/span_id out of log text when OTLP gave none, so file logs link to
+  traces), gateway traces pipeline, `ApmQueryService` + `/apm/services`, `/apm/services/{s}`, `/apm/traces`,
+  `/apm/traces/{id}`, agent 1.5.0 (OTLP receiver on loopback only when 4317/4318 are free, `TraceBridge` on docker0/br-*
+  :4318 forwarding POST /v1/traces only, span transform: command lines and URL query strings dropped, redaction rules on
+  span and event attributes), APM tab (map with a text fallback, services, service page, trace waterfall, where the time
+  went, span details), "Open the trace" from a log line, Setup → Sources help, Explain names requests that grew
+  (OPERATION contributors), Exposure names 4317/4318.
+* **Verified end to end** with the OpenTelemetry Java agent 2.34.0 (checksum matched Maven Central) on two real
+  Tomcat services and Postgres, through the 1.5.0 collector config and the gateway: 60 requests, web→api joined 60/60,
+  the token in the query string nowhere, the customer e-mail in the exception masked, SQL literals replaced by `?`,
+  container id present, command line dropped on the host and again in ClickHouse. The real `ApmQueryService` on that
+  data gave the right services, map, endpoints, failed traces and trace tree.
+* **Not verified here**: the Docker bridge path on a real Linux host (unit-tested forwarding only; Docker Desktop has
+  no bridge on the Mac), and real UAT apps (needs the user to add the Java agent to their containers).
+* **User actions**: upload agent 1.5.0 and apply the association; redeploy the production gateway with
+  `deploy/xampulse/otel-gateway.yaml` (traces pipeline); restart the backend (V013 applies at start); add
+  `-javaagent` + the OTEL_* settings to xamops-service and billops-service on UAT.
+* **Real traces on UAT (2026-11-26, 10:35 UTC on)**: Grafana Beyla (eBPF, telemetry.sdk.name=beyla) traces every
+  process on the host into agent 1.5.0, so the map showed 18 services and ~460 remote hosts. Now: host daemons and
+  agents are system processes (`ApmPeers.isSystem`), hidden with what only they call unless switched on; every AWS
+  endpoint is one "AWS APIs" node broken down by AWS service and region (`ApmPeers.awsApi`); loopback calls are not
+  drawn; remote hosts past the 8 busiest fold into "N other hosts"; the map is layered left to right from what nothing
+  calls; a selected node gets a panel (called by, calls, members, Open service); services say what traced them.
+  On UAT's real hour: about 500 nodes became 16. Seen in that data: api-gateway p95 about 25 s (long-held requests or
+  upstream timeouts) and xamops-service failing about 6% of requests.
+* **Counting fixed (2026-11-26, from the UAT screenshots)**: a root client/producer span (a background job's SQL or
+  AWS call, as Beyla sees it) is a call out, not a request; `held` marks SockJS polling/streaming and WebSocket
+  upgrades (counted, out of response times and "slowest"); wildcard server names (`POST /*/*/*/*`) are named from the
+  path with ids as {id}. V013 changed (not shipped anywhere yet; local DB migrated by hand and its stored spans
+  rewritten). xamops-service on UAT went from "319/min, 6.0% errors, p95 224 ms" to 14/min, 0.24%, p95 159 ms;
+  api-gateway p95 from 25 s to 140 ms. Real slow endpoints now visible: finops/wasted-resources 29 s,
+  cloudguard/alerts 15 s, label-spend 13 s, auth/initiate-login 4.7 s; the Pricing API fails 22% of calls.
+* **Service map redrawn (2026-11-26)**: `ServiceFlowMap` replaces the cytoscape map. Four columns (entry points,
+  services, databases and queues, outside services; `utils/xampulse/serviceMapLayout.ts`, barycentre ordering), HTML
+  cards with icon, language and their own numbers, health stripe, SVG curves whose thickness and moving dots follow
+  traffic (red at 1%+ failed; no motion under prefers-reduced-motion), hover/select lights up neighbours with short
+  labels beside the other card, fit and zoom, legend, a text list for screen readers. Checked by screenshot in light,
+  dark and focused states (Playwright on a temporary preview page, removed).
+* **Map questions from UAT (2026-11-26)**: (1) "3 Postgres": one Postgres runs on the host (10.30.21.26:5432; the
+  agent sees one listener); 3,777 SQL calls on pooled connections came from Beyla with their ends reversed (the
+  caller's own container address and an ephemeral port as "server"). Ingest now leaves a client span's peer empty when
+  its server port is ephemeral (32768-60999); the map puts such calls with the caller's busiest connection to the same
+  database system. (2) media-ops and the forecast service in "Entry points": media-ops took no requests (only
+  heartbeats out) and the forecast service only its own health checks in that hour (xamops-service calls it about once
+  an hour, correctly joined). Ingest now marks a server span from loopback as held = 2 ("from itself": listed, out of
+  requests and latency), and an entry point must take requests nothing traced sent. (3) AWS only from xamops-service:
+  true; billops and media-ops made no AWS calls since tracing began (only service-registry heartbeats and Postgres).
+* **2026-11-27**: billops does call AWS (STS, the three accounts' CUR buckets, instance metadata), in a batch at
+  19:13 IST, so it shows on 24 h, not 1 h; media-ops took no requests in 24 h (only heartbeats and Postgres). The
+  "192.168.176.5 · 100% failed" node was xamops-service's container address: api-gateway's refused connections while
+  it restarted (11:20-11:25 IST); joins now carry the server port and an unanswered call is put on the line to the one
+  service the caller reaches on that port (`apmPeerPorts`). Fixed a NullPointerException that broke the map on 24 h
+  (Double/double conditional in `max`). The instance's link-local endpoints (metadata, time sync, VPC DNS) are AWS.
+* **"An IP and 100% failed" (2026-11-27)**: 4.150.240.10 was Azure Resource Manager (xamops-service reading
+  subscription 904f8213-…: Microsoft.Security, CostManagement, Web, AKS). 28 of its 34 calls had no response the tracer
+  could read (status 0, Azure answers over HTTP/2) while the app logged results: ingest now marks such a call
+  `UNSET` with attrs['xp.outcome'] = 'no response seen' instead of failed (refused connects and 499 timeouts stay
+  failed). Selecting an outside node now lists what was called (`/apm/peer-calls`: caller, request with ids as {id},
+  calls, failed with status codes, no response seen, p50/p95, last, an example trace, the caller's logs then), and a
+  bare IP whose paths are Azure's is named "Azure Resource Manager". Literal '?' is never in APM SQL (char(63)): the
+  executor counts every '?' as a parameter.
+* **Every API by name, not only Azure (2026-11-27, agent 1.6.0, V014)**: an eBPF tracer sees an HTTPS call's address
+  but not the host name (it travels encrypted). Agent 1.6.0 reads DNS answers on the host and in its containers
+  (AF_PACKET, cooked; a kernel BPF filter keeps only UDP from port 53, unfragmented IPv4 or IPv6 without extension
+  headers; needs CAP_NET_RAW: unit version 3 in both install scripts and all 4 stacks) and sends the name/IP pairs
+  with the heartbeat (`dnsNames`, at most 500 a beat, new or changed at once, still-in-use ones every 10 minutes;
+  5,000 remembered). The backend checks them (literal IPs, never resolved; host names of two or more labels, no
+  .arpa; times clamped to the last day) and writes `xp_dns_names` (ReplacingMergeTree(last_seen), 30 days, row
+  policy) for the tenant and host the agent's token names; a failed write never fails the heartbeat. The map draws an
+  IP the callers' hosts looked up as its name: one card per name with the addresses as members ("2 addresses", or
+  the one address), an IP that was an AWS endpoint joins AWS APIs, a database reached by IP shows its host name, a
+  shared address that answered to two names says "(or other.name)". The calls panel of a name also reads the calls
+  made at each of its addresses (`apmDnsAddresses`); calls out on the service page and span peers read
+  "name (ip)". Names are looked up 7 days back from the range (a pooled connection outlives its lookup). Not
+  covered: DNS over HTTPS or TCP, apps that hard-code an IP, and lookups before the agent started (a name appears
+  after the next lookup; Java caches about 30 s). Without names (older agent, nothing seen) the map is unchanged and
+  the Azure path recognition still applies. New files under `service/agent/` are swallowed by `.gitignore`
+  (`**/agent`): add `DnsNameRecorder.java` and `DnsNameRecorderTest.java` with `git add -f`.
+  Live on UAT 2026-11-27 15:22 IST (agent 1.6.0 and the stack updated from the repo's xamops-xampulse.yml, which
+  differed from S3 only by the unit version and CAP_SYS_PTRACE/CAP_NET_RAW): 145 pairs in the first minutes;
+  xamops-service's IPs became api.upwind.io (3 addresses), integration.upwind.io (8) and public-api.cloudidr.com.
+  Names that only restate the address (EC2's ip-10-30-21-26.ap-south-1.compute.internal) are ignored; `isIp` takes
+  IPv6 too. Hosts only system processes call (the agent's localhost:13133/8888, ngrok, the runner broker, Upwind's
+  oauth) no longer take any of the 8 places before the "N other hosts" fold: they are hidden with their callers by
+  default, and took 5 of the 8 on UAT. An IP still unnamed was not looked up since the agent started (a pooled
+  connection); it gets its name at the next lookup.
