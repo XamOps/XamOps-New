@@ -15,9 +15,16 @@
 //   - xp.ec2.spot.interruption (Gauge 0/1; attributes action, time when 1). The two-minute Spot notice from IMDS.
 //   - xp.ec2.rebalance_recommendation (Gauge 0/1; attribute notice_time when 1). Elevated Spot interruption risk.
 //   - xp.ec2.maintenance.scheduled (Gauge, {event}). Active scheduled maintenance events from IMDS.
-//   - xp.net.listening (Gauge 1, {socket}; attributes protocol=tcp|udp, port, bind=all|loopback|address, address).
-//     Listening TCP sockets and bound UDP sockets below 32768 from /proc/net, for the exposure check (what a
-//     security group rule could expose). No process names: mapping sockets to processes needs root.
+//   - xp.net.listening (Gauge 1, {socket}; attributes protocol=tcp|udp, port, bind=all|loopback|address, address,
+//     and process when connections are read). Listening TCP sockets and bound UDP sockets below 32768 from
+//     /proc/net, for the exposure check (what a security group rule could expose) and the process serving each port.
+//   - xp.net.connections (Gauge, {connection}; attributes direction=out|in, process, peer, port, peer_process).
+//     Established TCP connections of every network namespace (containers included), counted per direction,
+//     process, peer and port, at most 300 series, busiest first. out: this host opened it and port is the peer's;
+//     in: the peer connected to a port this host listens on and port is the local one. peer is the peer's IP, or
+//     "public" for any address outside private, loopback, link-local and 100.64.0.0/10 ranges (internet addresses
+//     are never stored), or "local" when the other end is a process on this host, named in peer_process; such a
+//     connection is counted once, from the side that opened it. Processes come from /proc/<pid>/fd (needs root).
 //   - xp.fs.file_handles (Gauge, {file}; attribute state=allocated|max). From /proc/sys/fs/file-nr: open file
 //     handles in the whole system and fs.file-max.
 //   - xp.process.open_files (Gauge, {file}; attributes pid, name, limit). Each process holding at least half of its

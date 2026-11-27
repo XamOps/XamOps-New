@@ -13,8 +13,8 @@ import (
 )
 
 // Operating-system limits that make a host slow or failing while CPU looks fine (Throttle Radar checks 9 to 12).
-// All read from /proc; the per-process open-file counts need to read other users' /proc/<pid>/fd, which the agent
-// can do because it runs as root, and a process it cannot read is skipped.
+// All read from /proc; the per-process open-file counts list other users' /proc/<pid>/fd, which the agent (user
+// xampulse) can do with CAP_DAC_READ_SEARCH from its systemd unit; a process it cannot read is skipped.
 const (
 	// MetricFileHandles: gauge {file}, state=allocated|max, from /proc/sys/fs/file-nr (the whole system).
 	MetricFileHandles = "xp.fs.file_handles"

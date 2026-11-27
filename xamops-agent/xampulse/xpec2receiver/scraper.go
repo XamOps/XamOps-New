@@ -36,6 +36,7 @@ type imdsReader interface {
 type sources struct {
 	psi      func(procRoot string) ([]psiSample, error)
 	listen   func(procRoot string) ([]listenSocket, error)
+	conns    func(procRoot string) ([]connection, map[string]string, error)
 	kernel   func(procRoot string, processes bool) (kernelStats, error)
 	stats    statsSource
 	imds     imdsReader
@@ -47,6 +48,7 @@ func defaultSources(c *Config) sources {
 	return sources{
 		psi:      readPSI,
 		listen:   readListening,
+		conns:    connectionsWithDocker(newDockerClient(c.DockerEndpoint)),
 		kernel:   readKernel,
 		stats:    defaultStatsSource(),
 		imds:     newIMDSClient(c.IMDSEndpoint, c.IMDSTimeout),
@@ -111,8 +113,12 @@ func (s *ec2Scraper) scrape(ctx context.Context) (pmetric.Metrics, error) {
 	if s.cfg.IMDS {
 		s.scrapeIMDS(ctx, sm, now)
 	}
+	var procByInode map[string]string
+	if s.cfg.Connections && s.src.conns != nil {
+		procByInode = s.scrapeConnections(sm, now)
+	}
 	if s.cfg.Listen && s.src.listen != nil {
-		s.scrapeListening(sm, now)
+		s.scrapeListening(sm, now, procByInode)
 	}
 	if s.cfg.Kernel && s.src.kernel != nil {
 		s.scrapeKernel(sm, now)
@@ -171,7 +177,40 @@ func (s *ec2Scraper) scrapeKernel(sm pmetric.ScopeMetrics, now pcommon.Timestamp
 	}
 }
 
-func (s *ec2Scraper) scrapeListening(sm pmetric.ScopeMetrics, now pcommon.Timestamp) {
+// scrapeConnections emits the established connections and returns the process of each socket inode (or nil).
+func (s *ec2Scraper) scrapeConnections(sm pmetric.ScopeMetrics, now pcommon.Timestamp) map[string]string {
+	conns, owners, err := s.src.conns(s.cfg.ProcRoot)
+	if err != nil {
+		s.report("connections", "error: "+err.Error(), err)
+		return nil
+	}
+	s.report("connections", "ok", nil)
+	if len(conns) == 0 {
+		return owners
+	}
+	m := newGauge(sm, MetricConnections, "{connection}", "Established TCP connections, per direction, process, peer and port.")
+	for _, c := range conns {
+		dp := m.Gauge().DataPoints().AppendEmpty()
+		dp.SetTimestamp(now)
+		dp.SetDoubleValue(float64(c.Count))
+		dp.Attributes().PutStr("direction", c.Direction)
+		dp.Attributes().PutStr("process", c.Process)
+		dp.Attributes().PutStr("peer", c.PeerAddress)
+		dp.Attributes().PutStr("port", strconv.Itoa(c.Port))
+		if c.PeerProcess != "" {
+			dp.Attributes().PutStr("peer_process", c.PeerProcess)
+		}
+		if c.Container != "" {
+			dp.Attributes().PutStr("container", c.Container)
+		}
+		if c.PeerContainer != "" {
+			dp.Attributes().PutStr("peer_container", c.PeerContainer)
+		}
+	}
+	return owners
+}
+
+func (s *ec2Scraper) scrapeListening(sm pmetric.ScopeMetrics, now pcommon.Timestamp, procByInode map[string]string) {
 	socks, err := s.src.listen(s.cfg.ProcRoot)
 	if err != nil {
 		s.report("listen", "error: "+err.Error(), err)
@@ -187,6 +226,9 @@ func (s *ec2Scraper) scrapeListening(sm pmetric.ScopeMetrics, now pcommon.Timest
 		dp.Attributes().PutStr("port", strconv.Itoa(l.Port))
 		dp.Attributes().PutStr("bind", l.Bind)
 		dp.Attributes().PutStr("address", l.Address)
+		if p := procByInode[l.Inode]; p != "" {
+			dp.Attributes().PutStr("process", p)
+		}
 	}
 }
 
@@ -346,4 +388,11 @@ func readBootTime(procRoot string) (time.Time, error) {
 		}
 	}
 	return time.Time{}, errors.New("no btime in stat")
+}
+
+// connectionsWithDocker reads connections with the containers Docker reports (none when d is nil or unreachable).
+func connectionsWithDocker(d *dockerClient) func(procRoot string) ([]connection, map[string]string, error) {
+	return func(procRoot string) ([]connection, map[string]string, error) {
+		return readConnections(procRoot, d.containers())
+	}
 }

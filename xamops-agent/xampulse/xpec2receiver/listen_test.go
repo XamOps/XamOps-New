@@ -75,7 +75,7 @@ func TestListeningIsAnErrorOnlyWhenNoTableCanBeRead(t *testing.T) {
 
 func TestScraperEmitsOneGaugePerSocketAndKeepsGoingWithoutIt(t *testing.T) {
 	cfg := defaultConfig()
-	cfg.PSI, cfg.ENA, cfg.IMDS = false, false, false
+	cfg.PSI, cfg.ENA, cfg.IMDS, cfg.Connections = false, false, false, false
 	cfg.ProcRoot = writeNet(t, map[string]string{"tcp": tcpFixture})
 	src := defaultSources(cfg)
 	s := newEC2Scraper(cfg, zap.NewNop(), src)
