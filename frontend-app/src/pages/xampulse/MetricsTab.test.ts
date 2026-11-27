@@ -71,9 +71,10 @@ describe('hosts helpers', () => {
 });
 
 describe('tab catalog', () => {
-  it('has the 8 tabs with unique xp-* access keys', () => {
-    expect(XAMPULSE_TABS).toHaveLength(8);
+  it('has the 10 tabs on 8 xp-* access keys (Infrastructure shares Hosts, APM shares Logs)', () => {
+    expect(XAMPULSE_TABS).toHaveLength(10);
     expect(new Set(XAMPULSE_TABS.map((t) => t.accessKey)).size).toBe(8);
+    expect(XAMPULSE_TABS.find((t) => t.id === 'apm')?.accessKey).toBe('xp-logs');
     XAMPULSE_TABS.forEach((t) => expect(t.accessKey.startsWith('xp-')).toBe(true));
     expect(VALID_XAMPULSE_TABS.has('overview')).toBe(true);
     expect(VALID_XAMPULSE_TABS.has('traces')).toBe(false);

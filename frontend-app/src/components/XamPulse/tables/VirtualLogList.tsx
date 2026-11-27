@@ -81,7 +81,9 @@ export const VirtualLogList: React.FC<Props> = ({ rows, selectedId, onSelect, wr
                 onClick={() => { setActive(i); onSelect(r); }}>
                 <span role="gridcell" className="ts">{formatClock(r.ts, true)}</span>
                 <span role="gridcell"><SeverityBadge severity={r.severity} /></span>
-                <span role="gridcell" className="svc" title={`${r.service} · ${r.instanceId}`}><span>{r.service}</span><small>{r.instanceId}</small></span>
+                <span role="gridcell" className="svc" title={[r.service, r.container ? `container ${r.container}` : null, r.instanceId].filter(Boolean).join(' · ')}>
+                  <span>{r.service || r.container || (r.containerId ? r.containerId.slice(0, 12) : '')}</span><small>{r.instanceId}</small>
+                </span>
                 <span role="gridcell" className="body">{wrap ? r.body : r.body.split('\n')[0]}</span>
               </div>
             );

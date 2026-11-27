@@ -61,7 +61,14 @@ export interface XpHostSummary {
   compare?: Record<string, [number, number][]>;
   compareOffsetSec?: number;
 }
-export interface XpProcessRow { pid: number; name: string; user?: string; cpuPct: number; memPct: number; memBytes?: number; threads?: number }
+/**
+ * container: the Docker container it runs in, unit: the systemd service of a host process (agent 1.4.3 and later).
+ * usualCpuPct / usualMemPct: median over the hour before, of all processes of this name in the same place.
+ */
+export interface XpProcessRow {
+  pid: number; name: string; user?: string; cpuPct: number; memPct: number; memBytes?: number; threads?: number;
+  container?: string; unit?: string; usualCpuPct?: number; usualMemPct?: number;
+}
 /**
  * Throttle Radar for one host. Each finding is a limit that was measured to be hit in the range, with the numbers
  * behind it (shares are 0..1, *_pct already percent). A signal is OK (measured, nothing hit), LIMITED (a finding) or
@@ -127,6 +134,80 @@ export interface XpHypothesis {
 }
 export interface XpInvestigation { instanceId: string; from: string; to: string; summary: string; hypotheses: XpHypothesis[]; peers?: XpPeers }
 
+/** One process (all of one name in one place) or container, at its highest in the spike minutes against its usual. */
+export interface XpExplainContributor {
+  /** OPERATION: a request or job (APM) that started on the host; where is its service. */
+  kind: 'PROCESS' | 'CONTAINER' | 'OPERATION'; name: string; where?: string; usual?: number; during?: number; change?: number; unit: string; processes: number;
+}
+/** Explain this spike: the worst minute of CPU or memory in a range, and what grew against the hour before. */
+export interface XpExplain {
+  instanceId: string; signal: 'CPU' | 'MEMORY'; peakAt?: string; peakValue?: number; normalValue?: number;
+  spikeFrom?: string; spikeTo?: string; normalFrom?: string; normalTo?: string; verdict: string;
+  contributors: XpExplainContributor[]; alsoSeen: XpHypothesis[]; notes: string[];
+}
+
+/**
+ * APM: services (their requests and jobs), the map between them, operations and traces, from the spans apps send through
+ * the XamPulse agent on their host. Durations are milliseconds; a latency with no calls behind it is absent, never 0.
+ */
+export interface XpApmService {
+  accountId: number; service: string; calls: number; errors: number; errorPct: number; perMinute: number;
+  p50Ms?: number; p95Ms?: number; p99Ms?: number; maxMs?: number; hosts: number; lastSeen?: string;
+  /** A host daemon or agent (dockerd, the SSM agent...) traced along with the apps by an eBPF tracer. */
+  system?: boolean;
+  /** What traced it: telemetry.sdk.name ("beyla" for eBPF, "opentelemetry" for an SDK) and language. */
+  sdk?: string; language?: string;
+}
+export interface XpApmMember { label: string; calls: number; errors: number; p95Ms?: number }
+export interface XpApmMapNode {
+  id: string; label: string; kind: 'SERVICE' | 'DATABASE' | 'QUEUE' | 'EXTERNAL'; accountId?: number; service?: string; calls?: number; errors?: number; p95Ms?: number;
+  system?: boolean;
+  /** A grouped node (all AWS APIs, the long tail of remote hosts): what it stands for, busiest first. */
+  members?: XpApmMember[];
+}
+/** measured: exact; false when counted from one trace in N (long ranges) and scaled up. */
+export interface XpApmMapEdge { from: string; to: string; calls: number; errors: number; p95Ms?: number; measured: boolean }
+/**
+ * One request a caller made to a remote address. failed: an error status, a refused connection or a timeout. noResponse:
+ * the tracer saw the request but could not read the answer (HTTP/2 over TLS), so the outcome is unknown, not failed.
+ */
+export interface XpApmPeerCall {
+  caller: string; request: string; calls: number; failed: number; noResponse: number; statusCodes: number[];
+  p50Ms?: number; p95Ms?: number; lastSeen?: string; exampleTraceId?: string; exampleAt?: string; exampleFailed: boolean;
+}
+export interface XpApmPeerCalls { peers: string[]; recognized?: string; calls: XpApmPeerCall[] }
+export interface XpApmOverview { services: XpApmService[]; nodes: XpApmMapNode[]; edges: XpApmMapEdge[]; mapSampled: boolean; notes: string[] }
+export interface XpApmOperation {
+  name: string; kind: string; entry: boolean; dbSystem?: string; peer?: string; calls: number; errors: number; errorPct: number;
+  timeMs: number; timeSharePct: number; p50Ms?: number; p95Ms?: number; p99Ms?: number; maxMs?: number;
+  /** Listed, but not part of the service's requests and response times: held open by design (SockJS polling, a
+   *  WebSocket upgrade), or with fromItself, a call the service made to itself over loopback (its own health check). */
+  held?: boolean; fromItself?: boolean;
+}
+/** t is epoch ms at the start of the step; perMinute and errorsPerMinute are rates over the step. */
+export interface XpApmPoint { t: number; perMinute: number; errorsPerMinute: number; p50Ms?: number; p95Ms?: number; p99Ms?: number }
+export interface XpApmTraceRow {
+  accountId: number; traceId: string; spanId: string; ts: string; service: string; name: string; durationMs: number; status: string;
+  httpStatus?: number; instanceId?: string; containerName?: string; exceptionType?: string; spans?: number; services?: number;
+}
+export interface XpApmServiceDetail {
+  accountId: number; service: string; from: string; to: string; stepSec: number; summary?: XpApmService; series: XpApmPoint[];
+  endpoints: XpApmOperation[]; callsOut: XpApmOperation[]; hosts: { instanceId: string; calls: number; errors: number }[];
+  slowest: XpApmTraceRow[]; failed: XpApmTraceRow[];
+}
+export interface XpApmSpan {
+  spanId: string; parentSpanId?: string; service: string; name: string; kind: string; ts: string; startMs: number; durationMs: number;
+  status: string; statusMessage?: string; instanceId?: string; containerId?: string; containerName?: string;
+  httpMethod?: string; httpRoute?: string; httpStatus?: number; urlPath?: string; peer?: string; dbSystem?: string; dbName?: string;
+  dbStatement?: string; messagingSystem?: string; exceptionType?: string; exceptionMessage?: string; exceptionStack?: string;
+  attributes: Record<string, string>; resource: Record<string, string>;
+}
+export interface XpApmTrace {
+  accountId: number; traceId: string; start: string; durationMs: number; services: number; errors: number;
+  spans: XpApmSpan[]; truncated: boolean; notes: string[];
+}
+export interface XpApmTraceQuery { service?: string; operation?: string; errors?: boolean; minMs?: number; instanceId?: string; sort?: 'SLOWEST' | 'RECENT'; limit?: number }
+
 /** Container 360: one container (by name on one host) through every redeploy in the range. */
 export interface XpContainerSummary {
   instanceId: string; name: string; containerId: string; image: string; firstSeen: string; lastSeen: string;
@@ -157,6 +238,8 @@ export interface XpUsage {
 export interface XpLogRow {
   id: string; ts: string; accountId: number; region: string; instanceId: string; service: string; source: string;
   severity: XpSeverity; body: string; attrs: Record<string, string>; traceId?: string; containerId?: string;
+  /** The Docker container's name (from the container metrics), when the line came from a container. */
+  container?: string;
 }
 export interface XpLogSearchRequest { scope: XpScope; query: string; sort?: 'TS_DESC' | 'TS_ASC'; limit?: number; cursor?: string }
 export interface XpLogSearchResponse { rows: XpLogRow[]; nextCursor?: string; scanned: { rows: number; bytes: number }; tookMs: number; truncated: boolean; parsed?: { normalised: string } }
@@ -167,6 +250,14 @@ export interface XpLogFacetsResponse { approx: boolean; facets: { field: string;
 export interface XpLogPatternsRequest { scope: XpScope; query: string; compareToPrevious?: boolean; limit?: number }
 export interface XpLogPattern { patternId: string; template: string; count: number; deltaPct: number | null; isNew: boolean; trend: number[]; firstSeen: string; sampleId: string; sampleAccountId: number; severity: XpSeverity }
 export interface XpLogPatternsResponse { patterns: XpLogPattern[] }
+/** LOOP: repeats without pause; HIDDEN_FAILURE: a failure logged at INFO or lower; HEAVY: 5% or more of all lines. */
+export type XpNoiseKind = 'LOOP' | 'HIDDEN_FAILURE' | 'HEAVY';
+export interface XpLogNoiseFinding {
+  tpl: string; template: string; kinds: XpNoiseKind[]; lines: number; bytes: number; sharePct: number; linesPerDay: number; bytesPerDay: number;
+  everySec?: number; spanMinutes: number; firstSeen: string; lastSeen: string; stillGoing: boolean; severity: XpSeverity;
+  service?: string; container?: string; instance?: string; hosts: number; sampleId: string; sampleAccountId: number;
+}
+export interface XpLogNoise { from: string; to: string; totalLines: number; totalBytes: number; noisyPct: number; noisyBytesPerDay: number; findings: XpLogNoiseFinding[] }
 export interface XpLogContextResponse { before: XpLogRow[]; anchor: XpLogRow; after: XpLogRow[] }
 export interface XpTailTicketRequest { scope: XpScope; query: string }
 export interface XpTailTicket { ticket: string; url: string; expiresInSec: number }
@@ -324,3 +415,54 @@ export interface XpCloudWatchView {
   instance: Record<string, [number, number][]>; volumes: Record<string, Record<string, [number, number][]>>;
   source: 'REFRESH' | 'STORED'; lastFetchedAt?: string; metricsRequested?: number; estimatedCostUsd?: number; note?: string;
 }
+
+// ---- infrastructure visibility and coverage ----
+/** How XamPulse knows a resource. Separate from health: a discovered resource has no health at all. */
+export type XpVisibility = 'MONITORED' | 'OBSERVED' | 'DISCOVERED' | 'STALE' | 'OFFLINE' | 'UNKNOWN';
+export type XpInfraEntity = 'INFRASTRUCTURE' | 'CONTAINER' | 'SERVICE' | 'DEPENDENCY';
+export interface XpInfraResource {
+  key: string; accountId: number; awsAccountId?: string; resourceId: string; name: string; resourceType: string; entity: XpInfraEntity;
+  region?: string; availabilityZone?: string; awsState?: string; visibility: XpVisibility;
+  /** EC2 only: CONNECTED, STALE, PENDING, REMOVED, NOT_INSTALLED. */
+  agentStatus?: string;
+  /** Only for MONITORED resources, from measured telemetry. */
+  health?: XpHealth; cpuPct?: number; memPct?: number; lastSeen?: string;
+  telemetryAvailable: boolean; telemetry: string[]; missing: string[]; why: string; discoveredAt?: string;
+  parentKey?: string; instanceType?: string; vpcId?: string; tags?: Record<string, string>; details?: Record<string, string>;
+  ssmOnline?: boolean; source: 'AWS_INVENTORY' | 'AGENT';
+}
+export interface XpInfraRelation { from: string; to: string; kind: string; source: 'AWS_METADATA' | 'AGENT' | 'OBSERVED_TRAFFIC'; evidence: string }
+export interface XpInfraCategory {
+  category: string; label: string; total: number; monitored: number; observed: number; discovered: number; stale: number; offline: number; unknown: number;
+  /** Monitored over this category's own total; absent where XamPulse cannot monitor the category (note says why). */
+  coveragePct?: number; running?: number; runningCoveragePct?: number; note?: string;
+}
+export interface XpInfrastructure {
+  asOf: string; inventoryAsOf: Record<string, string>; coverage: XpInfraCategory[];
+  agents: { reporting: number; stale: number; pending: number; removed: number };
+  resources: XpInfraResource[]; relations: XpInfraRelation[];
+  observation: { available: boolean; note: string };
+  /** Process groups on monitored hosts, from the agent's latest process scrape (busiest 15 per host). */
+  processes?: XpInfraProcess[];
+  /** Open, acknowledged or snoozed incidents, on the resources they fire on. */
+  problems?: XpInfraProblem[];
+  /** TCP connections agents saw in the last 72 hours, client to server (one entry per flow). */
+  connections?: XpInfraConnection[];
+}
+/**
+ * A connection an agent saw. Keys are resource keys when the other end is known (the same host for a process on it);
+ * labels say what it is in words ("orders", "10.0.3.4", "Internet"). active: seen in the last 15 minutes.
+ */
+export interface XpInfraConnection {
+  clientKey?: string; clientProcess?: string; clientContainer?: string; clientLabel: string;
+  serverKey?: string; serverProcess?: string; serverContainer?: string; serverLabel: string;
+  port: number; count: number; lastSeen: string; active: boolean; evidence: string;
+}
+/** The processes of one name on one monitored host. cpuPct/memPct absent when not reported (never 0). */
+export interface XpInfraProcess {
+  key: string; hostKey: string; accountId: number; instanceId: string; name: string; user?: string; count: number;
+  cpuPct?: number; memPct?: number; lastSeen: string;
+  /** Where they run (agent 1.4.3 and later): a Docker container, or the systemd service of host processes. */
+  container?: string; unit?: string;
+}
+export interface XpInfraProblem { resourceKey: string; incidentId: number; title: string; severity: string; state: string; openedAt: string }

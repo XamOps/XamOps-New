@@ -63,7 +63,7 @@ describe('XamPulsePage in demo mode', () => {
   });
 
   it('every tab renders a first-level heading and has no unlabeled buttons or inputs', async () => {
-    for (const tab of ['overview', 'hosts', 'containers', 'logs', 'metrics', 'alerts', 'insights', 'setup']) {
+    for (const tab of ['overview', 'infrastructure', 'hosts', 'containers', 'apm', 'logs', 'metrics', 'alerts', 'insights', 'setup']) {
       const { unmount } = renderAt(`/xampulse/${tab}`);
       await screen.findByRole('heading', { level: 1 }, { timeout: 5000 });
       document.querySelectorAll('button').forEach((b) => {
@@ -109,6 +109,77 @@ describe('XamPulsePage in demo mode', () => {
       expect(name, 'unnamed button on the host page').toBeTruthy();
     });
   });
+
+  it('explains a CPU peak: what grew against the hour before, with the container it runs in', async () => {
+    renderAt('/xampulse/hosts/i-demo0005');
+    expect(await screen.findByRole('heading', { level: 1, name: 'demo-api-2' })).toBeInTheDocument();
+    const cpu = (await screen.findByRole('heading', { name: 'CPU' })).closest('section') as HTMLElement;
+    fireEvent.click(within(cpu).getByRole('button', { name: /Explain the peak/ }));
+    const drawer = await screen.findByRole('dialog', { name: 'Explain the CPU peak' });
+    expect(await within(drawer).findByText(/^CPU reached/, undefined, { timeout: 5000 })).toHaveTextContent(/^CPU reached [\d.]+% \(usually [\d.]+%\)\. The biggest change: java in api went from/);
+    const grew = within(drawer).getByRole('table', { name: /used more than usual/ });
+    const java = within(grew).getAllByRole('row').find((row) => /Process java/.test(row.textContent ?? '')) as HTMLElement;
+    expect(within(java).getByRole('link', { name: 'Container api' })).toHaveAttribute('href', expect.stringContaining('/xampulse/containers/i-demo0005/api'));
+    expect(within(grew).getByText('% of one CPU')).toBeInTheDocument(); // the api container too
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close panel' }));
+    expect(screen.queryByRole('dialog', { name: 'Explain the CPU peak' })).not.toBeInTheDocument();
+  }, 20_000);
+
+  it('shows where each top process runs and what it usually uses', async () => {
+    renderAt('/xampulse/hosts/i-demo0005#processes');
+    const table = await screen.findByRole('table', { name: 'Top processes by CPU' });
+    expect(within(table).getByRole('columnheader', { name: 'Usually' })).toBeInTheDocument();
+    const java = within(table).getAllByRole('row').find((row) => /^java/.test(row.textContent ?? '')) as HTMLElement;
+    expect(within(java).getByRole('link', { name: 'api' })).toBeInTheDocument();
+    const sshd = within(table).getAllByRole('row').find((row) => /^sshd/.test(row.textContent ?? '')) as HTMLElement;
+    expect(sshd).toHaveTextContent('ssh.service');
+  }, 20_000);
+
+  it('APM: lists services, opens one, and follows a failed request through every service it touched', async () => {
+    renderAt('/xampulse/apm');
+    expect(await screen.findByRole('heading', { level: 1, name: 'APM' })).toBeInTheDocument();
+    const services = await screen.findByRole('table', { name: /Services with requests/ }, { timeout: 5000 });
+    expect(within(services).getAllByRole('row').map((r) => r.textContent ?? '').join('\n')).toMatch(/orders-api[\s\S]*payments/);
+    // The map in words (shown when the drawing cannot be made, as in jsdom; for screen readers always).
+    expect(within(screen.getByRole('list', { name: 'Calls seen between services' })).getByText(/^storefront → orders-api: /)).toBeInTheDocument();
+    fireEvent.click(within(services).getByRole('button', { name: 'payments' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'payments' })).toBeInTheDocument();
+    expect(within(await screen.findByRole('table', { name: /Endpoints and jobs/ })).getByText('POST /charge')).toBeInTheDocument();
+    expect(within(screen.getByRole('table', { name: /Calls this service made/ })).getByText(/api\.stripe\.com/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Failed' }));
+    const failed = await screen.findByRole('table', { name: 'Failed requests, newest first' });
+    expect(within(failed).getAllByText(/^502 ApiConnectionException$/).length).toBeGreaterThan(0);
+    fireEvent.click(within(failed).getAllByRole('button', { name: 'POST /charge' })[0]);
+    const drawer = await screen.findByRole('dialog', { name: 'Trace' });
+    const tree = await within(drawer).findByRole('tree', { name: /Spans of this trace/ }, { timeout: 5000 });
+    const items = within(tree).getAllByRole('treeitem');
+    expect(items[0]).toHaveTextContent('GET /checkout');
+    expect(items.some((i) => /POST \/charge/.test(i.textContent ?? '') && i.getAttribute('aria-level') === '5')).toBe(true);
+    // The first failed span is selected: its error says what failed.
+    expect(within(drawer).getByRole('alert')).toHaveTextContent(/^Failed: com\.demo\.orders\.PaymentFailedException|^Failed/);
+    expect(within(drawer).getByRole('link', { name: 'Logs of this trace' })).toHaveAttribute('href', expect.stringContaining('trace_id%3Adec0de'));
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close panel' }));
+    expect(screen.queryByRole('dialog', { name: 'Trace' })).not.toBeInTheDocument();
+  }, 20_000);
+
+  it('APM: an outside card says what was called on it and opens a failed example', async () => {
+    renderAt('/xampulse/apm');
+    const stripe = await screen.findByRole('button', { name: /^api\.stripe\.com: / }, { timeout: 5000 });
+    fireEvent.click(stripe);
+    expect(stripe).toHaveAccessibleName(/^api\.stripe\.com: 2 addresses · /); // named from DNS, reached at two IPs
+    const panel = await screen.findByRole('region', { name: 'Selected: api.stripe.com' });
+    expect(panel).toHaveTextContent('Remote API (named from the DNS lookups on its callers\' hosts)');
+    expect(within(panel).getByRole('heading', { name: 'Reached at' })).toBeInTheDocument();
+    expect(within(panel).getByText('192.0.2.10')).toBeInTheDocument();
+    const table = await within(panel).findByRole('table', { name: 'Requests made to this address, most first' }, { timeout: 5000 });
+    const row = within(table).getAllByRole('row')[1];
+    expect(row).toHaveTextContent('payments');
+    expect(row).toHaveTextContent('POST /v1/charges');
+    expect(row).toHaveTextContent(/failed \(200, 504\)/);
+    expect(within(row).getByRole('link', { name: "payments's logs then" })).toHaveAttribute('href', expect.stringContaining('container%3Apayments'));
+    fireEvent.click(within(row).getByRole('button', { name: 'A failed one' }));
+    expect(await screen.findByRole('dialog', { name: 'Trace' })).toBeInTheDocument();
+  }, 20_000);
 
   it('never shows a limit check it could not measure as healthy', async () => {
     renderAt('/xampulse/hosts/i-demo0006');

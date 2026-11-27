@@ -2,7 +2,7 @@
  * XamPulse (Observability 1.0) tab catalog: single source of truth for the page router, sidebar and command palette.
  * `accessKey` is the xp-* key checked with isXamTabAllowed.
  */
-export type XamPulseTab = 'overview' | 'hosts' | 'containers' | 'logs' | 'metrics' | 'alerts' | 'insights' | 'setup';
+export type XamPulseTab = 'overview' | 'infrastructure' | 'hosts' | 'containers' | 'apm' | 'logs' | 'metrics' | 'alerts' | 'insights' | 'setup';
 
 export interface XamPulseTabDef {
   id: XamPulseTab;
@@ -14,8 +14,12 @@ export interface XamPulseTabDef {
 
 export const XAMPULSE_TABS: XamPulseTabDef[] = [
   { id: 'overview', label: 'Overview', icon: 'fas fa-heart-pulse', accessKey: 'xp-overview', blurb: 'Fleet health at a glance' },
+  // Same access key as Hosts: it shows the same estate, adding what has no agent yet.
+  { id: 'infrastructure', label: 'Infrastructure', icon: 'fas fa-sitemap', accessKey: 'xp-hosts', blurb: 'Every AWS resource, monitored or not, and coverage' },
   { id: 'hosts', label: 'Hosts', icon: 'fas fa-server', accessKey: 'xp-hosts', blurb: 'Every EC2 instance, with Host 360' },
   { id: 'containers', label: 'Containers', icon: 'fas fa-cubes', accessKey: 'xp-containers', blurb: 'Docker containers across hosts' },
+  // Same access key as Logs: traces carry application data (URLs, queries, errors) as log lines do.
+  { id: 'apm', label: 'APM', icon: 'fas fa-route', accessKey: 'xp-logs', blurb: 'Services, endpoints and traces across them' },
   { id: 'logs', label: 'Logs', icon: 'fas fa-stream', accessKey: 'xp-logs', blurb: 'Search, live tail and patterns' },
   { id: 'metrics', label: 'Metrics', icon: 'fas fa-chart-line', accessKey: 'xp-metrics', blurb: 'Explore CPU, memory, disk, network' },
   { id: 'alerts', label: 'Alerts', icon: 'fas fa-bell', accessKey: 'xp-alerts', blurb: 'Incidents, rules, silences and channels' },
@@ -36,6 +40,20 @@ function resourceSearch(accountId: number, search = ''): string {
 /** Resource links always include the authorized cloud-account identity to disambiguate duplicate AWS ids. */
 export const xamPulseHostPath = (instanceId: string, accountId: number, search = ''): string =>
   `${XAMPULSE_BASE_PATH}/hosts/${encodeURIComponent(instanceId)}${resourceSearch(accountId, search)}`;
+
+/** A trace in the APM tab, opened around a known time (a log line, a list row) so it is found fast. */
+export const xamPulseTracePath = (traceId: string, accountId: number, at?: string): string => {
+  const p = new URLSearchParams({ trace: traceId, traceAccount: String(accountId) });
+  if (at) p.set('at', at);
+  return `${XAMPULSE_BASE_PATH}/apm?${p.toString()}`;
+};
+
+/** A service's page in the APM tab. */
+export const xamPulseServicePath = (service: string, accountId: number, host?: string): string => {
+  const p = new URLSearchParams({ service, serviceAccount: String(accountId) });
+  if (host) p.set('host', host);
+  return `${XAMPULSE_BASE_PATH}/apm?${p.toString()}`;
+};
 
 /** Path of a container's own page, by name on one host so it survives redeploys. */
 export const xamPulseContainerPath = (instanceId: string, name: string, accountId: number, search = ''): string =>

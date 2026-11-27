@@ -1,10 +1,12 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { inPageState } from '../../utils/inPageNavigation';
 import { ArrowLeft, Search } from 'lucide-react';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
 import { useHostChanges, useHostLimits, useHostProcesses, useHostSummary, useInvestigation, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { InvestigatePanel } from '../../components/XamPulse/hosts/InvestigatePanel';
+import { ExplainPanel } from '../../components/XamPulse/hosts/ExplainPanel';
 import { ExposureAndCost } from '../../components/XamPulse/hosts/ExposureCost';
 import { RunbooksCard } from '../../components/XamPulse/hosts/RunbooksCard';
 import { Card, DemoPill, EmptyState, ErrorState, SkeletonBlock, StatusPill, VerdictCard } from '../../components/XamPulse/ui/ui';
@@ -72,6 +74,8 @@ const MarkersContext = createContext<{ t: number; label: string }[]>([]);
 /** The learned normal range and the "compare with" series for the page's main charts. */
 export interface ChartExtras { bands?: XpHostSummary['bands']; compare?: XpHostSummary['compare']; showBands: boolean; compareLabel: string | null }
 const ExtrasContext = createContext<ChartExtras>({ showBands: false, compareLabel: null });
+/** Opens "Explain the peak" for a signal (the CPU and memory charts). */
+const ExplainContext = createContext<((signal: 'CPU' | 'MEMORY') => void) | null>(null);
 
 /**
  * Adds the normal range (shaded behind the line) and the comparison (dashed, same colour, "CPU, last week") to every
@@ -125,7 +129,7 @@ const CpuSection: React.FC<{ m: XpHostSummary['series']; psiCpu: ChartSeries[]; 
     <>
       <VerdictCard v={v} label="CPU verdict" />
       <div className="xp-grid xp-grid--charts">
-        <ChartCard title="Where CPU time goes" series={byState} format={pct} max={100} stacked
+        <ChartCard title="Where CPU time goes" series={byState} format={pct} max={100} explain="CPU" stacked
           hint="Stacked by state: the top edge is total busy CPU. User = your application, system = kernel, I/O wait = waiting on disk, steal = AWS taking cycles." />
         {load.length
           ? <ChartCard title="Load per vCPU" series={load} format={(x) => x.toFixed(2)} refLines={[{ value: 1, label: '1.0 = all vCPUs busy' }]}
@@ -164,15 +168,21 @@ const CpuSection: React.FC<{ m: XpHostSummary['series']; psiCpu: ChartSeries[]; 
 
 const ChartCard: React.FC<{ title: string; series: ChartSeries[]; format: (v: number) => string; max?: number; missing?: string; hint?: string; stacked?: boolean; refLines?: { value: number; label: string }[];
   /** Draw the normal range and the comparison for series that have them; `scale` converts them like the series. */
-  extras?: boolean; scale?: (v: number) => number }> = ({ title, series: raw, format, max, missing, hint, stacked, refLines, extras, scale }) => {
+  extras?: boolean; scale?: (v: number) => number;
+  /** Offers "Explain the peak" for this signal: what grew in the worst minute of the range against the hour before. */
+  explain?: 'CPU' | 'MEMORY' }> = ({ title, series: raw, format, max, missing, hint, stacked, refLines, extras, scale, explain }) => {
   const ctx = useViewContext();
   const markers = useContext(MarkersContext);
   const x = useContext(ExtrasContext);
+  const openExplain = useContext(ExplainContext);
   const series = extras ? withExtras(raw, x, scale) : raw;
   const banded = series.some((s) => s.band?.length);
   const brush = (a: number, b: number) => ctx.update({ range: null, absFrom: new Date(a).toISOString(), absTo: new Date(b).toISOString() });
   return (
-    <Card title={title}>
+    <Card title={title} actions={explain && openExplain && raw.length > 0
+      ? <button type="button" className="xp-btn xp-btn--sm" onClick={() => openExplain(explain)} title="What grew in the worst minute of this range, compared with the hour before">
+          <Search size={12} aria-hidden="true" /> Explain the peak
+        </button> : undefined}>
       {(hint || banded) && <p className="xp-muted" style={{ margin: '0 0 8px', fontSize: 12 }}>{hint}{hint && banded ? ' ' : ''}{banded ? 'Shaded: the range this host usually stays in at this hour of the week.' : ''}</p>}
       {series.length === 0
         ? <p className="xp-muted" style={{ margin: 0 }}>{missing ?? 'No data for this range.'}</p>
@@ -200,9 +210,15 @@ const Processes: React.FC<{ accountId: number; instanceId: string }> = ({ accoun
         {(rows) => rows.length === 0 ? <p className="xp-muted" style={{ margin: 0 }}>No process used more than about 1% of CPU or memory at this time (agent 1.2.0 and later report the significant processes on T1; T2 reports every process). Older agents report none until updated.</p> : (
           <div className="xp-table-wrap"><table className="xp-table">
             <caption className="xp-sr">Top processes by CPU</caption>
-            <thead><tr><th scope="col">Process</th><th scope="col">User</th><th scope="col" className="xp-num" title="Share of the whole host's CPU">CPU (of host)</th><th scope="col" className="xp-num">Memory</th><th scope="col" className="xp-num">RSS</th>{rows.some((p) => p.threads != null) && <th scope="col" className="xp-num">Threads</th>}</tr></thead>
+            <thead><tr><th scope="col">Process</th><th scope="col">Runs in</th><th scope="col">User</th><th scope="col" className="xp-num" title="Share of the whole host's CPU">CPU (of host)</th>
+              {rows.some((p) => p.usualCpuPct != null) && <th scope="col" className="xp-num" title="Median over the hour before, for all processes of this name in the same place">Usually</th>}
+              <th scope="col" className="xp-num">Memory</th><th scope="col" className="xp-num">RSS</th>{rows.some((p) => p.threads != null) && <th scope="col" className="xp-num">Threads</th>}</tr></thead>
             <tbody>{rows.slice(0, 15).map((p) => (
-              <tr key={p.pid}><td>{p.name} <span className="xp-muted">#{p.pid}</span></td><td>{p.user ?? '—'}</td><td className="xp-num">{formatPct(p.cpuPct, 1)}</td><td className="xp-num">{formatPct(p.memPct, 1)}</td><td className="xp-num">{formatBytes(p.memBytes)}</td>{rows.some((row) => row.threads != null) && <td className="xp-num">{p.threads ?? '—'}</td>}</tr>
+              <tr key={p.pid}><td>{p.name} <span className="xp-muted">#{p.pid}</span></td>
+                <td>{p.container ? <Link to={ctx.link(xamPulseContainerPath(instanceId, p.container, accountId))}>{p.container}</Link> : p.unit ? <span className="xp-muted">{p.unit}</span> : <span className="xp-muted">{rows.some((r) => r.container || r.unit) ? 'Host' : '—'}</span>}</td>
+                <td>{p.user ?? '—'}</td><td className="xp-num" data-status={p.usualCpuPct != null && p.cpuPct - p.usualCpuPct >= 10 ? 'warning' : undefined}>{formatPct(p.cpuPct, 1)}</td>
+                {rows.some((r) => r.usualCpuPct != null) && <td className="xp-num xp-muted">{p.usualCpuPct != null ? formatPct(p.usualCpuPct, 1) : '—'}</td>}
+                <td className="xp-num">{formatPct(p.memPct, 1)}</td><td className="xp-num">{formatBytes(p.memBytes)}</td>{rows.some((row) => row.threads != null) && <td className="xp-num">{p.threads ?? '—'}</td>}</tr>
             ))}</tbody>
           </table></div>
         )}
@@ -283,8 +299,8 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
           <HealthLanes lanes={s.lanes} onSelect={onSelect} />
           <NormalRangeNote s={s} />
           <div className="xp-grid xp-grid--charts">
-            <ChartCard title="CPU" series={cpu} format={pct} max={100} extras />
-            <ChartCard title="Memory and swap" series={mem} format={pct} max={100} extras />
+            <ChartCard title="CPU" series={cpu} format={pct} max={100} extras explain="CPU" />
+            <ChartCard title="Memory and swap" series={mem} format={pct} max={100} extras explain="MEMORY" />
             <ChartCard title="Pressure" series={psiAll} format={pct} max={100} missing={PSI_MISSING} hint={psiHint} />
             <ChartCard title="Network" series={net} format={bytesPerSec} extras />
           </div>
@@ -313,7 +329,7 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
     case 'memory':
       return (
         <div className="xp-grid xp-grid--2">
-          <ChartCard title="Memory and swap" series={mem} format={pct} max={100} extras />
+          <ChartCard title="Memory and swap" series={mem} format={pct} max={100} extras explain="MEMORY" />
           <ChartCard title="Memory pressure" series={psiMem} format={pct} max={100} missing={PSI_MISSING}
             hint="Some: at least one task waited for memory. All: every task did (reclaim or swap thrashing)." />
         </div>
@@ -394,7 +410,9 @@ const HostPage: React.FC = () => {
   const hash = location.hash.replace(/^#/, '');
   const section: SectionId = isSection(hash) ? hash : 'overview';
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const select =(id: SectionId) => navigate({ pathname: location.pathname, search: location.search, hash: id === 'overview' ? '' : id }, { replace: true });
+  const [explain, setExplain] = useState<'CPU' | 'MEMORY' | null>(null);
+  const select = (id: SectionId) => navigate({ pathname: location.pathname, search: location.search, hash: id === 'overview' ? '' : id },
+    { replace: true, state: inPageState(location) }); // stays mounted: see utils/inPageNavigation
   const onTabKey = (e: React.KeyboardEvent, i: number) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
     e.preventDefault();
@@ -453,9 +471,15 @@ const HostPage: React.FC = () => {
         {summary.data && accountId !== undefined && (
           <MarkersContext.Provider value={markers}>
             <ExtrasContext.Provider value={extras}>
-              <Section id={section} s={summary.data} accountId={accountId} changes={changes.data} onSelect={select} />
+              <ExplainContext.Provider value={setExplain}>
+                <Section id={section} s={summary.data} accountId={accountId} changes={changes.data} onSelect={select} />
+              </ExplainContext.Provider>
             </ExtrasContext.Provider>
           </MarkersContext.Provider>
+        )}
+        {explain && accountId !== undefined && (
+          <ExplainPanel accountId={accountId} instanceId={instanceId} signal={explain} onClose={() => setExplain(null)}
+            onSection={(id) => { if (isSection(id)) select(id); }} />
         )}
       </div>
     </div>
