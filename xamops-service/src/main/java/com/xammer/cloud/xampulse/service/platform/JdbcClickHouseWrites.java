@@ -12,7 +12,7 @@ import java.util.Set;
 
 /**
  * Parameterised batch INSERT over the writer pool. Requires the writer account to hold INSERT on the target table
- * (see ClickHouse V006/V008 grants).
+ * (see ClickHouse V006/V008/V010/V014 grants).
  *
  * <p>The table name and every column name are validated against a closed per-table whitelist before any SQL is
  * built, so no identifier can ever come from user text. Rows are bound as parameters and flushed in batches of
@@ -26,7 +26,8 @@ public class JdbcClickHouseWrites implements ClickHouseWrites {
     private static final Map<String, Set<String>> ALLOWED = Map.of(
             "xp_baseline", Set.of("tenant_id", "metric", "instance_id", "hour_of_week", "med", "mad", "updated_at"),
             "xp_events", Set.of("tenant_id", "ts", "kind", "resource", "title", "detail"),
-            "xp_cloudwatch_points", Set.of("tenant_id", "instance_id", "metric", "dimension", "ts", "value", "fetched_at"));
+            "xp_cloudwatch_points", Set.of("tenant_id", "instance_id", "metric", "dimension", "ts", "value", "fetched_at"),
+            "xp_dns_names", Set.of("tenant_id", "instance_id", "ip", "name", "last_seen"));
 
     private final ClickHouseConnections connections;
 

@@ -25,6 +25,14 @@ public class LogFacetService {
         this.executor = executor;
     }
 
+    /** Optional: names the Docker container of each line (log lines carry only its id). */
+    private ContainerNameService containerNames;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setContainerNames(ContainerNameService containerNames) {
+        this.containerNames = containerNames;
+    }
+
     public XpLogFacetsResponse facets(ClientUserDetails user, XpLogFacetsRequest req) {
         QueryScope scope = scopes.build(user, req.scope());
         FilterAst filter = FilterDslParser.parse(req.query());
@@ -43,9 +51,16 @@ public class LogFacetService {
             final LogField f = field;
             final String key = attrKey;
             Map<String, Long> totals = new LinkedHashMap<>();
-            for (ClickHouseExecutor.TenantRows tr : executor.queryEach(scope, s -> builder.facet(s, filter, f, key, topN))) {
+            // Containers are counted by id, then shown by name (several ids can share one, after a redeploy), so a
+            // click filters by name; the query asks for more ids than shown for that merge.
+            int fetch = f == LogField.CONTAINER ? Math.min(50, topN * 3) : topN;
+            for (ClickHouseExecutor.TenantRows tr : executor.queryEach(scope, s -> builder.facet(s, filter, f, key, fetch))) {
                 for (Map<String, Object> r : tr.rows()) {
-                    totals.merge(Rows.s(r, "v"), Rows.l(r, "c"), Long::sum);
+                    String v = Rows.s(r, "v");
+                    if (f == LogField.CONTAINER) {
+                        v = containerNames == null ? v.substring(0, Math.min(12, v.length())) : containerNames.label(tr.tenantId(), v);
+                    }
+                    totals.merge(v, Rows.l(r, "c"), Long::sum);
                 }
             }
             List<XpFacetValue> values = totals.entrySet().stream()

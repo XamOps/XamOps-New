@@ -293,7 +293,8 @@ public class ChangeIntelligenceService {
         } else {
             List<MetricSpec.LabelFilter> byName = List.of(new MetricSpec.LabelFilter("container.name", "=", container));
             out.put("container_cpu:" + container, new Signal("container_cpu", "CPU of " + container, "% of 1 core", 5,
-                    series(s, perMinute, new MetricSpec("container.cpu.utilization", "avg", List.of(), byName), v -> v)));
+                    series(s, perMinute, new MetricSpec(com.xammer.cloud.xampulse.service.query.ContainerCpu.COUNTER, "rate", List.of(), byName),
+                            com.xammer.cloud.xampulse.service.query.ContainerCpu::fromRate)));
             out.put("container_memory:" + container, new Signal("container_memory", "Memory of " + container, "bytes", 50 * 1024 * 1024,
                     series(s, perMinute, new MetricSpec("container.memory.usage.total", "avg", List.of(), byName), v -> v)));
         }

@@ -154,6 +154,20 @@ class XamPulseClickHouseScriptsTest {
     }
 
     @Test
+    void v014KeepsDnsNamesTenantScopedAndDeduplicated() throws Exception {
+        String v014 = script("V014");
+        assertTrue(v014.contains("CREATE TABLE IF NOT EXISTS xp_dns_names"));
+        assertTrue(v014.contains("tenant_id UInt64"));
+        assertTrue(v014.contains("ReplacingMergeTree(last_seen)"), "a pair resent every 10 minutes must replace, not pile up");
+        assertTrue(v014.contains("ORDER BY (tenant_id, ip, name, instance_id)"));
+        assertTrue(v014.contains("TTL toDateTime(last_seen) + toIntervalDay(30)"));
+        assertTrue(v014.contains("GRANT SELECT ON xp_dns_names TO xp_reader_role"));
+        assertTrue(v014.contains("GRANT INSERT, SELECT ON xp_dns_names TO xp_writer_role"));
+        assertTrue(Pattern.compile("ROW POLICY IF NOT EXISTS xp_tenant_dns_names ON xp_dns_names\\s+USING tenant_id = toUInt64OrZero\\(getSetting\\('SQL_xp_tenant'\\)\\) AS permissive TO xp_reader_role")
+                .matcher(v014).find());
+    }
+
+    @Test
     void noSecretsOrPasswordsAreInTheScripts() throws Exception {
         String all = ClickHouseMigrationRunner.loadClasspathScripts().stream().map(s -> s.content().toLowerCase()).collect(Collectors.joining("\n"));
         assertFalse(all.contains("password"));

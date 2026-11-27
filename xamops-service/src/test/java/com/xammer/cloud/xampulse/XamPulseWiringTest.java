@@ -98,6 +98,8 @@ class XamPulseWiringTest {
         @Bean ObjectMapper redisObjectMapper() { return new ObjectMapper(); }
         @Bean CloudAccountAccessService access() { return mock(CloudAccountAccessService.class); }
         @Bean CloudAccountRepository accounts() { return mock(CloudAccountRepository.class); }
+        @Bean com.xammer.cloud.repository.AwsCloudResourceRepository inventory() { return mock(com.xammer.cloud.repository.AwsCloudResourceRepository.class); }
+        @Bean com.xammer.cloud.repository.AwsInventorySyncStateRepository inventorySync() { return mock(com.xammer.cloud.repository.AwsInventorySyncStateRepository.class); }
         @Bean EmailService email() { return mock(EmailService.class); }
         @Bean org.springframework.mail.javamail.JavaMailSender mailSender() { return mock(org.springframework.mail.javamail.JavaMailSender.class); }
         @Bean StringRedisTemplate redis() { return mock(StringRedisTemplate.class); }

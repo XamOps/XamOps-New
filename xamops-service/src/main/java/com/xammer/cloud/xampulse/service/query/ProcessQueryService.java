@@ -25,13 +25,24 @@ public class ProcessQueryService {
     /** Hard cap on rows returned; the drawer shows the top 10 of these. */
     static final int MAX_ROWS = 50;
 
+    /** "Usually": the median over this long before the moment, ending a little before it. */
+    static final java.time.Duration USUAL = java.time.Duration.ofMinutes(60);
+    static final java.time.Duration USUAL_GAP = java.time.Duration.ofMinutes(2);
+
     private final QueryScopeFactory scopes;
     private final ClickHouseExecutor executor;
     private final TenantScopedQueryBuilder builder = new TenantScopedQueryBuilder();
+    private ContainerNameService containerNames;
 
     public ProcessQueryService(QueryScopeFactory scopes, ClickHouseExecutor executor) {
         this.scopes = scopes;
         this.executor = executor;
+    }
+
+    /** Optional: names the container a process runs in (from its cgroup and the container metrics). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setContainerNames(ContainerNameService containerNames) {
+        this.containerNames = containerNames;
     }
 
     /**
@@ -57,6 +68,8 @@ public class ProcessQueryService {
             }
         }
 
+        Map<String, String> names = containerNames == null ? Map.of() : containerNames.names(accountId);
+        Map<String, double[]> usual = usual(scope, instanceId, moment);
         List<XpProcessRow> rows = new ArrayList<>();
         for (Map.Entry<String, Agg> e : byPid.entrySet()) {
             Long pid = parseLong(e.getKey());
@@ -64,13 +77,57 @@ public class ProcessQueryService {
                 continue;
             }
             Agg a = e.getValue();
-            rows.add(new XpProcessRow(pid, a.name == null || a.name.isEmpty() ? e.getKey() : a.name,
-                    a.user == null || a.user.isEmpty() ? null : a.user,
-                    a.cpuPct == null ? 0.0 : a.cpuPct, a.memPct == null ? 0.0 : a.memPct,
-                    null, a.threads));
+            Cgroups.Where w = Cgroups.parse(a.cgroup);
+            String container = w.containerId() == null ? null : names.getOrDefault(w.containerId(), w.containerId().substring(0, 12));
+            String name = a.name == null || a.name.isEmpty() ? e.getKey() : a.name;
+            double[] u = usual.get(name + "\u0000" + (a.cgroup == null ? "" : a.cgroup));
+            rows.add(new XpProcessRow(pid, name, a.user == null || a.user.isEmpty() ? null : a.user,
+                    a.cpuPct == null ? 0.0 : a.cpuPct, a.memPct == null ? 0.0 : a.memPct, null, a.threads, container, w.unit(),
+                    u == null || Double.isNaN(u[0]) ? null : u[0], u == null || Double.isNaN(u[1]) ? null : u[1]));
         }
         rows.sort(Comparator.comparingDouble(XpProcessRow::cpuPct).reversed());
         return rows.size() > MAX_ROWS ? new ArrayList<>(rows.subList(0, MAX_ROWS)) : rows;
+    }
+
+    /**
+     * Per process name and cgroup, the median CPU and memory (percent of the host) over the hour before the moment.
+     * A minute with process data in which the process was absent (under the T1 filter) counts as 0. Empty when that
+     * hour has no process data.
+     */
+    private Map<String, double[]> usual(QueryScope scope, String instanceId, Instant moment) {
+        long to = moment.minus(USUAL_GAP).getEpochSecond();
+        long from = moment.minus(USUAL_GAP).minus(USUAL).getEpochSecond();
+        Map<String, double[]> out = new java.util.HashMap<>();
+        String[] metrics = {"process.cpu.utilization", "process.memory.utilization"};
+        for (int i = 0; i < metrics.length; i++) {
+            Map<String, java.util.TreeMap<Long, Double>> byGroup = new java.util.HashMap<>();
+            java.util.TreeSet<Long> covered = new java.util.TreeSet<>();
+            List<Map<String, Object>> found;
+            try {
+                found = executor.query(builder.processMinutes(scope, instanceId, metrics[i], from, to));
+            } catch (RuntimeException ex) {
+                return Map.of(); // "usually" is extra: the table still shows the processes
+            }
+            if (found == null) {
+                return Map.of();
+            }
+            for (Map<String, Object> r : found) {
+                long m = Rows.l(r, "m");
+                covered.add(m);
+                byGroup.computeIfAbsent(Rows.s(r, "name") + "\u0000" + Rows.s(r, "cgroup"), k -> new java.util.TreeMap<>())
+                        .merge(m, Rows.d(r, "v") * (i == 0 ? 100.0 : 1.0), Double::sum);
+            }
+            final int idx = i;
+            byGroup.forEach((k, series) -> {
+                List<Double> values = new ArrayList<>();
+                covered.forEach(m -> values.add(series.getOrDefault(m, 0.0)));
+                values.sort(Double::compare);
+                int n = values.size();
+                double med = n == 0 ? Double.NaN : n % 2 == 1 ? values.get(n / 2) : (values.get(n / 2 - 1) + values.get(n / 2)) / 2;
+                out.computeIfAbsent(k, x -> new double[] {Double.NaN, Double.NaN})[idx] = Math.round(med * 10) / 10.0;
+            });
+        }
+        return out;
     }
 
     private static Long parseLong(String s) {
@@ -85,6 +142,7 @@ public class ProcessQueryService {
     private static final class Agg {
         String name;
         String user;
+        String cgroup;
         Integer threads;
         Double cpuPct;
         Double memPct;
@@ -97,6 +155,10 @@ public class ProcessQueryService {
             if (user == null) {
                 String u = Rows.s(r, "user");
                 user = u.isEmpty() ? null : u;
+            }
+            if (cgroup == null) {
+                String c = Rows.s(r, "cgroup");
+                cgroup = c.isEmpty() ? null : c;
             }
             if (threads == null) {
                 String t = Rows.s(r, "threads");

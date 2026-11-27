@@ -63,6 +63,35 @@ class TenantScopedQueryBuilderTest {
         out.add(b.counterIncrease(s, "xp.pressure.stall_time", List.of(), "instance_id"));
         out.add(b.alertLogCount(s, f));
         out.add(b.lastHeartbeat(s));
+        FilterAst containers = FilterDslParser.parse("container:api" + SENTINEL + " -container:abcdef012345");
+        out.add(b.search(s, containers, true, 50, null));
+        out.add(b.facet(s, f, LogField.CONTAINER, null, 10));
+        out.add(b.noise(s, f, 100, false));
+        out.add(b.noise(s, f, 50, true));
+        out.add(b.noiseTotals(s, f));
+        out.add(b.noiseCoverage(s));
+        out.add(b.containerNames(s));
+        out.add(b.containerCpuCounters(s, 1_700_000_000L));
+        out.add(b.processMinutes(s, "i-" + SENTINEL, "process.cpu.utilization", 1_700_000_000L, 1_700_003_600L));
+        out.add(b.apmServices(s));
+        out.add(b.apmServiceSdks(s));
+        out.add(b.apmServiceHosts(s, "svc" + SENTINEL));
+        out.add(b.apmOperations(s, "svc" + SENTINEL));
+        out.add(b.apmSeries(s, "svc" + SENTINEL, "GET /x" + SENTINEL, 300));
+        out.add(b.apmCallsOut(s));
+        out.add(b.apmPeerPorts(s, List.of("192.168.176.5" + SENTINEL, "10.0.0.1")));
+        out.add(b.apmPeerCalls(s, List.of("4.150.240.10" + SENTINEL)));
+        out.add(b.apmPeerSamples(s, List.of("4.150.240.10" + SENTINEL)));
+        out.add(b.apmDnsNames(s, List.of("4.150.240.10" + SENTINEL, "2603:1030:7::1")));
+        out.add(b.apmDnsAddresses(s, List.of("management.azure.com" + SENTINEL)));
+        out.add(b.apmEdges(s, 1));
+        out.add(b.apmEdges(s, 4));
+        out.add(b.traceSearch(s, new TenantScopedQueryBuilder.TraceFilter("svc" + SENTINEL, "op" + SENTINEL, true, 250L, "i-1"),
+                TenantScopedQueryBuilder.TraceSort.SLOWEST, 50));
+        out.add(b.traceSearch(s, null, TenantScopedQueryBuilder.TraceSort.RECENT, 20));
+        out.add(b.traceSummaries(s, List.of("0123456789abcdef0123456789abcdef")));
+        out.add(b.trace(s, "0123456789abcdef0123456789abcdef"));
+        out.add(b.apmHostOperations(s, "i-1", 1_700_000_000L, 1_700_003_600L));
         return out;
     }
 
@@ -73,9 +102,28 @@ class TenantScopedQueryBuilderTest {
             int where = sql.indexOf("WHERE ");
             assertTrue(where > 0, sql);
             assertTrue(sql.startsWith("tenant_id IN (?, ?)", where + "WHERE ".length()), "tenant predicate must come first: " + sql);
+            // A lookup of another table inside the statement (the container names) is scoped to the same tenants.
+            for (int at = sql.indexOf("FROM xp_metrics_1h WHERE "); at >= 0; at = sql.indexOf("FROM xp_metrics_1h WHERE ", at + 1)) {
+                assertTrue(sql.startsWith("tenant_id IN (?, ?)", at + "FROM xp_metrics_1h WHERE ".length()), "lookup without tenant predicate: " + sql);
+            }
             assertEquals(TENANTS, q.params().subList(0, 2), sql);
             assertEquals(TENANTS, q.tenantIds());
         }
+    }
+
+    @Test
+    void aContainerIsFilteredByItsNameThroughTheContainerMetricsOrByItsId() {
+        ScopedSql byName = b.search(scope(List.of(7L)), FilterDslParser.parse("container:billops-service"), true, 10, null);
+        assertTrue(byName.sql().contains("container_id IN (SELECT substring(arrayFirst(x -> startsWith(x, ?), splitByChar(?, labels_key)), ?) "
+                + "FROM xp_metrics_1h WHERE tenant_id IN (?) AND metric = ?"), byName.sql());
+        assertTrue(byName.params().contains("container.name=billops-service"), "the name travels as a parameter");
+        assertFalse(byName.sql().contains("'"), "no literal in log SQL: " + byName.sql());
+        ClickHouseExecutor.validate(byName);
+        ScopedSql wild = b.search(scope(List.of(7L)), FilterDslParser.parse("container:billops*"), true, 10, null);
+        assertTrue(wild.params().contains("container.name=billops%"), String.valueOf(wild.params()));
+        ScopedSql byId = b.search(scope(List.of(7L)), FilterDslParser.parse("container:bbbfbd3ba3e4"), true, 10, null);
+        assertTrue(byId.sql().contains("startsWith(container_id, ?)"), byId.sql());
+        assertTrue(byId.params().contains("bbbfbd3ba3e4"));
     }
 
     @Test

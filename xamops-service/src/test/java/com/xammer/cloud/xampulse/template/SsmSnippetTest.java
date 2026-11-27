@@ -61,11 +61,22 @@ class SsmSnippetTest {
     @Test
     void systemdUnitIsHardenedAndStopsWhenTheMarkerExists() {
         for (String line : new String[] {"User=xampulse", "NoNewPrivileges=true", "ProtectSystem=strict", "ProtectHome=true", "PrivateTmp=true",
-                "ReadWritePaths=${STATE_DIR} ${LOG_DIR}", "CapabilityBoundingSet=CAP_DAC_READ_SEARCH", "ConditionPathExists=!${MARKER}",
-                "RestartPreventExitStatus=78"}) {
+                "ReadWritePaths=${STATE_DIR} ${LOG_DIR}", "ConditionPathExists=!${MARKER}", "RestartPreventExitStatus=78",
+                // Exactly these three: reading logs and /proc, which process holds each socket (connections map), and DNS
+                // answers (port 53 only) to name the APIs apps call.
+                "\nCapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE CAP_NET_RAW\n", "\nAmbientCapabilities=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE CAP_NET_RAW\n"}) {
             assertTrue(LINUX.contains(line), "unit is missing " + line);
         }
         assertFalse(LINUX.contains("User=root"));
+        assertFalse(LINUX.contains("CAP_SYS_ADMIN") || LINUX.contains("CAP_NET_ADMIN"), "no broader capability");
+    }
+
+    @Test
+    void aChangedUnitIsRewrittenEvenWhenTheBinariesDidNot() {
+        assertTrue(LINUX.contains("# xampulse-unit-version: ${UNIT_VERSION}\n[Unit]"), "the unit carries its version");
+        int skip = LINUX.indexOf("log \"already up to date\"");
+        int check = LINUX.indexOf("grep -qx \"# xampulse-unit-version: ${UNIT_VERSION}\" \"${UNIT}\"");
+        assertTrue(check > 0 && check < skip, "an older unit is not 'up to date'");
     }
 
     @Test

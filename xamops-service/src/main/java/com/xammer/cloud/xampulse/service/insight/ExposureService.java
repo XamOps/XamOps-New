@@ -54,7 +54,7 @@ public class ExposureService {
     static final Map<Integer, String> COMMON = Map.ofEntries(
             Map.entry(22, "SSH"), Map.entry(25, "SMTP"), Map.entry(53, "DNS"), Map.entry(80, "HTTP"), Map.entry(123, "NTP"),
             Map.entry(443, "HTTPS"), Map.entry(8080, "HTTP (alt)"), Map.entry(8443, "HTTPS (alt)"), Map.entry(9100, "node exporter"),
-            Map.entry(13133, "collector health"));
+            Map.entry(13133, "collector health"), Map.entry(4317, "OpenTelemetry traces (gRPC)"), Map.entry(4318, "OpenTelemetry traces (HTTP)"));
     private static final Set<Integer> WEB = Set.of(80, 443);
 
     private final XamPulseAccessGuard guard;
