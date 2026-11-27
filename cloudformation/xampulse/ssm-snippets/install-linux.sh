@@ -15,6 +15,8 @@ MARKER="${STATE_DIR}/disabled"
 INSTALLED_SHA_FILE="${STATE_DIR}/installed.sha256"
 COSIGN_PUBKEY="/etc/xampulse/cosign.pub"
 UNIT="/etc/systemd/system/xampulse-agent.service"
+# Raised whenever the unit below changes, so an install whose binaries did not change still rewrites it.
+UNIT_VERSION="3"
 
 log() { echo "xampulse-install: $*"; }
 
@@ -106,6 +108,7 @@ fi
 
 SUMS_DIGEST="$(sha256sum "${TMP}/SHA256SUMS" | cut -d' ' -f1)"
 if [ -r "${INSTALLED_SHA_FILE}" ] && [ "$(cat "${INSTALLED_SHA_FILE}")" = "${SUMS_DIGEST}" ] \
+   && grep -qx "# xampulse-unit-version: ${UNIT_VERSION}" "${UNIT}" 2>/dev/null \
    && systemctl is-active --quiet xampulse-agent.service; then
   log "already up to date"
   exit 0
@@ -140,6 +143,7 @@ mv -f "${INSTALL_DIR}/xampulse-otelcol.new" "${INSTALL_DIR}/xampulse-otelcol"
 SERVER_URL="$(echo "${DESIRED_STATE_URL}" | sed 's#/api/v1/agent/xampulse/.*##')"
 
 cat > "${UNIT}" <<EOF
+# xampulse-unit-version: ${UNIT_VERSION}
 [Unit]
 Description=XamPulse agent
 After=network-online.target
@@ -158,8 +162,13 @@ ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 ReadWritePaths=${STATE_DIR} ${LOG_DIR}
-CapabilityBoundingSet=CAP_DAC_READ_SEARCH
-AmbientCapabilities=CAP_DAC_READ_SEARCH
+# CAP_DAC_READ_SEARCH reads logs and /proc. CAP_SYS_PTRACE reads which process holds each socket and each container's
+# network namespace (/proc/<pid>/fd, /proc/<pid>/ns/net) for the connections map; the agent never attaches to,
+# reads the memory of, or changes another process.
+# CAP_NET_RAW reads DNS answers (UDP from port 53 only, filtered in the kernel) to name the APIs apps call: an
+# eBPF tracer often sees only the IP of an HTTPS API. Nothing else is read and nothing is sent or changed.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE CAP_NET_RAW
+AmbientCapabilities=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE CAP_NET_RAW
 
 [Install]
 WantedBy=multi-user.target
