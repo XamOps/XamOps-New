@@ -3,12 +3,13 @@ import { Cloud, Cog, Database, Globe, Inbox, Maximize2, Minus, Plus, Server, typ
 import { CARD_H, CARD_W, layoutServiceMap, neighbourhood, type Icon, type MapCard } from '../../../utils/xampulse/serviceMapLayout';
 import { edgeLabel, formatMs, formatPerMin, namedAddresses } from '../../../utils/xampulse/apm';
 import type { MapLine } from '../../../utils/xampulse/serviceMapLayout';
-import type { XpApmMapNode, XpApmOverview } from '../../../types/xampulse';
+import type { XpApmMapEdge, XpApmMapNode, XpApmOverview } from '../../../types/xampulse';
 
 const ICONS: Record<Icon, LucideIcon> = { service: Server, database: Database, queue: Inbox, aws: Cloud, globe: Globe, system: Cog };
 
 const pct = (v: number) => `${v < 10 ? v.toFixed(1) : Math.round(v)}%`;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const mapEdgeKey = (e: Pick<XpApmMapEdge, 'from' | 'to'>): string => `${e.from}>${e.to}`;
 
 /** A lit line's label: its rate, and its error share when there is one (the panel under the map has the rest). */
 function shortLabel(l: MapLine, minutes: number): string {
@@ -59,10 +60,20 @@ function stats(c: MapCard): string {
  * as cards with their own numbers and curved lines whose thickness and moving dots follow the traffic; red lines carry
  * errors. Hover or select a card to light up what it talks to. The same map is listed in words for screen readers.
  */
-const ServiceFlowMap: React.FC<{ overview: XpApmOverview; minutes: number; focus: string | null; onSelect: (n: XpApmMapNode) => void }> = ({ overview, minutes, focus, onSelect }) => {
+const ServiceFlowMap: React.FC<{
+  overview: XpApmOverview; minutes: number; focus: string | null; edgeFocus?: string | null;
+  onSelect: (n: XpApmMapNode) => void; onSelectEdge?: (e: XpApmMapEdge) => void;
+}> = ({ overview, minutes, focus, edgeFocus = null, onSelect, onSelectEdge }) => {
   const layout = useMemo(() => layoutServiceMap(overview, minutes), [overview, minutes]);
   const [hover, setHover] = useState<string | null>(null);
-  const near = useMemo(() => neighbourhood(layout, hover ?? focus), [layout, hover, focus]);
+  const near = useMemo(() => {
+    const byNode = neighbourhood(layout, hover ?? focus);
+    if (byNode || !edgeFocus) return byNode;
+    const line = layout.lines.findIndex((l) => mapEdgeKey(l.edge) === edgeFocus);
+    if (line < 0) return null;
+    const edge = layout.lines[line].edge;
+    return { nodes: new Set([edge.from, edge.to]), lines: new Set([line]) };
+  }, [layout, hover, focus, edgeFocus]);
   const box = useRef<HTMLDivElement | null>(null);
   const [fit, setFit] = useState(1);
   const [zoom, setZoom] = useState<number | null>(null); // null: fit the width
@@ -91,14 +102,29 @@ const ServiceFlowMap: React.FC<{ overview: XpApmOverview; minutes: number; focus
             <svg className="xp-smap__lines" width={layout.width} height={layout.height} aria-hidden="true">
               {layout.lines.map((l, i) => {
                 const on = !near || near.lines.has(i);
+                const selected = mapEdgeKey(l.edge) === edgeFocus;
                 return (
-                  <g key={`${l.edge.from}>${l.edge.to}`} className={`xp-smap__line${l.err ? ' xp-smap__line--err' : ''}${on ? '' : ' xp-smap__dim'}`}>
+                  <g key={mapEdgeKey(l.edge)} className={`xp-smap__line${l.err ? ' xp-smap__line--err' : ''}${selected ? ' xp-smap__line--sel' : ''}${on ? '' : ' xp-smap__dim'}`}>
                     <path className="xp-smap__base" d={l.d} style={{ strokeWidth: l.width }} />
                     <path className="xp-smap__flow" d={l.d} style={{ strokeWidth: Math.max(1.5, l.width * 0.55), animationDuration: `${l.flowSec}s` }} />
                   </g>
                 );
               })}
             </svg>
+            {onSelectEdge && (
+              <svg className="xp-smap__lines xp-smap__hits" width={layout.width} height={layout.height} aria-label="Service connections">
+                {layout.lines.map((l) => {
+                  const from = label.get(l.edge.from) ?? l.edge.from;
+                  const to = label.get(l.edge.to) ?? l.edge.to;
+                  const selected = mapEdgeKey(l.edge) === edgeFocus;
+                  return <path key={mapEdgeKey(l.edge)} d={l.d} className="xp-smap__hit" tabIndex={0} role="button" aria-pressed={selected}
+                    aria-label={`${from} calls ${to}: ${edgeLabel(l.edge, minutes)}. Open connected operations.`}
+                    onClick={() => onSelectEdge(l.edge)} onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelectEdge(l.edge); }
+                    }}><title>{from} → {to}: select to see connected operations</title></path>;
+                })}
+              </svg>
+            )}
             {near && (
               // Above the cards, so a label is never hidden behind one; halfway along its line.
               <svg className="xp-smap__lines xp-smap__labels" width={layout.width} height={layout.height} aria-hidden="true">

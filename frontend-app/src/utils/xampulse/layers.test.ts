@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ancestors, connectionsOf, descendants, groupsOf, layerModel, nothingBelow, stackOf, tierGraph, tierSummary } from './layers';
+import { ancestors, connectionsOf, descendants, filterTrafficRows, findTrafficFocus, groupsOf, layerModel, nothingBelow, stackOf, tierGraph, tierSummary } from './layers';
 import type { XpInfraResource, XpInfrastructure } from '../../types/xampulse';
 
 const base = { accountId: 1, region: 'ap-south-1', telemetryAvailable: false, telemetry: [], missing: [], why: '', source: 'AWS_INVENTORY' as const };
@@ -82,6 +82,7 @@ describe('infrastructure layers', () => {
     const withDb = layerModel({ ...x, resources: [...x.resources, r({ resourceId: 'orders', resourceType: 'RDS_INSTANCE', visibility: 'OBSERVED' })] }, x.resources);
     const host = connectionsOf(withDb, { ...x, resources: [...x.resources, r({ resourceId: 'orders', resourceType: 'RDS_INSTANCE', visibility: 'OBSERVED' })] }, withDb.byKey.get(web.key)!)!;
     expect(host.out.map((c) => `${c.process}>${c.label}:${c.port}${c.active ? '' : ' idle'}`)).toEqual(['java>orders:5432', 'sshd>Internet:443 idle']);
+    expect(host.out.map((c) => c.scope)).toEqual(['internal', 'external']);
     expect(host.out[0].details).toBe('1:RDS_INSTANCE:orders'); // not in the layers: opens its details
     expect(host.in.map((c) => `${c.label}>${c.process}:${c.port}`)).toEqual(['db-01>java:8080']);
     expect(host.in[0].focus).toBe(db.key); // a host in the layers: selects it
@@ -93,7 +94,17 @@ describe('infrastructure layers', () => {
       serverLabel: 'web-01', port: 5432, count: 1, lastSeen: '2026-11-25T09:59:00Z', active: true, evidence: 'e4' }] };
     const mc = layerModel(withC, x.resources);
     expect(connectionsOf(mc, withC, mc.byKey.get(redis.key)!)!.out.map((c) => `${c.otherProcess}:${c.port}`)).toEqual(['postgres:5432']);
-    expect(connectionsOf(m, x, m.tiers.zones[0])).toBeNull(); // zones: none of their own
+    expect(connectionsOf(mc, withC, mc.byKey.get(redisSw.key)!).out.map((c) => `${c.otherProcess}:${c.port}`)).toEqual(['postgres:5432']); // service inherits its container's flow
+
+    // A zone aggregates only flows that cross its boundary; db-01 -> web-01 stays inside and is not duplicated.
+    const zone = connectionsOf(withDb, { ...x, resources: [...x.resources, r({ resourceId: 'orders', resourceType: 'RDS_INSTANCE', visibility: 'OBSERVED' })] }, withDb.tiers.zones[0]);
+    expect(zone.out.map((c) => `${c.label}:${c.port}`).sort()).toEqual(['Internet:443', 'orders:5432']);
+    expect(zone.in).toEqual([]);
+
+    expect(filterTrafficRows(host.out, { activity: 'active', scope: 'all', port: '', peer: '' }).map((c) => c.label)).toEqual(['orders']);
+    expect(filterTrafficRows(host.out, { activity: 'all', scope: 'external', port: '', peer: '' }).map((c) => c.label)).toEqual(['Internet']);
+    expect(filterTrafficRows(host.out, { activity: 'all', scope: 'all', port: '5432', peer: 'order' })).toHaveLength(1);
+    expect(findTrafficFocus(mc, 'redis-uat', 1)?.key).toBe(redis.key); // APM service name opens its container traffic.
   });
 
   it('keeps processes of one name in different places apart, and their connections with them (agent 1.4.3)', () => {

@@ -176,6 +176,12 @@ export interface XpApmPeerCall {
   p50Ms?: number; p95Ms?: number; lastSeen?: string; exampleTraceId?: string; exampleAt?: string; exampleFailed: boolean;
 }
 export interface XpApmPeerCalls { peers: string[]; recognized?: string; calls: XpApmPeerCall[] }
+/** One endpoint or operation observed on a parent-linked call between two traced services. */
+export interface XpApmServiceCall {
+  request: string; calls: number; errors: number; statusCodes: number[]; p50Ms?: number; p95Ms?: number;
+  lastSeen?: string; exampleTraceId?: string; exampleAt?: string; exampleFailed: boolean;
+}
+export interface XpApmServiceCalls { accountId: number; caller: string; callee: string; calls: XpApmServiceCall[] }
 export interface XpApmOverview { services: XpApmService[]; nodes: XpApmMapNode[]; edges: XpApmMapEdge[]; mapSampled: boolean; notes: string[] }
 export interface XpApmOperation {
   name: string; kind: string; entry: boolean; dbSystem?: string; peer?: string; calls: number; errors: number; errorPct: number;

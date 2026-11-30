@@ -4,7 +4,7 @@
  * then, which fails the checkout up the chain. Deterministic, built with the server's rules. DEMO figures.
  */
 import type {
-  XpApmMapEdge, XpApmMapNode, XpApmOperation, XpApmOverview, XpApmPeerCall, XpApmPeerCalls, XpApmPoint, XpApmService, XpApmServiceDetail, XpApmSpan, XpApmTrace, XpApmTraceRow,
+  XpApmMapEdge, XpApmMapNode, XpApmOperation, XpApmOverview, XpApmPeerCall, XpApmPeerCalls, XpApmPoint, XpApmService, XpApmServiceCalls, XpApmServiceDetail, XpApmSpan, XpApmTrace, XpApmTraceRow,
 } from '../types/xampulse';
 
 const ACCOUNT_ID = 1;
@@ -173,15 +173,37 @@ export function apmTrace(id: string, at?: number): XpApmTrace | null {
 }
 
 /** What the demo shop asked of an outside address (the map's panel). DEMO figures. */
-export function apmPeerCalls(peers: string[], from: number, to: number): XpApmPeerCalls {
+export function apmPeerCalls(peers: string[], from: number, to: number, caller?: string): XpApmPeerCalls {
   const minutes = Math.max(1, (to - from) / MIN);
   const calls: XpApmPeerCall[] = [];
-  if (peers.includes('api.stripe.com')) {
+  if (peers.includes('api.stripe.com') && (!caller || caller === 'payments')) {
     const n = Math.round(31 * minutes);
     calls.push({ caller: 'payments', request: 'POST /v1/charges', calls: n, failed: Math.round(n * 0.039), noResponse: 0, statusCodes: [200, 504],
       p50Ms: 180, p95Ms: 3000, lastSeen: new Date(to - 40_000).toISOString(), exampleTraceId: traceId(4), exampleAt: new Date(to - 4 * 37_000).toISOString(), exampleFailed: true });
   }
   return { peers, calls };
+}
+
+/** Endpoints seen specifically on one service-to-service edge in the demo shop. */
+export function apmServiceCalls(caller: string, callee: string, from: number, to: number): XpApmServiceCalls {
+  const overview = apmOverview(from, to);
+  const edge = overview.edges.find((e) => e.from === svcId(caller) && e.to === svcId(callee));
+  const connected: Record<string, string[]> = {
+    'storefront>orders-api': ['POST /api/orders'],
+    'orders-api>payments': ['POST /charge'],
+    'orders-api>inventory-worker': ['orders.created process'],
+  };
+  const names = connected[`${caller}>${callee}`] ?? [];
+  const endpointDefs = OPS[callee]?.endpoints.filter(([name]) => names.includes(name)) ?? [];
+  const total = edge?.calls ?? 0;
+  const calls = endpointDefs.map(([request, , , errPct, p95], index) => {
+    const n = index === endpointDefs.length - 1 ? total : Math.round(total / Math.max(1, endpointDefs.length));
+    const errors = Math.round((n * errPct) / 100);
+    return { request, calls: n, errors, statusCodes: errors ? [200, 502] : [200], p50Ms: round(p95 * 0.35), p95Ms: p95,
+      lastSeen: new Date(to - 20_000).toISOString(), exampleTraceId: traceId(errors ? 4 : 1),
+      exampleAt: new Date(to - (errors ? 4 : 1) * 37_000).toISOString(), exampleFailed: errors > 0 };
+  });
+  return { accountId: ACCOUNT_ID, caller, callee, calls };
 }
 
 export function apmTraces(from: number, to: number, q: { service?: string; operation?: string; errors?: boolean; minMs?: number; sort?: string; limit?: number }): XpApmTraceRow[] {

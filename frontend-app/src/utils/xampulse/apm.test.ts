@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edgeLabel, errorHealth, formatMs, formatPerMin, selfTime, spanWhat, timeShares, tracedBy, visibleMap, waterfall } from './apm';
+import { edgeLabel, errorHealth, formatMs, formatPerMin, mapServiceCounts, selfTime, spanWhat, timeShares, tracedBy, visibleMap, waterfall } from './apm';
 import { CARD_W, layoutServiceMap, neighbourhood } from './serviceMapLayout';
 import type { XpApmOverview, XpApmSpan } from '../../types/xampulse';
 
@@ -103,6 +103,13 @@ describe('APM trace helpers', () => {
     expect(visibleMap(uat, true)).toBe(uat);
   });
 
+  it('counts every mapped service and hidden system process, including callers with no inbound requests', () => {
+    const withOutgoingOnly: XpApmOverview = { ...uat,
+      nodes: [...uat.nodes, { id: 'svc:1:media-ops-service', label: 'media-ops-service', kind: 'SERVICE', accountId: 1, service: 'media-ops-service' }],
+      edges: [...uat.edges, { from: 'svc:1:media-ops-service', to: 'svc:1:xamops-service', calls: 3, errors: 0, measured: true }] };
+    expect(mapServiceCounts(withOutgoingOnly)).toEqual({ nonSystem: 3, receivingRequests: 2, outgoingOnly: 1, system: 2 });
+  });
+
   it('says what traced a service', () => {
     expect(tracedBy(uat.services[1])).toBe('eBPF (Beyla) · java');
     expect(tracedBy(uat.services[2])).toBe('eBPF (Beyla)');
@@ -123,7 +130,7 @@ describe('APM trace helpers', () => {
         { from: 'svc:1:xamops-service', to: 'db:1:postgresql:10.0.0.5', calls: 6, errors: 0, measured: true }],
     };
     const l = layoutServiceMap(withData, 60);
-    expect(l.columns.map((c) => c.title)).toEqual(['Entry points', 'Services', 'Databases and queues', 'Outside services']);
+    expect(l.columns.map((c) => c.title)).toEqual(['Ingress / entry points', 'Services', 'Databases and queues', 'Egress / outside services']);
     const card = (id: string) => l.cards.find((c) => c.node.id === id)!;
     expect(card('svc:1:api-gateway').role).toBe('entry');
     expect(card('svc:1:xamops-service').role).toBe('service');
@@ -160,7 +167,7 @@ describe('APM trace helpers', () => {
     expect(role('media-ops-service')).toBe('service');
     expect(role('xamops-forecast-uat')).toBe('service');
     expect(role('service-registry')).toBe('service');
-    expect(l.columns.map((c) => c.title)).toEqual(['Entry points', 'Services']);
+    expect(l.columns.map((c) => c.title)).toEqual(['Ingress / entry points', 'Services']);
   });
 
   it('survives services that call each other in a loop', () => {

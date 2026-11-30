@@ -3,20 +3,26 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { ArrowLeft, Network, Waypoints } from 'lucide-react';
 import { inPageState } from '../../utils/inPageNavigation';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
-import { useApmPeerCalls, useApmService, useApmServices, useApmTrace, useApmTraces } from '../../hooks/xampulse/useXamPulseQueries';
+import { useApmPeerCalls, useApmService, useApmServiceCalls, useApmServices, useApmTrace, useApmTraces } from '../../hooks/xampulse/useXamPulseQueries';
 import { Card, Drawer, EmptyState, ErrorState, KpiTile, PageHead, SkeletonBlock } from '../../components/XamPulse/ui/ui';
 import { TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/charts/TimeSeriesChart';
-import ServiceFlowMap from '../../components/XamPulse/apm/ServiceFlowMap';
+import ServiceFlowMap, { mapEdgeKey } from '../../components/XamPulse/apm/ServiceFlowMap';
 import { TraceView } from '../../components/XamPulse/apm/TraceView';
 import { TraceSetupHelp } from '../../components/XamPulse/apm/TraceSetupHelp';
 import { xamPulseHostPath, xamPulsePath } from '../../constants/xampulseTabs';
 import { formatAgo, formatClock, formatCount } from '../../utils/xampulse/format';
-import { errorHealth, formatMs, formatPerMin, namedAddresses, tracedBy, visibleMap } from '../../utils/xampulse/apm';
+import { edgeLabel, errorHealth, formatMs, formatPerMin, mapServiceCounts, namedAddresses, tracedBy, visibleMap } from '../../utils/xampulse/apm';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
-import type { XpApmMapNode, XpApmOperation, XpApmOverview, XpApmService, XpApmTraceRow } from '../../types/xampulse';
+import type { XpApmMapEdge, XpApmMapNode, XpApmOperation, XpApmOverview, XpApmService, XpApmServiceCall, XpApmTraceRow } from '../../types/xampulse';
 import '../../styles/xampulse-apm.css';
 
 const pct = (v: number) => `${v < 10 && v > 0 ? v.toFixed(1) : Math.round(v)}%`;
+const withParams = (path: string, values: Record<string, string | number | undefined>): string => {
+  const extra = new URLSearchParams();
+  Object.entries(values).forEach(([k, v]) => { if (v !== undefined && v !== '') extra.set(k, String(v)); });
+  const q = extra.toString();
+  return q ? `${path}${path.includes('?') ? '&' : '?'}${q}` : path;
+};
 
 /** The URL keeps what is open (a service, a trace), so a link opens the same view. */
 function useApmParams() {
@@ -227,16 +233,16 @@ export function peersOf(node: XpApmMapNode): string[] {
  * What was asked of an outside node: each caller's requests with their outcome (failed, or no response seen when the
  * tracer could not read the answer), status codes, latency and when, with an example trace and the caller's logs then.
  */
-const PeerCalls: React.FC<{ accountId: number; peers: string[]; onTrace: (r: XpApmTraceRow) => void }> = ({ accountId, peers, onTrace }) => {
+const PeerCalls: React.FC<{ accountId: number; peers: string[]; caller?: string; onTrace: (r: XpApmTraceRow) => void }> = ({ accountId, peers, caller, onTrace }) => {
   const ctx = useViewContext();
-  const q = useApmPeerCalls(accountId, ctx.from, ctx.to, peers);
+  const q = useApmPeerCalls(accountId, ctx.from, ctx.to, peers, caller);
   if (q.isLoading) return <SkeletonBlock height={90} label="Loading what was called" />;
   if (q.error) return <ErrorState error={q.error} compact onRetry={() => { void q.refetch(); }} />;
   if (!q.data || !q.data.calls.length) return <p className="xp-muted" style={{ margin: 0 }}>No calls in this range.</p>;
   const unknown = q.data.calls.some((c) => c.noResponse > 0);
   return (
     <div className="xp-apm-sel__members">
-      <h4>What was called{q.data.recognized ? ` · ${q.data.recognized}` : ''}</h4>
+      <h4>{caller ? 'Observed operations on this connection' : 'What was called'}{q.data.recognized ? ` · ${q.data.recognized}` : ''}</h4>
       <div className="xp-table-wrap"><table className="xp-table xp-table--compact">
         <caption className="xp-sr">Requests made to this address, most first</caption>
         <thead><tr><th scope="col">From</th><th scope="col">Request</th><th scope="col" className="xp-num">Calls</th><th scope="col">Outcome</th>
@@ -281,13 +287,97 @@ const PeerCalls: React.FC<{ accountId: number; peers: string[]; onTrace: (r: XpA
   );
 };
 
+/** Operations on one parent-linked service-to-service connection, loaded only after its line is selected. */
+const ServiceConnectionCalls: React.FC<{ accountId: number; caller: string; callee: string; onTrace: (r: XpApmTraceRow) => void }> = ({ accountId, caller, callee, onTrace }) => {
+  const ctx = useViewContext();
+  const q = useApmServiceCalls(accountId, caller, callee, ctx.from, ctx.to);
+  if (q.isLoading) return <SkeletonBlock height={100} label="Loading connected operations" />;
+  if (q.error) return <ErrorState error={q.error} compact onRetry={() => { void q.refetch(); }} />;
+  if (!q.data?.calls.length) return <p className="xp-muted" style={{ margin: 0 }}>No parent-linked server operation was received for this connection. The line may have been inferred from its destination and port, or the downstream span may be missing.</p>;
+  return (
+    <div className="xp-apm-sel__members">
+      <h4>Observed operations on this connection</h4>
+      <div className="xp-table-wrap"><table className="xp-table xp-table--compact">
+        <caption className="xp-sr">Operations called from {caller} to {callee}, busiest first</caption>
+        <thead><tr><th scope="col">Endpoint or operation</th><th scope="col" className="xp-num">Calls</th><th scope="col">Outcome</th>
+          <th scope="col" className="xp-num">p50</th><th scope="col" className="xp-num">p95</th><th scope="col">Last</th><th scope="col"><span className="xp-sr">Actions</span></th></tr></thead>
+        <tbody>{q.data.calls.map((c: XpApmServiceCall) => {
+          const ok = Math.max(0, c.calls - c.errors);
+          return (
+            <tr key={c.request}>
+              <td className="xp-mono" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{c.request}</td>
+              <td className="xp-num">{formatCount(c.calls)}</td>
+              <td>{c.errors > 0 && <span data-status="critical">{formatCount(c.errors)} failed</span>}
+                {c.errors > 0 && ok > 0 && ' · '}{ok > 0 && <span>{formatCount(ok)} completed</span>}
+                {c.statusCodes.length > 0 && <span className="xp-muted"> · HTTP {c.statusCodes.join(', ')}</span>}</td>
+              <td className="xp-num xp-mono">{formatMs(c.p50Ms)}</td><td className="xp-num xp-mono">{formatMs(c.p95Ms)}</td>
+              <td className="xp-muted">{c.lastSeen ? formatClock(c.lastSeen) : '—'}</td>
+              <td>{c.exampleTraceId && c.exampleAt && <button type="button" className="xp-linkbtn" onClick={() => onTrace({ accountId,
+                traceId: c.exampleTraceId!, spanId: '', ts: c.exampleAt!, service: callee, name: c.request, durationMs: 0,
+                status: c.exampleFailed ? 'ERROR' : 'UNSET' })}>{c.exampleFailed ? 'A failed one' : 'An example'}</button>}</td>
+            </tr>
+          );
+        })}</tbody>
+      </table></div>
+    </div>
+  );
+};
+
+/** The selected map line: aggregate traffic plus the concrete operations observed on that caller-to-callee path. */
+const EdgeDetails: React.FC<{ o: XpApmOverview; edge: XpApmMapEdge; minutes: number; onClose: () => void; onTrace: (r: XpApmTraceRow) => void }> = ({ o, edge, minutes, onClose, onTrace }) => {
+  const ctx = useViewContext();
+  const from = o.nodes.find((n) => n.id === edge.from);
+  const to = o.nodes.find((n) => n.id === edge.to);
+  if (!from || !to) return null;
+  const accountId = from.accountId ?? to.accountId;
+  const caller = from.kind === 'SERVICE' ? from.service : undefined;
+  const callee = to.kind === 'SERVICE' ? to.service : undefined;
+  const peers = peersOf(to).slice(0, 50);
+  const aws = to.id.startsWith('aws:');
+  const infraHref = accountId !== undefined && caller ? withParams(ctx.link(xamPulsePath('infrastructure'), { accountIds: [accountId] }), {
+    view: 'layers', traffic: caller, trafficAccount: accountId, peer: to.kind === 'EXTERNAL' ? 'Internet' : to.label,
+  }) : null;
+  return (
+    <section className="xp-apm-sel" aria-label={`Selected connection: ${from.label} to ${to.label}`}>
+      <div className="xp-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <strong>{from.label} → {to.label}</strong>
+        <span className="xp-muted">{edgeLabel(edge, minutes)}</span>
+        <span className="xp-spacer" />
+        {infraHref && <Link className="xp-btn xp-btn--sm" to={infraHref}><Network size={13} aria-hidden="true" /> View network traffic</Link>}
+        <button type="button" className="xp-btn xp-btn--ghost xp-btn--sm" onClick={onClose}>Clear connection</button>
+      </div>
+      <div className="xp-apm-sel__cols">
+        {accountId !== undefined && caller && callee && <ServiceConnectionCalls accountId={accountId} caller={caller} callee={callee} onTrace={onTrace} />}
+        {accountId !== undefined && caller && !callee && peers.length > 0 && <PeerCalls accountId={accountId} peers={peers} caller={caller} onTrace={onTrace} />}
+        {aws && to.members && to.members.length > 0 && (
+          <div className="xp-apm-sel__members">
+            <h4>AWS services represented by this node</h4>
+            <p className="xp-muted" style={{ margin: '0 0 6px', fontSize: 12 }}>These member totals cover all callers represented by the grouped AWS node.</p>
+            <div className="xp-table-wrap"><table className="xp-table xp-table--compact">
+              <caption className="xp-sr">AWS services represented by the selected grouped node</caption>
+              <thead><tr><th scope="col">Service</th><th scope="col" className="xp-num">Calls</th><th scope="col" className="xp-num">Failed</th><th scope="col" className="xp-num">p95</th></tr></thead>
+              <tbody>{to.members.slice(0, 40).map((m) => <tr key={m.label}><td>{m.label}</td><td className="xp-num">{formatPerMin(m.calls / minutes)}</td>
+                <td className="xp-num" data-status={m.errors ? 'critical' : undefined}>{m.errors ? formatCount(m.errors) : '—'}</td><td className="xp-num xp-mono">{formatMs(m.p95Ms)}</td></tr>)}</tbody>
+            </table></div>
+          </div>
+        )}
+        {!callee && peers.length === 0 && !aws && <p className="xp-muted" style={{ margin: 0 }}>No operation-level details were recorded for this connection.</p>}
+      </div>
+    </section>
+  );
+};
+
 /** The selected map node: what it is, its calls in and out, what a grouped node stands for, and a way in. */
 const MapDetails: React.FC<{ o: XpApmOverview; node: XpApmMapNode; minutes: number; onOpen: (accountId: number, service: string) => void; onClose: () => void;
   onTrace: (r: XpApmTraceRow) => void }> = ({ o, node, minutes, onOpen, onClose, onTrace }) => {
+  const ctx = useViewContext();
   const label = useMemo(() => new Map(o.nodes.map((n) => [n.id, n.label])), [o.nodes]);
   const into = o.edges.filter((e) => e.to === node.id);
   const out = o.edges.filter((e) => e.from === node.id);
   const svc = node.kind === 'SERVICE' ? o.services.find((s) => s.accountId === node.accountId && s.service === node.service) : undefined;
+  const infraHref = node.kind === 'SERVICE' && node.service && node.accountId ? withParams(ctx.link(xamPulsePath('infrastructure'), { accountIds: [node.accountId] }), {
+    view: 'layers', traffic: node.service, trafficAccount: node.accountId,
+  }) : null;
   const what = node.kind === 'SERVICE' ? (node.system ? 'System process' : 'Service') : node.kind === 'DATABASE' ? 'Database (seen from the calls to it)'
     : node.kind === 'QUEUE' ? 'Queue (seen from the messages sent to it)'
     : namedAddresses(node).length ? 'Remote API (named from the DNS lookups on its callers\' hosts)' : 'Remote host (seen from the calls to it)';
@@ -306,11 +396,12 @@ const MapDetails: React.FC<{ o: XpApmOverview; node: XpApmMapNode; minutes: numb
         {node.kind === 'SERVICE' && node.service && node.accountId && (
           <button type="button" className="xp-btn xp-btn--sm xp-btn--primary" onClick={() => onOpen(node.accountId!, node.service!)}>Open {node.service}</button>
         )}
+        {infraHref && <Link className="xp-btn xp-btn--sm" to={infraHref}><Network size={13} aria-hidden="true" /> View network traffic</Link>}
         <button type="button" className="xp-btn xp-btn--ghost xp-btn--sm" onClick={onClose}>Clear selection</button>
       </div>
       <div className="xp-apm-sel__cols">
-        {into.length > 0 && <div><h4>Called by</h4><ul>{into.map((e) => row(e, e.from))}</ul></div>}
-        {out.length > 0 && <div><h4>Calls</h4><ul>{out.map((e) => row(e, e.to))}</ul></div>}
+        {into.length > 0 && <div><h4>Application ingress · called by</h4><ul>{into.map((e) => row(e, e.from))}</ul></div>}
+        {out.length > 0 && <div><h4>Application egress · calls</h4><ul>{out.map((e) => row(e, e.to))}</ul></div>}
         {node.accountId !== undefined && peersOf(node).length > 0 && <PeerCalls accountId={node.accountId} peers={peersOf(node).slice(0, 50)} onTrace={onTrace} />}
         {node.members && node.members.length > 0 && (
           <div className="xp-apm-sel__members">
@@ -340,11 +431,17 @@ const ApmTab: React.FC = () => {
   const overview = useApmServices(ctx.effectiveAccountIds, ctx.from, ctx.to);
   const trace = useApmTrace(p.traceAccount, p.trace, p.at);
   const [focus, setFocus] = useState<string | null>(null);
+  const [edgeFocus, setEdgeFocus] = useState<string | null>(null);
   const [showSystem, setShowSystem] = useState(false);
   const minutes = Math.max(1, (ctx.toMs - ctx.fromMs) / 60_000);
   const visible = useMemo(() => (overview.data ? visibleMap(overview.data, showSystem) : undefined), [overview.data, showSystem]);
-  const systemCount = overview.data?.services.filter((s) => s.system).length ?? 0;
+  const counts = overview.data ? mapServiceCounts(overview.data) : { nonSystem: 0, receivingRequests: 0, outgoingOnly: 0, system: 0 };
+  const systemCount = counts.system;
   const selected = visible?.nodes.find((n) => n.id === focus);
+  const selectedEdge = visible?.edges.find((e) => mapEdgeKey(e) === edgeFocus);
+  const pageSub = counts.nonSystem
+    ? `${counts.nonSystem} non-system service${counts.nonSystem === 1 ? '' : 's'} sent spans in this range: ${counts.receivingRequests} received requests${counts.outgoingOnly ? ` and ${counts.outgoingOnly} only made outgoing calls` : ''}.${systemCount ? ` ${systemCount} system process${systemCount === 1 ? '' : 'es'} ${showSystem ? 'also shown' : 'hidden'}.` : ''} Select a service or connection for details.`
+    : 'Requests followed through your services: endpoints, latency, errors, and what each request called.';
   // The XamOps top bar would title-case the URL's last segment ("Apm").
   const topbar = useOptionalTopbarDispatch();
   useEffect(() => {
@@ -362,10 +459,7 @@ const ApmTab: React.FC = () => {
         ? <ServiceView accountId={p.serviceAccount} service={p.service} host={p.host} onBack={() => p.set({ service: null, serviceAccount: null, host: null })} onTrace={openTrace} />
         : (
           <div className="xp-apm">
-            <PageHead icon={Waypoints} title="APM"
-              sub={visible?.services.length
-                ? `${visible.services.length} service${visible.services.length === 1 ? '' : 's'} sent traces in this range${!showSystem && systemCount ? ` (and ${systemCount} system process${systemCount === 1 ? '' : 'es'}, hidden)` : ''}. Open one for its endpoints, calls out and requests.`
-                : 'Requests followed through your services: endpoints, latency, errors, and what each request called.'} />
+            <PageHead icon={Waypoints} title="APM" sub={pageSub} />
             {overview.isLoading && <SkeletonBlock height={320} label="Loading services" />}
             {overview.error && <ErrorState error={overview.error} onRetry={() => { void overview.refetch(); }} />}
             {overview.data && overview.data.services.length === 0 && (
@@ -376,20 +470,24 @@ const ApmTab: React.FC = () => {
               <>
                 <Card title={<span className="xp-row" style={{ gap: 6 }}><Network size={14} aria-hidden="true" /> Service map</span>}
                   actions={systemCount > 0 && (
-                    <button type="button" className="xp-btn xp-btn--sm" aria-pressed={showSystem} onClick={() => { setShowSystem((v) => !v); setFocus(null); }}
+                    <button type="button" className="xp-btn xp-btn--sm" aria-pressed={showSystem} onClick={() => { setShowSystem((v) => !v); setFocus(null); setEdgeFocus(null); }}
                       title="Host daemons and agents (dockerd, the SSM agent, XamPulse's own collector...) that an eBPF tracer traces along with your apps">
                       {showSystem ? 'Hide' : 'Show'} system processes ({systemCount})
                     </button>
                   )}>
-                  <ServiceFlowMap overview={visible} minutes={minutes} focus={focus} onSelect={(n) => setFocus(n.id === focus ? null : n.id)} />
+                  <ServiceFlowMap overview={visible} minutes={minutes} focus={focus} edgeFocus={edgeFocus}
+                    onSelect={(n) => { setEdgeFocus(null); setFocus(n.id === focus ? null : n.id); }}
+                    onSelectEdge={(e) => { setFocus(null); const key = mapEdgeKey(e); setEdgeFocus(key === edgeFocus ? null : key); }} />
                   {selected
                     ? <MapDetails o={visible} node={selected} minutes={minutes} onOpen={openService} onClose={() => setFocus(null)} onTrace={openTrace} />
-                    : <p className="xp-muted" style={{ margin: '6px 0 0', fontSize: 12 }}>
-                        Select a node for its calls in and out. Databases, queues and remote hosts are drawn from the calls to them (they send no
-                        traces); AWS APIs are one node, and the quietest remote hosts are folded into one. {overview.data.notes.join(' ')}
-                      </p>}
+                    : selectedEdge
+                      ? <EdgeDetails o={visible} edge={selectedEdge} minutes={minutes} onClose={() => setEdgeFocus(null)} onTrace={openTrace} />
+                      : <p className="xp-muted" style={{ margin: '6px 0 0', fontSize: 12 }}>
+                          Select a node for its calls in and out, or select a connection line for the concrete endpoints and operations seen on it.
+                          Databases, queues and remote hosts are drawn from calls to them; AWS APIs are one node, and the quietest remote hosts are folded into one. {overview.data.notes.join(' ')}
+                        </p>}
                 </Card>
-                <Card title="Services">
+                <Card title="Services receiving requests">
                   {visible.services.length
                     ? <ServiceTable services={visible.services} multiAccount={multiAccount} onOpen={(s) => openService(s.accountId, s.service)} />
                     : <p className="xp-muted" style={{ margin: 0 }}>Only system processes sent traces in this range.</p>}

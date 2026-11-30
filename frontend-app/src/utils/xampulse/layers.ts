@@ -166,17 +166,32 @@ export function nothingBelow(n: LayerNode, below: Record<Tier, LayerNode[]>): st
   return null;
 }
 
-/** One line of "Talks to" or "Used by": the other end, where to go for it, and what was seen. */
+/** One line of ingress or egress relative to the selected infrastructure item. */
 export interface ConnRow {
   id: string; label: string; port: number; count: number; active: boolean; lastSeen: string; evidence: string;
-  /** This side's process, when the line belongs to a host. */
+  direction: 'ingress' | 'egress'; scope: 'internal' | 'external'; protocol: 'TCP';
+  /** This side's process, when the line belongs to a host or zone. */
   process?: string;
   /** The other end's process, when its agent (or this host's, for a local peer) named it. */
   otherProcess?: string;
-  /** A layer item to select for the other end (its process group, else its host). */
+  /** A layer item to select for the other end (its service/process/container, else its host or zone). */
   focus?: string;
   /** A resource outside the layers (a database, a load balancer, an unknown peer) to open in the details panel. */
   details?: string;
+}
+
+export interface TrafficFilters {
+  activity: 'all' | 'active' | 'idle'; scope: 'all' | 'internal' | 'external'; port: string; peer: string;
+}
+
+/** Applies the traffic panel's activity, boundary, port and peer filters. */
+export function filterTrafficRows(rows: ConnRow[], f: TrafficFilters): ConnRow[] {
+  const port = f.port.trim() ? Number(f.port) : null;
+  const peer = f.peer.trim().toLowerCase();
+  return rows.filter((r) => (f.activity === 'all' || (f.activity === 'active') === r.active)
+    && (f.scope === 'all' || r.scope === f.scope)
+    && (port === null || Number.isInteger(port) && r.port === port)
+    && (!peer || `${r.label} ${r.otherProcess ?? ''} ${r.process ?? ''}`.toLowerCase().includes(peer)));
 }
 
 const childKeyOf = (hostKey: string, type: 'PROCESS' | 'CONTAINER', name: string): string => {
@@ -184,6 +199,11 @@ const childKeyOf = (hostKey: string, type: 'PROCESS' | 'CONTAINER', name: string
   return `${acct}:${type}:${rest.join(':')}/${name}`;
 };
 const containerKeyOf = (hostKey: string, name: string): string => childKeyOf(hostKey, 'CONTAINER', name);
+const containerNodeOf = (m: LayerModel, hostKey?: string, name?: string): LayerNode | undefined => {
+  if (!hostKey || !name) return undefined;
+  const direct = m.byKey.get(containerKeyOf(hostKey, name));
+  return direct?.tier === 'containers' ? direct : m.tiers.containers.find((c) => c.resource?.parentKey === hostKey && c.name === name);
+};
 
 /** Per model: host|name|container → the process group's key, and the hosts whose agent says where processes run. */
 const procIndex = new WeakMap<LayerModel, { byPlace: Map<string, string>; placed: Set<string> }>();
@@ -211,44 +231,112 @@ const procNodeOf = (m: LayerModel, hostKey?: string, name?: string, container?: 
     ?? (container && !idx.placed.has(hostKey) ? idx.byPlace.get(`${hostKey}|${name}|`) : undefined);
 };
 
+/** A connection endpoint in the shape shared by the client and server sides. */
+interface ConnectionSide { key?: string; process?: string; container?: string; label: string }
+
+const connectionSide = (c: XpInfraConnection, client: boolean): ConnectionSide => client
+  ? { key: c.clientKey, process: c.clientProcess, container: c.clientContainer, label: c.clientLabel }
+  : { key: c.serverKey, process: c.serverProcess, container: c.serverContainer, label: c.serverLabel };
+
+const servicePort = (n: LayerNode): number | undefined => {
+  const port = Number(n.resource?.why.match(/port (\d+)/)?.[1] ?? NaN);
+  return Number.isFinite(port) ? port : undefined;
+};
+
+/** The detected service represented by one end of a connection, when the agent data is precise enough. */
+const serviceNodeOf = (m: LayerModel, side: ConnectionSide, port?: number): LayerNode | undefined => {
+  if (!side.key) return undefined;
+  const servicesUnder = (key: string) => (m.children.get(key) ?? []).filter((c) => c.tier === 'services');
+  if (side.container) {
+    const container = containerNodeOf(m, side.key, side.container);
+    const services = container ? servicesUnder(container.key) : [];
+    if (services.length === 1) return services[0];
+    const process = side.process?.toLowerCase();
+    const named = process ? services.find((s) => s.name.toLowerCase().includes(process) || process.includes(s.name.toLowerCase())) : undefined;
+    if (named) return named;
+  }
+  return port === undefined ? undefined : servicesUnder(side.key).find((s) => servicePort(s) === port);
+};
+
+/** The account a layer item belongs to, inherited from its host for synthetic zone nodes. */
+export function layerAccountId(m: LayerModel, n: LayerNode): number | undefined {
+  if (n.resource?.accountId !== undefined) return n.resource.accountId;
+  if (n.process?.accountId !== undefined) return n.process.accountId;
+  const host = n.tier === 'hosts' ? n : ancestors(m, n.key).find((a) => a.tier === 'hosts');
+  if (host?.resource?.accountId !== undefined) return host.resource.accountId;
+  const parsed = Number(n.key.split(':')[1]);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+const trafficName = (v: string): string => v.toLowerCase().replace(/postgresql/g, 'postgres').replace(/[^a-z0-9]/g, '');
+
+/** Best matching layer item for an APM service-name cross-link. Containers win because app service names usually are container names. */
+export function findTrafficFocus(m: LayerModel, name: string, accountId?: number): LayerNode | undefined {
+  const candidates = (['containers', 'services', 'processes', 'hosts'] as Tier[]).flatMap((t) => m.tiers[t])
+    .filter((n) => accountId === undefined || layerAccountId(m, n) === accountId);
+  const exact = candidates.find((n) => n.name.toLowerCase() === name.toLowerCase());
+  if (exact) return exact;
+  const wanted = trafficName(name);
+  return candidates.find((n) => trafficName(n.name) === wanted)
+    ?? candidates.find((n) => {
+      const have = trafficName(n.name);
+      return have.startsWith(wanted) || wanted.startsWith(have) || have.length >= 3 && wanted.endsWith(have);
+    });
+}
+
+/** Whether one side of a connection belongs to the selected boundary. */
+const nodeOwnsSide = (m: LayerModel, n: LayerNode, side: ConnectionSide, serverPort?: number): boolean => {
+  if (n.tier === 'hosts') return side.key === n.key;
+  if (n.tier === 'zones') {
+    const host = side.key ? m.byKey.get(side.key) : undefined;
+    return host?.tier === 'hosts' && host.parent === n.key;
+  }
+  if (n.tier === 'processes') return procNodeOf(m, side.key, side.process, side.container) === n.key;
+  if (n.tier === 'containers') return !!n.resource?.parentKey && side.key === n.resource.parentKey && side.container === n.name;
+  return serviceNodeOf(m, side, serverPort)?.key === n.key;
+};
+
 /**
- * What a host or a process group connects to (out) and what connects to it (in), from the connections agents saw;
- * null for the other tiers. Busy and recent first.
+ * Ingress and egress crossing the selected service, process, container, host or zone boundary. A flow whose client and
+ * server are both inside the selected boundary is internal to it and is not duplicated into both directions.
  */
-export function connectionsOf(m: LayerModel, x: XpInfrastructure, n: LayerNode): { out: ConnRow[]; in: ConnRow[] } | null {
-  let hostKey: string;
-  let proc: string | undefined;
-  let container: string | undefined;
-  if (n.tier === 'hosts') hostKey = n.key;
-  else if (n.tier === 'processes' && n.process) { hostKey = n.process.hostKey; proc = n.key; }
-  else if (n.tier === 'containers' && n.resource?.parentKey) { hostKey = n.resource.parentKey; container = n.name; }
-  else return null;
-  const resources = new Set(x.resources.map((r) => r.key));
+export function connectionsOf(m: LayerModel, x: XpInfrastructure, n: LayerNode): { out: ConnRow[]; in: ConnRow[] } {
+  const resources = new Map(x.resources.map((r) => [r.key, r]));
   const row = (c: XpInfraConnection, outgoing: boolean, i: number): ConnRow => {
-    const otherKey = outgoing ? c.serverKey : c.clientKey;
-    const otherProcess = outgoing ? c.serverProcess : c.clientProcess;
-    const otherContainer = outgoing ? c.serverContainer : c.clientContainer;
-    const pk = procNodeOf(m, otherKey, otherProcess, otherContainer);
-    const ck = otherKey && otherContainer ? containerKeyOf(otherKey, otherContainer) : undefined;
-    const focus = pk ? pk : ck && m.byKey.has(ck) ? ck : otherKey && m.byKey.has(otherKey) && otherKey !== hostKey ? otherKey : undefined;
-    const mine = outgoing ? c.clientProcess : c.serverProcess;
-    const mineContainer = outgoing ? c.clientContainer : c.serverContainer;
+    const mine = connectionSide(c, outgoing);
+    const other = connectionSide(c, !outgoing);
+    const otherPort = outgoing ? c.port : undefined; // only the server side can be mapped to a host-level service by port
+    const service = serviceNodeOf(m, other, otherPort);
+    const process = procNodeOf(m, other.key, other.process, other.container);
+    const container = containerNodeOf(m, other.key, other.container);
+    const host = other.key ? m.byKey.get(other.key) : undefined;
+    const zone = host?.tier === 'hosts' ? host.parent : undefined;
+    const focus = n.tier === 'zones' && zone && zone !== n.key ? zone
+      : n.tier === 'services' && service ? service.key
+      : process ?? container?.key ?? (other.key && m.byKey.has(other.key) ? other.key : undefined);
+    const resource = other.key ? resources.get(other.key) : undefined;
+    const external = !other.key || other.label === 'Internet' || resource?.resourceType === 'PEER';
+    const localWhat = [mine.process, mine.container ? `container ${mine.container}` : null].filter(Boolean).join(' in ') || undefined;
+    const localProcess = n.tier === 'hosts' ? localWhat : n.tier === 'zones' && localWhat ? `${localWhat} on ${mine.label}` : undefined;
     return {
-      id: `${outgoing ? 'o' : 'i'}${i}`, label: outgoing ? c.serverLabel : c.clientLabel, port: c.port, count: c.count, active: c.active,
-      lastSeen: c.lastSeen, evidence: c.evidence,
-      process: proc ? undefined : container ? mine : [mine, mineContainer && !container ? `container ${mineContainer}` : null].filter(Boolean).join(' in ') || undefined,
-      otherProcess: [otherProcess, otherContainer ? `container ${otherContainer}` : null].filter(Boolean).join(' in ') || undefined,
-      focus, details: !focus && otherKey && resources.has(otherKey) && otherKey !== hostKey ? otherKey : undefined,
+      id: `${outgoing ? 'o' : 'i'}${i}`, label: n.tier === 'services' && service ? service.name : other.label,
+      port: c.port, count: c.count, active: c.active, lastSeen: c.lastSeen, evidence: c.evidence,
+      direction: outgoing ? 'egress' : 'ingress', scope: external ? 'external' : 'internal', protocol: 'TCP',
+      process: localProcess,
+      otherProcess: [other.process, other.container ? `container ${other.container}` : null].filter(Boolean).join(' in ') || undefined,
+      focus, details: !focus && other.key && resources.has(other.key) ? other.key : undefined,
     };
   };
   const order = (a: ConnRow, b: ConnRow) => Number(b.active) - Number(a.active) || b.count - a.count || a.label.localeCompare(b.label);
-  const conns = x.connections ?? [];
-  return {
-    out: conns.map((c, i) => [c, i] as const).filter(([c]) => c.clientKey === hostKey && (!proc || procNodeOf(m, c.clientKey, c.clientProcess, c.clientContainer) === proc) && (!container || c.clientContainer === container))
-      .map(([c, i]) => row(c, true, i)).sort(order),
-    in: conns.map((c, i) => [c, i] as const).filter(([c]) => c.serverKey === hostKey && (!proc || procNodeOf(m, c.serverKey, c.serverProcess, c.serverContainer) === proc) && (!container || c.serverContainer === container))
-      .map(([c, i]) => row(c, false, i)).sort(order),
-  };
+  const out: ConnRow[] = [];
+  const incoming: ConnRow[] = [];
+  (x.connections ?? []).forEach((c, i) => {
+    const client = nodeOwnsSide(m, n, connectionSide(c, true));
+    const server = nodeOwnsSide(m, n, connectionSide(c, false), c.port);
+    if (client === server) return; // neither side, or a flow wholly inside the selected boundary
+    (client ? out : incoming).push(row(c, client, i));
+  });
+  return { out: out.sort(order), in: incoming.sort(order) };
 }
 
 // ---- the map: one tier as a graph, Smartscape-style ----
@@ -266,8 +354,6 @@ export interface GraphNode {
 export interface GraphEdge { id: string; source: string; target: string; ports: number[]; count: number; active: boolean; evidence: string[] }
 export interface TierGraph { nodes: GraphNode[]; edges: GraphEdge[] }
 
-interface Side { key?: string; process?: string; container?: string; label: string }
-
 /**
  * One tier as a graph: every item of the tier, connected where agents saw traffic between them (client to server,
  * solid when active, dashed when idle). The other end of a connection that is not an item of the tier (a database,
@@ -279,26 +365,16 @@ export function tierGraph(m: LayerModel, x: XpInfrastructure, tier: Tier): TierG
   m.tiers[tier].forEach((n) => nodes.set(n.key, {
     id: n.key, label: n.name, sub: n.sub, kind: 'item', visibility: n.visibility, health: n.health, problems: n.problems.length, layerKey: n.key,
   }));
-  const portOf = (n: LayerNode) => Number(n.resource?.why.match(/port (\d+)/)?.[1] ?? NaN);
-  const serviceOf = (side: Side, port: number | undefined): LayerNode | undefined => {
-    if (!side.key) return undefined;
-    const kids = (k: string) => (m.children.get(k) ?? []).filter((c) => c.tier === 'services');
-    if (side.container) {
-      const svc = kids(containerKeyOf(side.key, side.container))[0];
-      if (svc) return svc;
-    }
-    return port === undefined ? undefined : kids(side.key).find((s) => portOf(s) === port);
-  };
-  const itemOf = (side: Side, port?: number): string | undefined => {
+  const itemOf = (side: ConnectionSide, port?: number): string | undefined => {
     if (!side.key) return undefined;
     const host = m.byKey.get(side.key);
     if (tier === 'hosts') return host?.tier === 'hosts' ? host.key : undefined;
     if (tier === 'zones') return host?.tier === 'hosts' ? host.parent : undefined;
-    if (tier === 'containers') return side.container && m.byKey.has(containerKeyOf(side.key, side.container)) ? containerKeyOf(side.key, side.container) : undefined;
+    if (tier === 'containers') return containerNodeOf(m, side.key, side.container)?.key;
     if (tier === 'processes') return procNodeOf(m, side.key, side.process, side.container);
-    return serviceOf(side, port)?.key;
+    return serviceNodeOf(m, side, port)?.key;
   };
-  const endpoint = (side: Side): string => {
+  const endpoint = (side: ConnectionSide): string => {
     if (!side.key) {
       const id = side.label === 'Internet' ? 'ext:internet' : `ext:${side.label}`;
       if (!nodes.has(id)) nodes.set(id, { id, label: side.label, sub: side.label === 'Internet' ? 'Public addresses' : '', kind: side.label === 'Internet' ? 'internet' : 'endpoint', problems: 0 });
@@ -318,8 +394,8 @@ export function tierGraph(m: LayerModel, x: XpInfrastructure, tier: Tier): TierG
   };
   const edges = new Map<string, GraphEdge>();
   (x.connections ?? []).forEach((c) => {
-    const client: Side = { key: c.clientKey, process: c.clientProcess, container: c.clientContainer, label: c.clientLabel };
-    const server: Side = { key: c.serverKey, process: c.serverProcess, container: c.serverContainer, label: c.serverLabel };
+    const client = connectionSide(c, true);
+    const server = connectionSide(c, false);
     const a = itemOf(client);
     const b = itemOf(server, c.port);
     if (!a && !b) return; // neither end is in this tier

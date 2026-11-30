@@ -133,6 +133,16 @@ export function visibleMap(o: XpApmOverview, showSystem: boolean): XpApmOverview
   return { ...o, services: o.services.filter((s) => !s.system), nodes, edges };
 }
 
+/** Counts map service nodes, including callers with no inbound request spans and every hidden system process. */
+export function mapServiceCounts(o: XpApmOverview): { nonSystem: number; receivingRequests: number; outgoingOnly: number; system: number } {
+  const serviceNodes = o.nodes.filter((n) => n.kind === 'SERVICE');
+  const nonSystemNodes = serviceNodes.filter((n) => !n.system);
+  const receiving = new Set(o.services.filter((s) => !s.system).map((s) => `svc:${s.accountId}:${s.service}`));
+  const receivingRequests = nonSystemNodes.filter((n) => receiving.has(n.id)).length;
+  return { nonSystem: nonSystemNodes.length, receivingRequests, outgoingOnly: Math.max(0, nonSystemNodes.length - receivingRequests),
+    system: serviceNodes.filter((n) => n.system).length };
+}
+
 /** What traced a service, in words. */
 export function tracedBy(s: Pick<XpApmService, 'sdk' | 'language'>): string {
   const lang = s.language && s.language !== 'generic' ? s.language : undefined;

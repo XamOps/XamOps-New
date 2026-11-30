@@ -12,7 +12,7 @@ export { XpApiError };
 import type {
   XpAccountRef, XpChange, XpCloudWatchView, XpContainerSummary, XpEc2Facts, XpErrorEnvelope, XpEvent, XpForecast, XpHealthScore, XpHostLimits, XpHostRow, XpHostSummary,
   XpInsight, XpLogContextResponse, XpLogFacetsRequest, XpLogFacetsResponse, XpLogHistogramRequest,
-  XpLogHistogramResponse, XpLogNoise, XpScope, XpExplain, XpApmOverview, XpApmServiceDetail, XpApmTraceRow, XpApmTrace, XpApmTraceQuery, XpApmPeerCalls, XpLogPatternsRequest, XpLogPatternsResponse, XpLogSearchRequest, XpLogSearchResponse,
+  XpLogHistogramResponse, XpLogNoise, XpScope, XpExplain, XpApmOverview, XpApmServiceDetail, XpApmTraceRow, XpApmTrace, XpApmTraceQuery, XpApmPeerCalls, XpApmServiceCalls, XpLogPatternsRequest, XpLogPatternsResponse, XpLogSearchRequest, XpLogSearchResponse,
   XpMetricCatalogEntry, XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow,
   XpContainerRow, XpStatus, XpTailTicket, XpTailTicketRequest, XpTrustPanel, XpUsage, XpArchiveSearchRequest,
   XpArchiveEstimate, XpSavedView, XpInvestigation, XpPeers, XpExposure, XpCostPerf,
@@ -136,7 +136,11 @@ export const xampulseApi = {
     xpGet<XpApmTraceRow[]>('/apm/traces', { accountId, from, to, ...q }),
   apmTrace: (accountId: number, traceId: string, at?: string) => xpGet<XpApmTrace>(`/apm/traces/${encodeURIComponent(traceId)}`, { accountId, at }),
   /** What callers asked of one or more remote addresses (an outside node on the service map). */
-  apmPeerCalls: (accountId: number, from: string, to: string, peers: string[]) => xpGet<XpApmPeerCalls>('/apm/peer-calls', { accountId, from, to, peer: peers }),
+  apmPeerCalls: (accountId: number, from: string, to: string, peers: string[], caller?: string) =>
+    xpGet<XpApmPeerCalls>('/apm/peer-calls', { accountId, from, to, peer: peers, caller }),
+  /** Endpoints and operations observed specifically between two traced service cards. */
+  apmServiceCalls: (accountId: number, caller: string, callee: string, from: string, to: string) =>
+    xpGet<XpApmServiceCalls>('/apm/service-calls', { accountId, caller, callee, from, to }),
   // Exposure: listening sockets against security groups (EC2 API, not billed). Cost: list price against use.
   hostExposure: (accountId: number, instanceId: string) =>
     xpGet<XpExposure>(`/hosts/${encodeURIComponent(instanceId)}/exposure`, { accountId }),

@@ -392,6 +392,10 @@ public class ApmQueryService {
 
     /** What callers asked of one or more remote addresses in the range (the panel of an outside node on the map). */
     public XpApm.PeerCalls peerCalls(ClientUserDetails user, long accountId, Instant from, Instant to, List<String> peers) {
+        return peerCalls(user, accountId, from, to, peers, null);
+    }
+
+    public XpApm.PeerCalls peerCalls(ClientUserDetails user, long accountId, Instant from, Instant to, List<String> peers, String caller) {
         QueryScope scope = scopes.build(user, List.of(accountId), from, to);
         // A name (an API named from DNS answers) also stands for the addresses it was looked up to, since an eBPF
         // tracer recorded those calls by address. What was asked comes first; at most 50 in all.
@@ -408,26 +412,46 @@ public class ApmQueryService {
         }
         List<String> asked = look.stream().filter(p -> !p.isEmpty()).limit(50).toList();
         List<XpApm.PeerCall> calls = new ArrayList<>();
-        for (Map<String, Object> r : executor.query(builder.apmPeerCalls(scope, asked))) {
+        for (Map<String, Object> r : executor.query(builder.apmPeerCalls(scope, asked, caller))) {
             long ex = Rows.l(r, "ex_ms");
             long last = Rows.l(r, "last_ms");
-            List<Integer> codes = new ArrayList<>();
-            stringList(r.get("codes")).forEach(c -> {
-                try {
-                    int v = Integer.parseInt(c);
-                    if (v > 0) {
-                        codes.add(v);
-                    }
-                } catch (NumberFormatException ignored) {
-                    // not a status
-                }
-            });
             calls.add(new XpApm.PeerCall(Rows.s(r, "service"), Rows.s(r, "request"), Rows.l(r, "n_calls"), Rows.l(r, "n_failed"),
-                    Rows.l(r, "n_noresp"), codes, Rows.dOrNull(r, "p50"), Rows.dOrNull(r, "p95"), last == 0 ? null : Instant.ofEpochMilli(last),
-                    emptyToNull(Rows.s(r, "ex_trace")), ex == 0 ? null : Instant.ofEpochMilli(ex), Rows.l(r, "ex_failed") == 1));
+                    Rows.l(r, "n_noresp"), statusCodes(r.get("codes")), Rows.dOrNull(r, "p50"), Rows.dOrNull(r, "p95"),
+                    last == 0 ? null : Instant.ofEpochMilli(last), emptyToNull(Rows.s(r, "ex_trace")),
+                    ex == 0 ? null : Instant.ofEpochMilli(ex), Rows.l(r, "ex_failed") == 1));
         }
         String api = peers.stream().allMatch(ApmPeers::isIp) ? ApmPeers.recognizeApi(calls.stream().map(XpApm.PeerCall::request).toList()) : null;
         return new XpApm.PeerCalls(asked, api, calls);
+    }
+
+    /** The concrete endpoints and operations seen between two service cards on the map. */
+    public XpApm.ServiceCalls serviceCalls(ClientUserDetails user, long accountId, String caller, String callee, Instant from, Instant to) {
+        QueryScope scope = scopes.build(user, List.of(accountId), from, to);
+        List<XpApm.ServiceCall> calls = new ArrayList<>();
+        for (Map<String, Object> r : executor.query(builder.apmServiceCalls(scope, caller, callee))) {
+            long ex = Rows.l(r, "ex_ms");
+            long last = Rows.l(r, "last_ms");
+            calls.add(new XpApm.ServiceCall(Rows.s(r, "request"), Rows.l(r, "n_calls"), Rows.l(r, "n_errors"),
+                    statusCodes(r.get("codes")), Rows.dOrNull(r, "p50"), Rows.dOrNull(r, "p95"),
+                    last == 0 ? null : Instant.ofEpochMilli(last), emptyToNull(Rows.s(r, "ex_trace")),
+                    ex == 0 ? null : Instant.ofEpochMilli(ex), Rows.l(r, "ex_failed") == 1));
+        }
+        return new XpApm.ServiceCalls(accountId, caller, callee, calls);
+    }
+
+    private static List<Integer> statusCodes(Object value) {
+        List<Integer> codes = new ArrayList<>();
+        stringList(value).forEach(c -> {
+            try {
+                int v = Integer.parseInt(c);
+                if (v > 0) {
+                    codes.add(v);
+                }
+            } catch (NumberFormatException ignored) {
+                // not a status
+            }
+        });
+        return codes;
     }
 
     /** A ClickHouse array as strings (the JDBC driver returns a java.sql.Array, a List or an Object[]). */

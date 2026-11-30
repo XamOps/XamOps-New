@@ -25,16 +25,24 @@ describe('ServiceFlowMap', () => {
 
   it('shows each node as a card with its own numbers, and lights up what a hovered card talks to', () => {
     const onSelect = vi.fn();
-    const { container } = render(<ServiceFlowMap overview={o} minutes={60} focus={null} onSelect={onSelect} />);
-    expect(screen.getByText('Entry points')).toBeInTheDocument();
+    const onSelectEdge = vi.fn();
+    const { container } = render(<ServiceFlowMap overview={o} minutes={60} focus={null} onSelect={onSelect} onSelectEdge={onSelectEdge} />);
+    expect(screen.getByText('Ingress / entry points')).toBeInTheDocument();
     expect(screen.getByText('Databases and queues')).toBeInTheDocument();
     const svc = screen.getByRole('button', { name: /^xamops-service: 14\/min · 0\.2% err · p95 159 ms$/ });
     expect(within(svc).getByText('java')).toBeInTheDocument();
     const aws = screen.getByRole('button', { name: /^AWS APIs \(31 services\): 1 service · 38\/min · 4\.0% failed$/ });
     expect(within(aws).getByText('AWS APIs')).toBeInTheDocument(); // the count is on the second line, not repeated
     expect(container.querySelectorAll('.xp-smap__line')).toHaveLength(3);
+    expect(container.querySelectorAll('.xp-smap__hit')).toHaveLength(3);
     expect(container.querySelectorAll('.xp-smap__line--err')).toHaveLength(1); // 4% of the AWS calls failed
     expect(container.querySelector('.xp-smap__tag')).toBeNull(); // labels only for what is lit up
+
+    const connection = screen.getByRole('button', { name: /^api-gateway calls xamops-service:/ });
+    fireEvent.click(connection);
+    expect(onSelectEdge).toHaveBeenCalledWith(expect.objectContaining({ from: 'svc:1:api-gateway', to: 'svc:1:xamops-service' }));
+    fireEvent.keyDown(connection, { key: 'Enter' });
+    expect(onSelectEdge).toHaveBeenCalledTimes(2);
 
     fireEvent.mouseEnter(screen.getByRole('button', { name: /^api-gateway: / }));
     expect(container.querySelectorAll('.xp-smap__tag')).toHaveLength(1);

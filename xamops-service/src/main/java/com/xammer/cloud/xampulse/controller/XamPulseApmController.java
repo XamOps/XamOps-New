@@ -55,11 +55,21 @@ public class XamPulseApmController {
     public XpApm.PeerCalls peerCalls(@AuthenticationPrincipal ClientUserDetails user, @RequestParam Long accountId,
                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
-                                     @RequestParam List<String> peer) {
+                                     @RequestParam List<String> peer, @RequestParam(required = false) String caller) {
         if (peer == null || peer.isEmpty() || peer.size() > 50) {
             throw XamPulseException.invalid("Name between 1 and 50 addresses.");
         }
-        return apm.peerCalls(user, accountId, from, to, peer.stream().map(p -> name(p, "address")).toList());
+        return apm.peerCalls(user, accountId, from, to, peer.stream().map(p -> name(p, "address")).toList(),
+                caller == null ? null : name(caller, "caller"));
+    }
+
+    @GetMapping("/service-calls")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public XpApm.ServiceCalls serviceCalls(@AuthenticationPrincipal ClientUserDetails user, @RequestParam Long accountId,
+                                           @RequestParam String caller, @RequestParam String callee,
+                                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        return apm.serviceCalls(user, accountId, name(caller, "caller"), name(callee, "callee"), from, to);
     }
 
     @GetMapping("/traces")

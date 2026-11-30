@@ -7,7 +7,7 @@ import type {
   XpLogFacetsResponse, XpLogHistogramResponse, XpLogNoise, XpExplain, XpLogPatternsResponse, XpLogSearchResponse, XpMetricCatalogEntry,
   XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow, XpScope, XpSilence, XpStatus,
   XpTrustPanel, XpUsage, XpSetupOverview, XpInstanceCandidate, XpBucketCandidate, XpLogSource, XpAuditEntry, XpEvent, XpInvestigation, XpExposure, XpCostPerf, XpInfrastructure,
-  XpApmOverview, XpApmServiceDetail, XpApmTrace, XpApmTraceQuery, XpApmTraceRow, XpApmPeerCalls,
+  XpApmOverview, XpApmServiceDetail, XpApmTrace, XpApmTraceQuery, XpApmTraceRow, XpApmPeerCalls, XpApmServiceCalls,
 } from '../../types/xampulse';
 
 /** Do not retry client errors (4xx); retry transient failures once. */
@@ -126,10 +126,19 @@ export function useApmTraces(accountId: number | undefined, from: string, to: st
   });
 }
 
-export function useApmPeerCalls(accountId: number | undefined, from: string, to: string, peers: string[]): UseQueryResult<XpApmPeerCalls, XpApiError> {
+export function useApmPeerCalls(accountId: number | undefined, from: string, to: string, peers: string[], caller?: string): UseQueryResult<XpApmPeerCalls, XpApiError> {
   return useQuery<XpApmPeerCalls, XpApiError>({
-    ...base, queryKey: ['xp', demoKey(), 'apm-peer-calls', accountId, from, to, peers], enabled: accountId !== undefined && peers.length > 0,
-    queryFn: () => xampulseApi.apmPeerCalls(accountId as number, from, to, peers),
+    ...base, queryKey: ['xp', demoKey(), 'apm-peer-calls', accountId, from, to, peers, caller ?? null], enabled: accountId !== undefined && peers.length > 0,
+    queryFn: () => xampulseApi.apmPeerCalls(accountId as number, from, to, peers, caller),
+  });
+}
+
+export function useApmServiceCalls(accountId: number | undefined, caller: string | undefined, callee: string | undefined, from: string, to: string,
+  enabled = true): UseQueryResult<XpApmServiceCalls, XpApiError> {
+  return useQuery<XpApmServiceCalls, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'apm-service-calls', accountId, caller, callee, from, to],
+    enabled: enabled && accountId !== undefined && !!caller && !!callee,
+    queryFn: () => xampulseApi.apmServiceCalls(accountId as number, caller as string, callee as string, from, to),
   });
 }
 

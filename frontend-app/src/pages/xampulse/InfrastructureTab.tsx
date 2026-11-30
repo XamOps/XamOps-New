@@ -124,6 +124,10 @@ const InfrastructureTab: React.FC = () => {
   const network = params.get('net');
   const tier: Tier = (TIER_IDS as string[]).includes(params.get('tier') ?? '') ? params.get('tier') as Tier : 'hosts';
   const focus = params.get('focus');
+  const traffic = params.get('traffic');
+  const trafficAccountRaw = Number(params.get('trafficAccount'));
+  const trafficAccount = Number.isInteger(trafficAccountRaw) && trafficAccountRaw > 0 ? trafficAccountRaw : undefined;
+  const trafficPeer = params.get('peer');
   const canvas: LayersCanvas = params.get('canvas') === 'list' ? 'list' : params.get('canvas') === 'stack' ? 'stack' : 'map';
   const accountName = useMemo(() => (id: number) => accounts.data?.find((a) => a.cloudAccountId === id)?.name ?? `Account ${id}`, [accounts.data]);
   const setParam = (k: string, v: string | null) => setParamsTo({ [k]: v });
@@ -218,8 +222,11 @@ const InfrastructureTab: React.FC = () => {
                 )}
                 {view === 'layers'
                   ? <InfraLayers x={x} resources={filterResources(x.resources, { ...ALL, region: filter.region, account: filter.account })}
-                      tier={tier} focus={focus} canvas={canvas} onCanvas={(c) => setParam('canvas', c === 'map' ? null : c)} onTier={(t) => setParam('tier', t)}
-                      onFocus={(n) => setParamsTo({ tier: n.tier, focus: n.key })} onDetails={(k) => setParam('resource', k)} />
+                      tier={tier} focus={focus} canvas={canvas} traffic={traffic} trafficAccount={trafficAccount} trafficPeer={trafficPeer}
+                      onCanvas={(c) => setParam('canvas', c === 'map' ? null : c)}
+                      onTier={(t) => setParamsTo({ tier: t, focus: null, traffic: null, trafficAccount: null, peer: null })}
+                      onFocus={(n) => setParamsTo({ tier: n.tier, focus: n.key, traffic: null, trafficAccount: null, peer: null })}
+                      onDetails={(k) => setParam('resource', k)} />
                   : view === 'explorer'
                   ? <Explorer x={x} rows={rows} selected={selected} accountName={accountName} onOpen={(k) => setParam('resource', k)}
                       onToggle={(r) => setSelected((s) => { const n = new Set(s); if (n.has(r.key)) n.delete(r.key); else n.add(r.key); return n; })} />

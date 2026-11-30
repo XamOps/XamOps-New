@@ -6,7 +6,7 @@
  * shows the DEMO banner and pills. Hosts are named demo-* with instance ids i-demo*.
  */
 import { XpApiError } from '../api/xampulseErrors';
-import { apmOverview, apmPeerCalls, apmService, apmTrace, apmTraces } from './xampulseApmDemo';
+import { apmOverview, apmPeerCalls, apmService, apmServiceCalls, apmTrace, apmTraces } from './xampulseApmDemo';
 import type {
   XpAccountRef, XpAlertRule, XpAttentionItem, XpLogNoise, XpLogNoiseFinding, XpInfraConnection, XpInfraProcess, XpInfraRelation, XpInfraResource, XpInfrastructure, XpBucketCandidate, XpChange, XpChannel, XpChecklistCheck, XpContainerRow, XpContainerSummary, XpEvent,
   XpForecast, XpHealth, XpHostLimits, XpHostRow, XpHostSummary, XpIncident, XpInsight, XpInstanceCandidate, XpLane, XpLimitFinding, XpLimitSignal, XpLogRow,
@@ -1041,7 +1041,10 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
   if (key === 'GET /runbooks') return { enabled: true, runbooks: DEMO_RUNBOOKS } as T;
   if (key === 'GET /apm/services') return apmOverview(Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
   if (key === 'GET /apm/peer-calls') {
-    return apmPeerCalls(String(q.peer ?? '').split(',').filter(Boolean), Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
+    return apmPeerCalls(String(q.peer ?? '').split(',').filter(Boolean), Date.parse(String(q.from)), Date.parse(String(q.to)), q.caller ? String(q.caller) : undefined) as T;
+  }
+  if (key === 'GET /apm/service-calls') {
+    return apmServiceCalls(String(q.caller), String(q.callee), Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
   }
   if (key === 'GET /apm/traces') {
     return apmTraces(Date.parse(String(q.from)), Date.parse(String(q.to)), { service: q.service ? String(q.service) : undefined, operation: q.operation ? String(q.operation) : undefined,

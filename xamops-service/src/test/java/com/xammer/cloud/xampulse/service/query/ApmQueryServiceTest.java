@@ -309,6 +309,35 @@ class ApmQueryServiceTest {
     }
 
     @Test
+    void aSelectedServiceConnectionListsTheCalleeEndpointsItActuallyReached() {
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("s.name AS request")) {
+                return List.of(
+                        row("request", "GET /api/orders/{id}", "n_calls", 18L, "n_errors", 1L, "codes", List.of(200, 500),
+                                "p50", 12.0, "p95", 81.0, "last_ms", 1_795_700_000_000L,
+                                "ex_trace", "35963a666f85cb82c71da27937809818", "ex_ms", 1_795_700_000_000L, "ex_failed", 1L),
+                        row("request", "POST /api/orders", "n_calls", 7L, "n_errors", 0L, "codes", List.of(201),
+                                "p50", 21.0, "p95", 55.0, "last_ms", 1_795_699_000_000L,
+                                "ex_trace", "45963a666f85cb82c71da27937809818", "ex_ms", 1_795_699_000_000L, "ex_failed", 0L));
+            }
+            return List.of();
+        };
+        List<ScopedSql> seen = new ArrayList<>();
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, seen));
+        XpApm.ServiceCalls detail = svc.serviceCalls(user, ACCOUNT, "api-gateway", "orders-api", TO.minusSeconds(3600), TO);
+
+        assertEquals("api-gateway", detail.caller());
+        assertEquals("orders-api", detail.callee());
+        assertEquals(List.of("GET /api/orders/{id}", "POST /api/orders"), detail.calls().stream().map(XpApm.ServiceCall::request).toList());
+        assertEquals(List.of(200, 500), detail.calls().get(0).statusCodes());
+        assertTrue(detail.calls().get(0).exampleFailed());
+        assertEquals(81.0, detail.calls().get(0).p95Ms());
+        ScopedSql query = seen.stream().filter(q -> q.sql().contains("s.name AS request")).findFirst().orElseThrow();
+        assertTrue(query.params().containsAll(List.of("api-gateway", "orders-api")), String.valueOf(query.params()));
+        assertEquals(List.of(ACCOUNT), query.tenantIds());
+    }
+
+    @Test
     void aTraceIsAssembledInStartOrderWithItsOrphansAndContainerNames() {
         String cid = "ab".repeat(32);
         Function<String, List<Map<String, Object>>> data = sql -> sql.contains("AND trace_id = ?") ? List.of(

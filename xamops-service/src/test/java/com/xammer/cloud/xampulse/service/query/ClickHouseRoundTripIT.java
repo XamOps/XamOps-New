@@ -918,6 +918,8 @@ class ClickHouseRoundTripIT {
                 builder.apmCallsOut(scope),
                 builder.apmPeerPorts(scope, List.of("192.168.176.5")),
                 builder.apmPeerCalls(scope, List.of("4.150.240.10", "uat.xamops.com")),
+                builder.apmPeerCalls(scope, List.of("4.150.240.10"), "svc"),
+                builder.apmServiceCalls(scope, "caller", "callee"),
                 builder.apmPeerSamples(scope, List.of("4.150.240.10")),
                 builder.apmDnsNames(scope, List.of("4.150.240.10", "2603:1030:7::1")),
                 builder.apmDnsAddresses(scope, List.of("management.azure.com")),

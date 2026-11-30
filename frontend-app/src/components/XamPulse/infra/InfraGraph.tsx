@@ -1,128 +1,211 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import cytoscape from 'cytoscape';
-// @ts-ignore — cytoscape-fcose ships no types (repo convention, see pages/CloudMapPage.tsx)
-import fcose from 'cytoscape-fcose';
-import { Maximize2, Minus, Plus } from 'lucide-react';
-import type { GraphNode, TierGraph } from '../../../utils/xampulse/layers';
+import { Database, Globe, Maximize2, Minus, Network, Plus, Server, type LucideIcon } from 'lucide-react';
+import type { GraphEdge, GraphNode, TierGraph } from '../../../utils/xampulse/layers';
 
-cytoscape.use(fcose);
+export const TRAFFIC_CARD_W = 230;
+export const TRAFFIC_CARD_H = 58;
+const GAP_X = 72;
+const GAP_Y = 16;
+const HEAD = 34;
+const PAD = 16;
 
-/** Theme colours from the XamPulse tokens, so the graph follows light and dark mode. */
-export function palette() {
-  const css = getComputedStyle(document.documentElement);
-  const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-  return {
-    text: v('--xp-text', '#1f2937'), muted: v('--xp-muted', '#6b7280'), edge: v('--xp-edge', '#d1d5db'),
-    surface: v('--xp-surface', '#ffffff'), surface2: v('--xp-surface2', '#f3f4f6'), accent: v('--xp-accent', '#6366f1'),
-    ok: v('--xp-ok', '#16a34a'), warn: v('--xp-warn', '#d97706'), crit: v('--xp-crit', '#dc2626'), nodata: v('--xp-nodata', '#9ca3af'),
-  };
+type FlowRole = 'ingress' | 'selected' | 'internal' | 'external';
+
+export interface TrafficCard {
+  id: string; node: GraphNode; role: FlowRole; col: number; x: number; y: number; edges: GraphEdge[];
+}
+export interface TrafficLine {
+  id: string; edge: GraphEdge; source: string; target: string; d: string; width: number; active: boolean;
+  mid: { x: number; y: number };
+}
+export interface TrafficFlowLayout {
+  cards: TrafficCard[]; lines: TrafficLine[]; columns: { role: FlowRole; title: string; x: number }[];
+  width: number; height: number;
 }
 
-export function graphStyle(c: ReturnType<typeof palette>): cytoscape.StylesheetJson {
-  return [
-    { selector: 'node', style: {
-      width: 30, height: 30, 'background-color': c.surface, 'border-width': 2, 'border-color': c.nodata,
-      label: 'data(label)', 'font-size': 10, color: c.text, 'text-valign': 'bottom', 'text-margin-y': 5,
-      'text-max-width': '110px', 'text-wrap': 'ellipsis', 'min-zoomed-font-size': 7,
-    } },
-    { selector: 'node.vis-monitored', style: { 'border-color': c.ok } },
-    { selector: 'node.vis-stale', style: { 'border-color': c.warn } },
-    { selector: 'node.vis-offline', style: { 'border-color': c.crit } },
-    { selector: 'node.vis-discovered, node.vis-unknown', style: { 'border-style': 'dashed' } },
-    { selector: 'node.vis-observed', style: { 'border-style': 'dotted', 'border-color': c.accent } },
-    { selector: 'node.problem', style: { 'background-color': c.crit, 'border-color': c.crit, color: c.crit, 'font-weight': 'bold' } },
-    { selector: 'node.endpoint', style: { width: 20, height: 20, 'background-color': c.surface2, 'border-color': c.edge, color: c.muted, 'font-size': 9 } },
-    { selector: 'node.internet', style: { width: 24, height: 24, shape: 'round-rectangle', 'background-color': c.surface2, 'border-color': c.muted, color: c.muted } },
-    { selector: 'node.focus', style: { width: 40, height: 40, 'border-width': 4, 'border-color': c.accent, 'font-size': 12, 'font-weight': 'bold', 'z-index': 10 } },
-    { selector: 'edge', style: {
-      width: 1.5, 'line-color': c.edge, 'curve-style': 'bezier', 'target-arrow-shape': 'triangle', 'target-arrow-color': c.edge, 'arrow-scale': 0.8,
-    } },
-    { selector: 'edge.idle', style: { 'line-style': 'dashed', 'line-dash-pattern': [4, 4] } },
-    { selector: 'edge.hl', style: { width: 2.5, 'line-color': c.accent, 'target-arrow-color': c.accent, label: 'data(label)', 'font-size': 9, color: c.text,
-      'text-background-color': c.surface, 'text-background-opacity': 0.9, 'text-background-padding': '2px', 'z-index': 9 } },
-    { selector: '.faded', style: { opacity: 0.15 } },
-  ] as unknown as cytoscape.StylesheetJson;
-}
-
-export const GRAPH_LAYOUT = { name: 'fcose', quality: 'default', randomize: true, animate: false, nodeRepulsion: 6500, idealEdgeLength: 90,
-  packComponents: true, nodeSeparation: 60 } as unknown as cytoscape.LayoutOptions;
-
-/** Cytoscape elements for a tier graph; nodes with no connection are left out when asked (never the selected one). */
-export function graphElements(graph: TierGraph, hideIsolated: boolean, focus: string | null): cytoscape.ElementDefinition[] {
-  const connected = new Set(graph.edges.flatMap((e) => [e.source, e.target]));
-  const nodes = graph.nodes.filter((n) => !hideIsolated || connected.has(n.id) || n.id === focus);
-  const ids = new Set(nodes.map((n) => n.id));
-  return [
-    ...nodes.map((n) => ({ group: 'nodes' as const, data: { id: n.id, label: n.label, node: n },
-      classes: [n.kind, n.visibility ? `vis-${n.visibility.toLowerCase()}` : '', n.problems ? 'problem' : ''].filter(Boolean).join(' ') })),
-    ...graph.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => ({ group: 'edges' as const,
-      data: { id: e.id, source: e.source, target: e.target, label: `:${e.ports.join(', :')} · ${e.count}` }, classes: e.active ? '' : 'idle' })),
-  ];
-}
+const ROLE_ORDER: FlowRole[] = ['ingress', 'selected', 'internal', 'external'];
+const externalNode = (n: GraphNode): boolean => n.kind === 'internet' || n.sub.toLowerCase().includes('unknown peer');
 
 /**
- * One tier as a graph (Smartscape-style): items of the tier and the other ends of their connections, client to server,
- * solid when active, dashed when idle. Selecting an item highlights it and its direct neighbours and fades the rest,
- * so a large estate is never shown as one tangle. Hover a node for its detail; the side panel says the rest.
+ * A columnar traffic layout. With a focus it shows only that item's immediate ingress and egress, duplicating a peer
+ * that appears on both sides so direction remains unambiguous. Without a focus, tier items share the centre column.
  */
-const InfraGraph: React.FC<{ graph: TierGraph; focus: string | null; onSelect: (n: GraphNode) => void; hideIsolated: boolean }> = ({ graph, focus, onSelect, hideIsolated }) => {
-  const box = useRef<HTMLDivElement | null>(null);
-  const cyRef = useRef<cytoscape.Core | null>(null);
-  const select = useRef(onSelect);
-  select.current = onSelect;
-  const [hover, setHover] = useState<{ x: number; y: number; n: GraphNode } | null>(null);
+export function trafficFlowLayout(graph: TierGraph, focus: string | null, hideIsolated: boolean, tierLabel = 'Selected tier', tierOne = 'item'): TrafficFlowLayout {
+  const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+  const connected = new Set(graph.edges.flatMap((e) => [e.source, e.target]));
+  const cards: Omit<TrafficCard, 'col' | 'x' | 'y'>[] = [];
+  const refs = new Map<string, string>();
+  const lineDefs: { id: string; edge: GraphEdge; source: string; target: string }[] = [];
 
-  const elements = useMemo(() => graphElements(graph, hideIsolated, focus), [graph, hideIsolated, focus]);
-
-  useEffect(() => {
-    if (!box.current) return undefined;
-    const cy = cytoscape({
-      container: box.current, elements, style: graphStyle(palette()), minZoom: 0.2, maxZoom: 3, wheelSensitivity: 0.3,
-      layout: GRAPH_LAYOUT,
+  if (focus && byId.has(focus)) {
+    const selected = byId.get(focus)!;
+    const incident = graph.edges.filter((e) => e.source === focus || e.target === focus);
+    const selectedId = `selected:${focus}`;
+    cards.push({ id: selectedId, node: selected, role: 'selected', edges: incident });
+    incident.forEach((edge) => {
+      if (edge.target === focus) {
+        const node = byId.get(edge.source);
+        if (!node) return;
+        const id = `ingress:${edge.id}`;
+        cards.push({ id, node, role: 'ingress', edges: [edge] });
+        lineDefs.push({ id: edge.id, edge, source: id, target: selectedId });
+      } else {
+        const node = byId.get(edge.target);
+        if (!node) return;
+        const role: FlowRole = externalNode(node) ? 'external' : 'internal';
+        const id = `${role}:${edge.id}`;
+        cards.push({ id, node, role, edges: [edge] });
+        lineDefs.push({ id: edge.id, edge, source: selectedId, target: id });
+      }
     });
-    cy.on('tap', 'node', (ev) => select.current(ev.target.data('node') as GraphNode));
-    cy.on('mouseover', 'node', (ev) => {
-      const p = ev.target.renderedPosition();
-      setHover({ x: p.x, y: p.y, n: ev.target.data('node') as GraphNode });
+  } else {
+    graph.nodes.filter((n) => !hideIsolated || connected.has(n.id)).forEach((node) => {
+      const incident = graph.edges.filter((e) => e.source === node.id || e.target === node.id);
+      let role: FlowRole;
+      if (node.kind === 'item') role = 'selected';
+      else if (graph.edges.some((e) => e.source === node.id && byId.get(e.target)?.kind === 'item')) role = 'ingress';
+      else role = externalNode(node) ? 'external' : 'internal';
+      const id = `node:${node.id}`;
+      refs.set(node.id, id);
+      cards.push({ id, node, role, edges: incident });
     });
-    cy.on('mouseout', 'node', () => setHover(null));
-    cy.on('pan zoom', () => setHover(null));
-    cyRef.current = cy;
-    return () => { cy.destroy(); cyRef.current = null; };
-  }, [elements]);
+    graph.edges.forEach((edge) => {
+      const source = refs.get(edge.source);
+      const target = refs.get(edge.target);
+      if (source && target) lineDefs.push({ id: edge.id, edge, source, target });
+    });
+  }
 
-  useEffect(() => {
-    const cy = cyRef.current;
-    if (!cy) return;
-    cy.elements().removeClass('faded hl focus');
-    const n = focus ? cy.getElementById(focus) : null;
-    if (n && n.nonempty()) {
-      const near = n.closedNeighborhood();
-      cy.elements().not(near).addClass('faded');
-      near.edges().addClass('hl');
-      n.addClass('focus');
-      cy.animate({ fit: { eles: near, padding: 60 } }, { duration: 250 });
+  const groups = new Map<FlowRole, typeof cards>();
+  ROLE_ORDER.forEach((r) => groups.set(r, []));
+  cards.forEach((c) => groups.get(c.role)!.push(c));
+  groups.forEach((list) => list.sort((a, b) => Number(b.edges.some((e) => e.active)) - Number(a.edges.some((e) => e.active))
+    || b.edges.reduce((s, e) => s + e.count, 0) - a.edges.reduce((s, e) => s + e.count, 0) || a.node.label.localeCompare(b.node.label)));
+  const used = ROLE_ORDER.filter((r) => groups.get(r)!.length > 0);
+  const titles: Record<FlowRole, string> = {
+    ingress: 'Ingress sources', selected: focus ? `Selected ${tierOne.toLowerCase()}` : tierLabel,
+    internal: 'Internal egress', external: 'External egress',
+  };
+  const colIndex = new Map(used.map((r, i) => [r, i]));
+  const tallest = Math.max(1, ...used.map((r) => groups.get(r)!.length));
+  const colHeight = (n: number) => n * TRAFFIC_CARD_H + Math.max(0, n - 1) * GAP_Y;
+  const height = PAD * 2 + HEAD + colHeight(tallest);
+  const positioned: TrafficCard[] = [];
+  used.forEach((role) => {
+    const list = groups.get(role)!;
+    const col = colIndex.get(role)!;
+    const top = PAD + HEAD + (colHeight(tallest) - colHeight(list.length)) / 2;
+    list.forEach((card, i) => positioned.push({ ...card, col, x: PAD + col * (TRAFFIC_CARD_W + GAP_X), y: top + i * (TRAFFIC_CARD_H + GAP_Y) }));
+  });
+  const at = new Map(positioned.map((c) => [c.id, c]));
+  const lines: TrafficLine[] = lineDefs.flatMap((line) => {
+    const a = at.get(line.source);
+    const b = at.get(line.target);
+    if (!a || !b) return [];
+    const y1 = a.y + TRAFFIC_CARD_H / 2;
+    const y2 = b.y + TRAFFIC_CARD_H / 2;
+    let x1: number; let x2: number; let c1x: number; let c2x: number;
+    if (b.col > a.col) {
+      x1 = a.x + TRAFFIC_CARD_W; x2 = b.x;
+      const dx = Math.max(36, (x2 - x1) / 2);
+      c1x = x1 + dx; c2x = x2 - dx;
+    } else if (b.col === a.col) {
+      x1 = a.x + TRAFFIC_CARD_W; x2 = b.x + TRAFFIC_CARD_W;
+      const bulge = 42 + Math.min(50, Math.abs(y2 - y1) / 3);
+      c1x = x1 + bulge; c2x = x2 + bulge;
     } else {
-      cy.fit(undefined, 30);
+      x1 = a.x; x2 = b.x + TRAFFIC_CARD_W;
+      c1x = x1 - 54; c2x = x2 + 54;
     }
-  }, [focus, elements]);
+    const d = `M ${x1} ${y1} C ${c1x} ${y1}, ${c2x} ${y2}, ${x2} ${y2}`;
+    return [{ id: line.id, edge: line.edge, source: line.source, target: line.target, d,
+      width: 1.5 + Math.min(4.5, Math.log10(1 + line.edge.count) * 1.5), active: line.edge.active,
+      mid: { x: (x1 + x2) / 2, y: (y1 + y2) / 2 } }];
+  });
+  const width = PAD * 2 + used.length * TRAFFIC_CARD_W + Math.max(0, used.length - 1) * GAP_X;
+  return { cards: positioned, lines, columns: used.map((role, i) => ({ role, title: titles[role], x: PAD + i * (TRAFFIC_CARD_W + GAP_X) })), width, height };
+}
 
-  const zoom = (f: number) => { const cy = cyRef.current; if (cy) cy.zoom({ level: cy.zoom() * f, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } }); };
+const cardIcon = (n: GraphNode): LucideIcon => n.kind === 'internet' ? Globe : n.kind === 'item' ? Server
+  : /database|rds|redis|postgres/i.test(`${n.label} ${n.sub}`) ? Database : Network;
+const cardTone = (n: GraphNode): string => n.problems > 0 || n.visibility === 'OFFLINE' ? 'crit'
+  : n.visibility === 'STALE' ? 'warn' : n.visibility === 'MONITORED' || n.visibility === 'OBSERVED' ? 'ok' : 'unknown';
+const edgeText = (e: GraphEdge): string => `TCP ${e.ports.map((p) => `:${p}`).join(', ')} · ${e.count} connection${e.count === 1 ? '' : 's'} · ${e.active ? 'active' : 'idle'}`;
+
+/** APM-style card flow for network traffic, with direction fixed by columns instead of a radial force layout. */
+const InfraGraph: React.FC<{ graph: TierGraph; focus: string | null; onSelect: (n: GraphNode) => void; hideIsolated: boolean; tierLabel?: string; tierOne?: string }> = ({ graph, focus, onSelect, hideIsolated, tierLabel, tierOne }) => {
+  const layout = useMemo(() => trafficFlowLayout(graph, focus, hideIsolated, tierLabel, tierOne), [graph, focus, hideIsolated, tierLabel, tierOne]);
+  const [hover, setHover] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  const [fit, setFit] = useState(1);
+  const [zoom, setZoom] = useState<number | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => {
+      setFit(Math.min(1.15, Math.max(0.35, (el.clientWidth - 8) / Math.max(1, layout.width))));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [layout.width]);
+  const scale = zoom ?? fit;
+  const near = useMemo(() => {
+    if (!hover) return null;
+    const lines = new Set(layout.lines.filter((l) => l.source === hover || l.target === hover).map((l) => l.id));
+    const cards = new Set([hover]);
+    layout.lines.forEach((l) => { if (lines.has(l.id)) { cards.add(l.source); cards.add(l.target); } });
+    return { lines, cards };
+  }, [hover, layout.lines]);
+  const visible = (id: string) => !near || near.cards.has(id);
   return (
-    <div className="xp-graph">
-      <div ref={box} className="xp-graph__canvas" role="img" aria-label="Connections between the items of this tier" />
-      <div className="xp-graph__ctl" role="group" aria-label="Zoom">
-        <button type="button" className="xp-icon-btn" aria-label="Zoom in" onClick={() => zoom(1.25)}><Plus size={14} /></button>
-        <button type="button" className="xp-icon-btn" aria-label="Zoom out" onClick={() => zoom(0.8)}><Minus size={14} /></button>
-        <button type="button" className="xp-icon-btn" aria-label="Fit" onClick={() => cyRef.current?.fit(undefined, 30)}><Maximize2 size={14} /></button>
+    <div className="xp-tmap">
+      <div className="xp-tmap__ctl" role="group" aria-label="Zoom">
+        <button type="button" className="xp-icon-btn" aria-label="Zoom in" onClick={() => setZoom(Math.min(2, scale * 1.2))}><Plus size={14} /></button>
+        <button type="button" className="xp-icon-btn" aria-label="Zoom out" onClick={() => setZoom(Math.max(0.3, scale / 1.2))}><Minus size={14} /></button>
+        <button type="button" className="xp-icon-btn" aria-label="Fit" onClick={() => setZoom(null)}><Maximize2 size={14} /></button>
       </div>
-      {hover && (
-        <div className="xp-graph__tip" style={{ left: hover.x + 14, top: hover.y + 10 }}>
-          <strong>{hover.n.label}</strong>
-          {hover.n.sub && <span>{hover.n.sub}</span>}
-          {hover.n.problems > 0 && <span className="xp-graph__bad">{hover.n.problems} open incident{hover.n.problems === 1 ? '' : 's'}</span>}
+      <div ref={box} className="xp-tmap__view">
+        <div className="xp-tmap__stage" style={{ width: layout.width * scale, height: layout.height * scale }}>
+          <div className="xp-tmap__canvas" style={{ width: layout.width, height: layout.height, transform: `scale(${scale})` }}>
+            {layout.columns.map((c) => <div key={c.role} className="xp-tmap__col" style={{ left: c.x, width: TRAFFIC_CARD_W }}>{c.title}</div>)}
+            <svg className="xp-tmap__lines" width={layout.width} height={layout.height} aria-hidden="true">
+              <defs>
+                <marker id="xp-tmap-arrow-active" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L7,3.5 L0,7 z" /></marker>
+                <marker id="xp-tmap-arrow-idle" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L7,3.5 L0,7 z" /></marker>
+              </defs>
+              {layout.lines.map((line) => <g key={line.id} className={`${line.active ? 'xp-tmap__line' : 'xp-tmap__line xp-tmap__line--idle'}${near && !near.lines.has(line.id) ? ' xp-tmap__dim' : ''}`}>
+                <path className="xp-tmap__base" d={line.d} style={{ strokeWidth: line.width }} markerEnd={`url(#${line.active ? 'xp-tmap-arrow-active' : 'xp-tmap-arrow-idle'})`} />
+                {line.active && <path className="xp-tmap__flow" d={line.d} style={{ strokeWidth: Math.max(1.5, line.width * 0.55) }} />}
+              </g>)}
+            </svg>
+            {near && <svg className="xp-tmap__lines xp-tmap__labels" width={layout.width} height={layout.height} aria-hidden="true">
+              {layout.lines.filter((line) => near.lines.has(line.id)).map((line) => {
+                const text = edgeText(line.edge);
+                const width = text.length * 5.8 + 14;
+                return <g key={line.id} className="xp-tmap__tag" transform={`translate(${line.mid.x - width / 2}, ${line.mid.y - 13})`}>
+                  <rect width={width} height={18} rx={9} /><text x={width / 2} y={9} textAnchor="middle" dy="0.35em">{text}</text>
+                </g>;
+              })}
+            </svg>}
+            {layout.cards.map((card) => {
+              const Icon = cardIcon(card.node);
+              const calls = card.edges.reduce((sum, e) => sum + e.count, 0);
+              const ports = [...new Set(card.edges.flatMap((e) => e.ports))].sort((a, b) => a - b);
+              const active = card.edges.some((e) => e.active);
+              const stats = card.edges.length ? `${calls} conn · TCP ${ports.slice(0, 4).map((p) => `:${p}`).join(', ')}${ports.length > 4 ? ` +${ports.length - 4}` : ''} · ${active ? 'active' : 'idle'}` : card.node.sub || 'No observed connection';
+              return <button key={card.id} type="button" className={`xp-tmap__card xp-tmap__card--${cardTone(card.node)}${card.id.startsWith('selected:') ? ' xp-tmap__card--selected' : ''}${visible(card.id) ? '' : ' xp-tmap__dim'}`}
+                style={{ left: card.x, top: card.y, width: TRAFFIC_CARD_W, height: TRAFFIC_CARD_H }} title={`${card.node.label}${card.node.sub ? ` · ${card.node.sub}` : ''}`}
+                aria-label={`${card.node.label}: ${stats}`} onClick={() => onSelect(card.node)} onMouseEnter={() => setHover(card.id)} onMouseLeave={() => setHover(null)}
+                onFocus={() => setHover(card.id)} onBlur={() => setHover(null)}>
+                <span className="xp-tmap__icon" aria-hidden="true"><Icon size={16} strokeWidth={1.8} /></span>
+                <span className="xp-tmap__text"><span className="xp-tmap__name">{card.node.label}</span><span className="xp-tmap__stats">{stats}</span></span>
+              </button>;
+            })}
+          </div>
         </div>
-      )}
+      </div>
+      <div className="xp-tmap__legend" aria-hidden="true"><span><i className="xp-tmap__key xp-tmap__key--active" />active TCP</span><span><i className="xp-tmap__key xp-tmap__key--idle" />idle, last seen within 72 h</span><span>arrows run ingress → selected item → egress</span></div>
+      <ul className="xp-sr" aria-label="Observed network connections">{layout.lines.map((line) => <li key={line.id}>{edgeText(line.edge)}</li>)}</ul>
     </div>
   );
 };

@@ -54,6 +54,14 @@ public final class XpApm {
     /** What was called on one or more remote addresses, and the API recognised there (when it is a bare IP). */
     public record PeerCalls(List<String> peers, String recognized, List<PeerCall> calls) {}
 
+    /** One endpoint or operation observed on a parent-linked call between two traced services. */
+    public record ServiceCall(String request, long calls, long errors, List<Integer> statusCodes,
+                              Double p50Ms, Double p95Ms, Instant lastSeen, String exampleTraceId,
+                              Instant exampleAt, boolean exampleFailed) {}
+
+    /** The endpoints and operations observed specifically between one caller and one callee. */
+    public record ServiceCalls(long accountId, String caller, String callee, List<ServiceCall> calls) {}
+
     /** Services, the map between them, and what was seen. */
     public record Overview(List<Service> services, List<MapNode> nodes, List<MapEdge> edges, boolean mapSampled, List<String> notes) {}
 

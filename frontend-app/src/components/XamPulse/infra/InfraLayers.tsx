@@ -5,7 +5,7 @@ import { StatusPill, VisibilityBadge } from '../ui/ui';
 import { useViewContext } from '../../../hooks/xampulse/useViewContext';
 import { xamPulsePath } from '../../../constants/xampulseTabs';
 import { formatAgo } from '../../../utils/xampulse/format';
-import { TIERS, ancestors, connectionsOf, descendants, groupsOf, layerModel, nothingBelow, tierDef, tierGraph, tierSummary, type ConnRow, type GraphNode, type LayerModel, type LayerNode, type Tier } from '../../../utils/xampulse/layers';
+import { TIERS, ancestors, connectionsOf, descendants, filterTrafficRows, findTrafficFocus, groupsOf, layerAccountId, layerModel, nothingBelow, tierDef, tierGraph, tierSummary, type ConnRow, type GraphNode, type LayerModel, type LayerNode, type Tier, type TrafficFilters } from '../../../utils/xampulse/layers';
 import { InfraStack } from './InfraStack';
 
 const InfraGraph = lazy(() => import('./InfraGraph'));
@@ -37,16 +37,16 @@ const ConnList: React.FC<{ rows: ConnRow[]; outgoing: boolean; m: LayerModel; on
         const target = c.focus ? m.byKey.get(c.focus) : undefined;
         const name = `${c.otherProcess ? `${c.otherProcess} on ` : ''}${c.label}`;
         return (
-          <li key={c.id} className={c.active ? 'xp-conn' : 'xp-conn xp-conn--idle'} title={c.evidence}>
+          <li key={c.id} className={`xp-conn xp-conn--${outgoing ? 'egress' : 'ingress'}${c.active ? '' : ' xp-conn--idle'}`} title={c.evidence}>
             <span className="xp-conn__arrow" aria-hidden="true">{outgoing ? '→' : '←'}</span>
             <span className="xp-conn__body">
               {target ? <button type="button" className="xp-linkbtn" onClick={() => onFocus(target)}>{name}</button>
                 : c.details ? <button type="button" className="xp-linkbtn" onClick={() => onDetails(c.details!)}>{name}</button>
                 : <span>{name}</span>}
-              <span className="xp-mono"> :{c.port}</span>
+              <span className="xp-mono"> TCP :{c.port}</span>
               <span className="xp-conn__meta">
-                {[c.process ? (outgoing ? `from ${c.process}` : `to ${c.process}`) : null, `${c.count} connection${c.count === 1 ? '' : 's'}`,
-                  c.active ? 'now' : `idle, last seen ${formatAgo(c.lastSeen)}`].filter(Boolean).join(' · ')}
+                {[c.process ? (outgoing ? `from ${c.process}` : `to ${c.process}`) : null, c.scope,
+                  `${c.count} connection${c.count === 1 ? '' : 's'}`, c.active ? 'active now' : `idle, last seen ${formatAgo(c.lastSeen)}`].filter(Boolean).join(' · ')}
               </span>
             </span>
           </li>
@@ -57,42 +57,74 @@ const ConnList: React.FC<{ rows: ConnRow[]; outgoing: boolean; m: LayerModel; on
   );
 };
 
-/** What the item talks to and what talks to it, from the connections agents saw; never inferred. */
-const Connections: React.FC<{ m: LayerModel; x: XpInfrastructure; n: LayerNode; onFocus: (n: LayerNode) => void; onDetails: (key: string) => void }> = ({ m, x, n, onFocus, onDetails }) => {
+/** Network traffic crossing the selected boundary, split into egress and ingress and filtered locally. */
+const Connections: React.FC<{ m: LayerModel; x: XpInfrastructure; n: LayerNode; initialPeer?: string;
+  onFocus: (n: LayerNode) => void; onDetails: (key: string) => void }> = ({ m, x, n, initialPeer, onFocus, onDetails }) => {
+  const [direction, setDirection] = useState<'all' | 'egress' | 'ingress'>('all');
+  const [filters, setFilters] = useState<TrafficFilters>({ activity: 'all', scope: 'all', port: '', peer: initialPeer ?? '' });
   const c = connectionsOf(m, x, n);
+  const out = filterTrafficRows(c.out, filters);
+  const incoming = filterTrafficRows(c.in, filters);
+  const changed = direction !== 'all' || filters.activity !== 'all' || filters.scope !== 'all' || !!filters.port || !!filters.peer;
   if (!x.observation.available) {
-    return <section className="xp-stack__sec" aria-label="Talks to"><h4>Talks to</h4><p className="xp-muted">{x.observation.note}</p></section>;
+    return <section className="xp-stack__sec" aria-label="Network traffic"><h4>Network traffic</h4><p className="xp-muted">{x.observation.note}</p></section>;
   }
-  if (!c) {
-    return <section className="xp-stack__sec" aria-label="Talks to"><h4>Talks to</h4><p className="xp-muted">Connections are shown on hosts and their process groups.</p></section>;
-  }
-  const what = n.tier === 'hosts' ? 'host' : 'process group';
   if (n.tier === 'hosts' && n.visibility !== 'MONITORED' && !c.out.length && !c.in.length) {
-    return <section className="xp-stack__sec" aria-label="Talks to"><h4>Talks to</h4><p className="xp-muted">No agent here, and no monitored host was seen talking to it.</p></section>;
+    return <section className="xp-stack__sec" aria-label="Network traffic"><h4>Network traffic</h4><p className="xp-muted">No agent here, and no monitored host was seen connecting to it.</p></section>;
   }
+  const set = <K extends keyof TrafficFilters>(key: K, value: TrafficFilters[K]) => setFilters((f) => ({ ...f, [key]: value }));
   return (
     <>
-      <section className="xp-stack__sec" aria-label="Talks to">
-        <h4>Talks to</h4>
-        {c.out.length ? <ConnList rows={c.out} outgoing m={m} onFocus={onFocus} onDetails={onDetails} />
-          : <p className="xp-muted">No outgoing connections seen for this {what} in the last 72 hours.</p>}
+      <section className="xp-stack__sec xp-traffic-filter" aria-label="Traffic filters">
+        <h4>Traffic relative to {n.name}</h4>
+        <div className="xp-traffic-filter__grid">
+          <label>Direction<select className="xp-select" value={direction} onChange={(e) => setDirection(e.target.value as typeof direction)}>
+            <option value="all">Ingress and egress</option><option value="ingress">Ingress only</option><option value="egress">Egress only</option>
+          </select></label>
+          <label>State<select className="xp-select" value={filters.activity} onChange={(e) => set('activity', e.target.value as TrafficFilters['activity'])}>
+            <option value="all">Active and idle</option><option value="active">Active now</option><option value="idle">Idle</option>
+          </select></label>
+          <label>Boundary<select className="xp-select" value={filters.scope} onChange={(e) => set('scope', e.target.value as TrafficFilters['scope'])}>
+            <option value="all">Internal and external</option><option value="internal">Internal only</option><option value="external">External only</option>
+          </select></label>
+          <label>Port<input className="xp-input" inputMode="numeric" placeholder="Any" value={filters.port} onChange={(e) => set('port', e.target.value.replace(/[^0-9]/g, ''))} /></label>
+          <label className="xp-traffic-filter__peer">Peer<input className="xp-input" placeholder="Name, process or container" value={filters.peer} onChange={(e) => set('peer', e.target.value)} /></label>
+          {changed && <button type="button" className="xp-btn xp-btn--sm" onClick={() => { setDirection('all'); setFilters({ activity: 'all', scope: 'all', port: '', peer: '' }); }}>Clear filters</button>}
+        </div>
+        <p className="xp-muted" style={{ margin: '6px 0 0' }}>Established TCP connections reported by agents. “Active” means seen in the last 15 minutes; idle connections remain for 72 hours.</p>
       </section>
-      <section className="xp-stack__sec" aria-label="Used by">
-        <h4>Used by</h4>
-        {c.in.length ? <ConnList rows={c.in} outgoing={false} m={m} onFocus={onFocus} onDetails={onDetails} />
-          : <p className="xp-muted">Nothing seen connecting to this {what} in the last 72 hours.</p>}
-      </section>
+      {direction !== 'ingress' && <section className="xp-stack__sec" aria-label={`Egress from ${n.name}`}>
+        <h4>Egress from {n.name} <span className="xp-muted">{out.length}</span></h4>
+        {out.length ? <ConnList rows={out} outgoing m={m} onFocus={onFocus} onDetails={onDetails} />
+          : <p className="xp-muted">{changed ? 'No egress matches these filters.' : 'No outgoing connections crossed this boundary in the last 72 hours.'}</p>}
+      </section>}
+      {direction !== 'egress' && <section className="xp-stack__sec" aria-label={`Ingress to ${n.name}`}>
+        <h4>Ingress to {n.name} <span className="xp-muted">{incoming.length}</span></h4>
+        {incoming.length ? <ConnList rows={incoming} outgoing={false} m={m} onFocus={onFocus} onDetails={onDetails} />
+          : <p className="xp-muted">{changed ? 'No ingress matches these filters.' : 'No incoming connections crossed this boundary in the last 72 hours.'}</p>}
+      </section>}
     </>
   );
 };
 
 /** The selected item: what it runs on (down to its zone), what runs on it, what it talks to, and its open incidents. */
-const Stack: React.FC<{ m: LayerModel; x: XpInfrastructure; n: LayerNode; onFocus: (n: LayerNode) => void; onDetails: (key: string) => void }> = ({ m, x, n, onFocus, onDetails }) => {
+const Stack: React.FC<{ m: LayerModel; x: XpInfrastructure; n: LayerNode; trafficService?: string; trafficPeer?: string;
+  onFocus: (n: LayerNode) => void; onDetails: (key: string) => void }> = ({ m, x, n, trafficService, trafficPeer, onFocus, onDetails }) => {
   const ctx = useViewContext();
   const [all, setAll] = useState<Tier | null>(null);
   const up = ancestors(m, n.key);
   const below = descendants(m, n.key);
   const none = nothingBelow(n, below);
+  const parent = n.parent ? m.byKey.get(n.parent) : undefined;
+  const rawApmService = trafficService ?? (n.tier === 'containers' ? n.name
+    : n.tier === 'services' ? (parent?.tier === 'containers' ? parent.name : n.name)
+    : n.tier === 'processes' ? (n.process?.container ?? n.name) : undefined);
+  const aliases: Record<string, string> = { postgresql: 'postgres' };
+  const apmService = rawApmService ? (aliases[rawApmService.toLowerCase()] ?? rawApmService) : undefined;
+  const accountId = layerAccountId(m, n);
+  const host = n.tier === 'hosts' ? n : up.find((a) => a.tier === 'hosts');
+  const apmBase = accountId && apmService ? ctx.link(xamPulsePath('apm'), { accountIds: [accountId] }) : null;
+  const apmHref = apmBase ? `${apmBase}${apmBase.includes('?') ? '&' : '?'}service=${encodeURIComponent(apmService!)}&serviceAccount=${accountId}${host?.resource?.resourceId ? `&host=${encodeURIComponent(host.resource.resourceId)}` : ''}` : null;
   return (
     <div className="xp-stack">
       <div className="xp-stack__head">
@@ -159,11 +191,12 @@ const Stack: React.FC<{ m: LayerModel; x: XpInfrastructure; n: LayerNode; onFocu
         })}
       </section>
 
-      {n.tier !== 'zones' && <Connections m={m} x={x} n={n} onFocus={onFocus} onDetails={onDetails} />}
+      <Connections key={`${n.key}|${trafficPeer ?? ''}`} m={m} x={x} n={n} initialPeer={trafficPeer} onFocus={onFocus} onDetails={onDetails} />
 
-      {n.resource && (
-        <div className="xp-row" style={{ gap: 8 }}>
-          <button type="button" className="xp-btn xp-btn--sm" onClick={() => onDetails(n.resource!.key)}>Details</button>
+      {(n.resource || apmHref) && (
+        <div className="xp-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {n.resource && <button type="button" className="xp-btn xp-btn--sm" onClick={() => onDetails(n.resource!.key)}>Details</button>}
+          {apmHref && <Link className="xp-btn xp-btn--sm" to={apmHref}>Open in APM</Link>}
         </div>
       )}
     </div>
@@ -185,16 +218,19 @@ function emptyTier(t: Tier, m: LayerModel): string {
  * items have an open incident. Selecting an item shows its stack: what it runs on, what runs on it, and its incidents.
  */
 export const InfraLayers: React.FC<{ x: XpInfrastructure; resources: XpInfraResource[]; tier: Tier; focus: string | null; canvas: LayersCanvas;
-  onCanvas: (c: LayersCanvas) => void; onTier: (t: Tier) => void; onFocus: (n: LayerNode) => void; onDetails: (key: string) => void }> = ({ x, resources, tier, focus, canvas, onCanvas, onTier, onFocus, onDetails }) => {
+  traffic?: string | null; trafficAccount?: number; trafficPeer?: string | null;
+  onCanvas: (c: LayersCanvas) => void; onTier: (t: Tier) => void; onFocus: (n: LayerNode) => void; onDetails: (key: string) => void }> = ({ x, resources, tier, focus, canvas, traffic, trafficAccount, trafficPeer, onCanvas, onTier, onFocus, onDetails }) => {
   const m = useMemo(() => layerModel(x, resources), [x, resources]);
-  const graph = useMemo(() => tierGraph(m, x, tier), [m, x, tier]);
+  const linkedFocus = !focus && traffic ? findTrafficFocus(m, traffic, trafficAccount) : undefined;
+  const focused = focus ? m.byKey.get(focus) : linkedFocus;
+  const shownTier = linkedFocus ? linkedFocus.tier : tier;
+  const graph = useMemo(() => tierGraph(m, x, shownTier), [m, x, shownTier]);
   const [q, setQ] = useState('');
   const [hideIsolated, setHideIsolated] = useState<boolean | null>(null);
-  const def = tierDef(tier);
-  const focused = focus ? m.byKey.get(focus) : undefined;
-  const groups = groupsOf(m, tier, q);
+  const def = tierDef(shownTier);
+  const groups = groupsOf(m, shownTier, q);
   const view: LayersCanvas = canvas === 'stack' && !focused ? 'map' : canvas;
-  const isolatedHidden = hideIsolated ?? m.tiers[tier].length > 30;
+  const isolatedHidden = hideIsolated ?? m.tiers[shownTier].length > 30;
   const pickGraph = (g: GraphNode) => {
     const n = g.layerKey ? m.byKey.get(g.layerKey) : undefined;
     if (n) onFocus(n);
@@ -206,7 +242,7 @@ export const InfraLayers: React.FC<{ x: XpInfrastructure; resources: XpInfraReso
         {TIERS.map((t) => {
           const s = tierSummary(m, t.id);
           return (
-            <button key={t.id} type="button" className="xp-layers__tier" aria-pressed={t.id === tier} onClick={() => onTier(t.id)}>
+            <button key={t.id} type="button" className="xp-layers__tier" aria-pressed={t.id === shownTier} onClick={() => onTier(t.id)}>
               <span className="xp-layers__tier-name">{t.label}</span>
               <span className="xp-layers__tier-count">{s.total}</span>
               {s.withProblems > 0
@@ -220,14 +256,14 @@ export const InfraLayers: React.FC<{ x: XpInfrastructure; resources: XpInfraReso
       <section className="xp-layers__list" aria-label={def.label}>
         <div className="xp-layers__head">
           <div>
-            <h3 className="xp-net-h" style={{ margin: 0 }}>{view === 'stack' && focused ? `Stack of ${focused.name}` : def.label} {view !== 'stack' && <span className="xp-muted">{m.tiers[tier].length}</span>}</h3>
+            <h3 className="xp-net-h" style={{ margin: 0 }}>{view === 'stack' && focused ? `Stack of ${focused.name}` : def.label} {view !== 'stack' && <span className="xp-muted">{m.tiers[shownTier].length}</span>}</h3>
             <p className="xp-hint" style={{ margin: '2px 0 0' }}>{view === 'map'
-              ? `${def.means} Lines are connections agents saw: solid now, dashed idle; arrows point from client to server.`
+              ? `${def.means} This Traffic view shows established TCP connections agents observed; arrows point from client to server.`
               : view === 'stack' ? 'What it runs on, down to its zone, and everything running on it. Select any item to centre on it.' : def.means}</p>
           </div>
           <div className="xp-seg" role="group" aria-label="Layers view">
             <button type="button" aria-pressed={view === 'stack'} disabled={!focused} title={focused ? undefined : 'Select an item first'} onClick={() => onCanvas('stack')}>Stack</button>
-            <button type="button" aria-pressed={view === 'map'} onClick={() => onCanvas('map')}>Map</button>
+            <button type="button" aria-pressed={view === 'map'} onClick={() => onCanvas('map')}>Traffic</button>
             <button type="button" aria-pressed={view === 'list'} onClick={() => onCanvas('list')}>List</button>
           </div>
         </div>
@@ -236,38 +272,39 @@ export const InfraLayers: React.FC<{ x: XpInfrastructure; resources: XpInfraReso
           <>
             <div className="xp-row" style={{ gap: 12, flexWrap: 'wrap', fontSize: 12.5 }}>
               {!x.observation.available && <span className="xp-muted">{x.observation.note}</span>}
-              {x.observation.available && <span className="xp-muted">{graph.edges.length} connection{graph.edges.length === 1 ? '' : 's'} between {def.many} and what they talk to</span>}
+              {x.observation.available && <span className="xp-muted">{graph.edges.length} observed TCP connection path{graph.edges.length === 1 ? '' : 's'}. At the arrow’s start it is egress; at its destination it is ingress.</span>}
               <span className="xp-spacer" />
               <label className="xp-row" style={{ gap: 6 }}><input type="checkbox" checked={isolatedHidden} onChange={(e) => setHideIsolated(e.target.checked)} />Hide {def.many} with no connections</label>
             </div>
-            {m.tiers[tier].length ? (
-              <Suspense fallback={<div className="xp-graph xp-graph--loading" aria-busy="true">Drawing the map</div>}>
-                <InfraGraph graph={graph} focus={focused && focused.tier === tier ? focused.key : null} onSelect={pickGraph} hideIsolated={isolatedHidden} />
+            {m.tiers[shownTier].length ? (
+              <Suspense fallback={<div className="xp-graph xp-graph--loading" aria-busy="true">Drawing traffic</div>}>
+                <InfraGraph graph={graph} focus={focused && focused.tier === shownTier ? focused.key : null} onSelect={pickGraph} hideIsolated={isolatedHidden} tierLabel={def.label} tierOne={def.one} />
               </Suspense>
-            ) : <p className="xp-muted" style={{ margin: 0 }}>{emptyTier(tier, m)}</p>}
+            ) : <p className="xp-muted" style={{ margin: 0 }}>{emptyTier(shownTier, m)}</p>}
           </>
         )}
-        {view === 'list' && m.tiers[tier].length > 8 && (
+        {view === 'list' && m.tiers[shownTier].length > 8 && (
           <div>
             <label className="xp-sr" htmlFor="xp-layers-q">Search {def.many}</label>
             <input id="xp-layers-q" className="xp-input" placeholder={`Search ${def.many}`} value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
         )}
-        {view === 'list' && !m.tiers[tier].length && <p className="xp-muted" style={{ margin: 0 }}>{emptyTier(tier, m)}</p>}
-        {view === 'list' && m.tiers[tier].length > 0 && !groups.length && <p className="xp-muted" style={{ margin: 0 }}>Nothing matches “{q}”.</p>}
+        {view === 'list' && !m.tiers[shownTier].length && <p className="xp-muted" style={{ margin: 0 }}>{emptyTier(shownTier, m)}</p>}
+        {view === 'list' && m.tiers[shownTier].length > 0 && !groups.length && <p className="xp-muted" style={{ margin: 0 }}>Nothing matches “{q}”.</p>}
         {view === 'list' && groups.map((g) => (
           <div key={g.name} className="xp-layers__group">
             <div className="xp-layers__group-h">{g.name} <span className="xp-muted">{g.nodes.length}</span></div>
             <ul className="xp-layers__nodes">
-              {g.nodes.map((n) => <li key={n.key}><NodeButton n={n} selected={n.key === focus} onClick={() => onFocus(n)} /></li>)}
+              {g.nodes.map((n) => <li key={n.key}><NodeButton n={n} selected={n.key === focused?.key} onClick={() => onFocus(n)} /></li>)}
             </ul>
           </div>
         ))}
       </section>
 
       <aside className="xp-layers__stack" aria-label="Selected item">
-        {focused ? <Stack m={m} x={x} n={focused} onFocus={onFocus} onDetails={onDetails} />
-          : <p className="xp-muted" style={{ margin: 0 }}>Select an item to see what it runs on, what runs on it, and its open incidents.</p>}
+        {focused ? <Stack m={m} x={x} n={focused} trafficService={traffic ?? undefined} trafficPeer={trafficPeer ?? undefined} onFocus={onFocus} onDetails={onDetails} />
+          : traffic ? <p className="xp-muted" style={{ margin: 0 }}>No service, process or container named “{traffic}” was found in the current infrastructure filters. Select an item to inspect its traffic.</p>
+            : <p className="xp-muted" style={{ margin: 0 }}>Select an item to see what it runs on, what runs on it, and its ingress and egress.</p>}
       </aside>
     </div>
   );

@@ -105,10 +105,14 @@ describe('Infrastructure (demo)', () => {
     expect(within(runsHere).getByRole('list', { name: 'Processes on demo-api-2' })).toBeInTheDocument();
     expect(within(runsHere).getByRole('list', { name: 'Containers on demo-api-2' })).toBeInTheDocument();
     // What it talks to and what talks to it, from the connections agents saw; an idle one says when it was last seen.
-    const talks = within(stack).getByRole('region', { name: 'Talks to' });
+    const talks = within(stack).getByRole('region', { name: 'Egress from demo-api-2' });
     expect(within(talks).getByRole('button', { name: 'demo-orders-db' })).toBeInTheDocument();
     expect(within(talks).getByText(/idle, last seen/)).toBeInTheDocument();
-    expect(within(within(stack).getByRole('region', { name: 'Used by' })).getByRole('button', { name: /demo-web-2/ })).toBeInTheDocument();
+    expect(within(within(stack).getByRole('region', { name: 'Ingress to demo-api-2' })).getByRole('button', { name: /demo-web-2/ })).toBeInTheDocument();
+    const trafficFilters = within(stack).getByRole('region', { name: 'Traffic filters' });
+    fireEvent.change(within(trafficFilters).getByLabelText('Direction'), { target: { value: 'egress' } });
+    expect(within(stack).queryByRole('region', { name: 'Ingress to demo-api-2' })).toBeNull();
+    expect(within(stack).getByRole('region', { name: 'Egress from demo-api-2' })).toBeInTheDocument();
 
     // A host without an agent: nothing is shown running on it, and that is said.
     fireEvent.click(within(screen.getByRole('region', { name: 'Hosts' })).getByRole('button', { name: /demo-etl-1/ }));
@@ -116,7 +120,7 @@ describe('Infrastructure (demo)', () => {
 
     fireEvent.click(within(rail).getByRole('button', { name: /^Processes/ }));
     const procs = screen.getByRole('region', { name: 'Processes' });
-    expect(within(procs).getAllByRole('button').filter((b) => !['Map', 'List', 'Stack'].includes(b.textContent ?? ''))).toHaveLength(48); // the busiest 8 on each of the 6 monitored hosts
+    expect(within(procs).getAllByRole('button').filter((b) => !['Traffic', 'List', 'Stack'].includes(b.textContent ?? ''))).toHaveLength(48); // the busiest 8 on each of the 6 monitored hosts
   });
 
   it('draws the stack of the selected host: what runs on it above, its zone below, its incident in red', async () => {
@@ -131,6 +135,17 @@ describe('Infrastructure (demo)', () => {
     expect(within(stack).getAllByRole('button', { name: /^Process group:/ })).toHaveLength(8);
     fireEvent.click(within(stack).getByRole('button', { name: /^Zone: us-east-1b/ })); // centre on the zone
     expect(await screen.findByRole('group', { name: 'Stack of us-east-1b' }, WAIT)).toBeInTheDocument();
+  });
+
+  it('opens an APM cross-link on the matching infrastructure traffic and preserves the peer filter', async () => {
+    renderAt('/xampulse/infrastructure?view=layers&traffic=orders-api&trafficAccount=1&peer=demo-orders-db');
+    const rail = await screen.findByRole('navigation', { name: 'Layers' }, WAIT);
+    expect(within(rail).getByRole('button', { name: /^Containers/ })).toHaveAttribute('aria-pressed', 'true');
+    const stack = screen.getByRole('complementary', { name: 'Selected item' });
+    expect(within(stack).getByRole('heading', { name: 'api' })).toBeInTheDocument();
+    expect(within(within(stack).getByRole('region', { name: 'Traffic filters' })).getByLabelText('Peer')).toHaveValue('demo-orders-db');
+    expect(within(stack).getByRole('region', { name: 'Egress from api' })).toHaveTextContent('demo-orders-db');
+    expect(within(stack).getByRole('link', { name: 'Open in APM' })).toHaveAttribute('href', expect.stringMatching(/service=orders-api.*serviceAccount=1/));
   });
 
   it('selects several instances for deep monitoring, but only those Systems Manager can reach', async () => {

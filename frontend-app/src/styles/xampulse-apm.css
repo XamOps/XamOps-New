@@ -78,6 +78,11 @@ button.xp-wf__toggle:focus-visible, .xp-wf__label:focus-visible { outline: 2px s
 .xp-smap__flow { fill: none; stroke: var(--xp-accent); stroke-linecap: round; stroke-dasharray: 1 14; animation: xp-smap-flow 2s linear infinite; }
 .xp-smap__line--err .xp-smap__base { stroke: color-mix(in srgb, var(--xp-crit) 42%, transparent); }
 .xp-smap__line--err .xp-smap__flow { stroke: var(--xp-crit); }
+.xp-smap__line--sel .xp-smap__base { stroke: color-mix(in srgb, var(--xp-accent) 78%, var(--xp-text)); }
+.xp-smap__line--sel .xp-smap__flow { stroke-width: 3px !important; }
+.xp-smap__hits { pointer-events: none; }
+.xp-smap__hit { fill: none; stroke: transparent; stroke-width: 18px; pointer-events: stroke; cursor: pointer; }
+.xp-smap__hit:focus-visible { stroke: color-mix(in srgb, var(--xp-accent) 28%, transparent); outline: none; }
 @keyframes xp-smap-flow { to { stroke-dashoffset: -30; } }
 @media (prefers-reduced-motion: reduce) { .xp-smap__flow { animation: none; } }
 .xp-smap__line, .xp-smap__card { transition: opacity 160ms var(--xp-ease, ease), transform 160ms var(--xp-ease, ease), box-shadow 160ms var(--xp-ease, ease); }

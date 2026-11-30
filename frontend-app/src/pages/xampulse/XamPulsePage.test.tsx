@@ -142,6 +142,10 @@ describe('XamPulsePage in demo mode', () => {
     expect(within(services).getAllByRole('row').map((r) => r.textContent ?? '').join('\n')).toMatch(/orders-api[\s\S]*payments/);
     // The map in words (shown when the drawing cannot be made, as in jsdom; for screen readers always).
     expect(within(screen.getByRole('list', { name: 'Calls seen between services' })).getByText(/^storefront → orders-api: /)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^storefront: / }));
+    const selectedService = screen.getByRole('region', { name: 'Selected: storefront' });
+    expect(within(selectedService).getByRole('link', { name: /View network traffic/ })).toHaveAttribute('href', expect.stringMatching(/view=layers.*traffic=storefront.*trafficAccount=1/));
+    fireEvent.click(within(selectedService).getByRole('button', { name: 'Clear selection' }));
     fireEvent.click(within(services).getByRole('button', { name: 'payments' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'payments' })).toBeInTheDocument();
     expect(within(await screen.findByRole('table', { name: /Endpoints and jobs/ })).getByText('POST /charge')).toBeInTheDocument();

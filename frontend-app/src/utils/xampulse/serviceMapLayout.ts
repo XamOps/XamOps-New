@@ -90,7 +90,7 @@ export function layoutServiceMap(o: XpApmOverview, minutes: number): MapLayout {
   // Columns that have something in them, in order.
   const used = [...new Set(o.nodes.map(colKey))].sort((a, b) => a - b);
   const colIndex = new Map(used.map((k, i) => [k, i]));
-  const titles = used.map((k) => ['Entry points', 'Services', 'Databases and queues', 'Outside services'][k]);
+  const titles = used.map((k) => ['Ingress / entry points', 'Services', 'Databases and queues', 'Egress / outside services'][k]);
 
   const traffic = (id: string) => edges.reduce((sum, e) => sum + (e.from === id || e.to === id ? e.calls : 0), 0) + (services.get(id)?.calls ?? 0);
   const cols: XpApmMapNode[][] = used.map(() => []);

@@ -968,6 +968,11 @@ public final class TenantScopedQueryBuilder {
      * statuses, latency, when last, and one example trace (a failed one if there is one).
      */
     public ScopedSql apmPeerCalls(QueryScope scope, Collection<String> peers) {
+        return apmPeerCalls(scope, peers, null);
+    }
+
+    /** The remote calls, optionally limited to the selected caller on one map edge. */
+    public ScopedSql apmPeerCalls(QueryScope scope, Collection<String> peers, String caller) {
         if (peers == null || peers.isEmpty() || peers.size() > 50) {
             throw XamPulseException.invalid("Name between 1 and 50 addresses.");
         }
@@ -977,9 +982,40 @@ public final class TenantScopedQueryBuilder {
                 + "argMax(trace_id, (status = 'ERROR', ts)) AS ex_trace, toUnixTimestamp64Milli(argMax(ts, (status = 'ERROR', ts))) AS ex_ms, "
                 + "max(status = 'ERROR') AS ex_failed FROM xp_spans", scope);
         q.add(" AND kind IN ('CLIENT', 'PRODUCER')");
+        if (caller != null) {
+            q.add(" AND service = ?", apmName(caller, "caller"));
+        }
         spanWindow(q, scope, 0);
         peerIn(q, peers);
         q.add(" GROUP BY service, request ORDER BY n_calls DESC LIMIT 100");
+        return q.build(scope);
+    }
+
+    /**
+     * Endpoints and operations on one traced service-to-service connection. A client/producer span is joined to the
+     * server/consumer span that names the work performed by the selected callee.
+     */
+    public ScopedSql apmServiceCalls(QueryScope scope, String caller, String callee) {
+        Q q = start("SELECT s.name AS request, count() AS n_calls, countIf(s.status = 'ERROR') AS n_errors, "
+                + "arraySort(groupUniqArray(8)(s.http_status)) AS codes, quantile(0.5)(s.duration_ns / 1e6) AS p50, "
+                + "quantile(0.95)(s.duration_ns / 1e6) AS p95, toUnixTimestamp64Milli(max(s.ts)) AS last_ms, "
+                + "argMax(s.trace_id, (s.status = 'ERROR', s.ts)) AS ex_trace, "
+                + "toUnixTimestamp64Milli(argMax(s.ts, (s.status = 'ERROR', s.ts))) AS ex_ms, "
+                + "max(s.status = 'ERROR') AS ex_failed FROM (SELECT trace_id, span_id FROM xp_spans", scope);
+        q.add(" AND service = ? AND kind IN ('CLIENT', 'PRODUCER')", apmName(caller, "caller"));
+        spanWindow(q, scope, 0);
+        inList(q, "instance_id", scope.instanceIds());
+        StringBuilder ph = new StringBuilder();
+        for (int i = 0; i < q.tenants.size(); i++) {
+            ph.append(i == 0 ? "?" : ", ?");
+        }
+        q.add(") AS c INNER JOIN (SELECT trace_id, parent_span_id, name, status, http_status, duration_ns, ts FROM xp_spans WHERE "
+                + ScopedSql.TENANT_MARKER + ph + ")");
+        q.params.addAll(q.tenants);
+        q.add(" AND service = ? AND kind IN ('SERVER', 'CONSUMER')", apmName(callee, "callee"));
+        spanWindow(q, scope, 60_000L);
+        q.add(") AS s ON c.trace_id = s.trace_id AND c.span_id = s.parent_span_id "
+                + "GROUP BY request ORDER BY n_calls DESC LIMIT 100");
         return q.build(scope);
     }
 

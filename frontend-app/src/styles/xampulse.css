@@ -713,6 +713,11 @@
 .xp-stack__chain li::before { content: ""; position: absolute; left: -17px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--xp-surface2); border: 2px solid var(--xp-edge); }
 .xp-stack__tier { display: grid; gap: 4px; }
 .xp-stack__tier-h { font-size: 12px; color: var(--xp-text2); }
+.xp-traffic-filter { padding: 10px; border: 1px solid var(--xp-edge); border-radius: 8px; background: var(--xp-surface); }
+.xp-traffic-filter__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; align-items: end; }
+.xp-traffic-filter__grid label { display: grid; gap: 3px; min-width: 0; font-size: 11.5px; color: var(--xp-muted); }
+.xp-traffic-filter__grid .xp-select, .xp-traffic-filter__grid .xp-input { width: 100%; min-width: 0; font-size: 12px; }
+.xp-traffic-filter__peer { grid-column: 1 / -1; }
 @media (max-width: 1180px) {
   .xp-layers { grid-template-columns: 170px minmax(0, 1fr); }
   .xp-layers__stack { grid-column: 1 / -1; position: static; }
@@ -723,12 +728,56 @@
 }
 .xp-conn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12.5px; }
 .xp-conn { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 6px; padding-left: 6px; border-left: 2px solid var(--xp-ok); }
+.xp-conn--ingress { border-left-color: var(--xp-info); }
+.xp-conn--egress { border-left-color: var(--xp-ok); }
 .xp-conn--idle { border-left-style: dashed; border-left-color: var(--xp-nodata); color: var(--xp-text2); }
 .xp-conn__arrow { color: var(--xp-muted); }
 .xp-conn__body { min-width: 0; overflow-wrap: anywhere; }
 .xp-conn__meta { display: block; font-size: 11.5px; color: var(--xp-muted); }
 
-/* ---- Layers: tier map (cytoscape) and stack (SVG) ---- */
+/* ---- Infrastructure Traffic: directional card flow ---- */
+.xp-tmap { position: relative; min-width: 0; }
+.xp-tmap__view { position: relative; overflow: auto; min-height: 300px; max-height: 680px; border: 1px solid var(--xp-edge); border-radius: var(--xp-radius, 10px);
+  background: radial-gradient(circle, color-mix(in srgb, var(--xp-muted) 20%, transparent) 1px, transparent 1.3px) 0 0 / 20px 20px, var(--xp-surface2); }
+.xp-tmap__stage { position: relative; margin: 0 auto; }
+.xp-tmap__canvas { position: absolute; inset: 0 auto auto 0; transform-origin: 0 0; }
+.xp-tmap__col { position: absolute; top: 18px; font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--xp-muted); }
+.xp-tmap__lines { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.xp-tmap__base, .xp-tmap__flow { fill: none; stroke-linecap: round; }
+.xp-tmap__base { stroke: color-mix(in srgb, var(--xp-accent) 52%, var(--xp-edge)); }
+.xp-tmap__flow { stroke: var(--xp-accent); stroke-dasharray: 1 14; animation: xp-tmap-flow 1.8s linear infinite; }
+.xp-tmap__line--idle .xp-tmap__base { stroke: var(--xp-nodata); stroke-dasharray: 5 5; }
+#xp-tmap-arrow-active path { fill: var(--xp-accent); }
+#xp-tmap-arrow-idle path { fill: var(--xp-nodata); }
+@keyframes xp-tmap-flow { to { stroke-dashoffset: -30; } }
+@media (prefers-reduced-motion: reduce) { .xp-tmap__flow { animation: none; } }
+.xp-tmap__line, .xp-tmap__card { transition: opacity 160ms var(--xp-ease, ease), transform 160ms var(--xp-ease, ease), box-shadow 160ms var(--xp-ease, ease); }
+.xp-tmap__dim { opacity: .14; }
+.xp-tmap__labels { z-index: 3; }
+.xp-tmap__tag rect { fill: var(--xp-surface); stroke: var(--xp-edge); }
+.xp-tmap__tag text { fill: var(--xp-text); font-size: 10px; font-family: var(--xp-mono, ui-monospace, monospace); }
+.xp-tmap__card { position: absolute; display: flex; align-items: center; gap: 9px; overflow: hidden; padding: 0 11px 0 0; cursor: pointer; text-align: left;
+  font: inherit; color: var(--xp-text); background: var(--xp-surface); border: 1px solid var(--xp-edge); border-radius: 11px; box-shadow: 0 1px 2px rgb(0 0 0 / 5%), 0 6px 16px -8px rgb(0 0 0 / 18%); }
+.xp-tmap__card::before { content: ''; align-self: stretch; width: 4px; flex: none; background: var(--xp-nodata); }
+.xp-tmap__card--ok::before { background: var(--xp-ok); }
+.xp-tmap__card--warn::before { background: var(--xp-warn); }
+.xp-tmap__card--crit::before { background: var(--xp-crit); }
+.xp-tmap__card--selected { border-color: var(--xp-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--xp-accent) 24%, transparent), 0 8px 20px -8px rgb(0 0 0 / 24%); }
+.xp-tmap__card:hover { transform: translateY(-1px); box-shadow: 0 8px 20px -8px rgb(0 0 0 / 26%); }
+.xp-tmap__card:focus-visible { outline: 2px solid var(--xp-accent); outline-offset: 2px; }
+.xp-tmap__icon { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 8px; color: var(--xp-accent-text); background: color-mix(in srgb, var(--xp-accent) 13%, transparent); }
+.xp-tmap__text { display: grid; gap: 2px; min-width: 0; }
+.xp-tmap__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 600; }
+.xp-tmap__stats { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--xp-muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.xp-tmap__ctl { position: absolute; z-index: 4; top: 10px; right: 12px; display: flex; gap: 4px; }
+.xp-tmap__ctl .xp-icon-btn { display: grid; place-items: center; width: 28px; height: 28px; cursor: pointer; color: var(--xp-text); background: var(--xp-surface); border: 1px solid var(--xp-edge); border-radius: 6px; }
+.xp-tmap__legend { display: flex; flex-wrap: wrap; gap: 7px 18px; margin-top: 8px; color: var(--xp-muted); font-size: 11.5px; }
+.xp-tmap__legend span { display: inline-flex; align-items: center; gap: 6px; }
+.xp-tmap__key { display: inline-block; width: 25px; border-top: 2px solid var(--xp-accent); }
+.xp-tmap__key--active { border-top-style: solid; }
+.xp-tmap__key--idle { border-top-color: var(--xp-nodata); border-top-style: dashed; }
+
+/* ---- Layers: traffic loading shell and stack (SVG) ---- */
 .xp-graph { position: relative; height: 560px; border: 1px solid var(--xp-edge); border-radius: var(--xp-radius, 10px); background: var(--xp-surface2); overflow: hidden; }
 .xp-graph--loading { display: grid; place-items: center; color: var(--xp-muted); font-size: 12.5px; }
 .xp-graph__canvas { position: absolute; inset: 0; }
