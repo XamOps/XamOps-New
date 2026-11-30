@@ -92,6 +92,14 @@ public class XamPulseTailWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    /** Optional: names the Docker container of each line (log lines carry only its id). */
+    private com.xammer.cloud.xampulse.service.query.ContainerNameService containerNames;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setContainerNames(com.xammer.cloud.xampulse.service.query.ContainerNameService containerNames) {
+        this.containerNames = containerNames;
+    }
+
     @Autowired
     public XamPulseTailWebSocketHandler(ClickHouseExecutor executor, TailSessionRegistry registry, AuditService audit,
                                         ObjectMapper objectMapper, TailAccessRevalidator revalidator) {
@@ -212,7 +220,7 @@ public class XamPulseTailWebSocketHandler extends TextWebSocketHandler {
             if (b.capped()) {
                 send(session, new XpTailServerFrame.Notice("RATE_CAPPED", "Showing a sample: more than 2000 lines per second matched."));
             }
-            List<XpLogRow> rows = b.rows();
+            List<XpLogRow> rows = containerNames == null ? b.rows() : containerNames.enrich(b.rows());
             for (int i = 0, chunk = 0; i < rows.size(); i += CHUNK, chunk++) {
                 List<XpLogRow> part = rows.subList(i, Math.min(rows.size(), i + CHUNK));
                 String cursor = String.valueOf(b.cursorMs());

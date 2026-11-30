@@ -38,6 +38,14 @@ public class LogQueryService {
         this.props = props;
     }
 
+    /** Optional: names the Docker container of each line (log lines carry only its id). */
+    private ContainerNameService containerNames;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setContainerNames(ContainerNameService containerNames) {
+        this.containerNames = containerNames;
+    }
+
     public XpLogSearchResponse search(ClientUserDetails user, XpLogSearchRequest req) {
         long started = System.nanoTime();
         QueryScope scope = scopes.build(user, req.scope());
@@ -60,6 +68,9 @@ public class LogQueryService {
         merged.sort(desc ? cmp.reversed() : cmp);
         boolean truncated = merged.size() > limit;
         List<XpLogRow> page = truncated ? new ArrayList<>(merged.subList(0, limit)) : merged;
+        if (containerNames != null) {
+            page = new ArrayList<>(containerNames.enrich(page));
+        }
         String next = null;
         if (truncated && !page.isEmpty()) {
             XpLogRow last = page.get(page.size() - 1);

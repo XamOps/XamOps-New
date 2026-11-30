@@ -9,8 +9,10 @@ import { LoadingGrid } from '../components/XamPulse/ui/ui';
 
 const TABS: Record<XamPulseTab, React.LazyExoticComponent<React.ComponentType>> = {
   overview: lazy(() => import('./xampulse/OverviewTab')),
+  infrastructure: lazy(() => import('./xampulse/InfrastructureTab')),
   hosts: lazy(() => import('./xampulse/HostsTab')),
   containers: lazy(() => import('./xampulse/ContainersTab')),
+  apm: lazy(() => import('./xampulse/ApmTab')),
   logs: lazy(() => import('./xampulse/LogsTab')),
   metrics: lazy(() => import('./xampulse/MetricsTab')),
   alerts: lazy(() => import('./xampulse/AlertsTab')),

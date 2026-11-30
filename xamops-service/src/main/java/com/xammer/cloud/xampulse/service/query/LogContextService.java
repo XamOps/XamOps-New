@@ -26,6 +26,14 @@ public class LogContextService {
         this.executor = executor;
     }
 
+    /** Optional: names the Docker container of each line (log lines carry only its id). */
+    private ContainerNameService containerNames;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setContainerNames(ContainerNameService containerNames) {
+        this.containerNames = containerNames;
+    }
+
     public XpLogContextResponse context(ClientUserDetails user, Long accountId, String id, int before, int after, boolean sameSource) {
         LogRowIdCodec.RowRef ref = LogRowIdCodec.decode(id);
         guard.require(user, accountId);
@@ -43,6 +51,9 @@ public class LogContextService {
         Collections.reverse(older);
         List<XpLogRow> newer = fetch(builder.context(ref.tenantId(), ref.tsMs(), ref.bodyHash(), anchor.instanceId(), anchor.source(),
                 false, sameSource, Math.max(0, Math.min(after, 100))));
+        if (containerNames != null) {
+            return new XpLogContextResponse(containerNames.enrich(older), containerNames.enrich(anchor), containerNames.enrich(newer));
+        }
         return new XpLogContextResponse(older, anchor, newer);
     }
 

@@ -58,8 +58,9 @@ public final class Rows {
         Map<String, String> attrs = stringMap(row.get("attrs"));
         String trace = s(row, "trace_id");
         String container = s(row, "container_id");
+        String containerName = s(row, "container_name"); // filled by ContainerNameService, not by the query
         return new XpLogRow(LogRowIdCodec.encode(tenant, tsMs, instance, s(row, "body_hash")), Instant.ofEpochMilli(tsMs),
                 tenant, s(row, "region"), instance, s(row, "service"), s(row, "source"), severity, s(row, "body"),
-                attrs, trace.isEmpty() ? null : trace, container.isEmpty() ? null : container);
+                attrs, trace.isEmpty() ? null : trace, container.isEmpty() ? null : container, containerName.isEmpty() ? null : containerName);
     }
 }

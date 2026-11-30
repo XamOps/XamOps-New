@@ -19,20 +19,20 @@ import java.util.Map;
 /**
  * Docker containers, built from the latest container.* metrics (docker_stats receiver). Docker only in 1.0.
  *
- * <p>Metric names and units are the receiver's (contrib v0.164.1): {@code container.cpu.utilization} is already a
- * percent of one CPU ({@code cpuDelta / systemDelta * onlineCPUs * 100}) and can exceed 100 on multi-core hosts;
- * memory is {@code container.memory.usage.total} and {@code .limit} in bytes; {@code container.restarts} is the
+ * <p>CPU is worked out from the cumulative counter (see {@link ContainerCpu}: the receiver's utilization gauge stays on
+ * one value on real hosts), as percent of one CPU, so it can exceed 100 on multi-core hosts; memory is {@code container.memory.usage.total} and {@code .limit} in bytes; {@code container.restarts} is the
  * restart count. Container identity comes from resource attributes, which V011 copies into the labels.
  */
 @Service("xpContainerQueryService")
 @ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
 public class ContainerQueryService {
 
-    static final String CPU = "container.cpu.utilization";
     static final String MEM = "container.memory.usage.total";
     static final String MEM_LIMIT = "container.memory.usage.limit";
     static final String RESTARTS = "container.restarts";
-    private static final List<String> METRICS = List.of(CPU, MEM, MEM_LIMIT, RESTARTS);
+    private static final List<String> METRICS = List.of(MEM, MEM_LIMIT, RESTARTS);
+    /** CPU is the counter's increase over the last few minutes of points (two scrapes at least). */
+    static final Duration CPU_WINDOW = Duration.ofMinutes(5);
     private static final List<String> SORTS = List.of("name", "cpuPct", "memBytes", "restarts", "lastSeenAt");
 
     private final QueryScopeFactory scopes;
@@ -47,6 +47,16 @@ public class ContainerQueryService {
     public XpPage<XpContainerRow> list(ClientUserDetails user, List<Long> accountIds, String q, int page, int size, String sort) {
         Instant now = Instant.now();
         QueryScope scope = scopes.build(user, accountIds, now.minus(Duration.ofMinutes(15)), now);
+        List<XpContainerRow> rows = rows(scope, q);
+        rows.sort(comparator(sort));
+        int p = Math.max(0, page);
+        int sz = Math.max(1, Math.min(size <= 0 ? 50 : size, 200));
+        int from = Math.min(rows.size(), p * sz);
+        return new XpPage<>(new ArrayList<>(rows.subList(from, Math.min(rows.size(), from + sz))), p, sz, rows.size());
+    }
+
+    /** Every container reporting in an already-authorised scope (a short live window), filtered by {@code q}. */
+    List<XpContainerRow> rows(QueryScope scope, String q) {
         long since = scope.from().getEpochSecond();
         Map<String, Acc> byKey = new HashMap<>();
         for (ClickHouseExecutor.TenantRows tr : executor.queryEach(scope, s -> builder.latestMetrics(s, since, METRICS))) {
@@ -63,11 +73,19 @@ public class ContainerQueryService {
                 a.lastTs = Math.max(a.lastTs, Rows.l(r, "last_ts"));
                 Double v = Rows.dOrNull(r, "v");
                 switch (Rows.s(r, "metric")) {
-                    case CPU -> a.cpu = v == null ? null : Math.max(0, v);
                     case MEM -> a.mem = v;
                     case MEM_LIMIT -> a.memLimit = v == null || v <= 0 ? null : v;
                     case RESTARTS -> a.restarts = v == null ? null : Math.round(v);
                     default -> { }
+                }
+            }
+        }
+        long cpuSince = Math.max(since, scope.to().minus(CPU_WINDOW).getEpochSecond());
+        for (ClickHouseExecutor.TenantRows tr : executor.queryEach(scope, s -> builder.containerCpuCounters(s, cpuSince))) {
+            for (Map<String, Object> r : tr.rows()) {
+                Acc a = byKey.get(tr.tenantId() + "/" + Rows.s(r, "instance_id") + "/" + Rows.s(r, "cid"));
+                if (a != null) {
+                    a.cpu = ContainerCpu.pctOfOneCpu(Rows.d(r, "first_v"), Rows.d(r, "last_v"), Rows.d(r, "span_ms"));
                 }
             }
         }
@@ -87,11 +105,7 @@ public class ContainerQueryService {
                         errors.getOrDefault(a.tenant + "/" + a.instance + "/" + a.id, 0L)));
             }
         }
-        rows.sort(comparator(sort));
-        int p = Math.max(0, page);
-        int sz = Math.max(1, Math.min(size <= 0 ? 50 : size, 200));
-        int from = Math.min(rows.size(), p * sz);
-        return new XpPage<>(new ArrayList<>(rows.subList(from, Math.min(rows.size(), from + sz))), p, sz, rows.size());
+        return rows;
     }
 
     private static Comparator<XpContainerRow> comparator(String sort) {

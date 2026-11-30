@@ -40,7 +40,8 @@ public class MetricCatalogService {
             e("system.network.errors", "{errors}", "COUNTER", "direction", "device"),
             e("system.network.dropped", "{packets}", "COUNTER", "direction", "device"),
             e("system.network.packets", "{packets}", "COUNTER", "direction", "device"),
-            e("container.cpu.utilization", "%", "GAUGE", "container.name"),
+            // The cumulative counter (its rate is CPU used); the receiver's utilization gauge stays on one value (ContainerCpu).
+            e("container.cpu.usage.total", "ns", "COUNTER", "container.name"),
             e("container.memory.usage.total", "By", "GAUGE", "container.name"),
             e("container.memory.usage.limit", "By", "GAUGE", "container.name"),
             e("container.network.io.usage.rx_bytes", "By", "COUNTER", "container.name", "interface"),

@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-var testOpts = RenderOptions{QueueDir: "/var/lib/xampulse/queue", AccessTokenFile: "/var/lib/xampulse/access-token", Conntrack: true, EC2Receiver: true, FilterProcessor: true}
+var testOpts = RenderOptions{QueueDir: "/var/lib/xampulse/queue", AccessTokenFile: "/var/lib/xampulse/access-token", Conntrack: true, EC2Receiver: true, FilterProcessor: true, Traces: true}
 
 func TestPerCoreAndProcessesOnlyWhenTheCollectorHasTheFilterProcessor(t *testing.T) {
 	old := testOpts
@@ -272,5 +272,45 @@ func TestOttlReplaceEscapesQuotesAndBackslashes(t *testing.T) {
 	}
 	if yamlQuote("it's") != "'it''s'" {
 		t.Fatal("yaml quoting")
+	}
+}
+
+func TestTracesAreReceivedOnLoopbackOnlyAndRedactedLikeLogs(t *testing.T) {
+	got, err := RenderCollectorConfig(fullConfig(t, "T1"), testOpts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	y := string(got)
+	for _, want := range []string{
+		"endpoint: 127.0.0.1:4317", "endpoint: 127.0.0.1:4318",
+		"receivers: [otlp]", "processors: [memory_limiter, resourcedetection, transform/spans, batch]",
+		`'delete_key(span.attributes, "url.query")'`,
+		`replace_pattern(span.attributes["url.full"], "\\?.*$", "")`,
+		"replace_all_patterns(span.attributes, \"value\"",
+		"replace_all_patterns(spanevent.attributes, \"value\"",
+	} {
+		if !strings.Contains(y, want) {
+			t.Errorf("rendered config lacks %q", want)
+		}
+	}
+	if strings.Contains(y, "0.0.0.0:4317") || strings.Contains(y, "0.0.0.0:4318") {
+		t.Error("the trace receiver must never listen on every interface")
+	}
+
+	for _, c := range []struct {
+		name  string
+		level string
+		opts  RenderOptions
+	}{
+		{"T0 sends metrics only", "T0", testOpts},
+		{"no OTLP receiver in the collector, or its ports are taken", "T1", func() RenderOptions { o := testOpts; o.Traces = false; return o }()},
+	} {
+		got, err := RenderCollectorConfig(fullConfig(t, c.level), c.opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(got), "otlp:") || strings.Contains(string(got), "traces:") {
+			t.Errorf("%s: no trace receiver or pipeline expected", c.name)
+		}
 	}
 }

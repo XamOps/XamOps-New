@@ -51,7 +51,9 @@ const BucketPicker: React.FC<{ buckets: XpBucketCandidate[]; value: string; onCh
   </div>
 );
 
-export const OnboardingWizard: React.FC<{ account: XpAccountRef; onPlanned: (p: XpSetupPlanResponse) => void; onConnected: () => void }> = ({ account, onPlanned, onConnected }) => {
+export const OnboardingWizard: React.FC<{ account: XpAccountRef; onPlanned: (p: XpSetupPlanResponse) => void; onConnected: () => void;
+  /** Instances to add (from Infrastructure: Enable deep monitoring), ticked on top of those already monitored. */
+  preselect?: string[] }> = ({ account, onPlanned, onConnected, preselect }) => {
   const admin = useIsXpAdmin();
   const candidates = useInstanceCandidates(account.cloudAccountId);
   const [bucketMode, setBucketMode] = useState<'CREATE' | 'EXISTING'>('CREATE');
@@ -61,13 +63,13 @@ export const OnboardingWizard: React.FC<{ account: XpAccountRef; onPlanned: (p: 
 
   useEffect(() => {
     if (!candidates.data || state) return;
-    const regions = defaultRegions(candidates.data.items);
+    const regions = defaultRegions(candidates.data.items, preselect);
     const first = Object.keys(regions)[0] ?? 'us-east-1';
     setState({
       awsAccountId: account.awsAccountId, bucketMode: 'CREATE', bucketName: recommendedBucketName(account.awsAccountId, first), bucketRegion: first, kmsMode: 'CREATE', kmsArn: '',
       homeRegion: first, regions, retention: DEFAULT_RETENTION, docker: false,
     });
-  }, [candidates.data, state, account.awsAccountId]);
+  }, [candidates.data, state, account.awsAccountId, preselect]);
 
   const planMut = useMutation({ mutationFn: (s: WizardState) => xampulseSetupApi.plan(account.cloudAccountId, toPlanRequest(s)), onSuccess: (p) => { setPlan(p); onPlanned(p); } });
   const onConnectedStable = useCallback(onConnected, [onConnected]);
@@ -90,6 +92,15 @@ export const OnboardingWizard: React.FC<{ account: XpAccountRef; onPlanned: (p: 
     <div className="xp-grid xp-grid--main">
       <div className="xp-steps">
         <Card title="1. Choose the servers to watch" id="xp-w1">
+          {preselect && preselect.length > 0 && (() => {
+            const missing = preselect.filter((id) => !items.some((i) => i.instanceId === id && i.state === 'running' && i.ssmManaged === true));
+            return (
+              <div className="xp-banner" role="note" style={{ marginBottom: 10 }}>
+                Adding {preselect.length - missing.length} instance{preselect.length - missing.length === 1 ? '' : 's'} from Infrastructure; they are ticked below with the ones already monitored. Review, then approve the update in AWS.
+                {missing.length > 0 && <> {missing.join(', ')} cannot be selected: not running, or not online in Systems Manager.</>}
+              </div>
+            );
+          })()}
           {items.length === 0 ? <p className="xp-muted">No EC2 instances were found in this account.</p> : regionNames.map((region) => {
             const r = state.regions[region];
             const inRegion = items.filter((i) => i.region === region);

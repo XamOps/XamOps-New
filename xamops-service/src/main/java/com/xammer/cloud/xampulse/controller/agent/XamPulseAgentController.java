@@ -9,6 +9,7 @@ import com.xammer.cloud.xampulse.dto.agent.HeartbeatRequest;
 import com.xammer.cloud.xampulse.service.agent.AgentConfigService;
 import com.xammer.cloud.xampulse.service.agent.AgentEnrollmentService;
 import com.xammer.cloud.xampulse.service.agent.AgentSessionService;
+import com.xammer.cloud.xampulse.service.agent.DnsNameRecorder;
 import com.xammer.cloud.xampulse.service.agent.EnrollmentNonceService;
 import com.xammer.cloud.xampulse.service.setup.DesiredStateService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,13 +43,21 @@ public class XamPulseAgentController {
     private final AgentEnrollmentService enrollment;
     private final AgentSessionService sessions;
     private final DesiredStateService desiredState;
+    private final DnsNameRecorder dnsNames;
 
     public XamPulseAgentController(EnrollmentNonceService nonces, AgentEnrollmentService enrollment, AgentSessionService sessions,
                                    DesiredStateService desiredState) {
+        this(nonces, enrollment, sessions, desiredState, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public XamPulseAgentController(EnrollmentNonceService nonces, AgentEnrollmentService enrollment, AgentSessionService sessions,
+                                   DesiredStateService desiredState, DnsNameRecorder dnsNames) {
         this.nonces = nonces;
         this.enrollment = enrollment;
         this.sessions = sessions;
         this.desiredState = desiredState;
+        this.dnsNames = dnsNames;
     }
 
     @PostMapping("/enroll/challenge")
@@ -89,7 +98,12 @@ public class XamPulseAgentController {
         if (agent == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(sessions.heartbeat(agent, body));
+        var answer = sessions.heartbeat(agent, body);
+        // After the heartbeat's own transaction, and not for a paused or revoked agent (it is told to uninstall).
+        if (dnsNames != null && body != null && body.dnsNames() != null && !"UNINSTALL".equals(answer.command())) {
+            dnsNames.record(agent, body.dnsNames());
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(answer);
     }
 
     @GetMapping("/config")

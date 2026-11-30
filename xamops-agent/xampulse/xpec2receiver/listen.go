@@ -13,8 +13,9 @@ import (
 	"strings"
 )
 
-// MetricListening is one listening socket: gauge 1 with protocol, port, bind (all / loopback / address) and address.
-// Read from /proc/net/{tcp,tcp6,udp,udp6}, which any user can read; no process names (those need root).
+// MetricListening is one listening socket: gauge 1 with protocol, port, bind (all / loopback / address) and address,
+// and the process holding it when connections are read in the same scrape (that walk of /proc/<pid>/fd needs root).
+// Read from /proc/net/{tcp,tcp6,udp,udp6}, which any user can read.
 const MetricListening = "xp.net.listening"
 
 // maxListening bounds the series a host can produce, whatever runs on it.
@@ -29,6 +30,7 @@ type listenSocket struct {
 	Address  string // as text: 0.0.0.0, ::, 127.0.0.1, 10.0.1.5
 	Port     int
 	Bind     string // all, loopback or address
+	Inode    string // the socket's inode, to find the process holding it
 }
 
 // readListening returns the host's listening TCP sockets and its bound UDP sockets below the ephemeral range,
@@ -112,7 +114,11 @@ func parseNetSockets(r io.Reader, proto, state string) ([]listenSocket, error) {
 		if err != nil {
 			continue
 		}
-		out = append(out, listenSocket{Protocol: proto, Address: ip.String(), Port: int(port), Bind: bindClass(ip)})
+		inode := ""
+		if len(f) >= 10 {
+			inode = f[9]
+		}
+		out = append(out, listenSocket{Protocol: proto, Address: ip.String(), Port: int(port), Bind: bindClass(ip), Inode: inode})
 	}
 	return out, sc.Err()
 }
