@@ -171,7 +171,7 @@ public class XamPulseSetupService {
         cfg.setBucketRegion(req.bucket().region());
         cfg.setKmsKeyArn(keyArn);
         cfg.setHomeRegion(req.homeRegion());
-        cfg.setStackName(XamPulseTemplateService.stackName(aws));
+        cfg.setStackName(templates.stackName(aws));
         cfg.setHotDays(req.retention().hotDays());
         cfg.setIaAfterDays(req.retention().iaAfterDays());
         cfg.setGlacierIrAfterDays(req.retention().glacierIrAfterDays());
@@ -206,7 +206,7 @@ public class XamPulseSetupService {
             if (r.region().equals(req.homeRegion())) {
                 continue;
             }
-            String name = XamPulseTemplateService.regionalStackName(aws, r.region());
+            String name = templates.regionalStackName(aws, r.region());
             Optional<XpAccountRegion> regLive = live ? liveStack(account.getId(), r.region()) : Optional.empty();
             Map<String, String> regBefore = regLive.map(row -> mutableParams(selectionOf(row), null, false)).orElse(Map.of());
             stacks.add(stackLink(r.region(), "REGIONAL", name, regLive, templates.templateUrl(regionalTpl),
@@ -269,7 +269,7 @@ public class XamPulseSetupService {
                     before, mutableParams(sel, null, false));
         } else {
             XamPulseTemplateService.Template tpl = templates.template(true);
-            String name = XamPulseTemplateService.regionalStackName(aws, region);
+            String name = templates.regionalStackName(aws, region);
             Map<String, String> before = live.map(r -> mutableParams(selectionOf(r), null, false)).orElse(Map.of());
             upsertRegion(account.getId(), region, "REGIONAL", name, tpl, sel);
             link = stackLink(region, "REGIONAL", name, live, templates.templateUrl(tpl), regionalParams(sel, chunks),

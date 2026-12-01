@@ -126,23 +126,36 @@ class DeployFilesContractTest {
     }
 
     /**
-     * UAT: ClickHouse and the gateway next to the app on one host. Pins what keeps that safe: no host port, memory
-     * caps, the narrow tenant-setting prefix, passwords only from the environment, the same edge protections as prod,
-     * and a gateway nginx looks up per request so a stopped XamPulse container cannot stop nginx from starting.
+     * UAT: ClickHouse and the gateway on their own box, the app host's nginx and backend pointed at it. Pins what keeps
+     * that safe: ports published on the box's private IP only, memory caps, the narrow tenant-setting prefix,
+     * passwords only from the environment, the same edge protections as prod, and nothing started on the app host.
      */
     @Test
-    void uatHostSetupKeepsXamPulseOffThePublicPortsAndInsideItsMemory() throws IOException {
-        String script = read("uat/setup-uat-host.sh");
-        assertFalse(Pattern.compile("docker run[^\\n]*(\\\\\\n[^\\n]*)*?\\s-p\\s").matcher(script).find(), "nothing is published on a host port");
-        assertTrue(script.contains("--memory=2g --memory-swap=2g --cpus=1"), "ClickHouse is capped");
-        assertTrue(script.contains("--memory=384m --memory-swap=384m"), "the gateway is capped");
-        assertTrue(script.contains("CH_IMAGE=clickhouse/clickhouse-server:25.") && script.contains("GW_IMAGE=otel/opentelemetry-collector-contrib:0."));
-        assertFalse(script.contains(":latest"));
-        assertTrue(script.contains("nginx -t") && script.contains("cat \"$BACKUP\" > \"$CONF\""), "a config nginx rejects is rolled back");
+    void uatXamPulseBoxListensPrivatelyStaysInsideItsMemoryAndTheEdgeKeepsProdProtections() throws IOException {
+        String box = read("uat/setup-clickhouse-host.sh");
+        assertTrue(box.contains("-p \"$BIND_IP:8123:8123\"") && box.contains("-p \"$BIND_IP:4318:4318\""), "published on the private IP");
+        assertEquals(2, Pattern.compile("\\s-p\\s+\"").matcher(box).results().count(), "8123 and 4318 only (9000 stays inside)");
+        assertFalse(Pattern.compile("\\s-p\\s+(0\\.0\\.0\\.0:)?[0-9]").matcher(box).find(), "never on all interfaces");
+        assertTrue(box.contains("--memory=2560m --memory-swap=2560m"), "ClickHouse is capped");
+        assertTrue(box.contains("--memory=384m --memory-swap=384m"), "the gateway is capped");
+        assertTrue(box.contains("CH_IMAGE=clickhouse/clickhouse-server:25.") && box.contains("GW_IMAGE=otel/opentelemetry-collector-contrib:0."));
+        assertFalse(box.contains(":latest"));
+
+        String app = read("uat/setup-app-host.sh");
+        assertFalse(Pattern.compile("^\\s*docker run", Pattern.MULTILINE).matcher(app).find(), "nothing runs on the app host");
+        assertTrue(app.contains("nginx -t") && app.contains("cat \"$BACKUP\" > \"$CONF\""), "a config nginx rejects is rolled back");
+        assertTrue(app.contains("XAMPULSE_CLICKHOUSE_URL=jdbc:clickhouse://$XP_CH_HOST:8123/xampulse"));
+
+        // The agent's installer deletes /opt/xampulse on a host it is told not to watch: settings live elsewhere.
+        for (String script : new String[] {box, app}) {
+            assertTrue(script.contains("DIR=${XP_DIR:-/etc/xamops-xampulse}"), "settings must stay out of the agent's /opt/xampulse");
+        }
+        String ci = Files.readString(Path.of("../.github/workflows/ci-cd.yml"), StandardCharsets.UTF_8);
+        assertTrue(ci.contains("for f in /etc/xamops-xampulse/backend.env "), "the deploy reads the settings from /etc/xamops-xampulse first");
 
         String config = read("uat/clickhouse/config.d/xampulse-uat.xml");
         assertTrue(config.contains("<custom_settings_prefixes>SQL_xp_</custom_settings_prefixes>"));
-        assertTrue(config.contains("<max_server_memory_usage>1610612736</max_server_memory_usage>"));
+        assertTrue(config.contains("<max_server_memory_usage>2147483648</max_server_memory_usage>"));
         String users = read("uat/clickhouse/users.d/xampulse-uat.xml");
         assertTrue(users.contains("from_env=\"XP_CH_WRITER_PASSWORD\""));
         assertFalse(Pattern.compile("<password>[^<]+</password>").matcher(users).find());
@@ -155,7 +168,7 @@ class DeployFilesContractTest {
         assertTrue(edge.substring(auth, edge.indexOf('}', auth)).contains("proxy_set_header Host $host;"));
         for (String must : new String[] {"proxy_set_header X-Xp-Demo \"\";", "proxy_set_header X-Xp-Auth-Mode nginx;",
                 "error_page 403 = @xp_quota;", "return 429;", "proxy_set_header X-Xp-Tenant $xp_tenant;",
-                "resolver 127.0.0.11", "proxy_pass http://$xp_gateway:4318;"}) {
+                "proxy_pass http://__XP_GATEWAY__/;"}) {
             assertTrue(edge.contains(must), "UAT ingest route lacks: " + must);
         }
     }

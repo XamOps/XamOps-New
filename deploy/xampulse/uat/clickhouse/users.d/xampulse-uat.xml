@@ -1,6 +1,7 @@
 <clickhouse>
-    <!-- XamPulse UAT. The password comes from the container's environment (written by setup-uat-host.sh); none is
-         stored here. No ClickHouse port is published on the host, so only containers on xamops-network reach it. -->
+    <!-- XamPulse UAT. The password comes from the container's environment (written by setup-clickhouse-host.sh); none
+         is stored here. Port 8123 is published on the box's private IP only, and its security group admits the app
+         host alone. -->
     <users>
         <!-- Writer: the OTel gateway inserts with it, and the backend runs its migrations (tables, roles, row
              policies, grants) and its few writes with it, so it may run DDL and grant. -->
@@ -19,7 +20,7 @@
                 <query>GRANT ALL ON *.* WITH GRANT OPTION</query>
             </grants>
         </xp_writer>
-        <!-- The reader (xp_reader) is an SQL user created by setup-uat-host.sh: XML users cannot hold the SQL-defined
+        <!-- The reader (xp_reader) is an SQL user created by setup-clickhouse-host.sh: XML users cannot hold the SQL-defined
              xp_reader_role. -->
     </users>
     <profiles>

@@ -30,7 +30,7 @@ class XamPulseTemplateServiceTest {
         params.put("BucketName", "xamops-xampulse-123456789012-ap-south-1");
         params.put("InstanceIds", "i-0123abcd,i-4567ef01");
         params.put("PulseExternalId", "xp-abc_DEF-123");
-        String url = s.quickCreateUrl("ap-south-1", s.templateUrl(s.template(false)), XamPulseTemplateService.stackName("123456789012"), params);
+        String url = s.quickCreateUrl("ap-south-1", s.templateUrl(s.template(false)), s.stackName("123456789012"), params);
 
         assertTrue(url.startsWith("https://ap-south-1.console.aws.amazon.com/cloudformation/home?region=ap-south-1#/stacks/quickcreate?"), url);
         assertTrue(url.contains("templateURL=https%3A%2F%2Ftemplates.example.com%2Fxampulse%2Fxamops-xampulse.yml"), url);
@@ -42,8 +42,20 @@ class XamPulseTemplateServiceTest {
 
     @Test
     void stackNamesFollowThePlan() {
-        assertEquals("XamOpsXamPulse-123456789012", XamPulseTemplateService.stackName("123456789012"));
-        assertEquals("XamOpsXamPulseRegion-123456789012-eu-west-1", XamPulseTemplateService.regionalStackName("123456789012", "eu-west-1"));
+        assertEquals("XamOpsXamPulse-123456789012", service(false).stackName("123456789012"));
+        assertEquals("XamOpsXamPulseRegion-123456789012-eu-west-1", service(false).regionalStackName("123456789012", "eu-west-1"));
+    }
+
+    /** UAT's stacks carry the suffix, so the same AWS account can also keep a prod or local stack beside them. */
+    @Test
+    void uatStacksAreNamedApartFromTheOtherEnvironments() {
+        XamPulseTemplateService uat = service(true);
+        assertEquals("-uat", uat.resourceSuffix());
+        assertEquals("XamOpsXamPulse-uat-123456789012", uat.stackName("123456789012"));
+        assertEquals("XamOpsXamPulseRegion-uat-123456789012-eu-west-1", uat.regionalStackName("123456789012", "eu-west-1"));
+        assertEquals("xamops-xampulse-uat.yml", uat.template(false).fileName());
+        assertEquals("xamops-xampulse-region-uat.yml", uat.template(true).fileName());
+        assertNotEquals(uat.stackName("123456789012"), service(false).stackName("123456789012"));
     }
 
     @Test

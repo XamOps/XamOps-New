@@ -622,13 +622,17 @@ jobs:
             docker stop -t 45 xamops-service 2>/dev/null || true
             docker rm   xamops-service 2>/dev/null || true
 
-            # XamPulse: its secrets live on the host, written by deploy/xampulse/uat/setup-uat-host.sh. Without
-            # the file XamPulse stays off (xampulse.enabled defaults to false).
+            # XamPulse: its secrets live on the host, written by deploy/xampulse/uat/setup-app-host.sh. Without
+            # the file XamPulse stays off (xampulse.enabled defaults to false). /etc/xamops-xampulse, never
+            # /opt/xampulse: that is the agent's own folder, which its installer deletes when the host is not watched.
             XP_ENV=""
-            if [ -r /opt/xampulse/backend.env ]; then
-              XP_ENV="--env-file /opt/xampulse/backend.env"
-              echo "XamPulse settings found: /opt/xampulse/backend.env"
-            fi
+            for f in /etc/xamops-xampulse/backend.env /opt/xampulse/backend.env; do
+              if [ -r "$f" ]; then
+                XP_ENV="--env-file $f"
+                echo "XamPulse settings found: $f"
+                break
+              fi
+            done
 
             docker run -d \
               --name xamops-service \

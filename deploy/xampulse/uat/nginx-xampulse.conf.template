@@ -1,8 +1,8 @@
-    # ---- XamPulse (added by deploy/xampulse/uat/setup-uat-host.sh; same routes as api-gateway/nginx-prod.conf) ----
+    # ---- XamPulse (added by deploy/xampulse/uat/setup-app-host.sh; same routes as api-gateway/nginx-prod.conf) ----
     # Agents send telemetry to /xampulse-ingest/: nginx asks the backend whose token it is, stamps the tenant headers
-    # and passes the request to the OTel gateway. Unlike prod, the gateway is looked up per request (Docker's DNS)
-    # instead of at startup, so nginx still starts and reloads while the XamPulse containers are down (ingest answers
-    # 502 meanwhile and agents queue on disk). The secret below is the host's own; this file is never committed with it.
+    # and passes the request to the OTel gateway, which runs on the XamPulse box next to ClickHouse. The gateway is a
+    # private IP, so nginx needs no lookup and still starts while that box is down (ingest answers 502 meanwhile and
+    # agents queue on disk). The secret below is the host's own; this file is never committed with it.
     location = /_xp_auth {
         internal;
         proxy_pass http://xamops_service/internal/xampulse/auth;
@@ -37,10 +37,7 @@
         proxy_set_header X-Xp-Retain-Days $xp_retain;
         proxy_set_header X-Xp-Demo "";
         proxy_set_header Authorization "";
-        resolver 127.0.0.11 valid=30s ipv6=off;
-        set $xp_gateway xampulse-otel-gateway;
-        rewrite ^/xampulse-ingest/(.*)$ /$1 break;
-        proxy_pass http://$xp_gateway:4318;
+        proxy_pass http://__XP_GATEWAY__/;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
         client_max_body_size 8m;
