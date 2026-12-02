@@ -137,6 +137,9 @@ class DeployFilesContractTest {
         assertEquals(2, Pattern.compile("\\s-p\\s+\"").matcher(box).results().count(), "8123 and 4318 only (9000 stays inside)");
         assertFalse(Pattern.compile("\\s-p\\s+(0\\.0\\.0\\.0:)?[0-9]").matcher(box).find(), "never on all interfaces");
         assertTrue(box.contains("--memory=2560m --memory-swap=2560m"), "ClickHouse is capped");
+        assertTrue(box.contains("--ip \"$CH_IP\"") && box.contains("--add-host \"clickhouse:$CH_IP\""),
+                "the gateway reaches ClickHouse at a fixed address, without Docker's name lookup (it failed on UAT's box)");
+        assertTrue(box.contains("s#tcp://clickhouse:9000#tcp://$CH_IP:9000#"), "the gateway's config names ClickHouse by address");
         assertTrue(box.contains("--memory=384m --memory-swap=384m"), "the gateway is capped");
         assertTrue(box.contains("CH_IMAGE=clickhouse/clickhouse-server:25.") && box.contains("GW_IMAGE=otel/opentelemetry-collector-contrib:0."));
         assertFalse(box.contains(":latest"));

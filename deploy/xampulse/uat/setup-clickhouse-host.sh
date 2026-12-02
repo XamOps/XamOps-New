@@ -14,6 +14,11 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 DIR=${XP_DIR:-/etc/xamops-xampulse}   # never /opt/xampulse: the agent's installer deletes that folder
 NET=${XP_NETWORK:-xampulse}
+# Docker's name lookup between containers failed on UAT's box (the gateway could not resolve "clickhouse", and an
+# /etc/hosts entry did not help), so ClickHouse gets a fixed address on a fixed subnet and the gateway's config names
+# that address: no name lookup involved.
+SUBNET=${XP_SUBNET:-172.29.77.0/24}
+CH_IP=${XP_CH_IP:-172.29.77.10}
 CH_IMAGE=clickhouse/clickhouse-server:25.8.33.6
 GW_IMAGE=otel/opentelemetry-collector-contrib:0.131.0
 
@@ -55,7 +60,9 @@ say "Files in $DIR"
 install -d -m 750 "$DIR" "$DIR/clickhouse/config.d" "$DIR/clickhouse/users.d"
 install -m 644 "$HERE/clickhouse/config.d/xampulse-uat.xml" "$DIR/clickhouse/config.d/xampulse-uat.xml"
 install -m 644 "$HERE/clickhouse/users.d/xampulse-uat.xml" "$DIR/clickhouse/users.d/xampulse-uat.xml"
-install -m 644 "$HERE/../otel-gateway.yaml" "$DIR/otel-gateway.yaml"
+sed "s#tcp://clickhouse:9000#tcp://$CH_IP:9000#" "$HERE/../otel-gateway.yaml" > "$DIR/otel-gateway.yaml"
+chmod 644 "$DIR/otel-gateway.yaml"
+grep -q "tcp://$CH_IP:9000" "$DIR/otel-gateway.yaml" || die "could not point the gateway at $CH_IP"
 if [ ! -f "$DIR/clickhouse.env" ]; then
   echo "generating the ClickHouse passwords"
   ( umask 077
@@ -67,14 +74,19 @@ fi
 # shellcheck disable=SC1091
 . "$DIR/clickhouse.env"
 
-say "Network $NET"
-docker network inspect "$NET" >/dev/null 2>&1 || docker network create "$NET" >/dev/null
+say "Network $NET ($SUBNET, ClickHouse at $CH_IP)"
+current=$(docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}' "$NET" 2>/dev/null || true)
+if [ "$current" != "$SUBNET" ]; then
+  docker rm -f xampulse-clickhouse xampulse-otel-gateway >/dev/null 2>&1 || true   # only these two use it
+  [ -z "$current" ] || docker network rm "$NET" >/dev/null
+  docker network create --subnet "$SUBNET" "$NET" >/dev/null
+fi
 
 say "ClickHouse (xampulse-clickhouse: 2.5 GiB, data in the xampulse-clickhouse-data volume, $BIND_IP:8123)"
 docker volume create xampulse-clickhouse-data >/dev/null
 docker rm -f xampulse-clickhouse >/dev/null 2>&1 || true
 docker run -d --name xampulse-clickhouse \
-  --network "$NET" --network-alias clickhouse \
+  --network "$NET" --ip "$CH_IP" --network-alias clickhouse \
   --restart unless-stopped \
   --memory=2560m --memory-swap=2560m \
   --ulimit nofile=262144:262144 \
@@ -113,7 +125,7 @@ echo "reader user xp_reader is ready"
 say "OTel gateway (xampulse-otel-gateway: 384 MiB, $BIND_IP:4318)"
 docker rm -f xampulse-otel-gateway >/dev/null 2>&1 || true
 docker run -d --name xampulse-otel-gateway \
-  --network "$NET" \
+  --network "$NET" --add-host "clickhouse:$CH_IP" \
   --restart unless-stopped \
   --memory=384m --memory-swap=384m \
   --log-driver json-file --log-opt max-size=20m --log-opt max-file=3 \
@@ -126,6 +138,11 @@ sleep 3
 [ "$(docker inspect -f '{{.State.Running}}' xampulse-otel-gateway)" = true ] \
   || { docker logs --tail 40 xampulse-otel-gateway; die "the gateway is not running"; }
 echo "gateway is running"
+sleep 5
+if docker logs --since 10s xampulse-otel-gateway 2>&1 | grep -q 'Exporting failed'; then
+  docker logs --since 10s xampulse-otel-gateway 2>&1 | grep 'Exporting failed' | tail -2
+  die "the gateway cannot write to ClickHouse"
+fi
 
 say "Checks from this box"
 [ "$(curl -s -m 5 "http://$ADDRESS:8123/ping")" = "Ok." ] && echo "ClickHouse answers on $ADDRESS:8123" \
