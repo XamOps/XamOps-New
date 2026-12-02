@@ -19,7 +19,9 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class XamPulseRepositoryScopingTest {
 
-    private static final Set<String> SYSTEM_SCANS = Set.of("findAllEnabledForScheduler");
+    // Each one reviewed: the alert scheduler's rule list, and the staged rollout's comparison of servers on a new agent
+    // release with the rest (AWS account ID, instance ID and last report time only).
+    private static final Set<String> SYSTEM_SCANS = Set.of("findAllEnabledForScheduler", "findSeenSinceForReleaseRollout");
     private static final List<Class<?>> REPOS = List.of(XpAccountConfigRepository.class, XpAccountRegionRepository.class, XpAgentRepository.class,
             XpAgentCredentialRepository.class, XpLogSourceRepository.class, XpAlertRuleRepository.class, XpAlertStateRepository.class,
             XpIncidentRepository.class, XpIncidentEventRepository.class, XpSilenceRepository.class, XpChannelRepository.class,
@@ -69,7 +71,7 @@ class XamPulseRepositoryScopingTest {
     }
 
     @Test
-    void theOnlySystemWideScanIsTheSchedulersEnabledRuleList() {
+    void theOnlySystemWideScansAreTheSchedulersRuleListAndTheRolloutCheck() {
         List<String> found = new ArrayList<>();
         for (Class<?> repo : REPOS) {
             for (Method m : repo.getDeclaredMethods()) {
@@ -78,7 +80,9 @@ class XamPulseRepositoryScopingTest {
                 }
             }
         }
-        assertEquals(List.of("XpAlertRuleRepository.findAllEnabledForScheduler"), found);
+        assertEquals(Set.of("XpAgentRepository.findSeenSinceForReleaseRollout", "XpAlertRuleRepository.findAllEnabledForScheduler"),
+                Set.copyOf(found));
+        assertEquals(2, found.size());
     }
 
     @Test

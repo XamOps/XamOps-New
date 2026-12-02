@@ -23,6 +23,8 @@ class XamPulseMigrationFilesTest {
     private static final Pattern NAME = Pattern.compile("^V(\\d{8})_(\\d+)__(.+)\\.sql$");
     /** Tables that join to their tenant through a parent row instead of carrying cloud_account_id. */
     private static final Set<String> PARENT_JOINED = Set.of("xp_agent_credential", "xp_alert_state", "xp_incident_event", "xp_migration_log");
+    /** System-wide by design, holding no tenant data: the halted agent releases of the staged rollout (one row per version). */
+    private static final Set<String> SYSTEM = Set.of("xp_release_halt");
 
     private static long key(Path p) {
         Matcher m = NAME.matcher(p.getFileName().toString());
@@ -37,23 +39,29 @@ class XamPulseMigrationFilesTest {
     }
 
     /**
-     * The seven XamPulse migrations run as one block: no other migration sorts between the first
-     * and the last of them. Later features add migrations after the block, which Flyway requires.
+     * Eight XamPulse migrations, and no version that two files share. Ordering against other teams' migrations is not
+     * checked: they land later with later dates (V20261130_1 came after XamPulse's V20261124_*), production runs Flyway
+     * out of order, and an applied migration is never re-ordered. Two files with one version are the real failure: a
+     * merge shows no conflict and Flyway is off locally, so only start-up on UAT would find it.
      */
     @Test
-    void sevenXamPulseMigrationsExistAndRunAsOneUninterruptedBlock() throws IOException {
-        List<Path> ours = xamPulse();
-        assertEquals(7, ours.size());
-        long min = ours.stream().mapToLong(XamPulseMigrationFilesTest::key).min().orElseThrow();
-        long max = ours.stream().mapToLong(XamPulseMigrationFilesTest::key).max().orElseThrow();
+    void eightXamPulseMigrationsExistAndNoVersionIsUsedTwice() throws IOException {
+        assertEquals(8, xamPulse().size());
+        Pattern versioned = Pattern.compile("^V([0-9._]+)__.+\\.sql$");
+        java.util.Map<String, List<String>> byVersion = new java.util.TreeMap<>();
         try (Stream<Path> all = Files.list(DIR)) {
-            List<String> interleaved = all.filter(p -> !p.getFileName().toString().contains("__xampulse_"))
-                    .filter(p -> NAME.matcher(p.getFileName().toString()).matches())
-                    .filter(p -> key(p) > min && key(p) < max)
-                    .map(p -> p.getFileName().toString())
-                    .toList();
-            assertEquals(List.of(), interleaved, "no other migration may sort inside the XamPulse block");
+            for (Path p : all.toList()) {
+                Matcher m = versioned.matcher(p.getFileName().toString());
+                if (m.matches()) {
+                    // Flyway reads "_" as "." and ignores leading zeros: V1_01 and V1.1 are the same version.
+                    String v = Stream.of(m.group(1).replace('_', '.').split("\\.")).map(s -> String.valueOf(Long.parseLong(s)))
+                            .reduce((a, b) -> a + "." + b).orElseThrow();
+                    byVersion.computeIfAbsent(v, k -> new java.util.ArrayList<>()).add(p.getFileName().toString());
+                }
+            }
         }
+        assertTrue(byVersion.size() > 100, "expected to read the whole migration folder");
+        byVersion.forEach((v, files) -> assertEquals(1, files.size(), "version " + v + " is used by " + files));
     }
 
     @Test
@@ -68,7 +76,7 @@ class XamPulseMigrationFilesTest {
             while (m.find()) {
                 tables++;
                 assertEquals("IF NOT EXISTS ", m.group(1), m.group(2) + " must use IF NOT EXISTS");
-                if (!PARENT_JOINED.contains(m.group(2))) {
+                if (!PARENT_JOINED.contains(m.group(2)) && !SYSTEM.contains(m.group(2))) {
                     assertTrue(m.group(3).contains("cloud_account_id"), m.group(2) + " needs cloud_account_id");
                 }
             }
@@ -76,7 +84,7 @@ class XamPulseMigrationFilesTest {
                 assertTrue(idx.contains("IF NOT EXISTS"), idx);
             }
         }
-        assertEquals(15, tables, "all XamPulse tables are covered");
+        assertEquals(16, tables, "all XamPulse tables are covered");
     }
 
     @Test

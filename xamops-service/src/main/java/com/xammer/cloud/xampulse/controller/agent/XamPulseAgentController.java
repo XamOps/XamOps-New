@@ -12,6 +12,7 @@ import com.xammer.cloud.xampulse.service.agent.AgentSessionService;
 import com.xammer.cloud.xampulse.service.agent.DnsNameRecorder;
 import com.xammer.cloud.xampulse.service.agent.EnrollmentNonceService;
 import com.xammer.cloud.xampulse.service.setup.DesiredStateService;
+import com.xammer.cloud.xampulse.service.setup.ReleaseRolloutService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.CacheControl;
@@ -58,6 +59,14 @@ public class XamPulseAgentController {
         this.sessions = sessions;
         this.desiredState = desiredState;
         this.dnsNames = dnsNames;
+    }
+
+    private ReleaseRolloutService releases;
+
+    /** The staged rollout; without it {@code feature=version} answers UNKNOWN and installers use latest/. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setReleaseRollout(ReleaseRolloutService releases) {
+        this.releases = releases;
     }
 
     @PostMapping("/enroll/challenge")
@@ -126,7 +135,8 @@ public class XamPulseAgentController {
 
     /**
      * Plain text, no tenant data, never cached. Without {@code feature}: INSTALL or SKIP. With {@code feature=ebpf}: ON
-     * or OFF for the application tracer. Any other feature: UNKNOWN, which an installer leaves alone (so an installer
+     * or OFF for the application tracer. With {@code feature=version}: the agent release folder to install (staged
+     * rollout), or UNKNOWN for latest/. Any other feature: UNKNOWN, which an installer leaves alone (so an installer
      * newer than this backend does not remove what it cannot ask about).
      */
     @GetMapping(value = "/desired-state", produces = MediaType.TEXT_PLAIN_VALUE)
@@ -134,7 +144,8 @@ public class XamPulseAgentController {
                                                @RequestParam(value = "instanceId", required = false) String instanceId,
                                                @RequestParam(value = "feature", required = false) String feature) {
         String body = feature == null ? desiredState.answer(accountId, instanceId)
-                : "ebpf".equals(feature) ? desiredState.tracing(accountId, instanceId) : "UNKNOWN";
+                : "ebpf".equals(feature) ? desiredState.tracing(accountId, instanceId)
+                : "version".equals(feature) && releases != null ? releases.versionFor(accountId, instanceId) : "UNKNOWN";
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.TEXT_PLAIN).body(body);
     }
 

@@ -381,7 +381,8 @@ class XamPulseTemplateTest {
 
     @Test
     void noSecretsNoAdministratorAccessAndNoWildcardResourcesInIamPolicies() {
-        Pattern secret = Pattern.compile("AKIA[A-Z0-9]{16}|ASIA[A-Z0-9]{16}|-----BEGIN|(?i)bearer\\s+[a-z0-9._-]{12,}|xak_[A-Za-z0-9]{8,}|eyJ[A-Za-z0-9_-]{10,}\\.");
+        // Any PEM block but a public key: the install document pins the release signing key, which is public by design.
+        Pattern secret = Pattern.compile("AKIA[A-Z0-9]{16}|ASIA[A-Z0-9]{16}|-----BEGIN(?! PUBLIC KEY-----)|(?i)bearer\\s+[a-z0-9._-]{12,}|xak_[A-Za-z0-9]{8,}|eyJ[A-Za-z0-9_-]{10,}\\.");
         for (String t : ALL) {
             String raw = raw(t);
             assertFalse(secret.matcher(raw).find(), t + " contains something that looks like a secret");

@@ -24,6 +24,7 @@ public class XamPulseProperties {
     private final Usage usage = new Usage();
     private final Quota quota = new Quota();
     private final RemoteActions remoteActions = new RemoteActions();
+    private final Release release = new Release();
     private String internalSecret = "";
     private String hotRegion = "";
 
@@ -41,6 +42,39 @@ public class XamPulseProperties {
     public Usage getUsage() { return usage; }
     public Quota getQuota() { return quota; }
     public RemoteActions getRemoteActions() { return remoteActions; }
+    public Release getRelease() { return release; }
+
+    /**
+     * Which agent release each server runs (staged rollout; see deploy/xampulse/release/README.md). Every server runs
+     * {@code stableVersion}, except a candidate's cohort: servers in the canary AWS accounts and {@code candidatePercent}
+     * of the others, picked by a hash of the instance ID. A candidate whose servers stop reporting is halted for good
+     * (xp_release_halt) and its servers go back to the stable release. Blank stable version: servers use latest/.
+     */
+    public static class Release {
+        private String stableVersion = "";
+        private String candidateVersion = "";
+        private int candidatePercent = 0;
+        private List<String> canaryAwsAccounts = new java.util.ArrayList<>();
+        private boolean autoHalt = true;
+        private int haltMinServers = 5;
+        private int haltMarginPercent = 20;
+        public String getStableVersion() { return stableVersion; }
+        public void setStableVersion(String v) { this.stableVersion = v == null ? "" : v.trim(); }
+        public String getCandidateVersion() { return candidateVersion; }
+        public void setCandidateVersion(String v) { this.candidateVersion = v == null ? "" : v.trim(); }
+        public int getCandidatePercent() { return candidatePercent; }
+        public void setCandidatePercent(int v) { this.candidatePercent = Math.max(0, Math.min(100, v)); }
+        public List<String> getCanaryAwsAccounts() { return canaryAwsAccounts; }
+        public void setCanaryAwsAccounts(List<String> v) {
+            this.canaryAwsAccounts = v == null ? new java.util.ArrayList<>() : v.stream().map(String::trim).filter(s -> !s.isEmpty()).toList();
+        }
+        public boolean isAutoHalt() { return autoHalt; }
+        public void setAutoHalt(boolean v) { this.autoHalt = v; }
+        public int getHaltMinServers() { return haltMinServers; }
+        public void setHaltMinServers(int v) { this.haltMinServers = Math.max(1, v); }
+        public int getHaltMarginPercent() { return haltMarginPercent; }
+        public void setHaltMarginPercent(int v) { this.haltMarginPercent = Math.max(1, Math.min(100, v)); }
+    }
 
     /**
      * Read-only runbooks over SSM Run Command (fixed scripts, no user input). Off by default: turning it on needs
