@@ -5,14 +5,17 @@ import type { ApiKeyStats, ApiKeyRotateRequest } from '../types/aiops';
 export function useApiKeysData() {
   const [keys, setKeys] = useState<ApiKeyStats[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const loadKeys = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await apiFetchJson<ApiKeyStats[]>('/api/xamops/aiops/api-keys');
       setKeys(data);
     } catch (err) {
       console.error('Failed to load API key stats', err);
+      setError('API keys could not be loaded.');
     } finally {
       setLoading(false);
     }
@@ -60,5 +63,5 @@ export function useApiKeysData() {
     setKeys(prev => prev.map(k => k.id === id ? { ...k, assignedTeam: team } : k));
   }, []);
 
-  return { keys, loading, loadKeys, rotateKey, updateUsageLimit, cleanupOrphanedLogs, assignTeam };
+  return { keys, loading, error, loadKeys, rotateKey, updateUsageLimit, cleanupOrphanedLogs, assignTeam };
 }

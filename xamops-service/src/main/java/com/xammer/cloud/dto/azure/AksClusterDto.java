@@ -24,4 +24,9 @@ public class AksClusterDto {
     private boolean connected;
     /** The agent has pushed data before but has not checked in within the last 15 minutes. */
     private boolean agentStale;
+    /**
+     * XamOps could not read its own agent records, so {@link #connected} and {@link #agentStale}
+     * are unknown rather than false. The cluster itself was still listed from Azure.
+     */
+    private boolean agentStatusUnknown;
 }

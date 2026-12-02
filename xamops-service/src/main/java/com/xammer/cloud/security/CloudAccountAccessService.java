@@ -230,6 +230,83 @@ public class CloudAccountAccessService {
     }
 
     /**
+     * The accounts a restricted caller may use, for endpoints that list data client-wide by
+     * client id rather than resolving one account.
+     *
+     * <p>
+     * Same rules as {@link #canAccess}: empty means unrestricted (platform admin, or a primary
+     * user, who holds every account of their own client); otherwise the exhaustive list, which
+     * is empty for a sub-user with no grants. Only accounts of the caller's own client are
+     * returned, so a client-scoped caller never receives an id it would then be refused.
+     *
+     * @throws AccessDeniedException if the caller is absent.
+     */
+    public Optional<List<CloudAccount>> restrictedAccounts(ClientUserDetails userDetails) {
+        if (userDetails == null) {
+            throw new AccessDeniedException("Authentication required.");
+        }
+        if (isPlatformAdmin(userDetails)) {
+            return Optional.empty();
+        }
+        Long userId = userDetails.getId();
+        if (userId == null) {
+            return Optional.of(List.of());
+        }
+        List<Long> mappedAccountIds = userCloudAccountAccessRepository.findCloudAccountIdsByUserId(userId);
+        if (!mappedAccountIds.isEmpty()) {
+            Long callerClientId = userDetails.getClientId();
+            return Optional.of(cloudAccountRepository.findAllById(mappedAccountIds).stream()
+                    .filter(a -> a.getClient() != null && callerClientId != null
+                            && callerClientId.equals(a.getClient().getId()))
+                    .toList());
+        }
+        Optional<User> user = userRepository.findById(userId);
+        if (user.isEmpty() || user.get().getCreatedBy() != null) {
+            return Optional.of(List.of());
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Narrows a client-scoped account selection (one provider account id, a comma-separated
+     * list, or null/blank for "all") to the caller's grants.
+     *
+     * <p>
+     * Unrestricted callers get the selection back unchanged, so client-wide resolution still
+     * applies to them. For a restricted caller, "all" becomes the explicit comma-separated list
+     * of granted provider account ids, and any named id outside the grants is refused. Ids are
+     * compared case-insensitively (Azure subscription GUIDs arrive in either case).
+     *
+     * @throws AccessDeniedException if the caller is absent, holds no accounts, or names an
+     *                               account outside their grants.
+     */
+    public String narrowToGrants(ClientUserDetails userDetails, String requested) {
+        Optional<List<CloudAccount>> restricted = restrictedAccounts(userDetails);
+        if (restricted.isEmpty()) {
+            return requested;
+        }
+        List<String> allowed = restricted.get().stream()
+                .map(CloudAccount::getProviderAccountId)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        if (allowed.isEmpty()) {
+            throw new AccessDeniedException("Account not found or access denied.");
+        }
+        if (requested == null || requested.isBlank()) {
+            return String.join(",", allowed);
+        }
+        for (String part : requested.split(",")) {
+            String id = part.trim();
+            if (!id.isEmpty() && allowed.stream().noneMatch(a -> a.equalsIgnoreCase(id))) {
+                log.warn("Denied account access: user={} requested an account outside their grants",
+                        userDetails.getId());
+                throw new AccessDeniedException("Account not found or access denied.");
+            }
+        }
+        return requested;
+    }
+
+    /**
      * SEC-9 customer-facing interim for the two sensitive console endpoints (access-graph, health).
      * Layered ON TOP of {@link #requireAccessByIdentifier} (which already closed the cross-tenant
      * IDOR), this admits the account's <em>primary</em> user — {@code createdBy == null}, the same

@@ -10,14 +10,18 @@ export function useRoutingData(period: string) {
   const [statsLoading, setStatsLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** A load (rules, stats or history) failed; the lists would otherwise read as empty. */
+  const [error, setError] = useState<string | null>(null);
 
   const loadRules = useCallback(async () => {
     setRulesLoading(true);
+    setError(null);
     try {
       const data = await apiFetchJson<RoutingRule[]>('/api/xamops/aiops/routing/rules');
       setRules(data);
     } catch (err) {
       console.error('Failed to load routing rules', err);
+      setError('Routing rules could not be loaded.');
     } finally {
       setRulesLoading(false);
     }
@@ -30,6 +34,8 @@ export function useRoutingData(period: string) {
       setStats(data);
     } catch (err) {
       console.error('Failed to load routing stats', err);
+      setStats(null);
+      setError('Routing savings could not be loaded.');
     } finally {
       setStatsLoading(false);
     }
@@ -44,6 +50,7 @@ export function useRoutingData(period: string) {
       setHistory(data);
     } catch (err) {
       console.error('Failed to load routing history', err);
+      setError('Routing history could not be loaded.');
     } finally {
       setHistoryLoading(false);
     }
@@ -105,7 +112,7 @@ export function useRoutingData(period: string) {
 
   return {
     rules, stats, history,
-    rulesLoading, statsLoading, historyLoading, saving,
+    rulesLoading, statsLoading, historyLoading, saving, error,
     loadRules, loadStats, loadHistory,
     createRule, updateRule, toggleRule, deleteRule,
   };

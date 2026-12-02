@@ -5,7 +5,23 @@ import type { AzureSecurityAssessment } from '../../types/azureSecurity';
 interface AzureSecurityAssessmentsSectionProps {
   assessments: AzureSecurityAssessment[];
   isLoading: boolean;
+  /** True when the assessments could not be read: an empty list is then unknown, not clean. */
+  unavailable?: boolean;
 }
+
+/**
+ * Defender's remediation text is HTML (links, <br>, lists). Rendered as plain text, never as
+ * markup: it comes from an external API.
+ */
+const remediationText = (html: string | undefined): string => {
+  if (!html) return '';
+  const doc = new DOMParser().parseFromString(html.replace(/<br\s*\/?>/gi, '\n'), 'text/html');
+  return (doc.body.textContent ?? '').replace(/\n{3,}/g, '\n\n').trim();
+};
+
+/** assessmentId is the Defender check, repeated once per affected resource. */
+const rowKey = (a: AzureSecurityAssessment, idx: number) =>
+  `${a.assessmentId}|${a.resourceId}|${idx}`;
 
 type SeverityLevel = 'High' | 'Medium' | 'Low';
 
@@ -77,7 +93,7 @@ const SeverityGroup: React.FC<SeverityGroupProps> = ({ severity, items }) => {
             </thead>
             <tbody>
               {items.map((item, idx) => (
-                <tr key={item.assessmentId || idx} className="border-t border-gray-100 hover:bg-gray-50 transition-colors">
+                <tr key={rowKey(item, idx)} className="border-t border-gray-100 hover:bg-gray-50 transition-colors">
                   <td className="px-4 py-3">
                     <span className="text-gray-800 font-medium text-xs truncate max-w-[160px] block" title={item.resourceName}>
                       {item.resourceName || '—'}
@@ -88,6 +104,14 @@ const SeverityGroup: React.FC<SeverityGroupProps> = ({ severity, items }) => {
                   </td>
                   <td className="px-4 py-3">
                     <span className="text-gray-700 text-xs line-clamp-2" title={item.displayName}>{item.displayName || '—'}</span>
+                    {(() => {
+                      const fix = remediationText(item.remediation);
+                      return fix ? (
+                        <span className="block text-[11px] text-gray-500 mt-1 line-clamp-2 whitespace-pre-line" title={fix}>
+                          {fix}
+                        </span>
+                      ) : null;
+                    })()}
                   </td>
                   <td className="px-4 py-3">
                     {item.complianceControl ? (
@@ -112,6 +136,7 @@ const SeverityGroup: React.FC<SeverityGroupProps> = ({ severity, items }) => {
 const AzureSecurityAssessmentsSection: React.FC<AzureSecurityAssessmentsSectionProps> = ({
   assessments,
   isLoading,
+  unavailable = false,
 }) => {
   if (isLoading) {
     return (
@@ -122,6 +147,18 @@ const AzureSecurityAssessmentsSection: React.FC<AzureSecurityAssessmentsSectionP
         <table className="w-full text-sm">
           <tbody><SkeletonRow /><SkeletonRow /><SkeletonRow /></tbody>
         </table>
+      </div>
+    );
+  }
+
+  if (assessments.length === 0 && unavailable) {
+    return (
+      <div className="text-center py-16 bg-white border border-[rgba(0,0,0,0.12)] rounded-xl shadow-sm">
+        <div className="w-14 h-14 bg-gray-50 border border-gray-200 rounded-xl flex items-center justify-center mx-auto mb-3">
+          <Icon icon="mdi:cloud-alert-outline" width={28} color="#9ca3af" />
+        </div>
+        <h3 className="text-base font-bold text-gray-700 mb-1">Assessments unavailable</h3>
+        <p className="text-sm text-gray-500">Microsoft Defender assessments could not be loaded. Try refreshing.</p>
       </div>
     );
   }

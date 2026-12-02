@@ -7,9 +7,13 @@ import com.xammer.mediaops.dto.MediaOpsOverviewDto;
 import com.xammer.mediaops.repository.MediaStorageFileRepository;
 import com.xammer.mediaops.repository.MediaStreamRepository;
 import com.xammer.mediaops.repository.TranscodeJobRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -24,6 +28,8 @@ import java.util.Optional;
 
 @Service
 public class MediaStorageService {
+
+    private static final Logger log = LoggerFactory.getLogger(MediaStorageService.class);
 
     private final MediaStorageFileRepository fileRepo;
     private final TranscodeJobRepository jobRepo;
@@ -54,9 +60,65 @@ public class MediaStorageService {
 
     @Transactional
     public boolean deleteFile(Long id, Long clientId) {
-        if (fileRepo.findByIdAndClientId(id, clientId).isEmpty()) return false;
+        Optional<MediaStorageFile> found = fileRepo.findByIdAndClientId(id, clientId);
+        if (found.isEmpty()) return false;
         fileRepo.deleteByIdAndClientId(id, clientId);
+        // Only the row was removed before: the bytes stayed on disk (and stayed reachable under
+        // /media/**) while the storage total said they were gone. Removed once the row's
+        // deletion has committed, so a rolled-back delete cannot lose the file.
+        Path target = diskTarget(found.get());
+        if (target != null) {
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        deleteFromDisk(target);
+                    }
+                });
+            } else {
+                deleteFromDisk(target);
+            }
+        }
         return true;
+    }
+
+    /**
+     * What to remove from disk for a storage row, or null for nothing.
+     *
+     * An upload is its own file. A transcode output row names the manifest, but an HLS/DASH
+     * output is the manifest plus every segment in the job's output directory, so the
+     * directory goes. Anything resolving outside the storage directory is left alone.
+     */
+    Path diskTarget(MediaStorageFile f) {
+        if (f.getFilePath() == null || f.getFilePath().isBlank()) return null;
+        Path base = Paths.get(storageBaseDir).toAbsolutePath().normalize();
+        Path file = Paths.get(f.getFilePath()).toAbsolutePath().normalize();
+        if (!file.startsWith(base) || file.equals(base)) {
+            log.warn("[MediaOps] Not deleting {}: outside the storage directory", file);
+            return null;
+        }
+        if (f.getJobId() != null) {
+            Optional<TranscodeJob> job = jobRepo.findById(f.getJobId());
+            String out = job.map(TranscodeJob::getOutputPath).orElse(null);
+            if (out != null && !out.isBlank()) {
+                Path dir = Paths.get(out).toAbsolutePath().normalize();
+                if (dir.startsWith(base) && !dir.equals(base) && file.startsWith(dir)) return dir;
+            }
+        }
+        return file;
+    }
+
+    private static void deleteFromDisk(Path target) {
+        if (!Files.exists(target)) return;
+        try (java.util.stream.Stream<Path> walk = Files.walk(target)) {
+            walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
+                try { Files.delete(p); } catch (IOException e) {
+                    log.warn("[MediaOps] Could not delete {}: {}", p, e.getMessage());
+                }
+            });
+        } catch (IOException e) {
+            log.warn("[MediaOps] Could not delete {}: {}", target, e.getMessage());
+        }
     }
 
     @Transactional
@@ -96,6 +158,20 @@ public class MediaStorageService {
             case "m3u8": case "ts":                          return MediaStorageFile.FileType.HLS;
             default:                                         return MediaStorageFile.FileType.VIDEO;
         }
+    }
+
+    /** The /media/** URL a stored file is served at, or null when it is outside the storage dir. */
+    public String publicUrl(MediaStorageFile f) {
+        if (f.getFilePath() == null || f.getFilePath().isBlank()) return null;
+        Path base = Paths.get(storageBaseDir).toAbsolutePath().normalize();
+        Path file = Paths.get(f.getFilePath()).toAbsolutePath().normalize();
+        if (!file.startsWith(base) || file.equals(base)) return null;
+        StringBuilder url = new StringBuilder("/media");
+        for (Path part : base.relativize(file)) {
+            url.append('/').append(java.net.URLEncoder.encode(part.toString(), java.nio.charset.StandardCharsets.UTF_8)
+                    .replace("+", "%20"));
+        }
+        return url.toString();
     }
 
     public long totalStorageBytes(Long clientId) {

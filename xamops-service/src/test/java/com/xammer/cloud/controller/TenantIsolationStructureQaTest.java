@@ -39,7 +39,11 @@ class TenantIsolationStructureQaTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "com.xammer.cloud.controller.CurInsightsController",
-            "com.xammer.cloud.controller.ComplianceOpsController"})
+            "com.xammer.cloud.controller.ComplianceOpsController",
+            "com.xammer.cloud.controller.WarController",
+            "com.xammer.cloud.controller.PerformanceInsightsController",
+            "com.xammer.cloud.controller.azure.AzureSecurityController",
+            "com.xammer.cloud.controller.azure.AzurePerformanceController"})
     @DisplayName("characterization: these controllers already enforce tenant access")
     void guardedControllers(String cls) throws Exception {
         assertThat(dependsOnAccessService(cls)).as(cls).isTrue();
@@ -62,12 +66,11 @@ class TenantIsolationStructureQaTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "com.xammer.cloud.controller.SecurityController",
-            "com.xammer.cloud.controller.WarController",
             "com.xammer.cloud.controller.CloudmapController",
             "com.xammer.cloud.controller.CloudlistController",
             "com.xammer.cloud.controller.InventoryPlaneController"})
-    @Disabled("BUG C-01/C-02/C-03/C-04: security, WAR, CloudMap, CloudList and inventory endpoints have no tenant ownership check")
-    @DisplayName("security/WAR/inventory controllers must resolve accounts through CloudAccountAccessService")
+    @Disabled("BUG C-01/C-03/C-04: security, CloudMap, CloudList and inventory endpoints have no tenant ownership check")
+    @DisplayName("security/inventory controllers must resolve accounts through CloudAccountAccessService")
     void securityAndInventoryControllersAreTenantScoped(String cls) throws Exception {
         assertThat(dependsOnAccessService(cls)).as(cls).isTrue();
     }

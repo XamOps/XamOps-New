@@ -8,6 +8,8 @@ interface Props {
   jobId?: number;
   jobName?: string;
   buildNumber?: number;
+  /** Jenkins server the job belongs to (several can be connected). */
+  configId?: number;
   autoOpen?: boolean;
 }
 
@@ -20,6 +22,7 @@ export const CicdLogViewer: React.FC<Props> = ({
   jobId,
   jobName,
   buildNumber,
+  configId,
   autoOpen = false,
 }) => {
   const [isOpen, setIsOpen] = useState(autoOpen);
@@ -35,7 +38,7 @@ export const CicdLogViewer: React.FC<Props> = ({
       if (provider === 'github' && owner && repo && jobId) {
         url = `/api/cicd/github/runs/${owner}/${repo}/${jobId}/logs`;
       } else if (provider === 'jenkins' && jobName && buildNumber) {
-        url = `/api/cicd/jenkins/jobs/${jobName}/${buildNumber}/logs`;
+        url = `/api/cicd/jenkins/jobs/${encodeURIComponent(jobName)}/${buildNumber}/logs${configId != null ? `?configId=${configId}` : ''}`;
       } else {
         setError('Missing parameters for log fetch');
         return;
@@ -47,7 +50,7 @@ export const CicdLogViewer: React.FC<Props> = ({
     } finally {
       setIsLoading(false);
     }
-  }, [provider, owner, repo, jobId, jobName, buildNumber]);
+  }, [provider, owner, repo, jobId, jobName, buildNumber, configId]);
 
   useEffect(() => {
     if (isOpen && log === null && !isLoading) {

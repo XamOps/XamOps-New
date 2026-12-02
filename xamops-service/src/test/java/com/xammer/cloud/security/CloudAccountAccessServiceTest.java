@@ -328,4 +328,56 @@ class CloudAccountAccessServiceTest {
         assertThat(CloudAccountAccessService.normalizeAwsAccountId(" 7 ")).isEqualTo("000000000007");
         assertThat(CloudAccountAccessService.normalizeAwsAccountId("１２３")).isNull();
     }
+
+    // ── XS-19: client-wide selections narrowed to a sub-user's grants ──────────
+
+    private CloudAccount azure(Long id, Long clientId, String subscription) {
+        CloudAccount a = account(id, clientId);
+        a.setProvider("Azure");
+        a.setAzureSubscriptionId(subscription);
+        return a;
+    }
+
+    @Test
+    void narrowToGrants_unrestrictedCallerKeepsSelection() {
+        givenNoExplicitGrants();
+        givenRootUser();
+        assertThat(service.narrowToGrants(caller("ROLE_USER"), null)).isNull();
+        assertThat(service.narrowToGrants(caller("ROLE_USER"), "sub-a")).isEqualTo("sub-a");
+        assertThat(service.narrowToGrants(caller("ROLE_SUPER_ADMIN"), "anything")).isEqualTo("anything");
+    }
+
+    @Test
+    void narrowToGrants_grantedSubUserAllBecomesExplicitGrantList() {
+        when(accessRepository.findCloudAccountIdsByUserId(CALLER_USER_ID)).thenReturn(List.of(1L, 2L));
+        when(cloudAccountRepository.findAllById(List.of(1L, 2L))).thenReturn(List.of(
+                azure(1L, CALLER_CLIENT_ID, "sub-a"),
+                azure(2L, OTHER_CLIENT_ID, "sub-foreign")));
+        // The other client's account is dropped: the client-scoped service would refuse it.
+        assertThat(service.narrowToGrants(caller("ROLE_USER"), null)).isEqualTo("sub-a");
+        assertThat(service.narrowToGrants(caller("ROLE_USER"), "SUB-A")).isEqualTo("SUB-A");
+    }
+
+    @Test
+    void narrowToGrants_grantedSubUserCannotNameAnUngrantedAccount() {
+        when(accessRepository.findCloudAccountIdsByUserId(CALLER_USER_ID)).thenReturn(List.of(1L));
+        when(cloudAccountRepository.findAllById(List.of(1L)))
+                .thenReturn(List.of(azure(1L, CALLER_CLIENT_ID, "sub-a")));
+        assertThatThrownBy(() -> service.narrowToGrants(caller("ROLE_USER"), "sub-a,sub-b"))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void narrowToGrants_subUserWithoutGrantsIsRefused() {
+        givenNoExplicitGrants();
+        givenSubUser();
+        assertThatThrownBy(() -> service.narrowToGrants(caller("ROLE_USER"), null))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void narrowToGrants_requiresAuthentication() {
+        assertThatThrownBy(() -> service.narrowToGrants(null, null))
+                .isInstanceOf(AccessDeniedException.class);
+    }
 }

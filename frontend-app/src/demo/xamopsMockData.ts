@@ -1491,6 +1491,9 @@ export const demoAIOPsBudgetSummary = {
 };
 
 // ─── /api/xamops/eks/{cluster}/dashboard ─────────────────────────────────────
+/** An ISO time `minutes` before the demo loaded, so "started 2m ago" style fields stay current. */
+const eksAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
 export const demoEksDashboard = {
   lastSyncedAt: new Date().toISOString(),
   clusterOverview: {
@@ -1695,9 +1698,9 @@ export const demoEksDashboard = {
     { name: 'staging-data',      namespace: 'staging',     status: 'Pending', storageClass: 'gp3', capacity: '10Gi',  accessMode: 'ReadWriteOnce', volumeName: '',             age: '2d'  },
   ],
   k8sHpas: [
-    { name: 'api-server-hpa', namespace: 'production', minReplicas: 2, maxReplicas: 10, currentReplicas: 3, desiredReplicas: 3, targetCPUUtilization: 70, currentCPUUtilization: 58, age: '18d' },
-    { name: 'worker-hpa',     namespace: 'production', minReplicas: 1, maxReplicas:  5, currentReplicas: 2, desiredReplicas: 2, targetCPUUtilization: 60, currentCPUUtilization: 45, age: '12d' },
-    { name: 'frontend-hpa',   namespace: 'production', minReplicas: 2, maxReplicas:  8, currentReplicas: 2, desiredReplicas: 2, targetCPUUtilization: 65, currentCPUUtilization: 32, age: '10d' },
+    { name: 'api-server-hpa', namespace: 'production', targetKind: 'Deployment', targetName: 'api-server', minReplicas: 2, maxReplicas: 10, currentReplicas: 3, desiredReplicas: 3, targetCPUUtilization: 70, currentCPUUtilization: 58, age: '18d' },
+    { name: 'worker-hpa',     namespace: 'production', targetKind: 'Deployment', targetName: 'worker',     minReplicas: 1, maxReplicas:  5, currentReplicas: 2, desiredReplicas: 2, targetCPUUtilization: 60, currentCPUUtilization: 45, age: '12d' },
+    { name: 'frontend-hpa',   namespace: 'production', targetKind: 'Deployment', targetName: 'frontend',   minReplicas: 2, maxReplicas:  8, currentReplicas: 2, desiredReplicas: 2, targetCPUUtilization: 65, currentCPUUtilization: 32, age: '10d' },
   ],
   k8sEvents: [
     { type: 'Warning', reason: 'BackOff',           namespace: 'staging',     name: 'api-staging-84c6d9f7-vx5pt',    message: 'Back-off restarting failed container api-server in pod',        lastTimestamp: '2026-05-04T14:10:00Z', count: 2 },
@@ -1706,9 +1709,136 @@ export const demoEksDashboard = {
     { type: 'Normal',  reason: 'ScalingReplicaSet', namespace: 'production',  name: 'api-server',                   message: 'Scaled up replica set api-server-6d8f7b9c4 to 3',              lastTimestamp: '2026-05-03T09:00:00Z', count: 1 },
     { type: 'Normal',  reason: 'NodeReady',         namespace: 'kube-system', name: 'ip-10-0-1-106',                message: 'Node ip-10-0-1-106 status is now: NodeReady',                  lastTimestamp: '2026-05-01T08:00:00Z', count: 1 },
   ],
-  kubescape: null,
-  trivy: null,
-  karpenter: null,
+  // Jobs, in the agent's k8s-resources shape (xamops-agent collector JobDetail). data-pipeline and
+  // report-job own the two Pending pods above.
+  k8sJobs: [
+    { name: 'data-pipeline',               namespace: 'staging',    completions: 1, active: 1, succeeded: 0, failed: 0, startTime: eksAgo(2),            age: eksAgo(2) },
+    { name: 'report-job',                  namespace: 'staging',    completions: 1, active: 1, succeeded: 0, failed: 0, startTime: eksAgo(1),            age: eksAgo(1) },
+    { name: 'prometheus-snapshot-29112480',namespace: 'monitoring', completions: 1, active: 0, succeeded: 1, failed: 0, startTime: eksAgo(3 * 60),       completionTime: eksAgo(3 * 60 - 4), age: eksAgo(3 * 60) },
+    { name: 'nightly-export-29111040',     namespace: 'staging',    completions: 1, active: 0, succeeded: 0, failed: 1, startTime: eksAgo(10 * 60),      age: eksAgo(10 * 60) },
+    { name: 'db-migrate-v2-4-1',           namespace: 'production', completions: 1, active: 0, succeeded: 1, failed: 0, startTime: eksAgo(18 * 24 * 60), completionTime: eksAgo(18 * 24 * 60 - 2), age: eksAgo(18 * 24 * 60) },
+  ],
+  // Kubescape configuration scan (34 failed controls across 11 workloads). The namespace breakdown and
+  // the per-workload counts sum to the totals; complianceScore is the mean of the framework scores.
+  kubescape: {
+    complianceScore: 78.4,
+    totalCritical: 2,
+    totalHigh: 9,
+    totalMedium: 17,
+    totalLow: 6,
+    totalWorkloads: 11,
+    namespaceBreakdown: {
+      production:    { critical: 1, high: 4, medium: 6, low: 2 },
+      monitoring:    { critical: 0, high: 2, medium: 5, low: 2 },
+      staging:       { critical: 1, high: 2, medium: 4, low: 1 },
+      'kube-system': { critical: 0, high: 1, medium: 2, low: 1 },
+    },
+    frameworks: [
+      { name: 'NSA-CISA',                 score: 74.2, passedControls: 18, failedControls: 6 },
+      { name: 'MITRE',                    score: 81.5, passedControls: 22, failedControls: 5 },
+      { name: 'CIS Kubernetes Benchmark', score: 79.6, passedControls: 94, failedControls: 24 },
+    ],
+    vulnerabilities: [
+      { workloadName: 'api-server',     namespace: 'production',  workloadKind: 'Deployment',  criticalCount: 1, highCount: 2, mediumCount: 2, lowCount: 1 },
+      { workloadName: 'worker',         namespace: 'production',  workloadKind: 'Deployment',  criticalCount: 0, highCount: 1, mediumCount: 2, lowCount: 0 },
+      { workloadName: 'frontend',       namespace: 'production',  workloadKind: 'Deployment',  criticalCount: 0, highCount: 1, mediumCount: 2, lowCount: 1 },
+      { workloadName: 'prometheus',     namespace: 'monitoring',  workloadKind: 'StatefulSet', criticalCount: 0, highCount: 1, mediumCount: 2, lowCount: 1 },
+      { workloadName: 'grafana',        namespace: 'monitoring',  workloadKind: 'Deployment',  criticalCount: 0, highCount: 1, mediumCount: 2, lowCount: 0 },
+      { workloadName: 'alertmanager',   namespace: 'monitoring',  workloadKind: 'StatefulSet', criticalCount: 0, highCount: 0, mediumCount: 1, lowCount: 1 },
+      { workloadName: 'api-staging',    namespace: 'staging',     workloadKind: 'Deployment',  criticalCount: 1, highCount: 1, mediumCount: 2, lowCount: 1 },
+      { workloadName: 'worker-staging', namespace: 'staging',     workloadKind: 'Deployment',  criticalCount: 0, highCount: 1, mediumCount: 2, lowCount: 0 },
+      { workloadName: 'coredns',        namespace: 'kube-system', workloadKind: 'Deployment',  criticalCount: 0, highCount: 0, mediumCount: 1, lowCount: 1 },
+      { workloadName: 'aws-node',       namespace: 'kube-system', workloadKind: 'DaemonSet',   criticalCount: 0, highCount: 1, mediumCount: 1, lowCount: 0 },
+    ],
+  },
+  // Trivy image scan: 13 unique images, 37 CVEs (1 critical, 5 high, 12 medium, 19 low). The per-image
+  // counts sum to the summary; each image lists its most severe CVEs. Staging still runs api-server
+  // v2.4.0, whose critical x/crypto CVE is fixed in the v2.4.1 that production runs.
+  trivy: {
+    summary: {
+      uniqueImagesScanned: 13,
+      namespacesCovered: 4,
+      totalCritical: 1,
+      totalHigh: 5,
+      totalMedium: 12,
+      totalLow: 19,
+      totalExposedSecrets: 0,
+      lastScanTime: eksAgo(52),
+    },
+    workloads: [
+      { name: 'api-staging', namespace: 'staging', image: 'xammer/api-server', tag: 'v2.4.0', critical: 1, high: 1, medium: 2, low: 3, lastScanTime: eksAgo(52),
+        vulnerabilities: [
+          { vulnerabilityId: 'CVE-2024-45337', severity: 'CRITICAL', title: 'golang.org/x/crypto/ssh: misuse of ServerConfig.PublicKeyCallback may cause authorization bypass', packageName: 'golang.org/x/crypto', installedVersion: 'v0.21.0', fixedVersion: '0.31.0', score: 9.1, target: 'app/api-server', primaryLink: 'https://avd.aquasec.com/nvd/cve-2024-45337' },
+          { vulnerabilityId: 'CVE-2023-44487', severity: 'HIGH', title: 'HTTP/2: Rapid Reset attack can cause denial of service', packageName: 'golang.org/x/net', installedVersion: 'v0.15.0', fixedVersion: '0.17.0', score: 7.5, target: 'app/api-server', primaryLink: 'https://avd.aquasec.com/nvd/cve-2023-44487' },
+          { vulnerabilityId: 'CVE-2023-45288', severity: 'MEDIUM', title: 'net/http: unlimited CONTINUATION frames can exhaust memory', packageName: 'golang.org/x/net', installedVersion: 'v0.15.0', fixedVersion: '0.23.0', score: 5.3, target: 'app/api-server', primaryLink: 'https://avd.aquasec.com/nvd/cve-2023-45288' },
+        ] },
+      { name: 'api-server', namespace: 'production', image: 'xammer/api-server', tag: 'v2.4.1', critical: 0, high: 1, medium: 2, low: 3, lastScanTime: eksAgo(52),
+        vulnerabilities: [
+          { vulnerabilityId: 'CVE-2024-34156', severity: 'HIGH', title: 'encoding/gob: stack exhaustion when decoding deeply nested structures', packageName: 'stdlib', installedVersion: 'v1.22.4', fixedVersion: '1.22.7', score: 7.5, target: 'app/api-server', primaryLink: 'https://avd.aquasec.com/nvd/cve-2024-34156' },
+          { vulnerabilityId: 'CVE-2023-45288', severity: 'MEDIUM', title: 'net/http: unlimited CONTINUATION frames can exhaust memory', packageName: 'golang.org/x/net', installedVersion: 'v0.20.0', fixedVersion: '0.23.0', score: 5.3, target: 'app/api-server', primaryLink: 'https://avd.aquasec.com/nvd/cve-2023-45288' },
+        ] },
+      { name: 'worker', namespace: 'production', image: 'xammer/worker', tag: 'v1.8.0', critical: 0, high: 1, medium: 2, low: 3, lastScanTime: eksAgo(52),
+        vulnerabilities: [
+          { vulnerabilityId: 'CVE-2023-5363', severity: 'HIGH', title: 'openssl: incorrect cipher key and IV length processing', packageName: 'libssl3', installedVersion: '3.0.11-r0', fixedVersion: '3.0.12-r0', score: 7.5, target: 'xammer/worker:v1.8.0 (alpine 3.18.4)', primaryLink: 'https://avd.aquasec.com/nvd/cve-2023-5363' },
+          { vulnerabilityId: 'CVE-2023-5678', severity: 'MEDIUM', title: 'openssl: generating excessively long X9.42 DH keys may be very slow', packageName: 'libssl3', installedVersion: '3.0.11-r0', fixedVersion: '3.0.12-r1', score: 5.3, target: 'xammer/worker:v1.8.0 (alpine 3.18.4)', primaryLink: 'https://avd.aquasec.com/nvd/cve-2023-5678' },
+          { vulnerabilityId: 'CVE-2024-0727', severity: 'MEDIUM', title: 'openssl: denial of service via null dereference in PKCS12 parsing', packageName: 'libcrypto3', installedVersion: '3.0.11-r0', fixedVersion: '3.0.12-r2', score: 5.5, target: 'xammer/worker:v1.8.0 (alpine 3.18.4)', primaryLink: 'https://avd.aquasec.com/nvd/cve-2024-0727' },
+        ] },
+      { name: 'frontend', namespace: 'production', image: 'xammer/frontend', tag: 'v3.1.2', critical: 0, high: 1, medium: 2, low: 2, lastScanTime: eksAgo(52),
+        vulnerabilities: [
+          { vulnerabilityId: 'CVE-2024-21538', severity: 'HIGH', title: 'cross-spawn: regular expression denial of service', packageName: 'cross-spawn', installedVersion: '7.0.3', fixedVersion: '7.0.5', score: 7.5, target: 'app/package-lock.json', primaryLink: 'https://avd.aquasec.com/nvd/cve-2024-21538' },
+          { vulnerabilityId: 'CVE-2024-4067', severity: 'MEDIUM', title: 'micromatch: vulnerable to regular expression denial of service', packageName: 'micromatch', installedVersion: '4.0.5', fixedVersion: '4.0.8', score: 5.3, target: 'app/package-lock.json', primaryLink: 'https://avd.aquasec.com/nvd/cve-2024-4067' },
+          { vulnerabilityId: 'CVE-2024-55565', severity: 'MEDIUM', title: 'nanoid: mishandles non-integer values', packageName: 'nanoid', installedVersion: '3.3.7', fixedVersion: '3.3.8', score: 4.3, target: 'app/package-lock.json', primaryLink: 'https://avd.aquasec.com/nvd/cve-2024-55565' },
+        ] },
+      { name: 'grafana', namespace: 'monitoring', image: 'grafana/grafana', tag: '10.2.0', critical: 0, high: 1, medium: 1, low: 2, lastScanTime: eksAgo(52),
+        vulnerabilities: [
+          { vulnerabilityId: 'CVE-2023-39325', severity: 'HIGH', title: 'golang.org/x/net/http2: rapid stream resets can cause excessive work', packageName: 'golang.org/x/net', installedVersion: 'v0.15.0', fixedVersion: '0.17.0', score: 7.5, target: 'usr/share/grafana/bin/grafana', primaryLink: 'https://avd.aquasec.com/nvd/cve-2023-39325' },
+          { vulnerabilityId: 'CVE-2024-1313', severity: 'MEDIUM', title: 'grafana: users outside an organization can delete a snapshot with its key', packageName: 'github.com/grafana/grafana', installedVersion: 'v10.2.0', fixedVersion: '10.2.6', score: 6.5, target: 'usr/share/grafana/bin/grafana', primaryLink: 'https://avd.aquasec.com/nvd/cve-2024-1313' },
+        ] },
+      { name: 'prometheus', namespace: 'monitoring', image: 'prom/prometheus', tag: 'v2.45.0', critical: 0, high: 0, medium: 1, low: 3, lastScanTime: eksAgo(52),
+        vulnerabilities: [
+          { vulnerabilityId: 'CVE-2023-39326', severity: 'MEDIUM', title: 'net/http: excess memory use when reading a chunked request body', packageName: 'stdlib', installedVersion: 'v1.20.5', fixedVersion: '1.20.12', score: 5.3, target: 'bin/prometheus', primaryLink: 'https://avd.aquasec.com/nvd/cve-2023-39326' },
+        ] },
+      { name: 'coredns', namespace: 'kube-system', image: 'registry.k8s.io/coredns/coredns', tag: 'v1.10.1', critical: 0, high: 0, medium: 1, low: 1, lastScanTime: eksAgo(52),
+        vulnerabilities: [
+          { vulnerabilityId: 'CVE-2024-24786', severity: 'MEDIUM', title: 'protobuf: protojson.Unmarshal can loop forever on invalid JSON', packageName: 'google.golang.org/protobuf', installedVersion: 'v1.30.0', fixedVersion: '1.33.0', score: 5.9, target: 'coredns', primaryLink: 'https://avd.aquasec.com/nvd/cve-2024-24786' },
+        ] },
+      { name: 'alertmanager', namespace: 'monitoring', image: 'prom/alertmanager', tag: 'v0.26.0', critical: 0, high: 0, medium: 1, low: 2, lastScanTime: eksAgo(52),
+        vulnerabilities: [
+          { vulnerabilityId: 'CVE-2023-45288', severity: 'MEDIUM', title: 'net/http: unlimited CONTINUATION frames can exhaust memory', packageName: 'golang.org/x/net', installedVersion: 'v0.17.0', fixedVersion: '0.23.0', score: 5.3, target: 'bin/alertmanager', primaryLink: 'https://avd.aquasec.com/nvd/cve-2023-45288' },
+        ] },
+      // Clean in the latest scan.
+      { name: 'worker-staging', namespace: 'staging', image: 'xammer/worker', tag: 'v1.7.5', critical: 0, high: 0, medium: 0, low: 0, lastScanTime: eksAgo(52), vulnerabilities: [] },
+      { name: 'kube-proxy', namespace: 'kube-system', image: '602401143452.dkr.ecr.us-east-1.amazonaws.com/eks/kube-proxy', tag: 'v1.29.0', critical: 0, high: 0, medium: 0, low: 0, lastScanTime: eksAgo(52), vulnerabilities: [] },
+    ],
+  },
+  // What the agent reports about Karpenter: the controller, two NodePools, their EC2NodeClasses and
+  // the NodeClaims behind the three Spot nodes, plus one still launching for the two Pending pods.
+  karpenter: {
+    healthy: true,
+    version: 'v1.0.6',
+    nodePools: [
+      { name: 'default',    ready: true, nodeCount: 3, cpuLimit: '64', memoryLimit: '256Gi' },
+      { name: 'batch-spot', ready: true, nodeCount: 0, cpuLimit: '32', memoryLimit: '128Gi' },
+    ],
+    ec2NodeClasses: [
+      { name: 'default', ready: true, amiFamily: 'AL2023',      instanceProfile: 'KarpenterNodeInstanceProfile-prod-eks-cluster' },
+      { name: 'batch',   ready: true, amiFamily: 'Bottlerocket', instanceProfile: 'KarpenterNodeInstanceProfile-prod-eks-cluster' },
+    ],
+    provisionedNodes: 3,
+    pendingPods: 2,
+    totalActiveClaims: 3,
+    totalPendingClaims: 1,
+    claimsPerNodePool: { default: 4, 'batch-spot': 0 },
+    nodePoolClassMapping: { default: ['default'], 'batch-spot': ['batch'] },
+    spotNodesCount: 3,
+    onDemandNodesCount: 0,
+    nodeClaims: [
+      { name: 'default-x7k2p', nodePoolName: 'default', phase: 'Ready',    instanceType: 'm5.xlarge', capacityType: 'spot', zone: 'us-east-1b', nodeName: 'ip-10-0-1-102', createdAt: '2026-10-06T11:20:00Z' },
+      { name: 'default-9fq4w', nodePoolName: 'default', phase: 'Ready',    instanceType: 'c5.xlarge', capacityType: 'spot', zone: 'us-east-1a', nodeName: 'ip-10-0-1-104', createdAt: '2026-10-08T02:45:00Z' },
+      { name: 'default-m2r8d', nodePoolName: 'default', phase: 'Ready',    instanceType: 'c5.xlarge', capacityType: 'spot', zone: 'us-east-1b', nodeName: 'ip-10-0-1-105', createdAt: '2026-10-09T19:10:00Z' },
+      { name: 'default-q8n4t', nodePoolName: 'default', phase: 'Launched', instanceType: 'c5.large',  capacityType: 'spot', zone: 'us-east-1c', createdAt: eksAgo(1) },
+    ],
+  },
 };
 
 /**

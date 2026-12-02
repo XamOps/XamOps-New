@@ -83,6 +83,33 @@ class PermissionGapServiceProviderTest {
         assertThat(status.getSummary()).isNull();
     }
 
+    @Test
+    @DisplayName("An Azure gap filed under an AWS account id does not mark the AWS account unreachable")
+    void gapFromAnotherProviderIsIgnored() {
+        CloudAccount account = account("AWS", "605134457560", "XAMMER-UAT");
+        when(registry.findByAccount("605134457560")).thenReturn(List.of(
+                PermissionGaps.azureUnreachable("605134457560", "AuthenticationFailed",
+                        "Azure account not found for Subscription ID: 605134457560")));
+
+        AccountPermissionStatusDto status = service.statusFor(account, null);
+
+        assertThat(status.getHealth()).isEqualTo(AccountPermissionStatusDto.Health.HEALTHY);
+        assertThat(status.getSummary()).isNull();
+    }
+
+    @Test
+    void sameProviderGapStillReportsAlongsideAForeignOne() {
+        CloudAccount account = account("AWS", "123456789012", "Acme AWS");
+        when(registry.findByAccount("123456789012")).thenReturn(List.of(
+                PermissionGaps.azureUnreachable("123456789012", "AuthenticationFailed", "not found"),
+                PermissionGaps.roleUnreachable("123456789012", "AccessDenied", "cannot assume")));
+
+        AccountPermissionStatusDto status = service.statusFor(account, null);
+
+        assertThat(status.getHealth()).isEqualTo(AccountPermissionStatusDto.Health.UNREACHABLE);
+        assertThat(status.getMissingActions()).containsExactly("sts:AssumeRole");
+    }
+
     // ── Remediation names the right thing to fix ──────────────────────────────
 
     @Test

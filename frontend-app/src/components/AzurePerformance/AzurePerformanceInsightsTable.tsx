@@ -5,6 +5,8 @@ import type { AzurePerformanceInsight } from '../../types/azurePerformance';
 interface AzurePerformanceInsightsTableProps {
   insights: AzurePerformanceInsight[];
   isLoading: boolean;
+  /** True when Advisor could not be read: an empty list is then unknown, not clean. */
+  unavailable?: boolean;
 }
 
 type SeverityFilter = 'All' | 'High' | 'Medium' | 'Low';
@@ -27,7 +29,9 @@ const SkeletonRow = () => (
   </tr>
 );
 
-const AzurePerformanceInsightsTable: React.FC<AzurePerformanceInsightsTableProps> = ({ insights, isLoading }) => {
+const AzurePerformanceInsightsTable: React.FC<AzurePerformanceInsightsTableProps> = ({
+  insights, isLoading, unavailable = false,
+}) => {
   const [activeFilter, setActiveFilter] = useState<SeverityFilter>('All');
 
   if (isLoading) {
@@ -43,6 +47,19 @@ const AzurePerformanceInsightsTable: React.FC<AzurePerformanceInsightsTableProps
             <SkeletonRow />
           </tbody>
         </table>
+      </div>
+    );
+  }
+
+  // A failed load rendered "No Performance Issues" with a green tick.
+  if (unavailable && insights.length === 0) {
+    return (
+      <div className="bg-white border border-[rgba(0,0,0,0.12)] rounded-xl shadow-sm p-12 text-center">
+        <div className="w-14 h-14 bg-gray-50 border border-gray-200 rounded-xl flex items-center justify-center mx-auto mb-3">
+          <Icon icon="mdi:cloud-alert-outline" width={28} className="text-gray-400" />
+        </div>
+        <h3 className="text-base font-bold text-gray-700 mb-1">Recommendations unavailable</h3>
+        <p className="text-sm text-gray-500">Azure Advisor recommendations could not be loaded. Try refreshing.</p>
       </div>
     );
   }

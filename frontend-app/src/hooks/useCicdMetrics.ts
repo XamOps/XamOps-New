@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { CicdMetrics, TimeRange } from '../types/cicdPipelines';
 import apiClient from '../utils/apiClient';
+import { classifyApiError } from '../utils/k8sApiError';
 
 interface UseCicdMetricsReturn {
   metrics: CicdMetrics | null;
@@ -42,9 +43,13 @@ export function useCicdMetrics(provider: 'github' | 'jenkins'): UseCicdMetricsRe
       const isValid = data && typeof data === 'object' && !Array.isArray(data) && typeof (data as any).successRate === 'number';
       setMetrics(isValid ? data : EMPTY_METRICS);
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'Failed to load metrics';
-      setError(msg);
-      setMetrics(EMPTY_METRICS);
+      // No zero-filled metrics on failure: the cards rendered 0 runs / 0% success under the error,
+      // which reads as real data. The page hides them while `error` is set.
+      const { kind, status } = classifyApiError(e);
+      setError(kind === 'network'
+        ? 'the XamOps server could not be reached'
+        : `the metrics request failed${status ? ` (HTTP ${status})` : ''}`);
+      setMetrics(null);
     } finally {
       setIsLoading(false);
     }

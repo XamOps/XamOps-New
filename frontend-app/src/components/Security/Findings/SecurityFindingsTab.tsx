@@ -10,6 +10,7 @@ import FindingsAnalytics from './FindingsAnalytics';
 import FindingsHeader from './FindingsHeader';
 import FindingsTable from './FindingsTable';
 import FindingsToolbar from './FindingsToolbar';
+import { FindingsCloudProvider, type FindingsCloudValue } from './findingsCloud';
 import {
   filterMisconfigurations, findingFilterOptions, findingsCsv, findingsFileName, groupFindings,
   groupMisconfigurations, groupSizes, labelMemoryOf, summarize, type FindingColumnId, type GroupBy,
@@ -31,9 +32,17 @@ interface Props {
   scanning: boolean;
   onRunScan: () => void;
   onRetry: () => void;
-  onResolve: (finding: SecurityFinding) => void;
+  /** Mark fixed. Absent on clouds without a resolve endpoint: no Mark fixed is offered. */
+  onResolve?: (finding: SecurityFinding) => void;
   /** Finding keys with a Mark fixed request in flight. */
-  resolvingKeys: readonly string[];
+  resolvingKeys?: readonly string[];
+  /** The cloud shown, and its links. AWS when absent. */
+  cloud?: FindingsCloudValue;
+  /** The scheduled-refresh note beside Run Scan. */
+  scanNote?: string;
+  /** Run Scan's label, and its label while running. */
+  runLabel?: string;
+  runningLabel?: string;
 }
 
 /**
@@ -46,7 +55,8 @@ interface Props {
  * its drawer open, empty, so the page's Undo can bring it back in place.
  */
 const SecurityFindingsTab: React.FC<Props> = ({
-  accountId, findings, loading, error, scanning, onRunScan, onRetry, onResolve, resolvingKeys,
+  accountId, findings, loading, error, scanning, onRunScan, onRetry, onResolve, resolvingKeys, cloud, scanNote,
+  runLabel, runningLabel,
 }) => {
   const rows = useMemo(() => groupFindings(findings), [findings]);
   const [search, setSearch] = useState('');
@@ -74,8 +84,15 @@ const SecurityFindingsTab: React.FC<Props> = ({
     downloadCsv(findingsFileName(new Date()), findingsCsv(filtered, columns));
 
   return (
+    <FindingsCloudProvider value={cloud ?? AWS_CLOUD}>
     <div className="space-y-5">
-      <FindingsHeader scanning={scanning} onRunScan={onRunScan} />
+      <FindingsHeader
+        scanning={scanning}
+        onRunScan={onRunScan}
+        scanNote={scanNote}
+        runLabel={runLabel}
+        runningLabel={runningLabel}
+      />
       <FindingsToolbar
         search={search}
         onSearch={setSearch}
@@ -131,7 +148,10 @@ const SecurityFindingsTab: React.FC<Props> = ({
         />
       )}
     </div>
+    </FindingsCloudProvider>
   );
 };
+
+const AWS_CLOUD: FindingsCloudValue = { cloud: 'AWS', accountLabel: 'Account' };
 
 export default SecurityFindingsTab;

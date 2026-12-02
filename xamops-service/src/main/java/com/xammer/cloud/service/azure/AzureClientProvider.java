@@ -55,10 +55,23 @@ public class AzureClientProvider {
     public TokenCredential getCredential(String subscriptionId) {
         return credentialCache.computeIfAbsent(subscriptionId, id -> {
             CloudAccount account = cloudAccountRepository.findByAzureSubscriptionId(id)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Azure account not found for Subscription ID: " + id));
+                    .orElseThrow(() -> new SubscriptionNotFoundException(id));
             return buildCredential(account);
         });
+    }
+
+    /**
+     * No connected Azure account has this subscription id.
+     *
+     * <p>A distinct type so callers can tell "this id is not an Azure subscription" (typically
+     * another provider's account id sent to an Azure endpoint) from "the service principal could
+     * not sign in". Only the second means the subscription is unreachable. Extends
+     * {@link IllegalArgumentException} so existing catch blocks behave as before.
+     */
+    public static class SubscriptionNotFoundException extends IllegalArgumentException {
+        public SubscriptionNotFoundException(String subscriptionId) {
+            super("Azure account not found for Subscription ID: " + subscriptionId);
+        }
     }
 
     /**

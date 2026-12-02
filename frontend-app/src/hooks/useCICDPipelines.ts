@@ -15,18 +15,35 @@ import {
 } from '../types/cicdPipelines';
 import apiClient from '../utils/apiClient';
 
+/**
+ * `?configId=` for the Jenkins server a job came from. With several servers connected the backend
+ * otherwise used the first one, so another server's job showed no history, stages or logs.
+ */
+const jenkinsServerQuery = (job: unknown): string => {
+  const id = (job as { configId?: number } | null)?.configId;
+  return id != null ? `?configId=${id}` : '';
+};
+
 interface UseCICDPipelinesReturn {
   // GitHub data
   githubRuns: GitHubRun[];
   isLoadingGithub: boolean;
   githubAuthError: boolean;
   githubRepoError: boolean;
+  /** The runs could not be loaded (request failed, or a repo fetch failed for another reason). */
+  githubError: string | null;
   fetchGithubData: () => Promise<void>;
 
   // Jenkins data
   jenkinsJobs: JenkinsJob[];
   isLoadingJenkins: boolean;
+  /** The jobs could not be loaded from one or more Jenkins servers. */
+  jenkinsError: string | null;
   fetchJenkinsData: () => Promise<void>;
+
+  /** The run history or stages request failed (so "none found" would be wrong). */
+  historyError: string | null;
+  stagesError: string | null;
 
   // Active tab
   activeTab: TabType;
@@ -60,10 +77,14 @@ export const useCICDPipelines = (): UseCICDPipelinesReturn => {
   const [isLoadingGithub, setIsLoadingGithub] = useState(false);
   const [githubAuthError, setGithubAuthError] = useState(false);
   const [githubRepoError, setGithubRepoError] = useState(false);
+  const [githubError, setGithubError] = useState<string | null>(null);
 
   // Jenkins state
   const [jenkinsJobs, setJenkinsJobs] = useState<JenkinsJob[]>([]);
   const [isLoadingJenkins, setIsLoadingJenkins] = useState(false);
+  const [jenkinsError, setJenkinsError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [stagesError, setStagesError] = useState<string | null>(null);
 
   // Tab state
   const [activeTab, setActiveTab] = useState<TabType>('github');
@@ -95,17 +116,25 @@ export const useCICDPipelines = (): UseCICDPipelinesReturn => {
       setGithubAuthError(response.headers.get('X-Github-Auth-Error') === 'true');
       setGithubRepoError(response.headers.get('X-Github-Repo-Error') === 'true');
 
-      let data: GitHubRun[] = [];
-      if (response.ok) {
-        const text = await response.text();
-        const parsed = text ? JSON.parse(text) : [];
-        data = Array.isArray(parsed) ? parsed : [];
+      // A failed request used to become an empty list, shown as "No GitHub Actions runs found".
+      if (!response.ok) {
+        setGithubRuns([]);
+        setGithubError(`GitHub Actions runs could not be loaded (HTTP ${response.status}).`);
+        return;
       }
+      const text = await response.text();
+      const parsed = text ? JSON.parse(text) : [];
+      const data: GitHubRun[] = Array.isArray(parsed) ? parsed : [];
+      const fetchFailures = Number(response.headers.get('X-Github-Fetch-Error-Count') ?? 0);
+      setGithubError(response.headers.get('X-Github-Fetch-Error') === 'true'
+        ? `GitHub did not answer for ${fetchFailures || 'some'} connected repositor${fetchFailures === 1 ? 'y' : 'ies'}; ${data.length > 0 ? 'the runs below are incomplete' : 'no runs could be loaded'}. Try Refresh.`
+        : null);
       setGithubRuns(data);
       console.log(`✅ Loaded ${data.length} GitHub runs`);
     } catch (err: any) {
       console.error('❌ Failed to fetch GitHub data:', err);
       setGithubRuns([]);
+      setGithubError('GitHub Actions runs could not be loaded. The XamOps server may be unreachable.');
     } finally {
       setIsLoadingGithub(false);
     }
@@ -118,15 +147,29 @@ export const useCICDPipelines = (): UseCICDPipelinesReturn => {
     setIsLoadingJenkins(true);
     try {
       console.log('🔧 Fetching Jenkins jobs...');
-      const response = await apiClient.get('/api/cicd/jenkins/jobs');
-
-      // Accept both arrays (including empty arrays) as valid responses
-      const data = Array.isArray(response) ? response : [];
+      // Raw fetch to read X-Jenkins-Error: the endpoint reports unreachable servers in headers.
+      const response = await apiClient.fetch('/api/cicd/jenkins/jobs', { method: 'GET' });
+      if (!response.ok) {
+        setJenkinsJobs([]);
+        setJenkinsError(`Jenkins jobs could not be loaded (HTTP ${response.status}).`);
+        return;
+      }
+      const text = await response.text();
+      const parsed = text ? JSON.parse(text) : [];
+      const data: JenkinsJob[] = Array.isArray(parsed) ? parsed : [];
+      if (response.headers.get('X-Jenkins-Error') === 'true') {
+        const failed = Number(response.headers.get('X-Jenkins-Error-Count') ?? 0);
+        const total = Number(response.headers.get('X-Jenkins-Server-Count') ?? 0);
+        setJenkinsError(`${failed || 'Some'}${total ? ` of ${total}` : ''} Jenkins server${failed === 1 ? '' : 's'} could not be reached; ${data.length > 0 ? 'the jobs below are incomplete' : 'no jobs could be loaded'}. Check the URL and API token in Account Management.`);
+      } else {
+        setJenkinsError(null);
+      }
       setJenkinsJobs(data);
       console.log(`✅ Loaded ${data.length} Jenkins jobs`);
     } catch (err: any) {
       console.error('❌ Failed to fetch Jenkins data:', err);
       setJenkinsJobs([]);
+      setJenkinsError('Jenkins jobs could not be loaded. The XamOps server may be unreachable.');
     } finally {
       setIsLoadingJenkins(false);
     }
@@ -148,6 +191,7 @@ export const useCICDPipelines = (): UseCICDPipelinesReturn => {
     setWorkflowHistory([]);
     setPipelineStages([]);
     setSelectedRun(null);
+    setHistoryError(null);
 
     try {
       // Check if it's a GitHub run
@@ -173,7 +217,9 @@ export const useCICDPipelines = (): UseCICDPipelinesReturn => {
       // It's a Jenkins job
       else if ('lastBuild' in item && item.lastBuild) {
         console.log(`🔧 Fetching Jenkins build history for ${item.name}`);
-        const response = await apiClient.get(`/api/cicd/jenkins/jobs/${item.name}/builds`);
+        const response = await apiClient.get(
+          `/api/cicd/jenkins/jobs/${encodeURIComponent(item.name)}/builds${jenkinsServerQuery(item)}`
+        );
 
         const data = Array.isArray(response) ? response : [];
         if (data.length > 0) {
@@ -202,6 +248,7 @@ export const useCICDPipelines = (): UseCICDPipelinesReturn => {
     } catch (err) {
       console.error('❌ Failed to fetch workflow history:', err);
       setWorkflowHistory([]);
+      setHistoryError('The run history could not be loaded.');
     } finally {
       setIsLoadingHistory(false);
     }
@@ -222,6 +269,7 @@ export const useCICDPipelines = (): UseCICDPipelinesReturn => {
     setSelectedRun(run);
     setIsStagesLoading(true);
     setPipelineStages([]);
+    setStagesError(null);
 
     // Determine run number
     const runNumber = 'run_number' in run ? run.run_number : ('number' in run ? (run as any).number : ('id' in run ? (run as any).id : ''));
@@ -253,7 +301,7 @@ export const useCICDPipelines = (): UseCICDPipelinesReturn => {
 
         console.log(`🔧 Fetching Jenkins build stages for ${jobName}/${runNumber}`);
         const response = await apiClient.get(
-          `/api/cicd/jenkins/jobs/${jobName}/${runNumber}/stages`
+          `/api/cicd/jenkins/jobs/${encodeURIComponent(jobName)}/${runNumber}/stages${jenkinsServerQuery(workflow)}`
         );
 
         const data = Array.isArray(response) ? response : [];
@@ -263,6 +311,7 @@ export const useCICDPipelines = (): UseCICDPipelinesReturn => {
     } catch (err) {
       console.error('❌ Failed to fetch pipeline stages:', err);
       setPipelineStages([]);
+      setStagesError('The stages for this run could not be loaded.');
     } finally {
       setIsStagesLoading(false);
     }
@@ -299,12 +348,16 @@ export const useCICDPipelines = (): UseCICDPipelinesReturn => {
     isLoadingGithub,
     githubAuthError,
     githubRepoError,
+    githubError,
     fetchGithubData,
 
     // Jenkins
     jenkinsJobs,
     isLoadingJenkins,
+    jenkinsError,
     fetchJenkinsData,
+    historyError,
+    stagesError,
 
     // Tab
     activeTab,

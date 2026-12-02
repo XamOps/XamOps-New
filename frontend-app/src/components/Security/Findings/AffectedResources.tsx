@@ -22,9 +22,10 @@ interface Props {
   row: SecurityMisconfiguration;
   /** A resource clicked: the drawer opens its own drawer. `opener` gets focus back when that closes. */
   onOpenResource: (finding: SecurityFinding, opener: HTMLElement) => void;
-  onResolve: (finding: SecurityFinding) => void;
+  /** Mark fixed. Absent on clouds without a resolve endpoint: no Mark fixed is offered. */
+  onResolve?: (finding: SecurityFinding) => void;
   /** Finding keys with a Mark fixed request in flight. */
-  resolvingKeys: readonly string[];
+  resolvingKeys?: readonly string[];
 }
 
 function renderCell(
@@ -42,7 +43,7 @@ function renderCell(
             className="max-w-[22rem] truncate text-left text-xs font-semibold text-sky-700 hover:underline focus:outline-none focus-visible:underline"
             title={finding.resourceId}
           >
-            {finding.resourceId}
+            {finding.resourceName || finding.resourceId}
           </button>
           <CopyButton text={finding.resourceId} label="Copy resource ID" />
         </span>
@@ -50,11 +51,13 @@ function renderCell(
     case 'region':
       return finding.region ? <span className="whitespace-nowrap">{finding.region}</span> : <Dash />;
     case 'actions': {
-      const busy = props.resolvingKeys.includes(findingKey(finding));
+      const onResolve = props.onResolve;
+      if (!onResolve) return <Dash />;
+      const busy = (props.resolvingKeys ?? []).includes(findingKey(finding));
       return (
         <button
           type="button"
-          onClick={() => props.onResolve(finding)}
+          onClick={() => onResolve(finding)}
           disabled={busy}
           title="Mark fixed. If a scan finds it again, it comes back."
           aria-label={`Mark fixed: ${finding.category} on ${finding.resourceId}`}
@@ -83,7 +86,9 @@ const AffectedResources: React.FC<Props> = ({ row, onOpenResource, onResolve, re
   const labels = useMemo(() => new Map(options.map(option => [option.value, option.label])), [options]);
   const findings = useMemo(() => filterAffected(row.findings, search, filters), [row.findings, search, filters]);
   const paged = usePaged(findings, `${search.trim().toLowerCase()}|${(filters[REGION]?.values ?? []).join(',')}`);
-  const columns = AFFECTED_COLUMNS.filter((column, index) => index === 0 || !hidden.has(column.id));
+  // Actions holds only Mark fixed, so without it the column is not offered at all.
+  const available = onResolve ? AFFECTED_COLUMNS : AFFECTED_COLUMNS.filter(column => column.id !== 'actions');
+  const columns = available.filter((column, index) => index === 0 || !hidden.has(column.id));
   const exportRows = () => downloadCsv(affectedFileName(row, new Date()), affectedCsv(findings, columns));
   return (
     <div className="space-y-3">
@@ -105,7 +110,7 @@ const AffectedResources: React.FC<Props> = ({ row, onOpenResource, onResolve, re
       </div>
       <div className="overflow-hidden rounded-xl border border-[rgba(0,0,0,0.08)]">
         <header className="flex flex-wrap items-center gap-3 border-b border-[rgba(0,0,0,0.06)] px-3 py-2">
-          <ColumnsMenu columns={AFFECTED_COLUMNS} hidden={hidden} onToggle={toggleColumn} />
+          <ColumnsMenu columns={available} hidden={hidden} onToggle={toggleColumn} />
           <div className="ml-auto">
             <button
               type="button"

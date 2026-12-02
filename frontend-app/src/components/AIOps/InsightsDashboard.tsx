@@ -6,6 +6,11 @@ import { InfoTooltip } from '../ui/Tooltip';
 interface InsightsDashboardProps {
   data: InsightsSummary | null;
   loading: boolean;
+  /** The insight's action button: the page opens the tab the action refers to. */
+  onAction?: (insight: InsightCardType) => void;
+  /** The insights request failed; shown instead of "No insights available yet". */
+  error?: string | null;
+  onRetry?: () => void;
 }
 
 const TYPE_CONFIG: Record<string, { icon: string; iconColor: string; color: string; borderColor: string; bgColor: string }> = {
@@ -36,7 +41,7 @@ function formatCurrency(value: number): string {
   return '$' + value.toFixed(2);
 }
 
-function InsightCardComponent({ insight }: { insight: InsightCardType }) {
+function InsightCardComponent({ insight, onAction }: { insight: InsightCardType; onAction?: (insight: InsightCardType) => void }) {
   const cfg = TYPE_CONFIG[insight.type] || TYPE_CONFIG.TREND;
 
   return (
@@ -68,9 +73,10 @@ function InsightCardComponent({ insight }: { insight: InsightCardType }) {
 
         <p className="text-sm text-[rgba(0,0,0,0.6)] leading-relaxed">{insight.description}</p>
 
-        {insight.actionable && insight.actionLabel && (
+        {/* The button had no onClick, so it did nothing. It now opens the tab it names. */}
+        {insight.actionable && insight.actionLabel && onAction && (
           <div className="mt-3">
-            <button className="text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors inline-flex items-center gap-1">
+            <button onClick={() => onAction(insight)} className="text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors inline-flex items-center gap-1">
               {insight.actionLabel} <Icon icon="mdi:arrow-right" width={12} className="inline" />
             </button>
           </div>
@@ -80,7 +86,7 @@ function InsightCardComponent({ insight }: { insight: InsightCardType }) {
   );
 }
 
-const InsightsDashboard: React.FC<InsightsDashboardProps> = ({ data, loading }) => {
+const InsightsDashboard: React.FC<InsightsDashboardProps> = ({ data, loading, onAction, error, onRetry }) => {
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
 
   if (loading) {
@@ -94,6 +100,23 @@ const InsightsDashboard: React.FC<InsightsDashboardProps> = ({ data, loading }) 
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="animate-pulse bg-[rgba(0,0,0,0.06)] rounded-xl h-32" />
         ))}
+      </div>
+    );
+  }
+
+  if (error && !data) {
+    return (
+      <div className="bg-white border border-red-200 rounded-xl p-6 shadow-sm flex items-start gap-3" role="alert">
+        <Icon icon="mdi:alert-circle-outline" width={20} color="#DC2626" className="mt-0.5 flex-shrink-0" />
+        <div className="flex-1">
+          <p className="text-sm font-semibold text-red-700">Insights could not be loaded</p>
+          <p className="text-xs text-red-600 mt-1">{error}</p>
+        </div>
+        {onRetry && (
+          <button onClick={onRetry} className="px-3 py-1.5 text-xs font-semibold text-red-700 border border-red-200 rounded-lg hover:bg-red-50">
+            Retry
+          </button>
+        )}
       </div>
     );
   }
@@ -187,7 +210,7 @@ const InsightsDashboard: React.FC<InsightsDashboardProps> = ({ data, loading }) 
       {/* Insight Cards */}
       <div className="space-y-3">
         {filteredInsights.map(insight => (
-          <InsightCardComponent key={insight.id} insight={insight} />
+          <InsightCardComponent key={insight.id} insight={insight} onAction={onAction} />
         ))}
       </div>
     </div>

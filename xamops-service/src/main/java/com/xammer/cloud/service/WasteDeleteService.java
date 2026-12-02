@@ -129,10 +129,11 @@ public class WasteDeleteService {
             throw new RuntimeException("Failed to delete " + resourceType + " '" + resourceId + "': " + e.getMessage(), e);
         }
 
-        // Invalidate backend waste cache so the next full reload reflects the deletion
+        // Take the deleted resource out of the saved waste result. Deleting the whole result left
+        // the page with nothing to show until a full rescan finished.
         String cacheKey = "waste-" + accountId;
-        dashboardDataService.deleteSnapshot(cacheKey);
-        logger.info("[WasteDelete] Invalidated waste cache for account {}", accountId);
+        dashboardDataService.removeFromWasteSnapshot(cacheKey, resourceId);
+        logger.info("[WasteDelete] Removed {} from the saved waste result for account {}", resourceId, accountId);
     }
 
     /** The AutoSpotting managed-group check for an Auto Scaling Group delete (design-core.md section 7.6). */

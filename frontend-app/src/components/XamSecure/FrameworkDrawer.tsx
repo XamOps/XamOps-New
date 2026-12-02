@@ -179,19 +179,9 @@ const FrameworkDrawer: React.FC<Props> = ({
                 No per-control findings for this framework.
               </p>
             ) : (
-              <>
-                {/* Findings from accounts this client does not own are dropped server-side;
-                    saying so keeps the totals explainable. */}
-                {!!controls.skippedOtherAccounts && controls.skippedOtherAccounts > 0 && (
-                  <p className="mb-3 text-[10px] text-gray-400">
-                    {controls.skippedOtherAccounts.toLocaleString()} findings from other accounts
-                    are excluded.
-                  </p>
-                )}
-                <div className="space-y-2">
-                  {controls.controls.map((c) => <ControlRow key={c.ruleId} control={c} />)}
-                </div>
-              </>
+              <div className="space-y-2">
+                {controls.controls.map((c) => <ControlRow key={c.ruleId} control={c} />)}
+              </div>
             )}
           </PanelBlock>
         ),

@@ -14,12 +14,13 @@ const clone = (edit?: (d: any) => void) => {
 
 describe('Nodes › Karpenter (§10.5)', () => {
   it('says Karpenter not detected when neither the agent nor any node label reports it', () => {
-    render(<EksKarpenterTab eksData={data(clone((d) => { d.k8sNodes = d.k8sNodes.map((n: any) => ({ ...n, labels: {} })); }))} />);
+    render(<EksKarpenterTab eksData={data(clone((d) => { d.karpenter = null; d.k8sNodes = d.k8sNodes.map((n: any) => ({ ...n, labels: {} })); }))} />);
     expect(screen.getByRole('heading', { name: KARPENTER_NOT_DETECTED })).toBeInTheDocument();
   });
 
   it('lists NodePools from labels without claiming the controller is healthy', () => {
-    render(<EksKarpenterTab eksData={data(demoEksDashboard)} />);
+    // The agent reports no Karpenter object, only the nodes' labels.
+    render(<EksKarpenterTab eksData={data(clone((d) => { d.karpenter = null; }))} />);
     expect(screen.getByText(KARPENTER_STATE_NOT_REPORTED)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'NodePools from node labels' })).toHaveTextContent('default');
     expect(document.body).not.toHaveTextContent(/healthy/i);
@@ -40,6 +41,15 @@ describe('Nodes › Karpenter (§10.5)', () => {
     expect(screen.getByRole('table', { name: 'EC2NodeClasses' })).toHaveTextContent('AMI resolution failed');
     expect(screen.getByRole('table', { name: 'NodePools' })).toHaveTextContent('None');
     expect(screen.getByRole('table', { name: 'NodeClaims' })).toHaveTextContent('default-x7k2p');
+  });
+  it('shows the demo cluster\'s reported Karpenter: a healthy controller, its pools, classes and claims', () => {
+    render(<EksKarpenterTab eksData={data(demoEksDashboard)} />);
+    expect(screen.getByText('Controller healthy')).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'NodePools' })).toHaveTextContent('batch-spot');
+    expect(screen.getByRole('table', { name: 'EC2NodeClasses' })).toHaveTextContent('Bottlerocket');
+    const claims = screen.getByRole('table', { name: 'NodeClaims' });
+    expect(claims).toHaveTextContent('ip-10-0-1-104');
+    expect(claims).toHaveTextContent('Launched');
   });
 });
 

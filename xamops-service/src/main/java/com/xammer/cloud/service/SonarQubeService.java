@@ -121,6 +121,27 @@ public class SonarQubeService {
     }
 
     /**
+     * SonarQube's measures API returns ratings as numbers ("1.0" = A … "5.0" = E). The page expects
+     * letters, so every numeric rating used to fall through to its red default and the overall
+     * health read "Poor" even for an all-A project. A value that is already a letter is kept.
+     */
+    static String ratingLetter(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String v = value.trim();
+        if (v.length() == 1 && "ABCDE".contains(v.toUpperCase())) {
+            return v.toUpperCase();
+        }
+        try {
+            int n = (int) Math.round(Double.parseDouble(v));
+            return n >= 1 && n <= 5 ? String.valueOf((char) ('A' + n - 1)) : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
      * This helper method parses the complex JSON response from SonarQube.
      */
     private SonarQubeMetricsDto parseSonarQubeResponse(String jsonResponse) {
@@ -160,19 +181,19 @@ public class SonarQubeService {
                     
                     // --- START OF NEW METRICS ---
                     case "reliability_rating":
-                        metricsDto.setReliabilityRating(value);
+                        metricsDto.setReliabilityRating(ratingLetter(value));
                         break;
                     case "security_rating":
-                        metricsDto.setSecurityRating(value);
+                        metricsDto.setSecurityRating(ratingLetter(value));
                         break;
                     case "security_hotspots":
                         metricsDto.setSecurityHotspots(Integer.parseInt(value));
                         break;
                     case "security_review_rating":
-                        metricsDto.setSecurityReviewRating(value);
+                        metricsDto.setSecurityReviewRating(ratingLetter(value));
                         break;
                     case "sqale_rating": // Maintainability Rating
-                        metricsDto.setMaintainabilityRating(value);
+                        metricsDto.setMaintainabilityRating(ratingLetter(value));
                         break;
                     case "sqale_index": // Technical Debt (in minutes)
                         metricsDto.setTechDebt(Integer.parseInt(value));

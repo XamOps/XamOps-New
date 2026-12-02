@@ -39,7 +39,9 @@ public class AzureWarService {
      * Cache schema version. <strong>Bump this whenever {@link WarReport} gains, loses or
      * renames a field</strong> — see the note on AwsWarService for why.
      */
-    private static final String CACHE_VERSION = "v2";
+    // v3: check logic changed (Owner GUID, default egress rule, policy matching and others), so
+    // reports scored by v2 checks carry wrong verdicts and must not be served.
+    private static final String CACHE_VERSION = "v3";
 
     private static final String REDIS_PREFIX = "war:azure:" + CACHE_VERSION + ":";
     private static final String DB_PREFIX = "WAR_AZURE::" + CACHE_VERSION + "::";
@@ -83,7 +85,11 @@ public class AzureWarService {
                 return CompletableFuture.completedFuture(cached.get());
             }
 
-            Optional<CachedData> snapshot = cachedDataRepository.findById(dbKeyLatest);
+            // The snapshot is a restart cushion with the same lifetime as Redis. Served with no
+            // age check, and re-warming Redis each time, a months-old scan never expired.
+            Optional<CachedData> snapshot = cachedDataRepository.findById(dbKeyLatest)
+                    .filter(s -> s.getLastUpdated() != null && s.getLastUpdated()
+                            .isAfter(LocalDateTime.now().minusMinutes(REDIS_TTL_MINUTES)));
             if (snapshot.isPresent()) {
                 try {
                     WarReport report = objectMapper.readValue(
@@ -98,6 +104,30 @@ public class AzureWarService {
             }
         }
 
+        // One scan per subscription at a time. A slow scan returns 503 to the page, and each
+        // retry or Re-scan click started another full scan alongside it.
+        CompletableFuture<WarReport> running = inFlight.get(subscriptionId);
+        if (running != null) {
+            log.info("[WAR/Azure] Scan already running for {} — joining it", subscriptionId);
+            return running;
+        }
+        CompletableFuture<WarReport> scan = new CompletableFuture<>();
+        CompletableFuture<WarReport> raced = inFlight.putIfAbsent(subscriptionId, scan);
+        if (raced != null) {
+            return raced;
+        }
+        startScan(account, subscriptionId, redisKey).whenComplete((report, error) -> {
+            inFlight.remove(subscriptionId, scan);
+            if (error != null) scan.completeExceptionally(error);
+            else scan.complete(report);
+        });
+        return scan;
+    }
+
+    private final java.util.concurrent.ConcurrentHashMap<String, CompletableFuture<WarReport>> inFlight =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private CompletableFuture<WarReport> startScan(CloudAccount account, String subscriptionId, String redisKey) {
         return CompletableFuture.supplyAsync(() -> {
             long startMs = System.currentTimeMillis();
             log.info("[WAR/Azure] Starting live scan for subscription {}", subscriptionId);

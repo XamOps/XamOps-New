@@ -24,7 +24,8 @@ class XamSecureOnboardingTest {
         connectionRepo = mock(UpwindAccountConnectionRepository.class);
         xamSecureService = mock(XamSecureService.class);
         controller = new XamSecureOnboardingController(xamSecureService, connectionRepo,
-                mock(UpwindApiClient.class), mock(UpwindOnboardingService.class));
+                mock(UpwindApiClient.class), mock(UpwindOnboardingService.class),
+                mock(com.xammer.cloud.security.CloudAccountAccessService.class));
     }
 
     @Test

@@ -92,6 +92,12 @@ public interface CloudAccountRepository extends JpaRepository<CloudAccount, Long
 
     Optional<CloudAccount> findByAzureSubscriptionId(String subscriptionId);
 
+    /** Every row for a subscription; the same subscription can be onboarded by more than one tenant. */
+    List<CloudAccount> findAllByAzureSubscriptionId(String subscriptionId);
+
+    /** Every row for a GCP project, for the same reason. */
+    List<CloudAccount> findAllByGcpProjectId(String gcpProjectId);
+
     Optional<CloudAccount> findByGcpBillingAccountId(String gcpBillingAccountId);
     Optional<CloudAccount> findByAwsAccountIdOrGcpProjectIdOrAzureSubscriptionId(String awsAccountId, String gcpProjectId, String azureSubscriptionId);
 

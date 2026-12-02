@@ -99,7 +99,17 @@ const providerDashboard = (provider: CloudProvider): string => {
  * Falls back to the provider dashboard when the page has no variant for the
  * target provider.
  */
+/**
+ * Pages that serve every provider from one route. They were in no row of the map, so
+ * switching account on them fell through to the provider dashboard and lost the page (and,
+ * on XamSecure, the tab) the user was on.
+ */
+const PROVIDER_NEUTRAL_PREFIXES = ['/complianceops', '/media-ops', '/xamsecure/', '/soc2-program'];
+
 const mapPageToProvider = (currentPath: string, provider: CloudProvider): string | null => {
+  if (PROVIDER_NEUTRAL_PREFIXES.some(p => currentPath === p || currentPath.startsWith(p.endsWith('/') ? p : `${p}/`))) {
+    return currentPath;
+  }
   const group = PROVIDER_PAGE_MAP.find(
     row => row.AWS === currentPath || row.GCP === currentPath || row.Azure === currentPath
   );
@@ -569,5 +579,8 @@ export const useAccounts = () => {
   }
   return context;
 };
+
+/** Same as useAccounts, but undefined outside an AccountProvider (pages rendered standalone in tests). */
+export const useOptionalAccounts = (): AccountContextValue | undefined => useContext(AccountContext);
 
 export default AccountProvider;

@@ -23,6 +23,10 @@ public interface UpwindInventoryAssetRepository extends JpaRepository<UpwindInve
      */
     Optional<UpwindInventoryAsset> findByCloudResourceId(String cloudResourceId);
 
+    /** The asset with this cloud resource id in one of the given accounts (tenant-scoped). */
+    Optional<UpwindInventoryAsset> findFirstByCloudResourceIdAndCloudAccountIdIn(
+            String cloudResourceId, java.util.Collection<String> cloudAccountIds);
+
     /**
      * The Inventory table, ACTIVE only.
      *

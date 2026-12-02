@@ -76,6 +76,7 @@ public class CicdController {
         List<GitHubWorkflowRunDto> allRuns = new ArrayList<>();
         int authFailures = 0;
         int repoNotFound = 0;
+        int fetchFailures = 0;   // throttles, outages, timeouts: neither auth nor a missing repo
 
         for (GitHubIntegrationConfig config : configs) {
             String decryptedPat = encryptionService.decrypt(config.getEncryptedPat());
@@ -106,6 +107,7 @@ public class CicdController {
             } catch (Exception e) {
                 logger.error("Unexpected error fetching runs for repo {}/{}: {}",
                         config.getGithubOwner(), config.getGithubRepo(), e.getMessage(), e);
+                fetchFailures++;
             }
         }
 
@@ -150,6 +152,10 @@ public class CicdController {
         if (repoNotFound > 0) {
             builder.header("X-Github-Repo-Error", "true");
             builder.header("X-Github-Repo-Error-Count", String.valueOf(repoNotFound));
+        }
+        if (fetchFailures > 0) {
+            builder.header("X-Github-Fetch-Error", "true");
+            builder.header("X-Github-Fetch-Error-Count", String.valueOf(fetchFailures));
         }
         return builder.body(allRuns);
     }
@@ -244,18 +250,45 @@ public class CicdController {
 
         List<JenkinsIntegrationConfig> configs = jenkinsConfigRepository.findByUserId(currentUser.getId());
         List<JenkinsJobDto> allJobs = new ArrayList<>();
+        int failures = 0;
 
         for (JenkinsIntegrationConfig config : configs) {
             String decryptedToken = encryptionService.decrypt(config.getEncryptedApiToken());
-            if (decryptedToken != null) {
-                try {
-                    allJobs.addAll(jenkinsService.getJobs(config, decryptedToken));
-                } catch (Exception e) {
-                    logger.error("Error fetching jobs from Jenkins URL {}: {}", config.getJenkinsUrl(), e.getMessage());
-                }
+            if (decryptedToken == null) {
+                failures++;
+                continue;
+            }
+            try {
+                List<JenkinsJobDto> jobs = jenkinsService.getJobs(config, decryptedToken);
+                jobs.forEach(job -> job.setConfigId(config.getId()));
+                allJobs.addAll(jobs);
+            } catch (Exception e) {
+                failures++;
+                logger.error("Error fetching jobs from Jenkins URL {}: {}", config.getJenkinsUrl(), e.getMessage());
             }
         }
-        return ResponseEntity.ok(allJobs);
+        // A server that could not be reached used to vanish silently, so the page said "No Jenkins
+        // jobs found". Reported as headers, like the GitHub endpoint, keeping the 200 so the jobs
+        // from servers that did answer still show.
+        ResponseEntity.BodyBuilder builder = ResponseEntity.ok();
+        if (failures > 0) {
+            builder.header("X-Jenkins-Error", "true");
+            builder.header("X-Jenkins-Error-Count", String.valueOf(failures));
+            builder.header("X-Jenkins-Server-Count", String.valueOf(configs.size()));
+        }
+        return builder.body(allJobs);
+    }
+
+    /**
+     * The user's Jenkins connection to use: the one named by {@code configId}, or the first when
+     * none is given (the behaviour before multi-server support). Empty when the id is not theirs.
+     */
+    private Optional<JenkinsIntegrationConfig> resolveJenkinsConfig(Long userId, Long configId) {
+        List<JenkinsIntegrationConfig> configs = jenkinsConfigRepository.findByUserId(userId);
+        if (configId == null) {
+            return configs.stream().findFirst();
+        }
+        return configs.stream().filter(c -> configId.equals(c.getId())).findFirst();
     }
 
     // --- PIPELINE VISUALIZATION & HISTORY ENDPOINTS ---
@@ -292,19 +325,18 @@ public class CicdController {
     @Transactional
     public ResponseEntity<List<PipelineStageDto>> getJenkinsBuildStages(
             @PathVariable String jobName,
-            @PathVariable int buildNumber) {
+            @PathVariable int buildNumber,
+            @RequestParam(required = false) Long configId) {
 
         Optional<User> userOpt = configService.getCurrentUser();
         if (userOpt.isEmpty())
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
 
-        List<JenkinsIntegrationConfig> configs = jenkinsConfigRepository.findByUserId(userOpt.get().getId());
-        if (configs.isEmpty())
+        Optional<JenkinsIntegrationConfig> configOpt = resolveJenkinsConfig(userOpt.get().getId(), configId);
+        if (configOpt.isEmpty())
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
 
-        // Assumption: Using first config. For multi-server support, pass configId in
-        // URL.
-        JenkinsIntegrationConfig config = configs.get(0);
+        JenkinsIntegrationConfig config = configOpt.get();
         String decryptedToken = encryptionService.decrypt(config.getEncryptedApiToken());
 
         if (decryptedToken == null)
@@ -318,17 +350,18 @@ public class CicdController {
      */
     @GetMapping("/jenkins/jobs/{jobName}/builds")
     @Transactional
-    public ResponseEntity<List<GitHubWorkflowRunDto>> getJenkinsJobHistory(@PathVariable String jobName) {
+    public ResponseEntity<List<GitHubWorkflowRunDto>> getJenkinsJobHistory(
+            @PathVariable String jobName,
+            @RequestParam(required = false) Long configId) {
         Optional<User> userOpt = configService.getCurrentUser();
         if (userOpt.isEmpty())
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
 
-        List<JenkinsIntegrationConfig> configs = jenkinsConfigRepository.findByUserId(userOpt.get().getId());
-        if (configs.isEmpty())
+        Optional<JenkinsIntegrationConfig> configOpt = resolveJenkinsConfig(userOpt.get().getId(), configId);
+        if (configOpt.isEmpty())
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
 
-        // Assumption: Using first config.
-        JenkinsIntegrationConfig config = configs.get(0);
+        JenkinsIntegrationConfig config = configOpt.get();
         String decryptedToken = encryptionService.decrypt(config.getEncryptedApiToken());
 
         if (decryptedToken == null)

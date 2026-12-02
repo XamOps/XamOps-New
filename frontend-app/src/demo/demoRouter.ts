@@ -767,15 +767,16 @@ function routeXamops(url: string, method = 'GET', body?: string): Response | nul
   }
 
   // Node automation reads (Automation › Node autoscaler and Consolidation): the dashboard, the node
-  // fleet report, the rebalance status and the look-only consolidation plan. Matched by exact path,
-  // so no write under /api/eks/autoscaling/ can be answered with a read fixture.
+  // fleet report, the rebalance status, the look-only consolidation plan and the consolidation run
+  // history. Matched by exact path, so no write under /api/eks/autoscaling/ can be answered with a
+  // read fixture.
   {
-    const node = /\/api\/eks\/autoscaling\/([^/?]+)(?:\/(node-fleet|rebalance-status|consolidation-plan|spot-interruptions))?(\?|$)/.exec(url);
+    const node = /\/api\/eks\/autoscaling\/([^/?]+)(?:\/(node-fleet|rebalance-status|consolidation-plan|consolidation-runs|spot-interruptions))?(\?|$)/.exec(url);
     if (node) {
       const cluster = decodeURIComponent(node[1]);
-      // The consolidation plan and the spot interruption history are GET-only on the server
-      // (read-only): a write is refused, never read.
-      if ((node[2] === 'consolidation-plan' || node[2] === 'spot-interruptions') && method.toUpperCase() !== 'GET')
+      // The consolidation plan and runs and the spot interruption history are GET-only on the
+      // server (read-only): a write is refused, never read.
+      if ((node[2] === 'consolidation-plan' || node[2] === 'consolidation-runs' || node[2] === 'spot-interruptions') && method.toUpperCase() !== 'GET')
         return makeResponse(k8sAutomation.DEMO_WRITE_REFUSED, 403);
       const days = Number(/[?&]days=(\d+)/.exec(url)?.[1] ?? 30);
       const body = node[2] === 'node-fleet'
@@ -784,9 +785,11 @@ function routeXamops(url: string, method = 'GET', body?: string): Response | nul
           ? k8sAutomation.demoRebalanceStatus(cluster)
           : node[2] === 'consolidation-plan'
             ? k8sAutomation.demoConsolidationPlan(cluster)
-            : node[2] === 'spot-interruptions'
-              ? k8sAutomation.demoSpotInterruptions(cluster, days)
-              : k8sAutomation.demoAutomationDashboard(cluster);
+            : node[2] === 'consolidation-runs'
+              ? k8sAutomation.demoConsolidationRuns(cluster)
+              : node[2] === 'spot-interruptions'
+                ? k8sAutomation.demoSpotInterruptions(cluster, days)
+                : k8sAutomation.demoAutomationDashboard(cluster);
       return body ? makeResponse(body) : makeResponse(k8sAutomation.DEMO_CLUSTER_NOT_REGISTERED, 404);
     }
   }

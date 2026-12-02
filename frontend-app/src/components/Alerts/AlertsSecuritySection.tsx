@@ -17,6 +17,9 @@ interface AlertsSecuritySectionProps {
   isLoading: boolean;
   incomplete: boolean;
   getAlertLink: (alert: SecurityAlert) => AlertLink;
+  /** Overrides for a cloud other than AWS, whose sources differ. */
+  description?: string;
+  emptyText?: string;
 }
 
 /** Past this many characters the two-line clamp is likely to cut the summary off. */
@@ -76,16 +79,18 @@ const AlertsSecuritySection: React.FC<AlertsSecuritySectionProps> = ({
   isLoading,
   incomplete,
   getAlertLink,
+  description = "Critical and high findings from Security Hub and XamOps's own checks. The full list is in the Security Center.",
+  emptyText = "No critical or high security findings.",
 }) => (
   <AlertsSection
     icon="mdi:shield-alert-outline"
     title="Security findings"
-    description="Critical and high findings from Security Hub and XamOps's own checks. The full list is in the Security Center."
+    description={description}
     total={total}
     visible={alerts.length}
     isLoading={isLoading}
     incomplete={incomplete}
-    emptyText="No critical or high security findings."
+    emptyText={emptyText}
   >
     <ul>
       {alerts.map((alert) => (

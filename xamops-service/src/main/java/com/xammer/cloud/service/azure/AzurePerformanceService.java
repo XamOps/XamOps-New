@@ -80,7 +80,11 @@ public class AzurePerformanceService {
 
             // 2. Try DB snapshot
             try {
-                Optional<CachedData> dbSnapshot = cachedDataRepository.findById(dbKey);
+                // A restart cushion with Redis's lifetime, as on the security page. It had no age
+                // check and re-warmed Redis on every read, so a stale result never expired.
+                Optional<CachedData> dbSnapshot = cachedDataRepository.findById(dbKey)
+                        .filter(s -> s.getLastUpdated() != null && s.getLastUpdated()
+                                .isAfter(LocalDateTime.now().minusMinutes(CACHE_TTL_MINUTES)));
                 if (dbSnapshot.isPresent()) {
                     AzurePerformanceResponse response = objectMapper.readValue(
                             dbSnapshot.get().getJsonData(), AzurePerformanceResponse.class);
@@ -114,7 +118,9 @@ public class AzurePerformanceService {
             CachedData entity = cachedDataRepository.findById(dbKey).orElse(new CachedData());
             entity.setCacheKey(dbKey);
             entity.setJsonData(json);
-            entity.setLastUpdated(LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
+            // Same clock the age check uses; Asia/Kolkata made snapshots look 5.5h younger on a
+            // UTC host.
+            entity.setLastUpdated(LocalDateTime.now());
             cachedDataRepository.save(entity);
             log.info("✅ DB snapshot saved for Azure performance: {}", dbKey);
         } catch (Exception e) {
@@ -133,7 +139,7 @@ public class AzurePerformanceService {
             log.error("Failed to obtain ARM token for Azure Advisor Performance {}: {}",
                     subscriptionId, e.getMessage(), e);
             return new AzurePerformanceResponse(
-                    AzurePerformanceResponse.Status.API_ERROR, 100, new ArrayList<>());
+                    AzurePerformanceResponse.Status.API_ERROR, 0, new ArrayList<>());
         }
 
         // Fetch all Advisor recommendations (no OData $filter) — filter by category in code.
@@ -150,22 +156,28 @@ public class AzurePerformanceService {
             // A 401/403 on the first page means the service principal cannot read Advisor —
             // a distinct, reportable state rather than "no data". Any other failure is API_ERROR.
             String message = e.getMessage() == null ? "" : e.getMessage();
-            if (message.contains("HTTP 401") || message.contains("HTTP 403")
-                    || message.contains("denied access")) {
+            // A 401 is rejected credentials (wrong or expired client secret), which assigning a
+            // role would not fix; only a 403 is the missing-role case.
+            if (message.contains("(HTTP 401)")) {
+                log.warn("Azure rejected the service principal's credentials for {} (HTTP 401)", subscriptionId);
+                return new AzurePerformanceResponse(
+                        AzurePerformanceResponse.Status.API_ERROR, 0, new ArrayList<>());
+            }
+            if (message.contains("(HTTP 403)")) {
                 log.warn("SP may lack access to Azure Advisor for subscription {}. " +
                         "Assign 'Advisor Reviews Reader' or 'Reader' role to enable performance insights.",
                         subscriptionId);
                 return new AzurePerformanceResponse(
-                        AzurePerformanceResponse.Status.PERMISSION_ERROR, 100, new ArrayList<>());
+                        AzurePerformanceResponse.Status.PERMISSION_ERROR, 0, new ArrayList<>());
             }
             log.error("Azure Advisor Performance API error for {}: {}", subscriptionId, message);
             return new AzurePerformanceResponse(
-                    AzurePerformanceResponse.Status.API_ERROR, 100, new ArrayList<>());
+                    AzurePerformanceResponse.Status.API_ERROR, 0, new ArrayList<>());
         } catch (Exception e) {
             log.error("Failed to fetch Azure Advisor Performance insights for {}: {}",
                     subscriptionId, e.getMessage(), e);
             return new AzurePerformanceResponse(
-                    AzurePerformanceResponse.Status.API_ERROR, 100, new ArrayList<>());
+                    AzurePerformanceResponse.Status.API_ERROR, 0, new ArrayList<>());
         }
 
         List<AzurePerformanceInsight> allInsights = parseInsights(nodes);

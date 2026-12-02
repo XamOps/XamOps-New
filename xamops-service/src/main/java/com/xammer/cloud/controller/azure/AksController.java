@@ -40,10 +40,15 @@ public class AksController {
             List<AksClusterDto> clusters = aksService.getClusters(subscriptionId, forceRefresh);
             return ResponseEntity.ok(clusters);
         } catch (RuntimeException e) {
-            // Previously an empty 200, which the page showed as "No AKS clusters found".
-            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("error", brief(e.getMessage())));
+            // Previously an empty 200, which the page showed as "No AKS clusters found". The page
+            // is client-facing, so the reason (SDK or SQL text) goes to the log, not the response.
+            log.error("Could not list AKS clusters for subscription {}: {}", subscriptionId, brief(e.getMessage()));
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("error", CLUSTERS_UNAVAILABLE));
         }
     }
+
+    static final String CLUSTERS_UNAVAILABLE =
+            "We couldn't load your AKS clusters right now. Please try again in a few minutes.";
 
     /**
      * Returns the AKS cluster dashboard with 3-layer caching (Redis → DB → Azure SDK + Prometheus).

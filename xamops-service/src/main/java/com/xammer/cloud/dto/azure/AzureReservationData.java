@@ -87,6 +87,16 @@ public class AzureReservationData {
     public String getInventoryUnavailableReason() { return inventoryUnavailableReason; }
     public void setInventoryUnavailableReason(String reason) { this.inventoryUnavailableReason = reason; }
 
+    /**
+     * The read-only roles Azure said the service principal is missing, each once, so the page can
+     * list what to assign instead of repeating a paragraph per denied check.
+     */
+    private List<String> inventoryMissingRoles = new ArrayList<>();
+    public List<String> getInventoryMissingRoles() { return inventoryMissingRoles; }
+    public void setInventoryMissingRoles(List<String> roles) {
+        this.inventoryMissingRoles = roles == null ? new ArrayList<>() : roles;
+    }
+
     public List<ReservationItem> getReservations() { return reservations; }
     public void setReservations(List<ReservationItem> reservations) { this.reservations = reservations; }
 

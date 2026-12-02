@@ -43,12 +43,16 @@ afterEach(() => vi.restoreAllMocks());
 describe('Workloads › Resources (§4.3)', () => {
   it('lists HPAs, Services, Ingresses, PVCs and Jobs, each in its own table', async () => {
     renderPanel('resources');
-    for (const name of ['Horizontal pod autoscalers', 'Services', 'Ingresses', 'Persistent volume claims']) {
+    for (const name of ['Horizontal pod autoscalers', 'Services', 'Ingresses', 'Persistent volume claims', 'Jobs']) {
       expect(screen.getByRole('table', { name })).toBeInTheDocument();
     }
-    // The demo has no jobs: said so, no table.
-    expect(within(screen.getByRole('region', { name: 'Jobs' })).getByText('The agent reported no jobs.')).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Persistent volume claims' })).toHaveTextContent('Pending');
+    // Each job's status comes from its active / succeeded / failed counts.
+    const jobs = screen.getByRole('table', { name: 'Jobs' });
+    expect(jobs).toHaveTextContent('data-pipeline');
+    expect(jobs).toHaveTextContent('Running');
+    expect(jobs).toHaveTextContent('Complete');
+    expect(jobs).toHaveTextContent('Failed');
     // Events are no longer here.
     expect(screen.queryByText(/FailedScheduling/)).toBeNull();
     await waitFor(() => expect(getCapabilities).toHaveBeenCalled());

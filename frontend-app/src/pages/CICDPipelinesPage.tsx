@@ -45,12 +45,26 @@ function stageStyle(status: string): { icon: string; iconColor: string; ring: st
   }
 }
 
+/** A failed load, said as such, with Retry — instead of an empty list or zeros. */
+const ErrorStrip: React.FC<{ message: string; onRetry: () => void }> = ({ message, onRetry }) => (
+  <div className="mb-4 flex items-start gap-3 px-4 py-3 bg-red-50 border border-red-200 rounded-xl" role="alert">
+    <Icon icon="mdi:alert-circle-outline" width={18} color="#DC2626" className="mt-0.5 flex-shrink-0" />
+    <p className="flex-1 text-[13px] text-red-700 leading-relaxed">{message}</p>
+    <button onClick={onRetry}
+      className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-red-700 border border-red-200 bg-white hover:bg-red-50 rounded-lg transition-colors flex-shrink-0">
+      <Icon icon="mdi:refresh" width={13} />
+      Retry
+    </button>
+  </div>
+);
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 const CICDPipelinesPage: React.FC = () => {
   const {
-    githubRuns, isLoadingGithub, githubAuthError, githubRepoError,
-    jenkinsJobs, isLoadingJenkins,
+    githubRuns, isLoadingGithub, githubAuthError, githubRepoError, githubError, fetchGithubData,
+    jenkinsJobs, isLoadingJenkins, jenkinsError, fetchJenkinsData,
+    historyError, stagesError,
     activeTab, setActiveTab,
     selectedWorkflow, workflowHistory, isLoadingHistory, viewWorkflowHistory, closeWorkflow,
     selectedRun, selectedRunNumber, selectedRunUrl, pipelineStages, isStagesLoading, selectRunFromHistory,
@@ -191,18 +205,24 @@ const CICDPipelinesPage: React.FC = () => {
             {/* GitHub Metrics */}
             <div className="mb-6">
               {githubMetrics.error && (
-                <div className="mb-3 px-4 py-2 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600">
-                  Metrics unavailable: {githubMetrics.error}
-                </div>
+                <ErrorStrip message={`Metrics unavailable: ${githubMetrics.error}.`} onRetry={githubMetrics.refetch} />
               )}
               <div className="flex justify-end mb-3">
                 <CicdTimeRangeSelector days={githubMetrics.days} onChange={githubMetrics.setDays} />
               </div>
-              <CicdKpiCards metrics={githubMetrics.metrics ?? { successRate: 0, totalRuns: 0, failureCount: 0, avgDurationSeconds: 0, prevSuccessRate: 0, prevTotalRuns: 0, prevFailureCount: 0, prevAvgDurationSeconds: 0, dora: null, dailyStats: [], topFailingStages: [], topFailingWorkflows: [] }} isLoading={githubMetrics.isLoading} />
-              <CicdTrendCharts dailyStats={githubMetrics.metrics?.dailyStats ?? []} isLoading={githubMetrics.isLoading} />
-              <CicdDoraRow dora={githubMetrics.metrics?.dora ?? null} isLoading={githubMetrics.isLoading} />
-              <CicdFailureAnalysis topFailingStages={githubMetrics.metrics?.topFailingStages ?? []} topFailingWorkflows={githubMetrics.metrics?.topFailingWorkflows ?? []} isLoading={githubMetrics.isLoading} />
+              {/* Not rendered on error: zero-filled cards read as real "0 runs, 0% success". */}
+              {!githubMetrics.error && (
+                <>
+                  <CicdKpiCards metrics={githubMetrics.metrics ?? { successRate: 0, totalRuns: 0, failureCount: 0, avgDurationSeconds: 0, prevSuccessRate: 0, prevTotalRuns: 0, prevFailureCount: 0, prevAvgDurationSeconds: 0, dora: null, dailyStats: [], topFailingStages: [], topFailingWorkflows: [] }} isLoading={githubMetrics.isLoading} />
+                  <CicdTrendCharts dailyStats={githubMetrics.metrics?.dailyStats ?? []} isLoading={githubMetrics.isLoading} />
+                  <CicdDoraRow dora={githubMetrics.metrics?.dora ?? null} isLoading={githubMetrics.isLoading} />
+                  <CicdFailureAnalysis topFailingStages={githubMetrics.metrics?.topFailingStages ?? []} topFailingWorkflows={githubMetrics.metrics?.topFailingWorkflows ?? []} isLoading={githubMetrics.isLoading} />
+                </>
+              )}
             </div>
+            {githubError && !isLoadingGithub && (
+              <ErrorStrip message={githubError} onRetry={fetchGithubData} />
+            )}
             {isLoadingGithub && (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {[...Array(6)].map((_, i) => (
@@ -210,7 +230,7 @@ const CICDPipelinesPage: React.FC = () => {
                 ))}
               </div>
             )}
-            {!isLoadingGithub && githubRuns.length === 0 && (
+            {!isLoadingGithub && !githubError && !githubAuthError && !githubRepoError && githubRuns.length === 0 && (
               <div className="text-center py-14">
                 <div className="w-12 h-12 bg-[rgba(0,0,0,0.03)] border border-[rgba(0,0,0,0.06)] rounded-xl flex items-center justify-center mx-auto mb-3">
                   <Icon icon="mdi:github" width={24} color="rgba(0,0,0,0.2)" />
@@ -259,17 +279,22 @@ const CICDPipelinesPage: React.FC = () => {
             {/* Jenkins Metrics */}
             <div className="mb-6">
               {jenkinsMetrics.error && (
-                <div className="mb-3 px-4 py-2 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600">
-                  Metrics unavailable: {jenkinsMetrics.error}
-                </div>
+                <ErrorStrip message={`Metrics unavailable: ${jenkinsMetrics.error}.`} onRetry={jenkinsMetrics.refetch} />
               )}
               <div className="flex justify-end mb-3">
                 <CicdTimeRangeSelector days={jenkinsMetrics.days} onChange={jenkinsMetrics.setDays} />
               </div>
-              <CicdKpiCards metrics={jenkinsMetrics.metrics ?? { successRate: 0, totalRuns: 0, failureCount: 0, avgDurationSeconds: 0, prevSuccessRate: 0, prevTotalRuns: 0, prevFailureCount: 0, prevAvgDurationSeconds: 0, dora: null, dailyStats: [], topFailingStages: [], topFailingWorkflows: [] }} isLoading={jenkinsMetrics.isLoading} />
-              <CicdTrendCharts dailyStats={jenkinsMetrics.metrics?.dailyStats ?? []} isLoading={jenkinsMetrics.isLoading} />
-              <CicdFailureAnalysis topFailingStages={jenkinsMetrics.metrics?.topFailingStages ?? []} topFailingWorkflows={jenkinsMetrics.metrics?.topFailingWorkflows ?? []} isLoading={jenkinsMetrics.isLoading} />
+              {!jenkinsMetrics.error && (
+                <>
+                  <CicdKpiCards metrics={jenkinsMetrics.metrics ?? { successRate: 0, totalRuns: 0, failureCount: 0, avgDurationSeconds: 0, prevSuccessRate: 0, prevTotalRuns: 0, prevFailureCount: 0, prevAvgDurationSeconds: 0, dora: null, dailyStats: [], topFailingStages: [], topFailingWorkflows: [] }} isLoading={jenkinsMetrics.isLoading} />
+                  <CicdTrendCharts dailyStats={jenkinsMetrics.metrics?.dailyStats ?? []} isLoading={jenkinsMetrics.isLoading} />
+                  <CicdFailureAnalysis topFailingStages={jenkinsMetrics.metrics?.topFailingStages ?? []} topFailingWorkflows={jenkinsMetrics.metrics?.topFailingWorkflows ?? []} isLoading={jenkinsMetrics.isLoading} />
+                </>
+              )}
             </div>
+            {jenkinsError && !isLoadingJenkins && (
+              <ErrorStrip message={jenkinsError} onRetry={fetchJenkinsData} />
+            )}
             {isLoadingJenkins && (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {[...Array(6)].map((_, i) => (
@@ -277,7 +302,7 @@ const CICDPipelinesPage: React.FC = () => {
                 ))}
               </div>
             )}
-            {!isLoadingJenkins && jenkinsJobs.length === 0 && (
+            {!isLoadingJenkins && !jenkinsError && jenkinsJobs.length === 0 && (
               <div className="text-center py-14">
                 <div className="w-12 h-12 bg-[rgba(0,0,0,0.03)] border border-[rgba(0,0,0,0.06)] rounded-xl flex items-center justify-center mx-auto mb-3">
                   <Icon icon="simple-icons:jenkins" width={22} color="rgba(0,0,0,0.2)" />
@@ -422,7 +447,9 @@ const CICDPipelinesPage: React.FC = () => {
                     </div>
                   )}
                   {!isLoadingHistory && workflowHistory.length === 0 && (
-                    <p className="text-center text-[12px] text-[rgba(0,0,0,0.35)] py-8">No run history found.</p>
+                    historyError
+                      ? <p className="text-center text-[12px] text-red-600 py-8 px-3">{historyError}</p>
+                      : <p className="text-center text-[12px] text-[rgba(0,0,0,0.35)] py-8">No run history found.</p>
                   )}
                   {!isLoadingHistory && workflowHistory.map(run => {
                     const st = statusStyle(run.displayStatus);
@@ -470,7 +497,9 @@ const CICDPipelinesPage: React.FC = () => {
                   {!isStagesLoading && pipelineStages.length === 0 && (
                     <div className="text-center py-10 bg-[rgba(0,0,0,0.02)] border border-dashed border-[rgba(0,0,0,0.10)] rounded-xl">
                       <Icon icon="mdi:source-branch" width={32} color="rgba(0,0,0,0.15)" className="mx-auto mb-3" />
-                      <p className="text-[13px] text-[rgba(0,0,0,0.4)]">No stage information available for this run.</p>
+                      <p className={`text-[13px] ${stagesError ? 'text-red-600' : 'text-[rgba(0,0,0,0.4)]'}`}>
+                        {stagesError ?? 'No stage information available for this run.'}
+                      </p>
                     </div>
                   )}
 
@@ -510,6 +539,9 @@ const CICDPipelinesPage: React.FC = () => {
                           const jobId = 'id' in selectedRun ? (selectedRun as any).id : undefined;
                           return (
                             <CicdLogViewer
+                              // Keyed by run: the viewer keeps the log it loaded, so without a key
+                              // switching runs kept showing the previous run's log.
+                              key={`github-${jobId}`}
                               provider="github"
                               owner={owner}
                               repo={repo}
@@ -520,8 +552,10 @@ const CICDPipelinesPage: React.FC = () => {
                         })()
                       ) : (
                         <CicdLogViewer
+                          key={`jenkins-${(selectedWorkflow as any)?.configId ?? ''}-${selectedWorkflow?.name}-${selectedRunNumber}`}
                           provider="jenkins"
                           jobName={selectedWorkflow?.name}
+                          configId={(selectedWorkflow as any)?.configId}
                           buildNumber={selectedRunNumber ? Number(selectedRunNumber) : undefined}
                           autoOpen={autoOpenLog || (selectedRun.displayStatus || '').toLowerCase().includes('fail')}
                         />

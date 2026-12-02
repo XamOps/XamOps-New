@@ -26,7 +26,8 @@ public class AzureWarGovernanceChecks {
 
     private static final String API_POLICY = "?api-version=2022-06-01";
     private static final String API_DEFENDER = "?api-version=2023-01-01";
-    private static final String API_ALERTS = "?api-version=2018-03-01";
+    /** activityLogAlerts; 2018-03-01 is a metricAlerts version and was rejected for this type. */
+    private static final String API_ALERTS = "?api-version=2020-10-01";
     private static final String API_DIAGNOSTIC = "?api-version=2021-05-01-preview";
 
     /**
@@ -37,12 +38,23 @@ public class AzureWarGovernanceChecks {
     private static final List<String> DEFENDER_PLANS = List.of(
             "VirtualMachines", "StorageAccounts", "Containers", "SqlServers", "KeyVaults");
 
-    /** Policy definition fragments that indicate the guardrail is present. */
-    private static final List<String> POLICY_PUBLIC_IP =
-            List.of("publicipaddress", "public ip", "networkinterface");
-    private static final List<String> POLICY_SKU =
-            List.of("vmsize", "sku", "virtualmachinesize");
-    private static final List<String> POLICY_TAG = List.of("tag");
+    /**
+     * Built-in policy definitions that are the guardrail itself. Substring matching on names
+     * ("public ip", "sku", "tag") passed on unrelated policies such as "Public IP addresses should
+     * have resource logs enabled", so a definition id, or a name that states the restriction,
+     * is required.
+     */
+    private static final String DEF_NIC_NO_PUBLIC_IP = "83a86a26-fd1f-447c-b59d-e51f44264114";
+    private static final String DEF_ALLOWED_VM_SKUS = "cccc23c7-8427-4f53-ad12-b6a63eb452b3";
+    private static final String DEF_REQUIRE_TAG = "871b6d14-10aa-478d-b590-94f262ecfa99";
+    private static final String DEF_REQUIRE_TAG_VALUE = "1e30110a-5ceb-460c-a204-c1c3969c6d62";
+    private static final java.util.regex.Pattern NAME_PUBLIC_IP = java.util.regex.Pattern.compile(
+            "(deny|not have|should not|block|restrict|disallow|not allowed)[^|]*public ?ip"
+                    + "|public ?ip[^|]*(denied|not allowed|should not|restrict)");
+    private static final java.util.regex.Pattern NAME_SKU = java.util.regex.Pattern.compile(
+            "allowed[^|]*(vm|virtual machine)[^|]*(size|sku)|(restrict|deny)[^|]*(vm|virtual machine)[^|]*(size|sku)");
+    private static final java.util.regex.Pattern NAME_TAG = java.util.regex.Pattern.compile(
+            "(require|inherit|enforce|append|add)[^|]*\\btags?\\b");
 
     private final AzureClientProvider clients;
     private final AzureWarRest rest;
@@ -151,15 +163,19 @@ public class AzureWarGovernanceChecks {
                             initiatives++;
                         }
 
-                        String haystack = (display + " " + definitionId)
-                                .toLowerCase(Locale.ROOT);
-                        if (POLICY_PUBLIC_IP.stream().anyMatch(haystack::contains)) {
+                        // An assignment in audit mode ("DoNotEnforce") restricts nothing.
+                        if ("DoNotEnforce".equalsIgnoreCase(props.path("enforcementMode").asText(""))) {
+                            continue;
+                        }
+                        String name = display.toLowerCase(Locale.ROOT);
+                        if (definitionId.endsWith(DEF_NIC_NO_PUBLIC_IP) || NAME_PUBLIC_IP.matcher(name).find()) {
                             denyPublicIp = true;
                         }
-                        if (POLICY_SKU.stream().anyMatch(haystack::contains)) {
+                        if (definitionId.endsWith(DEF_ALLOWED_VM_SKUS) || NAME_SKU.matcher(name).find()) {
                             restrictSku = true;
                         }
-                        if (POLICY_TAG.stream().anyMatch(haystack::contains)) {
+                        if (definitionId.endsWith(DEF_REQUIRE_TAG) || definitionId.endsWith(DEF_REQUIRE_TAG_VALUE)
+                                || NAME_TAG.matcher(name).find()) {
                             tagPolicy = true;
                         }
                     }
@@ -244,9 +260,16 @@ public class AzureWarGovernanceChecks {
                 List.of("AZURE-41", "AZURE-80"), () -> {
                     List<JsonNode> metricAlerts = rest.listValues(subscription,
                             "/providers/Microsoft.Insights/metricAlerts?api-version=2018-03-01");
-                    List<JsonNode> activityAlerts = ctx.quiet(List.<JsonNode>of(), () ->
+                    List<JsonNode> activityAlerts = ctx.quiet(null, () ->
                             rest.listValues(subscription,
                                     "/providers/Microsoft.Insights/activityLogAlerts" + API_ALERTS));
+
+                    if (activityAlerts == null) {
+                        // Unread, not absent. AZURE-80 below needs only the metric alerts.
+                        ctx.put("AZURE-41", WarCheckResult.unknown("Activity log alert rules could not "
+                                + "be read", "Microsoft.Insights/activityLogAlerts/read"));
+                    }
+                    List<JsonNode> activity = activityAlerts == null ? List.of() : activityAlerts;
 
                     boolean cpuAlert = false;
                     for (JsonNode alert : metricAlerts) {
@@ -259,7 +282,7 @@ public class AzureWarGovernanceChecks {
                     }
 
                     boolean criticalAlert = false;
-                    for (JsonNode alert : activityAlerts) {
+                    for (JsonNode alert : activity) {
                         String blob = alert.toString().toLowerCase(Locale.ROOT);
                         if (blob.contains("roleassignment") || blob.contains("networksecuritygroup")
                                 || blob.contains("policyassignment") || blob.contains("security")) {
@@ -268,8 +291,8 @@ public class AzureWarGovernanceChecks {
                         }
                     }
 
-                    int total = metricAlerts.size() + activityAlerts.size();
-                    ctx.put("AZURE-41", criticalAlert
+                    int total = metricAlerts.size() + activity.size();
+                    if (activityAlerts != null) ctx.put("AZURE-41", criticalAlert
                             ? WarCheckResult.pass("Activity log alerts cover role, NSG or policy "
                                     + "changes")
                             : WarCheckResult.fail(total == 0
@@ -384,6 +407,16 @@ public class AzureWarGovernanceChecks {
                 }
             }
 
+            // With no Defender plan on Standard the cryptomining detections are not running, so
+            // "no alerts" is silence rather than a clean bill of health.
+            WarCheckResult defender = ctx.results().get("AZURE-42");
+            boolean detectionsOff = defender != null
+                    && defender.getStatus() == com.xammer.cloud.dto.war.WarStatus.FAIL;
+            if (mining.isEmpty() && detectionsOff) {
+                ctx.put("AZURE-79", WarCheckResult.warn("No cryptomining alerts, but no Defender plan is "
+                        + "on Standard, so the detections that would raise them are not running"));
+                return;
+            }
             ctx.put("AZURE-79", mining.isEmpty()
                     ? WarCheckResult.pass(String.format(
                             "Defender for Cloud has no open cryptomining alerts (%d active alerts "
@@ -396,20 +429,26 @@ public class AzureWarGovernanceChecks {
     }
 
     /** Role definition ids end in the well-known GUID; only a few matter here. */
-    private static String roleName(String roleDefinitionId) {
+    static String roleName(String roleDefinitionId) {
         String id = roleDefinitionId == null ? "" : roleDefinitionId.toLowerCase(Locale.ROOT);
-        if (id.endsWith("8e3af657a8ff443c8e4d0d1e4e2b0a5b")
-                || id.contains("8e3af657-a8ff-443c-8e4d-0d1e4e2b0a5b")) {
+        // The built-in Owner role. The GUID here was wrong, so no Owner assignment was ever
+        // recognised and AZURE-5 / AZURE-9 passed on subscriptions full of Owners.
+        if (id.endsWith(OWNER_ROLE_ID)) {
             return "Owner";
         }
-        if (id.contains("b24988ac-6180-42a0-ab88-20f7382dd24c")) {
+        if (id.endsWith(CONTRIBUTOR_ROLE_ID)) {
             return "Contributor";
         }
-        if (id.contains("18d7d88d-d35e-4fb5-a5c3-7773c20a72d9")) {
+        if (id.endsWith(USER_ACCESS_ADMIN_ROLE_ID)) {
             return "User Access Administrator";
         }
         return "other";
     }
+
+    /** Built-in role definition GUIDs (the same in every tenant). */
+    static final String OWNER_ROLE_ID = "8e3af657-a8ff-443c-a75c-2fe8c4bcb635";
+    static final String CONTRIBUTOR_ROLE_ID = "b24988ac-6180-42a0-ab88-20f7382dd24c";
+    static final String USER_ACCESS_ADMIN_ROLE_ID = "18d7d88d-d35e-4fb5-a5c3-7773c20a72d9";
 
     private static String shortId(String id) {
         if (id == null || id.length() <= 8) {

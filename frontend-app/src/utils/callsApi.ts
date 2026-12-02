@@ -135,8 +135,22 @@ export const inviteToCall = async (callId: number, userIds: number[]): Promise<v
 export const fetchTicketCallHistory = async (ticketId: number): Promise<CallSessionDto[]> =>
   apiClient.get(`${BASE}/ticket/${ticketId}`);
 
+/** Missed calls this user has not cleared yet, newest first. */
 export const fetchMissedCalls = async (): Promise<MissedCallEntry[]> =>
   apiClient.get(`${BASE}/missed`);
+
+/** Clears one missed call from the bell, on every tab and device. */
+export const dismissMissedCall = async (participantId: number): Promise<void> => {
+  await apiClient.post(`${BASE}/missed/${participantId}/dismiss`);
+};
+
+/**
+ * Clears every missed call up to and including `upToParticipantId`, the newest
+ * one on screen. A call missed after that stays on the bell.
+ */
+export const clearMissedCalls = async (upToParticipantId: number): Promise<void> => {
+  await apiClient.post(`${BASE}/missed/clear`, { upToParticipantId });
+};
 
 /**
  * Calls currently holding in the queue that this user could answer.

@@ -9,6 +9,7 @@ import { CopyButton } from '../../Dspm/datastores/ui/CopyButton';
 import { guideFor, liveLearnMore, resourceTypeFor } from './checkGuides';
 import { CategoryIcon, NeutralChip } from './FindingChips';
 import { DetailCard } from './FindingDetails';
+import { useFindingsCloud } from './findingsCloud';
 import Remediation from './Remediation';
 import {
   findingsOnResource, frameworkLabel, groupFindings, type SecurityMisconfiguration,
@@ -26,8 +27,9 @@ interface Props {
   returnFocus: HTMLElement | null;
   /** Should be stable: the drawer is an entry on the parent drawer's Escape stack. */
   onClose: () => void;
-  onResolve: (finding: SecurityFinding) => void;
-  resolvingKeys: readonly string[];
+  /** Mark fixed. Absent on clouds without a resolve endpoint: no Mark fixed is offered. */
+  onResolve?: (finding: SecurityFinding) => void;
+  resolvingKeys?: readonly string[];
 }
 
 const DT = 'text-[rgba(0,0,0,0.5)]';
@@ -39,12 +41,18 @@ const ResourceMisconfiguration: React.FC<{
   accountId: string | null;
   open: boolean;
   onToggle: () => void;
-  onResolve: (finding: SecurityFinding) => void;
+  /** Mark fixed. Absent on clouds without a resolve endpoint: no Mark fixed is offered. */
+  onResolve?: (finding: SecurityFinding) => void;
   resolving: boolean;
 }> = ({ row, accountId, open, onToggle, onResolve, resolving }) => {
   const bodyId = useId();
+  const { cloud, learnMoreFor } = useFindingsCloud();
   const finding = row.findings[0];
-  const guide = guideFor(row.title, { resourceId: finding.resourceId, region: finding.region, accountId });
+  const guide = cloud !== 'AWS' ? null
+    : guideFor(row.title, { resourceId: finding.resourceId, region: finding.region, accountId });
+  const learnMore = cloud !== 'AWS'
+    ? (learnMoreFor?.(row) ?? null)
+    : (guide?.learnMore ?? liveLearnMore(row.framework, row.controlId));
   const framework = frameworkLabel(row);
   return (
     <li className="rounded-xl border border-[rgba(0,0,0,0.08)]">
@@ -69,17 +77,19 @@ const ResourceMisconfiguration: React.FC<{
             </span>
           </span>
         </button>
-        <button
-          type="button"
-          onClick={() => onResolve(finding)}
-          disabled={resolving}
-          title="Mark fixed. If a scan finds it again, it comes back."
-          aria-label={`Mark fixed: ${row.title} on ${finding.resourceId}`}
-          className="inline-flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded border border-[rgba(0,0,0,0.12)] px-2.5 py-1 text-xs font-semibold text-[rgba(0,0,0,0.6)] transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Icon icon={resolving ? 'mdi:loading' : 'mdi:check-circle-outline'} width={14} className={resolving ? 'animate-spin' : ''} />
-          Mark fixed
-        </button>
+        {onResolve && (
+          <button
+            type="button"
+            onClick={() => onResolve(finding)}
+            disabled={resolving}
+            title="Mark fixed. If a scan finds it again, it comes back."
+            aria-label={`Mark fixed: ${row.title} on ${finding.resourceId}`}
+            className="inline-flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded border border-[rgba(0,0,0,0.12)] px-2.5 py-1 text-xs font-semibold text-[rgba(0,0,0,0.6)] transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Icon icon={resolving ? 'mdi:loading' : 'mdi:check-circle-outline'} width={14} className={resolving ? 'animate-spin' : ''} />
+            Mark fixed
+          </button>
+        )}
       </div>
       {open && (
         <div id={bodyId} className="space-y-3 border-t border-[rgba(0,0,0,0.06)] px-4 py-3">
@@ -94,7 +104,7 @@ const ResourceMisconfiguration: React.FC<{
             <Remediation
               text={row.remediation}
               guide={guide}
-              learnMore={guide?.learnMore ?? liveLearnMore(row.framework, row.controlId)}
+              learnMore={learnMore}
             />
           </div>
         </div>
@@ -130,11 +140,16 @@ const ResourceDrawer: React.FC<Props> = ({
     return next;
   });
 
+  const { cloud, accountLabel, consoleUrlFor } = useFindingsCloud();
   const resourceId = resource.resourceId || '-';
+  const heading = resource.resourceName || resourceId;
   const region = resource.region?.trim() || null;
   const category = resource.category?.trim() || null;
-  const resourceType = resourceTypeFor(resource.description, category);
-  const consoleUrl = guideFor(resource.description, { resourceId: resource.resourceId, region, accountId })?.consoleUrl ?? null;
+  const resourceType = resource.resourceType
+    ?? (cloud === 'AWS' ? resourceTypeFor(resource.description, category) : (category ?? '-'));
+  const consoleUrl = cloud !== 'AWS'
+    ? (consoleUrlFor?.(resource) ?? null)
+    : (guideFor(resource.description, { resourceId: resource.resourceId, region, accountId })?.consoleUrl ?? null);
 
   return ReactDOM.createPortal(
     <>
@@ -149,7 +164,7 @@ const ResourceDrawer: React.FC<Props> = ({
         <div className="flex items-start gap-3 border-b border-[rgba(0,0,0,0.06)] px-5 pb-3 pt-4">
           {category !== null && <span className="mt-0.5"><CategoryIcon category={category} size={22} /></span>}
           <div className="min-w-0 flex-1 space-y-2">
-            <h2 id={titleId} className="break-all text-base font-bold text-[rgba(0,0,0,0.88)]">{resourceId}</h2>
+            <h2 id={titleId} className="break-all text-base font-bold text-[rgba(0,0,0,0.88)]">{heading}</h2>
             <div className="flex flex-wrap items-center gap-2">
               <NeutralChip label={resourceType} />
               {region !== null && <NeutralChip label={region} />}
@@ -162,7 +177,7 @@ const ResourceDrawer: React.FC<Props> = ({
               rel="noopener noreferrer"
               className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg border border-[rgba(0,0,0,0.12)] px-2.5 py-1.5 text-xs font-semibold text-[rgba(0,0,0,0.7)] transition-colors hover:bg-[rgba(0,0,0,0.04)]"
             >
-              Go to AWS
+              Go to {cloud === 'GCP' ? 'Google Cloud' : cloud}
               <Icon icon="mdi:open-in-new" width={12} className="text-[rgba(0,0,0,0.45)]" />
             </a>
           )}
@@ -190,7 +205,7 @@ const ResourceDrawer: React.FC<Props> = ({
               <dd className={DD}>{category ?? '-'}</dd>
               <dt className={DT}>Region</dt>
               <dd className={DD}>{region ?? '-'}</dd>
-              <dt className={DT}>Account</dt>
+              <dt className={DT}>{accountLabel}</dt>
               <dd className="min-w-0 break-words font-mono text-[rgba(0,0,0,0.8)]">{accountId ?? '-'}</dd>
               <dt className={DT}>Misconfigurations</dt>
               <dd className={DD}>{rows.length.toLocaleString('en-US')}</dd>
@@ -217,7 +232,7 @@ const ResourceDrawer: React.FC<Props> = ({
                     open={openKeys.has(row.key)}
                     onToggle={() => toggle(row.key)}
                     onResolve={onResolve}
-                    resolving={resolvingKeys.includes(findingKey(row.findings[0]))}
+                    resolving={(resolvingKeys ?? []).includes(findingKey(row.findings[0]))}
                   />
                 ))}
               </ul>

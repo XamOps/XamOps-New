@@ -4,11 +4,14 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 // Explicit import to resolve ambiguity with computeoptimizer.model.Dimension (SDK 2.34.0)
 import software.amazon.awssdk.services.cloudwatch.model.Dimension;
+import com.xammer.cloud.config.multitenancy.TenantContext;
 import com.xammer.cloud.domain.CachedData;
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.dto.DashboardData;
 import com.xammer.cloud.repository.CachedDataRepository;
 import com.xammer.cloud.repository.CloudAccountRepository;
+import com.xammer.cloud.permissions.AwsDenialClassifier;
+import com.xammer.cloud.permissions.PermissionGap;
 import com.xammer.cloud.util.Ec2InstanceTypes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +22,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.awscore.exception.AwsServiceException;
+import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.services.cloudwatch.CloudWatchClient;
 import software.amazon.awssdk.services.cloudwatch.model.*;
 import software.amazon.awssdk.services.cloudwatchlogs.CloudWatchLogsClient;
@@ -71,10 +75,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -93,6 +100,7 @@ public class OptimizationService {
     private final CachedDataRepository cachedDataRepository;
     private final ObjectMapper objectMapper;
     private final SnapshotFreshnessService snapshotFreshnessService;
+    private Ec2RightsizingRealizationService ec2RightsizingRealizationService;
 
     /**
      * When true, Compute Optimizer is also asked for Graviton (ARM64) options alongside
@@ -109,41 +117,92 @@ public class OptimizationService {
     private static final int MAX_METRIC_PAGES = 20;
 
     /**
-     * Longest a waste scan may run before it returns what it has. The waste endpoint also
-     * waits for region discovery (capped at 120s), so this keeps the whole request inside
-     * nginx's 300s proxy_read_timeout with room to spare.
+     * How long a caller that needs the findings itself (the dashboard and FinOps report paths,
+     * through {@link #getWastedResources}) waits before taking what the scan has found so far.
+     * The scan itself keeps running after that and saves its full result. The Waste page does
+     * not wait at all: it starts the scan and re-reads the saved results until it finishes.
      */
-    @Value("${xamops.waste-scan.timeout-seconds:100}")
-    private long wasteScanTimeoutSeconds = 100;
-
-    /** How long a partial (time-limited) waste result stays in Redis, so a full scan is retried soon. */
-    private static final int PARTIAL_WASTE_CACHE_MINUTES = 10;
+    @Value("${xamops.waste-scan.caller-wait-seconds:100}")
+    private long wasteScanCallerWaitSeconds = 100;
 
     /**
-     * Deadline ({@link System#nanoTime()}) of the waste scan whose checks are being started on
-     * this thread. Set only while {@link #runWasteScan} builds its detector futures, which all
-     * submit synchronously, so the checks capture it at submission. Waste checks then run on
-     * {@link #wasteScanExecutor} and skip regions not started before the deadline. The
-     * rightsizing callers of {@link #fetchAllRegionalResources} never see it and keep their
-     * current behaviour.
+     * Safety limit for a whole scan, there only for an AWS call that never returns. Every check
+     * normally finishes long before this; one still running here counts as unfinished.
      */
-    private static final ThreadLocal<Long> WASTE_SCAN_DEADLINE = new ThreadLocal<>();
+    @Value("${xamops.waste-scan.max-seconds:1200}")
+    private long wasteScanMaxSeconds = 1200;
 
     /**
-     * Distinct instance a detector completes with when the scan's time limit passes first, so
-     * the scan can count the checks that did not finish. Compared by identity.
+     * The waste scan whose checks are being started on this thread. Set only while
+     * {@link #runWasteScan} builds its detector futures, which all submit synchronously, so each
+     * check captures it at submission. Waste checks then run on {@link #wasteScanExecutor} and
+     * report their failures to it. The rightsizing callers of {@link #fetchAllRegionalResources}
+     * never see it and keep their current behaviour.
      */
-    private static final List<DashboardData.WastedResource> TIMED_OUT = Collections.unmodifiableList(new ArrayList<>(0));
+    private static final ThreadLocal<WasteScanRun> CURRENT_WASTE_SCAN = new ThreadLocal<>();
+
+    /**
+     * Distinct instance a detector completes with when the safety limit passes first, so the
+     * scan can count the checks that did not finish. Compared by identity.
+     */
+    private static final List<DashboardData.WastedResource> UNFINISHED = Collections.unmodifiableList(new ArrayList<>(0));
+
+    /** How a finished waste scan went, for the Waste page. */
+    public enum WasteScanOutcome {
+        /** Every check ran. */
+        COMPLETE,
+        /** Some checks failed or did not finish; the rest were saved. */
+        INCOMPLETE,
+        /** The account could not be scanned at all; the previously saved results were kept. */
+        FAILED
+    }
+
+    /**
+     * What the Waste page is told about an account's scans: whether one is running, and how the
+     * last one that finished went. {@code lastOutcome} is null until a scan has finished since
+     * this server started.
+     */
+    public record WasteScanStatus(boolean running, Instant runningSince, WasteScanOutcome lastOutcome,
+            Instant lastFinishedAt, String lastMessage) {
+    }
+
+    private record FinishedWasteScan(WasteScanOutcome outcome, Instant finishedAt, String message) {
+    }
+
+    /** One waste scan of one account: what it has found so far and what went wrong. */
+    private static final class WasteScanRun {
+        final String accountId;
+        final Instant startedAt = Instant.now();
+        /** Completes with the scan's findings once it has finished (never exceptionally). */
+        final CompletableFuture<List<DashboardData.WastedResource>> done = new CompletableFuture<>();
+        final Queue<DashboardData.WastedResource> found = new ConcurrentLinkedQueue<>();
+        final AtomicInteger attempted = new AtomicInteger();
+        final AtomicInteger failed = new AtomicInteger();
+        final AtomicInteger skipped = new AtomicInteger();
+        /** First few failures, for the log and for a failed scan's message. */
+        final Queue<String> failures = new ConcurrentLinkedQueue<>();
+        volatile String unreachableReason;
+        volatile long deadlineNanos = Long.MAX_VALUE;
+        volatile int unfinished;
+
+        WasteScanRun(String accountId) {
+            this.accountId = accountId;
+        }
+    }
 
     /**
      * One waste scan per AWS account at a time. A second request for the same account,
-     * whichever page it comes from, waits for the scan already running instead of starting
+     * whichever page it comes from, joins the scan already running instead of starting
      * another. Each scan sends hundreds of AWS calls, and repeated clicks during a slow scan
      * used to stack up whole extra scans.
      */
-    private final ConcurrentHashMap<String, CompletableFuture<List<DashboardData.WastedResource>>> wasteScansInFlight = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, WasteScanRun> wasteScansInFlight = new ConcurrentHashMap<>();
+
+    /** How the last finished scan of each account went, since this server started. */
+    private final ConcurrentHashMap<String, FinishedWasteScan> lastWasteScans = new ConcurrentHashMap<>();
 
     private final Executor wasteScanExecutor;
+    private final DashboardDataService dashboardDataService;
 
     @Autowired
     public OptimizationService(
@@ -155,7 +214,8 @@ public class OptimizationService {
             CachedDataRepository cachedDataRepository,
             ObjectMapper objectMapper,
             SnapshotFreshnessService snapshotFreshnessService,
-            @Qualifier("wasteScanExecutor") Executor wasteScanExecutor) {
+            @Qualifier("wasteScanExecutor") Executor wasteScanExecutor,
+            @Lazy DashboardDataService dashboardDataService) {
         this.cloudAccountRepository = cloudAccountRepository;
         this.awsClientProvider = awsClientProvider;
         this.pricingService = pricingService;
@@ -165,11 +225,67 @@ public class OptimizationService {
         this.objectMapper = objectMapper;
         this.snapshotFreshnessService = snapshotFreshnessService;
         this.wasteScanExecutor = wasteScanExecutor;
+        this.dashboardDataService = dashboardDataService;
     }
 
     /** Delegates to {@link Ec2InstanceTypes#architectureOf(String)}. */
     private static String architectureOf(String instanceType) {
         return Ec2InstanceTypes.architectureOf(instanceType);
+    }
+
+    /**
+     * Setter-injected so the existing constructor (and the tests that call it) stay unchanged.
+     * Null in those tests, which disables the realized-savings check.
+     */
+    @Autowired
+    public void setEc2RightsizingRealizationService(Ec2RightsizingRealizationService service) {
+        this.ec2RightsizingRealizationService = service;
+    }
+
+    /**
+     * The last saved rightsizing list, whatever its age, or an empty list. Used only as the
+     * "before" side of the realized-savings comparison, never served to the page.
+     */
+    private List<DashboardData.OptimizationRecommendation> readRightsizingSnapshot(String accountId) {
+        try {
+            Optional<CachedData> snapshot = cachedDataRepository.findById("rightsizing-" + accountId);
+            if (snapshot.isPresent() && snapshot.get().getJsonData() != null) {
+                return objectMapper.readValue(snapshot.get().getJsonData(),
+                        new TypeReference<List<DashboardData.OptimizationRecommendation>>() {
+                        });
+            }
+        } catch (Exception e) {
+            logger.warn("Could not read previous rightsizing snapshot for account {}: {}", accountId, e.getMessage());
+        }
+        return Collections.emptyList();
+    }
+
+    /**
+     * Records recommendations that disappeared because the customer applied them exactly. Runs
+     * under the tenant captured when the fetch started and never fails the fetch.
+     */
+    private void recordRealizedRightsizing(CloudAccount account,
+            List<DashboardData.OptimizationRecommendation> previous,
+            List<DashboardData.OptimizationRecommendation> current, String tenantId) {
+        if (ec2RightsizingRealizationService == null || previous == null || previous.isEmpty()) {
+            return;
+        }
+        String priorTenant = TenantContext.getCurrentTenant();
+        try {
+            if (tenantId != null) {
+                TenantContext.setCurrentTenant(tenantId);
+            }
+            ec2RightsizingRealizationService.recordRealized(account, previous, current);
+        } catch (Exception e) {
+            logger.warn("Realized rightsizing check failed for account {}: {}", account.getAwsAccountId(),
+                    e.getMessage());
+        } finally {
+            if (priorTenant != null) {
+                TenantContext.setCurrentTenant(priorTenant);
+            } else {
+                TenantContext.clear();
+            }
+        }
     }
 
     private CloudAccount getAccount(String accountId) {
@@ -241,6 +357,11 @@ public class OptimizationService {
         // 3. Fetch fresh data from AWS API
         logger.info("Fetching fresh rightsizing recommendations from AWS API for account {}", accountId);
         CloudAccount account = getAccount(accountId);
+        // Read before the fetch overwrites it: the realized-savings check compares the two lists.
+        // The tenant is captured here, on the decorated executor thread, because the merge below
+        // may complete on a pool thread that carries no (or a stale) tenant.
+        final List<DashboardData.OptimizationRecommendation> previousRecs = readRightsizingSnapshot(accountId);
+        final String tenantId = TenantContext.getCurrentTenant();
         return cloudListService.getRegionStatusForAccount(account, forceRefresh).thenCompose(activeRegions -> {
             if (activeRegions == null || activeRegions.isEmpty()) {
                 logger.warn("No active regions found for account {}. Skipping optimization recommendations.",
@@ -259,6 +380,7 @@ public class OptimizationService {
                         .of(ec2.join(), ebs.join(), lambda.join()).flatMap(List::stream).collect(Collectors.toList());
                 logger.debug("Fetched a total of {} optimization recommendations for account {}", allRecs.size(),
                         accountId);
+                recordRealizedRightsizing(account, previousRecs, allRecs, tenantId);
                 redisCache.put(cacheKey, allRecs, 60);
                 // Save merged results under a stable date-independent key so the DB cache
                 // survives across midnight without a daily miss.
@@ -576,46 +698,180 @@ public class OptimizationService {
             return CompletableFuture.completedFuture(Collections.emptyList());
         }
 
-        String accountId = account.getAwsAccountId();
-        CompletableFuture<List<DashboardData.WastedResource>> scan = new CompletableFuture<>();
-        CompletableFuture<List<DashboardData.WastedResource>> running = wasteScansInFlight.putIfAbsent(accountId, scan);
-        if (running != null) {
-            logger.info("Waste scan already running for account {}; waiting for it instead of starting another",
-                    accountId);
-            return running;
-        }
-        try {
-            runWasteScan(account, activeRegions, cacheKey).whenComplete((result, error) -> {
-                // Leave the map before completing, so a request arriving after this scan
-                // finishes starts a fresh scan rather than receiving this result.
-                wasteScansInFlight.remove(accountId, scan);
-                if (error != null) {
-                    scan.completeExceptionally(error);
-                } else {
-                    scan.complete(result);
-                }
-            });
-        } catch (RuntimeException e) {
-            wasteScansInFlight.remove(accountId, scan);
-            scan.completeExceptionally(e);
-        }
-        return scan;
+        WasteScanRun run = joinOrStartWasteScan(account,
+                () -> CompletableFuture.completedFuture(activeRegions));
+        // Wait at most the caller limit. The scan keeps running either way and saves its full
+        // result when it finishes; this caller just takes what has been found by then.
+        CompletableFuture<List<DashboardData.WastedResource>> answer = new CompletableFuture<>();
+        run.done.thenAccept(answer::complete);
+        CompletableFuture.delayedExecutor(wasteScanCallerWaitSeconds, TimeUnit.SECONDS, wasteScanExecutor)
+                .execute(() -> answer.complete(List.copyOf(run.found)));
+        return answer;
     }
 
     /**
-     * Runs every waste detector for the account and returns what has finished by the scan's
-     * time limit ({@code xamops.waste-scan.timeout-seconds}). Detectors still running at the
-     * limit contribute nothing, region checks not yet started are skipped, and the result is
-     * cached briefly so the next scan fills in what is missing.
+     * Starts a waste scan of the account in the background, or joins the one already running,
+     * and returns at once. The scan runs every check to the end and saves its result when it
+     * finishes: the Waste page keeps showing the saved results meanwhile and reads
+     * {@link #wasteScanStatus} to know when the new ones are ready.
+     *
+     * @param refreshRegions rediscover the account's active regions rather than use the cached list
+     */
+    public void startWasteScan(CloudAccount account, boolean refreshRegions) {
+        joinOrStartWasteScan(account, () -> cloudListService.getRegionStatusForAccount(account, refreshRegions));
+    }
+
+    /** Whether a waste scan of the account is running, and how the last finished one went. */
+    public WasteScanStatus wasteScanStatus(String awsAccountId) {
+        WasteScanRun running = wasteScansInFlight.get(awsAccountId);
+        FinishedWasteScan last = lastWasteScans.get(awsAccountId);
+        return new WasteScanStatus(running != null, running == null ? null : running.startedAt,
+                last == null ? null : last.outcome(), last == null ? null : last.finishedAt(),
+                last == null ? null : last.message());
+    }
+
+    private WasteScanRun joinOrStartWasteScan(CloudAccount account,
+            Supplier<CompletableFuture<List<DashboardData.RegionStatus>>> regions) {
+        String accountId = account.getAwsAccountId();
+        WasteScanRun run = new WasteScanRun(accountId);
+        WasteScanRun running = wasteScansInFlight.putIfAbsent(accountId, run);
+        if (running != null) {
+            logger.info("Waste scan already running for account {}; joining it instead of starting another",
+                    accountId);
+            return running;
+        }
+        logger.info("Starting waste scan for account {}", accountId);
+        try {
+            regions.get()
+                    .thenCompose(activeRegions -> runWasteScan(account,
+                            activeRegions == null ? List.of() : activeRegions, run))
+                    .whenComplete((found, error) -> finishWasteScan(run, found, error));
+        } catch (RuntimeException e) {
+            finishWasteScan(run, null, e);
+        }
+        return run;
+    }
+
+    /**
+     * Saves a finished scan's findings, unless the account could not be scanned at all, in which
+     * case the previously saved results are left as they are so a broken scan never replaces
+     * good data with an empty list.
+     */
+    private void finishWasteScan(WasteScanRun run, List<DashboardData.WastedResource> found, Throwable error) {
+        String accountId = run.accountId;
+        List<DashboardData.WastedResource> results = found != null ? found : List.copyOf(run.found);
+        WasteScanOutcome outcome;
+        String message = null;
+        if (error != null) {
+            outcome = WasteScanOutcome.FAILED;
+            message = "The scan could not run (" + describeFailure(error) + ")";
+        } else if (run.unreachableReason != null) {
+            outcome = WasteScanOutcome.FAILED;
+            message = run.unreachableReason;
+        } else if (run.attempted.get() > 0 && run.failed.get() >= run.attempted.get()) {
+            outcome = WasteScanOutcome.FAILED;
+            message = "None of the checks could run (" + run.failures.peek() + ")";
+        } else if (run.failed.get() > 0 || run.unfinished > 0 || run.skipped.get() > 0) {
+            outcome = WasteScanOutcome.INCOMPLETE;
+        } else {
+            outcome = WasteScanOutcome.COMPLETE;
+        }
+
+        long seconds = java.time.Duration.between(run.startedAt, Instant.now()).toSeconds();
+        if (outcome == WasteScanOutcome.FAILED) {
+            logger.warn("Waste scan for account {} failed after {}s: {}. Kept the previously saved results.",
+                    accountId, seconds, message);
+        } else {
+            try {
+                redisCache.put("wastedResources-" + accountId, results, 60);
+                dashboardDataService.saveWasteSnapshot("waste-" + accountId, results);
+                // ✅ Archive Data for Superset
+                archiveData("WASTE", accountId, results);
+            } catch (RuntimeException e) {
+                logger.error("Waste scan for account {} finished but its result could not be saved", accountId, e);
+            }
+            if (outcome == WasteScanOutcome.INCOMPLETE) {
+                logger.warn("Waste scan for account {} finished after {}s with gaps: {} of {} checks failed, {} "
+                        + "unfinished, {} skipped at the safety limit. Saved {} findings. First failures: {}",
+                        accountId, seconds, run.failed.get(), run.attempted.get(), run.unfinished,
+                        run.skipped.get(), results.size(), List.copyOf(run.failures));
+            } else {
+                logger.info("Waste scan for account {} finished after {}s: {} findings saved", accountId, seconds,
+                        results.size());
+            }
+        }
+        lastWasteScans.put(accountId, new FinishedWasteScan(outcome, Instant.now(), message));
+        // Leave the map before completing, so a request arriving after this scan finishes starts
+        // a fresh scan rather than joining this one.
+        wasteScansInFlight.remove(accountId, run);
+        run.done.complete(results);
+    }
+
+    /**
+     * Records a failed check on the running waste scan. A service that is not turned on is not a
+     * failure (there is nothing to find); a refused role, or no AWS credentials at all, marks the
+     * whole account unreachable.
+     */
+    private static void recordWasteFailure(WasteScanRun run, String check, String region, Throwable error) {
+        if (run == null) {
+            return;
+        }
+        AwsDenialClassifier.Result denial = AwsDenialClassifier.classify(error);
+        if (denial != null && denial.getKind() == PermissionGap.Kind.SERVICE_NOT_ENABLED) {
+            return;
+        }
+        if (denial != null && denial.getKind() == PermissionGap.Kind.ROLE_UNREACHABLE) {
+            run.unreachableReason = "Account unreachable: XamOps could not assume its role in this AWS account ("
+                    + denial.getErrorCode() + ")";
+        } else if (missingCredentials(error)) {
+            run.unreachableReason = "Account unreachable: no AWS credentials are available to XamOps";
+        }
+        run.failed.incrementAndGet();
+        if (run.failures.size() < 10) {
+            run.failures.add(check + (region == null ? "" : " in " + region) + ": " + describeFailure(error));
+        }
+    }
+
+    private static boolean missingCredentials(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof SdkClientException && t.getMessage() != null
+                    && t.getMessage().contains("Unable to load credentials")) {
+                return true;
+            }
+            if (t.getCause() == t) {
+                break;
+            }
+        }
+        return false;
+    }
+
+    /** A short, log- and header-safe name for a failure: the AWS error code, else the exception type. */
+    private static String describeFailure(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof AwsServiceException ase && ase.awsErrorDetails() != null
+                    && ase.awsErrorDetails().errorCode() != null) {
+                return ase.awsErrorDetails().errorCode();
+            }
+            if (t.getCause() == null || t.getCause() == t) {
+                return t.getClass().getSimpleName();
+            }
+        }
+        return "unknown error";
+    }
+
+    /**
+     * Runs every waste detector for the account to the end and returns all their findings. Only
+     * the safety limit ({@code xamops.waste-scan.max-seconds}) can cut a detector short; one still
+     * running then contributes nothing and the scan counts as incomplete.
      */
     private CompletableFuture<List<DashboardData.WastedResource>> runWasteScan(CloudAccount account,
-            List<DashboardData.RegionStatus> activeRegions, String cacheKey) {
-        long timeoutNanos = TimeUnit.SECONDS.toNanos(wasteScanTimeoutSeconds);
-        long deadline = System.nanoTime() + timeoutNanos;
+            List<DashboardData.RegionStatus> activeRegions, WasteScanRun run) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(wasteScanMaxSeconds);
+        run.deadlineNanos = deadline;
 
         logger.info("Fetching wasted resources for account {}...", account.getAwsAccountId());
         List<CompletableFuture<List<DashboardData.WastedResource>>> futures;
-        WASTE_SCAN_DEADLINE.set(deadline);
+        CURRENT_WASTE_SCAN.set(run);
         try {
             futures = List.of(
                 findUnattachedEbsVolumes(account, activeRegions), findUnusedElasticIps(account, activeRegions),
@@ -646,54 +902,52 @@ public class OptimizationService {
                 findCodeBuildProjectsWithNoBuilds(account, activeRegions),
                 findIdleKinesisStreams(account, activeRegions));
         } finally {
-            WASTE_SCAN_DEADLINE.remove();
+            CURRENT_WASTE_SCAN.remove();
         }
 
         long remainingNanos = Math.max(0, deadline - System.nanoTime());
-        List<CompletableFuture<List<DashboardData.WastedResource>>> safeFutures = futures.stream()
+        List<CompletableFuture<List<DashboardData.WastedResource>>> tracked = futures.stream()
                 .map(f -> f.exceptionally(e -> {
                     logger.warn("Waste detection method failed, skipping: {}", e.getMessage());
+                    recordWasteFailure(run, "waste check", null, e);
                     return Collections.<DashboardData.WastedResource>emptyList();
-                }).completeOnTimeout(TIMED_OUT, remainingNanos, TimeUnit.NANOSECONDS))
+                }).thenApply(list -> {
+                    run.found.addAll(list);
+                    return list;
+                }).completeOnTimeout(UNFINISHED, remainingNanos, TimeUnit.NANOSECONDS))
                 .collect(Collectors.toList());
 
-        // Async on the scan pool: when the time limit fires, the JDK completes these futures on its
-        // shared timer thread, and the Redis and database writes below must not run there.
-        return CompletableFuture.allOf(safeFutures.toArray(new CompletableFuture[0]))
+        // Async on the scan pool: when the safety limit fires, the JDK completes these futures on its
+        // shared timer thread, and the result is saved from the next stage, which must not run there.
+        return CompletableFuture.allOf(tracked.toArray(new CompletableFuture[0]))
                 .thenApplyAsync(v -> {
-                    List<List<DashboardData.WastedResource>> results = safeFutures.stream()
+                    List<List<DashboardData.WastedResource>> results = tracked.stream()
                             .map(CompletableFuture::join)
                             .collect(Collectors.toList());
-                    long unfinished = results.stream().filter(r -> r == TIMED_OUT).count();
+                    run.unfinished = (int) results.stream().filter(r -> r == UNFINISHED).count();
                     List<DashboardData.WastedResource> allWasted = results.stream()
                             .flatMap(List::stream)
                             .collect(Collectors.toList());
-                    if (unfinished > 0) {
-                        logger.warn("Waste scan for account {} reached its {}s limit: {} of {} checks had not "
-                                + "finished. Returning {} findings from the rest.", account.getAwsAccountId(),
-                                wasteScanTimeoutSeconds, unfinished, results.size(), allWasted.size());
-                    }
                     logger.debug("... found {} total wasted resources for account {}.", allWasted.size(),
                             account.getAwsAccountId());
-                    redisCache.put(cacheKey, allWasted, unfinished > 0 ? PARTIAL_WASTE_CACHE_MINUTES : 60);
-
-                    // ✅ Archive Data for Superset
-                    archiveData("WASTE", account.getAwsAccountId(), allWasted);
-
                     return allWasted;
                 }, wasteScanExecutor);
     }
 
     /**
-     * Runs one waste check on {@link #wasteScanExecutor}. A check still queued when the scan's
-     * time limit passes is skipped: the scan has already answered, so starting its AWS calls
-     * would only take a thread from the next scan.
+     * Runs one waste check on {@link #wasteScanExecutor} and counts it on the running scan. Only a
+     * check still queued when the safety limit passes is skipped, so a hung scan cannot keep
+     * starting AWS calls; nothing is skipped before that.
      */
     private <T> CompletableFuture<List<T>> wasteCheckAsync(Supplier<List<T>> check) {
-        Long deadline = WASTE_SCAN_DEADLINE.get();
+        WasteScanRun run = CURRENT_WASTE_SCAN.get();
         return CompletableFuture.supplyAsync(() -> {
-            if (deadline != null && System.nanoTime() - deadline > 0) {
+            if (run != null && System.nanoTime() - run.deadlineNanos > 0) {
+                run.skipped.incrementAndGet();
                 return Collections.<T>emptyList();
+            }
+            if (run != null) {
+                run.attempted.incrementAndGet();
             }
             return check.get();
         }, wasteScanExecutor);
@@ -1451,9 +1705,9 @@ public class OptimizationService {
         if (activeRegions == null) {
             return CompletableFuture.completedFuture(Collections.emptyList());
         }
-        // Waste checks (started inside runWasteScan) go to the waste-scan pool; everything
-        // else keeps running where it always has.
-        boolean wasteScan = WASTE_SCAN_DEADLINE.get() != null;
+        // Waste checks (started inside runWasteScan) go to the waste-scan pool and report their
+        // failures to the scan; everything else keeps running where it always has.
+        WasteScanRun wasteScan = CURRENT_WASTE_SCAN.get();
         List<CompletableFuture<List<T>>> futures = activeRegions.stream()
                 .map(regionStatus -> {
                     Supplier<List<T>> check = () -> {
@@ -1462,15 +1716,17 @@ public class OptimizationService {
                         } catch (AwsServiceException e) {
                             logger.warn("Optimization check failed for account {}: {} in region {}. AWS Error: {}",
                                     account.getAwsAccountId(), serviceName, regionStatus.getRegionId(),
-                                    e.awsErrorDetails().errorMessage());
+                                    e.awsErrorDetails() == null ? e.getMessage() : e.awsErrorDetails().errorMessage());
+                            recordWasteFailure(wasteScan, serviceName, regionStatus.getRegionId(), e);
                             return Collections.<T>emptyList();
                         } catch (Exception e) {
                             logger.error("Optimization check failed for account {}: {} in region {}.",
                                     account.getAwsAccountId(), serviceName, regionStatus.getRegionId(), e);
+                            recordWasteFailure(wasteScan, serviceName, regionStatus.getRegionId(), e);
                             return Collections.<T>emptyList();
                         }
                     };
-                    return wasteScan ? wasteCheckAsync(check) : CompletableFuture.supplyAsync(check);
+                    return wasteScan != null ? wasteCheckAsync(check) : CompletableFuture.supplyAsync(check);
                 })
                 .collect(Collectors.toList());
 
@@ -1592,6 +1848,7 @@ public class OptimizationService {
     }
 
     private CompletableFuture<List<DashboardData.WastedResource>> findS3StorageClassWaste(CloudAccount account) {
+        WasteScanRun scan = CURRENT_WASTE_SCAN.get();
         return wasteCheckAsync(() -> {
             List<DashboardData.WastedResource> output = new ArrayList<>();
             try {
@@ -1660,6 +1917,7 @@ public class OptimizationService {
                 }
             } catch (Exception e) {
                 logger.error("Failed to check S3 storage class waste for account {}", account.getAwsAccountId(), e);
+                recordWasteFailure(scan, "S3 Storage Class", null, e);
             }
             return output;
         });
@@ -2198,6 +2456,7 @@ public class OptimizationService {
     // S3 buckets with no GET requests in 90 days — data sitting cold without
     // Glacier pricing.
     private CompletableFuture<List<DashboardData.WastedResource>> findS3BucketsWithNoReads(CloudAccount account) {
+        WasteScanRun scan = CURRENT_WASTE_SCAN.get();
         return wasteCheckAsync(() -> {
             try {
                 S3Client s3 = awsClientProvider.getS3Client(account, "us-east-1");
@@ -2270,6 +2529,7 @@ public class OptimizationService {
                 return findings;
             } catch (Exception e) {
                 logger.warn("S3 no-read scan failed: {}", e.getMessage());
+                recordWasteFailure(scan, "S3 Buckets With No Reads", null, e);
                 return Collections.emptyList();
             }
         });
@@ -2401,6 +2661,7 @@ public class OptimizationService {
     // transfer costs.
     private CompletableFuture<List<DashboardData.WastedResource>> findCloudFrontDistributionsWithNoTraffic(
             CloudAccount account) {
+        WasteScanRun scan = CURRENT_WASTE_SCAN.get();
         return wasteCheckAsync(() -> {
             try {
                 CloudFrontClient cf = awsClientProvider.getCloudFrontClient(account);
@@ -2443,6 +2704,7 @@ public class OptimizationService {
                 return findings;
             } catch (Exception e) {
                 logger.warn("CloudFront idle scan failed: {}", e.getMessage());
+                recordWasteFailure(scan, "Idle CloudFront Distributions", null, e);
                 return Collections.<DashboardData.WastedResource>emptyList();
             }
         });
@@ -2452,6 +2714,7 @@ public class OptimizationService {
     // across abandoned projects.
     private CompletableFuture<List<DashboardData.WastedResource>> findUnusedRoute53HostedZones(
             CloudAccount account) {
+        WasteScanRun scan = CURRENT_WASTE_SCAN.get();
         return wasteCheckAsync(() -> {
             try {
                 Route53Client r53 = awsClientProvider.getRoute53Client(account);
@@ -2495,6 +2758,7 @@ public class OptimizationService {
                 return findings;
             } catch (Exception e) {
                 logger.warn("Route53 idle scan failed: {}", e.getMessage());
+                recordWasteFailure(scan, "Unused Route 53 Hosted Zones", null, e);
                 return Collections.<DashboardData.WastedResource>emptyList();
             }
         });

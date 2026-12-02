@@ -3,9 +3,11 @@ package com.xammer.cloud.controller;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.domain.UpwindAccountConnection;
 import com.xammer.cloud.repository.UpwindAccountConnectionRepository;
 import com.xammer.cloud.security.ClientUserDetails;
+import com.xammer.cloud.security.CloudAccountAccessService;
 import com.xammer.cloud.service.upwind.UpwindApiClient;
 import com.xammer.cloud.service.upwind.XamSecureService;
 import lombok.Setter;
@@ -21,6 +23,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @RestController
 @Slf4j
@@ -31,6 +36,7 @@ public class XamSecureOnboardingController {
     private final UpwindAccountConnectionRepository connectionRepo;
     private final UpwindApiClient apiClient;
     private final com.xammer.cloud.service.upwind.UpwindOnboardingService onboardingService;
+    private final CloudAccountAccessService accessService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Setter
@@ -44,17 +50,41 @@ public class XamSecureOnboardingController {
     public XamSecureOnboardingController(XamSecureService xamSecureService,
                                           UpwindAccountConnectionRepository connectionRepo,
                                           UpwindApiClient apiClient,
-                                          com.xammer.cloud.service.upwind.UpwindOnboardingService onboardingService) {
+                                          com.xammer.cloud.service.upwind.UpwindOnboardingService onboardingService,
+                                          CloudAccountAccessService accessService) {
         this.xamSecureService = xamSecureService;
         this.connectionRepo = connectionRepo;
         this.apiClient = apiClient;
         this.onboardingService = onboardingService;
+        this.accessService = accessService;
+    }
+
+    /**
+     * The onboarding service checks the account belongs to the caller's client. A sub-user
+     * restricted to some of the client's accounts may act only on those; throws 403 otherwise.
+     */
+    private void requireGranted(ClientUserDetails user, String cloudAccountId) {
+        accessService.narrowToGrants(user, cloudAccountId);
     }
 
     /** Customer-facing: connection + sensor status for the caller's own accounts. */
     @GetMapping("/status")
     public ResponseEntity<?> status(@AuthenticationPrincipal ClientUserDetails user) {
-        return ResponseEntity.ok(xamSecureService.getOnboardingStatus(user.getClientId()));
+        List<Map<String, Object>> rows = xamSecureService.getOnboardingStatus(user.getClientId());
+        Optional<List<CloudAccount>> restricted = accessService.restrictedAccounts(user);
+        if (restricted.isPresent()) {
+            // Client-wide list; a restricted sub-user sees only the accounts granted to them.
+            Set<String> allowed = restricted.get().stream()
+                    .map(CloudAccount::getProviderAccountId)
+                    .filter(java.util.Objects::nonNull)
+                    .map(String::toLowerCase)
+                    .collect(Collectors.toSet());
+            rows = rows.stream()
+                    .filter(r -> r.get("cloudAccountId") != null
+                            && allowed.contains(r.get("cloudAccountId").toString().toLowerCase()))
+                    .toList();
+        }
+        return ResponseEntity.ok(rows);
     }
 
     /**
@@ -97,6 +127,10 @@ public class XamSecureOnboardingController {
         if (!onboardingService.isAllowedForClient(user.getClientId())) {
             return ResponseEntity.status(403).body(Map.of("error",
                     "Security monitoring is not enabled for this account."));
+        }
+        String requestedAccount = str(body, "cloudAccountId");
+        if (requestedAccount != null && !requestedAccount.isBlank()) {
+            requireGranted(user, requestedAccount);
         }
         Object rawSubnets = body.get("subnets");
         List<String> subnets = rawSubnets instanceof List<?> l
@@ -147,6 +181,7 @@ public class XamSecureOnboardingController {
         if (cloudAccountId == null || cloudAccountId.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "cloudAccountId is required."));
         }
+        requireGranted(user, cloudAccountId);
         try {
             return ResponseEntity.ok()
                     .header("Cache-Control", "no-store")
@@ -174,6 +209,7 @@ public class XamSecureOnboardingController {
         if (cloudAccountId == null || cloudAccountId.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "cloudAccountId is required."));
         }
+        requireGranted(user, cloudAccountId);
         try {
             return ResponseEntity.ok(onboardingService.resolveKubernetesClusters(
                     user.getClientId(), cloudAccountId));
@@ -205,6 +241,7 @@ public class XamSecureOnboardingController {
         if (cloudAccountId == null || cloudAccountId.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "cloudAccountId is required."));
         }
+        requireGranted(user, cloudAccountId);
         try {
             return ResponseEntity.ok()
                     .header("Cache-Control", "no-store")
@@ -231,6 +268,7 @@ public class XamSecureOnboardingController {
         if (cloudAccountId == null || cloudAccountId.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "cloudAccountId is required"));
         }
+        requireGranted(user, cloudAccountId);
         try {
             return ResponseEntity.ok(
                     onboardingService.disconnect(user.getClientId(), cloudAccountId));
@@ -262,6 +300,7 @@ public class XamSecureOnboardingController {
         if (cloudAccountId == null || cloudAccountId.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "cloudAccountId is required"));
         }
+        requireGranted(user, cloudAccountId);
         try {
             return ResponseEntity.ok()
                     .header("Cache-Control", "no-store")
@@ -287,6 +326,7 @@ public class XamSecureOnboardingController {
         if (cloudAccountId == null || cloudAccountId.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "cloudAccountId is required"));
         }
+        requireGranted(user, cloudAccountId);
         try {
             return ResponseEntity.ok(
                     onboardingService.checkConnection(user.getClientId(), cloudAccountId));

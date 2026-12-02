@@ -2,6 +2,9 @@ package com.xammer.cloud.controller.azure;
 
 import com.xammer.cloud.dto.azure.AzureSecurityAssessment;
 import com.xammer.cloud.dto.azure.AzureSecurityResponse;
+import com.xammer.cloud.domain.CloudAccount;
+import com.xammer.cloud.security.ClientUserDetails;
+import com.xammer.cloud.security.CloudAccountAccessService;
 import com.xammer.cloud.service.ProwlerService;
 import com.xammer.cloud.service.azure.AzureSecurityService;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,13 +36,18 @@ class AzureSecurityFindingsControllerTest {
 
     @Mock private AzureSecurityService azureSecurityService;
     @Mock private ProwlerService prowlerService;
+    @Mock private CloudAccountAccessService accountAccessService;
+    private final ClientUserDetails user = org.mockito.Mockito.mock(ClientUserDetails.class);
 
     private AzureSecurityController controller;
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
-        controller = new AzureSecurityController(azureSecurityService, prowlerService);
+        controller = new AzureSecurityController(azureSecurityService, prowlerService, accountAccessService);
+        CloudAccount azure = new CloudAccount();
+        azure.setProvider("Azure");
+        when(accountAccessService.requireAccessByIdentifier(user, SUB)).thenReturn(azure);
     }
 
     private AzureSecurityAssessment assessment(String id, String severity, String name) {
@@ -57,7 +65,7 @@ class AzureSecurityFindingsControllerTest {
                 AzureSecurityResponse.Status.OK, 40, 100, new ArrayList<>(), assessments);
         when(azureSecurityService.getSecurityData(SUB, false)).thenReturn(resp);
 
-        ResponseEntity<List<Map<String, Object>>> response = controller.getSecurityFindings(SUB, false);
+        ResponseEntity<List<Map<String, Object>>> response = controller.getSecurityFindings(SUB, false, user);
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
         assertThat(response.getBody()).hasSize(2);
@@ -73,7 +81,7 @@ class AzureSecurityFindingsControllerTest {
                 AzureSecurityResponse.Status.NO_DATA, 0, 100, new ArrayList<>(), new ArrayList<>());
         when(azureSecurityService.getSecurityData(SUB, false)).thenReturn(resp);
 
-        ResponseEntity<List<Map<String, Object>>> response = controller.getSecurityFindings(SUB, false);
+        ResponseEntity<List<Map<String, Object>>> response = controller.getSecurityFindings(SUB, false, user);
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
         assertThat(response.getBody()).isEmpty();
@@ -86,7 +94,7 @@ class AzureSecurityFindingsControllerTest {
                 AzureSecurityResponse.Status.PERMISSION_ERROR, 0, 100, new ArrayList<>(), new ArrayList<>());
         when(azureSecurityService.getSecurityData(SUB, false)).thenReturn(resp);
 
-        ResponseEntity<List<Map<String, Object>>> response = controller.getSecurityFindings(SUB, false);
+        ResponseEntity<List<Map<String, Object>>> response = controller.getSecurityFindings(SUB, false, user);
 
         assertThat(response.getStatusCode().value()).isEqualTo(503);
     }
@@ -97,8 +105,20 @@ class AzureSecurityFindingsControllerTest {
         when(azureSecurityService.getSecurityData(anyString(), anyBoolean()))
                 .thenThrow(new RuntimeException("boom"));
 
-        ResponseEntity<List<Map<String, Object>>> response = controller.getSecurityFindings(SUB, false);
+        ResponseEntity<List<Map<String, Object>>> response = controller.getSecurityFindings(SUB, false, user);
 
         assertThat(response.getStatusCode().value()).isEqualTo(503);
+    }
+    @Test
+    @DisplayName("a subscription the caller does not hold is refused before any data is read")
+    void foreignSubscriptionDenied() {
+        when(accountAccessService.requireAccessByIdentifier(user, "foreign-sub"))
+                .thenThrow(new org.springframework.security.access.AccessDeniedException("denied"));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> controller.getSecurityData("foreign-sub", false, user))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> controller.triggerComplianceScan("foreign-sub", user))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        org.mockito.Mockito.verifyNoInteractions(azureSecurityService, prowlerService);
     }
 }

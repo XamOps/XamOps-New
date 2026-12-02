@@ -10,6 +10,8 @@ export interface AKSCluster {
   connected: boolean;
   /** The agent has pushed data before but has not checked in within the last 15 minutes. */
   agentStale?: boolean;
+  /** XamOps could not read its agent records, so connected/agentStale are unknown, not false. */
+  agentStatusUnknown?: boolean;
 }
 
 // AKS Dashboard — same shape as GkeDashboard (reuses GKE types for frontend components)

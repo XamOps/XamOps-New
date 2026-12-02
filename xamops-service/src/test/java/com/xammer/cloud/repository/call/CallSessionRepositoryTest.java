@@ -183,10 +183,74 @@ class CallSessionRepositoryTest {
         joined.setOutcome(CallParticipant.Outcome.JOINED);
         participantRepository.saveAll(List.of(missed, joined));
 
-        assertThat(participantRepository.findByUserIdAndOutcomeOrderByIdDesc(
+        assertThat(participantRepository.findByUserIdAndOutcomeAndDismissedAtIsNullOrderByIdDesc(
                 40L, CallParticipant.Outcome.MISSED)).hasSize(1);
-        assertThat(participantRepository.findByUserIdAndOutcomeOrderByIdDesc(
+        assertThat(participantRepository.findByUserIdAndOutcomeAndDismissedAtIsNullOrderByIdDesc(
                 41L, CallParticipant.Outcome.MISSED)).isEmpty();
+    }
+
+    @Test
+    void dismissedMissedCallLeavesTheFeedAndStaysOut() {
+        CallSession call = ringingCall(507L, LocalDateTime.now().plusSeconds(40));
+        CallParticipant missed = participant(call.getId(), 50L, "admin.missed");
+        missed.setOutcome(CallParticipant.Outcome.MISSED);
+        participantRepository.save(missed);
+
+        int first = participantRepository.dismissMissed(missed.getId(), 50L,
+                LocalDateTime.now(), CallParticipant.Outcome.MISSED);
+        int again = participantRepository.dismissMissed(missed.getId(), 50L,
+                LocalDateTime.now(), CallParticipant.Outcome.MISSED);
+
+        assertThat(first).isEqualTo(1);
+        assertThat(again).isZero();
+        assertThat(participantRepository.findByUserIdAndOutcomeAndDismissedAtIsNullOrderByIdDesc(
+                50L, CallParticipant.Outcome.MISSED)).isEmpty();
+    }
+
+    @Test
+    void nobodyCanDismissAnotherUsersMissedCall() {
+        CallSession call = ringingCall(508L, LocalDateTime.now().plusSeconds(40));
+        CallParticipant missed = participant(call.getId(), 60L, "admin.owner");
+        missed.setOutcome(CallParticipant.Outcome.MISSED);
+        participantRepository.save(missed);
+
+        int byStranger = participantRepository.dismissMissed(missed.getId(), 61L,
+                LocalDateTime.now(), CallParticipant.Outcome.MISSED);
+
+        assertThat(byStranger).isZero();
+        assertThat(participantRepository.findByUserIdAndOutcomeAndDismissedAtIsNullOrderByIdDesc(
+                60L, CallParticipant.Outcome.MISSED)).hasSize(1);
+    }
+
+    @Test
+    void clearAllStopsAtTheNewestCallTheUserSaw() {
+        CallParticipant older = missedCall(509L, 70L);
+        CallParticipant seen = missedCall(510L, 70L);
+        // Missed after the user opened the bell: must survive "Clear all".
+        CallParticipant later = missedCall(511L, 70L);
+        // Someone else's missed call, inside the id range: must not be touched.
+        CallParticipant otherUser = missedCall(512L, 71L);
+
+        int cleared = participantRepository.dismissMissedUpTo(70L, seen.getId(),
+                LocalDateTime.now(), CallParticipant.Outcome.MISSED);
+
+        assertThat(cleared).isEqualTo(2);
+        assertThat(participantRepository.findByUserIdAndOutcomeAndDismissedAtIsNullOrderByIdDesc(
+                70L, CallParticipant.Outcome.MISSED))
+                .extracting(CallParticipant::getId)
+                .containsExactly(later.getId());
+        assertThat(participantRepository.findByUserIdAndOutcomeAndDismissedAtIsNullOrderByIdDesc(
+                71L, CallParticipant.Outcome.MISSED))
+                .extracting(CallParticipant::getId)
+                .containsExactly(otherUser.getId());
+        assertThat(older.getId()).isLessThan(seen.getId());
+    }
+
+    private CallParticipant missedCall(long ticketId, Long userId) {
+        CallSession call = ringingCall(ticketId, LocalDateTime.now().plusSeconds(40));
+        CallParticipant p = participant(call.getId(), userId, "user-" + userId);
+        p.setOutcome(CallParticipant.Outcome.MISSED);
+        return participantRepository.save(p);
     }
 
     private CallParticipant participant(Long callId, Long userId, String username) {

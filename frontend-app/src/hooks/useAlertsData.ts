@@ -23,6 +23,11 @@ import { matchesSeverity, type SeverityFilter } from '../components/Alerts/alert
 
 interface UseAlertsDataOptions {
   selectedAccountId: string | null;
+  /**
+   * The alerts list to read. AWS by default; the Azure Alerts page passes Azure's, which is the
+   * same list the Azure dashboard card reads, so the two cannot disagree.
+   */
+  endpoint?: string;
 }
 
 interface UseAlertsDataReturn {
@@ -123,6 +128,7 @@ export const normaliseAlerts = (data: any[]): Alert[] => {
 
 export const useAlertsData = ({
   selectedAccountId,
+  endpoint = '/api/xamops/cloudguard/alerts',
 }: UseAlertsDataOptions): UseAlertsDataReturn => {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -169,7 +175,7 @@ export const useAlertsData = ({
 
       try {
         const response = await fetch(
-          `/api/xamops/cloudguard/alerts?accountId=${selectedAccountId}&forceRefresh=${forceRefresh}`,
+          `${endpoint}?accountId=${encodeURIComponent(selectedAccountId)}&forceRefresh=${forceRefresh}`,
           {
             credentials: 'include',
             signal,
@@ -239,7 +245,7 @@ export const useAlertsData = ({
         }
       }
     },
-    [selectedAccountId]
+    [selectedAccountId, endpoint]
   );
 
   /**

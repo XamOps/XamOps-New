@@ -1,14 +1,19 @@
 package com.xammer.cloud.controller.azure;
 
+import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.dto.ProwlerFinding;
 import com.xammer.cloud.dto.azure.AzureSecurityAssessment;
 import com.xammer.cloud.dto.azure.AzureSecurityResponse;
+import com.xammer.cloud.security.ClientUserDetails;
+import com.xammer.cloud.security.CloudAccountAccessService;
 import com.xammer.cloud.service.ProwlerService;
 import com.xammer.cloud.service.azure.AzureSecurityService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -29,16 +34,36 @@ public class AzureSecurityController {
 
     private final AzureSecurityService azureSecurityService;
     private final ProwlerService prowlerService;
+    private final CloudAccountAccessService accountAccessService;
 
-    public AzureSecurityController(AzureSecurityService azureSecurityService, ProwlerService prowlerService) {
+    public AzureSecurityController(AzureSecurityService azureSecurityService, ProwlerService prowlerService,
+                                   CloudAccountAccessService accountAccessService) {
         this.azureSecurityService = azureSecurityService;
         this.prowlerService = prowlerService;
+        this.accountAccessService = accountAccessService;
+    }
+
+    /**
+     * Every route takes a subscription id from the caller, and none checked that the caller holds
+     * it: any signed-in user could read another tenant's Defender posture or start Prowler scans on
+     * it by passing its GUID. Runs first, outside each handler's try, so a denial is a 403 (via
+     * GlobalExceptionHandler) rather than an error payload. An unknown subscription is denied too,
+     * which also stops a scan being queued for an id that is not onboarded.
+     */
+    private CloudAccount requireAzureAccount(ClientUserDetails userDetails, String accountId) {
+        CloudAccount account = accountAccessService.requireAccessByIdentifier(userDetails, accountId);
+        if (!"Azure".equalsIgnoreCase(account.getProvider())) {
+            throw new AccessDeniedException("Account not found or access denied.");
+        }
+        return account;
     }
 
     @GetMapping("/security")
     public ResponseEntity<AzureSecurityResponse> getSecurityData(
             @RequestParam String accountId,
-            @RequestParam(defaultValue = "false") boolean forceRefresh) {
+            @RequestParam(defaultValue = "false") boolean forceRefresh,
+            @AuthenticationPrincipal ClientUserDetails userDetails) {
+        requireAzureAccount(userDetails, accountId);
         try {
             log.info("Azure Security request - Subscription: {} (forceRefresh={})", accountId, forceRefresh);
             AzureSecurityResponse response = azureSecurityService.getSecurityData(accountId, forceRefresh);
@@ -69,7 +94,9 @@ public class AzureSecurityController {
     @GetMapping("/security/findings")
     public ResponseEntity<List<Map<String, Object>>> getSecurityFindings(
             @RequestParam String accountId,
-            @RequestParam(defaultValue = "false") boolean forceRefresh) {
+            @RequestParam(defaultValue = "false") boolean forceRefresh,
+            @AuthenticationPrincipal ClientUserDetails userDetails) {
+        requireAzureAccount(userDetails, accountId);
         try {
             log.info("Azure Security findings request - Subscription: {} (forceRefresh={})", accountId, forceRefresh);
             AzureSecurityResponse resp = azureSecurityService.getSecurityData(accountId, forceRefresh);
@@ -107,7 +134,10 @@ public class AzureSecurityController {
     // --- Prowler Compliance Scan endpoints ---
 
     @PostMapping("/security/prowler/scan")
-    public ResponseEntity<Map<String, Object>> triggerComplianceScan(@RequestParam String accountId) {
+    public ResponseEntity<Map<String, Object>> triggerComplianceScan(
+            @RequestParam String accountId,
+            @AuthenticationPrincipal ClientUserDetails userDetails) {
+        requireAzureAccount(userDetails, accountId);
         log.info("Azure Prowler compliance scan triggered for subscription: {}", accountId);
 
         Map<String, Object> current = prowlerService.getAzureScanStatus(accountId);
@@ -129,12 +159,18 @@ public class AzureSecurityController {
     }
 
     @GetMapping("/security/prowler/status")
-    public ResponseEntity<Map<String, Object>> getScanStatus(@RequestParam String accountId) {
+    public ResponseEntity<Map<String, Object>> getScanStatus(
+            @RequestParam String accountId,
+            @AuthenticationPrincipal ClientUserDetails userDetails) {
+        requireAzureAccount(userDetails, accountId);
         return ResponseEntity.ok(prowlerService.getAzureScanStatus(accountId));
     }
 
     @GetMapping("/security/prowler/findings")
-    public ResponseEntity<List<ProwlerFinding>> getProwlerFindings(@RequestParam String accountId) {
+    public ResponseEntity<List<ProwlerFinding>> getProwlerFindings(
+            @RequestParam String accountId,
+            @AuthenticationPrincipal ClientUserDetails userDetails) {
+        requireAzureAccount(userDetails, accountId);
         return ResponseEntity.ok(prowlerService.getCachedAzureFindings(accountId));
     }
 }

@@ -1,15 +1,21 @@
 package com.xammer.cloud.controller.aws;
 
+import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.dto.CostOptimizationHubRecommendationDetailDto;
 import com.xammer.cloud.dto.CostOptimizationHubRecommendationDto;
 import com.xammer.cloud.dto.DashboardData;
+import com.xammer.cloud.security.ClientUserDetails;
+import com.xammer.cloud.security.CloudAccountAccessService;
 import com.xammer.cloud.service.CostOptimizationHubService;
+import com.xammer.cloud.service.Ec2RightsizingRealizationService;
 import com.xammer.cloud.service.OptimizationService;
 import com.xammer.cloud.service.RightsizingApplyService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Collections;
@@ -28,13 +34,19 @@ public class AwsRightsizingController {
     private final OptimizationService optimizationService;
     private final RightsizingApplyService rightsizingApplyService;
     private final CostOptimizationHubService costOptimizationHubService;
+    private final Ec2RightsizingRealizationService realizationService;
+    private final CloudAccountAccessService accountAccessService;
 
     public AwsRightsizingController(OptimizationService optimizationService,
                                      RightsizingApplyService rightsizingApplyService,
-                                     CostOptimizationHubService costOptimizationHubService) {
+                                     CostOptimizationHubService costOptimizationHubService,
+                                     Ec2RightsizingRealizationService realizationService,
+                                     CloudAccountAccessService accountAccessService) {
         this.optimizationService = optimizationService;
         this.rightsizingApplyService = rightsizingApplyService;
         this.costOptimizationHubService = costOptimizationHubService;
+        this.realizationService = realizationService;
+        this.accountAccessService = accountAccessService;
     }
 
     @GetMapping("/rightsizing/recommendations")
@@ -53,6 +65,19 @@ public class AwsRightsizingController {
             logger.error("Error fetching rightsizing recommendations for account {}", accountId, e);
             return ResponseEntity.ok(Collections.emptyList());
         }
+    }
+
+    /**
+     * AWS rightsizing recommendations applied this calendar month (UTC): the recommendation
+     * disappeared on a fresh fetch and the instance now runs exactly the recommended type.
+     */
+    @GetMapping("/rightsizing/realized")
+    public ResponseEntity<Ec2RightsizingRealizationService.MonthlyRealized> getRealizedSavings(
+            @RequestParam String accountId,
+            @AuthenticationPrincipal ClientUserDetails userDetails) {
+        CloudAccount account = accountAccessService.requireAwsAccess(userDetails, accountId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(realizationService.getCurrentMonth(account));
     }
 
     // ── AWS Cost Optimization Hub ────────────────────────────────────────────

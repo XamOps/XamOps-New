@@ -790,7 +790,9 @@ public class ComplianceOpsService {
                     + "risk-weighted score and do not affect the compliance score.");
         }
 
-        if (report.getRegions().isEmpty()) {
+        // Azure scans are subscription-wide and record no region list by design, so the warning
+        // was shown on every Azure report.
+        if (report.getRegions().isEmpty() && !"Azure".equalsIgnoreCase(scan.getProvider())) {
             report.getNotes().add("The scanned region list was not recorded for this scan, so "
                     + "coverage cannot be confirmed.");
         }

@@ -133,6 +133,13 @@ public class AppUserService {
         return role != null && UI_TAB_SCOPED_ROLES.contains(role);
     }
 
+    /** Case and surrounding whitespace are ignored: they do not make it a different mailbox. */
+    static boolean emailChanged(String before, String after) {
+        String a = before == null ? "" : before.trim().toLowerCase(java.util.Locale.ROOT);
+        String b = after == null ? "" : after.trim().toLowerCase(java.util.Locale.ROOT);
+        return !a.equals(b);
+    }
+
     /**
      * Narrows a requested cloud-account grant list to what the caller may actually hand out.
      *
@@ -436,6 +443,7 @@ public class AppUserService {
         // Read before the role is overwritten: the access-sync blocks at the bottom need to know
         // whether this save moved the user out of a role that owned tab or client grants.
         String previousRole = user.getRole();
+        String previousEmail = user.getEmail();
 
         // Update basic fields
         user.setUsername(dto.getUsername());
@@ -461,6 +469,13 @@ public class AppUserService {
         }
 
         AppUser savedUser = appUserRepository.save(user);
+
+        // A new email means the Google/Microsoft account linked under the old one is no longer
+        // this user's. Unlink it, or that old account keeps signing in as this user.
+        if (emailChanged(previousEmail, savedUser.getEmail())) {
+            appUserRepository.clearSocialLoginLinks(savedUser.getId());
+            log.info("Email changed for user {}; unlinked Google/Microsoft sign-in", savedUser.getId());
+        }
 
         // Sync sidebar tab access — only when the tab list is provided on the request.
         // A null allowedTabs means "leave tab access unchanged"; an explicit (possibly empty)

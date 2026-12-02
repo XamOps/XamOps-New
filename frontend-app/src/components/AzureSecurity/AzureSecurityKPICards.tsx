@@ -23,23 +23,35 @@ const AzureSecurityKPICards: React.FC<AzureSecurityKPICardsProps> = ({ securityD
     );
   }
 
+  // A failed fetch, or a part Defender did not return, is unknown: "—", never a reassuring 0.
+  const failed = !securityData || securityData.status === 'API_ERROR'
+    || securityData.status === 'PERMISSION_ERROR';
+  const missing = new Set(securityData?.unavailable ?? []);
+  const scoreKnown = !failed && !missing.has('secureScores');
+  const alertsKnown = !failed && !missing.has('alerts');
+  const assessmentsKnown = !failed && !missing.has('assessments');
+
   const score = securityData?.secureScore ?? 0;
   const maxScore = securityData?.maxScore ?? 100;
   const assessments = securityData?.assessments ?? [];
-  const alerts = securityData?.alerts ?? [];
+  // Resolved and dismissed alerts are history, not something requiring action.
+  const activeAlertList = (securityData?.alerts ?? []).filter(a => a.status === 'Active');
 
   const highSeverity = assessments.filter(a => a.severity === 'High').length
-    + alerts.filter(a => a.severity === 'High').length;
-  const activeAlerts = alerts.filter(a => a.status === 'Active').length;
-  const totalFindings = assessments.length;
+    + activeAlertList.filter(a => a.severity === 'High').length;
   const scorePercent = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
-  const scoreColor = scorePercent >= 70 ? 'text-emerald-600' : scorePercent >= 40 ? 'text-amber-600' : 'text-red-600';
+  const scoreColor = !scoreKnown ? 'text-gray-400'
+    : scorePercent >= 70 ? 'text-emerald-600' : scorePercent >= 40 ? 'text-amber-600' : 'text-red-600';
 
   const cards = [
-    { label: 'Secure Score',    value: score > 0 ? score.toFixed(1) : '—', sub: `Out of ${maxScore} (${scorePercent}%)`, valueClass: scoreColor },
-    { label: 'High Severity',   value: highSeverity,   sub: 'Critical findings requiring action', valueClass: 'text-red-600' },
-    { label: 'Active Alerts',   value: activeAlerts,   sub: 'Unresolved security alerts',         valueClass: 'text-orange-600' },
-    { label: 'Total Findings',  value: totalFindings,  sub: 'Unhealthy security assessments',     valueClass: 'text-gray-900' },
+    { label: 'Secure Score',    value: scoreKnown ? score.toFixed(1) : '—',
+      sub: scoreKnown ? `Out of ${maxScore} (${scorePercent}%)` : 'Score unavailable', valueClass: scoreColor },
+    { label: 'High Severity',   value: alertsKnown && assessmentsKnown ? highSeverity : '—',
+      sub: 'Critical findings requiring action', valueClass: 'text-red-600' },
+    { label: 'Active Alerts',   value: alertsKnown ? activeAlertList.length : '—',
+      sub: 'Unresolved security alerts', valueClass: 'text-orange-600' },
+    { label: 'Total Findings',  value: assessmentsKnown ? assessments.length : '—',
+      sub: 'Unhealthy security assessments', valueClass: 'text-gray-900' },
   ];
 
   return (

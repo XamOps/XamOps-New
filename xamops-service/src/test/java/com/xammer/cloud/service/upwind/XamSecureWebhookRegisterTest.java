@@ -23,7 +23,8 @@ class XamSecureWebhookRegisterTest {
         var svc = mock(XamSecureService.class);
         var connRepo = mock(UpwindAccountConnectionRepository.class);
         controller = new XamSecureOnboardingController(svc, connRepo, apiClient,
-                mock(UpwindOnboardingService.class));
+                mock(UpwindOnboardingService.class),
+                mock(com.xammer.cloud.security.CloudAccountAccessService.class));
         controller.setWebhookSecret("s3cr3t");
         controller.setPublicBaseUrl("https://xamops.example");
     }

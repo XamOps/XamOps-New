@@ -12,6 +12,8 @@ interface AlertsKPICardsProps {
   alertCounts: AlertCounts;
   isLoading: boolean;
   metadata?: AlertsMetadata | null;
+  /** What Total counts. Azure has no quota checks, so "quotas" would be wrong there. */
+  totalSub?: string;
 }
 
 const CloudSVG = () => (
@@ -32,6 +34,7 @@ const AlertsKPICards: React.FC<AlertsKPICardsProps> = ({
   alertCounts,
   isLoading,
   metadata,
+  totalSub = 'quotas, cost spikes, security',
 }) => {
   if (isLoading) {
     return (
@@ -51,7 +54,7 @@ const AlertsKPICards: React.FC<AlertsKPICardsProps> = ({
   // counted quota utilisation only, and "Healthy" was always 0 because the backend sends only
   // quotas that are already past 75%.
   const cards = [
-    { label: 'Total Alerts', value: alertCounts.total,    sub: 'quotas, cost spikes, security', valueColor: 'rgb(10,10,10)' },
+    { label: 'Total Alerts', value: alertCounts.total,    sub: totalSub,                        valueColor: 'rgb(10,10,10)' },
     { label: 'Critical',     value: alertCounts.critical, sub: 'act now',                       valueColor: 'rgb(220,38,38)' },
     { label: 'Warning',      value: alertCounts.warning,  sub: 'high or medium',                valueColor: 'rgb(217,119,6)' },
   ];

@@ -353,6 +353,8 @@ public class TeamUserService {
             }
         }
 
+        String previousEmail = userToUpdate.getEmail();
+
         // Update fields
         userToUpdate.setUsername(dto.getUsername());
         userToUpdate.setEmail(dto.getEmail());
@@ -364,6 +366,13 @@ public class TeamUserService {
         }
 
         AppUser saved = appUserRepository.save(userToUpdate);
+
+        // Same rule as AppUserService.updateUser: a social login linked under the old email
+        // must not keep signing in as this user.
+        if (AppUserService.emailChanged(previousEmail, saved.getEmail())) {
+            appUserRepository.clearSocialLoginLinks(saved.getId());
+            log.info("Email changed for team user {}; unlinked Google/Microsoft sign-in", saved.getId());
+        }
 
         // Update cloud account access - delete existing and add new (only when not allAccountsAccess)
         userCloudAccountAccessRepository.deleteByUserId(userId);

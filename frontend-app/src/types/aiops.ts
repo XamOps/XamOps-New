@@ -8,6 +8,8 @@ export interface LlmKpis {
   inputTokens: number;
   outputTokens: number;
   avgLatencyMs: number;
+  /** Requests in the selected period (absent from responses cached before it existed). */
+  requestsInPeriod?: number;
 }
 
 // ─── Chart Types ─────────────────────────────────────────────

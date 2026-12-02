@@ -12,21 +12,13 @@ import { AKSCluster } from '../types/aksTypes';
 import { classifyApiError } from '../utils/k8sApiError';
 
 /**
- * The reason to show when the list cannot be read. The server answers a failed Azure call with
- * `{"error": "..."}`, which apiClient wraps as `HTTP 502: {...}`.
+ * The message to show when the list cannot be read. This page is client-facing, so it never shows
+ * the server's text (which can be SDK or SQL output); the reason is in the server log.
  */
-const listErrorMessage = (err: unknown): string => {
-  const message = err instanceof Error ? err.message : '';
-  try {
-    const parsed = JSON.parse(message.replace(/^HTTP \d{3}:\s*/, ''));
-    if (parsed && typeof parsed.error === 'string' && parsed.error.trim()) return parsed.error;
-  } catch {
-    // Not a JSON body; fall through to a generic reason.
-  }
-  return classifyApiError(err).kind === 'network'
-    ? 'The XamOps server could not be reached.'
-    : 'The AKS cluster list could not be loaded.';
-};
+const listErrorMessage = (err: unknown): string =>
+  classifyApiError(err).kind === 'network'
+    ? "We couldn't reach XamOps right now. Please check your connection and try again."
+    : "We couldn't load your AKS clusters right now. Please try again in a few minutes.";
 
 // The list is cached per tab so navigating back is instant. Without an expiry a
 // long-lived tab never sees a cluster added or removed in Azure, so entries older
@@ -105,8 +97,8 @@ const AzureCloudK8sPage: React.FC = () => {
       setClusters(data);
       setLoadError(null);
       // Never cache an empty list (as the EKS page does): an empty read must not stand in for
-      // "no clusters" for the next five minutes.
-      if (Array.isArray(data) && data.length > 0) {
+      // "no clusters" for the next five minutes. Nor a list whose agent status was unknown.
+      if (Array.isArray(data) && data.length > 0 && !data.some(c => c.agentStatusUnknown)) {
         sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
       }
     } catch (err: any) {
@@ -176,7 +168,7 @@ const AzureCloudK8sPage: React.FC = () => {
           <div className="bg-white border border-red-200 rounded-xl shadow-sm p-5 flex items-start gap-3" role="alert">
             <Icon icon="mdi:alert-circle-outline" width={20} className="text-red-500 flex-shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0">
-              <p className="text-[13px] font-semibold text-red-700">Could not load AKS clusters</p>
+              <p className="text-[13px] font-semibold text-red-700">AKS clusters unavailable</p>
               <p className="text-[12px] text-[rgba(0,0,0,0.55)] mt-1 break-words">{loadError}</p>
             </div>
             <button

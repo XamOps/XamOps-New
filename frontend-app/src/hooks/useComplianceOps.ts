@@ -262,6 +262,10 @@ export const useComplianceOps = ({
       if (s !== 'RUNNING') {
         stopPolling();
         setIsRefreshing(false);
+        // A failed scan ended silently and the page kept showing the previous results.
+        if (s === 'FAILED') {
+          setError('The compliance scan failed. The results below are from the last completed scan.');
+        }
         // The scan writes a new compliance_scan row on completion, so the report has to
         // be re-read rather than patched from the status payload.
         await loadReport();
@@ -278,6 +282,12 @@ export const useComplianceOps = ({
         `${base}/prowler/scan?accountId=${encodeURIComponent(accountId)}`,
         { method: 'POST', credentials: 'include' },
       );
+      // A 403 or 500 has no JSON body, and parsing it threw a meaningless syntax error.
+      if (!res.ok) {
+        throw new Error(res.status === 403
+          ? 'You do not have access to scan this account.'
+          : `Could not start the scan (HTTP ${res.status}).`);
+      }
       const data = await res.json();
       if (data.status === 'STARTED') {
         setScanStatus({ status: 'RUNNING', message: data.message });
@@ -297,13 +307,21 @@ export const useComplianceOps = ({
   }, [accountId, base, startPolling]);
 
   useEffect(() => {
+    // A new account starts clean. The previous account's report, scan status and polling timer
+    // carried over, so its results showed under the new account and a finished poll for the
+    // old account reloaded the report for the new one.
+    stopPolling();
+    setReport(null);
+    setScanStatus({ status: 'UNKNOWN' });
+    setIsRefreshing(false);
+    setError(null);
     if (!accountId) {
       setIsLoading(false);
       return;
     }
     setIsLoading(true);
     void Promise.all([loadReport(), fetchScanStatus(accountId)]);
-  }, [accountId, loadReport, fetchScanStatus]);
+  }, [accountId, loadReport, fetchScanStatus, stopPolling]);
 
   // Pick a scan already in flight back up on mount or account switch.
   useEffect(() => {

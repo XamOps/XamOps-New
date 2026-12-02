@@ -1755,8 +1755,6 @@ export const demoFrameworkControls = (frameworkId: string): FrameworkControls | 
     frameworkId,
     controls,
     controlCount: controls.length,
-    // Non-zero on half the frameworks so the "excluded from other accounts" note is exercised.
-    skippedOtherAccounts: seed % 2 === 0 ? 0 : 37,
   };
 };
 

@@ -62,6 +62,14 @@ public class JenkinsJobDto {
     public String getFailedStage() { return failedStage; }
     public void setFailedStage(String failedStage) { this.failedStage = failedStage; }
 
+    /**
+     * The XamOps Jenkins connection the job came from. With several Jenkins servers connected, the
+     * builds, stages and logs calls need it; without it they always queried the first server.
+     */
+    private Long configId;
+    public Long getConfigId() { return configId; }
+    public void setConfigId(Long configId) { this.configId = configId; }
+
     public JenkinsBuild getLastBuild() {
         return lastBuild;
     }

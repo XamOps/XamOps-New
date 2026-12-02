@@ -420,7 +420,8 @@ export interface ThreatPolicy {
   displayName: string | null;
   category: string | null;
   scope: string | null;
-  openIssues: number;
+  /** Organization-wide; null unless the caller owns the Upwind organization. */
+  openIssues: number | null;
   managedBy: string | null;
   enabled: boolean;
   kind: 'CLASSIC' | 'POLICY';
@@ -817,8 +818,6 @@ export interface FrameworkControls {
   frameworkId: string;
   controls: FrameworkControl[];
   controlCount?: number;
-  /** Findings dropped because they belong to another account. */
-  skippedOtherAccounts?: number;
 }
 
 /**

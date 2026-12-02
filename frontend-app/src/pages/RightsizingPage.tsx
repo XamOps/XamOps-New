@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Icon } from '@iconify/react';
 import { useAccounts } from '../contexts/AccountContext';
@@ -10,6 +10,11 @@ import RightsizingHeader from '../components/Rightsizing/RightsizingHeader';
 import AWSRecommendationsTable from '../components/Rightsizing/AWSRecommendationsTable';
 import XamOpsRecommendationsTable from '../components/Rightsizing/XamOpsRecommendationsTable';
 import CohRecommendationsTable from '../components/Rightsizing/CohRecommendationsTable';
+import RealizedSavingsPanel from '../components/Rightsizing/RealizedSavingsPanel';
+import {
+  fetchRealizedRightsizing,
+  type RealizedRightsizingSummary,
+} from '../api/realizedRightsizingApi';
 import { useTabState } from '../hooks/useTabState';
 import {
   fetchCohRecommendations,
@@ -78,6 +83,36 @@ export const RightsizingPage: React.FC = () => {
     }
     loadCoh(selectedAccountId, false);
   }, [selectedAccountId, loadCoh]);
+
+  // Realized savings: AWS recommendations applied this month. The backend records them while
+  // Refresh Analysis fetches fresh recommendations, so reload once a refresh finishes.
+  const [realized, setRealized] = useState<RealizedRightsizingSummary | null>(null);
+  const [realizedLoading, setRealizedLoading] = useState(false);
+
+  const loadRealized = useCallback(async (accountId: string) => {
+    setRealizedLoading(true);
+    try {
+      setRealized(await fetchRealizedRightsizing(accountId));
+    } finally {
+      setRealizedLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!selectedAccountId) {
+      setRealized(null);
+      return;
+    }
+    loadRealized(selectedAccountId);
+  }, [selectedAccountId, loadRealized]);
+
+  const wasRefreshing = useRef(false);
+  useEffect(() => {
+    if (wasRefreshing.current && !isRefreshing && selectedAccountId) {
+      loadRealized(selectedAccountId);
+    }
+    wasRefreshing.current = isRefreshing;
+  }, [isRefreshing, selectedAccountId, loadRealized]);
 
   const handleRefreshAll = useCallback(() => {
     refreshAll();
@@ -194,6 +229,7 @@ export const RightsizingPage: React.FC = () => {
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.18, ease: 'easeOut' }}
               >
+                <RealizedSavingsPanel summary={realized} isLoading={realizedLoading} />
                 {!isLoadingAWS && filteredAWSRecommendations.length === 0 ? (
                   <div className="bg-white border border-[rgba(0,0,0,0.12)] rounded-xl shadow-sm p-10 text-center">
                     <div className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3" style={{ backgroundColor: '#16A34A14' }}>

@@ -80,26 +80,18 @@
 /* ---------- top bar ---------- */
 .xp-demo { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 6px var(--xp-s5); font-size: 12px; font-weight: 500;
   color: var(--xp-warn); background: color-mix(in srgb, var(--xp-warn) 9%, var(--xp-bg)); border-bottom: 1px solid color-mix(in srgb, var(--xp-warn) 28%, transparent); }
-.xp-ctx { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 52px; padding: 8px 28px;
-  background: var(--xp-bg); border-bottom: 1px solid var(--xp-edge); }
-.xp-brand { display: flex; align-items: center; gap: 10px; font-weight: 500; letter-spacing: -0.01em; font-size: 14px; margin-right: 6px; white-space: nowrap; }
-.xp-brand__sep { width: 1px; height: 18px; background: var(--xp-edge); margin: 0 4px; }
+/* XamPulse view controls rendered inside the app's shared top bar; the bar paints the background. */
+.xp-root.xp-topbar-tools { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; min-height: 0; background: transparent; white-space: nowrap; }
+.xp-seg[hidden] { display: none; }
+@media (max-width: 1440px) { .xp-topbar-tools .xp-kbd { display: none; } }
+@media (max-width: 1280px) { .xp-topbar-tools .xp-seg[aria-label='Density'] { display: none; } }
+@media (max-width: 900px) { .xp-topbar-tools .xp-pulse, .xp-topbar-tools .xp-btn:not(.xp-btn--icon) { display: none; } }
 .xp-pulse { width: 46px; height: 18px; flex: none; }
 .xp-pulse path { fill: none; stroke: var(--xp-accent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .xp-pulse[data-state='stale'] path { stroke: var(--xp-warn); }
 .xp-pulse[data-state='none'] path { stroke: var(--xp-nodata); stroke-dasharray: 3 4; }
 .xp-pulse-text { font-size: 11px; color: var(--xp-muted); font-family: var(--xp-mono); white-space: nowrap; }
-.xp-ctx .xp-select { height: 32px; padding: 0 30px 0 12px; border-radius: 999px; font-size: 12.5px; max-width: 260px; text-overflow: ellipsis; }
 @media (max-width: 1560px) { .xp-pulse-text { display: none; } }
-
-/* section tabs: 1px underline, the active tab wears text colour, never a fill */
-.xp-tabs { display: flex; gap: 22px; padding: 0 28px; border-bottom: 1px solid var(--xp-edge); overflow-x: auto; background: var(--xp-bg); }
-.xp-tab { display: inline-flex; align-items: center; gap: 7px; padding: 12px 0 11px; margin-bottom: -1px; color: var(--xp-muted); text-decoration: none;
-  border-bottom: 1px solid transparent; font-size: 12.5px; font-weight: 450; white-space: nowrap; transition: color 150ms ease-out, border-color 150ms ease-out; }
-.xp-tab svg { opacity: 0.8; }
-.xp-tab:hover { color: var(--xp-text2); }
-.xp-tab[aria-current='page'] { color: var(--xp-text); border-bottom-color: var(--xp-text); }
-.xp-tab[aria-current='page'] svg { opacity: 1; color: var(--xp-accent-text); }
 
 /* ---------- page heading ---------- */
 .xp-pagehead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
@@ -534,21 +526,12 @@
 .xp-rule-advanced { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--xp-line); }
 
 @media (max-width: 1100px) {
-  .xp-ctx { padding-inline: 18px; }
-  .xp-ctx .xp-spacer { display: none; }
-  .xp-tabs { padding-inline: 18px; gap: 18px; }
   .xp-main { padding-inline: 18px; }
   .xp-pagehead__r { width: 100%; }
 }
 @media (max-width: 640px) {
   .xp-root { font-size: 13px; }
   .xp-main { padding: 16px 12px 36px; gap: 14px; }
-  .xp-ctx { position: static; padding: 8px 12px; }
-  .xp-brand { width: 100%; }
-  .xp-ctx .xp-select { max-width: 100%; flex: 1; }
-  .xp-ctx .xp-seg[aria-label='Theme'], .xp-ctx .xp-seg[aria-label='Density'], .xp-ctx .xp-btn:not(.xp-btn--icon) { display: none; }
-  .xp-tabs { padding-inline: 12px; gap: 16px; }
-  .xp-tab { padding-block: 10px; }
   .xp-pagehead__r > .xp-input, .xp-pagehead__r > .xp-select { flex: 1 1 160px; min-width: 0 !important; }
   .xp-estate { grid-template-columns: 1fr; gap: 12px; padding: 14px; }
   .xp-estate__status { padding: 0 0 12px; border-right: 0; border-bottom: 1px solid var(--xp-line); }

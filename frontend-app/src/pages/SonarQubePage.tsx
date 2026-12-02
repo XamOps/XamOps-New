@@ -24,7 +24,9 @@ function getRatingStyle(rating: Rating | undefined): { bg: string; text: string;
     case 'B': return { bg: 'bg-blue-50',    text: 'text-blue-700',    border: 'border-blue-200' };
     case 'C': return { bg: 'bg-amber-50',   text: 'text-amber-700',   border: 'border-amber-200' };
     case 'D': return { bg: 'bg-orange-50',  text: 'text-orange-700',  border: 'border-orange-200' };
-    default:  return { bg: 'bg-red-50',     text: 'text-red-700',     border: 'border-red-200' };
+    case 'E': return { bg: 'bg-red-50',     text: 'text-red-700',     border: 'border-red-200' };
+    // No rating reported: neutral, not the worst grade.
+    default:  return { bg: 'bg-[rgba(0,0,0,0.03)]', text: 'text-[rgba(0,0,0,0.45)]', border: 'border-[rgba(0,0,0,0.08)]' };
   }
 }
 
@@ -97,8 +99,8 @@ const MetricCard: React.FC<{
 const SonarQubePage: React.FC = () => {
   const {
     projects, selectedProjectId, metrics,
-    isLoading, isRefreshing, error, modalError,
-    setSelectedProjectId, refreshMetrics, addProject, deleteProject,
+    isLoading, isRefreshing, error, projectsFailed, modalError,
+    setSelectedProjectId, refreshMetrics, reload, addProject, deleteProject,
   } = useSonarQube();
 
   const [isManageModalOpen, setIsManageModalOpen]     = useState(false);
@@ -213,13 +215,18 @@ const SonarQubePage: React.FC = () => {
       </div>
 
       {/* Error */}
-      {error && (
-        <div className="bg-white border border-red-200 rounded-xl p-4 shadow-sm flex items-start gap-3">
+      {error && !isLoading && (
+        <div className="bg-white border border-red-200 rounded-xl p-4 shadow-sm flex items-start gap-3" role="alert">
           <Icon icon="mdi:alert-circle-outline" width={16} color="#DC2626" className="mt-0.5 flex-shrink-0" />
-          <div>
+          <div className="flex-1">
             <h4 className="font-bold text-red-800 text-[13px]">Error</h4>
             <p className="text-[12px] text-red-700 mt-0.5">{error}</p>
           </div>
+          <button onClick={reload}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-red-700 border border-red-200 hover:bg-red-50 rounded-lg transition-colors flex-shrink-0">
+            <Icon icon="mdi:refresh" width={13} />
+            Retry
+          </button>
         </div>
       )}
 
@@ -240,8 +247,8 @@ const SonarQubePage: React.FC = () => {
         </motion.div>
       )}
 
-      {/* No projects */}
-      {!isLoading && projects.length === 0 && (
+      {/* No projects — only when the list loaded and is empty, not when loading it failed */}
+      {!isLoading && !projectsFailed && projects.length === 0 && (
         <motion.div key="no-projects" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18, ease: 'easeOut' }}>
           <div className="bg-white border border-[rgba(0,0,0,0.08)] rounded-xl py-16 shadow-sm text-center">
             <div className="w-14 h-14 bg-[rgba(0,0,0,0.03)] border border-[rgba(0,0,0,0.06)] rounded-xl flex items-center justify-center mx-auto mb-4">

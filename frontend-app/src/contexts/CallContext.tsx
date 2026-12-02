@@ -27,7 +27,9 @@ import { showNotification, initNotificationService } from '../utils/notification
 import {
   acceptCall,
   beaconLeaveCall,
+  clearMissedCalls as clearMissedCallsApi,
   declineCall,
+  dismissMissedCall as dismissMissedCallApi,
   fetchActiveCall,
   fetchCallQueue,
   fetchMissedCalls,
@@ -81,12 +83,11 @@ const RECONNECT_MAX_MS = 30000;
 const NO_ANSWER_TOAST_MS = 12000;
 
 /**
- * Missed calls the user has already seen and cleared. Persisted locally because
- * the server has no per-user "read" state — a missed call stays in the record
- * forever, so without this the badge would only ever grow. Dismissal is a
- * client-side convenience, not a state that needs to survive across devices.
+ * Where dismissed missed calls used to be remembered, before the server took that
+ * over. The list was capped at 500 ids, so past that point cleared calls came back
+ * on reload. Only read now to delete the leftover entry.
  */
-const DISMISSED_MISSED_KEY = 'xamops.calls.dismissedMissed';
+const LEGACY_DISMISSED_MISSED_KEY = 'xamops.calls.dismissedMissed';
 
 /**
  * Cross-tab channel for "this user is on a call".
@@ -106,26 +107,9 @@ type TabSyncMessage =
   | { kind: 'in-call'; callId: number }
   | { kind: 'free' }
   /** Sent by a newly opened tab so an existing in-call tab re-announces itself. */
-  | { kind: 'who-is-on-a-call' };
-
-const loadDismissedMissed = (): number[] => {
-  try {
-    const raw = localStorage.getItem(DISMISSED_MISSED_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((n): n is number => typeof n === 'number') : [];
-  } catch {
-    return [];
-  }
-};
-
-const persistDismissedMissed = (ids: number[]) => {
-  try {
-    // Cap the stored set so it cannot grow without bound as calls accumulate.
-    localStorage.setItem(DISMISSED_MISSED_KEY, JSON.stringify(ids.slice(-500)));
-  } catch {
-    /* storage full or unavailable — dismissal simply won't persist this session */
-  }
-};
+  | { kind: 'who-is-on-a-call' }
+  /** This tab cleared missed calls; the others reload the list so their bell matches. */
+  | { kind: 'missed-changed' };
 
 interface CallContextValue {
   phase: LocalCallPhase;
@@ -194,8 +178,7 @@ export const CallProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // Assume available until the server says otherwise, so buttons do not flicker
   // disabled on first paint before the token request returns.
   const [callingEnabled, setCallingEnabled] = useState(true);
-  const [missedRaw, setMissedRaw] = useState<MissedCallEntry[]>([]);
-  const [dismissedMissed, setDismissedMissed] = useState<number[]>(() => loadDismissedMissed());
+  const [missedCalls, setMissedCalls] = useState<MissedCallEntry[]>([]);
 
   const stompRef = useRef<any>(null);
   // stompRef is only set once the handshake completes, so it cannot by itself
@@ -746,6 +729,11 @@ export const CallProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return;
       }
 
+      if (message.kind === 'missed-changed') {
+        refreshMissedRef.current();
+        return;
+      }
+
       // Another tab is on a call. Ignore its own echo of the call we are both aware
       // of, then stand down from anything we are currently ringing for.
       if (message.callId === activeCallIdRef.current) return;
@@ -860,7 +848,7 @@ export const CallProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const list = await fetchMissedCalls();
       // This provider wraps the whole app and sits above its error boundary, so
       // a non-array body here would blank the page rather than drop a badge.
-      if (mountedRef.current) setMissedRaw(Array.isArray(list) ? list : []);
+      if (mountedRef.current) setMissedCalls(Array.isArray(list) ? list : []);
     } catch {
       // The badge is supplementary; a failed fetch just leaves the last known set.
     }
@@ -869,34 +857,68 @@ export const CallProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     void refreshMissedCalls();
   };
 
-  const dismissMissedCall = useCallback((participantId: number) => {
-    setDismissedMissed(prev => {
-      if (prev.includes(participantId)) return prev;
-      const next = [...prev, participantId];
-      persistDismissedMissed(next);
-      return next;
-    });
+  // The server now remembers what was cleared, so the old browser-side list is
+  // dead weight. Drop it once rather than leave it sitting in every user's storage.
+  useEffect(() => {
+    try {
+      localStorage.removeItem(LEGACY_DISMISSED_MISSED_KEY);
+    } catch {
+      /* storage unavailable; nothing to clean up */
+    }
   }, []);
 
+  /** Tells the other tabs to reload their missed list after this one cleared some. */
+  const announceMissedChanged = useCallback(() => {
+    try {
+      tabSyncRef.current?.postMessage({ kind: 'missed-changed' } satisfies TabSyncMessage);
+    } catch {
+      /* a closed channel during teardown is not worth reporting */
+    }
+  }, []);
+
+  /**
+   * Both clear actions hide the calls straight away, then ask the server to record
+   * it. Whatever the outcome, the list is reloaded afterwards: on failure that
+   * puts the calls back, and on success it corrects a fetch that was already in
+   * flight when the user clicked and would otherwise bring a cleared call back.
+   */
+  const dismissMissedCall = useCallback(
+    (participantId: number) => {
+      setMissedCalls(prev => prev.filter(m => m.participantId !== participantId));
+      dismissMissedCallApi(participantId)
+        .then(announceMissedChanged)
+        .catch(() => {
+          gooeyToast.error('Could not clear the missed call');
+        })
+        .finally(() => {
+          void refreshMissedCalls();
+        });
+    },
+    [announceMissedChanged, refreshMissedCalls]
+  );
+
   const clearMissedCalls = useCallback(() => {
-    setDismissedMissed(prev => {
-      const next = Array.from(new Set([...prev, ...missedRaw.map(m => m.participantId)]));
-      persistDismissedMissed(next);
-      return next;
-    });
-  }, [missedRaw]);
+    if (missedCalls.length === 0) return;
+    // The newest call on screen. Anything missed after the user opened the bell has
+    // a higher id and stays, so nothing is cleared before it has been seen.
+    const upTo = Math.max(...missedCalls.map(m => m.participantId));
+    setMissedCalls(prev => prev.filter(m => m.participantId > upTo));
+    clearMissedCallsApi(upTo)
+      .then(announceMissedChanged)
+      .catch(() => {
+        gooeyToast.error('Could not clear missed calls');
+      })
+      .finally(() => {
+        void refreshMissedCalls();
+      });
+  }, [missedCalls, announceMissedChanged, refreshMissedCalls]);
 
   // Load the standing missed list once identity is known, and refresh it when a
   // call ends so a miss that happened while we were away is waiting for us.
   useEffect(() => {
     if (isAuthenticated) void refreshMissedCalls();
-    else setMissedRaw([]);
+    else setMissedCalls([]);
   }, [isAuthenticated, refreshMissedCalls]);
-
-  const missedCalls = useMemo(() => {
-    const seen = new Set(dismissedMissed);
-    return missedRaw.filter(m => !seen.has(m.participantId));
-  }, [missedRaw, dismissedMissed]);
 
   // ─── Actions ───────────────────────────────────────────────────────────────
 

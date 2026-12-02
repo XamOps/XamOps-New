@@ -98,7 +98,9 @@ describe('Overview › Summary, laid out like the cast.ai Dashboard (23b)', () =
   });
 
   it('rolls out the v3 system: PageTemplate, one hero MetricStrip row, and the kept sections', async () => {
-    renderPanel();
+    // Without Kubescape: its own alert ("Cluster compliance score: …") reaches Needs attention, and
+    // this check is about the page never showing a cluster score of its own.
+    renderPanel({ dashboard: clone((d) => { d.kubescape = null; }) });
     // FEAT-002: the page is a PageTemplate (one [data-k8s-redesigned-main] region) with a single
     // hero MetricStrip row. The duplicate Cluster / Nodes / Pods summary cards are GONE — the sticky
     // ClusterStatusStrip owns those vitals — so those regions no longer exist on this page.
@@ -167,7 +169,7 @@ describe('Overview › Summary, laid out like the cast.ai Dashboard (23b)', () =
 
   // BUG A: the Summary hero Monthly cost must show the SAME real cluster cost the Automation ›
   // Overview hero shows (from the Workload-autoscaler cost roll-up), even when the agent-dashboard
-  // cost source reports nothing. The demo roll-up prices the cluster at $47.52/mo → $48.
+  // cost source reports nothing. The demo roll-up prices the cluster at $94.63/mo → $95.
   it('shows the roll-up cluster monthly cost when the dashboard has no cost source (matches Automation)', async () => {
     renderPanel({ dashboard: clone((d) => { delete d.agentCostMetrics; delete d.openCost; delete d.costMetrics; }) });
     const strip = await waitFor(() => {
@@ -175,7 +177,7 @@ describe('Overview › Summary, laid out like the cast.ai Dashboard (23b)', () =
       expect(s?.querySelector('[data-hero-cost="rollup"]')).not.toBeNull();
       return s!;
     });
-    expect(strip.querySelector('[data-hero-cost="rollup"]')).toHaveTextContent('$48/mo');
+    expect(strip.querySelector('[data-hero-cost="rollup"]')).toHaveTextContent('$95/mo');
     expect(strip).toHaveTextContent('from the Workload autoscaler cost roll-up');
     expect(strip).not.toHaveTextContent('$0');
   });
@@ -253,12 +255,12 @@ describe('Overview › Summary, laid out like the cast.ai Dashboard (23b)', () =
     const buckets = [...card.querySelectorAll('[data-bucket]')].map((b) => `${(b as HTMLElement).dataset.bucket}=${b.querySelector('dd')!.textContent}`);
     expect(buckets).toEqual(['Over-provisioned=2', 'Needs more resources=3', 'Right-sized=1', 'Left alone=1', 'Skipped=2']);
     expect(card).toHaveTextContent('9 workloads analysed · 3 need more resources');
-    // FEAT-002: the demo now carries a cost roll-up ($6.84/mo saved, 2 of 3 priced), so the money
+    // FEAT-002: the demo now carries a cost roll-up ($7.46/mo saved, 9 of 9 priced), so the money
     // figure leads via Delta and the freed-capacity figure is no longer the headline.
     const savings = card.querySelector('[data-money-savings]')!;
-    expect(savings).toHaveTextContent('$7/mo'); // formatMoney renders whole dollars above $1 (6.84 → $7)
+    expect(savings).toHaveTextContent('$7/mo'); // formatMoney renders whole dollars above $1 (7.46 → $7)
     expect(savings).toHaveTextContent('saved');
-    expect(card.querySelector('[data-priced-line]')).toHaveTextContent('2 of 3 priced');
+    expect(card.querySelector('[data-priced-line]')).toHaveTextContent('9 of 9 priced');
     expect(card.querySelector('[data-freed]')).toBeNull();
     const target = resolved(within(card).getByRole('link', { name: REVIEW_SUGGESTIONS }).getAttribute('href')!);
     expect([target.tab, target.sub, target.corrected]).toEqual(['automation', 'workload-autoscaler', null]);
@@ -326,7 +328,10 @@ describe('Overview › Summary, laid out like the cast.ai Dashboard (23b)', () =
   });
 
   it('keeps namespace utilisation, the top pods and the data sources below', async () => {
-    renderPanel();
+    // A source the cluster sends but the dashboard doesn't show (Kubescape switched off) says so.
+    const caps = demoCapabilities(ACCOUNT)!;
+    caps.clusters[0].dataSources = caps.clusters[0].dataSources.map((s) => (s.type === 'kubescape-compliance' ? { ...s, displayed: false } : s));
+    renderPanel({ caps });
     const namespaces = await screen.findByRole('region', { name: 'Namespace utilisation' });
     expect(within(namespaces).getByRole('table', { name: 'Namespace utilisation' })).toBeInTheDocument();
     expect(region('Top CPU pods')).toHaveTextContent('prometheus-0');

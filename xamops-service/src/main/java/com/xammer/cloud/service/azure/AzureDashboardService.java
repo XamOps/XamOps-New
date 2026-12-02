@@ -11,6 +11,9 @@ import com.xammer.cloud.dto.azure.AzureSecurityResponse;
 import com.xammer.cloud.repository.CachedDataRepository;
 import com.xammer.cloud.repository.CloudAccountRepository;
 import com.xammer.cloud.dto.azure.AzureWasteItem;
+import com.xammer.cloud.dto.azure.AzureRightsizingRecommendation;
+import com.xammer.cloud.dto.azure.AzureRightsizingResponse;
+import com.xammer.cloud.service.security.SecuritySeverity;
 import com.xammer.cloud.service.RedisCacheService;
 import com.xammer.cloud.service.azure.AzureBillingDataIngestionService;
 import org.slf4j.Logger;
@@ -812,7 +815,87 @@ public class AzureDashboardService {
     }
 
     /**
-     * Sets the dashboard's optimization summary from the cached waste scan.
+     * Potential savings as the Azure FinOps page computes it (AzureFinOpsService, step 6): billable
+     * waste plus priced rightsizing, with a resource in both lists counted once, at its waste
+     * figure. Deleting and resizing the same VM are alternatives, not additions.
+     *
+     * <p>The dashboard used waste alone, while its card is described as combined rightsizing and
+     * waste savings and AWS's adds both, so the two Azure screens could not agree.
+     */
+    static double potentialSavings(List<AzureWasteItem> waste, List<AzureRightsizingRecommendation> rightsizing) {
+        Set<String> wasteNames = waste.stream()
+                .map(AzureWasteItem::getResourceName)
+                .filter(n -> n != null && !n.isBlank())
+                .map(String::toLowerCase)
+                .collect(Collectors.toSet());
+        double wasteTotal = waste.stream()
+                .filter(AzureWasteItem::isBillableWaste)
+                .mapToDouble(AzureWasteItem::getMonthlySavings)
+                .sum();
+        double rightsizingTotal = rightsizing.stream()
+                .filter(r -> !r.isSavingsUnknown())
+                .filter(r -> r.getResourceName() == null || !wasteNames.contains(r.getResourceName().toLowerCase()))
+                .mapToDouble(AzureRightsizingRecommendation::getMonthlySavings)
+                .sum();
+        return wasteTotal + rightsizingTotal;
+    }
+
+    /**
+     * The cached rightsizing recommendations, Redis then the DB snapshot, without a live Advisor
+     * call (the dashboard does not start scans). Empty when neither is cached.
+     */
+    private List<AzureRightsizingRecommendation> cachedRightsizing(String accountId,
+            AzureBillingCurrencyService.BillingCurrency billing) {
+        try {
+            AzureRightsizingResponse response = redisCache
+                    .get(RIGHTSIZING_CACHE_PREFIX + accountId, AzureRightsizingResponse.class)
+                    .orElse(null);
+            if (response == null) {
+                Optional<CachedData> snapshot = cachedDataRepository.findById(RIGHTSIZING_DB_PREFIX + accountId);
+                if (snapshot.isPresent() && snapshot.get().getJsonData() != null) {
+                    response = objectMapper.readValue(snapshot.get().getJsonData(), AzureRightsizingResponse.class);
+                }
+            }
+            if (response == null || response.getRecommendations() == null) {
+                log.debug("No cached Azure rightsizing for {} — potential savings counts waste only", accountId);
+                return List.of();
+            }
+            AzureRightsizingResponse converted = billingCurrencyService.toBillingCurrency(response, billing);
+            return converted.getRecommendations() == null ? List.of() : converted.getRecommendations();
+        } catch (Exception e) {
+            log.warn("Cached Azure rightsizing unreadable for {}: {}", accountId, e.getMessage());
+            return List.of();
+        }
+    }
+
+    /**
+     * Critical alerts as the Azure Alerts page counts them: items in its list
+     * ({@code /azure/cloudguard/alerts}) whose severity is CRITICAL. Cost spikes are MEDIUM there,
+     * so this is the active Defender alerts Defender rates critical.
+     *
+     * <p>It was the number of billable waste findings, so "Critical Alerts 7" sat beside an Alerts
+     * page with no critical alert on it. Reads Defender through its own cache.
+     */
+    private long criticalAlerts(String accountId) {
+        try {
+            AzureSecurityResponse security = azureSecurityService.getSecurityData(accountId, false);
+            if (security == null || security.getAlerts() == null) return 0;
+            return security.getAlerts().stream()
+                    .filter(a -> "Active".equalsIgnoreCase(a.getStatus()))
+                    .filter(a -> SecuritySeverity.CRITICAL.equals(SecuritySeverity.normalize(a.getSeverity())))
+                    .count();
+        } catch (Exception e) {
+            log.warn("Defender alerts unavailable for the critical-alert count of {}: {}", accountId, e.getMessage());
+            return 0;
+        }
+    }
+
+    /** AzureRightsizingService's cache keys, read here without a live Advisor call. */
+    private static final String RIGHTSIZING_CACHE_PREFIX = "azure:rightsizing:";
+    private static final String RIGHTSIZING_DB_PREFIX = "AZURE_RIGHTSIZING::";
+
+    /**
+     * Sets the dashboard's optimization summary from the cached waste and rightsizing scans.
      *
      * <p>This previously hardcoded {@code 0.0}, so the Azure dashboard asserted "Potential
      * Savings ₹0.00 — available to reclaim" and "No waste detected" while the Waste page for
@@ -838,22 +921,19 @@ public class AzureDashboardService {
                 return;
             }
 
-            // The cache holds USD savings; the dashboard prints them beside INR spend with ₹, so
-            // express them in the billing currency, as the Waste page now does.
-            List<AzureWasteItem> waste = billingCurrencyService.toBillingCurrency(
-                    cachedWaste.get(), billingCurrencyService.forSubscription(accountId));
-            double reclaimable = waste.stream()
-                    .filter(AzureWasteItem::isBillableWaste)
-                    .mapToDouble(AzureWasteItem::getMonthlySavings)
-                    .sum();
-            long billableCount = waste.stream().filter(AzureWasteItem::isBillableWaste).count();
+            // The caches hold USD; the dashboard prints beside billing-currency spend, so both lists
+            // are expressed in the billing currency, as the Waste, Rightsizing and FinOps pages are.
+            AzureBillingCurrencyService.BillingCurrency billing = billingCurrencyService.forSubscription(accountId);
+            List<AzureWasteItem> waste = billingCurrencyService.toBillingCurrency(cachedWaste.get(), billing);
+            List<AzureRightsizingRecommendation> rightsizing = cachedRightsizing(accountId, billing);
 
+            double total = potentialSavings(waste, rightsizing);
             DashboardData.OptimizationSummary summary = new DashboardData.OptimizationSummary();
-            summary.setTotalPotentialSavings(Math.round(reclaimable * 100.0) / 100.0);
-            summary.setCriticalAlertsCount(billableCount);
+            summary.setTotalPotentialSavings(Math.round(total * 100.0) / 100.0);
+            summary.setCriticalAlertsCount(criticalAlerts(accountId));
             dashboardData.setOptimizationSummary(summary);
-            log.info("Azure optimization summary for {}: {} reclaimable across {} billable findings",
-                    accountId, reclaimable, billableCount);
+            log.info("Azure optimization summary for {}: {} potential savings (waste + rightsizing), "
+                    + "{} critical alerts", accountId, total, summary.getCriticalAlertsCount());
         } catch (Exception e) {
             log.error("Error fetching optimization summary for account {}: {}", accountId, e.getMessage());
             dashboardData.setOptimizationSummary(null);

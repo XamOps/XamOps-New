@@ -47,6 +47,17 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     void deleteSonarqubeProjectsByUserId(@Param("id") Long id);
 
     /**
+     * Unlinks the user's Google and Microsoft sign-ins. Call this when an admin changes the
+     * user's email: xamops-service matches social logins by these ids before it looks at the
+     * email, so a link left over from the old address would keep logging that old account in
+     * as this user. Native because the columns are owned by xamops-service and not mapped on
+     * {@link AppUser}.
+     */
+    @Modifying
+    @Query(value = "UPDATE app_user SET google_sub = NULL, microsoft_sub = NULL WHERE id = :id", nativeQuery = true)
+    void clearSocialLoginLinks(@Param("id") Long id);
+
+    /**
      * Finds all users associated with a specific client ID.
      * @param clientId The ID of the client.
      * @return A list of AppUser entities.

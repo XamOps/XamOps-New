@@ -68,7 +68,11 @@ const WarPage: React.FC<WarPageProps> = ({ provider, baselineSize }) => {
   const selectedAccountId = selectedAccountIds.length > 0 ? selectedAccountIds[0] : null;
   // The route fixes which provider this page serves; the selector decides whether the
   // chosen account actually matches it.
-  const selectedProvider = selectedAccountDisplay?.provider ?? 'AWS';
+  // Unknown while the account list loads: falling back to 'AWS' showed the Azure and GCP pages a
+  // provider-mismatch screen on every load.
+  const selectedProvider = selectedAccountDisplay?.provider ?? null;
+  const providerMatches = selectedProvider === null
+    || selectedProvider.toLowerCase() === provider.toLowerCase();
 
   const {
     report,
@@ -81,7 +85,9 @@ const WarPage: React.FC<WarPageProps> = ({ provider, baselineSize }) => {
     resetFilters,
     loadReport,
     exportCsv,
-  } = useWarData({ selectedAccountId });
+  // Only an account of this page's provider is scanned; a mismatched one used to start a scan
+  // (and a 404 or a scan under the wrong provider) behind the mismatch screen.
+  } = useWarData({ selectedAccountId: providerMatches ? selectedAccountId : null });
 
   const { setActions, clearActions } = useTopbar();
   const [activeTab, setActiveTab] = useTabState<WarTab>('priority');
@@ -211,8 +217,8 @@ const WarPage: React.FC<WarPageProps> = ({ provider, baselineSize }) => {
       <div className="space-y-3">
         {!selectedAccountId ? (
           <WarNoAccountState />
-        ) : selectedProvider !== provider ? (
-          <WarProviderMismatchState expected={provider} actual={selectedProvider} />
+        ) : !providerMatches ? (
+          <WarProviderMismatchState expected={provider} actual={selectedProvider ?? ''} />
         ) : (
           <AnimatePresence mode="wait">
             {isLoading && !report ? (

@@ -308,11 +308,11 @@ public class AzureReservationService {
             log.info("Read {} reservations that apply to {}", items.size(), subscriptionId);
             return items;
         } catch (AzureArmClient.AzureArmException e) {
-            addInventoryProblem(data, describeInventoryFailure("reservations", e));
+            reportInventoryFailure(data, "reservations", RESERVATIONS_READER, e);
             log.warn("Reservations could not be read for {}: {}", subscriptionId, e.getMessage());
             return new ArrayList<>();
         } catch (Exception e) {
-            addInventoryProblem(data, "Reservations could not be read: " + e.getMessage());
+            addInventoryProblem(data, "Reservations could not be read from Azure.");
             log.error("Error calling Reservations API for {}: {}", subscriptionId, e.getMessage());
             return new ArrayList<>();
         }
@@ -379,23 +379,39 @@ public class AzureReservationService {
         return best;
     }
 
-    /** Explains a failed inventory read in terms of the role Azure wants. */
-    private static String describeInventoryFailure(String kind, AzureArmClient.AzureArmException e) {
+    /** The tenant-level read roles, named as the Azure portal names them. */
+    static final String RESERVATIONS_READER = "Reservations Reader";
+    static final String SAVINGS_PLAN_READER = "Savings plan Reader";
+
+    /**
+     * Records a failed inventory read.
+     *
+     * <p>A denial records the missing role and one short sentence covering every denied check. Each
+     * check used to append its own copy of a long paragraph, so a principal missing both roles got
+     * the same instructions twice.
+     */
+    static void reportInventoryFailure(AzureReservationData data, String kind, String role,
+            AzureArmClient.AzureArmException e) {
         String message = e.getMessage() == null ? "" : e.getMessage();
         if (message.contains("HTTP 401") || message.contains("HTTP 403") || message.contains("denied access")) {
-            return "Azure denied access to " + kind + ". Reservations and savings plans are read at "
-                    + "tenant level: assign 'Reservations Reader' (on /providers/Microsoft.Capacity) and "
-                    + "'Savings plan Reader' (on /providers/Microsoft.BillingBenefits), or a reader role on "
-                    + "the reservation or savings plan orders, to the XamOps service principal.";
+            if (!data.getInventoryMissingRoles().contains(role)) {
+                data.getInventoryMissingRoles().add(role);
+            }
+            data.setInventoryUnavailableReason("XamOps does not yet have permission to read "
+                    + (data.getInventoryMissingRoles().size() > 1 ? "reservations and savings plans" : kind)
+                    + " for this Azure tenant.");
+            return;
         }
         if (message.contains("HTTP 429")) {
-            return "Azure rate-limited the " + kind + " request; it will be retried on the next refresh.";
+            addInventoryProblem(data, "Azure is rate-limiting " + kind + " requests; they will be retried on the next refresh.");
+            return;
         }
-        return "Azure returned an error for " + kind + ": " + message;
+        addInventoryProblem(data, "Azure returned an error for " + kind + ".");
     }
 
     private static void addInventoryProblem(AzureReservationData data, String problem) {
         String existing = data.getInventoryUnavailableReason();
+        if (existing != null && existing.contains(problem)) return;
         data.setInventoryUnavailableReason(existing == null ? problem : existing + " " + problem);
     }
 
@@ -449,11 +465,11 @@ public class AzureReservationService {
             log.info("Read {} savings plans that apply to {}", items.size(), subscriptionId);
             return items;
         } catch (AzureArmClient.AzureArmException e) {
-            addInventoryProblem(data, describeInventoryFailure("savings plans", e));
+            reportInventoryFailure(data, "savings plans", SAVINGS_PLAN_READER, e);
             log.warn("Savings plans could not be read for {}: {}", subscriptionId, e.getMessage());
             return new ArrayList<>();
         } catch (Exception e) {
-            addInventoryProblem(data, "Savings plans could not be read: " + e.getMessage());
+            addInventoryProblem(data, "Savings plans could not be read from Azure.");
             log.error("Error calling Savings Plans API for {}: {}", subscriptionId, e.getMessage());
             return new ArrayList<>();
         }

@@ -39,4 +39,8 @@ export interface AzureSecurityData {
   alerts: AzureSecurityAlert[];
   assessments: AzureSecurityAssessment[]; // Unhealthy only
   scoreControls: AzureSecureScoreControl[]; // per-control breakdown
+  /** Defender parts that could not be read ("alerts", "assessments", ...): unknown, not empty. */
+  unavailable?: string[];
+  /** Why the fetch failed, for API_ERROR / PERMISSION_ERROR. */
+  errorMessage?: string | null;
 }

@@ -3,6 +3,7 @@ package com.xammer.cloud.controller.call;
 import com.xammer.cloud.domain.call.CallParticipant;
 import com.xammer.cloud.domain.call.CallSession;
 import com.xammer.cloud.dto.call.CallSessionDto;
+import com.xammer.cloud.dto.call.ClearMissedCallsRequest;
 import com.xammer.cloud.dto.call.CallTokenResponse;
 import com.xammer.cloud.dto.call.InitiateCallRequest;
 import com.xammer.cloud.dto.call.InvitableUserDto;
@@ -372,6 +373,42 @@ public class CallController {
                 .map(this::toMissedEntry)
                 .collect(Collectors.toList());
         return ResponseEntity.ok(missed);
+    }
+
+    /**
+     * Clears one missed call from this user's bell.
+     *
+     * Always 204 for a signed-in user: a call that is already cleared, or is not
+     * theirs, is left untouched and reported the same way, so the response says
+     * nothing about other people's calls.
+     */
+    @PostMapping("/missed/{participantId}/dismiss")
+    public ResponseEntity<?> dismissMissed(@PathVariable Long participantId, Authentication authentication) {
+        CallUserPrincipal me = principalFactory.fromAuthentication(authentication);
+        if (me == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        callService.dismissMissed(me.getUserId(), participantId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Clears this user's missed calls up to the newest one they could see. */
+    @PostMapping("/missed/clear")
+    public ResponseEntity<?> clearMissed(@RequestBody(required = false) ClearMissedCallsRequest request,
+            Authentication authentication) {
+        CallUserPrincipal me = principalFactory.fromAuthentication(authentication);
+        if (me == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        // Required rather than defaulting to "everything": without the bound, a call
+        // missed while the request was in flight would be cleared unseen.
+        if (request == null || request.getUpToParticipantId() == null) {
+            return ResponseEntity.badRequest().body(error("upToParticipantId is required"));
+        }
+        int cleared = callService.dismissMissedUpTo(me.getUserId(), request.getUpToParticipantId());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("cleared", cleared);
+        return ResponseEntity.ok(body);
     }
 
     private Map<String, Object> toMissedEntry(CallParticipant p) {

@@ -97,10 +97,14 @@ public class XamSecureService {
     public List<Map<String, Object>> getThreatPolicies(Long clientId, String accountId) {
         List<String> ids = resolveAccountIds(clientId, accountId);
         if (ids.isEmpty() || !apiClient.isConfigured()) return List.of();
+        // Policies apply across the shared organization, but v1's open_issues counts every
+        // tenant's detections. Only the org owner sees it; the cache holds the raw rows, so the
+        // redaction is applied on the way out and a shared cache entry cannot leak it.
+        boolean orgOwner = ownsOrgLevelData(clientId, accountId);
         String cacheKey = "xamsecure:policies:" + clientId;
         Optional<List<Map<String, Object>>> cached =
                 redisCacheService.get(cacheKey, new TypeReference<List<Map<String, Object>>>() {});
-        if (cached.isPresent()) return cached.get();
+        if (cached.isPresent()) return orgOwner ? cached.get() : withoutOrgOpenIssues(cached.get());
 
         List<Map<String, Object>> rows = new ArrayList<>();
         try {
@@ -148,7 +152,18 @@ public class XamSecureService {
             log.warn("[Upwind] v2 threat policy merge failed: {}", e.getMessage());
         }
         if (!rows.isEmpty()) redisCacheService.put(cacheKey, rows, APISEC_CACHE_MINUTES);
-        return rows;
+        return orgOwner ? rows : withoutOrgOpenIssues(rows);
+    }
+
+    /** Copies with {@code openIssues} null: unknown for this tenant, rather than another's count. */
+    private static List<Map<String, Object>> withoutOrgOpenIssues(List<Map<String, Object>> rows) {
+        List<Map<String, Object>> out = new ArrayList<>(rows.size());
+        for (Map<String, Object> r : rows) {
+            Map<String, Object> m = new LinkedHashMap<>(r);
+            m.put("openIssues", null);
+            out.add(m);
+        }
+        return out;
     }
 
     /**
@@ -158,6 +173,9 @@ public class XamSecureService {
     public List<Map<String, Object>> getWorkflows(Long clientId, String accountId) {
         List<String> ids = resolveAccountIds(clientId, accountId);
         if (ids.isEmpty() || !apiClient.isConfigured()) return List.of();
+        // The organization's automation config, not the tenant's: withheld from everyone but
+        // the org owner, as the Code tab's scan history is.
+        if (!ownsOrgLevelData(clientId, accountId)) return List.of();
         String cacheKey = "xamsecure:workflows:" + clientId;
         Optional<List<Map<String, Object>>> cached =
                 redisCacheService.get(cacheKey, new TypeReference<List<Map<String, Object>>>() {});
@@ -374,7 +392,10 @@ public class XamSecureService {
         // Identity: prefer the inventory asset, else fall back to whichever finding we have.
         Map<String, Object> identity = new LinkedHashMap<>();
         identity.put("resourceId", resourceId);
-        inventoryRepo.findByCloudResourceId(resourceId).ifPresentOrElse(a -> {
+        // Scoped to the caller's accounts. The unscoped lookup returned another tenant's asset
+        // name, account and region for any resource id, and threw (a 500) when two accounts held
+        // an asset with the same id.
+        inventoryRepo.findFirstByCloudResourceIdAndCloudAccountIdIn(resourceId, ids).ifPresentOrElse(a -> {
             identity.put("name", a.getName());
             identity.put("resourceType", a.getLabel());
             identity.put("assetCategory", a.getAssetCategory());
@@ -1059,11 +1080,12 @@ public class XamSecureService {
      * tenant that connected the repository. Configuration is the honest place for it. Empty
      * means withheld from everyone, so an unconfigured environment cannot leak.
      */
-    private boolean ownsOrgLevelData(Long clientId) {
+    private boolean ownsOrgLevelData(Long clientId, String accountScope) {
         Set<String> owners = shiftLeftOwnerAccountIds();
         if (owners.isEmpty()) return false;
         // Must own every configured account, so adding one narrows access rather than widening it.
-        return resolveAccountIds(clientId, null).containsAll(owners);
+        // accountScope narrows "owned" for a caller restricted to some of the client's accounts.
+        return resolveAccountIds(clientId, accountScope).containsAll(owners);
     }
 
     private Set<String> shiftLeftOwnerAccountIds() {
@@ -1083,7 +1105,7 @@ public class XamSecureService {
      * whole point of a shift-left view and is not derivable from the runtime vulnerability data:
      * that tells you what is deployed, this tells you what a specific commit is about to add.
      */
-    public Map<String, Object> getCodeScans(Long clientId, int limit) {
+    public Map<String, Object> getCodeScans(Long clientId, String accountScope, int limit) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("scans", List.of());
         out.put("available", false);
@@ -1091,7 +1113,7 @@ public class XamSecureService {
             out.put("unavailableReason", "Upwind is not configured.");
             return out;
         }
-        if (!ownsOrgLevelData(clientId)) {
+        if (!ownsOrgLevelData(clientId, accountScope)) {
             // Deliberately phrased as a fact about the caller's own accounts, not as a hint that
             // someone else's scans exist. Whether this organization does CI scanning at all is
             // itself information about another tenant.
@@ -1156,14 +1178,14 @@ public class XamSecureService {
      * Only fingerprints from the scan search are accepted, and an all-empty result is reported as
      * a clean scan rather than an error.
      */
-    public Map<String, Object> getCodeScanFindings(Long clientId, String fingerprint) {
+    public Map<String, Object> getCodeScanFindings(Long clientId, String accountScope, String fingerprint) {
         if (fingerprint == null || fingerprint.isBlank() || !apiClient.isConfigured()) {
             return Map.of();
         }
         // The fingerprint arrives from the client and Upwind answers 200 for any tenant's
         // fingerprint, echoing unknown ones back — so a caller who cannot see the list must not be
         // able to read a result by guessing one.
-        if (!ownsOrgLevelData(clientId)) {
+        if (!ownsOrgLevelData(clientId, accountScope)) {
             return Map.of();
         }
         JsonNode r;
@@ -1235,17 +1257,19 @@ public class XamSecureService {
      * environment" state, and it is reported as unscored rather than as 0% — the difference
      * between "nothing to check" and "everything failed" is the whole point of the column.
      */
-    public Map<String, Object> getFrameworkControls(Long clientId, String frameworkId) {
+    public Map<String, Object> getFrameworkControls(Long clientId, String accountId, String frameworkId) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("frameworkId", frameworkId);
         out.put("controls", List.of());
-        List<String> ids = resolveAccountIds(clientId, null);
+        // Honours the account picker, as the framework list does; it read every owned account.
+        List<String> ids = resolveAccountIds(clientId, accountId);
         if (ids.isEmpty() || frameworkId == null || frameworkId.isBlank()
                 || !apiClient.isConfigured()) {
             return out;
         }
 
-        String cacheKey = "xamsecure:controls:" + clientId + ":" + frameworkId;
+        String cacheKey = "xamsecure:controls:" + clientId + ":"
+                + (accountId == null || accountId.isBlank() ? "all" : accountId) + ":" + frameworkId;
         Optional<Map<String, Object>> cached =
                 redisCacheService.get(cacheKey, new TypeReference<Map<String, Object>>() {});
         if (cached.isPresent()) return cached.get();
@@ -1253,17 +1277,14 @@ public class XamSecureService {
         List<Map<String, Object>> conditions = List.of(
                 Map.of("field", "framework_id", "operator", "eq", "value", List.of(frameworkId)));
 
-        Set<String> owned = new HashSet<>(ids);
+        Set<String> owned = ids.stream().map(String::toLowerCase).collect(Collectors.toSet());
         Map<String, ControlAgg> byRule = new LinkedHashMap<>();
-        int skippedForeign = 0;
         for (JsonNode f : apiClient.searchConfigurationFindingsV2(conditions, CONTROL_MAX_FINDINGS)) {
             // v2 findings carry the account on the resource, so unlike threat stories these can
-            // be scoped properly. Anything outside the caller's accounts is dropped.
+            // be scoped properly. Anything outside the caller's accounts is dropped, and so is a
+            // finding with no account: it cannot be shown to belong to the caller.
             String acct = f.path("resource").path("cloud_account_id").asText(null);
-            if (acct != null && !owned.contains(acct)) {
-                skippedForeign++;
-                continue;
-            }
+            if (acct == null || !owned.contains(acct.toLowerCase())) continue;
             JsonNode rule = f.path("rule");
             String ruleId = rule.path("id").asText(null);
             if (ruleId == null || ruleId.isBlank()) continue;
@@ -1293,7 +1314,7 @@ public class XamSecureService {
                 .collect(Collectors.toList());
         out.put("controls", controls);
         out.put("controlCount", controls.size());
-        out.put("skippedOtherAccounts", skippedForeign);
+        // No count of the dropped findings: how many other tenants have is not ours to report.
         if (!controls.isEmpty()) redisCacheService.put(cacheKey, out, SUMMARY_CACHE_MINUTES);
         return out;
     }
@@ -1368,15 +1389,15 @@ public class XamSecureService {
      * label where it can be resolved. The id-shape detection below stays as the extraction
      * mechanism and as the fallback when no schema edge matches.
      */
-    public Map<String, Object> getAssetRelationships(Long clientId, String assetId) {
+    public Map<String, Object> getAssetRelationships(Long clientId, String accountId, String assetId) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("assetId", assetId);
         out.put("relationships", List.of());
         if (assetId == null || assetId.isBlank() || !apiClient.isConfigured()) return out;
 
         // Tenancy: only assets we already hold for this client, so the raw fetch cannot be used
-        // to read an asset belonging to another account.
-        List<String> ids = resolveAccountIds(clientId, null);
+        // to read an asset belonging to another account. {@code accountId} is the caller's scope.
+        List<String> ids = resolveAccountIds(clientId, accountId);
         if (ids.isEmpty()) return out;
         Optional<UpwindInventoryAsset> owned = inventoryRepo.findByUpwindId(assetId)
                 .filter(a -> a.getCloudAccountId() != null && ids.contains(a.getCloudAccountId()));
@@ -1781,12 +1802,16 @@ public class XamSecureService {
         if (requested.isEmpty()) {
             return owned;
         }
+        List<String> resolved = new ArrayList<>();
         for (String id : requested) {
-            if (!owned.contains(id)) {
-                throw new AccessDeniedException("Account not accessible: " + id);
-            }
+            // Case-insensitive, and resolved to the stored form: an Azure subscription GUID in a
+            // different case from the one typed at onboarding is the same subscription, and was
+            // refused. The stored form keeps every downstream lookup consistent.
+            String match = owned.stream().filter(o -> o.equalsIgnoreCase(id)).findFirst()
+                    .orElseThrow(() -> new AccessDeniedException("Account not accessible: " + id));
+            if (!resolved.contains(match)) resolved.add(match);
         }
-        return requested;
+        return resolved;
     }
 
     public Map<String, Object> getSummary(Long clientId, String accountId) {
@@ -2837,6 +2862,11 @@ public class XamSecureService {
             }
         }
 
+        // Upwind scores a framework across the whole shared organization, i.e. every tenant's
+        // accounts. Shown as this tenant's compliance it was another tenant's posture; for
+        // anyone but the org owner the score is withheld ("Not scored") rather than misattributed.
+        boolean orgOwner = ownsOrgLevelData(clientId, accountId);
+
         // Union of normalized keys: frameworks Upwind knows about + any that produced findings.
         Set<String> allKeys = new LinkedHashSet<>();
         allKeys.addAll(meta.keySet());
@@ -2883,6 +2913,7 @@ public class XamSecureService {
                 }
                 if (m.get("frameworkId") == null) m.put("frameworkId", textOrNull(v2, "id"));
             }
+            if (!orgOwner) m.put("score", null);
             return m;
         }).collect(Collectors.toList());
 
@@ -3593,10 +3624,10 @@ public class XamSecureService {
     }
 
     @org.springframework.transaction.annotation.Transactional
-    public void updateThreatStatus(Long clientId, String upwindId, String status) {
+    public void updateThreatStatus(Long clientId, String accountId, String upwindId, String status) {
         UpwindThreatDetection d = detectionRepo.findByUpwindId(upwindId)
                 .orElseThrow(() -> new AccessDeniedException("Not found"));
-        List<String> ids = resolveAccountIds(clientId, null);
+        List<String> ids = resolveAccountIds(clientId, accountId);
         if (d.getCloudAccountId() == null || !ids.contains(d.getCloudAccountId())) {
             throw new AccessDeniedException("Detection not accessible");
         }

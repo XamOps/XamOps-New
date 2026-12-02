@@ -3,9 +3,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolveDemoResponse } from './demoRouter';
 import { DEMO_MODE_KEY, DEMO_ROLE_KEY } from './demoConfig';
-import { demoCapabilities } from './k8sAutomationMockData';
+import { demoCapabilities, demoVerticalStatus } from './k8sAutomationMockData';
 import { resetAutoSpottingDemo } from './autospottingDemoData';
-import { demoAccounts, demoChargeTypes, demoK8sClusters,
+import { demoAccounts, demoChargeTypes, demoEksDashboard, demoK8sClusters,
   demoDbHealthView, demoDbLockWaits, demoDbReplication, demoAccessGraph, demoFkGraph } from './xamopsMockData';
 import { READINESS_KEYS } from '../types/k8sAutomation';
 import { isEmptyDashboard, nodeGroups, podCounts } from '../utils/k8sDerivations';
@@ -867,16 +867,52 @@ describe('demo router — node automation reads (ROLE_XAMOPS)', () => {
     expect(dashboard.agentStatus).toMatchObject({ mode: 'disabled', lastSyncAt: null });
   });
 
-  it('answers the consolidation plan honestly: NO_PLAN, with no invented nodes or savings', async () => {
-    for (const cluster of ['prod-eks-cluster', 'eu-eks-cluster']) {
-      expect(await readDemoBody(`${base(cluster)}/consolidation-plan?accountId=demo-aws-001`)).toEqual({
-        freshness: 'NO_PLAN',
-        generatedAt: null,
-        ageSeconds: null,
-        plan: null,
-        savings: null,
-      });
+  it('answers prod a current, priced consolidation plan built from the demo fleet, and eu no plan', async () => {
+    const prod = await readDemoBody(`${base('prod-eks-cluster')}/consolidation-plan?accountId=demo-aws-001`);
+    expect(prod).toMatchObject({ freshness: 'CURRENT', plan: { mode: 'analysis', actor: { kind: 'KARPENTER' } } });
+    expect(prod.ageSeconds).toBeLessThan(600); // CURRENT means under 10 minutes old
+    expect(prod.plan.summary).toEqual({ nodesEvaluated: 6, empty: 0, drain: 1, blocked: 5, kept: 0 });
+    // The summary counts what the lists hold, and every node is one the dashboard reports.
+    expect(prod.plan.moves).toHaveLength(prod.plan.summary.drain + prod.plan.summary.empty);
+    expect(prod.plan.blocked).toHaveLength(prod.plan.summary.blocked);
+    const nodeNames = demoEksDashboard.k8sNodes.map((n) => n.name).sort();
+    expect([...prod.plan.moves, ...prod.plan.blocked].map((x: any) => x.node.name).sort()).toEqual(nodeNames);
+    // Every pod that moves is a pod the dashboard has on the drained node.
+    const [move] = prod.plan.moves;
+    const podsOnNode = demoEksDashboard.k8sPods.filter((p) => p.nodeName === move.node.name).map((p) => `${p.namespace}/${p.name}`);
+    for (const p of move.pods) expect(podsOnNode).toContain(p.pod);
+    // Savings are the drained node's own monthly cost from the cost roll-up.
+    const fleet = demoVerticalStatus('prod-eks-cluster')!.cost!.nodeCosts!;
+    expect(prod.savings).toMatchObject({
+      projectedMonthlySavings: fleet.find((n) => n.nodeName === move.node.name)!.monthlyCost,
+      pricedNodes: 1,
+      unpricedNodes: 0,
+    });
+    expect(await readDemoBody(`${base('eu-eks-cluster')}/consolidation-plan?accountId=demo-aws-001`)).toEqual({
+      freshness: 'NO_PLAN',
+      generatedAt: null,
+      ageSeconds: null,
+      plan: null,
+      savings: null,
+    });
+  });
+
+  it('answers prod dry-run consolidation runs that change nothing, and eu none', async () => {
+    const prod = await readDemoBody(`${base('prod-eks-cluster')}/consolidation-runs?accountId=demo-aws-001`);
+    expect(prod.status).toBe('OK');
+    expect(prod.realizedSavings).toBeNull();
+    expect(prod.runs.length).toBeGreaterThan(0);
+    const times = prod.runs.map((r: any) => Date.parse(r.generatedAt));
+    expect([...times].sort((a, b) => b - a)).toEqual(times); // newest first
+    for (const run of prod.runs) {
+      expect(run).toMatchObject({ mode: 'simulate', dryRun: true, summary: { removed: 0, deferred: 0, podsEvicted: 0 } });
+      expect(run.nodes.every((n: any) => n.status === 'simulated')).toBe(true);
     }
+    expect(await readDemoBody(`${base('eu-eks-cluster')}/consolidation-runs?accountId=demo-aws-001`)).toEqual({
+      status: 'NO_RUNS',
+      runs: [],
+      realizedSavings: null,
+    });
   });
   it('answers the spot interruption history honestly: no invented events, the demo fleet share, handling not reported', async () => {
     const prod = await readDemoBody(`${base('prod-eks-cluster')}/spot-interruptions?accountId=demo-aws-001&days=90&limit=200`);
@@ -895,7 +931,7 @@ describe('demo router — node automation reads (ROLE_XAMOPS)', () => {
     expect(eu).toMatchObject({ windowDays: 30, fleet: { totalNodes: 3, spotNodes: 0, spotSharePct: 0 }, events: [] });
   });
 
-  it.each(['', '/node-fleet', '/rebalance-status', '/consolidation-plan', '/spot-interruptions'])('answers any other cluster 404 K8S_CLUSTER_NOT_REGISTERED (%s)', async (path) => {
+  it.each(['', '/node-fleet', '/rebalance-status', '/consolidation-plan', '/consolidation-runs', '/spot-interruptions'])('answers any other cluster 404 K8S_CLUSTER_NOT_REGISTERED (%s)', async (path) => {
     const response = resolveDemoResponse(`${base('staging-eks-cluster')}${path}${q}`);
     expect(response?.status).toBe(404);
     expect((await response!.json()).code).toBe('K8S_CLUSTER_NOT_REGISTERED');
@@ -908,6 +944,7 @@ describe('demo router — node automation reads (ROLE_XAMOPS)', () => {
     ['PUT', '/rebalancer'],
     ['PUT', '/consolidation-plan'],
     ['POST', '/consolidation-plan'],
+    ['POST', '/consolidation-runs'],
     ['POST', '/spot-interruptions'],
     ['POST', '/rebalance'],
     ['DELETE', '/node-templates/t1'],

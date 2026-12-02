@@ -47,6 +47,8 @@ export interface JenkinsJob {
   failureCategory?: string;
   failedStage?: string;
   lastBuild: JenkinsLastBuild | null;
+  /** The Jenkins connection (server) the job came from; sent back on builds/stages/logs calls. */
+  configId?: number;
 }
 
 export interface JenkinsBuild {

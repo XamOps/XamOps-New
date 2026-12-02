@@ -894,8 +894,32 @@ public class CallService {
 
     @Transactional(readOnly = true)
     public List<CallParticipant> missedFor(Long userId) {
-        return participantRepository.findByUserIdAndOutcomeOrderByIdDesc(
+        return participantRepository.findByUserIdAndOutcomeAndDismissedAtIsNullOrderByIdDesc(
                 userId, CallParticipant.Outcome.MISSED);
+    }
+
+    /**
+     * Clears one missed call from this user's bell.
+     *
+     * @return false when the row is not this user's missed call or was already
+     *         cleared; the caller treats both as done
+     */
+    @Transactional
+    public boolean dismissMissed(Long userId, Long participantId) {
+        return participantRepository.dismissMissed(participantId, userId,
+                LocalDateTime.now(), CallParticipant.Outcome.MISSED) > 0;
+    }
+
+    /**
+     * Clears this user's missed calls up to and including {@code upToParticipantId},
+     * the newest one they could see. Later misses stay on the bell.
+     *
+     * @return how many calls were cleared
+     */
+    @Transactional
+    public int dismissMissedUpTo(Long userId, Long upToParticipantId) {
+        return participantRepository.dismissMissedUpTo(userId, upToParticipantId,
+                LocalDateTime.now(), CallParticipant.Outcome.MISSED);
     }
 
     @Transactional(readOnly = true)

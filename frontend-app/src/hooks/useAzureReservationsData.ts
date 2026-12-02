@@ -19,6 +19,7 @@ const EMPTY_DATA: AzureReservationData = {
   mixedCurrencies: false,
   savingsUnavailableReason: null,
   inventoryUnavailableReason: null,
+  inventoryMissingRoles: [],
 };
 
 interface UseAzureReservationsDataReturn {
@@ -83,6 +84,7 @@ export const useAzureReservationsData = (
           mixedCurrencies: json.mixedCurrencies ?? false,
           savingsUnavailableReason: json.savingsUnavailableReason ?? null,
           inventoryUnavailableReason: json.inventoryUnavailableReason ?? null,
+          inventoryMissingRoles: Array.isArray(json.inventoryMissingRoles) ? json.inventoryMissingRoles : [],
         });
       } catch (err) {
         if (requestId !== requestSeq.current) return;

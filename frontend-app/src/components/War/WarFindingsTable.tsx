@@ -409,7 +409,8 @@ const WarFindingRow: React.FC<{
                 rel="noopener noreferrer"
                 className="text-[11.5px] font-medium text-[rgba(0,0,0,0.6)] underline underline-offset-2 hover:text-[rgba(0,0,0,0.88)] transition-colors flex items-center gap-1 pt-2"
               >
-                AWS documentation
+                {/* Azure and GCP references link to Microsoft and Google docs. */}
+                Documentation
                 <Icon icon="mdi:open-in-new" width={11} />
               </a>
             )}

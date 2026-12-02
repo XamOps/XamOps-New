@@ -42,7 +42,9 @@ const ThreatPoliciesTab: React.FC<Props> = ({ data, isLoading }) => {
   const totals = useMemo(() => ({
     policies: all.length,
     enabled: all.filter((p) => p.enabled).length,
-    openIssues: all.reduce((a, p) => a + (p.openIssues || 0), 0),
+    // Null when withheld: the count is organization-wide, so only the org owner receives it.
+    openIssues: all.some((p) => p.openIssues != null)
+      ? all.reduce((a, p) => a + (p.openIssues ?? 0), 0) : null,
     // Upwind's console keeps these two sets on separate sub-tabs and totals them in the header.
     // Showing the split makes the total reconcilable with theirs instead of looking arbitrary.
     classic: all.filter((p) => p.kind === 'CLASSIC').length,
@@ -97,7 +99,7 @@ const ThreatPoliciesTab: React.FC<Props> = ({ data, isLoading }) => {
                   <td className="px-5 py-3 text-gray-600">{prettyCategory(p.category)}</td>
                   <td className="px-5 py-3 text-gray-500">{prettyCategory(p.scope)}</td>
                   <td className="px-5 py-3">
-                    <span className={p.openIssues > 0 ? 'font-bold text-red-600' : 'text-gray-400'}>{p.openIssues}</span>
+                    <span className={(p.openIssues ?? 0) > 0 ? 'font-bold text-red-600' : 'text-gray-400'}>{p.openIssues ?? '—'}</span>
                   </td>
                   <td className="px-5 py-3 text-gray-500">{p.managedBy ?? '—'}</td>
                   <td className="px-5 py-3">
@@ -122,10 +124,11 @@ const ThreatPoliciesTab: React.FC<Props> = ({ data, isLoading }) => {
 };
 
 const Stat: React.FC<{
-  value: number; label: string; accent?: string; hint?: string;
+  value: number | null; label: string; accent?: string; hint?: string;
 }> = ({ value, label, accent, hint }) => (
   <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-5" title={hint}>
-    <p className={`text-2xl font-bold ${accent ?? 'text-gray-900'}`}>{value.toLocaleString()}</p>
+    <p className={`text-2xl font-bold ${value == null ? 'text-gray-400' : accent ?? 'text-gray-900'}`}>
+      {value == null ? '—' : value.toLocaleString()}</p>
     <p className="text-xs text-gray-500 mt-1">{label}</p>
     {hint && <p className="text-[10px] text-gray-400 mt-0.5">{hint}</p>}
   </div>

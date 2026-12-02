@@ -12,6 +12,15 @@ export interface SecurityFinding {
   description: string;
   complianceFramework?: string;
   controlId?: string;
+  /**
+   * A short name to show in place of `resourceId`, which on Azure and GCP is a long unique path
+   * (an ARM id, a GCP full resource name). AWS findings do not set it.
+   */
+  resourceName?: string;
+  /** The resource's type when the source states it (Azure ARM type). */
+  resourceType?: string;
+  /** The provider's id for the check (Defender assessment key, Prowler check id). */
+  checkId?: string;
 }
 
 export interface ProwlerStatus {

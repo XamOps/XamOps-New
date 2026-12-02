@@ -14,14 +14,17 @@ const AzurePerformancePage: React.FC = () => {
   const { selectedAccountIds } = useAccounts();
   const selectedAccountId = selectedAccountIds.length > 0 ? selectedAccountIds[0] : null;
 
-  const { performanceData, isLoading, isRefreshing, loadPerformanceData } =
+  const { performanceData, isLoading, isRefreshing, error, loadPerformanceData } =
     useAzurePerformanceData({ selectedAccountId });
 
-  const handleRefresh = () => {
+  // Stable, so the topbar actions effect does not re-run on every render.
+  const handleRefresh = React.useCallback(() => {
     loadPerformanceData(true);
-  };
+  }, [loadPerformanceData]);
 
   const insights = performanceData?.insights ?? [];
+  const failed = !performanceData || performanceData.status === 'API_ERROR'
+    || performanceData.status === 'PERMISSION_ERROR';
 
   return (
     <main className="flex-1 p-6 bg-white min-h-screen">
@@ -29,6 +32,7 @@ const AzurePerformancePage: React.FC = () => {
         <AzurePerformanceHeader
           selectedAccountId={selectedAccountId}
           isRefreshing={isRefreshing}
+          isLoading={isLoading}
           onRefresh={handleRefresh}
         />
 
@@ -52,13 +56,14 @@ const AzurePerformancePage: React.FC = () => {
           {selectedAccountId && (
             <motion.div key="content" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18, ease: 'easeOut' }} className="space-y-6">
               {/* Status banner (PERMISSION_ERROR / API_ERROR / NO_DATA) */}
-              <AzurePerformanceStatusBanner status={performanceData?.status ?? null} />
+              <AzurePerformanceStatusBanner status={performanceData?.status ?? null}
+                error={error} hasData={!!performanceData} />
 
               {/* KPI cards */}
               <AzurePerformanceKPICards performanceData={performanceData} isLoading={isLoading} />
 
               {/* Insights table */}
-              <AzurePerformanceInsightsTable insights={insights} isLoading={isLoading} />
+              <AzurePerformanceInsightsTable insights={insights} isLoading={isLoading} unavailable={failed} />
             </motion.div>
           )}
         </AnimatePresence>

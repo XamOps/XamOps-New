@@ -15,6 +15,9 @@ interface AlertsCostSectionProps {
   isLoading: boolean;
   incomplete: boolean;
   getAlertLink: (alert: AnomalyAlert) => AlertLink;
+  /** Overrides for a cloud other than AWS, whose anomaly source and window differ. */
+  description?: string;
+  emptyText?: string;
 }
 
 const AlertsCostSection: React.FC<AlertsCostSectionProps> = ({
@@ -23,16 +26,18 @@ const AlertsCostSection: React.FC<AlertsCostSectionProps> = ({
   isLoading,
   incomplete,
   getAlertLink,
+  description = 'Spend above what AWS Cost Explorer expected, in the last 14 days. Spikes under $1 are left out; the FinOps page lists every anomaly.',
+  emptyText = 'No cost spikes over $1 in the last 14 days.',
 }) => (
   <AlertsSection
     icon="mdi:chart-timeline-variant-shimmer"
     title="Cost spikes"
-    description="Spend above what AWS Cost Explorer expected, in the last 14 days. Spikes under $1 are left out; the FinOps page lists every anomaly."
+    description={description}
     total={total}
     visible={alerts.length}
     isLoading={isLoading}
     incomplete={incomplete}
-    emptyText="No cost spikes over $1 in the last 14 days."
+    emptyText={emptyText}
   >
     <ul>
       {alerts.map((alert) => (

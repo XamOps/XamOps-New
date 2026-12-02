@@ -213,10 +213,11 @@ public class AIOpsService {
         long outputTokens = usageLogRepo.sumOutputTokensSince(clientId, since);
 
         double avgLatency = usageLogRepo.avgLatencySince(clientId, since);
+        long requestsInPeriod = usageLogRepo.countRequestsSince(clientId, since);
 
         return new LlmKpis(totalSpend, requestsToday, requestsThisMonth,
                 todayVsYesterdayPct, monthVsLastMonthPct,
-                inputTokens, outputTokens, avgLatency);
+                inputTokens, outputTokens, avgLatency, requestsInPeriod);
     }
 
     public CostTrend getCostTrend(Long clientId, String period) {
@@ -1123,27 +1124,60 @@ public class AIOpsService {
         Long routedCount = usageLogRepo.countRoutedRequestsSince(clientId, since);
         List<Object[]> statsRows = usageLogRepo.routingStats(clientId, since);
 
-        double actualSpend = 0;
         List<RoutingSavingsEntry> savingsList = new ArrayList<>();
-        for (Object[] row : statsRows) {
-            String from = (String) row[0];
-            String to = (String) row[1];
-            long count = ((Number) row[2]).longValue();
-            double cost = ((Number) row[3]).doubleValue();
-            actualSpend += cost;
-            savingsList.add(new RoutingSavingsEntry(from, to, count, cost));
-        }
+        RoutingTotals totals = routingTotals(statsRows, savingsList);
 
         List<RoutingRuleDto> rules = getRoutingRules(clientId);
 
         return new RoutingStatsDto(
                 routedCount != null ? routedCount : 0,
-                0, // estimated savings calculated separately if needed
-                actualSpend,
-                0, // would-have-spent requires original model pricing lookup
+                totals.savings(),
+                totals.actualSpend(),
+                totals.wouldHaveSpent(),
                 rules,
                 savingsList
         );
+    }
+
+    record RoutingTotals(double actualSpend, double wouldHaveSpent, double savings) {}
+
+    /**
+     * Prices each routed group at the model it was routed away from, with the same tokens, using
+     * the proxy's pricing table. Savings and would-have-spent were hardcoded to 0.
+     *
+     * <p>A group whose original model has no price counts at its actual cost on both sides, so an
+     * unknown price never shows as a saving. Savings are never negative per group: a rule that
+     * routed to a dearer model contributes no saving.
+     *
+     * @param rows routingStats rows: routedFrom, model, count, cost, inputTokens, outputTokens
+     */
+    static RoutingTotals routingTotals(List<Object[]> rows, List<RoutingSavingsEntry> entries) {
+        double actualSpend = 0;
+        double comparableActual = 0;
+        double wouldHaveSpent = 0;
+        double savings = 0;
+        for (Object[] row : rows) {
+            String from = (String) row[0];
+            String to = (String) row[1];
+            long count = ((Number) row[2]).longValue();
+            double cost = ((Number) row[3]).doubleValue();
+            long inputTokens = row.length > 4 && row[4] != null ? ((Number) row[4]).longValue() : 0;
+            long outputTokens = row.length > 5 && row[5] != null ? ((Number) row[5]).longValue() : 0;
+            actualSpend += cost;
+            entries.add(new RoutingSavingsEntry(from, to, count, cost));
+
+            if (LlmProxyService.hasPricing(from)) {
+                double original = LlmProxyService.estimateCost(from, inputTokens, outputTokens);
+                wouldHaveSpent += original;
+                comparableActual += cost;
+                savings += Math.max(0, original - cost);
+            }
+        }
+        return new RoutingTotals(round6(actualSpend), round6(wouldHaveSpent + (actualSpend - comparableActual)), round6(savings));
+    }
+
+    private static double round6(double v) {
+        return Math.round(v * 1_000_000.0) / 1_000_000.0;
     }
 
     public List<RoutingHistoryEntry> getRoutingHistory(Long clientId, int page, int size) {

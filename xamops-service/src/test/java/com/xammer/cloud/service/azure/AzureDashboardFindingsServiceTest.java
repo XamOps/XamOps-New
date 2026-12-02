@@ -77,7 +77,7 @@ class AzureDashboardFindingsServiceTest {
     }
 
     @Test
-    @DisplayName("(a) waste findings → non-null summary with billable savings and billable count")
+    @DisplayName("(a) waste findings → billable savings; critical alerts are Defender's critical ones, not waste items")
     void wasteFindingsProduceOptimizationSummary() throws Exception {
         List<AzureWasteItem> waste = new ArrayList<>();
         waste.add(new AzureWasteItem("1", "disk-a", "Unattached Disk", "eastus", "idle", 10.0));
@@ -93,7 +93,24 @@ class AzureDashboardFindingsServiceTest {
 
         assertThat(data.getOptimizationSummary()).isNotNull();
         assertThat(data.getOptimizationSummary().getTotalPotentialSavings()).isEqualTo(35.5);
-        assertThat(data.getOptimizationSummary().getCriticalAlertsCount()).isEqualTo(2);
+        // It was the waste count (2): a recommendation count under an alert label.
+        assertThat(data.getOptimizationSummary().getCriticalAlertsCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("critical alerts count active Defender alerts rated critical, as the Azure Alerts page does")
+    void criticalAlertsCountActiveCriticalDefenderAlerts() throws Exception {
+        when(redisCache.get(eq(AzureWasteService.CACHE_PREFIX + SUB), any(TypeReference.class)))
+                .thenReturn(Optional.of(new ArrayList<>()));
+        List<com.xammer.cloud.dto.azure.AzureSecurityAlert> alerts = new ArrayList<>(List.of(
+                new com.xammer.cloud.dto.azure.AzureSecurityAlert("a1", "x", "Critical", "Active", "vm", "d", "t"),
+                new com.xammer.cloud.dto.azure.AzureSecurityAlert("a2", "x", "Critical", "Resolved", "vm", "d", "t"),
+                new com.xammer.cloud.dto.azure.AzureSecurityAlert("a3", "x", "High", "Active", "vm", "d", "t")));
+        when(azureSecurityService.getSecurityData(SUB, false)).thenReturn(new AzureSecurityResponse(
+                AzureSecurityResponse.Status.OK, 10, 20, alerts, new ArrayList<>()));
+        AzureDashboardData data = new AzureDashboardData();
+        invokeOptimizationSummary(data);
+        assertThat(data.getOptimizationSummary().getCriticalAlertsCount()).isEqualTo(1);
     }
 
     @Test

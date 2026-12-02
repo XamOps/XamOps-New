@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import XamPulsePage from '../XamPulsePage';
+import { TopbarProvider, useTopbar } from '../../contexts/TopbarContext';
 import { FleetHoneycomb } from '../../components/XamPulse/charts/Visuals';
 import { Drawer, EmptyState, ErrorState } from '../../components/XamPulse/ui/ui';
 import { XpApiError } from '../../api/xampulseErrors';
@@ -48,12 +49,34 @@ beforeEach(() => { installStorage(); window.localStorage.setItem('xp:demo', '1')
 afterEach(() => { cleanup(); window.localStorage.clear(); });
 
 describe('XamPulsePage in demo mode', () => {
-  it('shows the DEMO banner, landmarks and the sub-tab nav', async () => {
+  it('shows the DEMO banner and landmarks, and leaves section links and account choice to the sidebar', async () => {
     renderAt('/xampulse/overview');
     expect(await screen.findByText(/DEMO DATA: generated sample data/)).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'XamPulse sections' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'XamPulse sections' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('AWS account')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Skip to content' })).toBeInTheDocument();
+  });
+
+  it('puts the view controls in the app top bar with the theme switch hidden', async () => {
+    const TopbarActions: React.FC = () => <div data-testid="topbar">{useTopbar().actions}</div>;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <TopbarProvider>
+          <TopbarActions />
+          <MemoryRouter initialEntries={['/xampulse/overview']}>
+            <Routes><Route path="/xampulse/:tab" element={<XamPulsePage />} /></Routes>
+          </MemoryRouter>
+        </TopbarProvider>
+      </QueryClientProvider>
+    );
+    const bar = await screen.findByTestId('topbar');
+    expect(await within(bar).findByRole('group', { name: 'Time range' })).toBeInTheDocument();
+    expect(within(bar).getByRole('group', { name: 'Density' })).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Refresh data' })).toBeInTheDocument();
+    expect(within(bar).queryByRole('group', { name: 'Theme' })).not.toBeInTheDocument();
+    expect(bar.querySelector('[aria-label="Theme"]')).toHaveAttribute('hidden');
   });
 
   it('renders Mission Control with the narrative and a health score', async () => {

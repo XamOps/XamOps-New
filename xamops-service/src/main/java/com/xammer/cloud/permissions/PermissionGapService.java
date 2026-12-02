@@ -39,7 +39,9 @@ public class PermissionGapService {
         // All three providers are instrumented. The registry keys on the opaque provider
         // account id, so it needs no provider argument — getProviderAccountId already resolves
         // to the AWS account id, GCP project id or Azure subscription id as appropriate.
-        List<PermissionGap> gaps = registry.findByAccount(account.getProviderAccountId());
+        List<PermissionGap> gaps = registry.findByAccount(account.getProviderAccountId()).stream()
+                .filter(gap -> sameProvider(gap, account))
+                .collect(Collectors.toList());
 
         if (feature != null) {
             gaps = gaps.stream()
@@ -160,6 +162,23 @@ public class PermissionGapService {
             return "Azure portal";
         }
         return "AWS console";
+    }
+
+    /**
+     * Whether a recorded gap belongs to the same cloud as the account it is filed under.
+     *
+     * <p>The registry is keyed by the bare provider account id, so a request that hands one
+     * provider's id to another provider's API files that provider's failure under the wrong
+     * account. That happened when an Azure page, still mounted during an account switch, called
+     * Azure with an AWS account id: the lookup failed, an Azure "unreachable" gap was stored
+     * under the AWS id, and the AWS account showed "Account unreachable" (with AWS wording and an
+     * Azure action) while its data loaded fine. A gap from another cloud says nothing about this
+     * account, so it is ignored. Gaps with no provider predate the field and default to AWS.
+     */
+    private boolean sameProvider(PermissionGap gap, CloudAccount account) {
+        String gapProvider = gap.getProvider() != null ? gap.getProvider() : "AWS";
+        String accountProvider = account.getProvider() != null ? account.getProvider() : "AWS";
+        return gapProvider.equalsIgnoreCase(accountProvider);
     }
 
     // equalsIgnoreCase throughout: the provider column holds "Azure" rather than "AZURE", and

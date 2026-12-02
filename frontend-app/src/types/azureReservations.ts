@@ -113,6 +113,8 @@ export interface AzureReservationData {
   recommendationCurrency?: string | null;
   /** Why the reservation / savings-plan inventory could not be read, or null when Azure answered. */
   inventoryUnavailableReason?: string | null;
+  /** Read roles Azure said are missing, each once ("Reservations Reader", "Savings plan Reader"). */
+  inventoryMissingRoles?: string[];
   /** True when Azure reported more than one currency, so no total is published. */
   mixedCurrencies?: boolean;
   /**

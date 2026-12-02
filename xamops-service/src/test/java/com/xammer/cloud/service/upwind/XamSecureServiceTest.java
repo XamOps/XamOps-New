@@ -611,6 +611,17 @@ class XamSecureServiceTest {
         assertThrows(AccessDeniedException.class, () -> service.resolveAccountIds(1L, "999"));
     }
 
+    /** XS-13: a subscription GUID in another case is the same subscription; resolve to the stored form. */
+    @Test
+    void resolveAccountIdsMatchesAzureGuidCaseInsensitively() {
+        CloudAccount az = new CloudAccount();
+        az.setProvider("Azure");
+        az.setAzureSubscriptionId("4d5d91d7-1399-4ba0-aab0-e727a408c1ee");
+        when(cloudAccountRepo.findByClientId(1L)).thenReturn(List.of(az));
+        assertEquals(List.of("4d5d91d7-1399-4ba0-aab0-e727a408c1ee"),
+                service.resolveAccountIds(1L, "4D5D91D7-1399-4BA0-AAB0-E727A408C1EE"));
+    }
+
     @Test
     void resolveAccountIdsEmptyWhenClientHasNoAccounts() {
         when(cloudAccountRepo.findByClientId(1L)).thenReturn(List.of());
@@ -1001,7 +1012,7 @@ class XamSecureServiceTest {
                 + "\"repository_scan_details\":{\"pr_link\":\"https://gh/pull/295\"},"
                 + "\"create_time\":\"2026-07-13T07:23:52Z\"}")), 1, false));
 
-        var out = service.getCodeScans(1L, 50);
+        var out = service.getCodeScans(1L, null, 50);
 
         assertEquals(true, out.get("available"));
         assertNull(out.get("unavailableReason"));
@@ -1030,7 +1041,7 @@ class XamSecureServiceTest {
                         "{\"type\":\"IMAGE_BUILD\",\"fingerprint\":\"fp-1\","
                         + "\"create_time\":\"2026-08-14T07:23:52Z\"}")), 250, false));
 
-        var out = service.getCodeScans(1L, 1);
+        var out = service.getCodeScans(1L, null, 1);
 
         // The scans-per-day chart plotted a partial window as though it were the whole record;
         // the flag is what lets the UI say otherwise.
@@ -1045,7 +1056,7 @@ class XamSecureServiceTest {
         // A customer account in the same Upwind organization.
         when(cloudAccountRepo.findByClientId(2L)).thenReturn(List.of(aws("598515435126")));
 
-        var out = service.getCodeScans(2L, 50);
+        var out = service.getCodeScans(2L, null, 50);
 
         assertEquals(false, out.get("available"));
         assertTrue(((List<?>) out.get("scans")).isEmpty());
@@ -1058,7 +1069,7 @@ class XamSecureServiceTest {
         verify(apiClient, never()).searchShiftLeftScans(anyInt());
         // And the per-scan route must not become a way around the list route. Upwind answers 200
         // for any tenant's fingerprint and echoes unknown ones back, so guessing must not work.
-        assertTrue(service.getCodeScanFindings(2L, "fp-1").isEmpty());
+        assertTrue(service.getCodeScanFindings(2L, null, "fp-1").isEmpty());
         verify(apiClient, never()).getShiftLeftResult(anyString());
     }
 
@@ -1068,7 +1079,7 @@ class XamSecureServiceTest {
         service.setShiftLeftOwnerAccountIds("");   // the shipped default
         when(cloudAccountRepo.findByClientId(1L)).thenReturn(List.of(aws("605134457560")));
 
-        var out = service.getCodeScans(1L, 50);
+        var out = service.getCodeScans(1L, null, 50);
 
         assertEquals(false, out.get("available"), "an unconfigured environment must not leak");
         verify(apiClient, never()).searchShiftLeftScans(anyInt());
@@ -1081,7 +1092,7 @@ class XamSecureServiceTest {
         service.setShiftLeftOwnerAccountIds("605134457560, 111222333444");
         when(cloudAccountRepo.findByClientId(1L)).thenReturn(List.of(aws("605134457560")));
 
-        assertEquals(false, service.getCodeScans(1L, 50).get("available"));
+        assertEquals(false, service.getCodeScans(1L, null, 50).get("available"));
         verify(apiClient, never()).searchShiftLeftScans(anyInt());
     }
 
@@ -1102,7 +1113,7 @@ class XamSecureServiceTest {
                 + "\"is_fix_available\":true,\"is_exploitable\":false}],"
                 + "\"no_change_cves\":[{\"cve_id\":\"CVE-3\",\"severity\":\"LOW\"}]}"));
 
-        var out = service.getCodeScanFindings(1L, "fp-1");
+        var out = service.getCodeScanFindings(1L, null, "fp-1");
 
         @SuppressWarnings("unchecked")
         var counts = (java.util.Map<String, Integer>) out.get("counts");
@@ -1226,7 +1237,7 @@ class XamSecureServiceTest {
         d.setUpwindId("uwnd-1"); d.setCloudAccountId("999"); // not owned
         when(detectionRepo.findByUpwindId("uwnd-1")).thenReturn(Optional.of(d));
         assertThrows(org.springframework.security.access.AccessDeniedException.class,
-            () -> service.updateThreatStatus(1L, "uwnd-1", "ARCHIVED"));
+            () -> service.updateThreatStatus(1L, null, "uwnd-1", "ARCHIVED"));
         verify(apiClient, never()).updateDetectionStatus(any(), any());
     }
 
@@ -1237,7 +1248,7 @@ class XamSecureServiceTest {
         d.setUpwindId("uwnd-1"); d.setCloudAccountId("111");
         when(detectionRepo.findByUpwindId("uwnd-1")).thenReturn(Optional.of(d));
 
-        service.updateThreatStatus(1L, "uwnd-1", "ARCHIVED");
+        service.updateThreatStatus(1L, null, "uwnd-1", "ARCHIVED");
 
         verify(apiClient).updateDetectionStatus("uwnd-1", "ARCHIVED");
         org.mockito.ArgumentCaptor<com.xammer.cloud.domain.UpwindThreatDetection> cap =
@@ -1283,10 +1294,11 @@ class XamSecureServiceTest {
                         + "\"rule\":{\"id\":\"r2\",\"title\":\"Rotate keys\"},"
                         + "\"resource\":{\"cloud_account_id\":\"111\",\"name\":\"res-d\"}}")));
 
-        var out = service.getFrameworkControls(1L, "fw-1");
+        var out = service.getFrameworkControls(1L, null, "fw-1");
 
         assertEquals("fw-1", out.get("frameworkId"));
-        assertEquals(1, out.get("skippedOtherAccounts"));
+        // XS-20: the other tenant's finding is dropped and not counted back to the caller.
+        assertFalse(out.containsKey("skippedOtherAccounts"));
         @SuppressWarnings("unchecked")
         var controls = (List<Map<String, Object>>) out.get("controls");
         assertEquals(2, controls.size());
@@ -1330,7 +1342,7 @@ class XamSecureServiceTest {
 
         @SuppressWarnings("unchecked")
         var controls = (List<Map<String, Object>>)
-                service.getFrameworkControls(1L, "fw-1").get("controls");
+                service.getFrameworkControls(1L, null, "fw-1").get("controls");
 
         assertEquals(1, controls.size());
         assertNull(controls.get(0).get("compliancePercent"));
@@ -1342,7 +1354,7 @@ class XamSecureServiceTest {
     void frameworkControlsEmptyWithoutCallingUpwindWhenClientOwnsNothing() {
         when(cloudAccountRepo.findByClientId(1L)).thenReturn(List.of());
 
-        var out = service.getFrameworkControls(1L, "fw-1");
+        var out = service.getFrameworkControls(1L, null, "fw-1");
 
         assertTrue(((List<?>) out.get("controls")).isEmpty());
         verify(apiClient, never()).searchConfigurationFindingsV2(any(), anyInt());
@@ -1382,7 +1394,7 @@ class XamSecureServiceTest {
                 + "\"Tags\":[{\"Key\":\"env\",\"Value\":\"vpc-0abc123456\"}]"
                 + "}}]}"));
 
-        var out = service.getAssetRelationships(1L, "inv-1");
+        var out = service.getAssetRelationships(1L, null, "inv-1");
 
         assertEquals("inv-1", out.get("assetId"));
         assertEquals("aws_ec2_instance", out.get("resourceType"));
@@ -1413,7 +1425,7 @@ class XamSecureServiceTest {
         when(inventoryRepo.findByUpwindId("inv-9")).thenReturn(Optional.of(asset("inv-9", "222")));
 
         assertThrows(AccessDeniedException.class,
-                () -> service.getAssetRelationships(1L, "inv-9"));
+                () -> service.getAssetRelationships(1L, null, "inv-9"));
         verify(apiClient, never()).getAssetDetail(anyString());
     }
 
@@ -1424,7 +1436,7 @@ class XamSecureServiceTest {
         when(inventoryRepo.findByUpwindId("inv-1")).thenReturn(Optional.of(asset("inv-1", "111")));
         when(apiClient.getAssetDetail("inv-1")).thenThrow(new IllegalStateException("502"));
 
-        var out = service.getAssetRelationships(1L, "inv-1");
+        var out = service.getAssetRelationships(1L, null, "inv-1");
 
         assertTrue(((List<?>) out.get("relationships")).isEmpty());
     }
@@ -1439,6 +1451,7 @@ class XamSecureServiceTest {
      */
     @Test
     void complianceMergesV2StateWithoutImportingTheWholeFrameworkCatalogue() throws Exception {
+        service.setShiftLeftOwnerAccountIds("111"); // the org owner sees Upwind's org-wide scores
         when(cloudAccountRepo.findByClientId(1L)).thenReturn(List.of(aws("111")));
         when(postureRepo.countByFrameworkAndStatus(List.of("111"))).thenReturn(List.of());
         when(apiClient.isConfigured()).thenReturn(true);
@@ -1470,6 +1483,48 @@ class XamSecureServiceTest {
                 .findFirst().orElseThrow();
         assertNull(pci.get("score"), "a null v2 score stays null rather than becoming 0");
         assertEquals("no_finding_resources", pci.get("state"));
+    }
+
+    /** XS-3: Upwind's framework score covers the whole shared org, so other tenants get none. */
+    @Test
+    void complianceWithholdsOrgWideScoresFromNonOwners() throws Exception {
+        service.setShiftLeftOwnerAccountIds("605134457560");
+        when(cloudAccountRepo.findByClientId(1L)).thenReturn(List.of(aws("111")));
+        when(postureRepo.countByFrameworkAndStatus(List.of("111"))).thenReturn(List.of());
+        when(apiClient.isConfigured()).thenReturn(true);
+        var om = new com.fasterxml.jackson.databind.ObjectMapper();
+        when(apiClient.fetchConfigurationFrameworks(anyInt())).thenReturn(List.of(
+                om.readTree("{\"id\":\"fw-cis\",\"title\":\"CIS AWS Foundations\","
+                        + "\"compliance_status\":{\"score\":83}}")));
+        when(apiClient.searchFrameworksV2(anyInt())).thenReturn(List.of(
+                om.readTree("{\"id\":\"fw-cis\",\"title\":\"CIS AWS Foundations\",\"score\":64}")));
+
+        var out = service.getCompliance(1L, null);
+
+        assertEquals(1, out.size());
+        assertNull(out.get(0).get("score"));
+        assertEquals("fw-cis", out.get(0).get("frameworkId"), "the drill-down still works");
+    }
+
+    /** XS-20: v1 open_issues and the workflow list are organization data, not the tenant's. */
+    @Test
+    void policiesAndWorkflowsDoNotExposeOrgDataToNonOwners() throws Exception {
+        service.setShiftLeftOwnerAccountIds("605134457560");
+        when(cloudAccountRepo.findByClientId(1L)).thenReturn(List.of(aws("111")));
+        when(apiClient.isConfigured()).thenReturn(true);
+        var om = new com.fasterxml.jackson.databind.ObjectMapper();
+        when(apiClient.fetchAll(eq("/threat-policies"), anyInt())).thenReturn(List.of(
+                om.readTree("{\"id\":\"p1\",\"display_name\":\"Crypto mining\",\"open_issues\":12,"
+                        + "\"enabled\":true}")));
+        when(apiClient.searchThreatPolicies(anyInt())).thenReturn(List.of());
+
+        var policies = service.getThreatPolicies(1L, null);
+        assertEquals(1, policies.size());
+        assertEquals("Crypto mining", policies.get(0).get("displayName"));
+        assertNull(policies.get(0).get("openIssues"));
+
+        assertTrue(service.getWorkflows(1L, null).isEmpty());
+        verify(apiClient, never()).fetchAll(eq("/workflows"), anyInt());
     }
 
     // ── Onboarding status: sensor command rendering ──

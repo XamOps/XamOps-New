@@ -98,33 +98,88 @@ public class CicdMetricsController {
         if (pat == null) return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
 
         try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.set("Authorization", "Bearer " + pat);
-            headers.set("Accept", "application/vnd.github.v3+json");
-            HttpEntity<Void> entity = new HttpEntity<>(headers);
-
-            String url = "https://api.github.com/repos/" + owner + "/" + repo + "/actions/jobs/" + jobId + "/logs";
-            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET, entity, String.class);
-            return ResponseEntity.ok(response.getBody() != null ? response.getBody() : "");
+            return ResponseEntity.ok(githubLogs(owner, repo, jobId, pat, false));
         } catch (Exception e) {
             logger.error("Failed to fetch GitHub job logs for {}/{}/{}: {}", owner, repo, jobId, e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to fetch logs: " + e.getMessage());
         }
     }
 
+    private HttpEntity<Void> githubEntity(String pat) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("Authorization", "Bearer " + pat);
+        headers.set("Accept", "application/vnd.github.v3+json");
+        return new HttpEntity<>(headers);
+    }
+
+    /**
+     * Logs for the id the page sends, which is a workflow <em>run</em> id. GitHub serves logs per
+     * <em>job</em> ({@code /actions/jobs/{jobId}/logs}), so passing the run id there returned a 404
+     * and the log viewer and failure analysis never had anything to show. The run's jobs are listed
+     * and their logs joined, each under its job name; {@code failedOnly} keeps only failed jobs when
+     * there are any. When GitHub has no run with this id it is treated as a job id, as before.
+     */
+    String githubLogs(String owner, String repo, Long id, String pat, boolean failedOnly) {
+        HttpEntity<Void> entity = githubEntity(pat);
+        String base = "https://api.github.com/repos/" + owner + "/" + repo + "/actions";
+        com.fasterxml.jackson.databind.JsonNode jobs;
+        try {
+            ResponseEntity<com.fasterxml.jackson.databind.JsonNode> resp = restTemplate.exchange(
+                    base + "/runs/" + id + "/jobs?per_page=100", HttpMethod.GET, entity,
+                    com.fasterxml.jackson.databind.JsonNode.class);
+            jobs = resp.getBody() != null ? resp.getBody().path("jobs") : null;
+        } catch (org.springframework.web.client.HttpClientErrorException.NotFound e) {
+            jobs = null;
+        }
+        if (jobs == null || !jobs.isArray() || jobs.isEmpty()) {
+            ResponseEntity<String> resp = restTemplate.exchange(base + "/jobs/" + id + "/logs", HttpMethod.GET, entity, String.class);
+            return resp.getBody() != null ? resp.getBody() : "";
+        }
+
+        List<com.fasterxml.jackson.databind.JsonNode> selected = new java.util.ArrayList<>();
+        jobs.forEach(selected::add);
+        if (failedOnly) {
+            List<com.fasterxml.jackson.databind.JsonNode> failed = selected.stream()
+                    .filter(j -> "failure".equalsIgnoreCase(j.path("conclusion").asText()))
+                    .toList();
+            if (!failed.isEmpty()) {
+                selected = failed;
+            }
+        }
+        StringBuilder out = new StringBuilder();
+        for (com.fasterxml.jackson.databind.JsonNode job : selected) {
+            long jobId = job.path("id").asLong();
+            out.append("===== ").append(job.path("name").asText("job " + jobId)).append(" =====\n");
+            try {
+                ResponseEntity<String> resp = restTemplate.exchange(base + "/jobs/" + jobId + "/logs", HttpMethod.GET, entity, String.class);
+                out.append(resp.getBody() != null ? resp.getBody() : "");
+            } catch (Exception e) {
+                // A job that never started has no logs; say so rather than dropping the job.
+                out.append("(no logs available: ").append(e.getMessage()).append(")");
+            }
+            out.append("\n\n");
+        }
+        return out.toString();
+    }
+
     /** GET /api/cicd/jenkins/jobs/{jobName}/{buildNumber}/logs */
     @GetMapping("/jenkins/jobs/{jobName}/{buildNumber}/logs")
     public ResponseEntity<String> getJenkinsBuildLogs(
             @PathVariable String jobName,
-            @PathVariable int buildNumber) {
+            @PathVariable int buildNumber,
+            @RequestParam(required = false) Long configId) {
 
         Optional<User> userOpt = configService.getCurrentUser();
         if (userOpt.isEmpty()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
 
         List<JenkinsIntegrationConfig> configs = jenkinsConfigRepo.findByUserId(userOpt.get().getId());
-        if (configs.isEmpty()) return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        // The server the job belongs to; the first one only when the caller does not say.
+        Optional<JenkinsIntegrationConfig> configOpt = configId == null
+                ? configs.stream().findFirst()
+                : configs.stream().filter(c -> configId.equals(c.getId())).findFirst();
+        if (configOpt.isEmpty()) return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
 
-        JenkinsIntegrationConfig config = configs.get(0);
+        JenkinsIntegrationConfig config = configOpt.get();
         String token = encryptionService.decrypt(config.getEncryptedApiToken());
         if (token == null) return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
 
@@ -157,14 +212,8 @@ public class CicdMetricsController {
         if (pat == null) return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
 
         try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.set("Authorization", "Bearer " + pat);
-            headers.set("Accept", "application/vnd.github.v3+json");
-            HttpEntity<Void> entity = new HttpEntity<>(headers);
-
-            String url = "https://api.github.com/repos/" + owner + "/" + repo + "/actions/jobs/" + jobId + "/logs";
-            ResponseEntity<String> logResp = restTemplate.exchange(url, HttpMethod.GET, entity, String.class);
-            String rawLog = logResp.getBody() != null ? logResp.getBody() : "";
+            // The failed jobs' logs, which is where the error lines are.
+            String rawLog = githubLogs(owner, repo, jobId, pat, true);
             return ResponseEntity.ok(failureAnalysisService.parseLog(rawLog));
         } catch (Exception e) {
             logger.error("Failed to fetch/parse logs for job {}: {}", jobId, e.getMessage());

@@ -46,6 +46,10 @@ public class AzureWarResourceChecks {
             List.of("standard_nc", "standard_nd", "standard_nv", "standard_hb", "standard_hc",
                     "standard_h16", "standard_np");
 
+    /** AADLoginForWindows, AADSSHLoginForLinux, and the retired AADLoginForLinux. */
+    static final java.util.regex.Pattern ENTRA_LOGIN_EXTENSION = java.util.regex.Pattern.compile(
+            "aad(ssh)?login", java.util.regex.Pattern.CASE_INSENSITIVE);
+
     /** Per-subscription inspection cap, so a large estate cannot stall a page load. */
     private static final int SAMPLE_LIMIT = 200;
 
@@ -93,20 +97,30 @@ public class AzureWarResourceChecks {
                     List<String> openEgress = new ArrayList<>();
 
                     for (NetworkSecurityGroup nsg : groups) {
+                        // Every NSG carries the default AllowInternetOutBound rule (priority
+                        // 65001). Unless a custom rule denies outbound to the internet, all egress
+                        // is open; only custom rules were read, so this was never reported.
+                        boolean egressDenied = nsg.securityRules().values().stream().anyMatch(r ->
+                                "Deny".equalsIgnoreCase(String.valueOf(r.access()))
+                                        && "Outbound".equalsIgnoreCase(String.valueOf(r.direction()))
+                                        && prefixes(r.destinationAddressPrefix(), r.destinationAddressPrefixes())
+                                                .stream().anyMatch(ANY_SOURCES::contains)
+                                        && portSpecs(r).contains("*"));
+                        if (!egressDenied) {
+                            openEgress.add(nsg.name() + " relies on the default AllowInternetOutBound "
+                                    + "rule, so all outbound traffic to the internet is allowed");
+                        }
                         for (NetworkSecurityRule rule : nsg.securityRules().values()) {
                             if (!"Allow".equalsIgnoreCase(rule.access().toString())) {
                                 continue;
                             }
                             boolean inbound = "Inbound".equalsIgnoreCase(rule.direction().toString());
-                            String source = rule.sourceAddressPrefix() == null
-                                    ? ""
-                                    : rule.sourceAddressPrefix().toLowerCase(Locale.ROOT);
-                            String destination = rule.destinationAddressPrefix() == null
-                                    ? ""
-                                    : rule.destinationAddressPrefix().toLowerCase(Locale.ROOT);
-
-                            boolean fromAnywhere = ANY_SOURCES.contains(source);
-                            boolean toAnywhere = ANY_SOURCES.contains(destination);
+                            // Both the single prefix and the list: a rule given several sources
+                            // ("Internet" among them) sets only the list.
+                            boolean fromAnywhere = prefixes(rule.sourceAddressPrefix(),
+                                    rule.sourceAddressPrefixes()).stream().anyMatch(ANY_SOURCES::contains);
+                            boolean toAnywhere = prefixes(rule.destinationAddressPrefix(),
+                                    rule.destinationAddressPrefixes()).stream().anyMatch(ANY_SOURCES::contains);
 
                             List<String> ports = new ArrayList<>();
                             if (rule.destinationPortRange() != null) {
@@ -121,8 +135,9 @@ public class AzureWarResourceChecks {
                             if (inbound && fromAnywhere) {
                                 for (String spec : ports) {
                                     if ("*".equals(spec)) {
+                                        // All ports includes RDP and SSH; it was reported only as
+                                        // a wide range, so AZURE-16 passed.
                                         wideOpen.add(where + " allows all inbound ports from Any");
-                                        continue;
                                     }
                                     for (int port : ADMIN_PORTS) {
                                         if (matchesPort(spec, port)) {
@@ -157,6 +172,15 @@ public class AzureWarResourceChecks {
                     }
 
                     int scanned = groups.size();
+                    if (scanned == 0) {
+                        // No NSG means no filtering at all, not a clean result.
+                        String none = "No network security groups in this subscription — any VM with "
+                                + "a public IP has no network filtering";
+                        List.of("AZURE-16", "AZURE-18", "AZURE-82").forEach(id ->
+                                ctx.put(id, WarCheckResult.warn(none).withScanned(0)));
+                        ctx.put("AZURE-19", WarCheckResult.notApplicable("No network security groups"));
+                        return;
+                    }
                     ctx.put("AZURE-16", WarCheckResult.of(adminOpen,
                                     "RDP or SSH is reachable from the internet",
                                     "No NSG rule exposes RDP or SSH to Any").withScanned(scanned));
@@ -185,11 +209,13 @@ public class AzureWarResourceChecks {
     /** AZURE-20: Azure Firewall, WAF or DDoS protection at the edge. */
     private void checkEdgeProtection(WarScanContext ctx, AzureResourceManager azure) {
         ctx.guard("Microsoft.Network/applicationGateways/read", List.of("AZURE-20"), () -> {
-            long ddosPlans = ctx.quiet(0L, () -> azure.ddosProtectionPlans().list().stream().count());
-            long appGateways = ctx.quiet(0L, () -> azure.applicationGateways().list().stream()
+            // Not quiet(): a failed listing defaulted to zero and failed the control on what was
+            // really a read error. guard() reports that as could-not-verify instead.
+            long ddosPlans = azure.ddosProtectionPlans().list().stream().count();
+            long appGateways = azure.applicationGateways().list().stream()
                     .filter(gw -> gw.webApplicationFirewallConfiguration() != null
                             && gw.webApplicationFirewallConfiguration().enabled())
-                    .count());
+                    .count();
 
             List<String> present = new ArrayList<>();
             if (ddosPlans > 0) {
@@ -213,9 +239,13 @@ public class AzureWarResourceChecks {
             int scanned = 0;
             for (var ip : azure.publicIpAddresses().list().stream().limit(SAMPLE_LIMIT).toList()) {
                 scanned++;
-                // hasAssignedNetworkInterface / LoadBalancer are both false when the
-                // address is reserved and billing but reaching nothing.
-                if (!ip.hasAssignedNetworkInterface() && !ip.hasAssignedLoadBalancer()) {
+                // ipConfiguration is set for any attachment (NIC, load balancer, Application
+                // Gateway, VPN gateway, Bastion, Azure Firewall); a NAT gateway is separate. Only
+                // NIC and load balancer were checked, so in-use gateway addresses read as idle.
+                var inner = ip.innerModel();
+                boolean attached = ip.hasAssignedNetworkInterface() || ip.hasAssignedLoadBalancer()
+                        || inner.ipConfiguration() != null || inner.natGateway() != null;
+                if (!attached) {
                     idle.add(String.format("%s (%s) is allocated but unattached",
                             ip.name(), ip.ipAddress()));
                 }
@@ -284,8 +314,13 @@ public class AzureWarResourceChecks {
                     for (StorageAccount account : accounts) {
                         String name = account.name();
 
-                        if (Boolean.TRUE.equals(account.innerModel().allowBlobPublicAccess())) {
+                        // Unset is not "disabled": accounts created on older API versions
+                        // default to allowing it, so only an explicit false passes.
+                        Boolean blobPublic = account.innerModel().allowBlobPublicAccess();
+                        if (Boolean.TRUE.equals(blobPublic)) {
                             publicBlob.add(name + " allows public blob access");
+                        } else if (blobPublic == null) {
+                            publicBlob.add(name + " does not explicitly disable public blob access");
                         }
 
                         boolean immutable = Boolean.TRUE.equals(
@@ -375,9 +410,28 @@ public class AzureWarResourceChecks {
                 return;
             }
 
-            ctx.put("AZURE-28", WarCheckResult.pass(vaultNames.size()
-                    + " Key Vault(s) available for customer-managed keys")
-                    .withEvidence(vaultNames).withScanned(vaultNames.size()));
+            // A vault existing is not data encrypted with a customer-managed key, so this cannot
+            // pass on its own: storage accounts are checked for a Key Vault key source.
+            List<String> platformKeys = ctx.quiet(null, () -> azure.storageAccounts().list().stream()
+                    .limit(SAMPLE_LIMIT)
+                    .filter(a -> a.innerModel().encryption() == null
+                            || a.innerModel().encryption().keySource() == null
+                            || !"Microsoft.Keyvault".equalsIgnoreCase(
+                                    a.innerModel().encryption().keySource().toString()))
+                    .map(a -> a.name() + " uses platform-managed keys")
+                    .toList());
+            if (platformKeys == null) {
+                ctx.put("AZURE-28", WarCheckResult.warn(vaultNames.size() + " Key Vault(s) exist; "
+                                + "confirm data is encrypted with customer-managed keys")
+                        .withEvidence(vaultNames));
+            } else if (platformKeys.isEmpty()) {
+                ctx.put("AZURE-28", WarCheckResult.pass("Storage accounts use customer-managed keys "
+                        + "from Key Vault").withEvidence(vaultNames).withScanned(vaultNames.size()));
+            } else {
+                ctx.put("AZURE-28", WarCheckResult.warn(vaultNames.size() + " Key Vault(s) exist, but "
+                        + platformKeys.size() + " storage account(s) still use platform-managed keys")
+                        .withEvidence(platformKeys));
+            }
 
             // Rotation policy is a per-key setting the vault model does not expose.
             ctx.put("AZURE-29", WarCheckResult.unknown(
@@ -411,6 +465,20 @@ public class AzureWarResourceChecks {
                     List<String> manualPatching = new ArrayList<>();
                     List<String> noTrustedLaunch = new ArrayList<>();
                     List<String> highCost = new ArrayList<>();
+                    // Principal id -> role, for Owner/Contributor/UAA granted at subscription scope.
+                    // Null when role assignments cannot be read, so AZURE-47 says so.
+                    String subscriptionScope = "/subscriptions/" + ctx.accountId();
+                    java.util.Map<String, String> privilegedPrincipals = ctx.quiet(null, () -> {
+                        java.util.Map<String, String> m = new java.util.HashMap<>();
+                        azure.accessManagement().roleAssignments().listByScope(subscriptionScope)
+                                .forEach(ra -> {
+                                    String role = AzureWarGovernanceChecks.roleName(ra.roleDefinitionId());
+                                    if (!"other".equals(role) && subscriptionScope.equalsIgnoreCase(ra.scope())) {
+                                        m.put(ra.principalId(), role);
+                                    }
+                                });
+                        return m;
+                    });
 
                     for (var vm : machines) {
                         String name = vm.name();
@@ -430,19 +498,23 @@ public class AzureWarResourceChecks {
 
                         // The AADLoginForLinux / AADLoginForWindows extension is what ties
                         // SSH and RDP to Entra identities instead of local accounts.
+                        // Linux now uses AADSSHLoginForLinux, which "aadlogin" does not match.
                         boolean entraLogin = ctx.quiet(false, () -> vm.listExtensions().values()
                                 .stream().anyMatch(ext -> ext.typeName() != null
-                                        && ext.typeName().toLowerCase(Locale.ROOT)
-                                                .contains("aadlogin")));
+                                        && ENTRA_LOGIN_EXTENSION.matcher(ext.typeName()).find()));
                         if (!entraLogin) {
                             noEntraLogin.add(name + " has no Entra login extension, so SSH/RDP "
                                     + "relies on local accounts");
                         }
 
-                        boolean systemIdentity = vm.isManagedServiceIdentityEnabled();
-                        if (!systemIdentity) {
-                            broadIdentity.add(name + " has no managed identity, so it likely uses "
-                                    + "stored credentials");
+                        // AZURE-47 is "managed identity scoped to least privilege": the finding is
+                        // an identity holding a subscription-wide privileged role. Having no
+                        // identity was reported instead, which is the opposite question.
+                        String principal = vm.systemAssignedManagedServiceIdentityPrincipalId();
+                        if (principal != null && privilegedPrincipals != null
+                                && privilegedPrincipals.containsKey(principal)) {
+                            broadIdentity.add(name + "'s managed identity holds "
+                                    + privilegedPrincipals.get(principal) + " on the subscription");
                         }
 
                         if (!hasAutomatedPatching(inner.osProfile())) {
@@ -464,10 +536,13 @@ public class AzureWarResourceChecks {
                                     "VMs rely on local admin accounts rather than Entra login",
                                     "All VMs use Entra login").withScanned(scanned));
 
-                    ctx.put("AZURE-47", WarCheckResult.of(broadIdentity,
-                                    "VMs have no managed identity, so workloads authenticate with "
-                                            + "stored secrets",
-                                    "All VMs use a managed identity").withScanned(scanned));
+                    ctx.put("AZURE-47", privilegedPrincipals == null
+                            ? WarCheckResult.unknown("Role assignments could not be read, so managed "
+                                    + "identity scope is unverified", "Microsoft.Authorization/roleAssignments/read")
+                            : WarCheckResult.of(broadIdentity,
+                                    "VM managed identities hold subscription-wide privileged roles",
+                                    "No VM managed identity holds a subscription-wide privileged role")
+                                    .withScanned(scanned));
 
                     ctx.put("AZURE-48", WarCheckResult.of(manualPatching,
                                     "VM patching is not automated, and an unpatched VM is how a "
@@ -556,8 +631,11 @@ public class AzureWarResourceChecks {
                                     + "traffic is unrestricted");
                         }
 
+                        // "none" is a set channel that disables auto-upgrade; it passed.
                         boolean autoUpgrade = inner.autoUpgradeProfile() != null
-                                && inner.autoUpgradeProfile().upgradeChannel() != null;
+                                && inner.autoUpgradeProfile().upgradeChannel() != null
+                                && !"none".equalsIgnoreCase(
+                                        inner.autoUpgradeProfile().upgradeChannel().toString());
                         if (!autoUpgrade) {
                             manualUpgrade.add(name + " has no auto-upgrade channel, so node "
                                     + "patching is manual");
@@ -656,6 +734,22 @@ public class AzureWarResourceChecks {
             return !"Manual".equalsIgnoreCase(mode);
         }
         return false;
+    }
+
+    /** An NSG rule's address prefixes: the single field and the list, lower-cased. */
+    static List<String> prefixes(String single, List<String> many) {
+        List<String> out = new ArrayList<>();
+        if (single != null && !single.isBlank()) out.add(single.toLowerCase(Locale.ROOT));
+        if (many != null) many.stream().filter(p -> p != null && !p.isBlank())
+                .forEach(p -> out.add(p.toLowerCase(Locale.ROOT)));
+        return out;
+    }
+
+    private static List<String> portSpecs(NetworkSecurityRule rule) {
+        List<String> ports = new ArrayList<>();
+        if (rule.destinationPortRange() != null) ports.add(rule.destinationPortRange());
+        if (rule.destinationPortRanges() != null) ports.addAll(rule.destinationPortRanges());
+        return ports;
     }
 
     /** NSG port specs are a single port, a {@code from-to} range, or {@code *}. */

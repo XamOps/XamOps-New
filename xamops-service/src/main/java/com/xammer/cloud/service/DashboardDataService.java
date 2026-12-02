@@ -399,6 +399,63 @@ public class DashboardDataService {
         return null;
     }
 
+    /** A saved waste scan result and when it was saved. */
+    public record WasteSnapshot(List<DashboardData.WastedResource> items, Instant savedAt) {
+    }
+
+    /** As {@link #getWasteSnapshot}, with the time the result was saved; null when there is none. */
+    public WasteSnapshot getWasteSnapshotWithTime(String key) {
+        Optional<CachedData> cached = cachedDataRepository.findById(key);
+        if (cached.isEmpty()) {
+            return null;
+        }
+        try {
+            List<DashboardData.WastedResource> items = objectMapper.readValue(cached.get().getJsonData(),
+                    new TypeReference<List<DashboardData.WastedResource>>() {
+                    });
+            LocalDateTime saved = cached.get().getLastUpdated();
+            return new WasteSnapshot(items == null ? List.of() : items,
+                    saved == null ? null : saved.atZone(java.time.ZoneId.systemDefault()).toInstant());
+        } catch (JsonProcessingException | IllegalArgumentException e) {
+            logger.error("Failed to deserialize Waste snapshot {}", key, e);
+            return null;
+        }
+    }
+
+    /**
+     * Removes one deleted resource from the saved waste result, leaving the rest and its scan time
+     * as they are. Deleting the whole result instead left the page with nothing to show until a
+     * full rescan finished.
+     */
+    public void removeFromWasteSnapshot(String key, String resourceId) {
+        Optional<CachedData> cached = cachedDataRepository.findById(key);
+        if (cached.isEmpty() || resourceId == null) {
+            return;
+        }
+        try {
+            List<DashboardData.WastedResource> items = objectMapper.readValue(cached.get().getJsonData(),
+                    new TypeReference<List<DashboardData.WastedResource>>() {
+                    });
+            if (items == null) {
+                return;
+            }
+            List<DashboardData.WastedResource> kept = items.stream()
+                    .filter(r -> !resourceId.equals(r.getResourceId()))
+                    .collect(Collectors.toList());
+            if (kept.size() == items.size()) {
+                return;
+            }
+            CachedData row = cached.get();
+            row.setJsonData(objectMapper.writeValueAsString(kept));
+            cachedDataRepository.save(row);
+            logger.info("Removed {} from Waste snapshot {}", resourceId, key);
+        } catch (JsonProcessingException | IllegalArgumentException e) {
+            // An unreadable snapshot is no use to anyone; drop it so the next scan rewrites it.
+            logger.error("Failed to update Waste snapshot {} after deleting {}; removing it", key, resourceId, e);
+            deleteSnapshot(key);
+        }
+    }
+
     public void saveSecuritySnapshot(String key, Object data) {
         try {
             CachedData cachedData = cachedDataRepository.findById(key).orElse(new CachedData());

@@ -2,6 +2,8 @@ package com.xammer.mediaops.validation;
 
 import org.springframework.stereotype.Component;
 
+import java.net.InetAddress;
+import java.net.URI;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
@@ -36,6 +38,42 @@ public class TranscodeJobValidator {
             "AV1", Set.of("MP4", "MKV", "WEBM"),
             "VP9", Set.of("WEBM", "MKV")
     );
+
+    /**
+     * SSRF guard for a source URL that FFmpeg (or the probe) will fetch server-side: https or s3
+     * only, no embedded credentials, and no host resolving to a loopback, link-local (instance
+     * metadata), site-local or wildcard address.
+     *
+     * @throws IllegalArgumentException with a user-facing reason
+     */
+    public static void validateSourceUrl(String url) {
+        URI uri;
+        try {
+            uri = new URI(url);
+        } catch (java.net.URISyntaxException | NullPointerException e) {
+            throw new IllegalArgumentException("Invalid URL");
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null || (!scheme.equals("https") && !scheme.equals("s3"))) {
+            throw new IllegalArgumentException("Only https:// and s3:// URLs are permitted");
+        }
+        if (uri.getUserInfo() != null) {
+            throw new IllegalArgumentException("URLs with credentials are not permitted");
+        }
+        String host = uri.getHost();
+        if (host != null && !scheme.equals("s3")) {
+            try {
+                for (InetAddress addr : InetAddress.getAllByName(host)) {
+                    if (addr.isLoopbackAddress() || addr.isLinkLocalAddress()
+                            || addr.isSiteLocalAddress() || addr.isAnyLocalAddress()) {
+                        throw new IllegalArgumentException("URL resolves to a private or internal address");
+                    }
+                }
+            } catch (java.net.UnknownHostException e) {
+                throw new IllegalArgumentException("URL host could not be resolved");
+            }
+        }
+    }
 
     /**
      * Validates all aspects of a transcode job request.

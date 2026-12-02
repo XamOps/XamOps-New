@@ -37,6 +37,11 @@ public class AIOPsDashboardDto implements Serializable {
         private long inputTokens;
         private long outputTokens;
         private double avgLatencyMs;
+        /**
+         * Requests in the selected period. The page showed requestsThisMonth for every period, so
+         * "Last 7 days" or "Last 90 days" still counted from the 1st of the month.
+         */
+        private long requestsInPeriod;
     }
 
     @Data

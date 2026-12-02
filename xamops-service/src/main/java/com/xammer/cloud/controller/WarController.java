@@ -3,11 +3,15 @@ package com.xammer.cloud.controller;
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.dto.war.WarReport;
 import com.xammer.cloud.repository.CloudAccountRepository;
+import com.xammer.cloud.security.ClientUserDetails;
+import com.xammer.cloud.security.CloudAccountAccessService;
 import com.xammer.cloud.service.war.WarScanDispatcher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -49,21 +53,25 @@ public class WarController {
 
     private final CloudAccountRepository cloudAccountRepository;
     private final WarScanDispatcher scanDispatcher;
+    private final CloudAccountAccessService accountAccessService;
 
     public WarController(CloudAccountRepository cloudAccountRepository,
-            WarScanDispatcher scanDispatcher) {
+            WarScanDispatcher scanDispatcher,
+            CloudAccountAccessService accountAccessService) {
         this.cloudAccountRepository = cloudAccountRepository;
         this.scanDispatcher = scanDispatcher;
+        this.accountAccessService = accountAccessService;
     }
 
     @GetMapping("/report")
     public CompletableFuture<ResponseEntity<WarReport>> getReport(
             @RequestParam String accountId,
-            @RequestParam(defaultValue = "false") boolean forceRefresh) {
+            @RequestParam(defaultValue = "false") boolean forceRefresh,
+            @AuthenticationPrincipal ClientUserDetails userDetails) {
 
         log.info("[WAR] /report accountId={} forceRefresh={}", accountId, forceRefresh);
 
-        CloudAccount account = resolve(accountId);
+        CloudAccount account = resolve(accountId, userDetails);
         if (account == null) {
             return CompletableFuture.completedFuture(ResponseEntity.notFound().build());
         }
@@ -89,8 +97,9 @@ public class WarController {
      * poll {@code /report} rather than holding a request open for two minutes.
      */
     @PostMapping("/scan")
-    public ResponseEntity<Void> triggerScan(@RequestParam String accountId) {
-        CloudAccount account = resolve(accountId);
+    public ResponseEntity<Void> triggerScan(@RequestParam String accountId,
+                                            @AuthenticationPrincipal ClientUserDetails userDetails) {
+        CloudAccount account = resolve(accountId, userDetails);
         if (account == null) {
             return ResponseEntity.notFound().build();
         }
@@ -108,22 +117,39 @@ public class WarController {
      * <p>
      * The frontend sends one {@code accountId} regardless of provider — for GCP that is
      * the project id, which lives in a different column than the AWS account number.
+     *
+     * <p>
+     * Only an account the caller may use is returned. Any signed-in user could previously read
+     * another tenant's report, or force scans with its stored credentials, by passing its id.
+     * Among several rows for the same id (the same account onboarded by two tenants, or twice),
+     * the caller's own is chosen; the single-result Azure/GCP lookups threw on such duplicates and
+     * the page showed a 500.
+     *
+     * @return null when no account with this id is registered (404)
+     * @throws AccessDeniedException when accounts exist but none is the caller's (403)
      */
-    private CloudAccount resolve(String accountId) {
-        List<CloudAccount> accounts = cloudAccountRepository.findByAwsAccountId(accountId);
-        if (!accounts.isEmpty()) {
-            return accounts.get(0);
+    private CloudAccount resolve(String accountId, ClientUserDetails userDetails) {
+        if (userDetails == null) {
+            throw new AccessDeniedException("Authentication required.");
         }
-        Optional<CloudAccount> gcpAccount = cloudAccountRepository.findByGcpProjectId(accountId);
-        if (gcpAccount.isPresent()) {
-            return gcpAccount.get();
+        List<CloudAccount> candidates = new java.util.ArrayList<>(cloudAccountRepository.findByAwsAccountId(accountId));
+        if (candidates.isEmpty()) {
+            candidates.addAll(cloudAccountRepository.findAllByGcpProjectId(accountId));
         }
-        Optional<CloudAccount> azureAccount =
-                cloudAccountRepository.findByAzureSubscriptionId(accountId);
-        if (azureAccount.isPresent()) {
-            return azureAccount.get();
+        if (candidates.isEmpty()) {
+            candidates.addAll(cloudAccountRepository.findAllByAzureSubscriptionId(accountId));
         }
-        log.warn("[WAR] no cloud account registered for accountId {}", accountId);
-        return null;
+        if (candidates.isEmpty()) {
+            log.warn("[WAR] no cloud account registered for accountId {}", accountId);
+            return null;
+        }
+        Optional<CloudAccount> owned = candidates.stream()
+                .filter(a -> accountAccessService.canAccess(userDetails, a))
+                .findFirst();
+        if (owned.isEmpty()) {
+            log.warn("[WAR] denied: user {} does not hold account {}", userDetails.getId(), accountId);
+            throw new AccessDeniedException("Account not found or access denied.");
+        }
+        return owned.get();
     }
 }

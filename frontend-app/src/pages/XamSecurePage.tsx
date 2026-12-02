@@ -45,7 +45,7 @@ const XamSecurePage: React.FC = () => {
     vulnGroups, loadVulnGroups, threatGroups, loadThreatGroups,
     codeScans, loadCodeScanFindings, loadFrameworkControls, loadAssetRelationships,
     noAccountSelected,
-    isLoading, refresh, loadIssueDetail, loadResourceDetail, loadStoryDetail,
+    isLoading, refresh, loadError, loadIssueDetail, loadResourceDetail, loadStoryDetail,
     loadThreats, loadVulnByCve, loadCveFindings, loadPosture, loadInventory,
     archiveThreat,
   } = useXamSecureData({ selectedAccountId, activeTab });
@@ -120,6 +120,18 @@ const XamSecurePage: React.FC = () => {
       <XamSecureHeader isLoading={isLoading} onRefresh={refresh} />
       {/* pb-24 keeps the bottom pager clear of the floating chat-support widget (bottom-right). */}
       <div className="p-6 pb-24 space-y-6">
+        {/* Without this a failed load rendered the tab's "nothing found" state. */}
+        {loadError && (
+          <div role="alert" className="flex items-start gap-3 bg-red-50 border border-red-200 text-red-800 rounded-xl px-5 py-3 text-sm">
+            <Icon icon="mdi:alert-circle-outline" width={16} className="text-red-500 mt-0.5 shrink-0" />
+            <div>
+              <p className="font-semibold">Some XamSecure data could not be loaded</p>
+              <p className="text-xs text-red-700 mt-0.5">
+                {loadError} Empty sections below may be incomplete rather than clean. Try refreshing.
+              </p>
+            </div>
+          </div>
+        )}
         {activeTab === 'issues' && (
           <IssuesTab data={issues} isLoading={isLoading} loadDetail={loadIssueDetail}
                      loadResourceDetail={loadResourceDetail} />

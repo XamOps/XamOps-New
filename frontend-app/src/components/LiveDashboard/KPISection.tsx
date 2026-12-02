@@ -90,6 +90,17 @@ const PROVIDER_HIDDEN_CARDS: Record<string, ReadonlySet<string>> = {
 // be a local table here that was missing /cloudlist and /spot-automation, so the resource
 // count cards and the AutoSpotting cards still sent GCP users to the AWS pages.
 
+/**
+ * Cards whose "View more" goes somewhere other than the provider's version of the AWS route.
+ *
+ * Azure's Potential Savings is waste plus rightsizing, the figure the Azure FinOps page shows. Its
+ * AWS route, Rightsizing, holds only part of it, so the card said ₹9,593 and its link opened a page
+ * reading "All right-sized".
+ */
+const LINK_OVERRIDES: Partial<Record<'AWS' | 'GCP' | 'Azure', Record<string, string>>> = {
+  Azure: { potentialSavings: '/azure-finops' },
+};
+
 interface KPISectionProps {
   kpiData: KPIData;
   costHistory?: CostHistory;
@@ -336,7 +347,8 @@ const KPISection: React.FC<KPISectionProps> = ({ kpiData, costHistory, optimizat
       .map(card => ({
         ...card,
         ...(providerOverrides[card.id] || {}),
-        link: card.link ? resolveProviderLink(card.link, provider) : undefined,
+        link: LINK_OVERRIDES[provider]?.[card.id]
+          ?? (card.link ? resolveProviderLink(card.link, provider) : undefined),
       })),
   [provider]); // eslint-disable-line react-hooks/exhaustive-deps
 

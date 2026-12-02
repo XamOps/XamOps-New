@@ -109,6 +109,7 @@ export function useUsageAnalyticsData(period: string): UseUsageAnalyticsReturn {
 
   const loadAgentBreakdown = useCallback(async () => {
     setAgentLoading(true);
+    setError(null);
     try {
       let url = `/api/xamops/aiops/agent-breakdown?period=${period}`;
       if (filters.provider) url += `&provider=${encodeURIComponent(filters.provider)}`;
@@ -117,6 +118,8 @@ export function useUsageAnalyticsData(period: string): UseUsageAnalyticsReturn {
       setAgentBreakdown(data);
     } catch (e: any) {
       console.error('Failed to load agent breakdown:', e);
+      setAgentBreakdown([]);
+      setError('The agent breakdown could not be loaded.');
     } finally {
       setAgentLoading(false);
     }
@@ -124,6 +127,7 @@ export function useUsageAnalyticsData(period: string): UseUsageAnalyticsReturn {
 
   const loadModelComparison = useCallback(async () => {
     setModelLoading(true);
+    setError(null);
     try {
       let url = `/api/xamops/aiops/model-comparison?period=${period}`;
       if (filters.provider) url += `&provider=${encodeURIComponent(filters.provider)}`;
@@ -132,6 +136,8 @@ export function useUsageAnalyticsData(period: string): UseUsageAnalyticsReturn {
       setModelComparison(data);
     } catch (e: any) {
       console.error('Failed to load model comparison:', e);
+      setModelComparison([]);
+      setError('The model comparison could not be loaded.');
     } finally {
       setModelLoading(false);
     }
@@ -139,6 +145,7 @@ export function useUsageAnalyticsData(period: string): UseUsageAnalyticsReturn {
 
   const loadTokenHeatmap = useCallback(async () => {
     setHeatmapLoading(true);
+    setError(null);
     try {
       let url = `/api/xamops/aiops/token-heatmap?period=${period}`;
       if (filters.provider) url += `&provider=${encodeURIComponent(filters.provider)}`;
@@ -148,6 +155,8 @@ export function useUsageAnalyticsData(period: string): UseUsageAnalyticsReturn {
       setTokenHeatmap(data);
     } catch (e: any) {
       console.error('Failed to load token heatmap:', e);
+      setTokenHeatmap([]);
+      setError('The token heatmap could not be loaded.');
     } finally {
       setHeatmapLoading(false);
     }

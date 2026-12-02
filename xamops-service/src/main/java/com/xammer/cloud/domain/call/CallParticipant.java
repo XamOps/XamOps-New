@@ -87,6 +87,14 @@ public class CallParticipant {
      */
     @Column(name = "last_seen_at")
     private LocalDateTime lastSeenAt;
+    /**
+     * When this user cleared the missed call from their bell; null while unseen.
+     *
+     * Only meaningful on MISSED rows. Kept on the server so a cleared call stays
+     * cleared across reloads, tabs and devices.
+     */
+    @Column(name = "dismissed_at")
+    private LocalDateTime dismissedAt;
 
     /** True when this row represents someone currently occupying the room. */
     public boolean isInRoom() {

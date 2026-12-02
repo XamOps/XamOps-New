@@ -22,6 +22,14 @@ public class AzureSecurityResponse {
     private List<AzureSecurityAlert> alerts;
     private List<AzureSecurityAssessment> assessments; // Unhealthy only
     private List<AzureSecureScoreControl> scoreControls; // per-control score breakdown
+    /**
+     * Defender resources that could not be read (e.g. "alerts"). Their lists are empty because
+     * they are unknown, not because nothing was found; the page says so instead of showing an
+     * all-clear.
+     */
+    private List<String> unavailable = new java.util.ArrayList<>();
+    /** Why the fetch failed, for API_ERROR and PERMISSION_ERROR. */
+    private String errorMessage;
 
     public AzureSecurityResponse() {}
 
@@ -60,4 +68,12 @@ public class AzureSecurityResponse {
 
     public List<AzureSecureScoreControl> getScoreControls() { return scoreControls; }
     public void setScoreControls(List<AzureSecureScoreControl> scoreControls) { this.scoreControls = scoreControls; }
+
+    public List<String> getUnavailable() { return unavailable; }
+    public void setUnavailable(List<String> unavailable) {
+        this.unavailable = unavailable == null ? new java.util.ArrayList<>() : unavailable;
+    }
+
+    public String getErrorMessage() { return errorMessage; }
+    public void setErrorMessage(String errorMessage) { this.errorMessage = errorMessage; }
 }

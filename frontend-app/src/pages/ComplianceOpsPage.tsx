@@ -47,7 +47,10 @@ import { BTN_PRIMARY, BTN_SECONDARY, frameworkName } from '../components/Complia
 const ComplianceOpsPage: React.FC = () => {
   const { selectedAccountIds, selectedAccountDisplay } = useAccounts();
   const selectedAccountId = selectedAccountIds.length > 0 ? selectedAccountIds[0] : null;
-  const provider = (selectedAccountDisplay?.provider ?? 'AWS') as CloudProvider;
+  // Unknown while the account list loads. Falling back to 'AWS' sent an Azure or GCP account's
+  // scan and status calls to the AWS Prowler endpoints; nothing is loaded until it is known.
+  const knownProvider = (selectedAccountDisplay?.provider ?? null) as CloudProvider | null;
+  const provider = (knownProvider ?? 'AWS') as CloudProvider;
 
   const {
     report,
@@ -64,7 +67,7 @@ const ComplianceOpsPage: React.FC = () => {
     resetFilters,
     loadReport,
     triggerScan,
-  } = useComplianceOps({ accountId: selectedAccountId, provider });
+  } = useComplianceOps({ accountId: knownProvider ? selectedAccountId : null, provider });
 
   /**
    * Optional deep-link focus from the Cost drawer's Security & Alerts tab: `?resource=<uid>`.

@@ -25,8 +25,9 @@ interface Props {
   accountId: string | null;
   /** Should be stable: the drawer puts it in a keydown effect's dependencies. */
   onClose: () => void;
-  onResolve: (finding: SecurityFinding) => void;
-  resolvingKeys: readonly string[];
+  /** Mark fixed. Absent on clouds without a resolve endpoint: no Mark fixed is offered. */
+  onResolve?: (finding: SecurityFinding) => void;
+  resolvingKeys?: readonly string[];
 }
 
 /**

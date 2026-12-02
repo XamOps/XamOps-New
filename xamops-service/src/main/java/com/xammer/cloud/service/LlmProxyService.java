@@ -935,22 +935,35 @@ public class LlmProxyService {
     }
 
     private double calculateCost(String model, int inputTokens, int outputTokens) {
-        if (model == null) return 0.0;
+        return estimateCost(model, inputTokens, outputTokens);
+    }
 
-        // Try exact match first, then prefix match
+    /** True when the pricing table has the model (exact or prefix match). */
+    public static boolean hasPricing(String model) {
+        return pricingFor(model) != null;
+    }
+
+    private static double[] pricingFor(String model) {
+        if (model == null) return null;
         double[] pricing = MODEL_PRICING.get(model);
         if (pricing == null) {
-            // Try prefix match for versioned model names
             for (Map.Entry<String, double[]> entry : MODEL_PRICING.entrySet()) {
                 if (model.startsWith(entry.getKey())) {
-                    pricing = entry.getValue();
-                    break;
+                    return entry.getValue();
                 }
             }
         }
+        return pricing;
+    }
 
+    /**
+     * USD cost of a request on {@code model}, from the per-million-token table the proxy prices
+     * every logged request with. Shared so AIOps can price routed traffic at its original model.
+     */
+    public static double estimateCost(String model, long inputTokens, long outputTokens) {
+        // Exact match first, then prefix match for versioned model names.
+        double[] pricing = pricingFor(model);
         if (pricing == null) {
-            logger.debug("No pricing found for model: {}", model);
             return 0.0;
         }
 

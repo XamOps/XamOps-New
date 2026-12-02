@@ -11,6 +11,10 @@
  *   where a product rule ranks higher (§6.4).
  * - Both: readiness as in production (all not ready), the vertical engine switched on, and the same
  *   clusters. `staging-eks-cluster` has no entry, so it reads as unregistered.
+ * - prod-eks-cluster is a fully populated showcase: every workload is priced, the cost roll-up lists
+ *   its namespaces and node fleet, four workloads carry a native VPA in Off mode, and the automation
+ *   agent reports a current consolidation plan with dry-run (simulated) runs. eu-eks-cluster stays the
+ *   sparse cluster (no metrics, node automation off), so its empty states remain demonstrable.
  */
 import type {
   AutomationDashboardDto,
@@ -19,7 +23,10 @@ import type {
   CapabilitiesCluster,
   CapabilitiesDto,
   CapabilitiesReadiness,
+  ConsolidationPlan,
   ConsolidationPlanResponse,
+  ConsolidationRun,
+  ConsolidationRunResponse,
   K8sRefusal,
   ReadinessKey,
   SpotInterruptionsDto,
@@ -91,7 +98,9 @@ function clusters(now: number, readOnly: boolean): CapabilitiesCluster[] {
         { type: 'prometheus-metrics', collectedAt: ago(now, 4 * 60 + 15), items: 1, displayed: true },
         { type: 'opencost-cost', collectedAt: ago(now, 9 * 60 + 41), items: 14, displayed: true },
         { type: 'trivy-vulnerabilities', collectedAt: ago(now, 52 * 60), items: 37, displayed: true },
-        { type: 'kubescape-compliance', collectedAt: ago(now, 3 * 3600 + 7 * 60), items: 22, displayed: false },
+        // The dashboard's Kubescape object is shown on Security, so Kubescape is enabled (displayed).
+        { type: 'kubescape-compliance', collectedAt: ago(now, 3 * 3600 + 7 * 60), items: 34, displayed: true },
+        { type: 'falco-events', collectedAt: ago(now, 6 * 60 + 20), items: 3, displayed: true },
         { type: 'autoscaling-metrics', collectedAt: ago(now, 55), items: 1, displayed: true },
       ],
     },
@@ -213,6 +222,13 @@ export function demoVerticalStatus(cluster: string, now: number = Date.now()): V
   if (cluster !== 'prod-eks-cluster') return null;
   const w = (namespace: string, kind: string, name: string, over: Parameters<typeof verticalWorkload>[2]) =>
     verticalWorkload(now, { namespace, kind, name }, over);
+  // A workload's monthly cost as the engine prices it: its pods' request share of their nodes.
+  const priced = (monthlyCost: number, monthlySavings: number, spot: boolean, note: string) => ({
+    monthlyCost, monthlySavings, reason: null, source: spot ? 'SPOT_HISTORY' : 'PRICE_LIST',
+    capacityType: spot ? 'spot' : 'on-demand', capacityTypeInferred: false, note,
+  });
+  // A native VerticalPodAutoscaler's target for one container, read by the engine (source "vpa").
+  const vpa = (cpuRequestM: number, memRequestMi: number) => ({ cpuRequestM, memRequestMi, source: 'vpa', observedAt: ago(now, 6 * 60) });
   return {
     engine: engine(true),
     gateReasons: ['CONTROLLER_NOT_READY'],
@@ -220,76 +236,91 @@ export function demoVerticalStatus(cluster: string, now: number = Date.now()): V
       // Throttled: the request goes up and the limit moves with it. Priced on-demand (real quote). Its
       // raise was deferred twice by a full node (the activity feed): endpoint 1 reports the older,
       // pre-put-back failure, because a deferral XamOps put back changed no pod and isn't a lastAction.
+      // A native VPA in Off mode suggests 420m, within 20% of XamOps's 400m.
       w('production', 'Deployment', 'api-server', {
         replicas: 3, findings: ['THROTTLED'],
-        containers: [{ name: 'api-server', qosClass: 'Burstable', current: res(256, 512, 512, 1024), recommended: res(400, 512, 800, 1024), reasons: ['LIMIT_MOVED'] }],
+        containers: [{ name: 'api-server', qosClass: 'Burstable', current: res(256, 512, 512, 1024), recommended: res(400, 512, 800, 1024), reasons: ['LIMIT_MOVED'], upstreamVpa: vpa(420, 560) }],
         lastAction: { at: ago(now, DEMO_ACTIVITY_AGO.apiServerLegacyFailed), dryRun: false, outcome: 'FAILED' },
-        cost: {
-          monthlyCost: 38.4, monthlySavings: 0, reason: null, source: 'PRICE_LIST',
-          capacityType: 'on-demand', capacityTypeInferred: false,
-          note: 'AWS Price List on-demand rate for m5.large in us-east-1',
-        },
+        cost: priced(38.4, 0, false, 'AWS Price List on-demand rates for m5.xlarge and m5.2xlarge in us-east-1'),
       }),
-      // An HPA scales on CPU, so the CPU request is held.
+      // An HPA scales on CPU, so the CPU request is held. Its Off-mode VPA suggests 120m CPU.
       w('production', 'Deployment', 'worker', {
         replicas: 2, hpa: { present: true, name: 'worker-hpa' }, findings: ['HPA_COEXISTENCE'],
-        containers: [{ name: 'worker', qosClass: 'Burstable', current: res(100, 256, 400, 512), recommended: res(100, 320, 400, 512), reasons: ['HPA_CPU_MANAGED'] }],
+        containers: [{ name: 'worker', qosClass: 'Burstable', current: res(100, 256, 400, 512), recommended: res(100, 320, 400, 512), reasons: ['HPA_CPU_MANAGED'], upstreamVpa: vpa(120, 300) }],
+        cost: priced(11.68, 0, false, 'AWS Price List on-demand rate for m5.2xlarge in us-east-1'),
       }),
-      // Managed by GitOps: a persisted apply would be reverted.
+      // Managed by GitOps: a persisted apply would be reverted. Its Off-mode VPA asks for more CPU
+      // than XamOps does.
       w('production', 'Deployment', 'frontend', {
         replicas: 2, gitopsManaged: true,
-        containers: [{ name: 'frontend', qosClass: 'Burstable', current: res(50, 128, 200, 256), recommended: res(110, 250, 200, 256), reasons: [] }],
+        containers: [{ name: 'frontend', qosClass: 'Burstable', current: res(50, 128, 200, 256), recommended: res(110, 250, 200, 256), reasons: [], upstreamVpa: vpa(150, 280) }],
+        cost: priced(6.42, 0, false, 'AWS Price List on-demand rate for m5.xlarge in us-east-1'),
       }),
       // Every container within hysteresis: no change recommended. Its size is the one a user applied
       // a day ago (the activity feed's grafana entry), so endpoint 1 reports that change.
       w('monitoring', 'Deployment', 'grafana', {
         containers: [{ name: 'grafana', qosClass: 'Burstable', current: res(100, 256, 300, 512), recommended: null, reasons: ['WITHIN_HYSTERESIS'] }],
         lastAction: { at: ago(now, DEMO_ACTIVITY_AGO.grafanaApplied), dryRun: false, outcome: 'APPLIED' },
+        cost: priced(2.92, 0, true, 'EC2 spot price for c5.xlarge in us-east-1b'),
       }),
       // Idle: decreased to the safe floors. Over-provisioned with a real monthly saving.
       w('staging', 'Deployment', 'api-staging', {
         findings: ['IDLE'],
         containers: [{ name: 'api-server', qosClass: 'Burstable', current: res(100, 256, 300, 512), recommended: res(25, 250, 300, 512), reasons: ['FLOOR_CLAMPED'] }],
-        cost: {
-          monthlyCost: 9.12, monthlySavings: 6.84, reason: null, source: 'SPOT_HISTORY',
-          capacityType: 'spot', capacityTypeInferred: false,
-          note: 'EC2 spot price for m5.large in us-east-1a',
-        },
+        cost: priced(9.12, 6.84, true, 'EC2 spot price for c5.xlarge in us-east-1a'),
       }),
-      // Requests unset elsewhere; here one workload is left unpriced to show the dash + reason path.
       // Requests unset: an advisory recommendation only.
       w('staging', 'Deployment', 'worker-staging', {
         findings: ['REQUESTS_UNSET'],
         containers: [{ name: 'worker', qosClass: 'BestEffort', current: res(null, null, 200, 256), recommended: res(60, 250, 200, 256), reasons: ['REQUESTS_UNSET'] }],
+        cost: priced(1.46, 0, true, 'EC2 spot price for c5.xlarge in us-east-1b'),
       }),
       // Locked by annotation.
       w('kube-system', 'Deployment', 'coredns', {
         replicas: 2, skipReason: 'LOCKED',
         containers: [{ name: 'coredns', qosClass: 'Burstable', current: res(100, 70, null, 170), recommended: null, reasons: [] }],
+        cost: priced(4.38, 0, false, 'AWS Price List on-demand rate for m5.xlarge in us-east-1'),
       }),
-      // Off: the engine's default, so it isn't evaluated.
+      // Off: the engine's default, so it isn't evaluated. Its Off-mode VPA still reports a target.
       w('monitoring', 'StatefulSet', 'prometheus', {
         mode: 'OFF', skipReason: 'POLICY_OFF',
-        containers: [{ name: 'prometheus', qosClass: 'Guaranteed', current: res(500, 2048, 1000, 4096), recommended: null, reasons: [] }],
+        containers: [{ name: 'prometheus', qosClass: 'Guaranteed', current: res(500, 2048, 1000, 4096), recommended: null, reasons: [], upstreamVpa: vpa(450, 1800) }],
+        cost: priced(18.69, 0, false, 'AWS Price List on-demand rate for m5.xlarge in us-east-1'),
       }),
       // A CPU decrease; memory is already under the floor and isn't raised without demand. A user
-      // switched it from Off to Suggest only three days ago (the activity feed's mode change). Unpriced:
-      // the node type isn't known, so the savings cell falls to a dash + reason (§3.5 fail-honest).
+      // switched it from Off to Suggest only three days ago (the activity feed's mode change). It runs
+      // on ip-10-0-1-106, whose capacity type is assumed on-demand (the node has no capacity label).
       w('monitoring', 'StatefulSet', 'alertmanager', {
         containers: [{ name: 'alertmanager', qosClass: 'Burstable', current: res(50, 128, 200, 256), recommended: res(30, 128, 200, 256), reasons: ['BELOW_FLOOR_NO_RAISE'] }],
         lastAction: { at: ago(now, DEMO_ACTIVITY_AGO.alertmanagerMode), dryRun: false, outcome: 'POLICY_CHANGE' },
-        cost: {
-          monthlyCost: null, monthlySavings: null, reason: 'UNKNOWN_INSTANCE_TYPE', source: null,
-          capacityType: null, capacityTypeInferred: false, note: null,
-        },
+        cost: { ...priced(1.56, 0.62, false, 'AWS Price List on-demand rate for r5.large in us-east-1 (on-demand assumed)'), capacityTypeInferred: true },
       }),
     ],
+    // Σ of the nine workloads above; the namespace roll-up sums to the same 94.63.
     cost: {
-      currency: 'USD', hoursPerMonth: 730, monthlySavings: 6.84, monthlySavingsUnavailableReason: null,
-      clusterMonthlyCost: 47.52, pricedWorkloads: 2, unpricedWorkloads: 1,
+      currency: 'USD', hoursPerMonth: 730, monthlySavings: 7.46, monthlySavingsUnavailableReason: null,
+      clusterMonthlyCost: 94.63, pricedWorkloads: 9, unpricedWorkloads: 0,
+      namespaceCosts: [
+        { namespace: 'production', monthlyCost: 56.5, pricedWorkloads: 3, unpricedWorkloads: 0 },
+        { namespace: 'monitoring', monthlyCost: 23.17, pricedWorkloads: 3, unpricedWorkloads: 0 },
+        { namespace: 'staging', monthlyCost: 10.58, pricedWorkloads: 2, unpricedWorkloads: 0 },
+        { namespace: 'kube-system', monthlyCost: 4.38, pricedWorkloads: 1, unpricedWorkloads: 0 },
+      ],
+      // The full fleet (the dashboard's six k8sNodes), each at its live rate × 730 h.
+      nodeCosts: DEMO_PROD_NODE_COSTS.map((n) => ({ ...n })),
     },
   };
 }
+
+/** prod-eks-cluster's six nodes at their AWS rate × 730 h: the Cost tab's fleet and the plan's savings. */
+const DEMO_PROD_NODE_COSTS = [
+  { nodeName: 'ip-10-0-1-101', instanceType: 'm5.xlarge', capacityType: 'on-demand', capacityTypeInferred: false, monthlyCost: 140.16, source: 'PRICE_LIST', reason: null, note: 'AWS Price List on-demand rate for m5.xlarge in us-east-1' },
+  { nodeName: 'ip-10-0-1-102', instanceType: 'm5.xlarge', capacityType: 'spot', capacityTypeInferred: false, monthlyCost: 53.36, source: 'SPOT_HISTORY', reason: null, note: 'EC2 spot price for m5.xlarge in us-east-1b' },
+  { nodeName: 'ip-10-0-1-103', instanceType: 'm5.2xlarge', capacityType: 'on-demand', capacityTypeInferred: false, monthlyCost: 280.32, source: 'PRICE_LIST', reason: null, note: 'AWS Price List on-demand rate for m5.2xlarge in us-east-1' },
+  { nodeName: 'ip-10-0-1-104', instanceType: 'c5.xlarge', capacityType: 'spot', capacityTypeInferred: false, monthlyCost: 49.79, source: 'SPOT_HISTORY', reason: null, note: 'EC2 spot price for c5.xlarge in us-east-1a' },
+  { nodeName: 'ip-10-0-1-105', instanceType: 'c5.xlarge', capacityType: 'spot', capacityTypeInferred: false, monthlyCost: 50.66, source: 'SPOT_HISTORY', reason: null, note: 'EC2 spot price for c5.xlarge in us-east-1b' },
+  { nodeName: 'ip-10-0-1-106', instanceType: 'r5.large', capacityType: 'on-demand', capacityTypeInferred: true, monthlyCost: 91.98, source: 'PRICE_LIST', reason: null, note: 'AWS Price List on-demand rate for r5.large in us-east-1; no capacity-type label, on-demand assumed' },
+];
 
 // ── Node automation reads (/api/eks/autoscaling/**), for Automation › Node autoscaler ──────────
 // The shapes the backend serves (EksAutoscalingService): the dashboard with every policy at its
@@ -389,13 +420,143 @@ export function demoRebalanceStatus(cluster: string): AutomationRebalanceStatus 
   return { status: 'idle', message: 'No rebalance has been run yet' };
 }
 
+// ── Consolidation (GET …/consolidation-plan and …/consolidation-runs) ──────────────────────────
+// prod's plan is what the automation agent's analyser (xamops-autoscaler internal/consolidation)
+// makes of the dashboard's six nodes and eighteen pods: every node is under 50% of allocatable, but
+// only ip-10-0-1-103 can go. Its two pods fit on ip-10-0-1-102 with 15% headroom, and the `general`
+// group keeps ip-10-0-1-101. The rest are blocked by the analyser's own rules: a kube-system pod with
+// no PDB, a StatefulSet pod with a PVC, single-replica Deployments, and an unmanaged node.
+
+const PLAN_AGE_SECONDS = 4 * 60 + 10;
+
+type PlanNode = ConsolidationPlan['moves'][number]['node'];
+const planNode = (
+  name: string, nodeGroup: string, instanceType: string, capacityType: string, zone: string, cpuRequestedPct: number, memRequestedPct: number,
+): PlanNode => ({ name, nodeGroup, instanceType, capacityType, zone, fargate: false, cpuRequestedPct, memRequestedPct });
+
+const PLAN_NODES = {
+  n101: planNode('ip-10-0-1-101', 'general', 'm5.xlarge', 'ON_DEMAND', 'us-east-1a', 23.1, 18.6),
+  n102: planNode('ip-10-0-1-102', 'default', 'm5.xlarge', 'spot', 'us-east-1b', 10.4, 4.8),
+  n103: planNode('ip-10-0-1-103', 'general', 'm5.2xlarge', 'ON_DEMAND', 'us-east-1c', 4.8, 2.5),
+  n104: planNode('ip-10-0-1-104', 'default', 'c5.xlarge', 'spot', 'us-east-1a', 7.7, 7.5),
+  n105: planNode('ip-10-0-1-105', 'default', 'c5.xlarge', 'spot', 'us-east-1b', 3.8, 5.6),
+  n106: planNode('ip-10-0-1-106', '', 'r5.large', '', 'us-east-1c', 2.6, 0.9),
+} as const;
+
+const KARPENTER_ACTOR: ConsolidationPlan['actor'] = {
+  kind: 'KARPENTER',
+  evidence: ['node label karpenter.sh/nodepool on 3 node(s)'],
+  note: 'Karpenter was found on this cluster. Display only.',
+};
+
+/** The plan's savings: ip-10-0-1-103's monthly cost from the cost engine (the Cost tab's figure). */
+function planSavings(): ConsolidationPlanResponse['savings'] {
+  const n103 = DEMO_PROD_NODE_COSTS.find((n) => n.nodeName === PLAN_NODES.n103.name)!;
+  return {
+    projectedMonthlySavings: n103.monthlyCost,
+    pricedMonthlySubtotal: n103.monthlyCost,
+    pricedNodes: 1,
+    unpricedNodes: 0,
+    nodes: [{ ...n103 }],
+  };
+}
+
 /**
- * `GET …/consolidation-plan`: what the backend serves before the automation agent has pushed a
- * plan. Honest on purpose: no demo nodes, moves or savings are invented.
+ * `GET …/consolidation-plan`: prod has a current (4-minute-old, so priced) look-only plan. eu runs
+ * no node automation, so the agent has pushed no plan there.
  */
-export function demoConsolidationPlan(cluster: string): ConsolidationPlanResponse | null {
+export function demoConsolidationPlan(cluster: string, now: number = Date.now()): ConsolidationPlanResponse | null {
   if (!isNodeCluster(cluster)) return null;
-  return { freshness: 'NO_PLAN', generatedAt: null, ageSeconds: null, plan: null, savings: null };
+  if (cluster !== 'prod-eks-cluster') {
+    return { freshness: 'NO_PLAN', generatedAt: null, ageSeconds: null, plan: null, savings: null };
+  }
+  const generatedAt = ago(now, PLAN_AGE_SECONDS);
+  const n = PLAN_NODES;
+  return {
+    freshness: 'CURRENT',
+    generatedAt,
+    ageSeconds: PLAN_AGE_SECONDS,
+    plan: {
+      schemaVersion: 1,
+      generatedAt,
+      mode: 'analysis',
+      actor: KARPENTER_ACTOR,
+      settings: { underutilizedThresholdPct: 50, headroomPct: 15, maxNodesPerPlan: 100 },
+      summary: { nodesEvaluated: 6, empty: 0, drain: 1, blocked: 5, kept: 0 },
+      moves: [
+        {
+          type: 'DRAIN',
+          node: n.n103,
+          pods: [
+            { pod: 'production/api-server-6d8f7b9c4-rz8tq', owner: 'ReplicaSet/api-server-6d8f7b9c4', to: n.n102.name, cpuMillis: 256, memBytes: 512 * MI },
+            { pod: 'production/worker-7c9f4d5e2-nt3vb', owner: 'ReplicaSet/worker-7c9f4d5e2', to: n.n102.name, cpuMillis: 100, memBytes: 256 * MI },
+          ],
+        },
+      ],
+      blocked: [
+        {
+          node: n.n101,
+          blockers: [
+            { pod: 'kube-system/coredns-7c65d6d98-hz9kp', code: 'kube-system-no-pdb', reason: 'kube-system pod without PDB' },
+            { pod: 'monitoring/prometheus-0', code: 'pvc-volume', reason: 'persistent volume claim' },
+            { pod: 'monitoring/prometheus-0', code: 'statefulset', reason: 'StatefulSet pod' },
+          ],
+        },
+        {
+          node: n.n102,
+          blockers: [{ pod: 'kube-system/coredns-7c65d6d98-rn4qs', code: 'kube-system-no-pdb', reason: 'kube-system pod without PDB' }],
+        },
+        {
+          node: n.n104,
+          blockers: [{ pod: 'staging/api-staging-84c6d9f7-vx5pt', code: 'single-replica', reason: 'single replica' }],
+        },
+        {
+          node: n.n105,
+          blockers: [
+            { pod: 'monitoring/grafana-6c7d8e9f0-ab3kx', code: 'single-replica', reason: 'single replica' },
+            { pod: 'staging/worker-staging-92f1e4c8-kd2mz', code: 'single-replica', reason: 'single replica' },
+          ],
+        },
+        {
+          node: n.n106,
+          blockers: [{ pod: '', code: 'unmanaged-node', reason: 'unmanaged node (no EKS node group or Karpenter node pool)' }],
+        },
+      ],
+      kept: [],
+    },
+    savings: planSavings(),
+  };
+}
+
+/**
+ * `GET …/consolidation-runs`: prod's controller runs in simulate (live consolidation isn't ready),
+ * so each run is a dry run of the plan: ip-10-0-1-103 would be drained, nothing is evicted or
+ * removed, and there are no realized savings. eu has no runs.
+ */
+export function demoConsolidationRuns(cluster: string, now: number = Date.now()): ConsolidationRunResponse | null {
+  if (!isNodeCluster(cluster)) return null;
+  if (cluster !== 'prod-eks-cluster') return { status: 'NO_RUNS', runs: [], realizedSavings: null };
+  const run = (secondsAgo: number): ConsolidationRun => {
+    const at = now - secondsAgo * 1000;
+    return {
+      schemaVersion: 1,
+      runId: `consolidation-${Math.floor(at / 1000)}`,
+      generatedAt: new Date(at).toISOString(),
+      mode: 'simulate',
+      dryRun: true,
+      actor: KARPENTER_ACTOR,
+      summary: { considered: 1, removed: 0, deferred: 0, simulated: 1, skipped: 0, refused: 0, aborted: 0, podsEvicted: 0 },
+      nodes: [{
+        node: PLAN_NODES.n103,
+        moveType: 'DRAIN',
+        status: 'simulated',
+        decision: '',
+        reason: 'DRY-RUN: would drain and (actor permitting) remove instance i-0b7e41c9a2d35f816; provider not called',
+        podsEvicted: 0,
+      }],
+    };
+  };
+  return { status: 'OK', runs: [run(PLAN_AGE_SECONDS), run(PLAN_AGE_SECONDS + 3600), run(PLAN_AGE_SECONDS + 2 * 3600)], realizedSavings: null };
 }
 
 // ── Activity feed (FEAT-007): GET /api/eks/automation/activity/{cluster} ────────────────────────

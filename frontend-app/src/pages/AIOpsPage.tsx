@@ -29,7 +29,7 @@ import ManagedInferenceTab from '../components/AIOps/ManagedInferenceTab';
 import { useManagedInferenceData } from '../hooks/useManagedInferenceData';
 import LiteLLMTab from '../components/AIOps/LiteLLMTab';
 import { useDashboardEnhancedData } from '../hooks/useDashboardEnhancedData';
-import type { LlmProviderConfig, BudgetConfig } from '../types/aiops';
+import type { LlmProviderConfig, BudgetConfig, InsightCard } from '../types/aiops';
 import { PROVIDER_COLORS } from '../types/aiops';
 import { Icon } from '@iconify/react';
 import { useTabState } from '../hooks/useTabState';
@@ -146,6 +146,20 @@ function UsageAnalyticsFilters({
 
 type AIOpsTab = 'dashboard' | 'usage-analytics' | 'budget-controls' | 'cost-optimizer' | 'api-keys' | 'managed-inference' | 'insights' | 'litellm';
 
+/** A tab whose data failed to load: says so, with Retry, instead of rendering it as empty. */
+function SectionError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="mb-4 flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-xl" role="alert">
+      <Icon icon="mdi:alert-circle-outline" width={18} color="#DC2626" className="mt-0.5 flex-shrink-0" />
+      <p className="flex-1 text-sm text-red-700">{message}</p>
+      <button onClick={onRetry}
+        className="px-3 py-1.5 text-xs font-semibold text-red-700 bg-white border border-red-200 rounded-lg hover:bg-red-50 flex-shrink-0">
+        Retry
+      </button>
+    </div>
+  );
+}
+
 // ─── Main Page ───────────────────────────────────────────────
 const AIOpsPage: React.FC = () => {
   const [period, setPeriod] = useState('30d');
@@ -239,7 +253,11 @@ const AIOpsPage: React.FC = () => {
   // Load sub-tab data when switching sub-tabs or filters change
   useEffect(() => {
     if (activeTab !== 'usage-analytics') return;
+    loadUsageSubTab();
+  }, [activeTab, activeSubTab, period, analytics.filters, analytics.logsPage, analytics.logsSize]);
 
+  /** Loads the active Usage Analytics sub-tab; also the Retry for its error strip. */
+  function loadUsageSubTab() {
     switch (activeSubTab) {
       case 'request-logs':
         analytics.loadRequestLogs();
@@ -263,7 +281,35 @@ const AIOpsPage: React.FC = () => {
         computeMetrics.loadComputeMetrics();
         break;
     }
-  }, [activeTab, activeSubTab, period, analytics.filters, analytics.logsPage, analytics.logsSize]);
+  }
+
+  // The error of whichever Usage Analytics sub-tab is showing.
+  const usageSubTabError =
+    activeSubTab === 'teams' ? teamAnalytics.error
+      : activeSubTab === 'performance' ? perfMetrics.error
+        : activeSubTab === 'compute' ? computeMetrics.error
+          : analytics.error;
+
+  /**
+   * An insight's action opens the tab it refers to. The buttons had no handler, so they did nothing.
+   * Keyed on the backend's action labels (AIOpsInsightsService).
+   */
+  const handleInsightAction = (insight: InsightCard) => {
+    switch (insight.actionLabel) {
+      case 'Review Models':          // "Switch from X to Y": routing rules live in Cost Optimizer
+        setActiveTab('cost-optimizer');
+        break;
+      case 'Check Model':            // a model's error rate
+        setActiveSubTab('performance');
+        setActiveTab('usage-analytics');
+        break;
+      case 'View Anomalies':         // anomaly alerts and the cost trend are on the dashboard
+      case 'Review Spending':
+      default:
+        setActiveTab('dashboard');
+        break;
+    }
+  };
 
   const hasProviders = providers.length > 0;
 
@@ -443,6 +489,7 @@ const AIOpsPage: React.FC = () => {
               ═══════════════════════════════════════════════════════ */}
           {activeTab === 'dashboard' && (hasProviders || isLoading) && (
             <motion.div key="dashboard" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18, ease: 'easeOut' }}>
+              {dashEnhanced.failedPanels.length > 0 && <SectionError message={`Some dashboard panels could not be loaded: ${dashEnhanced.failedPanels.join(', ')}.`} onRetry={dashEnhanced.loadAllDashboardData} />}
             <LLMDashboardTab
               kpis={kpis}
               allTimeMetrics={allTimeMetrics}
@@ -466,6 +513,7 @@ const AIOpsPage: React.FC = () => {
               ═══════════════════════════════════════════════════════ */}
           {activeTab === 'usage-analytics' && hasProviders && (
             <motion.div key="usage-analytics" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18, ease: 'easeOut' }}>
+              {usageSubTabError && <SectionError message={usageSubTabError} onRetry={loadUsageSubTab} />}
             <div className="space-y-4">
               {/* Filters + Sub-tabs header */}
               <div className="bg-white border border-[rgba(0,0,0,0.12)] rounded-xl shadow-sm p-4 space-y-3">
@@ -556,6 +604,7 @@ const AIOpsPage: React.FC = () => {
               ═══════════════════════════════════════════════════════ */}
           {activeTab === 'budget-controls' && hasProviders && (
             <motion.div key="budget-controls" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18, ease: 'easeOut' }}>
+              {budget.error && <SectionError message={budget.error} onRetry={budget.loadSummary} />}
               <BudgetOverview
                 summary={budget.summary}
                 loading={budget.summaryLoading}
@@ -590,6 +639,7 @@ const AIOpsPage: React.FC = () => {
               ═══════════════════════════════════════════════════════ */}
           {activeTab === 'cost-optimizer' && hasProviders && (
             <motion.div key="cost-optimizer" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18, ease: 'easeOut' }}>
+              {routing.error && <SectionError message={routing.error} onRetry={() => { routing.loadRules(); routing.loadStats(); routing.loadHistory(); }} />}
               <CostOptimizerTab
                 rules={routing.rules}
                 stats={routing.stats}
@@ -611,6 +661,7 @@ const AIOpsPage: React.FC = () => {
               ═══════════════════════════════════════════════════════ */}
           {activeTab === 'api-keys' && hasProviders && (
             <motion.div key="api-keys" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18, ease: 'easeOut' }}>
+              {apiKeys.error && <SectionError message={apiKeys.error} onRetry={apiKeys.loadKeys} />}
               <ApiKeyManagement
                 keys={apiKeys.keys}
                 loading={apiKeys.loading}
@@ -631,6 +682,7 @@ const AIOpsPage: React.FC = () => {
               ═══════════════════════════════════════════════════════ */}
           {activeTab === 'managed-inference' && hasProviders && (
             <motion.div key="managed-inference" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18, ease: 'easeOut' }}>
+              {inference.error && <SectionError message={inference.error} onRetry={inference.loadInference} />}
               <ManagedInferenceTab
                 data={inference.data}
                 loading={inference.loading}
@@ -646,6 +698,9 @@ const AIOpsPage: React.FC = () => {
               <InsightsDashboard
                 data={insights.data}
                 loading={insights.loading}
+                error={insights.error}
+                onRetry={insights.loadInsights}
+                onAction={handleInsightAction}
               />
             </motion.div>
           )}

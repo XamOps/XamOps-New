@@ -282,6 +282,11 @@ public class AzureArmClient {
             return fresh.token();
         } catch (AzureArmException e) {
             throw e;
+        } catch (AzureClientProvider.SubscriptionNotFoundException e) {
+            // Not an Azure subscription we know, usually another provider's account id sent to an
+            // Azure endpoint. Nothing failed to authenticate, so no gap is recorded: one filed here
+            // would land under that other account's id and mark it unreachable.
+            throw new AzureArmException(e.getMessage(), e);
         } catch (Exception e) {
             // The service principal itself could not authenticate — an expired client secret,
             // a wrong tenant, or a removed app registration. Distinct from a 403 below: nothing

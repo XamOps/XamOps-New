@@ -29,9 +29,10 @@ const AzureAlertsStatusBanner: React.FC<AzureAlertsStatusBannerProps> = ({ statu
       <div className="flex items-start gap-3 bg-green-50 border border-green-200 text-green-800 rounded-xl px-5 py-4 text-sm shadow-sm">
         <Icon icon="mdi:check-circle-outline" width={16} className="text-green-500 mt-0.5 flex-shrink-0" />
         <div>
-          <p className="font-semibold">No active alerts</p>
+          {/* Scoped to Monitor: the page's cost spikes and Defender alerts are listed above. */}
+          <p className="font-semibold">No Azure Monitor alerts</p>
           <p className="text-green-700 text-xs mt-0.5">
-            Azure Monitor found no alerts for this subscription. All systems appear to be healthy.
+            No Azure Monitor alert rule has fired for this subscription in the last 30 days.
           </p>
         </div>
       </div>

@@ -279,8 +279,11 @@ public interface LlmUsageLogRepository extends JpaRepository<LlmUsageLog, Long>,
            "WHERE l.clientId = :clientId AND l.timestamp >= :since AND l.routedFrom IS NOT NULL")
     Long countRoutedRequestsSince(@Param("clientId") Long clientId, @Param("since") Instant since);
 
+    // Columns 4 and 5 (input/output token sums) let the caller price the same traffic at the
+    // model it was routed away from, which is what the savings figure is.
     @Query("SELECT l.routedFrom, l.model, COUNT(l), " +
-           "COALESCE(SUM(l.estimatedCost), 0) " +
+           "COALESCE(SUM(l.estimatedCost), 0), " +
+           "COALESCE(SUM(l.inputTokens), 0), COALESCE(SUM(l.outputTokens), 0) " +
            "FROM LlmUsageLog l WHERE l.clientId = :clientId AND l.timestamp >= :since " +
            "AND l.routedFrom IS NOT NULL " +
            "GROUP BY l.routedFrom, l.model")

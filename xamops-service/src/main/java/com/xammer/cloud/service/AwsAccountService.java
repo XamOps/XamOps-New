@@ -739,6 +739,7 @@ public class AwsAccountService {
         autoSpottingSettingsRepository.deleteByAccountId(accountId);
         finOpsReportScheduleRepository.deleteByCloudAccountId(accountId);
         dbAgentConfigRepository.deleteByCloudAccountId(accountId);
+        deleteByCloudAccount("ec2_rightsizing_realized", accountId);
         deleteOrphanedAccountTables(accountId);
         deleteClusterAgentData(accountId);
         kubernetesClusterConfigRepository.deleteByCloudAccountId(accountId);

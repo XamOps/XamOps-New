@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import { CopyButton } from '../../Dspm/datastores/ui/CopyButton';
 import { guideFor, liveLearnMore } from './checkGuides';
+import { useFindingsCloud } from './findingsCloud';
 import Remediation from './Remediation';
 import type { SecurityMisconfiguration } from './findingsModel';
 
@@ -42,10 +43,16 @@ interface Props {
  * placeholders and says where to get each one's command.
  */
 const FindingDetails: React.FC<Props> = ({ row, accountId }) => {
+  const { cloud, learnMoreFor } = useFindingsCloud();
   const single = row.findings.length === 1 ? row.findings[0] : null;
-  const guide = guideFor(row.title, single
+  // The guides are for XamOps' AWS checks; on another cloud a match would give an AWS CLI fix.
+  const guide = cloud !== 'AWS' ? null : guideFor(row.title, single
     ? { resourceId: single.resourceId, region: single.region, accountId }
     : { region: row.regions.length === 1 ? row.regions[0] : null, accountId });
+  const learnMore = cloud !== 'AWS'
+    ? (learnMoreFor?.(row) ?? null)
+    : (guide?.learnMore ?? liveLearnMore(row.framework, row.controlId));
+  const resourceType = single?.resourceType ?? guide?.resourceType ?? row.category ?? '-';
   const hint = guide?.cli && guide.cliPerResource && row.findings.length > 1
     ? `The command has placeholders: open one of the ${row.findings.length} affected resources to get it with that resource's values.`
     : null;
@@ -63,7 +70,7 @@ const FindingDetails: React.FC<Props> = ({ row, accountId }) => {
           <dt className={DT}>Category</dt>
           <dd className={DD}>{row.category ?? '-'}</dd>
           <dt className={DT}>Resource Type</dt>
-          <dd className={DD}>{guide?.resourceType ?? row.category ?? '-'}</dd>
+          <dd className={DD}>{resourceType}</dd>
         </dl>
       </DetailCard>
       <DetailCard title="Description" text={row.description ?? guide?.description ?? row.title} />
@@ -71,7 +78,7 @@ const FindingDetails: React.FC<Props> = ({ row, accountId }) => {
         <Remediation
           text={row.remediation}
           guide={guide}
-          learnMore={guide?.learnMore ?? liveLearnMore(row.framework, row.controlId)}
+          learnMore={learnMore}
           hint={hint}
         />
       </DetailCard>

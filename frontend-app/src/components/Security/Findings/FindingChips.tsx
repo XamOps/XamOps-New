@@ -1,6 +1,8 @@
 import React from 'react';
+import { Icon } from '@iconify/react';
 import { categoryAccent } from '../../Dspm/dspmFormat';
 import { resolveAwsServiceIcon } from '../../../utils/awsServiceIcons';
+import { useFindingsCloud } from './findingsCloud';
 
 const NEUTRAL = categoryAccent(null);
 
@@ -37,7 +39,24 @@ export const ChipList: React.FC<{ values: readonly string[]; shown?: number }> =
  * The AWS service mark of a finding's category (IAM, S3, VPC, CloudTrail…), decorative: the category
  * is written beside it. An asset that fails to load is hidden rather than drawn broken.
  */
-export const CategoryIcon: React.FC<{ category: string | null; size: number }> = ({ category, size }) => (
+export const CategoryIcon: React.FC<{ category: string | null; size: number }> = ({ category, size }) => {
+  const { cloud } = useFindingsCloud();
+  // Azure and GCP categories are not AWS services: every one would fall back to the generic AWS mark.
+  if (cloud !== 'AWS') {
+    return (
+      <Icon
+        icon={cloud === 'Azure' ? 'logos:microsoft-azure' : 'logos:google-cloud'}
+        width={size}
+        height={size}
+        aria-hidden="true"
+        className="flex-shrink-0"
+      />
+    );
+  }
+  return <AwsCategoryIcon category={category} size={size} />;
+};
+
+const AwsCategoryIcon: React.FC<{ category: string | null; size: number }> = ({ category, size }) => (
   <img
     src={resolveAwsServiceIcon(category)}
     alt=""

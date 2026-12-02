@@ -283,8 +283,18 @@ public class TeamUserService {
         }
 
         // Update fields
+        String previousEmail = userToUpdate.getEmail();
         userToUpdate.setUsername(dto.getUsername());
         userToUpdate.setEmail(dto.getEmail());
+
+        // A new email means the Google/Microsoft account linked under the old one is no longer
+        // this user's. Google/Microsoft login matches these ids before the email, so leaving
+        // them would keep that old account signing in as this user.
+        if (emailChanged(previousEmail, dto.getEmail())) {
+            userToUpdate.setGoogleSub(null);
+            userToUpdate.setMicrosoftSub(null);
+            log.info("Email changed for team user {}; unlinked Google/Microsoft sign-in", userId);
+        }
 
         // Only update password if provided
         if (dto.getPassword() != null && !dto.getPassword().trim().isEmpty()) {
@@ -329,6 +339,13 @@ public class TeamUserService {
         result.setAccountIds(dto.getAccountIds());
         result.setAllowedTabs(dto.getAllowedTabs());
         return result;
+    }
+
+    /** Case and surrounding whitespace are ignored: they do not make it a different mailbox. */
+    static boolean emailChanged(String before, String after) {
+        String a = before == null ? "" : before.trim().toLowerCase(java.util.Locale.ROOT);
+        String b = after == null ? "" : after.trim().toLowerCase(java.util.Locale.ROOT);
+        return !a.equals(b);
     }
 
     @Transactional

@@ -113,8 +113,10 @@ public class AzureAlertsService {
         }
 
         // Fetch all alerts with nextLink pagination via the shared pooled client.
+        // timeRange is explicit: without it Alerts Management returns only the last day, so an
+        // alert that fired two days ago and is still open did not appear. 30d is its widest value.
         String baseUri = "https://management.azure.com/subscriptions/" + subscriptionId
-                + "/providers/Microsoft.AlertsManagement/alerts?api-version=2019-05-05-preview";
+                + "/providers/Microsoft.AlertsManagement/alerts?api-version=2019-05-05-preview&timeRange=30d";
 
         List<JsonNode> nodes;
         try {

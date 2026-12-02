@@ -15,6 +15,30 @@ interface Props {
  * Unrecognised causes fall through to the generic branch with the message intact.
  */
 const CAUSES: Array<{ match: RegExp; title: string; action: string }> = [
+  // Azure first: its errors otherwise fell through to AWS advice (assume-role, IAM, NAT).
+  {
+    match: /AADSTS\d+|ClientSecretCredential|invalid_client|ARM returned 401/i,
+    title: 'XamOps could not authenticate to this Azure subscription',
+    action:
+      'Entra ID rejected the service principal stored for this subscription: the client '
+      + 'secret is wrong or expired, or the app registration was removed. Update the '
+      + 'credentials on the account, then re-scan.',
+  },
+  {
+    match: /AuthorizationFailed|does not have authorization to perform|ARM returned 403/i,
+    title: 'The XamOps service principal is missing read permissions',
+    action:
+      'The service principal signed in but was denied the read-only calls these checks need. '
+      + 'Assign it the Reader role (and Security Reader for Defender checks) on the '
+      + 'subscription, then re-scan.',
+  },
+  {
+    match: /Azure client unavailable|Azure account not found/i,
+    title: 'This Azure subscription is not connected',
+    action:
+      'XamOps has no usable connection for this subscription. Reconnect it from the account '
+      + 'manager, then re-scan.',
+  },
   {
     match: /security token included in the request is invalid|ExpiredToken|InvalidClientTokenId/i,
     title: 'XamOps could not authenticate to this AWS account',
@@ -84,7 +108,8 @@ const WarBlockedBanner: React.FC<Props> = ({ report, onRetry }) => {
           <h2 className="text-[13.5px] font-semibold text-[rgba(0,0,0,0.88)]">
             {cause?.title
               ?? `This scan could not read your ${
-                report.provider === 'GCP' ? 'Google Cloud project' : 'AWS account'
+                report.provider === 'GCP' ? 'Google Cloud project'
+                  : report.provider === 'Azure' ? 'Azure subscription' : 'AWS account'
               }`}
           </h2>
 
@@ -96,7 +121,8 @@ const WarBlockedBanner: React.FC<Props> = ({ report, onRetry }) => {
 
           <div className="mt-3 flex items-start gap-2 flex-wrap">
             <span className="text-[10px] font-semibold uppercase tracking-widest text-[rgba(0,0,0,0.55)] shrink-0 mt-1">
-              {report.provider === 'GCP' ? 'Google Cloud said' : 'AWS said'}
+              {report.provider === 'GCP' ? 'Google Cloud said'
+                : report.provider === 'Azure' ? 'Azure said' : 'AWS said'}
             </span>
             <code className="text-[11px] font-mono text-[rgba(0,0,0,0.7)] bg-[#fafafa] border border-[#e5e7eb] rounded px-2 py-1 leading-relaxed break-words">
               {report.blockedReason}

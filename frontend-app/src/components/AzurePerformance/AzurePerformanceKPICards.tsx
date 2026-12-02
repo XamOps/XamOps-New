@@ -21,20 +21,25 @@ const AzurePerformanceKPICards: React.FC<AzurePerformanceKPICardsProps> = ({ per
     );
   }
 
-  const score = performanceData?.performanceScore ?? 100;
+  // A failed load is unknown: it showed a perfect 100 and zero issues.
+  const known = !!performanceData && performanceData.status !== 'API_ERROR'
+    && performanceData.status !== 'PERMISSION_ERROR';
+  const score = performanceData?.performanceScore ?? 0;
   const insights = performanceData?.insights ?? [];
 
   const highCount = insights.filter(i => i.severity === 'High').length;
   const mediumCount = insights.filter(i => i.severity === 'Medium').length;
   const totalCount = insights.length;
 
-  const scoreValueClass = score >= 70 ? 'text-emerald-600' : score >= 40 ? 'text-amber-600' : 'text-red-600';
+  const scoreValueClass = !known ? 'text-gray-400'
+    : score >= 70 ? 'text-emerald-600' : score >= 40 ? 'text-amber-600' : 'text-red-600';
+  const show = (n: number) => (known ? n : '—');
 
   const cards = [
-    { label: 'Performance Score', value: score, sub: 'Out of 100', valueClass: scoreValueClass },
-    { label: 'High Impact', value: highCount, sub: 'High priority recommendations', valueClass: 'text-red-600' },
-    { label: 'Medium Impact', value: mediumCount, sub: 'Medium priority recommendations', valueClass: 'text-amber-600' },
-    { label: 'Total Insights', value: totalCount, sub: 'Advisor performance recommendations', valueClass: 'text-gray-900' },
+    { label: 'Performance Score', value: show(score), sub: known ? 'Out of 100' : 'Score unavailable', valueClass: scoreValueClass },
+    { label: 'High Impact', value: show(highCount), sub: 'High priority recommendations', valueClass: 'text-red-600' },
+    { label: 'Medium Impact', value: show(mediumCount), sub: 'Medium priority recommendations', valueClass: 'text-amber-600' },
+    { label: 'Total Insights', value: show(totalCount), sub: 'Advisor performance recommendations', valueClass: 'text-gray-900' },
   ];
 
   return (

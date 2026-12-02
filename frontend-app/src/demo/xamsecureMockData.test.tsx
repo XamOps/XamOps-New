@@ -423,7 +423,6 @@ describe('XamSecure demo data renders in every tab', () => {
         remediation: null, lastEvaluated: null,
       }],
       controlCount: 1,
-      skippedOtherAccounts: 0,
     });
     draw(
       <ConfigurationsTab dashboard={demo.demoConfigDashboard} posture={demo.demoPosturePage('?page=0&size=50')}

@@ -207,18 +207,32 @@ public class AzureSecurityService {
                         + "so the displayed percentage may understate posture", subscriptionId);
             }
 
-            return new AzureSecurityResponse(status, secureScore, maxScore, alerts, assessments, scoreControls);
+            AzureSecurityResponse ok =
+                    new AzureSecurityResponse(status, secureScore, maxScore, alerts, assessments, scoreControls);
+            // A part that could not be read is empty because it is unknown; the page needs to know
+            // which, or a throttled alerts call renders as "No Active Alerts".
+            ok.setUnavailable(new ArrayList<>(new java.util.LinkedHashSet<>(unavailable)));
+            return ok;
 
         } catch (PermissionException e) {
             log.warn("SP lacks Security Reader role for subscription {}. " +
                     "Assign 'Security Reader' role to enable security data.", subscriptionId);
-            return new AzureSecurityResponse(AzureSecurityResponse.Status.PERMISSION_ERROR,
-                    0, 100, new ArrayList<>(), new ArrayList<>());
+            return failed(AzureSecurityResponse.Status.PERMISSION_ERROR,
+                    "The service principal needs the Security Reader role on this subscription.");
+        } catch (CredentialException e) {
+            log.warn("Azure security fetch for {}: {}", subscriptionId, e.getMessage());
+            return failed(AzureSecurityResponse.Status.API_ERROR, e.getMessage());
         } catch (Exception e) {
             log.error("Failed to fetch Azure security data for {}: {}", subscriptionId, e.getMessage(), e);
-            return new AzureSecurityResponse(AzureSecurityResponse.Status.API_ERROR,
-                    0, 100, new ArrayList<>(), new ArrayList<>());
+            return failed(AzureSecurityResponse.Status.API_ERROR,
+                    "Could not read Microsoft Defender for Cloud data. Try refreshing.");
         }
+    }
+
+    private static AzureSecurityResponse failed(AzureSecurityResponse.Status status, String message) {
+        AzureSecurityResponse r = new AzureSecurityResponse(status, 0, 100, new ArrayList<>(), new ArrayList<>());
+        r.setErrorMessage(message);
+        return r;
     }
 
     // ── Secure Score ──────────────────────────────────────────────────────────
@@ -554,30 +568,74 @@ public class AzureSecurityService {
     private String doGet(String uri, String bearerToken,
                          String subscriptionId, String resourceType,
                          List<String> unavailable) throws Exception {
-        try {
-            Optional<String> body = armClient.get(uri, bearerToken);
+        // Every page, not just the first: alerts and assessments are paged lists, and reading
+        // only page one dropped the rest of a large subscription's findings without saying so.
+        // The pages are merged into one {"value": [...]} body so the parsers are unchanged.
+        com.fasterxml.jackson.databind.node.ArrayNode merged = objectMapper.createArrayNode();
+        String next = uri;
+        int pages = 0;
+        while (next != null && !next.isBlank() && pages < MAX_PAGES) {
+            Optional<String> body;
+            try {
+                body = armClient.get(next, bearerToken);
+            } catch (AzureArmClient.AzureArmException e) {
+                String message = e.getMessage() == null ? "" : e.getMessage();
+                // Only a 403 is a missing role. A 401 is rejected credentials (a wrong or expired
+                // client secret), which "assign Security Reader" would not fix.
+                if (pages == 0 && message.contains("(HTTP 403)")) {
+                    throw new PermissionException("403 fetching " + resourceType + " for " + subscriptionId);
+                }
+                if (pages == 0 && message.contains("(HTTP 401)")) {
+                    throw new CredentialException("Azure rejected the service principal's credentials (HTTP 401). "
+                            + "Check the client secret for this subscription.");
+                }
+                // Throttle, server or transport failure: reported as unavailable, never as empty.
+                log.warn("Azure Security {} unavailable for {} (page {}): {}",
+                        resourceType, subscriptionId, pages + 1, message);
+                unavailable.add(resourceType);
+                return pages == 0 ? null : wrap(merged);
+            }
             if (body.isEmpty()) {
-                // 404 from ARM — feature not enabled for this subscription.
-                log.warn("Azure Security {} not found for {} (feature may not be enabled)",
-                        resourceType, subscriptionId);
-                return null;
+                if (pages == 0) {
+                    // 404 from ARM — feature not enabled for this subscription.
+                    log.warn("Azure Security {} not found for {} (feature may not be enabled)",
+                            resourceType, subscriptionId);
+                    return null;
+                }
+                unavailable.add(resourceType);
+                break;
             }
-            return body.get();
-        } catch (AzureArmClient.AzureArmException e) {
-            String message = e.getMessage() == null ? "" : e.getMessage();
-            if (message.contains("HTTP 403") || message.contains("denied access")) {
-                throw new PermissionException("403 fetching " + resourceType + " for " + subscriptionId);
-            }
-            // 401, throttle, server or transport failure — treated as "no data" as before.
-            log.warn("Azure Security {} unavailable for {}: {}", resourceType, subscriptionId, message);
-            unavailable.add(resourceType);
-            return null;
+            JsonNode root = objectMapper.readTree(body.get());
+            JsonNode value = root.path("value");
+            if (value.isArray()) value.forEach(merged::add);
+            next = root.path("nextLink").asText(null);
+            pages++;
         }
+        if (pages >= MAX_PAGES && next != null && !next.isBlank()) {
+            log.warn("Azure Security {} for {} exceeded {} pages; the rest is not shown",
+                    resourceType, subscriptionId, MAX_PAGES);
+            unavailable.add(resourceType);
+        }
+        return wrap(merged);
+    }
+
+    /** Ceiling on pages read per Defender list, so one runaway listing cannot hold the request. */
+    private static final int MAX_PAGES = 50;
+
+    private String wrap(com.fasterxml.jackson.databind.node.ArrayNode values) throws Exception {
+        com.fasterxml.jackson.databind.node.ObjectNode root = objectMapper.createObjectNode();
+        root.set("value", values);
+        return objectMapper.writeValueAsString(root);
     }
 
     // ── Inner exception ───────────────────────────────────────────────────────
 
     private static class PermissionException extends RuntimeException {
         PermissionException(String message) { super(message); }
+    }
+
+    /** A 401: the credentials were rejected, as opposed to a missing role (403). */
+    private static class CredentialException extends RuntimeException {
+        CredentialException(String message) { super(message); }
     }
 }

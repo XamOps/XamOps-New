@@ -7,6 +7,7 @@
  * and `api/verticalRecommendationsAdapter.ts`.
  */
 import type { ReasonCode } from './k8sAutomation';
+import type { VerticalNamespaceCost, VerticalNodeCost } from './eksTypes';
 
 // ── Wire (contract) ──────────────────────────────────────────────────────────
 
@@ -50,6 +51,11 @@ export interface VerticalContainerWire {
   /** `null` = no change recommended (always with a reason), never a zero placeholder. */
   recommended: Resources | null;
   reasons: string[];
+  /**
+   * The native Kubernetes VPA's target for this container, when one targets the workload (the HPA
+   * and VPA pages read it through `verticalRightsizer.ts`). Absent / null when no VPA targets it.
+   */
+  upstreamVpa?: { cpuRequestM: number | null; memRequestMi: number | null; source: string | null; observedAt: string | null } | null;
 }
 
 export interface VerticalWorkloadWire {
@@ -100,6 +106,10 @@ export interface CostSummaryWire {
   clusterMonthlyCost: number | null;
   pricedWorkloads: number;
   unpricedWorkloads: number;
+  /** The full-fleet per-node roll-up (NodeCostDto, FEAT-001) the Cost tab lists; see `eksTypes.ts`. */
+  nodeCosts?: VerticalNodeCost[] | null;
+  /** The per-namespace roll-up (NamespaceCostDto, FEAT-001) the Cost tab lists; see `eksTypes.ts`. */
+  namespaceCosts?: VerticalNamespaceCost[] | null;
 }
 
 /** Endpoint 1, `GET /api/eks/automation/vertical/{cluster}` (contract §2.1). */

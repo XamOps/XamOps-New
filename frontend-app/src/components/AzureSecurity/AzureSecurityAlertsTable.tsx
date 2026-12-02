@@ -5,6 +5,8 @@ import type { AzureSecurityAlert } from '../../types/azureSecurity';
 interface AzureSecurityAlertsTableProps {
   alerts: AzureSecurityAlert[];
   isLoading: boolean;
+  /** True when alerts could not be read: an empty list is then unknown, not clean. */
+  unavailable?: boolean;
 }
 
 const SEVERITY_BADGE: Record<string, string> = {
@@ -37,7 +39,7 @@ function formatTime(ts: string): string {
   } catch { return ts; }
 }
 
-const AzureSecurityAlertsTable: React.FC<AzureSecurityAlertsTableProps> = ({ alerts, isLoading }) => {
+const AzureSecurityAlertsTable: React.FC<AzureSecurityAlertsTableProps> = ({ alerts, isLoading, unavailable = false }) => {
   if (isLoading) {
     return (
       <div className="bg-white border border-[rgba(0,0,0,0.12)] rounded-xl shadow-sm overflow-hidden">
@@ -47,6 +49,18 @@ const AzureSecurityAlertsTable: React.FC<AzureSecurityAlertsTableProps> = ({ ale
         <table className="w-full text-sm">
           <tbody><SkeletonRow /><SkeletonRow /><SkeletonRow /></tbody>
         </table>
+      </div>
+    );
+  }
+
+  if (alerts.length === 0 && unavailable) {
+    return (
+      <div className="text-center py-16 bg-white border border-[rgba(0,0,0,0.12)] rounded-xl shadow-sm">
+        <div className="w-14 h-14 bg-gray-50 border border-gray-200 rounded-xl flex items-center justify-center mx-auto mb-3">
+          <Icon icon="mdi:cloud-alert-outline" width={28} color="#9ca3af" />
+        </div>
+        <h3 className="text-base font-bold text-gray-700 mb-1">Alerts unavailable</h3>
+        <p className="text-sm text-gray-500">Microsoft Defender alerts could not be loaded. Try refreshing.</p>
       </div>
     );
   }

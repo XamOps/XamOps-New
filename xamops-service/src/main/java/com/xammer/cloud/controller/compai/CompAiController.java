@@ -11,6 +11,7 @@ import com.xammer.cloud.dto.compai.UpdateVendorRequestDto;
 import com.xammer.cloud.service.compai.CompAiService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -27,9 +28,9 @@ import org.springframework.web.bind.annotation.RestController;
  * <p><b>SCOPE — single-org demo, NOT multi-tenant.</b> These endpoints serve one
  * shared comp.ai organization (fictional demo data) to every authenticated XamOps
  * user, gated only by {@code .anyRequest().authenticated()} — the same model as
- * ComplianceOps / XamSecure. The publish/update/create endpoints below MUTATE
- * that shared demo org for every authenticated user (no per-user ownership
- * check) — acceptable for the single fictional-org demo, not for production.
+ * ComplianceOps / XamSecure. The publish/update/create/delete endpoints below
+ * MUTATE that shared org for every user, so they are restricted to platform
+ * staff ({@link #PLATFORM_ADMIN}); reads remain open to authenticated users.
  * Before this is used with real comp.ai data or across tenants, the following
  * are REQUIRED (see the automated security review + the self-hosting runbook):
  * <ul>
@@ -47,6 +48,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/soc2")
 @RequiredArgsConstructor
 public class CompAiController {
+
+    /**
+     * Every write below mutates the one comp.ai organization every tenant reads, so any
+     * authenticated user could edit or delete what all the others see. Until the org is
+     * resolved per tenant, writes are limited to platform staff (the roles
+     * {@code CloudAccountAccessService} treats as platform admins). Reads are unchanged.
+     */
+    static final String PLATFORM_ADMIN =
+            "hasAnyAuthority('ROLE_SUPER_ADMIN','ROLE_XAMOPS_ADMIN','ROLE_BILLOPS_ADMIN')";
 
     private final CompAiService compAiService;
 
@@ -105,75 +115,89 @@ public class CompAiController {
         return ResponseEntity.ok(compAiService.getIntegrations());
     }
 
+    @PreAuthorize(PLATFORM_ADMIN)
     @PostMapping("/policies/{id}/publish")
     public ResponseEntity<?> publishPolicy(@PathVariable String id) {
         return ResponseEntity.ok(compAiService.publishPolicy(id));
     }
 
+    @PreAuthorize(PLATFORM_ADMIN)
     @PatchMapping("/tasks/{id}")
     public ResponseEntity<?> updateTask(@PathVariable String id, @RequestBody UpdateTaskRequestDto request) {
         return ResponseEntity.ok(compAiService.updateTask(id, request));
     }
 
+    @PreAuthorize(PLATFORM_ADMIN)
     @PostMapping("/tasks")
     public ResponseEntity<?> createTask(@RequestBody CreateTaskRequestDto request) {
         return ResponseEntity.ok(compAiService.createTask(request));
     }
 
+    @PreAuthorize(PLATFORM_ADMIN)
     @PostMapping("/vendors")
     public ResponseEntity<?> createVendor(@RequestBody CreateVendorRequestDto request) {
         return ResponseEntity.ok(compAiService.createVendor(request));
     }
 
+    @PreAuthorize(PLATFORM_ADMIN)
     @PatchMapping("/vendors/{id}")
     public ResponseEntity<?> updateVendor(@PathVariable String id, @RequestBody UpdateVendorRequestDto request) {
         return ResponseEntity.ok(compAiService.updateVendor(id, request));
     }
 
+    @PreAuthorize(PLATFORM_ADMIN)
     @DeleteMapping("/vendors/{id}")
     public ResponseEntity<?> deleteVendor(@PathVariable String id) {
         compAiService.deleteVendor(id);
         return ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize(PLATFORM_ADMIN)
     @PostMapping("/risks")
     public ResponseEntity<?> createRisk(@RequestBody CreateRiskRequestDto request) {
         return ResponseEntity.ok(compAiService.createRisk(request));
     }
 
+    @PreAuthorize(PLATFORM_ADMIN)
     @PatchMapping("/risks/{id}")
     public ResponseEntity<?> updateRisk(@PathVariable String id, @RequestBody UpdateRiskRequestDto request) {
         return ResponseEntity.ok(compAiService.updateRisk(id, request));
     }
 
+    @PreAuthorize(PLATFORM_ADMIN)
     @DeleteMapping("/risks/{id}")
     public ResponseEntity<?> deleteRisk(@PathVariable String id) {
         compAiService.deleteRisk(id);
         return ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize(PLATFORM_ADMIN)
     @DeleteMapping("/controls/{id}")
     public ResponseEntity<?> deleteControl(@PathVariable String id) {
         compAiService.deleteControl(id);
         return ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize(PLATFORM_ADMIN)
     @PatchMapping("/policies/{id}/archive")
     public ResponseEntity<?> setPolicyArchived(@PathVariable String id, @RequestBody java.util.Map<String, Boolean> body) {
         return ResponseEntity.ok(compAiService.setPolicyArchived(id, Boolean.TRUE.equals(body.get("archived"))));
     }
 
+    @PreAuthorize(PLATFORM_ADMIN)
     @PostMapping("/personnel/invite")
     public ResponseEntity<?> inviteMember(@RequestBody InviteMemberRequestDto request) {
         compAiService.inviteMember(request);
         return ResponseEntity.ok().build();
     }
 
+    @PreAuthorize(PLATFORM_ADMIN)
     @PatchMapping("/personnel/{id}")
     public ResponseEntity<?> updatePerson(@PathVariable String id, @RequestBody UpdatePersonRequestDto request) {
         return ResponseEntity.ok(compAiService.updatePerson(id, request));
     }
 
+    @PreAuthorize(PLATFORM_ADMIN)
     @DeleteMapping("/personnel/{id}")
     public ResponseEntity<?> deletePerson(@PathVariable String id) {
         compAiService.deletePerson(id);

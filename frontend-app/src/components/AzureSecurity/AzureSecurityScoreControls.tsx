@@ -5,6 +5,11 @@ import type { AzureSecureScoreControl } from '../../types/azureSecurity';
 interface AzureSecurityScoreControlsProps {
   controls: AzureSecureScoreControl[];
   isLoading: boolean;
+  /** True when the controls could not be read, as opposed to Defender having none. */
+  unavailable?: boolean;
+  /** The subscription's secure score, shown in the header; null when unknown. */
+  secureScore?: number | null;
+  maxScore?: number | null;
 }
 
 /** Color for the completion bar based on how complete a control is. */
@@ -27,7 +32,12 @@ const SkeletonRow = () => (
 const AzureSecurityScoreControls: React.FC<AzureSecurityScoreControlsProps> = ({
   controls,
   isLoading,
+  unavailable = false,
+  secureScore = null,
+  maxScore = null,
 }) => {
+  const scoreKnown = secureScore !== null && maxScore !== null && maxScore > 0;
+  const scorePercent = scoreKnown ? Math.round((secureScore! / maxScore!) * 100) : 0;
   if (isLoading) {
     return (
       <div className="bg-white border border-[rgba(0,0,0,0.12)] rounded-xl shadow-sm overflow-hidden">
@@ -47,9 +57,13 @@ const AzureSecurityScoreControls: React.FC<AzureSecurityScoreControlsProps> = ({
         <div className="w-14 h-14 bg-blue-50 border border-blue-100 rounded-xl flex items-center justify-center mx-auto mb-3">
           <Icon icon="mdi:gauge" width={28} color="#3b82f6" />
         </div>
-        <h3 className="text-base font-bold text-gray-700 mb-1">No Score Controls</h3>
+        <h3 className="text-base font-bold text-gray-700 mb-1">
+          {unavailable ? 'Score controls unavailable' : 'No Score Controls'}
+        </h3>
         <p className="text-sm text-gray-500">
-          Secure score controls are unavailable. Enable Microsoft Defender for Cloud to populate this view.
+          {unavailable
+            ? 'Secure score controls could not be loaded from Microsoft Defender. Try refreshing.'
+            : 'Secure score controls are unavailable. Enable Microsoft Defender for Cloud to populate this view.'}
         </p>
       </div>
     );
@@ -66,7 +80,11 @@ const AzureSecurityScoreControls: React.FC<AzureSecurityScoreControlsProps> = ({
           </div>
           <div>
             <h3 className="text-sm font-bold text-gray-800">Secure Score Controls</h3>
-            <p className="text-xs text-gray-500">Controls ranked by recoverable points</p>
+            <p className="text-xs text-gray-500">
+              {scoreKnown
+                ? `Secure score ${secureScore!.toFixed(1)} of ${maxScore} (${scorePercent}%) · controls ranked by recoverable points`
+                : 'Controls ranked by recoverable points'}
+            </p>
           </div>
         </div>
         {totalRecoverable > 0 && (

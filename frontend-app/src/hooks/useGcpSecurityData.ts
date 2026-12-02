@@ -27,6 +27,10 @@ interface UseGcpSecurityDataReturn {
   filteredFindings: GcpSecurityFinding[];
   iamDrift: GcpIamDrift[];
   vulnerabilities: GcpContainerVulnerability[];
+  /** Why the findings failed to load; null when they loaded. */
+  error: string | null;
+  iamDriftError: string | null;
+  vulnerabilitiesError: string | null;
   isLoading: boolean;
   isRefreshing: boolean;
   isExporting: boolean;
@@ -63,7 +67,14 @@ export const useGcpSecurityData = ({
   const [selectedFinding, setSelectedFinding] = useState<GcpSecurityFinding | null>(null);
   const [remediationSteps, setRemediationSteps] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [error, setError] = useState<string | null>(null);
+  const [iamDriftError, setIamDriftError] = useState<string | null>(null);
+  const [vulnerabilitiesError, setVulnerabilitiesError] = useState<string | null>(null);
   const lastFetchedId = useRef<string | null>(null);
+  /** The project whose lists state currently holds, so a switch clears them first. */
+  const loadedForRef = useRef<string | null>(null);
+  const currentIdRef = useRef<string | null>(selectedAccountId);
+  currentIdRef.current = selectedAccountId;
 
   /**
    * Load all security data
@@ -82,37 +93,50 @@ export const useGcpSecurityData = ({
 
       setIsLoading(!forceRefresh);
       setIsRefreshing(forceRefresh);
+      const accountId = selectedAccountId;
+      const id = encodeURIComponent(accountId);
 
-      try {
-        const [findingsData, iamDriftData, vulnerabilitiesData] = await Promise.all([
-          apiClient.get<GcpSecurityFinding[]>(`/api/xamops/gcp/security/findings?accountId=${selectedAccountId}&forceRefresh=${forceRefresh}`),
-          apiClient.get<GcpIamDrift[]>(`/api/xamops/gcp/security/iam-drift?accountId=${selectedAccountId}&forceRefresh=${forceRefresh}`),
-          apiClient.get<GcpContainerVulnerability[]>(
-            `/api/xamops/gcp/security/container-vulnerabilities?accountId=${selectedAccountId}&forceRefresh=${forceRefresh}`
-          ),
-        ]);
+      // Each list on its own: with Promise.all one failing endpoint blanked all three, and the error
+      // was only logged, so the page showed "All Clear".
+      const [findingsResult, iamResult, vulnResult] = await Promise.allSettled([
+        apiClient.get<GcpSecurityFinding[]>(`/api/xamops/gcp/security/findings?accountId=${id}&forceRefresh=${forceRefresh}`),
+        apiClient.get<GcpIamDrift[]>(`/api/xamops/gcp/security/iam-drift?accountId=${id}&forceRefresh=${forceRefresh}`),
+        apiClient.get<GcpContainerVulnerability[]>(
+          `/api/xamops/gcp/security/container-vulnerabilities?accountId=${id}&forceRefresh=${forceRefresh}`
+        ),
+      ]);
+      // A late answer for a project no longer selected must not land on the new one.
+      if (currentIdRef.current !== accountId) return;
 
-        // Process and sort findings by severity
-        const processedFindings = (findingsData || []).sort((a: GcpSecurityFinding, b: GcpSecurityFinding) => {
-          const severityOrder: Record<GcpSeverityLevel, number> = {
-            CRITICAL: 0,
-            HIGH: 1,
-            MEDIUM: 2,
-            LOW: 3,
-          };
-          return (severityOrder[a.severity] || 4) - (severityOrder[b.severity] || 4);
-        });
+      const reason = (r: PromiseRejectedResult) =>
+        (r.reason instanceof Error && r.reason.message) ? r.reason.message : 'request failed';
 
-        setFindings(processedFindings);
-        setIamDrift(iamDriftData || []);
-        setVulnerabilities(vulnerabilitiesData || []);
-        lastFetchedId.current = selectedAccountId;
-      } catch (err) {
-        console.error('Failed to load GCP security data:', err);
-      } finally {
-        setIsLoading(false);
-        setIsRefreshing(false);
+      if (findingsResult.status === 'fulfilled') {
+        const severityOrder: Record<GcpSeverityLevel, number> = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+        setFindings([...(findingsResult.value || [])].sort((a, b) =>
+          (severityOrder[a.severity] ?? 4) - (severityOrder[b.severity] ?? 4)));
+        setError(null);
+      } else {
+        console.error('Failed to load GCP security findings:', findingsResult.reason);
+        setError(reason(findingsResult));
       }
+      if (iamResult.status === 'fulfilled') {
+        setIamDrift(iamResult.value || []);
+        setIamDriftError(null);
+      } else {
+        setIamDriftError(reason(iamResult));
+      }
+      if (vulnResult.status === 'fulfilled') {
+        setVulnerabilities(vulnResult.value || []);
+        setVulnerabilitiesError(null);
+      } else {
+        setVulnerabilitiesError(reason(vulnResult));
+      }
+      // Loaded only when all three read, so Retry (a non-forced reload) reaches a failed list.
+      const allRead = [findingsResult, iamResult, vulnResult].every(r => r.status === 'fulfilled');
+      lastFetchedId.current = allRead ? accountId : null;
+      setIsLoading(false);
+      setIsRefreshing(false);
     },
     [selectedAccountId]
   );
@@ -279,16 +303,29 @@ export const useGcpSecurityData = ({
     setRemediationSteps('');
   }, []);
 
-  // Load data on mount and when account changes
+  // Load data on mount and when account changes. The previous project's lists are cleared first so
+  // they are never shown under the new one while it loads.
   useEffect(() => {
+    if (loadedForRef.current !== selectedAccountId) {
+      loadedForRef.current = selectedAccountId;
+      setFindings([]);
+      setIamDrift([]);
+      setVulnerabilities([]);
+      setError(null);
+      setIamDriftError(null);
+      setVulnerabilitiesError(null);
+    }
     loadAllData(false);
-  }, [loadAllData]);
+  }, [loadAllData, selectedAccountId]);
 
   return {
     findings,
     filteredFindings,
     iamDrift,
     vulnerabilities,
+    error,
+    iamDriftError,
+    vulnerabilitiesError,
     isLoading,
     isRefreshing,
     isExporting,

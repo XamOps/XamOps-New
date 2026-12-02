@@ -206,9 +206,19 @@ public class CicdSyncScheduler {
         List<JenkinsJobDto> jobs = jenkinsService.getJobs(config, token);
         for (JenkinsJobDto job : jobs) {
             if (job.getLastBuild() == null) continue;
-            String runId = String.valueOf(job.getLastBuild().getNumber());
+            int buildNumber = job.getLastBuild().getNumber();
+            // Build numbers are per job, so two jobs on one server both have a build #5. Keyed on
+            // the number alone, the second job's build overwrote the first's record.
+            String runId = jenkinsRunId(job.getName(), buildNumber);
             Optional<CicdRunRecord> existing = runRecordRepo.findByConfigIdAndProviderAndRunId(
                     config.getId(), "JENKINS", runId);
+            if (existing.isEmpty()) {
+                // A row written under the old number-only key for this same job is re-keyed, not
+                // duplicated (a duplicate would double-count the build in the metrics).
+                existing = runRecordRepo.findByConfigIdAndProviderAndRunId(
+                                config.getId(), "JENKINS", String.valueOf(buildNumber))
+                        .filter(r -> job.getName() != null && job.getName().equals(r.getWorkflowName()));
+            }
 
             CicdRunRecord record = existing.orElseGet(CicdRunRecord::new);
             record.setProvider("JENKINS");
@@ -245,6 +255,11 @@ public class CicdSyncScheduler {
 
         config.setLastSyncedAt(Instant.now());
         jenkinsConfigRepo.save(config);
+    }
+
+    /** Unique per Jenkins server: the job name and its build number. */
+    static String jenkinsRunId(String jobName, int buildNumber) {
+        return (jobName != null ? jobName : "unknown") + "#" + buildNumber;
     }
 
     private String normalizeJenkinsStatus(String displayStatus) {

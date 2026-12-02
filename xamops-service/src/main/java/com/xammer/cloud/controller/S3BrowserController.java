@@ -3,6 +3,7 @@ package com.xammer.cloud.controller;
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.repository.CloudAccountRepository;
 import com.xammer.cloud.security.ClientUserDetails;
+import com.xammer.cloud.security.CloudAccountAccessService;
 import com.xammer.cloud.service.AwsClientProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,16 +50,19 @@ public class S3BrowserController {
     private final CloudAccountRepository accountRepo;
     private final AwsClientProvider awsClientProvider;
     private final StsClient stsClient;
+    private final CloudAccountAccessService accessService;
 
     /** account:bucket -> region. Resolving costs a HeadBucket round trip; the answer never changes. */
     private final Map<String, String> bucketRegionCache = new ConcurrentHashMap<>();
 
     public S3BrowserController(CloudAccountRepository accountRepo,
                                 AwsClientProvider awsClientProvider,
-                                StsClient stsClient) {
+                                StsClient stsClient,
+                                CloudAccountAccessService accessService) {
         this.accountRepo = accountRepo;
         this.awsClientProvider = awsClientProvider;
         this.stsClient = stsClient;
+        this.accessService = accessService;
     }
 
     // ─── List all S3 buckets for a connected AWS account ──────────────────────
@@ -69,8 +73,8 @@ public class S3BrowserController {
             @AuthenticationPrincipal ClientUserDetails userDetails) {
 
         CloudAccount account = resolveAccount(accountId, userDetails);
-        if (account == null) return ResponseEntity.status(404).body(Map.of("error", "Account not found"));
-        if (!"AWS".equals(account.getProvider())) return ResponseEntity.badRequest().body(Map.of("error", "Only AWS accounts are supported"));
+        ResponseEntity<?> refused = notBrowsable(account);
+        if (refused != null) return refused;
 
         try {
             S3Client s3 = awsClientProvider.getS3Client(account, "us-east-1");
@@ -107,7 +111,8 @@ public class S3BrowserController {
             @AuthenticationPrincipal ClientUserDetails userDetails) {
 
         CloudAccount account = resolveAccount(accountId, userDetails);
-        if (account == null) return ResponseEntity.status(404).body(Map.of("error", "Account not found"));
+        ResponseEntity<?> refused = notBrowsable(account);
+        if (refused != null) return refused;
 
         // This endpoint browses folders, so a prefix always names one. Without the trailing
         // slash S3 would treat "DRSAKSHI" as a partial match and the folder would come back
@@ -178,7 +183,8 @@ public class S3BrowserController {
             @AuthenticationPrincipal ClientUserDetails userDetails) {
 
         CloudAccount account = resolveAccount(accountId, userDetails);
-        if (account == null) return ResponseEntity.status(404).body(Map.of("error", "Account not found"));
+        ResponseEntity<?> refused = notBrowsable(account);
+        if (refused != null) return refused;
 
         try {
             String region = getBucketRegion(account, bucket);
@@ -235,7 +241,14 @@ public class S3BrowserController {
                 ? Integer.parseInt(String.valueOf(body.get("expiryMinutes"))) : 60;
 
         CloudAccount account = resolveAccount(accountId, userDetails);
-        if (account == null) return ResponseEntity.status(404).body(Map.of("error", "Account not found"));
+        ResponseEntity<?> refused = notBrowsable(account);
+        if (refused != null) return refused;
+        if (account.getRoleArn() == null || account.getRoleArn().isBlank()) {
+            // Signing needs the customer's own role. The fallback here used XamOps' host
+            // credentials, which can read buckets that are not the customer's at all.
+            return ResponseEntity.badRequest().body(Map.of("error",
+                    "This AWS account has no IAM role connected, so XamOps cannot sign links to its files."));
+        }
 
         try {
             if (region == null || region.isBlank() || "null".equals(region)) {
@@ -274,13 +287,38 @@ public class S3BrowserController {
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
 
+    /**
+     * The caller's account for a provider account id (AWS account number, GCP project id or
+     * Azure subscription id; not the internal DB id), or null when they hold none.
+     *
+     * Every row for the id is considered and the caller's own is chosen, through
+     * {@link CloudAccountAccessService#canAccess} so a sub-user's account grants apply. The
+     * single-result lookup this replaces threw when an id was registered twice (MO-TR-13).
+     */
     private CloudAccount resolveAccount(String accountId, ClientUserDetails userDetails) {
-        // accountId from the frontend is the provider account ID (AWS account number,
-        // GCP project ID, or Azure subscription ID) — not the internal DB id.
-        return accountRepo.findByProviderAccountId(accountId)
-                .filter(a -> a.getClient() != null
-                        && a.getClient().getId().equals(userDetails.getClientId()))
+        if (userDetails == null || accountId == null || accountId.isBlank()) return null;
+        String id = accountId.trim();
+        List<CloudAccount> candidates = new ArrayList<>(accountRepo.findByAwsAccountId(id));
+        candidates.addAll(accountRepo.findAllByGcpProjectId(id));
+        candidates.addAll(accountRepo.findAllByAzureSubscriptionId(id));
+        return candidates.stream()
+                .filter(a -> accessService.canAccess(userDetails, a))
+                .min(Comparator.comparingInt(a -> "AWS".equals(a.getProvider()) ? 0 : 1))
                 .orElse(null);
+    }
+
+    /**
+     * The error to return when {@code account} cannot be browsed, or null when it can.
+     *
+     * Only AWS accounts are S3. /browse, /files and /presign checked nothing, so an Azure or
+     * GCP id reached S3 through the AWS SDK, and presign signed with XamOps' own credentials.
+     */
+    private static ResponseEntity<?> notBrowsable(CloudAccount account) {
+        if (account == null) return ResponseEntity.status(404).body(Map.of("error", "Account not found"));
+        if (!"AWS".equals(account.getProvider())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Only AWS accounts are supported"));
+        }
+        return null;
     }
 
     /**
@@ -384,19 +422,17 @@ public class S3BrowserController {
         }
     }
 
+    /** The customer's role; callers have already refused an account without one. */
     private AwsCredentialsProvider buildCredentialsProvider(CloudAccount account) {
-        if (account.getRoleArn() != null && !account.getRoleArn().isBlank()) {
-            return StsAssumeRoleCredentialsProvider.builder()
-                    .stsClient(stsClient)
-                    .refreshRequest(AssumeRoleRequest.builder()
-                            .roleArn(account.getRoleArn())
-                            .roleSessionName("xamops-s3-browser")
-                            .externalId(account.getExternalId())
-                            .durationSeconds(3600)
-                            .build())
-                    .build();
-        }
-        return software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider.create();
+        return StsAssumeRoleCredentialsProvider.builder()
+                .stsClient(stsClient)
+                .refreshRequest(AssumeRoleRequest.builder()
+                        .roleArn(account.getRoleArn())
+                        .roleSessionName("xamops-s3-browser")
+                        .externalId(account.getExternalId())
+                        .durationSeconds(3600)
+                        .build())
+                .build();
     }
 
     private static String extension(String key) {

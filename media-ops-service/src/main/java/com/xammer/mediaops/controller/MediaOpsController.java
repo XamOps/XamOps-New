@@ -431,14 +431,19 @@ public class MediaOpsController {
     // ─── Storage ───────────────────────────────────────────────────────────────
 
     @PostMapping("/storage/upload")
-    public ResponseEntity<MediaStorageFileDto> uploadFile(@RequestParam("file") MultipartFile file, HttpSession session) {
+    public ResponseEntity<?> uploadFile(@RequestParam("file") MultipartFile file, HttpSession session) {
         Long clientId = resolveClientId(session);
         if (clientId == null) return ResponseEntity.status(401).build();
-        if (file.isEmpty()) return ResponseEntity.badRequest().build();
+        if (file.isEmpty()) return ResponseEntity.badRequest().body("The file is empty.");
         try {
-            return ResponseEntity.ok(MediaStorageFileDto.from(storageService.uploadFile(clientId, file)));
+            MediaStorageFile saved = storageService.uploadFile(clientId, file);
+            return ResponseEntity.ok(MediaStorageFileDto.from(saved, storageService.publicUrl(saved)));
         } catch (Exception e) {
-            return ResponseEntity.internalServerError().build();
+            // A bare 500 left the page with nothing to tell the user.
+            org.slf4j.LoggerFactory.getLogger(MediaOpsController.class)
+                    .warn("[MediaOps] Upload failed for client {}: {}", clientId, e.getMessage());
+            return ResponseEntity.internalServerError()
+                    .body("Upload failed: the file could not be saved on the server.");
         }
     }
 
@@ -452,13 +457,15 @@ public class MediaOpsController {
             try {
                 MediaStorageFile.FileType ft = MediaStorageFile.FileType.valueOf(type.toUpperCase());
                 dtos = storageService.listFilesByType(clientId, ft).stream()
-                        .map(MediaStorageFileDto::from).collect(Collectors.toList());
+                        .map(f -> MediaStorageFileDto.from(f, storageService.publicUrl(f)))
+                        .collect(Collectors.toList());
             } catch (IllegalArgumentException e) {
                 return ResponseEntity.badRequest().build();
             }
         } else {
             dtos = storageService.listFiles(clientId).stream()
-                    .map(MediaStorageFileDto::from).collect(Collectors.toList());
+                    .map(f -> MediaStorageFileDto.from(f, storageService.publicUrl(f)))
+                    .collect(Collectors.toList());
         }
         return ResponseEntity.ok(dtos);
     }
@@ -502,33 +509,9 @@ public class MediaOpsController {
         }
     }
 
+    /** Shared with batch creation; see {@link TranscodeJobValidator#validateSourceUrl}. */
     private static void validateProbeUrl(String url) {
-        URI uri;
-        try {
-            uri = new URI(url);
-        } catch (java.net.URISyntaxException e) {
-            throw new IllegalArgumentException("Invalid URL");
-        }
-        String scheme = uri.getScheme();
-        if (scheme == null || (!scheme.equals("https") && !scheme.equals("s3"))) {
-            throw new IllegalArgumentException("Only https:// and s3:// URLs are permitted");
-        }
-        if (uri.getUserInfo() != null) {
-            throw new IllegalArgumentException("URLs with credentials are not permitted");
-        }
-        String host = uri.getHost();
-        if (host != null && !scheme.equals("s3")) {
-            try {
-                for (InetAddress addr : InetAddress.getAllByName(host)) {
-                    if (addr.isLoopbackAddress() || addr.isLinkLocalAddress()
-                            || addr.isSiteLocalAddress() || addr.isAnyLocalAddress()) {
-                        throw new IllegalArgumentException("URL resolves to a private or internal address");
-                    }
-                }
-            } catch (java.net.UnknownHostException e) {
-                throw new IllegalArgumentException("URL host could not be resolved");
-            }
-        }
+        TranscodeJobValidator.validateSourceUrl(url);
     }
 
     @PostMapping("/estimate")

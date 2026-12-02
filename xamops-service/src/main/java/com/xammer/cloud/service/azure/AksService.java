@@ -77,41 +77,13 @@ public class AksService {
         try {
             AzureResourceManager azure = azureClientProvider.getAzureClient(subscriptionId);
 
-            // A cluster counts as connected if EITHER data source is live.
-            //
-            // 1. prometheus_url set — the kubeconfig-style path, where the XamOps server
-            //    queries the cluster's Prometheus directly.
-            // 2. the agent has pushed data — the only path AKS onboarding actually creates.
-            //
-            // Checking only (1) meant every agent-onboarded cluster showed "Deploy Agent"
-            // forever, even while its agent was pushing every interval, because nothing
-            // in the guide or the UI ever sets prometheus_url for AKS.
-            Set<String> connectedNames = kubernetesClusterRepository
-                    .findByCloudAccountId(account.getId())
-                    .stream()
-                    .filter(c -> c.getPrometheusUrl() != null && !c.getPrometheusUrl().isBlank())
-                    .map(KubernetesCluster::getClusterName)
-                    .collect(Collectors.toCollection(HashSet::new));
-
-            // Agent data rows are kept for 14 days, so their mere existence said "Connected" for two
-            // weeks after an agent stopped. Connected now also needs a check-in within 15 minutes,
-            // the same liveness rule the EKS side uses (KubernetesClusterConfig.isAgentActive).
+            // Which clusters have a live agent: see readAgentStatus.
+            Set<String> connectedNames = new HashSet<>();
             Set<String> staleNames = new HashSet<>();
-            kubernetesClusterConfigRepository.findByCloudAccountId(account.getId())
-                    .forEach(cfg -> {
-                        try {
-                            if (agentDataTransformerService.hasAgentData(cfg.getId())) {
-                                if (cfg.isAgentActive()) {
-                                    connectedNames.add(cfg.getClusterName());
-                                } else {
-                                    staleNames.add(cfg.getClusterName());
-                                }
-                            }
-                        } catch (Exception e) {
-                            log.warn("Could not check agent data for cluster {}: {}",
-                                    cfg.getClusterName(), e.getMessage());
-                        }
-                    });
+            // These are XamOps's own records. A failure reading them (for example a database
+            // missing a newer column) failed the whole page, although the cluster list comes from
+            // Azure. The clusters are still listed; only their agent status is reported unknown.
+            final boolean agentStatusUnknown = !readAgentStatus(account, connectedNames, staleNames);
 
             List<AksClusterDto> result = StreamSupport
                     .stream(azure.kubernetesClusters().list().spliterator(), false)
@@ -144,6 +116,7 @@ public class AksService {
                                     .nodeCount(nodeCount)
                                     .connected(connected)
                                     .agentStale(!connected && staleNames.contains(aks.name()))
+                                    .agentStatusUnknown(agentStatusUnknown)
                                     .build();
                         } catch (Exception e) {
                             log.warn("Failed to map AKS cluster {}: {}", aks.name(), e.getMessage());
@@ -154,12 +127,17 @@ public class AksService {
                                     .provisioningState("Unknown")
                                     .nodeCount(0)
                                     .connected(false)
+                                    .agentStatusUnknown(agentStatusUnknown)
                                     .build();
                         }
                     })
                     .collect(Collectors.toList());
 
-            redisCacheService.put(cacheKey, result, CACHE_TTL_MINUTES);
+            // A list with unknown agent status is not cached, so the next visit reads it again
+            // instead of showing "status unavailable" for an hour after the problem is fixed.
+            if (!agentStatusUnknown) {
+                redisCacheService.put(cacheKey, result, CACHE_TTL_MINUTES);
+            }
             return result;
 
         } catch (Exception e) {
@@ -167,6 +145,56 @@ public class AksService {
             // "No AKS clusters found". Fail instead, so the page can say the list could not be read.
             log.error("Failed to fetch AKS clusters for subscription {}: {}", subscriptionId, e.getMessage());
             throw new IllegalStateException("Could not list AKS clusters from Azure: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Fills the names of clusters whose agent is connected or stale.
+     *
+     * <p>A cluster counts as connected if EITHER data source is live:
+     * <ol>
+     *   <li>prometheus_url set — the kubeconfig-style path, where the XamOps server queries the
+     *       cluster's Prometheus directly.</li>
+     *   <li>the agent has pushed data — the only path AKS onboarding actually creates.</li>
+     * </ol>
+     * Checking only (1) meant every agent-onboarded cluster showed "Deploy Agent" forever, because
+     * nothing in the guide or the UI ever sets prometheus_url for AKS.
+     *
+     * <p>Agent data rows are kept for 14 days, so their mere existence said "Connected" for two
+     * weeks after an agent stopped. Connected also needs a check-in within 15 minutes, the same
+     * liveness rule the EKS side uses (KubernetesClusterConfig.isAgentActive).
+     *
+     * @return false when XamOps's own records could not be read, so the status is unknown
+     */
+    boolean readAgentStatus(CloudAccount account, Set<String> connectedNames, Set<String> staleNames) {
+        try {
+            kubernetesClusterRepository.findByCloudAccountId(account.getId()).stream()
+                    .filter(c -> c.getPrometheusUrl() != null && !c.getPrometheusUrl().isBlank())
+                    .map(KubernetesCluster::getClusterName)
+                    .forEach(connectedNames::add);
+
+            kubernetesClusterConfigRepository.findByCloudAccountId(account.getId())
+                    .forEach(cfg -> {
+                        try {
+                            if (agentDataTransformerService.hasAgentData(cfg.getId())) {
+                                if (cfg.isAgentActive()) {
+                                    connectedNames.add(cfg.getClusterName());
+                                } else {
+                                    staleNames.add(cfg.getClusterName());
+                                }
+                            }
+                        } catch (Exception e) {
+                            log.warn("Could not check agent data for cluster {}: {}",
+                                    cfg.getClusterName(), e.getMessage());
+                        }
+                    });
+            return true;
+        } catch (Exception e) {
+            log.error("Could not read AKS agent status for account {}; listing clusters without it: {}",
+                    account.getId(), e.getMessage());
+            connectedNames.clear();
+            staleNames.clear();
+            return false;
         }
     }
 

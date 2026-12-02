@@ -54,7 +54,18 @@ const AzureDashboard: React.FC = () => {
   // sessionStorage, so a subscription selected after the page mounted — the context's automatic
   // selection on a fresh tab, which is the only selection an Azure-only user ever gets — never
   // reached the page, and it stayed on "No Azure Subscription Selected".
-  const { selectedAccountIds, isLoading: accountsLoading } = useAccounts();
+  const { selectedAccountIds: contextAccountIds, accounts, isLoading: accountsLoading } = useAccounts();
+  // Only ids that are Azure subscriptions. Switching to an AWS or GCP account updates the
+  // selection before this page unmounts (the next route loads in a transition, so this page stays
+  // on screen meanwhile), and it then sent that account's id to the Azure endpoints. Ids whose
+  // account has not loaded yet are kept, so a fresh tab still loads.
+  const selectedAccountIds = useMemo(
+    () => contextAccountIds.filter(id => {
+      const account = accounts.find(a => a.id === id);
+      return !account || account.provider === 'Azure';
+    }),
+    [contextAccountIds, accounts]
+  );
 
   const { data, loading, isRefreshing, error, refresh } = useAzureDashboardData({
     accountIds: selectedAccountIds,

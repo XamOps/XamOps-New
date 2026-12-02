@@ -253,6 +253,9 @@ export const useXamSecureData = ({ selectedAccountId, activeTab }: UseXamSecureD
   // serves the in-memory data instantly instead of refetching and flashing a spinner —
   // this is what made live-fetch tabs (APIs/Components) "reload every time you click".
   const loadedRef = useRef<Set<string>>(new Set());
+  const loadedAccountRef = useRef<string | null>(null);
+  /** Why the active tab's last load or refresh failed; null when it succeeded. */
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const acct = selectedAccountId ? `accountId=${encodeURIComponent(selectedAccountId)}&` : '';
 
@@ -441,10 +444,11 @@ export const useXamSecureData = ({ selectedAccountId, activeTab }: UseXamSecureD
   /** Per-control detail, fetched when a framework is opened rather than with the tab. */
   const loadFrameworkControls = useCallback(
     async (frameworkId: string): Promise<FrameworkControls | null> => {
+      // Scoped to the picker like the framework list, so the drawer's numbers match the row.
       const d = await apiClient.get<FrameworkControls>(
-        `/api/xamsecure/compliance/frameworks/${encodeURIComponent(frameworkId)}/controls`);
+        `/api/xamsecure/compliance/frameworks/${encodeURIComponent(frameworkId)}/controls?${acct}`);
       return d && Array.isArray(d.controls) ? d : null;
-    }, []);
+    }, [acct]);
 
   /** One upstream request per asset, so only on drill-down. */
   const loadAssetRelationships = useCallback(
@@ -636,6 +640,13 @@ export const useXamSecureData = ({ selectedAccountId, activeTab }: UseXamSecureD
       return;
     }
     const tabKey = `${activeTab}:${selectedAccountId}`;
+    // The loaded-set is per account, but the data it guards is not: state holds only the last
+    // account loaded. Returning to account A after B skipped the load and kept showing B's
+    // data under A. A different account therefore starts from an empty set.
+    if (loadedAccountRef.current !== selectedAccountId) {
+      loadedRef.current.clear();
+      loadedAccountRef.current = selectedAccountId;
+    }
     const run = async () => {
       // Armed rather than set: a fully cached tab finishes inside SPINNER_DELAY_MS and clears
       // this in the finally, so nothing is shown. The timer covers the stamp read as well, so a
@@ -683,9 +694,13 @@ export const useXamSecureData = ({ selectedAccountId, activeTab }: UseXamSecureD
         else if (activeTab === 'threat-policies') await loadThreatPolicies();
         else if (activeTab === 'workflows') await loadWorkflows();
         else if (activeTab === 'onboarding') await loadOnboarding();
+        if (cancelled) return;
         loadedRef.current.add(tabKey);
+        setLoadError(null);
       } catch (err) {
         console.error('[XamSecure] load failed:', err);
+        // Was logged only, so a failed tab rendered its "nothing found" empty state.
+        if (!cancelled) setLoadError(err instanceof Error && err.message ? err.message : 'Could not load this tab.');
       } finally {
         window.clearTimeout(spinner);
         if (!cancelled) setIsLoading(false);
@@ -752,8 +767,10 @@ export const useXamSecureData = ({ selectedAccountId, activeTab }: UseXamSecureD
       else if (activeTab === 'threat-policies') await loadThreatPolicies(true);
       else if (activeTab === 'workflows') await loadWorkflows(true);
       else if (activeTab === 'onboarding') await loadOnboarding();
+      setLoadError(null);
     } catch (err) {
       console.error('[XamSecure] refresh failed:', err);
+      setLoadError(err instanceof Error && err.message ? `Refresh failed: ${err.message}` : 'Refresh failed.');
     } finally {
       setIsLoading(false);
     }
@@ -770,7 +787,7 @@ export const useXamSecureData = ({ selectedAccountId, activeTab }: UseXamSecureD
     threatPolicies, workflows, stories, threatOverview, loadThreatOverview, identities,
     vulnGroups, loadVulnGroups, threatGroups, loadThreatGroups,
     codeScans, loadCodeScanFindings, loadFrameworkControls, loadAssetRelationships,
-    isLoading, refresh,
+    isLoading, refresh, loadError,
     loadIssues, loadIssueDetail, loadResourceDetail, loadStoryDetail, loadSyncStatus,
     loadThreats, loadVulnerabilities, loadVulnByCve, loadCveFindings,
     loadPosture, loadInventory, loadApiSecurity, loadComponents, archiveThreat,

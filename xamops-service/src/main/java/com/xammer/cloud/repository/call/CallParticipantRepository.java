@@ -34,7 +34,40 @@ public interface CallParticipantRepository extends JpaRepository<CallParticipant
     int settleUndecided(@Param("callSessionId") Long callSessionId,
             @Param("outcome") CallParticipant.Outcome outcome);
 
-    List<CallParticipant> findByUserIdAndOutcomeOrderByIdDesc(Long userId, CallParticipant.Outcome outcome);
+    /** The missed-call feed: this user's rows with the given outcome they have not cleared yet. */
+    List<CallParticipant> findByUserIdAndOutcomeAndDismissedAtIsNullOrderByIdDesc(
+            Long userId, CallParticipant.Outcome outcome);
+    /**
+     * Marks one missed call as seen.
+     *
+     * Scoped by user id so nobody can clear another person's missed call, and by
+     * outcome so only MISSED rows are touched. Returns 0 when the row is not this
+     * user's, is not a missed call, or was already cleared.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE CallParticipant p SET p.dismissedAt = :now "
+            + "WHERE p.id = :participantId AND p.userId = :userId "
+            + "AND p.outcome = :missed AND p.dismissedAt IS NULL")
+    int dismissMissed(@Param("participantId") Long participantId,
+            @Param("userId") Long userId,
+            @Param("now") LocalDateTime now,
+            @Param("missed") CallParticipant.Outcome missed);
+    /**
+     * Marks every unseen missed call of this user up to and including
+     * {@code upToId} as seen.
+     *
+     * The upper bound is the newest call the user could see when they pressed
+     * "Clear all". A call missed after that has a higher id and stays on the bell,
+     * so nothing is cleared before the user has seen it.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE CallParticipant p SET p.dismissedAt = :now "
+            + "WHERE p.userId = :userId AND p.outcome = :missed "
+            + "AND p.dismissedAt IS NULL AND p.id <= :upToId")
+    int dismissMissedUpTo(@Param("userId") Long userId,
+            @Param("upToId") Long upToId,
+            @Param("now") LocalDateTime now,
+            @Param("missed") CallParticipant.Outcome missed);
 
     /**
      * Records a heartbeat from someone in the room.

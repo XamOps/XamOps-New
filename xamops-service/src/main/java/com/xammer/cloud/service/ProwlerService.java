@@ -505,6 +505,8 @@ public class ProwlerService {
             Map<String, Object> status = new HashMap<>();
             status.put("status", "FAILED");
             status.put("error", e.getMessage());
+            // The page reads "message"; without it a failed scan ended with no explanation.
+            status.put("message", "Azure scan failed: " + e.getMessage());
             status.put("endTime", LocalDateTime.now().toString());
             redisCacheService.put(statusKey, status, 1440);
             recordComplianceFailure(subscriptionId, "Azure", List.of(), complianceFrameworks,

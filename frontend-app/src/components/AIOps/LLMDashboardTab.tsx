@@ -140,7 +140,8 @@ function OptimizerSavings({ stats }: { stats: RoutingStats | null }) {
 function UsageOverviewKPIs({ kpis, allTime }: { kpis: LlmKpis; allTime: AllTimeMetrics | null }) {
   const cards = [
     {
-      label: 'Requests', value: formatNumber(kpis.requestsThisMonth),
+      // The selected period's count; requestsThisMonth (month-to-date) only for older payloads.
+      label: 'Requests', value: formatNumber(kpis.requestsInPeriod ?? kpis.requestsThisMonth),
       sub: `${formatNumber(kpis.requestsToday)} today`,
       icon: 'mdi:send-outline', accent: 'border-purple-500',
       trend: { pct: kpis.todayVsYesterdayPct, label: 'vs yesterday' },
@@ -395,7 +396,7 @@ function CostTrendsSection({ costTrend, kpis }: { costTrend: CostTrend; kpis: Ll
           </div>
           <div className="text-right">
             <p className="text-[10px] text-[rgba(0,0,0,0.4)] uppercase tracking-wider inline-flex items-center gap-1">Total Requests <InfoTooltip placement="bottom">Total API requests made in the selected period.</InfoTooltip></p>
-            <p className="text-sm font-bold text-[rgba(0,0,0,0.88)]">{formatNumber(kpis.requestsThisMonth)}</p>
+            <p className="text-sm font-bold text-[rgba(0,0,0,0.88)]">{formatNumber(kpis.requestsInPeriod ?? kpis.requestsThisMonth)}</p>
           </div>
           <div className="text-right">
             <p className="text-[10px] text-[rgba(0,0,0,0.4)] uppercase tracking-wider inline-flex items-center gap-1">Total Tokens <InfoTooltip placement="bottom">Sum of input + output tokens in the selected period.</InfoTooltip></p>

@@ -109,7 +109,15 @@ const AzureCloudK8sClusterTable: React.FC<AzureCloudK8sClusterTableProps> = ({ c
                       </span>
                     </td>
                     <td className={COL}>
-                      {cluster.connected ? (
+                      {cluster.agentStatusUnknown ? (
+                        <span
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[rgba(0,0,0,0.04)] text-[rgba(0,0,0,0.6)] border border-[rgba(0,0,0,0.08)] rounded-full text-[11px] font-semibold"
+                          title="Agent status could not be checked right now. Refresh to try again."
+                        >
+                          <Icon icon="mdi:help-circle-outline" width={12} />
+                          Agent status unavailable
+                        </span>
+                      ) : cluster.connected ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-100 rounded-full text-[11px] font-semibold">
                           <Icon icon="mdi:check-circle-outline" width={12} />
                           Connected
@@ -144,8 +152,14 @@ const AzureCloudK8sClusterTable: React.FC<AzureCloudK8sClusterTableProps> = ({ c
 
           <div className="px-5 py-3 bg-[rgba(0,0,0,0.01)] border-t border-[rgba(0,0,0,0.06)] flex items-center gap-5 text-[12px] text-[rgba(0,0,0,0.45)] font-semibold">
             <span>Total: <span className="text-[rgba(0,0,0,0.75)]">{clusters.length}</span></span>
-            <span className="text-emerald-600">Connected: {clusters.filter(c => c.connected).length}</span>
-            <span className="text-amber-600">Awaiting Agent: {clusters.filter(c => !c.connected).length}</span>
+            {clusters.some(c => c.agentStatusUnknown) ? (
+              <span>Agent status unavailable</span>
+            ) : (
+              <>
+                <span className="text-emerald-600">Connected: {clusters.filter(c => c.connected).length}</span>
+                <span className="text-amber-600">Awaiting Agent: {clusters.filter(c => !c.connected).length}</span>
+              </>
+            )}
           </div>
         </>
       )}

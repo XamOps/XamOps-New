@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
+import { useOptionalAccounts } from '../../contexts/AccountContext';
 import type { XpScope } from '../../types/xampulse';
 import { isRangePreset, rangeMs, type RangePreset } from '../../utils/xampulse/format';
 import { useXpAccounts } from './useXamPulseQueries';
@@ -60,7 +61,7 @@ export function serializeViewState(s: Partial<ViewState>, base?: URLSearchParams
 }
 
 export interface ViewContextValue extends ViewState {
-  /** Resolved accounts: URL selection, else the first account. Empty while accounts are loading. */
+  /** Resolved accounts: sidebar selection, else URL selection, else the first account. Empty while accounts are loading. */
   effectiveAccountIds: number[];
   from: string;
   to: string;
@@ -82,6 +83,9 @@ export const ViewContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [sp, setSp] = useSearchParams();
   const state = useMemo(() => parseViewState(sp), [sp]);
   const accounts = useXpAccounts();
+  const sidebar = useOptionalAccounts();
+  const sidebarAccounts = sidebar?.accounts;
+  const selectedAccountIds = sidebar?.selectedAccountIds;
   const queryClient = useQueryClient();
   const [anchor, setAnchor] = useState<number>(() => snap(Date.now()));
 
@@ -101,11 +105,25 @@ export const ViewContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
     void queryClient.invalidateQueries({ queryKey: ['xp'] });
   }, [queryClient]);
 
+  // The sidebar account selection wins (XamPulse has no account picker of its own). Sidebar ids are AWS account ids,
+  // so match on the cloud_account id (dbId) when present, since one AWS id can be connected more than once.
+  const sidebarAccountIds = useMemo(() => {
+    const xp = accounts.data ?? [];
+    if (!xp.length || !selectedAccountIds?.length || !sidebarAccounts) return [];
+    const picked = selectedAccountIds
+      .map((id) => sidebarAccounts.find((a) => a.id === id))
+      .filter((a): a is NonNullable<typeof a> => !!a);
+    return xp
+      .filter((x) => picked.some((a) => (a.dbId != null ? a.dbId === x.cloudAccountId : a.id === x.awsAccountId)))
+      .map((x) => x.cloudAccountId);
+  }, [accounts.data, selectedAccountIds, sidebarAccounts]);
+
   const effectiveAccountIds = useMemo(() => {
+    if (sidebarAccountIds.length) return sidebarAccountIds;
     if (state.accountIds.length) return state.accountIds;
     const first = accounts.data?.[0];
     return first ? [first.cloudAccountId] : [];
-  }, [state.accountIds, accounts.data]);
+  }, [sidebarAccountIds, state.accountIds, accounts.data]);
 
   const value = useMemo<ViewContextValue>(() => {
     const toMs = state.absTo ? Date.parse(state.absTo) : anchor;

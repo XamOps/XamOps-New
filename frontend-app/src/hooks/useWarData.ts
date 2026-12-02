@@ -181,6 +181,11 @@ export const useWarData = ({ selectedAccountId }: UseWarDataOptions): UseWarData
   );
 
   useEffect(() => {
+    // The previous account's report stayed on screen, under the new account's name, until the
+    // new one arrived (and indefinitely if that load failed).
+    setReport(null);
+    setError(null);
+    setFilters(DEFAULT_FILTERS);
     loadReport(false);
     return () => abortRef.current?.abort();
   }, [loadReport]);
@@ -244,7 +249,14 @@ export const useWarData = ({ selectedAccountId }: UseWarDataOptions): UseWarData
   const exportCsv = useCallback(() => {
     if (!report) return;
 
-    const escape = (value: string) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    // Evidence carries cloud resource names, which the account owner (or an attacker with write
+    // access) chooses. A cell starting with = + - @ is run as a formula when the CSV is opened in
+    // Excel or Sheets, so such cells are prefixed with an apostrophe to stay text.
+    const escape = (value: string) => {
+      let s = String(value ?? '');
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return `"${s.replace(/"/g, '""')}"`;
+    };
     const header = [
       'Control ID', 'Category', 'Sub-Category', 'Control', 'Severity', 'Status',
       'Attack Paths', 'Affected', 'Region', 'Finding', 'Business Impact', 'Evidence', 'Reference',
