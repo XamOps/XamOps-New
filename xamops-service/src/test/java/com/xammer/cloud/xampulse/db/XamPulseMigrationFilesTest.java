@@ -38,17 +38,30 @@ class XamPulseMigrationFilesTest {
         }
     }
 
+    /**
+     * Eight XamPulse migrations, and no version that two files share. Ordering against other teams' migrations is not
+     * checked: they land later with later dates (V20261130_1 came after XamPulse's V20261124_*), production runs Flyway
+     * out of order, and an applied migration is never re-ordered. Two files with one version are the real failure: a
+     * merge shows no conflict and Flyway is off locally, so only start-up on UAT would find it.
+     */
     @Test
-    void eightXamPulseMigrationsExistAndSortAfterEveryOtherMigration() throws IOException {
-        List<Path> ours = xamPulse();
-        assertEquals(8, ours.size());
-        long min = ours.stream().mapToLong(XamPulseMigrationFilesTest::key).min().orElseThrow();
+    void eightXamPulseMigrationsExistAndNoVersionIsUsedTwice() throws IOException {
+        assertEquals(8, xamPulse().size());
+        Pattern versioned = Pattern.compile("^V([0-9._]+)__.+\\.sql$");
+        java.util.Map<String, List<String>> byVersion = new java.util.TreeMap<>();
         try (Stream<Path> all = Files.list(DIR)) {
-            long highestOther = all.filter(p -> !p.getFileName().toString().contains("__xampulse_"))
-                    .filter(p -> NAME.matcher(p.getFileName().toString()).matches())
-                    .mapToLong(XamPulseMigrationFilesTest::key).max().orElseThrow();
-            assertTrue(min > highestOther, "XamPulse migrations must come after the previous highest version");
+            for (Path p : all.toList()) {
+                Matcher m = versioned.matcher(p.getFileName().toString());
+                if (m.matches()) {
+                    // Flyway reads "_" as "." and ignores leading zeros: V1_01 and V1.1 are the same version.
+                    String v = Stream.of(m.group(1).replace('_', '.').split("\\.")).map(s -> String.valueOf(Long.parseLong(s)))
+                            .reduce((a, b) -> a + "." + b).orElseThrow();
+                    byVersion.computeIfAbsent(v, k -> new java.util.ArrayList<>()).add(p.getFileName().toString());
+                }
+            }
         }
+        assertTrue(byVersion.size() > 100, "expected to read the whole migration folder");
+        byVersion.forEach((v, files) -> assertEquals(1, files.size(), "version " + v + " is used by " + files));
     }
 
     @Test
