@@ -272,13 +272,23 @@ describe('DataLineagePage, switched on', () => {
 
   it('shows the error with Retry, and Retry requests again', async () => {
     const user = userEvent.setup();
-    get.mockRejectedValueOnce(new Error('HTTP 502: {"code":"UPSTREAM_UNAVAILABLE","message":"down"}'));
-    get.mockResolvedValueOnce(ON);
+    // Every request gets an answer, so an unrelated read on a slow runner cannot return undefined;
+    // only the categories requests are counted.
+    let categoryCalls = 0;
+    get.mockImplementation((url: string) => {
+      if (new URL(url, 'http://localhost').pathname !== '/api/dspm/lineage/categories') {
+        return Promise.reject(new Error('HTTP 404: {"code":"ASSET_NOT_FOUND","message":"unexpected"}'));
+      }
+      categoryCalls += 1;
+      return categoryCalls === 1
+        ? Promise.reject(new Error('HTTP 502: {"code":"UPSTREAM_UNAVAILABLE","message":"down"}'))
+        : Promise.resolve(ON);
+    });
     renderAt('/xamlens/data-lineage');
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('1 exposure')).toBeInTheDocument();
-    expect(get).toHaveBeenCalledTimes(2);
+    expect(requests('/api/dspm/lineage/categories')).toHaveLength(2);
   });
 });
 

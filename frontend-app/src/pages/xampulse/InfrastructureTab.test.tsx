@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import XamPulsePage from '../XamPulsePage';
+import { pageWindow } from './InfrastructureTab';
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ hasAnyRole: () => true }) }));
 
@@ -37,6 +38,16 @@ function installStorage() {
 }
 beforeEach(() => { installStorage(); window.localStorage.setItem('xp:demo', '1'); });
 afterEach(() => { cleanup(); window.localStorage.clear(); });
+
+describe('pageWindow', () => {
+  it('keeps the first, last and two pages either side of the current one, with gaps between', () => {
+    expect(pageWindow(0, 1)).toEqual([0]);
+    expect(pageWindow(0, 4)).toEqual([0, 1, 2, 3]);
+    expect(pageWindow(0, 27)).toEqual([0, 1, 2, null, 26]);
+    expect(pageWindow(13, 27)).toEqual([0, null, 11, 12, 13, 14, 15, null, 26]);
+    expect(pageWindow(26, 27)).toEqual([0, null, 24, 25, 26]);
+  });
+});
 
 describe('Infrastructure (demo)', () => {
   it('shows coverage per category and every visibility state, never health without telemetry', async () => {
@@ -146,6 +157,53 @@ describe('Infrastructure (demo)', () => {
     expect(within(within(stack).getByRole('region', { name: 'Traffic filters' })).getByLabelText('Peer')).toHaveValue('demo-orders-db');
     expect(within(stack).getByRole('region', { name: 'Egress from api' })).toHaveTextContent('demo-orders-db');
     expect(within(stack).getByRole('link', { name: 'Open in APM' })).toHaveAttribute('href', expect.stringMatching(/service=orders-api.*serviceAccount=1/));
+  });
+
+  it('opens Stack before anything is selected: it lists the tier to pick from, then draws the picked item', async () => {
+    renderAt('/xampulse/infrastructure?view=layers');
+    await screen.findByRole('navigation', { name: 'Layers' }, WAIT);
+    const stackBtn = within(screen.getByRole('group', { name: 'Layers view' })).getByRole('button', { name: 'Stack' });
+    expect(stackBtn).toBeEnabled();
+    fireEvent.click(stackBtn);
+    expect(stackBtn).toHaveAttribute('aria-pressed', 'true');
+    const hosts = screen.getByRole('region', { name: 'Hosts' });
+    expect(within(hosts).getByText(/Select one of these hosts to draw its stack/)).toBeInTheDocument();
+    fireEvent.click(within(hosts).getByRole('button', { name: /demo-api-2/ }));
+    expect(await screen.findByRole('group', { name: 'Stack of demo-api-2' }, WAIT)).toBeInTheDocument();
+  });
+
+  it('scrolls to the resources section when the view is switched, not when the page first opens', async () => {
+    const scroll = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      renderAt('/xampulse/infrastructure');
+      await screen.findByLabelText('Monitoring coverage', undefined, WAIT);
+      expect(scroll).not.toHaveBeenCalled();
+      fireEvent.click(within(screen.getByRole('group', { name: 'Infrastructure view' })).getByRole('button', { name: 'Layers' }));
+      await screen.findByRole('navigation', { name: 'Layers' }, WAIT);
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll.mock.contexts[0]).toBe(screen.getByRole('region', { name: 'Resources' }));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it('shows 15 resources a page and switches pages', async () => {
+    renderAt('/xampulse/infrastructure');
+    await screen.findByLabelText('Monitoring coverage', undefined, WAIT);
+    fireEvent.change(screen.getByLabelText('Show'), { target: { value: '' } }); // everything, so there is more than one page
+    const pager = screen.getByRole('navigation', { name: 'Resource pages' });
+    const total = Number(/of (\d+)/.exec(pager.textContent ?? '')![1]);
+    expect(total).toBeGreaterThan(15);
+    const bodyRows = () => screen.getByRole('table', { name: /Discovered and monitored resources/ }).querySelectorAll('tbody tr');
+    expect(bodyRows()).toHaveLength(15);
+    expect(within(pager).getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page');
+    const first = bodyRows()[0].textContent;
+    fireEvent.click(within(pager).getByRole('button', { name: 'Page 2' }));
+    expect(within(pager).getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
+    expect(pager).toHaveTextContent(`16–${Math.min(30, total)} of ${total}`);
+    expect(bodyRows()[0].textContent).not.toBe(first);
   });
 
   it('selects several instances for deep monitoring, but only those Systems Manager can reach', async () => {

@@ -36,16 +36,23 @@ class XamPulseMigrationFilesTest {
         }
     }
 
+    /**
+     * The seven XamPulse migrations run as one block: no other migration sorts between the first
+     * and the last of them. Later features add migrations after the block, which Flyway requires.
+     */
     @Test
-    void sevenXamPulseMigrationsExistAndSortAfterEveryOtherMigration() throws IOException {
+    void sevenXamPulseMigrationsExistAndRunAsOneUninterruptedBlock() throws IOException {
         List<Path> ours = xamPulse();
         assertEquals(7, ours.size());
         long min = ours.stream().mapToLong(XamPulseMigrationFilesTest::key).min().orElseThrow();
+        long max = ours.stream().mapToLong(XamPulseMigrationFilesTest::key).max().orElseThrow();
         try (Stream<Path> all = Files.list(DIR)) {
-            long highestOther = all.filter(p -> !p.getFileName().toString().contains("__xampulse_"))
+            List<String> interleaved = all.filter(p -> !p.getFileName().toString().contains("__xampulse_"))
                     .filter(p -> NAME.matcher(p.getFileName().toString()).matches())
-                    .mapToLong(XamPulseMigrationFilesTest::key).max().orElseThrow();
-            assertTrue(min > highestOther, "XamPulse migrations must come after the previous highest version");
+                    .filter(p -> key(p) > min && key(p) < max)
+                    .map(p -> p.getFileName().toString())
+                    .toList();
+            assertEquals(List.of(), interleaved, "no other migration may sort inside the XamPulse block");
         }
     }
 

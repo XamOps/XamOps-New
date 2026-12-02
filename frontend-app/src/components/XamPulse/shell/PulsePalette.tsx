@@ -4,6 +4,7 @@ import { XAMPULSE_TABS, xamPulseHostPath } from '../../../constants/xampulseTabs
 import { useViewContext } from '../../../hooks/xampulse/useViewContext';
 import { useHosts } from '../../../hooks/xampulse/useXamPulseQueries';
 import { setPrefs, usePrefs } from '../../../hooks/xampulse/prefs';
+import { XpLayer } from '../ui/ui';
 
 interface Item { id: string; label: string; hint?: string; run: () => void }
 
@@ -42,7 +43,7 @@ export const PulsePalette: React.FC<{ open: boolean; onClose: () => void }> = ({
   if (!open) return null;
   const choose = (i: Item | undefined) => { if (i) { onClose(); i.run(); } };
   return (
-    <>
+    <XpLayer>
       <div className="xp-scrim" onClick={onClose} aria-hidden="true" />
       <div className="xp-palette" role="dialog" aria-modal="true" aria-label="XamPulse actions">
         <input ref={inputRef} className="xp-input" style={{ width: '100%', padding: '0 18px' }}
@@ -63,6 +64,6 @@ export const PulsePalette: React.FC<{ open: boolean; onClose: () => void }> = ({
           ))}
         </ul>
       </div>
-    </>
+    </XpLayer>
   );
 };

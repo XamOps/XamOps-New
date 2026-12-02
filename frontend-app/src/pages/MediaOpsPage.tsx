@@ -77,8 +77,6 @@ interface MediaFile {
   format: string;
   resolution?: string;
   filePath: string;
-  /** Served URL from the server; preferred over deriving one from filePath. */
-  url?: string | null;
   createdAt: string;
   thumbnail: string;
 }
@@ -645,10 +643,8 @@ function TranscodeTab({ jobs, loading, onCreateJob, onUploadFile, onRetryJob, on
   //   'cfg:<id>'    → a key-based connected bucket (user_s3_configs)
   //   'acct:<name>' → a bucket in the sidebar-selected AWS account
   const { awsAccounts, selectedAccountIds } = useAccounts();
-  // Only the account selected in the sidebar. Falling back to the first connected AWS account
-  // wrote output to an account the user had not chosen (and, with an Azure account selected,
-  // to some AWS account without saying so).
   const outputAccount = awsAccounts.find(a => selectedAccountIds.includes(a.id) && a.status === 'CONNECTED')
+    ?? awsAccounts.find(a => a.status === 'CONNECTED')
     ?? null;
   const outputAccountId = outputAccount?.id ?? null;
   const [outputDest, setOutputDest] = useState<string>('');
@@ -1563,10 +1559,7 @@ function BrowserStreamCapture({ streamKey, onClose }: { streamKey: string; onClo
       ? 'video/webm;codecs=h264,opus'
       : 'video/webm;codecs=vp8,opus';
 
-    // ws:// from an https page is blocked as mixed content, so browser streaming never connected
-    // in production.
-    const wsScheme = location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(`${wsScheme}://${location.host}/browser-stream/${encodeURIComponent(streamKey)}`);
+    const ws = new WebSocket(`ws://${location.host}/browser-stream/${streamKey}`);
     ws.binaryType = 'arraybuffer';
     wsRef.current = ws;
 
@@ -1718,9 +1711,7 @@ function EmbedModal({ hlsUrl, title, onClose }: { hlsUrl: string; title: string;
   const [tab, setTab] = useState<'hlsjs' | 'native' | 'react'>('hlsjs');
   const [copied, setCopied] = useState(false);
 
-  // Stored paths already start with /media/, which this doubled to /media/media/…; and an embed
-  // snippet runs on someone else's site, so it needs an absolute URL, not a path.
-  const fullUrl = new URL(resolveMediaUrl(hlsUrl), window.location.origin).toString();
+  const fullUrl = hlsUrl.startsWith('http') ? hlsUrl : `/media/${hlsUrl.replace(/^\//, '')}`;
 
   const snippets: Record<string, string> = {
     hlsjs: `<!-- HLS.js (works in Chrome, Firefox, Edge) -->
@@ -2557,18 +2548,13 @@ function StorageTab({ files, overview, loading, onDeleteFile, onUploadFile }: St
   const [typeFilter, setTypeFilter] = useState<MediaFile['type'] | 'all'>('all');
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [uploadState, setUploadState] = useState<'idle' | 'uploading'>('idle');
-  const [storageError, setStorageError] = useState<string | null>(null);
   const uploadInputRef = React.useRef<HTMLInputElement>(null);
 
   const handleUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadState('uploading');
-    setStorageError(null);
-    // A failed upload was an unhandled rejection: the spinner stopped and nothing said why.
-    try { await onUploadFile(file); } catch (err) {
-      setStorageError(err instanceof Error && err.message ? err.message : 'Upload failed.');
-    } finally {
+    try { await onUploadFile(file); } finally {
       setUploadState('idle');
       if (uploadInputRef.current) uploadInputRef.current.value = '';
     }
@@ -2588,10 +2574,7 @@ function StorageTab({ files, overview, loading, onDeleteFile, onUploadFile }: St
   const handleDelete = useCallback(async (rawId: number, name: string) => {
     if (!window.confirm(`Delete "${name}"? This cannot be undone.`)) return;
     setDeletingId(rawId);
-    setStorageError(null);
-    try { await onDeleteFile(rawId); } catch (err) {
-      setStorageError(err instanceof Error && err.message ? err.message : 'Delete failed.');
-    } finally { setDeletingId(null); }
+    try { await onDeleteFile(rawId); } finally { setDeletingId(null); }
   }, [onDeleteFile]);
 
   const TYPE_ICONS: Record<string, { icon: string; color: string; bg: string }> = {
@@ -2603,11 +2586,6 @@ function StorageTab({ files, overview, loading, onDeleteFile, onUploadFile }: St
 
   return (
     <div className="space-y-5">
-      {storageError && (
-        <div role="alert" className="px-4 py-3 rounded-xl border bg-red-50 text-red-700 border-red-200 text-[12px]">
-          {storageError}
-        </div>
-      )}
       {/* Title */}
       <div>
         <h2 className="text-[15px] font-bold text-[rgba(0,0,0,0.88)] leading-tight">Media Storage</h2>
@@ -2716,8 +2694,7 @@ function StorageTab({ files, overview, loading, onDeleteFile, onUploadFile }: St
                     </span>
                   )}
                   <div className="ml-auto flex items-center gap-1">
-                    <a href={file.url ?? (file.filePath.startsWith('http') ? file.filePath
-                        : `/media/${file.filePath.replace(/\\/g, '/').replace(/.*xamops-media\//, '')}`)}
+                    <a href={file.filePath.startsWith('http') ? file.filePath : `/media/${file.filePath.replace(/.*xamops-media\//, '')}`}
                       download={file.name}
                       className="p-1.5 rounded-lg hover:bg-[rgba(0,0,0,0.06)] transition-colors" title="Download">
                       <Icon icon="mdi:download-outline" className="text-sm text-[rgba(0,0,0,0.4)]" />

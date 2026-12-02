@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Lightbulb } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
@@ -18,6 +18,30 @@ function scopedEvidencePath(path: string, accountId: number): string {
   if (url.pathname === '/xampulse/alerts' && !url.searchParams.has('view')) url.searchParams.set('view', 'incidents');
   return `${url.pathname}${url.search}${url.hash}`;
 }
+
+const SEV_RANK: Record<XpInsight['severity'], number> = { HIGH: 0, MEDIUM: 1, LOW: 2, INFO: 3 };
+/** Both cards show a few items at a time; Previous / Next pages through the rest. */
+const INSIGHTS_PER_PAGE = 5;
+const FORECASTS_PER_PAGE = 5;
+
+/** Clamps the requested page to the list and returns the visible slice. */
+function paginate<T>(list: T[], page: number, size: number) {
+  const pages = Math.max(1, Math.ceil(list.length / size));
+  const current = Math.min(page, pages - 1);
+  const start = current * size;
+  return { pages, current, start, shown: list.slice(start, start + size) };
+}
+
+const Pager: React.FC<{ label: string; current: number; pages: number; start: number; count: number; total: number; onPage: (p: number) => void }> = ({ label, current, pages, start, count, total, onPage }) => {
+  if (pages <= 1) return null;
+  return (
+    <nav className="xp-pagination" aria-label={label}>
+      <span className="xp-pagination__range">{start + 1}–{start + count} of {total}</span>
+      <button type="button" className="xp-btn xp-btn--sm" disabled={current === 0} onClick={() => onPage(current - 1)}>Previous</button>
+      <button type="button" className="xp-btn xp-btn--sm" disabled={current >= pages - 1} onClick={() => onPage(current + 1)}>Next</button>
+    </nav>
+  );
+};
 
 export const UsagePanel: React.FC<{ u: XpUsage }> = ({ u }) => {
   const days = Array.from(new Set(u.byDay.map((d) => d.day)));
@@ -56,15 +80,23 @@ const InsightsTab: React.FC = () => {
   const accountId = ctx.effectiveAccountIds[0];
   const feed = useInsights(ctx.scope);
   const fc = useForecasts(accountId);
+  const [feedPage, setFeedPage] = useState(0);
+  const [fcPage, setFcPage] = useState(0);
+  const scopeKey = ctx.effectiveAccountIds.join(',');
+  useEffect(() => { setFeedPage(0); setFcPage(0); }, [scopeKey]);
   return (
     <>
       <PageHead icon={Lightbulb} title="Insights" sub="Plain-language findings with the evidence behind them." />
       <div className="xp-grid xp-grid--main">
         <Card title="What we noticed" id="xp-feed">
           <QueryBoundary query={feed} skeleton={<SkeletonBlock height={240} />}>
-            {(list) => list.length === 0 ? <EmptyState title="Still learning your normal" body="Insights need about a week of data to be reliable. Until then, check Mission Control." /> : (
+            {(list) => {
+              if (list.length === 0) return <EmptyState title="Still learning your normal" body="Insights need about a week of data to be reliable. Until then, check Mission Control." />;
+              const sorted = list.slice().sort((a, b) => SEV_RANK[a.severity] - SEV_RANK[b.severity]);
+              const p = paginate(sorted, feedPage, INSIGHTS_PER_PAGE);
+              return (<>
               <ul className="xp-list">
-                {list.slice().sort((a, b) => ({ HIGH: 0, MEDIUM: 1, LOW: 2, INFO: 3 }[a.severity] - { HIGH: 0, MEDIUM: 1, LOW: 2, INFO: 3 }[b.severity])).map((i) => (
+                {p.shown.map((i) => (
                   <li key={i.id} className="xp-item">
                     <div className="xp-item__head"><TonePill tone={SEV_PILL[i.severity] as 'crit' | 'warn' | 'info'}>{KIND_LABEL[i.kind]}</TonePill><span className="xp-item__title">{i.title}</span><span className="xp-spacer" /><span className="xp-item__meta"><span className="xp-mono">{formatAgo(i.asOf)}</span> · confidence {i.confidence.toLowerCase()}</span></div>
                     <p className="xp-item__body">{i.body}</p>
@@ -74,14 +106,21 @@ const InsightsTab: React.FC = () => {
                   </li>
                 ))}
               </ul>
-            )}
+              <Pager label="Insight pages" current={p.current} pages={p.pages} start={p.start} count={p.shown.length} total={sorted.length} onPage={setFeedPage} />
+              </>);
+            }}
           </QueryBoundary>
         </Card>
         <Card title="Disk forecasts" id="xp-fc">
           <QueryBoundary query={fc} skeleton={<SkeletonBlock height={120} />}>
-            {(list) => list.length === 0 ? <p className="xp-muted" style={{ margin: 0 }}>No filesystem is trending towards full.</p> : (
-              <div className="xp-grid" style={{ gap: 22 }}>{list.map((f) => <div key={`${f.accountId}${f.instanceId}${f.resource}`}><div className="xp-row" style={{ marginBottom: 6 }}><Link to={ctx.link(xamPulseHostPath(f.instanceId, f.accountId))}>{f.instanceId} · {f.resource}</Link><span className="xp-spacer" /><TonePill tone={f.r2 >= 0.8 ? 'ok' : f.r2 >= 0.5 ? 'warn' : 'nodata'}>{f.r2 >= 0.8 ? 'High confidence' : f.r2 >= 0.5 ? 'Limited confidence' : 'Low confidence'} · r² {f.r2.toFixed(2)}</TonePill></div><ForecastFan f={f} /></div>)}</div>
-            )}
+            {(list) => {
+              if (list.length === 0) return <p className="xp-muted" style={{ margin: 0 }}>No filesystem is trending towards full.</p>;
+              const p = paginate(list, fcPage, FORECASTS_PER_PAGE);
+              return (<>
+              <div className="xp-grid" style={{ gap: 22 }}>{p.shown.map((f) => <div key={`${f.accountId}${f.instanceId}${f.resource}`}><div className="xp-row" style={{ marginBottom: 6 }}><Link to={ctx.link(xamPulseHostPath(f.instanceId, f.accountId))}>{f.instanceId} · {f.resource}</Link><span className="xp-spacer" /><TonePill tone={f.r2 >= 0.8 ? 'ok' : f.r2 >= 0.5 ? 'warn' : 'nodata'}>{f.r2 >= 0.8 ? 'High confidence' : f.r2 >= 0.5 ? 'Limited confidence' : 'Low confidence'} · r² {f.r2.toFixed(2)}</TonePill></div><ForecastFan f={f} /></div>)}</div>
+              <Pager label="Forecast pages" current={p.current} pages={p.pages} start={p.start} count={p.shown.length} total={list.length} onPage={setFcPage} />
+              </>);
+            }}
           </QueryBoundary>
         </Card>
       </div>

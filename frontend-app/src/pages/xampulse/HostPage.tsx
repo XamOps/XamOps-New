@@ -9,6 +9,7 @@ import { InvestigatePanel } from '../../components/XamPulse/hosts/InvestigatePan
 import { ExplainPanel } from '../../components/XamPulse/hosts/ExplainPanel';
 import { ExposureAndCost } from '../../components/XamPulse/hosts/ExposureCost';
 import { RunbooksCard } from '../../components/XamPulse/hosts/RunbooksCard';
+import { RecentErrors } from '../../components/XamPulse/hosts/RecentErrors';
 import { Card, DemoPill, EmptyState, ErrorState, SkeletonBlock, StatusPill, VerdictCard } from '../../components/XamPulse/ui/ui';
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { AwsPanel } from '../../components/XamPulse/hosts/AwsPanel';
@@ -231,15 +232,7 @@ const Activity: React.FC<{ s: XpHostSummary }> = ({ s }) => {
   const ctx = useViewContext();
   return (
     <div className="xp-grid xp-grid--2">
-      <Card title="Recent errors" id="xp-herr" actions={<Link className="xp-btn" to={ctx.link('/xampulse/logs', { q: `instance:${s.host.instanceId} severity:>=warn` })}>Open in Logs</Link>}>
-        {s.recentErrors.length === 0 ? <p className="xp-muted" style={{ margin: 0 }}>No warnings or errors in this range.</p> : (
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }} className="xp-mono">
-            {s.recentErrors.map((r) => (
-              <li key={r.id} style={{ padding: '4px 0', fontSize: 12.5 }}><span className="xp-muted">{formatClock(r.ts)}</span> <span className={`xp-sev--${r.severity}`}>{r.severity}</span> {r.body}</li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      <RecentErrors rows={s.recentErrors} logsLink={ctx.link('/xampulse/logs', { q: `instance:${s.host.instanceId} severity:>=warn` })} />
       <Card title="Events" id="xp-hev">
         {s.events.length === 0 ? <p className="xp-muted" style={{ margin: 0 }}>No events in this range.</p> : (
           <ul className="xp-timeline">{s.events.map((e) => <li key={`${e.ts}-${e.title}`}><span className="xp-timeline__ic" aria-hidden="true"><span className="xp-dot" /></span><span>{e.title}</span><span className="xp-timeline__meta">{formatAgo(e.ts)}{e.detail ? ` · ${e.detail}` : ''}</span></li>)}</ul>

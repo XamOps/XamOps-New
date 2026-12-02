@@ -1,14 +1,10 @@
 package com.xammer.mediaops.service;
 
-import com.xammer.cloud.security.ClientUserDetails;
 import com.xammer.mediaops.domain.MediaStream;
 import com.xammer.mediaops.repository.MediaStreamRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
@@ -23,10 +19,8 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
 
 @Component
 public class BrowserStreamHandler extends BinaryWebSocketHandler {
@@ -44,13 +38,9 @@ public class BrowserStreamHandler extends BinaryWebSocketHandler {
 
     private final MediaStreamRepository streamRepo;
 
-    /** The form MediaStreamService generates ("sk_live_" + hex); nothing that can name a path. */
-    private static final Pattern STREAM_KEY = Pattern.compile("[A-Za-z0-9_-]{1,64}");
-
     private final Map<String, Process>      ffmpegProcesses = new ConcurrentHashMap<>();
     private final Map<String, OutputStream> ffmpegInputs    = new ConcurrentHashMap<>();
     private final Map<String, String>       sessionToKey    = new ConcurrentHashMap<>();
-    private final Set<String>               activeKeys      = ConcurrentHashMap.newKeySet();
 
     public BrowserStreamHandler(MediaStreamRepository streamRepo) {
         this.streamRepo = streamRepo;
@@ -59,27 +49,8 @@ public class BrowserStreamHandler extends BinaryWebSocketHandler {
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
         String streamKey = extractStreamKey(session);
-        // The key becomes a directory name below, so only the generated form is accepted:
-        // "../x" would have written HLS output, and pointed the stream's URL, outside streams/.
-        if (streamKey == null || !STREAM_KEY.matcher(streamKey).matches()) {
+        if (streamKey == null || streamKey.isBlank()) {
             session.close(CloseStatus.BAD_DATA);
-            return;
-        }
-        // The endpoint is permitAll for the upgrade, so ownership is checked here: anyone could
-        // otherwise start FFmpeg on the server for a made-up key, or broadcast into, and mark
-        // LIVE, another client's stream.
-        MediaStream stream = streamRepo.findByStreamKey(streamKey).orElse(null);
-        Long caller = callerClientId(session);
-        if (stream == null || caller == null || !caller.equals(stream.getClientId())) {
-            log.warn("[BrowserStream] Refused stream key {}: {}", streamKey,
-                    stream == null ? "unknown key" : "not the caller's stream");
-            session.close(CloseStatus.POLICY_VIOLATION);
-            return;
-        }
-        // One broadcaster per key. A second connection replaced the first's FFmpeg in the maps
-        // and left that process running with nothing feeding or stopping it.
-        if (!activeKeys.add(streamKey)) {
-            session.close(CloseStatus.POLICY_VIOLATION.withReason("Stream is already live"));
             return;
         }
         sessionToKey.put(session.getId(), streamKey);
@@ -163,7 +134,6 @@ public class BrowserStreamHandler extends BinaryWebSocketHandler {
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         String streamKey = sessionToKey.remove(session.getId());
         if (streamKey == null) return;
-        activeKeys.remove(streamKey);
 
         // Close stdin → FFmpeg flushes and exits cleanly
         OutputStream ffmpegIn = ffmpegInputs.remove(streamKey);
@@ -201,22 +171,5 @@ public class BrowserStreamHandler extends BinaryWebSocketHandler {
         String path = session.getUri().getPath();
         int idx = path.lastIndexOf('/');
         return idx >= 0 ? path.substring(idx + 1) : null;
-    }
-
-    /**
-     * The client of the user who opened the socket: the handshake's principal, or the security
-     * context {@link org.springframework.web.socket.server.support.HttpSessionHandshakeInterceptor}
-     * copied from the HTTP session. Null when the connection is not authenticated.
-     */
-    static Long callerClientId(WebSocketSession session) {
-        Authentication auth = session.getPrincipal() instanceof Authentication a ? a : null;
-        if (auth == null && session.getAttributes().get(
-                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY) instanceof SecurityContext ctx) {
-            auth = ctx.getAuthentication();
-        }
-        if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof ClientUserDetails u) {
-            return u.getClientId();
-        }
-        return null;
     }
 }

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { inPageState } from '../../utils/inPageNavigation';
 import { Boxes, Eye, Network, Radar, Server, ServerOff, Waypoints } from 'lucide-react';
@@ -17,7 +17,22 @@ const InfraTopology = lazy(() => import('../../components/XamPulse/infra/InfraTo
 
 const STATUS_FILTERS: [InfraFilter, string][] = [['all', 'All'], ['MONITORED', 'Monitored'], ['OBSERVED', 'Observed'], ['DISCOVERED', 'Discovered'], ['AGENT_OFFLINE', 'Agent offline'], ['OFFLINE', 'Offline']];
 const TYPE_RANK = ['EC2_INSTANCE', 'RDS_INSTANCE', 'ELASTICACHE', 'DYNAMODB_TABLE', 'LOAD_BALANCER', 'CONTAINER', 'SERVICE', 'EKS_CLUSTER', 'ECS_CLUSTER', 'ECS_SERVICE', 'LAMBDA_FUNCTION', 'TARGET_GROUP', 'EBS_VOLUME', 'VPC', 'SUBNET', 'NAT_GATEWAY', 'INTERNET_GATEWAY'];
-const PAGE = 50;
+const PAGE = 15;
+
+/** Page numbers to show: always the first and last, and two either side of the current one; null is a gap. */
+export function pageWindow(page: number, pages: number): (number | null)[] {
+  const keep = new Set([0, pages - 1, ...[-2, -1, 0, 1, 2].map((d) => page + d)].filter((p) => p >= 0 && p < pages));
+  const sorted = Array.from(keep).sort((a, b) => a - b);
+  return sorted.flatMap((p, i) => (i > 0 && p - sorted[i - 1] > 1 ? [null, p] : [p]));
+}
+
+/** Bring an element's top into view if it is above the viewport (or always, with force); smooth unless motion is reduced. */
+function scrollToTop(el: HTMLElement | null, force = false) {
+  if (!el?.scrollIntoView) return;
+  if (!force && el.getBoundingClientRect().top >= 0) return;
+  const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+}
 
 /** EC2 first, then the rest by kind; within a kind, what needs attention (stale, offline) first, then by name. */
 export function sortResources(rs: XpInfraResource[]): XpInfraResource[] {
@@ -63,16 +78,20 @@ const Coverage: React.FC<{ x: XpInfrastructure }> = ({ x }) => {
   );
 };
 
-const Explorer: React.FC<{ x: XpInfrastructure; rows: XpInfraResource[]; selected: Set<string>; onToggle: (r: XpInfraResource) => void; onOpen: (key: string) => void; accountName: (id: number) => string }> = ({ x, rows, selected, onToggle, onOpen, accountName }) => {
+const Explorer: React.FC<{ x: XpInfrastructure; rows: XpInfraResource[]; filterKey: string; selected: Set<string>; onToggle: (r: XpInfraResource) => void; onOpen: (key: string) => void; accountName: (id: number) => string }> = ({ x, rows, filterKey, selected, onToggle, onOpen, accountName }) => {
   const [page, setPage] = useState(0);
-  useEffect(() => setPage(0), [rows]);
+  const top = useRef<HTMLDivElement>(null);
+  // Back to page 1 when the filters change; `rows` is rebuilt on every render, so it cannot be the trigger.
+  useEffect(() => setPage(0), [filterKey]);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  if (page > pages - 1) setPage(pages - 1); // a refetch shrank the list
   const shown = rows.slice(page * PAGE, page * PAGE + PAGE);
   const multiAccount = new Set(x.resources.map((r) => r.accountId)).size > 1;
+  const go = (p: number) => { setPage(p); scrollToTop(top.current); };
   if (!rows.length) return <EmptyState title="No resources match these filters" body="Clear a filter or search for another name, ID or tag." />;
   return (
     <>
-      <div className="xp-table-wrap"><table className="xp-table">
+      <div className="xp-table-wrap" ref={top} style={{ scrollMarginTop: 12 }}><table className="xp-table">
         <caption className="xp-sr">Discovered and monitored resources with visibility, agent, health, location and telemetry</caption>
         <thead><tr><th scope="col"><span className="xp-sr">Select</span></th><th scope="col">Resource</th><th scope="col">Visibility</th><th scope="col">Agent</th><th scope="col">Health</th><th scope="col">Location</th><th scope="col">Telemetry</th><th scope="col">Last telemetry</th></tr></thead>
         <tbody>{shown.map((r) => (
@@ -95,9 +114,13 @@ const Explorer: React.FC<{ x: XpInfrastructure; rows: XpInfraResource[]; selecte
       </table></div>
       {pages > 1 && (
         <nav className="xp-pagination" aria-label="Resource pages">
-          <button type="button" className="xp-btn" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
-          <span>{page * PAGE + 1}–{Math.min(rows.length, (page + 1) * PAGE)} of {rows.length}</span>
-          <button type="button" className="xp-btn" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next</button>
+          <span className="xp-pagination__range">{page * PAGE + 1}–{Math.min(rows.length, (page + 1) * PAGE)} of {rows.length}</span>
+          <button type="button" className="xp-btn xp-btn--sm" disabled={page === 0} onClick={() => go(page - 1)}>Previous</button>
+          {pageWindow(page, pages).map((p, i) => p === null
+            ? <span key={`gap-${i}`} className="xp-pagination__gap" aria-hidden="true">…</span>
+            : <button key={p} type="button" className="xp-btn xp-btn--sm xp-pagination__page" aria-current={p === page ? 'page' : undefined}
+                aria-label={`Page ${p + 1}`} onClick={() => go(p)}>{p + 1}</button>)}
+          <button type="button" className="xp-btn xp-btn--sm" disabled={page >= pages - 1} onClick={() => go(page + 1)}>Next</button>
         </nav>
       )}
     </>
@@ -137,6 +160,19 @@ const InfrastructureTab: React.FC = () => {
     return c;
   }, { replace: true, state: inPageState(location) }); // stays mounted: see utils/inPageNavigation
 
+  // Switching view changes the content below the coverage table, out of sight; bring it into view so the change shows.
+  const resourcesRef = useRef<HTMLElement>(null);
+  const scrollOnSwitch = useRef(false);
+  const switchView = (v: 'explorer' | 'topology' | 'layers') => {
+    scrollOnSwitch.current = v !== view;
+    setParam('view', v === 'explorer' ? null : v);
+  };
+  useEffect(() => {
+    if (!scrollOnSwitch.current) return;
+    scrollOnSwitch.current = false;
+    scrollToTop(resourcesRef.current, true);
+  }, [view]);
+
   const enable = (x: XpInfrastructure, ids: string[]) => {
     const picked = x.resources.filter((r) => r.resourceType === 'EC2_INSTANCE' && ids.includes(r.resourceId));
     const account = picked[0]?.accountId;
@@ -150,9 +186,9 @@ const InfrastructureTab: React.FC = () => {
     <>
       <PageHead icon={Network} title="Infrastructure" sub="Everything XamPulse can see in your AWS accounts: what an agent monitors, what is only discovered, and how it connects."
         extra={<div className="xp-seg" role="group" aria-label="Infrastructure view">
-          <button type="button" aria-pressed={view === 'explorer'} onClick={() => setParam('view', null)}>Explorer</button>
-          <button type="button" aria-pressed={view === 'topology'} onClick={() => setParam('view', 'topology')}>Map</button>
-          <button type="button" aria-pressed={view === 'layers'} onClick={() => setParam('view', 'layers')} title="What runs on what, tier by tier">Layers</button>
+          <button type="button" aria-pressed={view === 'explorer'} onClick={() => switchView('explorer')}>Explorer</button>
+          <button type="button" aria-pressed={view === 'topology'} onClick={() => switchView('topology')}>Map</button>
+          <button type="button" aria-pressed={view === 'layers'} onClick={() => switchView('layers')} title="What runs on what, tier by tier">Layers</button>
         </div>} />
       <QueryBoundary query={query} skeleton={<><SkeletonBlock height={96} label="Loading infrastructure" /><SkeletonBlock height={320} /></>}>
         {(x) => {
@@ -175,7 +211,7 @@ const InfrastructureTab: React.FC = () => {
               </div>
               {staleInventory && <div className="xp-banner xp-banner--warn" role="note">The AWS inventory was last read more than a day ago: resources created or removed since then may be missing or still listed.</div>}
               <Coverage x={x} />
-              <section className="xp-card" aria-label="Resources">
+              <section className="xp-card" aria-label="Resources" ref={resourcesRef} style={{ scrollMarginTop: 12 }}>
                 <div className="xp-infra-toolbar">
                   {view === 'explorer' && <div className="xp-seg" role="group" aria-label="Show resources">
                     {STATUS_FILTERS.map(([id, label]) => (
@@ -228,7 +264,7 @@ const InfrastructureTab: React.FC = () => {
                       onFocus={(n) => setParamsTo({ tier: n.tier, focus: n.key, traffic: null, trafficAccount: null, peer: null })}
                       onDetails={(k) => setParam('resource', k)} />
                   : view === 'explorer'
-                  ? <Explorer x={x} rows={rows} selected={selected} accountName={accountName} onOpen={(k) => setParam('resource', k)}
+                  ? <Explorer x={x} rows={rows} filterKey={JSON.stringify(filter)} selected={selected} accountName={accountName} onOpen={(k) => setParam('resource', k)}
                       onToggle={(r) => setSelected((s) => { const n = new Set(s); if (n.has(r.key)) n.delete(r.key); else n.add(r.key); return n; })} />
                   : <Suspense fallback={<SkeletonBlock height={520} label="Drawing the map" />}>
                       <InfraTopology x={x} accountName={accountName} network={network} onNetwork={(k) => setParam('net', k)}

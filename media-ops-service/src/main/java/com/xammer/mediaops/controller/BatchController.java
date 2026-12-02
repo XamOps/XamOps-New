@@ -5,14 +5,12 @@ import com.xammer.mediaops.domain.TranscodeBatch;
 import com.xammer.mediaops.dto.BatchRequest;
 import com.xammer.mediaops.dto.BatchResponse;
 import com.xammer.mediaops.service.BatchService;
-import com.xammer.mediaops.validation.ValidationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpSession;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/media-ops/batches")
@@ -25,18 +23,13 @@ public class BatchController {
     }
 
     @PostMapping
-    public ResponseEntity<?> createBatch(@RequestBody BatchRequest req, HttpSession session) {
+    public ResponseEntity<BatchResponse> createBatch(@RequestBody BatchRequest req, HttpSession session) {
         Long clientId = resolveClientId(session);
         if (clientId == null) return ResponseEntity.status(401).build();
         if (req.getJobs() == null || req.getJobs().isEmpty()) {
             return ResponseEntity.badRequest().build();
         }
-        TranscodeBatch batch;
-        try {
-            batch = batchService.createBatch(clientId, req);
-        } catch (ValidationException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getErrorCode(), "message", e.getMessage()));
-        }
+        TranscodeBatch batch = batchService.createBatch(clientId, req);
         int progress = batchService.calculateAggregateProgress(batch.getId());
         return ResponseEntity.ok(BatchResponse.from(batch, progress));
     }

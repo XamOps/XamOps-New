@@ -229,7 +229,9 @@ export const InfraLayers: React.FC<{ x: XpInfrastructure; resources: XpInfraReso
   const [hideIsolated, setHideIsolated] = useState<boolean | null>(null);
   const def = tierDef(shownTier);
   const groups = groupsOf(m, shownTier, q);
-  const view: LayersCanvas = canvas === 'stack' && !focused ? 'map' : canvas;
+  const view: LayersCanvas = canvas;
+  // Stack needs one item; until one is picked it shows the list to pick from.
+  const listing = view === 'list' || (view === 'stack' && !focused);
   const isolatedHidden = hideIsolated ?? m.tiers[shownTier].length > 30;
   const pickGraph = (g: GraphNode) => {
     const n = g.layerKey ? m.byKey.get(g.layerKey) : undefined;
@@ -256,13 +258,13 @@ export const InfraLayers: React.FC<{ x: XpInfrastructure; resources: XpInfraReso
       <section className="xp-layers__list" aria-label={def.label}>
         <div className="xp-layers__head">
           <div>
-            <h3 className="xp-net-h" style={{ margin: 0 }}>{view === 'stack' && focused ? `Stack of ${focused.name}` : def.label} {view !== 'stack' && <span className="xp-muted">{m.tiers[shownTier].length}</span>}</h3>
+            <h3 className="xp-net-h" style={{ margin: 0 }}>{view === 'stack' && focused ? `Stack of ${focused.name}` : def.label} {!(view === 'stack' && focused) && <span className="xp-muted">{m.tiers[shownTier].length}</span>}</h3>
             <p className="xp-hint" style={{ margin: '2px 0 0' }}>{view === 'map'
               ? `${def.means} This Traffic view shows established TCP connections agents observed; arrows point from client to server.`
-              : view === 'stack' ? 'What it runs on, down to its zone, and everything running on it. Select any item to centre on it.' : def.means}</p>
+              : view === 'stack' ? (focused ? 'What it runs on, down to its zone, and everything running on it. Select any item to centre on it.' : `Select one of these ${def.many} to draw its stack: what it runs on, down to its zone, and everything running on it.`) : def.means}</p>
           </div>
           <div className="xp-seg" role="group" aria-label="Layers view">
-            <button type="button" aria-pressed={view === 'stack'} disabled={!focused} title={focused ? undefined : 'Select an item first'} onClick={() => onCanvas('stack')}>Stack</button>
+            <button type="button" aria-pressed={view === 'stack'} onClick={() => onCanvas('stack')}>Stack</button>
             <button type="button" aria-pressed={view === 'map'} onClick={() => onCanvas('map')}>Traffic</button>
             <button type="button" aria-pressed={view === 'list'} onClick={() => onCanvas('list')}>List</button>
           </div>
@@ -283,15 +285,15 @@ export const InfraLayers: React.FC<{ x: XpInfrastructure; resources: XpInfraReso
             ) : <p className="xp-muted" style={{ margin: 0 }}>{emptyTier(shownTier, m)}</p>}
           </>
         )}
-        {view === 'list' && m.tiers[shownTier].length > 8 && (
+        {listing && m.tiers[shownTier].length > 8 && (
           <div>
             <label className="xp-sr" htmlFor="xp-layers-q">Search {def.many}</label>
             <input id="xp-layers-q" className="xp-input" placeholder={`Search ${def.many}`} value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
         )}
-        {view === 'list' && !m.tiers[shownTier].length && <p className="xp-muted" style={{ margin: 0 }}>{emptyTier(shownTier, m)}</p>}
-        {view === 'list' && m.tiers[shownTier].length > 0 && !groups.length && <p className="xp-muted" style={{ margin: 0 }}>Nothing matches “{q}”.</p>}
-        {view === 'list' && groups.map((g) => (
+        {listing && !m.tiers[shownTier].length && <p className="xp-muted" style={{ margin: 0 }}>{emptyTier(shownTier, m)}</p>}
+        {listing && m.tiers[shownTier].length > 0 && !groups.length && <p className="xp-muted" style={{ margin: 0 }}>Nothing matches “{q}”.</p>}
+        {listing && groups.map((g) => (
           <div key={g.name} className="xp-layers__group">
             <div className="xp-layers__group-h">{g.name} <span className="xp-muted">{g.nodes.length}</span></div>
             <ul className="xp-layers__nodes">

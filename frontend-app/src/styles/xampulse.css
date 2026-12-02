@@ -178,7 +178,7 @@
 .xp-kpi__icon { flex: none; width: 36px; height: 36px; margin-top: 1px; display: grid; place-items: center; border-radius: 8px;
   border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
   background: linear-gradient(135deg, color-mix(in srgb, currentColor 7%, var(--xp-surface)), color-mix(in srgb, currentColor 15%, var(--xp-surface))); }
-.xp-kpi__l { display: flex; align-items: center; justify-content: space-between; gap: 7px; color: var(--xp-muted); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; }
+.xp-kpi__l { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 7px; color: var(--xp-muted); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; }
 .xp-kpi__status { display: inline-flex; align-items: center; gap: 5px; font-size: 9px; letter-spacing: 0.06em; white-space: nowrap; }
 .xp-kpi__v { margin-top: 8px; font-family: var(--xp-num); font-size: 26px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .xp-kpi__unit { font-size: 15px; color: var(--xp-muted); margin-left: 3px; font-weight: 400; letter-spacing: 0; }
@@ -339,7 +339,21 @@
 .xp-dbars > span:hover { background: color-mix(in srgb, var(--xp-text) 30%, transparent); }
 .xp-dbars > span[data-last='true'] { background: var(--xp-accent); }
 
+/* ---------- recent errors (host activity) ---------- */
+/* Log lines wrap anywhere (stack traces carry long unbroken class names) and are cut to two lines until expanded. */
+.xp-errlist { list-style: none; margin: 0; padding: 0; font-family: var(--xp-mono); font-size: 12.5px; min-width: 0; }
+.xp-errlist > li { padding: 8px 0; min-width: 0; }
+.xp-errlist > li + li { border-top: 1px solid var(--xp-edge); }
+.xp-errlist__head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.xp-errlist__src { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.xp-errlist__body { margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.xp-errlist__body[data-open='true'] { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+.xp-errlist__toggle { margin-top: 4px; font-family: var(--xp-font); font-size: 12px; }
+
 /* ---------- drawer, modal, palette ---------- */
+/* Overlays render in a portal on <body> (XpLayer); the wrapper only carries tokens and draws no box. */
+.xp-root.xp-layer { display: contents; }
 .xp-scrim { position: fixed; inset: 0; background: rgba(3, 6, 14, 0.5); z-index: 60; }
 .xp-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 100vw); background: var(--xp-bg); border-left: 1px solid var(--xp-edge); z-index: 61; overflow: auto;
   box-shadow: var(--xp-overlay); display: flex; flex-direction: column; }
@@ -507,7 +521,11 @@
 .xp-health-distribution strong { font-family: var(--xp-mono); font-size: 16px; }
 .xp-fleet-list { list-style: none; margin: 0; padding: 0; }
 .xp-fleet-list li { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 7px 0; border-top: 1px solid var(--xp-line); }
-.xp-pagination { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 12px; color: var(--xp-muted); font-size: 12px; }
+.xp-pagination { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 12px; color: var(--xp-muted); font-size: 12px; }
+.xp-pagination__range { margin-right: auto; font-variant-numeric: tabular-nums; }
+.xp-pagination__page { min-width: 28px; padding: 0 8px; font-variant-numeric: tabular-nums; }
+.xp-pagination__page[aria-current='page'] { background: var(--xp-text); border-color: var(--xp-text); color: var(--xp-bg); }
+.xp-pagination__gap { padding: 0 2px; }
 .xp-cell-sub--wrap { max-width: 300px; white-space: normal; line-height: 1.35; }
 .xp-lane--button { width: 100%; color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .xp-lane--button:hover { border-color: var(--xp-border); background: var(--xp-hover); }

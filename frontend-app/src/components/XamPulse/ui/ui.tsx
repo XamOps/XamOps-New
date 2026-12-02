@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, type LucideIcon } from 'lucide-react';
 import { XpApiError } from '../../../api/xampulseErrors';
+import { resolveTheme, usePrefs } from '../../../hooks/xampulse/prefs';
 import type { XpHealth, XpSeverity, XpVisibility } from '../../../types/xampulse';
 import { VISIBILITY } from '../../../utils/xampulse/infra';
 
@@ -209,6 +211,20 @@ export const ErrorState: React.FC<{ error: unknown; onRetry?: () => void; compac
   );
 };
 
+/**
+ * Renders overlays (scrim, drawer, modal, palette) at the end of <body>. The app wraps each page in an animated
+ * element with a transform, and a transformed ancestor makes position: fixed relative to it instead of the viewport,
+ * so an overlay rendered in place scrolls away with the page. The wrapper carries xp-root, theme and density so the
+ * overlay keeps XamPulse tokens; it has display: contents, so it adds no box of its own.
+ */
+export const XpLayer: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const prefs = usePrefs();
+  return createPortal(
+    <div className="xp-root xp-layer" data-theme={resolveTheme(prefs.theme)} data-density={prefs.density}>{children}</div>,
+    document.body,
+  );
+};
+
 /** Right-hand drawer with focus trap, Esc to close and focus return. Slides in like a native sheet. */
 export const Drawer: React.FC<{ title: React.ReactNode; onClose: () => void; children: React.ReactNode; label: string }> = ({ title, onClose, children, label }) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -231,7 +247,7 @@ export const Drawer: React.FC<{ title: React.ReactNode; onClose: () => void; chi
     return () => { document.removeEventListener('keydown', onKey); previous?.focus?.(); };
   }, [onClose]);
   return (
-    <>
+    <XpLayer>
       <div className="xp-scrim" onClick={onClose} aria-hidden="true" />
       <div className="xp-drawer" role="dialog" aria-modal="true" aria-label={label} ref={ref} tabIndex={-1}>
         <div className="xp-drawer__head">
@@ -241,7 +257,7 @@ export const Drawer: React.FC<{ title: React.ReactNode; onClose: () => void; chi
         </div>
         <div className="xp-drawer__body">{children}</div>
       </div>
-    </>
+    </XpLayer>
   );
 };
 
@@ -256,13 +272,13 @@ export const Modal: React.FC<{ title: string; onClose: () => void; children: Rea
     return () => { document.removeEventListener('keydown', onKey); previous?.focus?.(); };
   }, [onClose]);
   return (
-    <>
+    <XpLayer>
       <div className="xp-scrim" onClick={onClose} aria-hidden="true" />
       <div className="xp-modal" role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
         <h2>{title}</h2>
         {children}
       </div>
-    </>
+    </XpLayer>
   );
 };
 

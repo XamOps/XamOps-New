@@ -63,8 +63,6 @@ export interface ApiStorageFile {
   format: string;
   resolution: string | null;
   filePath: string;
-  /** Served URL computed by the server; null when the file is outside the storage directory. */
-  url?: string | null;
   createdAt: string;
 }
 
@@ -690,7 +688,6 @@ export function useMediaOpsData() {
     format: f.format,
     resolution: f.resolution ?? undefined,
     filePath: f.filePath,
-    url: f.url ?? null,
     createdAt: timeAgo(f.createdAt),
     thumbnail: '',
     rawId: f.id,
