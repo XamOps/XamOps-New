@@ -23,6 +23,8 @@ class XamPulseMigrationFilesTest {
     private static final Pattern NAME = Pattern.compile("^V(\\d{8})_(\\d+)__(.+)\\.sql$");
     /** Tables that join to their tenant through a parent row instead of carrying cloud_account_id. */
     private static final Set<String> PARENT_JOINED = Set.of("xp_agent_credential", "xp_alert_state", "xp_incident_event", "xp_migration_log");
+    /** System-wide by design, holding no tenant data: the halted agent releases of the staged rollout (one row per version). */
+    private static final Set<String> SYSTEM = Set.of("xp_release_halt");
 
     private static long key(Path p) {
         Matcher m = NAME.matcher(p.getFileName().toString());
@@ -37,9 +39,9 @@ class XamPulseMigrationFilesTest {
     }
 
     @Test
-    void sevenXamPulseMigrationsExistAndSortAfterEveryOtherMigration() throws IOException {
+    void eightXamPulseMigrationsExistAndSortAfterEveryOtherMigration() throws IOException {
         List<Path> ours = xamPulse();
-        assertEquals(7, ours.size());
+        assertEquals(8, ours.size());
         long min = ours.stream().mapToLong(XamPulseMigrationFilesTest::key).min().orElseThrow();
         try (Stream<Path> all = Files.list(DIR)) {
             long highestOther = all.filter(p -> !p.getFileName().toString().contains("__xampulse_"))
@@ -61,7 +63,7 @@ class XamPulseMigrationFilesTest {
             while (m.find()) {
                 tables++;
                 assertEquals("IF NOT EXISTS ", m.group(1), m.group(2) + " must use IF NOT EXISTS");
-                if (!PARENT_JOINED.contains(m.group(2))) {
+                if (!PARENT_JOINED.contains(m.group(2)) && !SYSTEM.contains(m.group(2))) {
                     assertTrue(m.group(3).contains("cloud_account_id"), m.group(2) + " needs cloud_account_id");
                 }
             }
@@ -69,7 +71,7 @@ class XamPulseMigrationFilesTest {
                 assertTrue(idx.contains("IF NOT EXISTS"), idx);
             }
         }
-        assertEquals(15, tables, "all XamPulse tables are covered");
+        assertEquals(16, tables, "all XamPulse tables are covered");
     }
 
     @Test

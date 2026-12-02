@@ -381,6 +381,9 @@ class AgentEnrollmentFlowTest {
         assertEquals("UPGRADE", r.command());
         assertEquals("1.1.0", r.upgradeTo());
         assertEquals("NONE", withLatest.heartbeat(agent, hb("1.1.0")).command());
+        // Once the staged rollout names a stable release, the install document alone moves agents between versions.
+        props.getRelease().setStableVersion("1.0.0");
+        assertEquals("NONE", withLatest.heartbeat(agent, hb("1.0.0")).command());
     }
 
     @Test

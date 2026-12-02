@@ -443,13 +443,37 @@ Resources:
                   INSTALL_DIR="/opt/xampulse"
                   LOG_DIR="/var/log/xampulse"
                   MARKER="${STATE_DIR}/disabled"
-                  INSTALLED_SHA_FILE="${STATE_DIR}/installed.sha256"
-                  COSIGN_PUBKEY="/etc/xampulse/cosign.pub"
                   UNIT="/etc/systemd/system/xampulse-agent.service"
                   # Raised whenever the unit below changes, so an install whose binaries did not change still rewrites it.
                   UNIT_VERSION="3"
 
                   log() { echo "xampulse-install: $*"; }
+
+                  # --- release signature ---------------------------------------------------------------------------
+                  # The public half of the key XamOps signs releases with (ECDSA P-256; the private half never leaves AWS KMS). A release
+                  # is used only when its checksum list (SHA256SUMS) carries a valid signature from one of these keys, so someone who can
+                  # change the release files still cannot get a file installed here. Two keys are listed while the signing key is rotated.
+                  # Key 1: alias/xamops-xampulse-release (AWS KMS, ap-south-1, account 605134457560), created 2026-12-02.
+                  RELEASE_KEYS='-----BEGIN PUBLIC KEY-----
+                  MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAERlyAosMQ2aBI8n6sBfUE5UxBaqDT
+                  vmALVs0VGVv1Vsv2cWCyl3wK9D9xQtsGg56QHd0eqUNukl/303u81mtf7A==
+                  -----END PUBLIC KEY-----'
+
+                  # 0 when the file $1 carries a valid signature $2 (base64 of the DER signature, as AWS KMS returns it) from a key in
+                  # RELEASE_KEYS. Needs TMP.
+                  verify_release() {
+                    base64 -d < "$2" > "${TMP}/release.sig" 2>/dev/null || return 1
+                    rm -f "${TMP}"/release-key-*.pem
+                    printf '%s\n' "${RELEASE_KEYS}" | awk -v dir="${TMP}" \
+                      '/-----BEGIN PUBLIC KEY-----/ { n++ } n { print > (dir "/release-key-" n ".pem") }'
+                    for key in "${TMP}"/release-key-*.pem; do
+                      [ -f "${key}" ] || continue
+                      if openssl dgst -sha256 -verify "${key}" -signature "${TMP}/release.sig" "$1" >/dev/null 2>&1; then
+                        return 0
+                      fi
+                    done
+                    return 1
+                  }
 
                   # --- application tracing (Grafana Beyla, eBPF) --------------------------------------------------
                   # Traces every program on this host that listens on a port (HTTP, gRPC, SQL, Redis calls between apps and containers),
@@ -473,7 +497,7 @@ Resources:
                       "${INSTALL_DIR}/xampulse-beyla.NOTICE" "${TRACER_SHA_FILE}"
                   }
 
-                  # Needs ARCH, TMP and the verified SHA256SUMS. Never fails the agent install: every problem is logged and skipped.
+                  # Needs ARCH, TMP, RELEASE_URL and the verified SHA256SUMS. Never fails the agent install: every problem is logged and skipped.
                   apply_tracer() {
                     TRACING="$(curl -fsS --max-time 10 -G "${DESIRED_STATE_URL}" --data-urlencode "accountId=${ACCOUNT_ID}" \
                       --data-urlencode "instanceId=${INSTANCE_ID}" --data-urlencode "feature=ebpf" 2>/dev/null | tr -d '[:space:]' || true)"
@@ -509,7 +533,7 @@ Resources:
                        && [ -r "${TRACER_CONFIG}" ] && systemctl is-active --quiet xampulse-beyla.service; then
                       return 0
                     fi
-                    curl -fsS --max-time 300 -o "${TMP}/${TRACER_FILE}" "${RELEASE_BASE_URL}/latest/${TRACER_FILE}" || true
+                    curl -fsS --max-time 300 -o "${TMP}/${TRACER_FILE}" "${RELEASE_URL}/${TRACER_FILE}" || true
                     if [ "$(sha256sum "${TMP}/${TRACER_FILE}" 2>/dev/null | cut -d' ' -f1)" != "${TRACER_EXPECTED}" ]; then
                       log "checksum mismatch for ${TRACER_FILE}; application tracing not installed"
                       return 0
@@ -648,29 +672,59 @@ Resources:
                   AGENT_FILE="xampulse-agent_linux_${ARCH}"
                   COLLECTOR_FILE="xampulse-otelcol_linux_${ARCH}"
 
-                  curl -fsS --max-time 60 -o "${TMP}/SHA256SUMS" "${RELEASE_BASE_URL}/latest/SHA256SUMS"
+                  # --- which release (staged rollout) -----------------------------------------------------------------
+                  # The server names the release for this instance: a new release reaches a few servers first and the rest later, and a
+                  # release that stops servers reporting is halted, which moves them back. A server that predates releases by version
+                  # answers UNKNOWN; anything that is not a plain version name means latest/.
+                  RELEASE="$(curl -fsS --max-time 10 -G "${DESIRED_STATE_URL}" --data-urlencode "accountId=${ACCOUNT_ID}" \
+                    --data-urlencode "instanceId=${INSTANCE_ID}" --data-urlencode "feature=version" 2>/dev/null | tr -d '[:space:]' || true)"
+                  case "${RELEASE}" in
+                    ""|UNKNOWN|*[!A-Za-z0-9._-]*|*..*) RELEASE="latest" ;;
+                  esac
+                  if [ "${#RELEASE}" -gt 32 ]; then
+                    RELEASE="latest"
+                  fi
+                  RELEASE_URL="${RELEASE_BASE_URL}/${RELEASE}"
 
-                  # Release signature: verified when cosign and a pinned public key are present on the host, otherwise
-                  # the checksum list is trusted over TLS only and that is logged.
-                  if command -v cosign >/dev/null 2>&1 && [ -r "${COSIGN_PUBKEY}" ]; then
-                    curl -fsS --max-time 60 -o "${TMP}/SHA256SUMS.sig" "${RELEASE_BASE_URL}/latest/SHA256SUMS.sig"
-                    cosign verify-blob --key "${COSIGN_PUBKEY}" --signature "${TMP}/SHA256SUMS.sig" "${TMP}/SHA256SUMS" >/dev/null
-                    log "release signature verified"
-                  else
-                    log "WARNING: release signature not verified (cosign or ${COSIGN_PUBKEY} missing); using checksum over TLS only"
+                  if ! curl -fsS --max-time 60 -o "${TMP}/SHA256SUMS" "${RELEASE_URL}/SHA256SUMS"; then
+                    log "could not download release ${RELEASE} (${RELEASE_URL}/SHA256SUMS); nothing installed or changed"
+                    exit 1
                   fi
 
-                  SUMS_DIGEST="$(sha256sum "${TMP}/SHA256SUMS" | cut -d' ' -f1)"
+                  # Release signature: required. Without a valid one nothing is installed, replaced or removed, and an agent that is
+                  # already running keeps running.
+                  if ! command -v openssl >/dev/null 2>&1 || ! command -v base64 >/dev/null 2>&1; then
+                    log "openssl and base64 are needed to check the release signature; nothing installed or changed"
+                    exit 1
+                  fi
+                  if ! curl -fsS --max-time 60 -o "${TMP}/SHA256SUMS.sig" "${RELEASE_URL}/SHA256SUMS.sig" \
+                     || ! verify_release "${TMP}/SHA256SUMS" "${TMP}/SHA256SUMS.sig"; then
+                    log "release ${RELEASE} is not signed by XamOps (SHA256SUMS.sig missing or invalid); nothing installed or changed"
+                    exit 1
+                  fi
+                  log "release ${RELEASE}: signature verified"
+
+                  AGENT_SHA="$(grep "[[:space:]]${AGENT_FILE}\$" "${TMP}/SHA256SUMS" | head -n 1 | cut -d' ' -f1)"
+                  COLLECTOR_SHA="$(grep "[[:space:]]${COLLECTOR_FILE}\$" "${TMP}/SHA256SUMS" | head -n 1 | cut -d' ' -f1)"
+                  if [ -z "${AGENT_SHA}" ] || [ -z "${COLLECTOR_SHA}" ]; then
+                    log "release ${RELEASE} has no ${AGENT_FILE} or ${COLLECTOR_FILE}; nothing installed or changed"
+                    exit 1
+                  fi
+
                   apply_tracer || log "application tracing: not applied this time"
-                  if [ -r "${INSTALLED_SHA_FILE}" ] && [ "$(cat "${INSTALLED_SHA_FILE}")" = "${SUMS_DIGEST}" ] \
+                  # Up to date means the agent and collector on disk are the ones this release lists: a release that changes only other
+                  # files (the tracer) restarts nothing, and a binary changed on disk is put back.
+                  if [ "$(sha256sum "${INSTALL_DIR}/xampulse-agent" 2>/dev/null | cut -d' ' -f1)" = "${AGENT_SHA}" ] \
+                     && [ "$(sha256sum "${INSTALL_DIR}/xampulse-otelcol" 2>/dev/null | cut -d' ' -f1)" = "${COLLECTOR_SHA}" ] \
                      && grep -qx "# xampulse-unit-version: ${UNIT_VERSION}" "${UNIT}" 2>/dev/null \
                      && systemctl is-active --quiet xampulse-agent.service; then
-                    log "already up to date"
+                    rm -f "${STATE_DIR}/installed.sha256" # written by installers before releases were signed
+                    log "already up to date (release ${RELEASE})"
                     exit 0
                   fi
 
                   for f in "${AGENT_FILE}" "${COLLECTOR_FILE}"; do
-                    curl -fsS --max-time 300 -o "${TMP}/${f}" "${RELEASE_BASE_URL}/latest/${f}"
+                    curl -fsS --max-time 300 -o "${TMP}/${f}" "${RELEASE_URL}/${f}"
                     EXPECTED="$(grep "[[:space:]]${f}\$" "${TMP}/SHA256SUMS" | head -n 1 | cut -d' ' -f1)"
                     ACTUAL="$(sha256sum "${TMP}/${f}" | cut -d' ' -f1)"
                     if [ -z "${EXPECTED}" ] || [ "${EXPECTED}" != "${ACTUAL}" ]; then
@@ -729,11 +783,11 @@ Resources:
                   WantedBy=multi-user.target
                   EOF
 
-                  echo "${SUMS_DIGEST}" > "${INSTALLED_SHA_FILE}"
+                  rm -f "${STATE_DIR}/installed.sha256" # written by installers before releases were signed
                   systemctl daemon-reload
                   systemctl enable xampulse-agent.service >/dev/null 2>&1 || true
                   systemctl restart xampulse-agent.service
-                  log "installed"
+                  log "installed release ${RELEASE}"
 
   WindowsInstallDocument:
     Type: AWS::SSM::Document

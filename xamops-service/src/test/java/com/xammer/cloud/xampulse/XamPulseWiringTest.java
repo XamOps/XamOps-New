@@ -119,6 +119,7 @@ class XamPulseWiringTest {
         @Bean XpUsageDailyRepository r13() { return mock(XpUsageDailyRepository.class); }
         @Bean XpAuditRepository r14() { return mock(XpAuditRepository.class); }
         @Bean XpMigrationLogRepository r15() { return mock(XpMigrationLogRepository.class); }
+        @Bean com.xammer.cloud.xampulse.repository.XpReleaseHaltRepository r16() { return mock(com.xammer.cloud.xampulse.repository.XpReleaseHaltRepository.class); }
         // slice B (onboarding / agent enrolment) collaborators from the rest of the application
         @Bean com.xammer.cloud.service.AwsClientProvider awsClientProvider() { return mock(com.xammer.cloud.service.AwsClientProvider.class); }
         @Bean com.xammer.cloud.service.inventory.InventoryProjectionService inventoryProjection() { return mock(com.xammer.cloud.service.inventory.InventoryProjectionService.class); }

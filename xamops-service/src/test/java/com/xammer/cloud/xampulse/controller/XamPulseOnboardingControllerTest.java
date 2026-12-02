@@ -223,7 +223,7 @@ class XamPulseOnboardingControllerTest {
 
     // ------------------------------------------------------------------ install script
 
-    private static final Pattern SECRET = Pattern.compile("AKIA[A-Z0-9]{16}|(?i)bearer\\s+[a-z0-9._-]{8,}|xak_|eyJ[A-Za-z0-9_-]{10,}|-----BEGIN");
+    private static final Pattern SECRET = Pattern.compile("AKIA[A-Z0-9]{16}|(?i)bearer\\s+[a-z0-9._-]{8,}|xak_|eyJ[A-Za-z0-9_-]{10,}|-----BEGIN(?! PUBLIC KEY-----)");
 
     @Test
     void installScriptIsServedAsAShellScriptWithNoSecretAndNoCaching() throws Exception {
@@ -342,6 +342,25 @@ class XamPulseOnboardingControllerTest {
         mvc.perform(get("/api/v1/agent/xampulse/desired-state").param("accountId", "123456789012")
                         .param("instanceId", "i-0123456789abcdef0").param("feature", "gpu"))
                 .andExpect(status().isOk()).andExpect(content().string("UNKNOWN"));
+        verify(desired, never()).answer(any(), any());
+    }
+
+    @Test
+    void desiredStateNamesTheReleaseToInstallAndUnknownWithoutTheRollout() throws Exception {
+        var agentMvc = MockMvcBuilders.standaloneSetup(new XamPulseAgentController(nonces, enrollment, sessions, desired)).build();
+        agentMvc.perform(get("/api/v1/agent/xampulse/desired-state").param("accountId", "123456789012")
+                        .param("instanceId", "i-0123456789abcdef0").param("feature", "version"))
+                .andExpect(status().isOk()).andExpect(content().string("UNKNOWN"));
+
+        var releases = mock(com.xammer.cloud.xampulse.service.setup.ReleaseRolloutService.class);
+        when(releases.versionFor("123456789012", "i-0123456789abcdef0")).thenReturn("1.7.0");
+        var controller = new XamPulseAgentController(nonces, enrollment, sessions, desired);
+        controller.setReleaseRollout(releases);
+        MockMvcBuilders.standaloneSetup(controller).build()
+                .perform(get("/api/v1/agent/xampulse/desired-state").param("accountId", "123456789012")
+                        .param("instanceId", "i-0123456789abcdef0").param("feature", "version"))
+                .andExpect(status().isOk()).andExpect(content().string("1.7.0"))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
         verify(desired, never()).answer(any(), any());
     }
 }

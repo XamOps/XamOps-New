@@ -1,21 +1,35 @@
 package com.xammer.cloud.xampulse.template;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyFactory;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.security.interfaces.ECPublicKey;
+import java.security.spec.ECGenParameterSpec;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.Base64;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** The install script that runs on customers' hosts: order of operations, verification, hardening, and no secret. */
 class SsmSnippetTest {
 
     private static final String LINUX = XamPulseTemplateTest.raw("xampulse/ssm-snippets/install-linux.sh");
     private static final String WINDOWS = XamPulseTemplateTest.raw("xampulse/ssm-snippets/install-windows.ps1");
-    private static final Pattern SECRET = Pattern.compile("AKIA[A-Z0-9]{16}|ASIA[A-Z0-9]{16}|(?i)bearer\\s+[a-z0-9._-]{8,}|xak_|eyJ[A-Za-z0-9_-]{10,}|-----BEGIN|password\\s*=\\s*\\S+");
+    // Any PEM block but a public key: the release key the script pins is public by design.
+    private static final Pattern SECRET = Pattern.compile("AKIA[A-Z0-9]{16}|ASIA[A-Z0-9]{16}|(?i)bearer\\s+[a-z0-9._-]{8,}|xak_|eyJ[A-Za-z0-9_-]{10,}|-----BEGIN(?! PUBLIC KEY-----)|password\\s*=\\s*\\S+");
 
     @Test
     void asksTheServerForTheDesiredStateBeforeDownloadingAnything() {
@@ -23,7 +37,7 @@ class SsmSnippetTest {
         int top = LINUX.indexOf("\nANSWER=\"$(curl");
         assertTrue(top > LINUX.lastIndexOf("\n}\n", top), "no function is defined after the desired-state question");
         int ask = LINUX.indexOf("--data-urlencode \"instanceId=", top);
-        int download = LINUX.indexOf("${RELEASE_BASE_URL}/latest/SHA256SUMS", top);
+        int download = LINUX.indexOf("\"${RELEASE_URL}/SHA256SUMS\"", top);
         int install = LINUX.indexOf("install -m 0755", top);
         int tracer = LINUX.indexOf("\napply_tracer ||", top);
         assertTrue(top > 0 && ask > top && download > ask && install > download && tracer > download,
@@ -45,14 +59,144 @@ class SsmSnippetTest {
     }
 
     @Test
-    void verifiesTheSha256OfEveryDownloadedBinaryAndTheSignatureWhenPossible() {
+    void verifiesTheSha256OfEveryDownloadedBinary() {
         assertTrue(LINUX.contains("sha256sum \"${TMP}/${f}\""));
         assertTrue(LINUX.contains("checksum mismatch"));
-        assertTrue(LINUX.contains("cosign verify-blob --key"));
-        assertTrue(LINUX.contains("WARNING: release signature not verified"), "checksum-only installs say so");
         int verify = LINUX.indexOf("checksum mismatch");
-        int place = LINUX.indexOf("install -m 0755");
+        int place = LINUX.indexOf("install -m 0755", LINUX.indexOf("\nANSWER=\"$(curl"));
         assertTrue(verify < place, "nothing is installed before it was verified");
+    }
+
+    // ------------------------------------------------------------------ signed releases, staged rollout
+
+    @Test
+    void refusesAReleaseWithoutAValidXamOpsSignatureBeforeTouchingAnything() {
+        int top = LINUX.indexOf("\nANSWER=\"$(curl");
+        int sums = LINUX.indexOf("\"${RELEASE_URL}/SHA256SUMS\"", top);
+        int refuse = LINUX.indexOf("is not signed by XamOps (SHA256SUMS.sig missing or invalid); nothing installed or changed\"\n  exit 1\n");
+        int verified = LINUX.indexOf("log \"release ${RELEASE}: signature verified\"");
+        assertTrue(sums > 0 && refuse > sums && verified > refuse, "the checksum list is checked as soon as it is downloaded");
+        assertTrue(LINUX.contains("! verify_release \"${TMP}/SHA256SUMS\" \"${TMP}/SHA256SUMS.sig\""));
+        assertTrue(LINUX.contains("\"${RELEASE_URL}/SHA256SUMS.sig\""), "the signature comes from the same release");
+        // Everything that changes the host comes after: the tracer, the binaries, the unit.
+        for (String after : new String[] {"\napply_tracer ||", "curl -fsS --max-time 300 -o \"${TMP}/${f}\"", "install -m 0755 \"${TMP}/${AGENT_FILE}\"",
+                "cat > \"${UNIT}\" <<EOF"}) {
+            assertTrue(LINUX.indexOf(after, top) > verified, after.trim() + " runs before the signature is checked");
+        }
+        assertTrue(LINUX.contains("openssl and base64 are needed to check the release signature; nothing installed or changed\"\n  exit 1"),
+                "no openssl means no install, never an unchecked one");
+        assertFalse(LINUX.contains("cosign verify-blob") || LINUX.contains("WARNING: release signature not verified"), "there is no unsigned path");
+    }
+
+    @Test
+    void theSignatureCheckAcceptsOnlyTheReleaseKeysAndAnUnchangedChecksumList(@TempDir Path dir) throws Exception {
+        assumeTrue(onPath("bash") && onPath("openssl"), "needs bash and openssl");
+        KeyPairGenerator gen = KeyPairGenerator.getInstance("EC");
+        gen.initialize(new ECGenParameterSpec("secp256r1"));
+        KeyPair release = gen.generateKeyPair();
+        KeyPair stranger = gen.generateKeyPair();
+        byte[] sums = ("7776ce0fd7733c833d361969ad777a04111d2a805c15e3180423bce929f2e1b3  xampulse-agent_linux_amd64\n"
+                + "ac5947257c2bb636331cbe0df7e1522c2a4d26714814f19750ba6c53d80b45e1  xampulse-otelcol_linux_amd64\n").getBytes(StandardCharsets.US_ASCII);
+        Files.write(dir.resolve("SHA256SUMS"), sums);
+        Files.writeString(dir.resolve("SHA256SUMS.sig"), sign(release, sums)); // as AWS KMS returns it: base64 of DER
+        Files.writeString(dir.resolve("tampered"), new String(sums, StandardCharsets.US_ASCII) + "0000  xampulse-agent_linux_arm64\n");
+
+        assertEquals("VALID", verify(dir, pem(release), "SHA256SUMS"));
+        assertEquals("VALID", verify(dir, pem(stranger) + pem(release), "SHA256SUMS"), "either key of a rotation pair");
+        assertEquals("INVALID", verify(dir, pem(stranger), "SHA256SUMS"), "a key XamOps does not pin");
+        assertEquals("INVALID", verify(dir, pem(release), "tampered"), "a changed checksum list");
+        assertEquals("INVALID", verify(dir, "", "SHA256SUMS"), "no key pinned means nothing is trusted");
+        Files.writeString(dir.resolve("SHA256SUMS.sig"), "not a signature");
+        assertEquals("INVALID", verify(dir, pem(release), "SHA256SUMS"));
+    }
+
+    @Test
+    void pinsAtLeastOneP256ReleaseKey() throws Exception {
+        String keys = LINUX.substring(LINUX.indexOf("RELEASE_KEYS='") + 14, LINUX.indexOf("'\n", LINUX.indexOf("RELEASE_KEYS='") + 14));
+        Matcher m = Pattern.compile("-----BEGIN PUBLIC KEY-----\\n([A-Za-z0-9+/=\\n]+?)\\n-----END PUBLIC KEY-----").matcher(keys);
+        int found = 0;
+        while (m.find()) {
+            PublicKey k = KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(Base64.getMimeDecoder().decode(m.group(1))));
+            assertEquals(256, ((ECPublicKey) k).getParams().getCurve().getField().getFieldSize(), "release keys are ECDSA P-256");
+            found++;
+        }
+        assertTrue(found >= 1 && found <= 2, "pin the release key (two while rotating): see deploy/xampulse/release/README.md");
+    }
+
+    @Test
+    void asksWhichReleaseToRunAndFallsBackToLatestOnAnyOtherAnswer() {
+        int install = LINUX.indexOf("rm -f \"${MARKER}\"");
+        int ask = LINUX.indexOf("--data-urlencode \"feature=version\"");
+        int sums = LINUX.indexOf("\"${RELEASE_URL}/SHA256SUMS\"");
+        assertTrue(install > 0 && ask > install && sums > ask, "only a server told INSTALL asks, and before downloading");
+        // The answer becomes part of a URL: only a plain version name is used, never a path.
+        assertTrue(LINUX.contains("  \"\"|UNKNOWN|*[!A-Za-z0-9._-]*|*..*) RELEASE=\"latest\" ;;\n"));
+        assertTrue(LINUX.contains("if [ \"${#RELEASE}\" -gt 32 ]; then\n  RELEASE=\"latest\""));
+        assertTrue(LINUX.contains("RELEASE_URL=\"${RELEASE_BASE_URL}/${RELEASE}\""));
+        assertFalse(LINUX.contains("/latest/SHA256SUMS") || LINUX.contains("${RELEASE_BASE_URL}/latest/"),
+                "every download comes from the chosen release");
+        assertTrue(LINUX.contains("\"${RELEASE_URL}/${TRACER_FILE}\""), "the tracer comes from the same release");
+    }
+
+    @Test
+    void theServersAnswerBecomesAFolderNameOnlyWhenItIsAPlainVersion(@TempDir Path dir) throws Exception {
+        assumeTrue(onPath("bash"), "needs bash");
+        int from = LINUX.indexOf("case \"${RELEASE}\" in");
+        String check = LINUX.substring(from, LINUX.indexOf("\nfi\n", from) + 4);
+        Path harness = Files.writeString(dir.resolve("release.sh"), "RELEASE=\"$1\"\n" + check + "printf '%s' \"${RELEASE}\"\n");
+        String[][] cases = {{"1.7.0", "1.7.0"}, {"1.7.0-rc.1", "1.7.0-rc.1"}, {"", "latest"}, {"UNKNOWN", "latest"},
+                {"../latest", "latest"}, {"..", "latest"}, {"1.7.0/../../x", "latest"}, {"$(id)", "latest"}, {"a;b", "latest"},
+                {"x".repeat(33), "latest"}, {"x".repeat(32), "x".repeat(32)}};
+        for (String[] c : cases) {
+            Process p = new ProcessBuilder("bash", harness.toString(), c[0]).redirectErrorStream(true).start();
+            String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertTrue(p.waitFor(10, TimeUnit.SECONDS));
+            assertEquals(c[1], out, "answer " + c[0]);
+        }
+    }
+
+    @Test
+    void restartsTheAgentOnlyWhenItsOwnBinariesChanged() {
+        int skip = LINUX.indexOf("log \"already up to date (release ${RELEASE})\"");
+        String check = LINUX.substring(LINUX.lastIndexOf("\nif ", skip), skip);
+        assertTrue(check.contains("sha256sum \"${INSTALL_DIR}/xampulse-agent\"") && check.contains("= \"${AGENT_SHA}\""));
+        assertTrue(check.contains("sha256sum \"${INSTALL_DIR}/xampulse-otelcol\"") && check.contains("= \"${COLLECTOR_SHA}\""));
+        assertFalse(LINUX.contains("SUMS_DIGEST") || LINUX.contains("> \"${INSTALLED_SHA_FILE}\""),
+                "a new line in SHA256SUMS (a tracer, a new architecture) must not restart every agent");
+    }
+
+    private static String verify(Path dir, String keys, String sums) throws Exception {
+        Path harness = dir.resolve("harness.sh");
+        Files.writeString(harness, "set -eu\nTMP=\"$(mktemp -d)\"\ntrap 'rm -rf \"$TMP\"' EXIT\n"
+                + LINUX.substring(LINUX.indexOf("verify_release() {"), LINUX.indexOf("\n}\n", LINUX.indexOf("verify_release() {")) + 3)
+                + "RELEASE_KEYS=\"$(cat \"$1\")\"\nif verify_release \"$2\" \"$3\"; then echo VALID; else echo INVALID; fi\n");
+        Path keyFile = Files.writeString(dir.resolve("keys.pem"), keys);
+        Process p = new ProcessBuilder("bash", harness.toString(), keyFile.toString(), dir.resolve(sums).toString(),
+                dir.resolve("SHA256SUMS.sig").toString()).redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        assertTrue(p.waitFor(30, TimeUnit.SECONDS));
+        return out;
+    }
+
+    private static String sign(KeyPair key, byte[] data) throws Exception {
+        Signature s = Signature.getInstance("SHA256withECDSA");
+        s.initSign(key.getPrivate());
+        s.update(data);
+        return Base64.getEncoder().encodeToString(s.sign());
+    }
+
+    private static String pem(KeyPair key) {
+        return "-----BEGIN PUBLIC KEY-----\n" + Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII))
+                .encodeToString(key.getPublic().getEncoded()) + "\n-----END PUBLIC KEY-----\n";
+    }
+
+    private static boolean onPath(String tool) {
+        for (String d : System.getenv().getOrDefault("PATH", "").split(java.io.File.pathSeparator)) {
+            if (Files.isExecutable(Path.of(d, tool))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Test
@@ -123,8 +267,9 @@ class SsmSnippetTest {
         String skip = LINUX.substring(LINUX.indexOf("if [ \"${ANSWER}\" = \"SKIP\" ]"), LINUX.indexOf("# Server unreachable or unexpected answer"));
         assertTrue(skip.contains("remove_tracer"), "a server XamPulse no longer watches loses the tracer too");
         assertTrue(LINUX.contains("\napply_tracer || log \"application tracing: not applied this time\"\n"), "never fails the install");
-        assertTrue(LINUX.indexOf("SUMS_DIGEST=") < LINUX.indexOf("\napply_tracer ||"), "only after the checksum list is verified");
-        assertTrue(LINUX.indexOf("\napply_tracer ||") < LINUX.indexOf("log \"already up to date\""), "also when the agent is up to date");
+        assertTrue(LINUX.indexOf("log \"release ${RELEASE}: signature verified\"") < LINUX.indexOf("\napply_tracer ||"),
+                "only after the checksum list is verified");
+        assertTrue(LINUX.indexOf("\napply_tracer ||") < LINUX.indexOf("log \"already up to date (release ${RELEASE})\""), "also when the agent is up to date");
         assertTrue(LINUX.contains("pgrep -x beyla") && LINUX.contains("systemctl is-active --quiet beyla.service"),
                 "a Beyla installed outside XamPulse is not doubled");
     }
@@ -147,7 +292,7 @@ class SsmSnippetTest {
     @Test
     void aChangedUnitIsRewrittenEvenWhenTheBinariesDidNot() {
         assertTrue(LINUX.contains("# xampulse-unit-version: ${UNIT_VERSION}\n[Unit]"), "the unit carries its version");
-        int skip = LINUX.indexOf("log \"already up to date\"");
+        int skip = LINUX.indexOf("log \"already up to date (release ${RELEASE})\"");
         int check = LINUX.indexOf("grep -qx \"# xampulse-unit-version: ${UNIT_VERSION}\" \"${UNIT}\"");
         assertTrue(check > 0 && check < skip, "an older unit is not 'up to date'");
     }
