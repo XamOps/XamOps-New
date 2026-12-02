@@ -4,9 +4,10 @@ import { xampulseSetupApi } from '../../api/xampulseSetupApi';
 import { xampulseAlertsApi } from '../../api/xampulseAlertsApi';
 import type {
   XpAccountRef, XpAlertRule, XpChange, XpChannel, XpContainerRow, XpContainerSummary, XpForecast, XpHostLimits, XpHostRow, XpHostSummary, XpIncident, XpInsight,
-  XpLogFacetsResponse, XpLogHistogramResponse, XpLogPatternsResponse, XpLogSearchResponse, XpMetricCatalogEntry,
+  XpLogFacetsResponse, XpLogHistogramResponse, XpLogNoise, XpExplain, XpLogPatternsResponse, XpLogSearchResponse, XpMetricCatalogEntry,
   XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow, XpScope, XpSilence, XpStatus,
-  XpTrustPanel, XpUsage, XpSetupOverview, XpInstanceCandidate, XpBucketCandidate, XpLogSource, XpAuditEntry, XpEvent, XpInvestigation, XpExposure, XpCostPerf,
+  XpTrustPanel, XpUsage, XpSetupOverview, XpInstanceCandidate, XpBucketCandidate, XpLogSource, XpAuditEntry, XpEvent, XpInvestigation, XpExposure, XpCostPerf, XpInfrastructure,
+  XpApmOverview, XpApmServiceDetail, XpApmTrace, XpApmTraceQuery, XpApmTraceRow, XpApmPeerCalls, XpApmServiceCalls,
 } from '../../types/xampulse';
 
 /** Do not retry client errors (4xx); retry transient failures once. */
@@ -38,10 +39,24 @@ export function useHosts(accountIds: number[], params: HostListParams = {}): Use
   });
 }
 
-export function useHostSummary(accountId: number | undefined, instanceId: string | undefined, from: string, to: string): UseQueryResult<XpHostSummary, XpApiError> {
+export function useInfrastructure(accountIds: number[]): UseQueryResult<XpInfrastructure, XpApiError> {
+  return useQuery<XpInfrastructure, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'infrastructure', accountIds], enabled: accountIds.length > 0,
+    queryFn: () => xampulseApi.infrastructure(accountIds),
+  });
+}
+
+/** compareOffsetSec: also read the main series that many seconds earlier, for the dashed "compare" line. */
+export function useHostSummary(accountId: number | undefined, instanceId: string | undefined, from: string, to: string, compareOffsetSec?: number): UseQueryResult<XpHostSummary, XpApiError> {
   return useQuery<XpHostSummary, XpApiError>({
-    ...base, queryKey: ['xp', demoKey(), 'host', accountId, instanceId, from, to], enabled: accountId !== undefined && !!instanceId,
-    queryFn: () => xampulseApi.hostSummary(accountId as number, instanceId as string, from, to),
+    ...base, queryKey: ['xp', demoKey(), 'host', accountId, instanceId, from, to, compareOffsetSec ?? null], enabled: accountId !== undefined && !!instanceId,
+    queryFn: () => xampulseApi.hostSummary(accountId as number, instanceId as string, from, to, compareOffsetSec),
+    // Turning the comparison on or off keeps today's charts on screen while it loads; another host or range never
+    // shows the previous one's numbers.
+    placeholderData: (previous, previousQuery) => {
+      const k = previousQuery?.queryKey;
+      return k && k[3] === accountId && k[4] === instanceId && k[5] === from && k[6] === to ? previous : undefined;
+    },
   });
 }
 
@@ -81,6 +96,60 @@ export function useHostCost(accountId: number | undefined, instanceId: string | 
 }
 
 /** Investigate runs only when asked for (the section is open): it reads several sources at once. */
+/** Explain this spike: runs when asked (it reads several sources); kept a minute per range. */
+export function useHostExplain(accountId: number | undefined, instanceId: string | undefined, from: string, to: string, signal: 'CPU' | 'MEMORY', enabled: boolean, at?: string): UseQueryResult<XpExplain, XpApiError> {
+  return useQuery<XpExplain, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'explain', accountId, instanceId, from, to, signal, at], enabled: enabled && accountId !== undefined && !!instanceId,
+    queryFn: () => xampulseApi.explain(accountId as number, instanceId as string, from, to, signal, at), staleTime: 60_000,
+  });
+}
+
+/** APM: services with requests in the range and the map between them. */
+export function useApmServices(accountIds: number[], from: string, to: string): UseQueryResult<XpApmOverview, XpApiError> {
+  return useQuery<XpApmOverview, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'apm', accountIds, from, to], enabled: accountIds.length > 0,
+    queryFn: () => xampulseApi.apmServices(accountIds, from, to),
+  });
+}
+
+export function useApmService(accountId: number | undefined, service: string | undefined, from: string, to: string, instanceId?: string): UseQueryResult<XpApmServiceDetail, XpApiError> {
+  return useQuery<XpApmServiceDetail, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'apm-service', accountId, service, from, to, instanceId ?? null], enabled: accountId !== undefined && !!service,
+    queryFn: () => xampulseApi.apmService(accountId as number, service as string, from, to, instanceId),
+  });
+}
+
+export function useApmTraces(accountId: number | undefined, from: string, to: string, q: XpApmTraceQuery, enabled = true): UseQueryResult<XpApmTraceRow[], XpApiError> {
+  return useQuery<XpApmTraceRow[], XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'apm-traces', accountId, from, to, q], enabled: enabled && accountId !== undefined,
+    queryFn: () => xampulseApi.apmTraces(accountId as number, from, to, q),
+  });
+}
+
+export function useApmPeerCalls(accountId: number | undefined, from: string, to: string, peers: string[], caller?: string): UseQueryResult<XpApmPeerCalls, XpApiError> {
+  return useQuery<XpApmPeerCalls, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'apm-peer-calls', accountId, from, to, peers, caller ?? null], enabled: accountId !== undefined && peers.length > 0,
+    queryFn: () => xampulseApi.apmPeerCalls(accountId as number, from, to, peers, caller),
+  });
+}
+
+export function useApmServiceCalls(accountId: number | undefined, caller: string | undefined, callee: string | undefined, from: string, to: string,
+  enabled = true): UseQueryResult<XpApmServiceCalls, XpApiError> {
+  return useQuery<XpApmServiceCalls, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'apm-service-calls', accountId, caller, callee, from, to],
+    enabled: enabled && accountId !== undefined && !!caller && !!callee,
+    queryFn: () => xampulseApi.apmServiceCalls(accountId as number, caller as string, callee as string, from, to),
+  });
+}
+
+/** A whole trace; at narrows the search to the hour around a known time (a list row or a log line). */
+export function useApmTrace(accountId: number | undefined, traceId: string | undefined, at?: string): UseQueryResult<XpApmTrace, XpApiError> {
+  return useQuery<XpApmTrace, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'apm-trace', accountId, traceId, at ?? null], enabled: accountId !== undefined && !!traceId,
+    queryFn: () => xampulseApi.apmTrace(accountId as number, traceId as string, at), staleTime: 5 * 60_000,
+  });
+}
+
 export function useInvestigation(accountId: number | undefined, instanceId: string | undefined, from: string, to: string, enabled: boolean): UseQueryResult<XpInvestigation, XpApiError> {
   return useQuery<XpInvestigation, XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'investigate', accountId, instanceId, from, to], enabled: enabled && accountId !== undefined && !!instanceId,
@@ -125,7 +194,7 @@ export function useLogHistogram(scope: XpScope, query: string, enabled: boolean)
   });
 }
 
-export const FACET_FIELDS = ['severity', 'service', 'instance_id', 'region', 'source'];
+export const FACET_FIELDS = ['severity', 'service', 'container', 'instance_id', 'region', 'source'];
 
 export function useLogFacets(scope: XpScope, query: string, enabled: boolean): UseQueryResult<XpLogFacetsResponse, XpApiError> {
   return useQuery<XpLogFacetsResponse, XpApiError>({
@@ -138,6 +207,14 @@ export function useLogPatterns(scope: XpScope, query: string, enabled: boolean):
   return useQuery<XpLogPatternsResponse, XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'patterns', scope, query], enabled: enabled && scope.accountIds.length > 0,
     queryFn: ({ signal }) => xampulseApi.logPatterns({ scope, query, compareToPrevious: true, limit: 30 }, signal),
+  });
+}
+
+/** Loops, hidden failures and heavy patterns in the range (the Logs page's Noise view). */
+export function useLogNoise(scope: XpScope, query: string, enabled: boolean): UseQueryResult<XpLogNoise, XpApiError> {
+  return useQuery<XpLogNoise, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'noise', scope, query], enabled: enabled && scope.accountIds.length > 0,
+    queryFn: ({ signal }) => xampulseApi.logNoise({ scope, query }, signal),
   });
 }
 

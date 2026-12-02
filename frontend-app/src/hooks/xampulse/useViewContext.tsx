@@ -1,8 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useOptionalAccounts } from '../../contexts/AccountContext';
+import { inPageState } from '../../utils/inPageNavigation';
 import type { XpScope } from '../../types/xampulse';
+import { parseCompare, type CompareMode } from '../../utils/xampulse/compare';
 import { isRangePreset, rangeMs, type RangePreset } from '../../utils/xampulse/format';
 import { useXpAccounts } from './useXamPulseQueries';
 
@@ -18,7 +20,7 @@ export interface ViewState {
   absTo: string | null;
   live: boolean;
   q: string;
-  compare: boolean;
+  compare: CompareMode;
 }
 
 export const DEFAULT_RANGE: RangePreset = '1h';
@@ -37,7 +39,7 @@ export function parseViewState(sp: URLSearchParams): ViewState {
     absTo: absolute ? to : null,
     live: sp.get('live') === '1',
     q: sp.get('q') ?? '',
-    compare: sp.get('compare') === '1',
+    compare: parseCompare(sp.get('compare')),
   };
 }
 
@@ -56,7 +58,7 @@ export function serializeViewState(s: Partial<ViewState>, base?: URLSearchParams
   }
   if ('live' in s) setOrDelete('live', s.live ? '1' : null);
   if ('q' in s) setOrDelete('q', s.q ? s.q : null);
-  if ('compare' in s) setOrDelete('compare', s.compare ? '1' : null);
+  if ('compare' in s) setOrDelete('compare', s.compare && s.compare !== 'off' ? s.compare : null);
   return sp;
 }
 
@@ -70,6 +72,8 @@ export interface ViewContextValue extends ViewState {
   scope: XpScope;
   update: (patch: Partial<ViewState>) => void;
   refresh: () => void;
+  /** How many times the user pressed refresh: tells a refresh apart from the window moving on each minute. */
+  refreshes: number;
   /** Builds an in-app link that keeps the context (everything except q, unless given). */
   link: (path: string, extra?: Partial<ViewState>) => string;
 }
@@ -81,6 +85,7 @@ const snap = (ms: number): number => Math.floor(ms / 60_000) * 60_000;
 
 export const ViewContextProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [sp, setSp] = useSearchParams();
+  const location = useLocation();
   const state = useMemo(() => parseViewState(sp), [sp]);
   const accounts = useXpAccounts();
   const sidebar = useOptionalAccounts();
@@ -88,6 +93,7 @@ export const ViewContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const selectedAccountIds = sidebar?.selectedAccountIds;
   const queryClient = useQueryClient();
   const [anchor, setAnchor] = useState<number>(() => snap(Date.now()));
+  const [refreshes, setRefreshes] = useState(0);
 
   useEffect(() => {
     if (state.absFrom) return undefined;
@@ -95,13 +101,16 @@ export const ViewContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return () => window.clearInterval(id);
   }, [state.absFrom]);
 
+  // An in-page navigation (utils/inPageNavigation): the app layout keys each page by its location, so without it every
+  // range, search or view change remounted the whole XamPulse page (and the Logs page fell back to Explorer).
   const update = useCallback((patch: Partial<ViewState>) => {
-    setSp((prev) => serializeViewState(patch, prev), { replace: true });
+    setSp((prev) => serializeViewState(patch, prev), { replace: true, state: inPageState(location) });
     if ('range' in patch) setAnchor(snap(Date.now()));
-  }, [setSp]);
+  }, [setSp, location]);
 
   const refresh = useCallback(() => {
     setAnchor(Date.now());
+    setRefreshes((n) => n + 1);
     void queryClient.invalidateQueries({ queryKey: ['xp'] });
   }, [queryClient]);
 
@@ -142,8 +151,8 @@ export const ViewContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const qs = result.toString();
       return qs ? `${pathname}?${qs}` : pathname;
     };
-    return { ...state, effectiveAccountIds, from, to, fromMs, toMs, scope, update, refresh, link };
-  }, [state, anchor, effectiveAccountIds, update, refresh, sp]);
+    return { ...state, effectiveAccountIds, from, to, fromMs, toMs, scope, update, refresh, refreshes, link };
+  }, [state, anchor, effectiveAccountIds, update, refresh, refreshes, sp]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };

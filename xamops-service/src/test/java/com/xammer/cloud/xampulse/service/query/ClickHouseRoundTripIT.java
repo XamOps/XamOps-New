@@ -19,6 +19,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -79,10 +80,10 @@ class ClickHouseRoundTripIT {
         if (connections != null) {
             try {
                 mutations.execute("ALTER TABLE xp_events DELETE WHERE tenant_id IN (?, ?, ?)", List.of(T1, T2, T3));
-                for (String t : List.of("xp_metric_points", "xp_metrics_1m", "xp_metrics_5m", "xp_metrics_1h")) {
+                for (String t : List.of("xp_metric_points", "xp_metrics_1m", "xp_metrics_5m", "xp_metrics_1h", "xp_spans", "xp_span_stats_1m", "xp_logs", "xp_dns_names")) {
                     mutations.execute("ALTER TABLE " + t + " DELETE WHERE tenant_id IN (?, ?, ?)", List.of(T1, T2, T3));
                 }
-                for (String t : List.of("xp_land_metrics_sum", "xp_land_metrics_gauge")) {
+                for (String t : List.of("xp_land_metrics_sum", "xp_land_metrics_gauge", "xp_land_traces", "xp_land_logs")) {
                     mutations.execute("ALTER TABLE " + t + " DELETE WHERE ResourceAttributes['xp.tenant_id'] IN (?, ?, ?)",
                             List.of(String.valueOf(T1), String.valueOf(T2), String.valueOf(T3)));
                 }
@@ -136,6 +137,47 @@ class ClickHouseRoundTripIT {
     }
 
     /**
+     * Baselines must learn what the pages show. hostmetrics sends CPU as one series per state and memory as one per
+     * state, so the old "average of the metric" learned 1/8 for CPU (12.5% on a host that is 80% busy) and about 1/3
+     * for memory here. CPU must be 1 - idle, memory the used state, disk the fullest mount.
+     */
+    @Test
+    void baselinesLearnTheHostLevelValueNotTheAverageOfTheStates() throws Exception {
+        long hour = Instant.now().truncatedTo(ChronoUnit.HOURS).minus(3, ChronoUnit.HOURS).getEpochSecond();
+        String tenant = String.valueOf(T1);
+        String gauge = "INSERT INTO xp_land_metrics_gauge (ResourceAttributes, MetricName, Attributes, TimeUnix, Value) "
+                + "SELECT map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-base'), ?, map(?, ?), toDateTime64(? + number * 600, 9, 'UTC'), toFloat64(?) "
+                + "FROM numbers(6)";
+        Object[][] points = {
+                {"system.cpu.utilization", "state", "idle", 0.20}, {"system.cpu.utilization", "state", "user", 0.60},
+                {"system.cpu.utilization", "state", "system", 0.10}, {"system.cpu.utilization", "state", "wait", 0.05},
+                {"system.cpu.utilization", "state", "steal", 0.05},
+                {"system.memory.utilization", "state", "used", 0.70}, {"system.memory.utilization", "state", "free", 0.20},
+                {"system.memory.utilization", "state", "cached", 0.10},
+                {"system.filesystem.utilization", "mountpoint", "/", 0.40}, {"system.filesystem.utilization", "mountpoint", "/var", 0.90},
+        };
+        for (Object[] p : points) {
+            mutations.execute(gauge, List.of(tenant, p[0], p[1], p[2], hour, p[3]));
+        }
+        QueryScope scope = QueryScope.of(List.of(T1), Instant.ofEpochSecond(hour - 3600), Instant.now());
+        Map<String, Double> expected = Map.of("system.cpu.utilization", 0.80, "system.memory.utilization", 0.70,
+                "system.filesystem.utilization", 0.90);
+        for (Map.Entry<String, Double> e : expected.entrySet()) {
+            List<Map<String, Object>> rows = List.of();
+            for (int i = 0; i < 20; i++) {
+                rows = executor.query(builder.baselineSamples(scope, e.getKey(), 7)).stream()
+                        .filter(r -> "i-it-base".equals(String.valueOf(r.get("instance_id")))).toList();
+                if (!rows.isEmpty()) {
+                    break;
+                }
+                Thread.sleep(300);
+            }
+            assertEquals(1, rows.size(), e.getKey() + ": one hourly sample " + rows);
+            assertEquals(e.getValue(), ((Number) rows.get(0).get("v")).doubleValue(), 1e-9, e.getKey());
+        }
+    }
+
+    /**
      * Processes and containers the way the collector sends them: identity on the RESOURCE (V011 copies it into the
      * labels), process CPU as one series per state. Top processes must add the states of the latest scrape (not show
      * one state, not an older scrape), and every container must stay its own series through the minute rollup.
@@ -182,6 +224,243 @@ class ClickHouseRoundTripIT {
             assertTrue(key.contains("container.id=aaa111") || key.contains("container.id=bbb222"), key);
             assertFalse(key.contains("command_line"), key);
         }
+    }
+
+    /**
+     * Agent 1.4.3: each process's cgroup arrives as a label (V012) and says which container it runs in; container CPU
+     * is the rate of Docker's cumulative usage counter (the utilization gauge Docker sends stays at its first value).
+     * The container uses exactly half a CPU: 15 s of CPU time per 30 s scrape.
+     */
+    @Test
+    void processCgroupAndContainerCpuCounterArriveAndRead() throws Exception {
+        long t = Instant.now().truncatedTo(ChronoUnit.MINUTES).minusSeconds(25 * 60).getEpochSecond();
+        String tenant = String.valueOf(T1);
+        String id = "c0ffee".repeat(10) + "c0ff";
+        String cgroup = "0::/system.slice/docker-" + id + ".scope";
+        String gauge = "INSERT INTO xp_land_metrics_gauge (ResourceAttributes, MetricName, Attributes, TimeUnix, Value) "
+                + "SELECT map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-cg', 'process.pid', '311', 'process.executable.name', 'java', "
+                + "'process.owner', 'app', 'process.cgroup', ?), 'process.cpu.utilization', map('state', 'user'), "
+                + "toDateTime64(? + number * 30, 9, 'UTC'), toFloat64(0.25) FROM numbers(10)";
+        mutations.execute(gauge, List.of(tenant, cgroup, t));
+        String counter = "INSERT INTO xp_land_metrics_sum (ResourceAttributes, MetricName, Attributes, TimeUnix, Value, AggregationTemporality, IsMonotonic) "
+                + "SELECT map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-cg', 'container.id', ?, 'container.name', 'svc-it', 'container.image.name', 'img:1'), "
+                + "'container.cpu.usage.total', map(), toDateTime64(? + number * 30, 9, 'UTC'), toFloat64(9000000000000 + number * 15000000000), 2, true FROM numbers(21)";
+        mutations.execute(counter, List.of(tenant, id, t));
+
+        QueryScope scope = QueryScope.of(List.of(T1), Instant.ofEpochSecond(t - 60), Instant.ofEpochSecond(t + 700));
+        List<Map<String, Object>> latest = List.of();
+        for (int i = 0; i < 10 && latest.isEmpty(); i++) {
+            latest = executor.query(builder.processLatest(scope, "i-it-cg", t + 300));
+            if (latest.isEmpty()) {
+                Thread.sleep(300);
+            }
+        }
+        assertEquals(1, latest.size(), String.valueOf(latest));
+        assertEquals(cgroup, String.valueOf(latest.get(0).get("cgroup")), "the cgroup survives landing");
+        assertEquals(id, Cgroups.parse(String.valueOf(latest.get(0).get("cgroup"))).containerId());
+
+        List<Map<String, Object>> minutes = executor.query(builder.processMinutes(scope, "i-it-cg", "process.cpu.utilization", t - 60, t + 700));
+        assertEquals(5, minutes.size(), "ten 30 s scrapes are five minutes: " + minutes);
+        for (Map<String, Object> m : minutes) {
+            assertEquals("java", String.valueOf(m.get("name")));
+            assertEquals(cgroup, String.valueOf(m.get("cgroup")));
+            assertEquals(0.25, ((Number) m.get("v")).doubleValue(), 1e-9);
+            assertEquals(1, ((Number) m.get("pids")).intValue());
+        }
+
+        List<Map<String, Object>> counters = executor.query(builder.containerCpuCounters(scope, t - 60));
+        Map<String, Object> c = counters.stream().filter(r -> id.equals(String.valueOf(r.get("cid")))).findFirst().orElseThrow(() -> new AssertionError(String.valueOf(counters)));
+        assertEquals("svc-it", String.valueOf(c.get("cname")));
+        assertEquals(50.0, ContainerCpu.pctOfOneCpu(((Number) c.get("first_v")).doubleValue(), ((Number) c.get("last_v")).doubleValue(),
+                ((Number) c.get("span_ms")).longValue()), 1e-6, "half a CPU");
+
+        QueryScope inner = QueryScope.of(List.of(T1), Instant.ofEpochSecond(t + 60), Instant.ofEpochSecond(t + 540));
+        MetricSpec rate = new MetricSpec(ContainerCpu.COUNTER, "rate", List.of("container.name"), List.of(new MetricSpec.LabelFilter("container.name", "=", "svc-it")));
+        Map<Long, Double> perMinute = awaitSeries(inner, rate, TenantScopedQueryBuilder.planMetric(inner, null), 6);
+        assertTrue(perMinute.size() >= 6, String.valueOf(perMinute));
+        perMinute.forEach((m, v) -> assertEquals(50.0, ContainerCpu.fromRate(v), 1e-6, "minute " + (m - t) / 60));
+    }
+
+    /**
+     * APM end to end (V013): spans as the gateway's exporter writes them (Server/Client kinds, Error status, an exception
+     * event, the newer and the older HTTP attribute names) become xp_spans rows and per-minute stats; every APM read
+     * runs against the live reader and its row policy. Also: a log line that prints its trace id is joined to the trace.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void tracesLandAsSpansAndStatsAndEveryApmReadWorks() throws Exception {
+        long t = Instant.now().truncatedTo(ChronoUnit.MINUTES).minusSeconds(15 * 60).getEpochSecond();
+        String tenant = String.valueOf(T1);
+        String trace = "4bf92f3577b34da6a3ce929d0e0e4736";
+        String insert = "INSERT INTO xp_land_traces (Timestamp, TraceId, SpanId, ParentSpanId, TraceState, SpanName, SpanKind, ServiceName, "
+                + "ResourceAttributes, ScopeName, ScopeVersion, SpanAttributes, Duration, StatusCode, StatusMessage, "
+                + "`Events.Timestamp`, `Events.Name`, `Events.Attributes`, `Links.TraceId`, `Links.SpanId`, `Links.TraceState`, `Links.Attributes`) "
+                + "SELECT toDateTime64(? + ?, 9, 'UTC'), ?, ?, ?, '', ?, ?, ?, "
+                + "map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-apm', 'xp.retain_days', '3', 'container.id', ?, 'process.command_args', '[\"java\",\"-Dpw=x\"]'), "
+                + "'it', '1', map(%s), ?, ?, ?, %s, [], [], [], []";
+        String noEvents = "[], [], []";
+        String exception = "[toDateTime64(? + 0.3, 9, 'UTC')], ['exception'], [map('exception.type', 'java.lang.IllegalStateException', 'exception.message', 'no rows')]";
+        Object[][] spans = {
+                // offset s, span, parent, name, kind, service, attrs, duration ns, status, message, events
+                {0.0, "a1a1a1a1a1a1a1a1", "", "GET /checkout", "Server", "it-web", Map.of("http.request.method", "GET", "http.route", "/checkout", "http.response.status_code", "502"), 400_000_000L, "Error", "", noEvents},
+                {0.01, "b2b2b2b2b2b2b2b2", "a1a1a1a1a1a1a1a1", "GET", "Client", "it-web", Map.of("http.method", "GET", "server.address", "it-api", "http.status_code", "500"), 350_000_000L, "Error", "", noEvents},
+                {0.02, "c3c3c3c3c3c3c3c3", "b2b2b2b2b2b2b2b2", "GET /price", "Server", "it-api", Map.of("http.request.method", "GET", "http.route", "/price", "http.response.status_code", "500"), 320_000_000L, "Error", "boom", exception},
+                {0.03, "d4d4d4d4d4d4d4d4", "c3c3c3c3c3c3c3c3", "SELECT shop.prices", "Client", "it-api", Map.of("db.system", "postgresql", "db.name", "shop", "db.statement", "SELECT price FROM prices WHERE id = ?", "server.address", "pg"), 30_000_000L, "Unset", "", noEvents},
+        };
+        for (Object[] sp : spans) {
+            Map<String, String> attrs = new java.util.TreeMap<>((Map<String, String>) sp[6]);
+            List<Object> params = new ArrayList<>(List.of(t, sp[0], trace, sp[1], sp[2], sp[3], sp[4], sp[5], tenant, "ab".repeat(32)));
+            attrs.forEach((k, v) -> { params.add(k); params.add(v); });
+            params.addAll(List.of(sp[7], sp[8], sp[9]));
+            if (sp[10] == exception) {
+                params.add(t);
+            }
+            mutations.execute(insert.formatted(String.join(", ", java.util.Collections.nCopies(attrs.size() * 2, "?")), sp[10]), params);
+        }
+        mutations.execute("INSERT INTO xp_land_logs (Timestamp, TraceId, SpanId, TraceFlags, SeverityText, SeverityNumber, ServiceName, Body, ResourceSchemaUrl, "
+                + "ResourceAttributes, ScopeSchemaUrl, ScopeName, ScopeVersion, ScopeAttributes, LogAttributes) SELECT toDateTime64(?, 9, 'UTC'), '', '', 0, 'ERROR', 17, "
+                + "'it-api', ?, '', map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-apm'), '', '', '', map(), map()",
+                List.of(t, "ERROR c.x.Price - trace_id=" + trace.toUpperCase() + " span_id=c3c3c3c3c3c3c3c3 no rows", tenant));
+
+        QueryScope scope = QueryScope.of(List.of(T1), Instant.ofEpochSecond(t - 60), Instant.ofEpochSecond(t + 300));
+        List<Map<String, Object>> rows = List.of();
+        for (int i = 0; i < 10 && rows.size() < 4; i++) {
+            rows = executor.query(builder.trace(scope, trace));
+            if (rows.size() < 4) {
+                Thread.sleep(300);
+            }
+        }
+        assertEquals(4, rows.size(), String.valueOf(rows));
+        Map<String, Map<String, Object>> byId = new HashMap<>();
+        rows.forEach(r -> byId.put(String.valueOf(r.get("span_id")), r));
+        Map<String, Object> web = byId.get("a1a1a1a1a1a1a1a1");
+        assertEquals("SERVER", web.get("kind"));
+        assertEquals("ERROR", web.get("status"));
+        assertEquals(502, ((Number) web.get("http_status")).intValue(), "the newer attribute name");
+        assertEquals("/checkout", web.get("http_route"));
+        assertEquals("i-it-apm", web.get("instance_id"));
+        Map<String, Object> client = byId.get("b2b2b2b2b2b2b2b2");
+        assertEquals(500, ((Number) client.get("http_status")).intValue(), "the older attribute name");
+        assertEquals("it-api", client.get("peer"));
+        Map<String, Object> api = byId.get("c3c3c3c3c3c3c3c3");
+        assertEquals("java.lang.IllegalStateException", api.get("exception_type"));
+        assertEquals("no rows", api.get("exception_message"));
+        assertEquals("boom", api.get("status_message"));
+        Map<String, Object> db = byId.get("d4d4d4d4d4d4d4d4");
+        assertEquals("postgresql", db.get("db_system"));
+        assertEquals("SELECT price FROM prices WHERE id = ?", db.get("db_statement"));
+        assertEquals("UNSET", db.get("status"));
+        Map<String, String> resource = Rows.stringMap(web.get("resource"));
+        assertFalse(resource.containsKey("process.command_args"), "a command line is never kept: " + resource);
+        assertFalse(resource.keySet().stream().anyMatch(k -> k.startsWith("xp.")), String.valueOf(resource));
+
+        Map<String, Long> calls = new HashMap<>();
+        for (int i = 0; i < 10 && calls.size() < 2; i++) {
+            calls.clear();
+            executor.query(builder.apmServices(scope)).stream().filter(r -> String.valueOf(r.get("service")).matches("it-(web|api)")) // other tests share T1
+                    .forEach(r -> calls.put(String.valueOf(r.get("service")), ((Number) r.get("n_calls")).longValue()));
+            if (calls.size() < 2) {
+                Thread.sleep(300);
+            }
+        }
+        assertEquals(Map.of("it-web", 1L, "it-api", 1L), calls, "one entry span each");
+        List<Map<String, Object>> edges = executor.query(builder.apmEdges(scope, 1));
+        assertEquals(1, edges.size(), String.valueOf(edges));
+        assertEquals("it-web", edges.get(0).get("caller"));
+        assertEquals("it-api", edges.get(0).get("callee"));
+        assertEquals("it-api", edges.get(0).get("via"));
+        assertEquals(1L, ((Number) edges.get(0).get("n_errors")).longValue());
+        assertTrue(executor.query(builder.apmCallsOut(scope)).stream().anyMatch(r -> "postgresql".equals(r.get("db_system")) && "it-api".equals(r.get("service"))));
+        List<Map<String, Object>> failed = executor.query(builder.traceSearch(scope,
+                new TenantScopedQueryBuilder.TraceFilter("it-api", null, true, 100L, null), TenantScopedQueryBuilder.TraceSort.SLOWEST, 10));
+        assertEquals(1, failed.size());
+        assertEquals("GET /price", failed.get(0).get("name"));
+        List<Map<String, Object>> size = executor.query(builder.traceSummaries(scope, List.of(trace)));
+        assertEquals(4L, ((Number) size.get(0).get("n_spans")).longValue());
+        assertEquals(2L, ((Number) size.get(0).get("n_services")).longValue());
+        assertEquals(1, executor.query(builder.apmHostOperations(scope, "i-it-apm", t - 60, t + 300)).stream()
+                .filter(r -> "it-web".equals(r.get("service"))).count());
+        assertEquals(List.of(), executor.query(builder.trace(QueryScope.of(List.of(T2), scope.from(), scope.to()), trace)), "another tenant sees nothing");
+
+        List<Map<String, Object>> logs = executor.query(builder.search(scope, FilterDslParser.parse("trace_id:" + trace), true, 10, null));
+        assertEquals(1, logs.size(), "the log line that printed the trace id is found by it");
+    }
+
+    /**
+     * What an eBPF tracer (Beyla) sends, as on UAT: a background job's AWS call is a root client span (a call out, never
+     * one of the service's requests); a SockJS poll is held open 25 s by design (counted, left out of response times and
+     * the slowest list); a server span named only by wildcards is named after its path with ids as {id}.
+     */
+    @Test
+    void ebpfTracesCountRequestsNotCallsOutAndLeaveHeldRequestsOutOfLatency() throws Exception {
+        long t = Instant.now().truncatedTo(ChronoUnit.MINUTES).minusSeconds(12 * 60).getEpochSecond();
+        String tenant = String.valueOf(T1);
+        String insert = "INSERT INTO xp_land_traces (Timestamp, TraceId, SpanId, ParentSpanId, TraceState, SpanName, SpanKind, ServiceName, "
+                + "ResourceAttributes, ScopeName, ScopeVersion, SpanAttributes, Duration, StatusCode, StatusMessage, "
+                + "`Events.Timestamp`, `Events.Name`, `Events.Attributes`, `Links.TraceId`, `Links.SpanId`, `Links.TraceState`, `Links.Attributes`) "
+                + "SELECT toDateTime64(? + number, 9, 'UTC'), lower(hex(randomString(16))), lower(hex(randomString(8))), ?, '', ?, ?, 'it-beyla', "
+                + "map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-ebpf'), '', '', map('url.path', ?, 'server.address', ?, 'http.response.status_code', ?), "
+                + "?, ?, '', [], [], [], [], [], [], [] FROM numbers(?)";
+        // parent, name, kind, url.path, peer, status code, duration ns, status, count
+        mutations.execute(insert, List.of(t, "", "POST /", "Client", tenant, "", "ec2.ap-south-1.amazonaws.com", "403", 300_000_000L, "Error", 20));
+        mutations.execute(insert, List.of(t, "aaaaaaaaaaaaaaaa", "POST /*/*/*/*", "Server", tenant, "/xamops-ws/617/qfar4wua/xhr", "", "200", 25_000_000_000L, "Unset", 10));
+        mutations.execute(insert, List.of(t, "aaaaaaaaaaaaaaaa", "GET /*/*/*/*/*", "Server", tenant, "/api/xamops/accounts/123/resources/9f8e7d6c5b4a39281706f5e4d3c2b1a0", "", "200", 8_000_000L, "Unset", 30));
+        // A pooled SQL connection seen with its ends reversed: the caller's own address and ephemeral port as the "server".
+        mutations.execute("INSERT INTO xp_land_traces (Timestamp, TraceId, SpanId, ParentSpanId, TraceState, SpanName, SpanKind, ServiceName, "
+                + "ResourceAttributes, ScopeName, ScopeVersion, SpanAttributes, Duration, StatusCode, StatusMessage, "
+                + "`Events.Timestamp`, `Events.Name`, `Events.Attributes`, `Links.TraceId`, `Links.SpanId`, `Links.TraceState`, `Links.Attributes`) "
+                + "SELECT toDateTime64(? + number, 9, 'UTC'), lower(hex(randomString(16))), lower(hex(randomString(8))), '', '', 'SELECT', 'Client', 'it-beyla', "
+                + "map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-ebpf'), '', '', "
+                + "map('db.system.name', 'postgresql', 'server.address', ?, 'server.port', ?), 1000000, 'Unset', '', [], [], [], [], [], [], [] FROM numbers(5)",
+                List.of(t, tenant, "192.168.176.5", "45496"));
+        // An Azure call whose answer the tracer could not read (HTTP/2 over TLS): status 0, marked failed by the tracer.
+        mutations.execute("INSERT INTO xp_land_traces (Timestamp, TraceId, SpanId, ParentSpanId, TraceState, SpanName, SpanKind, ServiceName, "
+                + "ResourceAttributes, ScopeName, ScopeVersion, SpanAttributes, Duration, StatusCode, StatusMessage, "
+                + "`Events.Timestamp`, `Events.Name`, `Events.Attributes`, `Links.TraceId`, `Links.SpanId`, `Links.TraceState`, `Links.Attributes`) "
+                + "SELECT toDateTime64(? + number, 9, 'UTC'), lower(hex(randomString(16))), lower(hex(randomString(8))), '', '', 'GET /*/*/providers/Microsoft.Security/alerts', 'Client', 'it-beyla', "
+                + "map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-ebpf'), '', '', map('http.request.method', 'GET', 'http.response.status_code', '0', "
+                + "'server.address', '4.150.240.10', 'server.port', '443', 'url.full', '/subscriptions/904f8213-cabb-4591-b6e4-2cb80ac93158/providers/Microsoft.Security/alerts'), "
+                + "800000000, 'Error', '', [], [], [], [], [], [], [] FROM numbers(4)", List.of(t, tenant));
+        // Its own health check, from inside its container over loopback.
+        mutations.execute("INSERT INTO xp_land_traces (Timestamp, TraceId, SpanId, ParentSpanId, TraceState, SpanName, SpanKind, ServiceName, "
+                + "ResourceAttributes, ScopeName, ScopeVersion, SpanAttributes, Duration, StatusCode, StatusMessage, "
+                + "`Events.Timestamp`, `Events.Name`, `Events.Attributes`, `Links.TraceId`, `Links.SpanId`, `Links.TraceState`, `Links.Attributes`) "
+                + "SELECT toDateTime64(? + number, 9, 'UTC'), lower(hex(randomString(16))), lower(hex(randomString(8))), '', '', 'GET /health', 'Server', 'it-beyla', "
+                + "map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-ebpf'), '', '', map('url.path', '/health', 'client.address', '127.0.0.1'), 900000, 'Unset', '', "
+                + "[], [], [], [], [], [], [] FROM numbers(7)", List.of(t, tenant));
+
+        QueryScope scope = QueryScope.of(List.of(T1), Instant.ofEpochSecond(t - 60), Instant.ofEpochSecond(t + 300));
+        Map<String, Object> svc = null;
+        for (int i = 0; i < 10 && svc == null; i++) {
+            svc = executor.query(builder.apmServices(scope)).stream().filter(r -> "it-beyla".equals(r.get("service"))).findFirst().orElse(null);
+            if (svc == null) {
+                Thread.sleep(300);
+            }
+        }
+        assertNotNull(svc);
+        assertEquals(30L, ((Number) svc.get("n_calls")).longValue(), "requests: the 30 real ones; not the 20 AWS calls, not the 10 held polls");
+        assertEquals(0L, ((Number) svc.get("n_errors")).longValue(), "the failed AWS calls are not the service's errors");
+        assertTrue(((Number) svc.get("p99")).doubleValue() < 100, "a poll held for 25 s is not a response time: " + svc);
+
+        Map<String, Map<String, Object>> ops = new HashMap<>();
+        executor.query(builder.apmOperations(scope, "it-beyla")).forEach(r -> ops.put(String.valueOf(r.get("name")), r));
+        assertEquals(java.util.Set.of("POST /", "POST /xamops-ws/{id}/{id}/xhr", "GET /api/xamops/accounts/{id}/resources/{id}", "SELECT", "GET /health",
+                "GET /*/*/providers/Microsoft.Security/alerts"), ops.keySet());
+        assertEquals(0L, ((Number) ops.get("POST /").get("entry")).longValue(), "a root client span is a call out");
+        assertEquals("", String.valueOf(ops.get("SELECT").get("peer")), "a reversed address (an ephemeral port) is not a database");
+        assertEquals(1L, ((Number) ops.get("POST /xamops-ws/{id}/{id}/xhr").get("held")).longValue());
+        assertEquals(0L, ((Number) ops.get("GET /api/xamops/accounts/{id}/resources/{id}").get("held")).longValue());
+        assertEquals(2L, ((Number) ops.get("GET /health").get("held")).longValue(), "its own health check is not one of its requests");
+        List<Map<String, Object>> azure = executor.query(builder.apmPeerCalls(scope, List.of("4.150.240.10")));
+        assertEquals(1, azure.size(), String.valueOf(azure));
+        assertEquals("GET /subscriptions/{id}/providers/Microsoft.Security/alerts", azure.get(0).get("request"));
+        assertEquals(4L, ((Number) azure.get(0).get("n_noresp")).longValue(), "no response seen");
+        assertEquals(0L, ((Number) azure.get(0).get("n_failed")).longValue(), "an answer the tracer could not read is not a failure");
+        assertEquals("Azure Resource Manager", ApmPeers.recognizeApi(ApmQueryService.stringList(
+                executor.query(builder.apmPeerSamples(scope, List.of("4.150.240.10"))).get(0).get("paths"))));
+        List<Map<String, Object>> slowest = executor.query(builder.traceSearch(scope,
+                new TenantScopedQueryBuilder.TraceFilter("it-beyla", null, false, null, null), TenantScopedQueryBuilder.TraceSort.SLOWEST, 5));
+        assertTrue(slowest.stream().allMatch(r -> String.valueOf(r.get("name")).startsWith("GET /api/")), "no held poll among the slowest: " + slowest);
     }
 
     /**
@@ -232,8 +511,56 @@ class ClickHouseRoundTripIT {
     }
 
     /**
-     * Change Intelligence end to end: container "api" runs image api:1 (CPU ~20%) and is redeployed as api:2 at
-     * minute 40 (CPU ~80%); the host's kernel CPU counter starts again from zero at minute 70 (a reboot).
+     * OS limits end to end, shaped the way hostmetrics (inodes: one series per mount and state) and the agent's
+     * receiver (gauges with a state label, cumulative counters by type / event) send them: each must reach its check.
+     */
+    @Test
+    void throttleRadarFindsOsLimitsFromHostmetricsAndReceiverData() throws Exception {
+        long base = Instant.now().truncatedTo(ChronoUnit.MINUTES).minusSeconds(30 * 60).getEpochSecond();
+        String tenant = String.valueOf(T1);
+        String gauge = "INSERT INTO xp_land_metrics_gauge (ResourceAttributes, MetricName, Attributes, TimeUnix, Value) "
+                + "SELECT map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-os'), ?, map(%s), toDateTime64(? + 590, 9, 'UTC'), toFloat64(?)";
+        Object[][] gauges = {
+                {"system.filesystem.inodes.usage", "'device', 'nvme0n1p1', 'mountpoint', '/', 'state', 'used'", 970_000},
+                {"system.filesystem.inodes.usage", "'device', 'nvme0n1p1', 'mountpoint', '/', 'state', 'free'", 30_000},
+                {"xp.process.open_files", "'pid', '4121', 'name', 'java', 'limit', '1024'", 990},
+                {"xp.fs.file_handles", "'state', 'allocated'", 9_000}, {"xp.fs.file_handles", "'state', 'max'", 9_000_000},
+                {"xp.net.local_ports", "'state', 'used'", 25_000}, {"xp.net.local_ports", "'state', 'range'", 28_232},
+        };
+        for (Object[] g : gauges) {
+            mutations.execute(gauge.formatted(g[1]), List.of(tenant, g[0], base, g[2]));
+        }
+        String sum = "INSERT INTO xp_land_metrics_sum (ResourceAttributes, MetricName, Attributes, TimeUnix, Value, "
+                + "AggregationTemporality, IsMonotonic) SELECT map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-os'), ?, map(%s), "
+                + "toDateTime64(? + number * 30, 9, 'UTC'), %s, 2, true FROM numbers(21)";
+        mutations.execute(sum.formatted("'type', 'out'", "toFloat64(50000000 + number * 100000)"), List.of(tenant, "xp.tcp.segments", base));
+        mutations.execute(sum.formatted("'type', 'retrans'", "toFloat64(900000 + number * 3500)"), List.of(tenant, "xp.tcp.segments", base));
+        mutations.execute(sum.formatted("'event', 'overflow'", "toFloat64(12 + number * 45)"), List.of(tenant, "xp.tcp.listen_queue", base));
+
+        QueryScope host = new QueryScope(List.of(T1), Instant.ofEpochSecond(base + 60), Instant.ofEpochSecond(base + 600),
+                List.of(), List.of("i-it-os"), List.of(), List.of());
+        com.xammer.cloud.xampulse.service.insight.ThrottleRadarService radar =
+                new com.xammer.cloud.xampulse.service.insight.ThrottleRadarService(null, executor);
+        java.util.Set<String> expected = java.util.Set.of("inodes", "file_handles_process", "local_ports", "tcp_retransmits", "listen_queue");
+        Map<String, com.xammer.cloud.xampulse.dto.XpHostLimits.Finding> byCode = new HashMap<>();
+        for (int i = 0; i < 15 && !byCode.keySet().containsAll(expected); i++) {
+            byCode.clear();
+            radar.limitsInScope(host, "i-it-os", null).findings().forEach(f -> byCode.put(f.code(), f));
+            if (!byCode.keySet().containsAll(expected)) {
+                Thread.sleep(300);
+            }
+        }
+        assertEquals(expected, byCode.keySet(), String.valueOf(byCode.values()));
+        assertTrue(byCode.get("inodes").title().contains("Inodes on / are 97% used"), byCode.get("inodes").title());
+        assertEquals("java has 990 of its 1024 open files in use", byCode.get("file_handles_process").title());
+        assertEquals(0.035, byCode.get("tcp_retransmits").evidence().get("share"), 1e-9, "3,500 of 100,000 segments per scrape");
+    }
+
+    /**
+     * Change Intelligence end to end: container "api" runs image api:1 (CPU 21% of one CPU) and is redeployed as api:2
+     * at minute 40 (CPU 81%); the host's kernel CPU counter starts again from zero at minute 70 (a reboot). Container
+     * CPU is the rate of Docker's cumulative usage counter, as docker_stats sends it (its utilization gauge, which also
+     * carries the image, stays at its first value on real hosts, so it only marks the deploy here).
      */
     @Test
     void changeIntelligenceSeesADeployItsEffectAndAReboot() throws Exception {
@@ -245,6 +572,12 @@ class ClickHouseRoundTripIT {
                 + "toFloat64(%s + (number %% 3)) FROM numbers(%d)";
         mutations.execute(gauge.formatted("20", 80), List.of(tenant, "aaaaaaaaaaaa1111", "api:1", base));              // minutes 0..39
         mutations.execute(gauge.formatted("80", 92), List.of(tenant, "bbbbbbbbbbbb2222", "api:2", base + 40 * 60));    // minutes 40..85 (still running at the end)
+        String usage = "INSERT INTO xp_land_metrics_sum (ResourceAttributes, MetricName, Attributes, TimeUnix, Value, AggregationTemporality, IsMonotonic) "
+                + "SELECT map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-chg', 'container.id', ?, 'container.name', 'api', 'container.image.name', ?), "
+                + "'container.cpu.usage.total', map(), toDateTime64(? + number * 30, 9, 'UTC'), toFloat64(%s) + number * toFloat64(%s), 2, true FROM numbers(%d)";
+        // 0.21 and 0.81 of a CPU: 6.3 s and 24.3 s of CPU time per 30 s scrape, in nanoseconds.
+        mutations.execute(usage.formatted("4000000000000", "6300000000", 80), List.of(tenant, "aaaaaaaaaaaa1111", "api:1", base));
+        mutations.execute(usage.formatted("100000000", "24300000000", 92), List.of(tenant, "bbbbbbbbbbbb2222", "api:2", base + 40 * 60));
         mutations.execute("INSERT INTO xp_land_metrics_sum (ResourceAttributes, MetricName, Attributes, TimeUnix, Value, AggregationTemporality, IsMonotonic) "
                 + "SELECT map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-chg'), 'system.cpu.time', map('state', 'idle'), "
                 + "toDateTime64(? + number * 30, 9, 'UTC'), if(number < 140, toFloat64(900000 + number * 25), (toFloat64(number) - 140) * 25 + 10), 2, true "
@@ -392,6 +725,131 @@ class ClickHouseRoundTripIT {
         return out;
     }
 
+    /**
+     * The Infrastructure layers end to end: every host's processes from its latest scrape (an ended pid keeps its
+     * older time), and connections as the agent's xampulse_ec2 receiver sends them, read back with their labels.
+     */
+    @Test
+    void layersReadEveryHostsProcessesAndTheConnectionsAgentsSend() throws Exception {
+        long t = Instant.now().truncatedTo(ChronoUnit.MINUTES).minusSeconds(5 * 60).getEpochSecond();
+        String tenant = String.valueOf(T3);
+        String gauge = "INSERT INTO xp_land_metrics_gauge (ResourceAttributes, MetricName, Attributes, TimeUnix, Value) "
+                + "SELECT map('xp.tenant_id', ?, 'xp.instance_id', ?%s), ?, map(%s), toDateTime64(?, 9, 'UTC'), toFloat64(?)";
+        String java = ", 'process.pid', '4121', 'process.executable.name', 'java', 'process.owner', 'app'";
+        String cron = ", 'process.pid', '77', 'process.executable.name', 'cron-job', 'process.owner', 'root'";
+        mutations.execute(gauge.formatted(java, "'state', 'user'"), List.of(tenant, "i-it-l1", "process.cpu.utilization", t, 0.30));
+        mutations.execute(gauge.formatted(java, "'state', 'system'"), List.of(tenant, "i-it-l1", "process.cpu.utilization", t, 0.10));
+        mutations.execute(gauge.formatted(cron, "'state', 'user'"), List.of(tenant, "i-it-l1", "process.cpu.utilization", t - 120, 0.50));
+        mutations.execute(gauge.formatted(java, ""), List.of(tenant, "i-it-l2", "process.memory.utilization", t, 12.5));
+        String c = "'direction', ?, 'process', ?, 'peer', ?, 'port', ?";
+        String conn = "INSERT INTO xp_land_metrics_gauge (ResourceAttributes, MetricName, Attributes, TimeUnix, Value) "
+                + "SELECT map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-l1'), 'xp.net.connections', map(" + c + "%s), toDateTime64(?, 9, 'UTC'), toFloat64(?)";
+        mutations.execute(conn.formatted(""), List.of(tenant, "out", "java", "10.0.1.50", "5432", t, 3));
+        mutations.execute(conn.formatted(", 'peer_process', ?"), List.of(tenant, "out", "java", "local", "6379", "redis-server", t, 4));
+        mutations.execute(conn.formatted(""), List.of(tenant, "in", "java", "10.0.1.60", "8080", t - 6 * 3600, 5)); // idle for six hours
+
+        QueryScope scope = QueryScope.of(List.of(T3), Instant.ofEpochSecond(t - 900), Instant.ofEpochSecond(t + 600));
+        List<Map<String, Object>> procs = List.of();
+        for (int i = 0; i < 20 && procs.size() < 3; i++) {
+            procs = executor.query(builder.processLatestAll(scope, t - 900));
+            if (procs.size() < 3) {
+                Thread.sleep(300);
+            }
+        }
+        Map<String, Map<String, Object>> byPid = new HashMap<>();
+        procs.forEach(r -> byPid.put(r.get("instance_id") + "/" + r.get("pid") + "/" + r.get("metric"), r));
+        assertEquals(3, procs.size(), String.valueOf(procs));
+        Map<String, Object> j = byPid.get("i-it-l1/4121/process.cpu.utilization");
+        assertEquals(0.40, ((Number) j.get("v")).doubleValue(), 1e-9, "the states of one scrape are added up");
+        assertEquals(t, ((Number) j.get("last_t")).longValue());
+        assertEquals("java", String.valueOf(j.get("name")));
+        assertEquals(t - 120, ((Number) byPid.get("i-it-l1/77/process.cpu.utilization").get("last_t")).longValue(), "an ended pid keeps its older scrape");
+        assertEquals(12.5, ((Number) byPid.get("i-it-l2/4121/process.memory.utilization").get("v")).doubleValue(), 1e-9);
+
+        List<Map<String, Object>> conns = List.of();
+        for (int i = 0; i < 20 && conns.size() < 3; i++) {
+            conns = executor.query(builder.latestMetrics(scope, t - 72 * 3600, List.of("xp.net.connections")));
+            if (conns.size() < 3) {
+                Thread.sleep(300);
+            }
+        }
+        assertEquals(3, conns.size(), String.valueOf(conns));
+        Map<String, Long> lastByPeer = new HashMap<>();
+        for (Map<String, Object> r : conns) {
+            Map<String, String> l = ContainerQueryService.labels(String.valueOf(r.get("labels_key")));
+            lastByPeer.put(l.get("direction") + " " + l.get("process") + " " + l.get("peer") + ":" + l.get("port")
+                    + (l.containsKey("peer_process") ? " " + l.get("peer_process") : "") + " x" + Math.round(((Number) r.get("v")).doubleValue()),
+                    ((Number) r.get("last_ts")).longValue());
+        }
+        assertEquals(Map.of("out java 10.0.1.50:5432 x3", t, "out java local:6379 redis-server x4", t, "in java 10.0.1.60:8080 x5", t - 6 * 3600), lastByPeer);
+    }
+
+    /** Log lines carry a container's id only; its name comes from the container metrics, for its own tenant only. */
+    @Test
+    void containerNamesComeFromTheContainerMetricsOfTheSameTenant() throws Exception {
+        long t = Instant.now().truncatedTo(ChronoUnit.HOURS).minusSeconds(3600).getEpochSecond();
+        String gauge = "INSERT INTO xp_land_metrics_gauge (ResourceAttributes, MetricName, Attributes, TimeUnix, Value) "
+                + "SELECT map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-names', 'container.id', ?, 'container.name', ?, 'container.image.name', 'img:1'), "
+                + "'container.cpu.utilization', map(), toDateTime64(?, 9, 'UTC'), toFloat64(1)";
+        String id = "cd3873256b9c" + "0".repeat(52);
+        mutations.execute(gauge, List.of(String.valueOf(T3), id, "xamops-service", t));
+        mutations.execute(gauge, List.of(String.valueOf(T2), id, "someone-else", t)); // the same id in another tenant
+        Map<String, String> names = new HashMap<>();
+        for (int i = 0; i < 20 && names.isEmpty(); i++) {
+            for (Map<String, Object> r : executor.query(builder.containerNames(QueryScope.of(List.of(T3), Instant.ofEpochSecond(t - 86_400), Instant.now())))) {
+                names.put(String.valueOf(r.get("cid")), String.valueOf(r.get("cname")));
+            }
+            if (names.isEmpty()) {
+                Thread.sleep(300);
+            }
+        }
+        assertEquals(Map.of(id, "xamops-service"), names, "only this tenant's name for the id");
+    }
+
+    /**
+     * DNS answers from heartbeats: kept for the agent's own tenant, a pair sent again (every 10 minutes while in use)
+     * counts once at its newest time, an address that answered to two names lists the newer first, and no tenant reads
+     * another's names.
+     */
+    @Test
+    void dnsNamesFromHeartbeatsNameAddressesForTheirOwnTenantOnly() throws Exception {
+        long now = Instant.now().getEpochSecond();
+        com.xammer.cloud.xampulse.service.agent.DnsNameRecorder rec =
+                new com.xammer.cloud.xampulse.service.agent.DnsNameRecorder(new JdbcClickHouseWrites(connections));
+        com.xammer.cloud.xampulse.domain.XpAgent a1 = new com.xammer.cloud.xampulse.domain.XpAgent();
+        a1.setCloudAccountId(T1);
+        a1.setInstanceId("i-it-dns");
+        com.xammer.cloud.xampulse.domain.XpAgent a2 = new com.xammer.cloud.xampulse.domain.XpAgent();
+        a2.setCloudAccountId(T2);
+        a2.setInstanceId("i-it-dns");
+        assertEquals(3, rec.record(a1, List.of(dns("198.51.100.10", "management.azure.com", now - 700),
+                dns("203.0.113.7", "api.stripe.com", now - 300), dns("203.0.113.7", "files.stripe.com", now - 30))));
+        assertEquals(1, rec.record(a1, List.of(dns("198.51.100.10", "management.azure.com", now - 60)))); // resent
+        assertEquals(1, rec.record(a2, List.of(dns("198.51.100.10", "evil.example.com", now))));
+
+        QueryScope s1 = QueryScope.of(List.of(T1), Instant.ofEpochSecond(now - 3600), Instant.ofEpochSecond(now));
+        List<Map<String, Object>> rows = List.of();
+        for (int i = 0; i < 20 && rows.size() < 3; i++) {
+            rows = executor.query(builder.apmDnsNames(s1, List.of("198.51.100.10", "203.0.113.7")));
+            if (rows.size() < 3) {
+                Thread.sleep(250);
+            }
+        }
+        List<String> got = rows.stream().map(r -> r.get("ip") + "=" + r.get("name")).toList();
+        assertEquals(List.of("198.51.100.10=management.azure.com", "203.0.113.7=files.stripe.com", "203.0.113.7=api.stripe.com"), got,
+                "one row per pair, the newer name first, and nothing of the other tenant's");
+        assertEquals((now - 60) * 1000L, ((Number) rows.get(0).get("seen_ms")).longValue(), "the resend's time");
+        List<Map<String, Object>> ips = executor.query(builder.apmDnsAddresses(s1, List.of("management.azure.com", "evil.example.com")));
+        assertEquals(List.of("198.51.100.10"), ips.stream().map(r -> String.valueOf(r.get("ip"))).toList());
+        QueryScope s2 = QueryScope.of(List.of(T2), Instant.ofEpochSecond(now - 3600), Instant.ofEpochSecond(now));
+        assertEquals(List.of("evil.example.com"), executor.query(builder.apmDnsNames(s2, List.of("198.51.100.10"))).stream()
+                .map(r -> String.valueOf(r.get("name"))).toList());
+    }
+
+    private static com.xammer.cloud.xampulse.dto.agent.HeartbeatRequest.DnsName dns(String ip, String name, long at) {
+        return new com.xammer.cloud.xampulse.dto.agent.HeartbeatRequest.DnsName(ip, name, at);
+    }
+
     @Test
     void writerRowsAreVisibleToTheReaderOnlyForTheirOwnTenant() throws Exception {
         Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
@@ -449,6 +907,37 @@ class ClickHouseRoundTripIT {
                 builder.metricNames(scope),
                 builder.baselineSamples(scope, "system.cpu.utilization", 7),
                 builder.processLatest(scope, "i-it", to.getEpochSecond()),
+                builder.processLatestAll(scope, to.getEpochSecond() - 900),
+                builder.processMinutes(scope, "i-it", "process.cpu.utilization", to.getEpochSecond() - 3600, to.getEpochSecond()),
+                builder.containerCpuCounters(scope, to.getEpochSecond() - 300),
+                builder.apmServices(scope),
+                builder.apmServiceSdks(scope),
+                builder.apmServiceHosts(scope, "svc"),
+                builder.apmOperations(scope, "svc"),
+                builder.apmSeries(scope, "svc", "GET /x", 300),
+                builder.apmCallsOut(scope),
+                builder.apmPeerPorts(scope, List.of("192.168.176.5")),
+                builder.apmPeerCalls(scope, List.of("4.150.240.10", "uat.xamops.com")),
+                builder.apmPeerCalls(scope, List.of("4.150.240.10"), "svc"),
+                builder.apmServiceCalls(scope, "caller", "callee"),
+                builder.apmPeerSamples(scope, List.of("4.150.240.10")),
+                builder.apmDnsNames(scope, List.of("4.150.240.10", "2603:1030:7::1")),
+                builder.apmDnsAddresses(scope, List.of("management.azure.com")),
+                builder.apmEdges(scope, 1),
+                builder.apmEdges(scope, 3),
+                builder.traceSearch(scope, new TenantScopedQueryBuilder.TraceFilter("svc", "op", true, 5L, "i-it"), TenantScopedQueryBuilder.TraceSort.RECENT, 20),
+                builder.traceSummaries(scope, List.of("0123456789abcdef0123456789abcdef")),
+                builder.trace(scope, "0123456789abcdef0123456789abcdef"),
+                builder.apmHostOperations(scope, "i-it", to.getEpochSecond() - 3600, to.getEpochSecond()),
+                builder.metricSeries(scope, new MetricSpec(ContainerCpu.COUNTER, "rate", List.of("container.name"), List.of()), TenantScopedQueryBuilder.planMetric(scope, null)),
+                builder.search(scope, FilterDslParser.parse("container:billops-service -container:api* container:bbbfbd3ba3e4"), true, 10, null),
+                builder.facet(scope, none, LogField.CONTAINER, null, 10),
+                builder.noise(scope, none, 100, false),
+                builder.noise(scope, errors, 50, true),
+                builder.noiseTotals(scope, none),
+                builder.noiseCoverage(scope),
+                builder.containerNames(scope),
+                builder.latestMetrics(scope, to.getEpochSecond() - 72 * 3600, List.of("xp.net.connections")),
                 builder.events(scope, List.of("ALERT"), 10),
                 builder.usageByDay(scope),
                 builder.usageBySource(scope),

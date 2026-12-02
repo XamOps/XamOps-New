@@ -622,12 +622,25 @@ jobs:
             docker stop -t 45 xamops-service 2>/dev/null || true
             docker rm   xamops-service 2>/dev/null || true
 
+            # XamPulse: its secrets live on the host, written by deploy/xampulse/uat/setup-app-host.sh. Without
+            # the file XamPulse stays off (xampulse.enabled defaults to false). /etc/xamops-xampulse, never
+            # /opt/xampulse: that is the agent's own folder, which its installer deletes when the host is not watched.
+            XP_ENV=""
+            for f in /etc/xamops-xampulse/backend.env /opt/xampulse/backend.env; do
+              if [ -r "$f" ]; then
+                XP_ENV="--env-file $f"
+                echo "XamPulse settings found: $f"
+                break
+              fi
+            done
+
             docker run -d \
               --name xamops-service \
               --restart unless-stopped \
               --network xamops-network \
               --memory=4g --memory-swap=4g \
               -p 8080:8080 \
+              $XP_ENV \
               -e SPRING_PROFILES_ACTIVE=uat \
               -e APP_IMPERSONATION_SECRET_KEY=${{ secrets.APP_IMPERSONATION_SECRET_KEY }} \
               -e APP_ENCRYPTION_SECRET_KEY=${{ secrets.APP_ENCRYPTION_SECRET_KEY }} \

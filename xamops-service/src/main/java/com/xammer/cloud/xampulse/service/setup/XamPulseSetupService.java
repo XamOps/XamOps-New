@@ -35,6 +35,8 @@ import java.util.stream.Collectors;
 public class XamPulseSetupService {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    /** Settings key for application tracing: "off" turns it off, anything else (or nothing) leaves it on. */
+    static final String APP_TRACING = "appTracing";
 
     private final XpAccountConfigRepository configs;
     private final XpAccountRegionRepository regions;
@@ -113,7 +115,7 @@ public class XamPulseSetupService {
                 .map(c -> new XpBucketRef(c.getBucketName(), c.getBucketRegion(), c.getBucketMode())).orElse(null);
         return new XpSetupOverview(state, false, cfg.map(XpAccountConfig::getHomeRegion).orElse(null), bucket, regionOut,
                 new XpSetupInstances(total, ssm, inScope, enrolled, reporting, notCovered), coverage, last,
-                archiveStatus(cfg.orElse(null)));
+                archiveStatus(cfg.orElse(null)), cfg.map(XamPulseSetupService::appTracingOf).orElse(true));
     }
 
     private XpSetupOverview.XpArchiveStatus archiveStatus(XpAccountConfig c) {
@@ -171,12 +173,12 @@ public class XamPulseSetupService {
         cfg.setBucketRegion(req.bucket().region());
         cfg.setKmsKeyArn(keyArn);
         cfg.setHomeRegion(req.homeRegion());
-        cfg.setStackName(XamPulseTemplateService.stackName(aws));
+        cfg.setStackName(templates.stackName(aws));
         cfg.setHotDays(req.retention().hotDays());
         cfg.setIaAfterDays(req.retention().iaAfterDays());
         cfg.setGlacierIrAfterDays(req.retention().glacierIrAfterDays());
         cfg.setExpireAfterDays(req.retention().expireAfterDays());
-        cfg.setSettingsJson(settings(kmsMode));
+        cfg.setSettingsJson(withSetting(cfg.getSettingsJson(), "kmsMode", kmsMode)); // keeps the other settings
         String externalId = externalIds.getOrCreate(cfg);
         XamPulseTemplateService.Template globalTpl = templates.template(false);
         XamPulseTemplateService.Template regionalTpl = templates.template(true);
@@ -206,7 +208,7 @@ public class XamPulseSetupService {
             if (r.region().equals(req.homeRegion())) {
                 continue;
             }
-            String name = XamPulseTemplateService.regionalStackName(aws, r.region());
+            String name = templates.regionalStackName(aws, r.region());
             Optional<XpAccountRegion> regLive = live ? liveStack(account.getId(), r.region()) : Optional.empty();
             Map<String, String> regBefore = regLive.map(row -> mutableParams(selectionOf(row), null, false)).orElse(Map.of());
             stacks.add(stackLink(r.region(), "REGIONAL", name, regLive, templates.templateUrl(regionalTpl),
@@ -269,7 +271,7 @@ public class XamPulseSetupService {
                     before, mutableParams(sel, null, false));
         } else {
             XamPulseTemplateService.Template tpl = templates.template(true);
-            String name = XamPulseTemplateService.regionalStackName(aws, region);
+            String name = templates.regionalStackName(aws, region);
             Map<String, String> before = live.map(r -> mutableParams(selectionOf(r), null, false)).orElse(Map.of());
             upsertRegion(account.getId(), region, "REGIONAL", name, tpl, sel);
             link = stackLink(region, "REGIONAL", name, live, templates.templateUrl(tpl), regionalParams(sel, chunks),
@@ -428,22 +430,47 @@ public class XamPulseSetupService {
         };
     }
 
-    private static String settings(String kmsParam) {
-        return write(Map.of("kmsMode", kmsParam));
+    private static Map<String, String> settingsOf(String json) {
+        try {
+            return new LinkedHashMap<>(JSON.readValue(json == null || json.isBlank() ? "{}" : json, new TypeReference<Map<String, String>>() {}));
+        } catch (Exception e) {
+            return new LinkedHashMap<>();
+        }
+    }
+
+    static String withSetting(String json, String key, String value) {
+        Map<String, String> m = settingsOf(json);
+        m.put(key, value);
+        return write(m);
     }
 
     /** API-style KMS mode recovered from the stored settings. */
     static String kmsModeOf(XpAccountConfig cfg) {
-        try {
-            Map<String, String> m = JSON.readValue(cfg.getSettingsJson() == null ? "{}" : cfg.getSettingsJson(), new TypeReference<Map<String, String>>() {});
-            return switch (m.getOrDefault("kmsMode", "CreateKey")) {
-                case "CustomerKey" -> "CUSTOMER_KEY";
-                case "AwsManaged" -> "AWS_MANAGED";
-                default -> "CREATE";
-            };
-        } catch (Exception e) {
-            return "CREATE";
-        }
+        return switch (settingsOf(cfg.getSettingsJson()).getOrDefault("kmsMode", "CreateKey")) {
+            case "CustomerKey" -> "CUSTOMER_KEY";
+            case "AwsManaged" -> "AWS_MANAGED";
+            default -> "CREATE";
+        };
+    }
+
+    /** Application tracing (the eBPF tracer on covered Linux servers): on unless an administrator turned it off. */
+    public static boolean appTracingOf(XpAccountConfig cfg) {
+        return !"off".equals(settingsOf(cfg.getSettingsJson()).get(APP_TRACING));
+    }
+
+    /**
+     * Turns application tracing on or off for the account. Takes effect at each server's next install-document run
+     * (at most 30 minutes): the installer asks desired-state with feature=ebpf and installs or removes the tracer.
+     */
+    @Transactional
+    public XpAppTracing setAppTracing(CloudAccount account, boolean enabled, ClientUserDetails user, String ip) {
+        XpAccountConfig cfg = configs.findByCloudAccountId(account.getId())
+                .orElseThrow(() -> XamPulseException.conflict("Connect the account first."));
+        cfg.setSettingsJson(withSetting(cfg.getSettingsJson(), APP_TRACING, enabled ? "on" : "off"));
+        cfg.setUpdatedAt(Instant.now());
+        configs.save(cfg);
+        audit.record(user, account.getId(), "setup.app-tracing", "enabled=" + enabled, ip);
+        return new XpAppTracing(enabled);
     }
 
     private static XpRetention retentionOf(XpAccountConfig c) {

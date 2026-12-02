@@ -1,0 +1,59 @@
+    # ---- XamPulse (added by deploy/xampulse/uat/setup-app-host.sh; same routes as api-gateway/nginx-prod.conf) ----
+    # Agents send telemetry to /xampulse-ingest/: nginx asks the backend whose token it is, stamps the tenant headers
+    # and passes the request to the OTel gateway, which runs on the XamPulse box next to ClickHouse. The gateway is a
+    # private IP, so nginx needs no lookup and still starts while that box is down (ingest answers 502 meanwhile and
+    # agents queue on disk). The secret below is the host's own; this file is never committed with it.
+    location = /_xp_auth {
+        internal;
+        proxy_pass http://xamops_service/internal/xampulse/auth;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        # Without this nginx sends Host: xamops_service; Tomcat rejects the underscore with 400 (-> 500 here).
+        proxy_set_header Host $host;
+        # The agent token travels in X-Xp-Token so the app's impersonation-JWT chain never sees it.
+        proxy_set_header Authorization "";
+        proxy_set_header X-Xp-Token $http_authorization;
+        proxy_set_header X-Xp-Tenant "";
+        proxy_set_header X-Xp-Instance "";
+        proxy_set_header X-Xp-Retain-Days "";
+        proxy_set_header X-Xp-Auth-Mode nginx;
+        proxy_set_header X-Xp-Internal "__XP_INTERNAL_SECRET__";
+    }
+    # Over the daily ingest quota the auth endpoint answers 403; the collector backs off on 429 + Retry-After.
+    location @xp_quota {
+        add_header Retry-After 300 always;
+        return 429;
+    }
+    location /xampulse-ingest/ {
+        auth_request /_xp_auth;
+        error_page 403 = @xp_quota;
+        auth_request_set $xp_tenant $upstream_http_x_xp_tenant;
+        auth_request_set $xp_instance $upstream_http_x_xp_instance;
+        auth_request_set $xp_retain $upstream_http_x_xp_retain_days;
+        # Client-supplied X-Xp-* values are overwritten with the trusted ones; a real agent can never mark demo data.
+        proxy_set_header X-Xp-Internal "";
+        proxy_set_header X-Xp-Tenant $xp_tenant;
+        proxy_set_header X-Xp-Instance $xp_instance;
+        proxy_set_header X-Xp-Retain-Days $xp_retain;
+        proxy_set_header X-Xp-Demo "";
+        proxy_set_header Authorization "";
+        proxy_pass http://__XP_GATEWAY__/;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        client_max_body_size 8m;
+    }
+    # Live tail (Logs tab) over a WebSocket.
+    location /xampulse-ws/ {
+        proxy_pass http://xamops_service/xampulse-ws/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 2h;
+        proxy_send_timeout 2h;
+    }
+    # ---- end XamPulse ----
+

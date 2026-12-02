@@ -173,6 +173,57 @@ public class Ec2FactsService {
     }
 
     /**
+     * What owns a private IP: the network interface's description ("ELB app/name/id", "RDSNetworkInterface",
+     * "ElastiCache my-cache"...), its interface type, VPC and the instance it is attached to (null when none).
+     */
+    public record EniOwner(String ip, String description, String interfaceType, String vpcId, String instanceId) {}
+
+    private final Map<String, CachedEnis> eniCache = new ConcurrentHashMap<>();
+
+    private record CachedEnis(Map<String, EniOwner> owners, Set<String> requestedIps, Instant at) {}
+
+    /**
+     * Owners of private IPs in one region: DescribeNetworkInterfaces filtered by address (an EC2 API call, never
+     * billed), cached {@link #PEER_TTL} per account and region. Empty when EC2 cannot be read: the peer is then
+     * named by its address only, never guessed.
+     */
+    public Map<String, EniOwner> eniOwners(CloudAccount account, String region, Collection<String> ips) {
+        String key = account.getId() + "|" + region;
+        Instant now = clock.instant();
+        Set<String> requested = new TreeSet<>(ips);
+        CachedEnis c = eniCache.get(key);
+        if (c != null && c.at().plus(PEER_TTL).isAfter(now) && c.requestedIps().containsAll(requested)) {
+            return c.owners();
+        }
+        if (requested.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, EniOwner> out = new HashMap<>();
+        List<String> list = new ArrayList<>(requested);
+        try {
+            Ec2Client ec2 = aws.getEc2Client(account, region);
+            for (int i = 0; i < list.size(); i += 200) {
+                List<String> chunk = list.subList(i, Math.min(list.size(), i + 200));
+                ec2.describeNetworkInterfacesPaginator(r -> r.filters(Filter.builder().name("addresses.private-ip-address").values(chunk).build()))
+                        .networkInterfaces().forEach(ni -> ni.privateIpAddresses().forEach(a -> {
+                            if (a.privateIpAddress() != null && requested.contains(a.privateIpAddress())) {
+                                out.put(a.privateIpAddress(), new EniOwner(a.privateIpAddress(), ni.description(), ni.interfaceTypeAsString(),
+                                        ni.vpcId(), ni.attachment() == null ? null : ni.attachment().instanceId()));
+                            }
+                        }));
+            }
+        } catch (SdkException e) {
+            log.warn("XamPulse network interface lookup failed: {}", e.getClass().getSimpleName());
+            return Map.of();
+        }
+        eniCache.put(key, new CachedEnis(Map.copyOf(out), Set.copyOf(requested), now));
+        if (eniCache.size() > 2000) {
+            eniCache.entrySet().removeIf(e -> e.getValue().at().plus(PEER_TTL).isBefore(now));
+        }
+        return out;
+    }
+
+    /**
      * One inbound rule of a security group. {@code protocol}: tcp, udp, icmp... or "all"; ports null for all ports.
      * {@code sources}: CIDRs (IPv4 and IPv6), prefix list ids (pl-...) and security group ids (sg-...).
      */

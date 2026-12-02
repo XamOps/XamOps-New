@@ -34,6 +34,11 @@ public final class TenantScopedQueryBuilder {
      * so "toString(severity) AS severity" turned the severity filter into toUInt8('INFO') and every filtered log query
      * failed (seen from ClickHouse 25.8 on).
      */
+    /** A container id, full or the 12-character short form; anything else in {@code container:} is a container name. */
+    private static final Pattern CONTAINER_ID = Pattern.compile("^[0-9a-f]{12,64}$");
+    /** Docker container metrics carry the container's id and name together (docker_stats labels). */
+    static final String CONTAINER_METRIC = "container.cpu.utilization";
+
     static final String LOG_COLUMNS = "tenant_id, toUnixTimestamp64Milli(ts) AS ts_ms, region, instance_id, service, source, "
             + "toString(severity) AS severity_name, body, attrs, trace_id, container_id, "
             + "toString(cityHash64(body)) AS body_hash, toUnixTimestamp64Milli(ingest_ts) AS ingest_ms";
@@ -98,6 +103,54 @@ public final class TenantScopedQueryBuilder {
         logWhere(q, scope, filter);
         q.add(" AND " + col + " != ''");
         q.add(" GROUP BY v ORDER BY c DESC LIMIT ?", Math.max(1, Math.min(topN, 50)));
+        return q.build(scope);
+    }
+
+    /** Failure words in a line logged at INFO or lower (RE2; the noise detector's Java side uses the same pattern). */
+    public static final String FAILURE_WORDS = "(?i)(\\b(failed|failure|refused|timed out|unable to|could not|couldn't|denied|unreachable)\\b|level=(error|fatal)\\b|\"level\":\"(error|fatal)\")";
+
+    /**
+     * Per message pattern in the range: lines, bytes, minutes it appeared in, first and last time, highest severity,
+     * where most lines come from, and one sample. {@code hiddenFailures} lists only patterns logged at INFO or lower
+     * whose text says something failed; otherwise the busiest patterns.
+     */
+    public ScopedSql noise(QueryScope scope, FilterAst filter, int limit, boolean hiddenFailures) {
+        Q q = start("SELECT toString(tpl_hash) AS tpl, count() AS c, sum(length(body)) AS bytes, uniqExact(toStartOfTenMinutes(ts)) AS tens, "
+                + "toUnixTimestamp(min(ts)) AS first_s, toUnixTimestamp(max(ts)) AS last_s, any(" + TEMPLATE_EXPR + ") AS template, "
+                + "max(toUInt8(severity)) AS sev, topK(1)(service)[1] AS top_service, topK(1)(container_id)[1] AS top_container, "
+                + "topK(1)(instance_id)[1] AS top_instance, uniqExact(instance_id) AS hosts, argMin(instance_id, ts) AS s_instance, "
+                + "argMin(toString(cityHash64(body)), ts) AS s_hash, argMin(toUnixTimestamp64Milli(ts), ts) AS s_ts FROM xp_logs", scope);
+        logWhere(q, scope, filter);
+        if (hiddenFailures) {
+            q.add(" AND toUInt8(severity) <= 3 AND match(body, ?)", FAILURE_WORDS);
+        }
+        q.add(" GROUP BY tpl ORDER BY c DESC LIMIT ?", Math.max(1, Math.min(limit, 200)));
+        return q.build(scope);
+    }
+
+    /**
+     * The 10-minute windows in which any log line arrived (the scope's hosts, no filter): a gap in collection (an
+     * agent or the ingest path down) must not look like a pattern pausing.
+     */
+    public ScopedSql noiseCoverage(QueryScope scope) {
+        Q q = start("SELECT DISTINCT toUnixTimestamp(toStartOfTenMinutes(ts)) AS w FROM xp_logs", scope);
+        logWhere(q, scope, null);
+        return q.build(scope);
+    }
+
+    /** Each container's id and name from the container metrics (last 30 days), newest name per id. */
+    public ScopedSql containerNames(QueryScope scope) {
+        Q q = start("SELECT substring(arrayFirst(x -> startsWith(x, 'container.id='), splitByChar(',', labels_key)), 14) AS cid, "
+                + "argMax(substring(arrayFirst(x -> startsWith(x, 'container.name='), splitByChar(',', labels_key)), 16), ts) AS cname "
+                + "FROM xp_metrics_1h", scope);
+        q.add(" AND metric = ? AND ts >= now() - INTERVAL 30 DAY GROUP BY cid HAVING notEmpty(cid) AND notEmpty(cname)", CONTAINER_METRIC);
+        return q.build(scope);
+    }
+
+    /** All lines and bytes in the range, for shares. */
+    public ScopedSql noiseTotals(QueryScope scope, FilterAst filter) {
+        Q q = start("SELECT count() AS c, sum(length(body)) AS bytes FROM xp_logs", scope);
+        logWhere(q, scope, filter);
         return q.build(scope);
     }
 
@@ -306,17 +359,25 @@ public final class TenantScopedQueryBuilder {
 
     /**
      * Hourly samples of one metric per instance over the last {@code windowDays}, used by the baseline writer to
-     * recompute median/MAD per hour-of-week. Tenant predicate first; {@code metric} and the window start are bound.
+     * recompute median/MAD per hour-of-week. Each hour is the host-level value of {@link BaselineSignal} (CPU busy =
+     * 1 - idle, memory used, the fullest filesystem, load), never the average of the metric's label series. A metric
+     * without a definition is averaged across its series, which is only meaningful for single-series metrics.
+     * Tenant predicate first; {@code metric}, the label filter and the window start are bound.
      */
     public ScopedSql baselineSamples(QueryScope scope, String metric, int windowDays) {
         if (windowDays < 1 || windowDays > 400) {
             throw new IllegalArgumentException("windowDays out of range");
         }
         long startEpoch = scope.to().getEpochSecond() - (long) windowDays * 86_400L;
-        Q q = start("SELECT instance_id, toUnixTimestamp(ts) AS t, avgMerge(avg_state) AS v FROM xp_metrics_1h", scope);
+        BaselineSignal signal = BaselineSignal.of(metric).orElse(null);
+        String combine = signal != null && signal.maxOfSeries() ? "max(v)" : "avg(v)";
+        String value = signal != null && signal.invert() ? "1 - " + combine : combine;
+        Q q = start("SELECT instance_id, t, " + value + " AS v FROM ("
+                + "SELECT instance_id, toUnixTimestamp(ts) AS t, labels_key, avgMerge(avg_state) AS v FROM xp_metrics_1h", scope);
         q.add(" AND metric = ?", metric);
         q.add(" AND ts >= toDateTime(?, 'UTC')", startEpoch);
-        q.add(" GROUP BY instance_id, ts ORDER BY instance_id, t");
+        labelFilters(q, signal == null ? List.of() : signal.filters());
+        q.add(" GROUP BY instance_id, ts, labels_key) GROUP BY instance_id, t ORDER BY instance_id, t");
         return q.build(scope);
     }
 
@@ -335,15 +396,51 @@ public final class TenantScopedQueryBuilder {
      * per {@code (metric, pid)} with columns {@code metric, pid, name, user, threads, v}.
      */
     public ScopedSql processLatest(QueryScope scope, String instanceId, long atEpochSec) {
-        Q q = start("SELECT metric, pid, argMax(name, t) AS name, argMax(user, t) AS user, '' AS threads, argMax(v, t) AS v FROM ("
+        Q q = start("SELECT metric, pid, argMax(name, t) AS name, argMax(user, t) AS user, argMax(cg, t) AS cgroup, '' AS threads, argMax(v, t) AS v FROM ("
                 + "SELECT metric, labels['process.pid'] AS pid, ts AS t, any(labels['process.executable.name']) AS name, "
-                + "any(labels['process.owner']) AS user, sum(value) AS v FROM xp_metric_points", scope);
+                + "any(labels['process.owner']) AS user, any(labels['process.cgroup']) AS cg, sum(value) AS v FROM xp_metric_points", scope);
         q.add(" AND instance_id = ?", instanceId);
         q.add(" AND metric IN ('process.cpu.utilization', 'process.memory.utilization')");
         q.add(" AND ts <= fromUnixTimestamp64Milli(?)", atEpochSec * 1000L);
         q.add(" AND ts >= fromUnixTimestamp64Milli(?)", (atEpochSec - PROCESS_LOOKBACK_SEC) * 1000L);
         q.add(" AND labels['process.pid'] != ''");
         q.add(" GROUP BY metric, pid, t) GROUP BY metric, pid ORDER BY v DESC");
+        return q.build(scope);
+    }
+
+    /**
+     * Every host's processes since {@code sinceEpochSec} (the Infrastructure layers): per {@code (instance, metric, pid)}
+     * the value of its most recent scrape, the CPU states of one scrape added up first as in {@link #processLatest},
+     * and that scrape's time. A pid that ended, or fell under the T1 filter, keeps an older {@code t}; the caller keeps
+     * only each host's latest scrape. Columns {@code instance_id, metric, pid, name, user, v, last_t} (epoch seconds).
+     */
+    public ScopedSql processLatestAll(QueryScope scope, long sinceEpochSec) {
+        Q q = start("SELECT instance_id, metric, pid, argMax(name, t) AS name, argMax(user, t) AS user, argMax(cg, t) AS cgroup, argMax(v, t) AS v, "
+                + "max(t) AS last_t FROM (SELECT instance_id, metric, labels['process.pid'] AS pid, toUnixTimestamp(ts) AS t, "
+                + "any(labels['process.executable.name']) AS name, any(labels['process.owner']) AS user, any(labels['process.cgroup']) AS cg, "
+                + "sum(value) AS v FROM xp_metric_points", scope);
+        q.add(" AND metric IN ('process.cpu.utilization', 'process.memory.utilization')");
+        q.add(" AND ts >= fromUnixTimestamp64Milli(?)", sinceEpochSec * 1000L);
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" AND labels['process.pid'] != ''");
+        q.add(" GROUP BY instance_id, metric, pid, t) GROUP BY instance_id, metric, pid");
+        return q.build(scope);
+    }
+
+    /**
+     * One instance's processes per minute between two times (Explain, and the "usually" of Top processes): per process
+     * name and cgroup, the processes of that name added up (the CPU states of one scrape first), averaged over the
+     * minute's scrapes. Raw points: process metrics are kept only there. Columns name, cgroup, m (epoch s), v, pids.
+     */
+    public ScopedSql processMinutes(QueryScope scope, String instanceId, String metric, long fromSec, long toSec) {
+        Q q = start("SELECT name, cgroup, m, avg(sv) AS v, max(np) AS pids FROM (SELECT labels['process.executable.name'] AS name, "
+                + "labels['process.cgroup'] AS cgroup, toUnixTimestamp(toStartOfMinute(ts)) AS m, ts AS st, sum(value) AS sv, "
+                + "uniqExact(labels['process.pid']) AS np FROM xp_metric_points", scope);
+        q.add(" AND instance_id = ?", instanceId);
+        q.add(" AND metric = ?", metric);
+        q.add(" AND ts >= fromUnixTimestamp64Milli(?) AND ts < fromUnixTimestamp64Milli(?)", fromSec * 1000L, toSec * 1000L);
+        q.add(" AND labels['process.pid'] != ''");
+        q.add(" GROUP BY name, cgroup, m, st) GROUP BY name, cgroup, m");
         return q.build(scope);
     }
 
@@ -406,6 +503,21 @@ public final class TenantScopedQueryBuilder {
     }
 
     /** Error rows and total bytes per instance in the window, from the minute rollup. */
+    /**
+     * Each container's CPU counter ({@code container.cpu.usage.total}, nanoseconds of CPU since it started) at its first
+     * and last point since {@code sinceEpochSec}, from the raw points, with the milliseconds between them: the caller
+     * turns the increase into CPU used. Docker's {@code container.cpu.utilization} gauge cannot be used: on real hosts it
+     * stays on one value whatever the container does. Columns instance_id, cid, cname, first_v, last_v, span_ms.
+     */
+    public ScopedSql containerCpuCounters(QueryScope scope, long sinceEpochSec) {
+        Q q = start("SELECT instance_id, labels['container.id'] AS cid, any(labels['container.name']) AS cname, argMin(value, ts) AS first_v, "
+                + "argMax(value, ts) AS last_v, toUnixTimestamp64Milli(max(ts)) - toUnixTimestamp64Milli(min(ts)) AS span_ms FROM xp_metric_points", scope);
+        q.add(" AND metric = ? AND ts >= fromUnixTimestamp64Milli(?)", ContainerCpu.COUNTER, sinceEpochSec * 1000L);
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" GROUP BY instance_id, cid HAVING count() >= 2");
+        return q.build(scope);
+    }
+
     /** ERROR and FATAL lines per container in the window (container logs carry the full 64-character container id). */
     public ScopedSql containerErrors(QueryScope scope) {
         Q q = start("SELECT instance_id, container_id, count() AS errors FROM xp_logs", scope);
@@ -680,6 +792,369 @@ public final class TenantScopedQueryBuilder {
 
     // ------------------------------------------------------------ internals
 
+    // ---- APM: spans (xp_spans) and their per-minute rollup (xp_span_stats_1m), V013 ----
+
+    /** Trace ids as OpenTelemetry writes them: 32 lower-case hex characters. */
+    private static final Pattern TRACE_ID = Pattern.compile("^[0-9a-f]{32}$");
+    /** Service and operation names are bound values; this only bounds their length and rejects control characters. */
+    private static final int MAX_NAME = 256;
+    /** A trace is read whole up to this many spans (one more is fetched to say it was cut). */
+    public static final int TRACE_SPAN_LIMIT = 5000;
+    /** Steps the APM charts may use (seconds); anything else is refused, so the step can be written into the SQL. */
+    private static final java.util.Set<Integer> APM_STEPS = java.util.Set.of(60, 120, 300, 600, 900, 1800, 3600, 10800, 21600, 43200, 86400);
+    private static final String APM_QUANTILES = "quantilesTDigestMerge(0.5, 0.95, 0.99)(q_state)[1] AS p50, "
+            + "quantilesTDigestMerge(0.5, 0.95, 0.99)(q_state)[2] AS p95, quantilesTDigestMerge(0.5, 0.95, 0.99)(q_state)[3] AS p99";
+    static final String SPAN_COLUMNS = "trace_id, span_id, parent_span_id, service, name, kind, toUnixTimestamp64Micro(ts) AS ts_us, duration_ns, "
+            + "status, status_message, instance_id, container_id, http_method, http_route, http_status, url_path, peer, db_system, db_name, "
+            + "db_statement, messaging_system, exception_type, exception_message, exception_stack, attrs, resource";
+
+    /** How a trace list is ordered. */
+    public enum TraceSort { SLOWEST, RECENT }
+
+    /** A trace search over entry spans (a request or job starting in a service). Every value is bound. */
+    public record TraceFilter(String service, String operation, boolean errorsOnly, Long minDurationMs, String instanceId) {}
+
+    public static boolean isTraceId(String id) {
+        return id != null && TRACE_ID.matcher(id).matches();
+    }
+
+    private static String apmName(String v, String what) {
+        if (v == null || v.isEmpty() || v.length() > MAX_NAME || v.chars().anyMatch(Character::isISOControl)) {
+            throw XamPulseException.invalid("Invalid " + what + ".");
+        }
+        return v;
+    }
+
+    private static void statsWindow(Q q, QueryScope scope) {
+        q.add(" AND minute >= toDateTime(?, 'UTC') AND minute < toDateTime(?, 'UTC')", scope.from().getEpochSecond(), scope.to().getEpochSecond());
+        inList(q, "instance_id", scope.instanceIds());
+    }
+
+    private static void spanWindow(Q q, QueryScope scope, long extraEndMs) {
+        q.add(" AND ts >= fromUnixTimestamp64Milli(?) AND ts < fromUnixTimestamp64Milli(?)", scope.from().toEpochMilli(), scope.to().toEpochMilli() + extraEndMs);
+    }
+
+    /** Services with requests in the range: their entry spans, errors, latency and hosts. */
+    public ScopedSql apmServices(QueryScope scope) {
+        Q q = start("SELECT service, sum(calls) AS n_calls, sum(errors) AS n_errors, sum(time_ms) AS t_ms, max(max_ms) AS mx_ms, "
+                + APM_QUANTILES + ", uniqExact(instance_id) AS n_hosts, toUnixTimestamp(max(minute)) AS last_min FROM xp_span_stats_1m", scope);
+        q.add(" AND entry = 1 AND held = 0");
+        statsWindow(q, scope);
+        q.add(" GROUP BY service ORDER BY n_calls DESC LIMIT 500");
+        return q.build(scope);
+    }
+
+    /** What traced each service (telemetry.sdk.name and .language of its entry spans): an OpenTelemetry SDK, or Beyla. */
+    public ScopedSql apmServiceSdks(QueryScope scope) {
+        Q q = start("SELECT service, any(resource['telemetry.sdk.name']) AS sdk, any(resource['telemetry.sdk.language']) AS lang FROM xp_spans", scope);
+        q.add(" AND entry = 1");
+        spanWindow(q, scope, 0);
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" GROUP BY service LIMIT 500");
+        return q.build(scope);
+    }
+
+    /** The hosts one service ran on in the range, busiest first. */
+    public ScopedSql apmServiceHosts(QueryScope scope, String service) {
+        Q q = start("SELECT instance_id, sum(calls) AS n_calls, sum(errors) AS n_errors FROM xp_span_stats_1m", scope);
+        q.add(" AND entry = 1 AND held = 0 AND service = ?", apmName(service, "service"));
+        statsWindow(q, scope);
+        q.add(" GROUP BY instance_id ORDER BY n_calls DESC LIMIT 200");
+        return q.build(scope);
+    }
+
+    /** One service's operations: its endpoints and jobs (entry spans), its calls out and its inner work, most time first. */
+    public ScopedSql apmOperations(QueryScope scope, String service) {
+        Q q = start("SELECT entry, held, kind, name, db_system, peer, sum(calls) AS n_calls, sum(errors) AS n_errors, sum(time_ms) AS t_ms, "
+                + "max(max_ms) AS mx_ms, " + APM_QUANTILES + " FROM xp_span_stats_1m", scope);
+        q.add(" AND service = ?", apmName(service, "service"));
+        statsWindow(q, scope);
+        q.add(" GROUP BY entry, held, kind, name, db_system, peer ORDER BY t_ms DESC LIMIT 300");
+        return q.build(scope);
+    }
+
+    /** Requests, errors and latency of a service (or one of its operations) per step. */
+    public ScopedSql apmSeries(QueryScope scope, String service, String operation, int stepSec) {
+        if (!APM_STEPS.contains(stepSec)) {
+            throw new IllegalArgumentException("step " + stepSec);
+        }
+        Q q = start("SELECT intDiv(toUnixTimestamp(minute), " + stepSec + ") * " + stepSec + " AS t, sum(calls) AS n_calls, "
+                + "sum(errors) AS n_errors, " + APM_QUANTILES + " FROM xp_span_stats_1m", scope);
+        q.add(" AND entry = 1 AND held = 0 AND service = ?", apmName(service, "service"));
+        if (operation != null) {
+            q.add(" AND name = ?", apmName(operation, "operation"));
+        }
+        statsWindow(q, scope);
+        q.add(" GROUP BY t ORDER BY t");
+        return q.build(scope);
+    }
+
+    /** Calls out of each service (client and producer spans): to a database, a queue, another service or a remote host. */
+    public ScopedSql apmCallsOut(QueryScope scope) {
+        Q q = start("SELECT service, kind, db_system, peer, sum(calls) AS n_calls, sum(errors) AS n_errors, " + APM_QUANTILES
+                + " FROM xp_span_stats_1m", scope);
+        q.add(" AND kind IN ('CLIENT', 'PRODUCER')");
+        statsWindow(q, scope);
+        q.add(" GROUP BY service, kind, db_system, peer ORDER BY n_calls DESC LIMIT 1000");
+        return q.build(scope);
+    }
+
+    /**
+     * Service to service calls: a client or producer span whose child is a server or consumer span of another service in
+     * the same trace. {@code sample} > 1 keeps one trace in that many (the same traces on both sides) for long ranges;
+     * the caller multiplies the counts back.
+     */
+    public ScopedSql apmEdges(QueryScope scope, int sample) {
+        if (sample < 1 || sample > 1000) {
+            throw new IllegalArgumentException("sample " + sample);
+        }
+        Q q = start("SELECT c.service AS caller, s.service AS callee, c.peer AS via, c.port AS via_port, count() AS n_calls, countIf(s.status = 'ERROR') AS n_errors, "
+                + "quantileTDigestIf(0.95)(s.duration_ns / 1e6, s.held = 0) AS p95 FROM (SELECT trace_id, span_id, service, peer, attrs['server.port'] AS port FROM xp_spans", scope);
+        q.add(" AND kind IN ('CLIENT', 'PRODUCER')");
+        spanWindow(q, scope, 0);
+        inList(q, "instance_id", scope.instanceIds());
+        if (sample > 1) {
+            q.add(" AND cityHash64(trace_id) % ? = 0", sample);
+        }
+        StringBuilder ph = new StringBuilder();
+        for (int i = 0; i < q.tenants.size(); i++) {
+            ph.append(i == 0 ? "?" : ", ?");
+        }
+        q.add(") AS c INNER JOIN (SELECT trace_id, parent_span_id, service, status, duration_ns, held FROM xp_spans WHERE "
+                + ScopedSql.TENANT_MARKER + ph + ")");
+        q.params.addAll(q.tenants);
+        q.add(" AND kind IN ('SERVER', 'CONSUMER')");
+        spanWindow(q, scope, 60_000L);
+        if (sample > 1) {
+            q.add(" AND cityHash64(trace_id) % ? = 0", sample);
+        }
+        q.add(") AS s ON c.trace_id = s.trace_id AND c.span_id = s.parent_span_id WHERE c.service != s.service "
+                + "GROUP BY caller, callee, via, via_port ORDER BY n_calls DESC LIMIT 500");
+        return q.build(scope);
+    }
+
+    /**
+     * The server port each caller used for some remote addresses (for calls nothing answered, such as connections that
+     * were refused: the map matches them to the service the caller reaches on that port).
+     */
+    public ScopedSql apmPeerPorts(QueryScope scope, Collection<String> peers) {
+        if (peers == null || peers.isEmpty() || peers.size() > 500) {
+            throw new IllegalArgumentException("peers");
+        }
+        Q q = start("SELECT service, peer, any(attrs['server.port']) AS port FROM xp_spans", scope);
+        q.add(" AND kind = 'CLIENT'");
+        spanWindow(q, scope, 0);
+        StringBuilder ph = new StringBuilder();
+        List<Object> ps = new ArrayList<>();
+        for (String p : peers) {
+            ph.append(ps.isEmpty() ? "?" : ", ?");
+            ps.add(apmName(p, "address"));
+        }
+        q.add(" AND peer IN (" + ph + ") GROUP BY service, peer LIMIT 1000", ps.toArray());
+        return q.build(scope);
+    }
+
+    /** A call's request in words: method and path (ids as {id}, no query string), or the span's name when it has no path. */
+    // char(63) is '?': a literal question mark would be counted as a bound parameter.
+    private static final String PEER_REQUEST_PATH = "if(url_path != '', url_path, if(startsWith(attrs['url.full'], '/'), "
+            + "splitByChar(char(63), attrs['url.full'])[1], path(attrs['url.full'])))";
+    private static final String PEER_REQUEST = "if(" + PEER_REQUEST_PATH + " != '', concat(if(http_method != '', concat(http_method, ' '), ''), "
+            + "arrayStringConcat(arrayMap(x -> multiIf(match(x, '^[0-9]+$'), '{id}', match(x, '^[0-9a-fA-F-]{16,}$'), '{id}', "
+            + "length(x) >= 6 AND match(x, '[0-9]') AND match(x, '[A-Za-z]'), '{id}', x), arraySlice(splitByChar('/', " + PEER_REQUEST_PATH
+            + "), 1, 9)), '/')), name)";
+
+    /**
+     * What was called on some remote addresses, by caller and request: calls, failed, no response seen, the HTTP
+     * statuses, latency, when last, and one example trace (a failed one if there is one).
+     */
+    public ScopedSql apmPeerCalls(QueryScope scope, Collection<String> peers) {
+        return apmPeerCalls(scope, peers, null);
+    }
+
+    /** The remote calls, optionally limited to the selected caller on one map edge. */
+    public ScopedSql apmPeerCalls(QueryScope scope, Collection<String> peers, String caller) {
+        if (peers == null || peers.isEmpty() || peers.size() > 50) {
+            throw XamPulseException.invalid("Name between 1 and 50 addresses.");
+        }
+        Q q = start("SELECT service, " + PEER_REQUEST + " AS request, count() AS n_calls, countIf(status = 'ERROR') AS n_failed, "
+                + "countIf(attrs['xp.outcome'] != '') AS n_noresp, arraySort(groupUniqArray(8)(http_status)) AS codes, "
+                + "quantile(0.5)(duration_ns / 1e6) AS p50, quantile(0.95)(duration_ns / 1e6) AS p95, toUnixTimestamp64Milli(max(ts)) AS last_ms, "
+                + "argMax(trace_id, (status = 'ERROR', ts)) AS ex_trace, toUnixTimestamp64Milli(argMax(ts, (status = 'ERROR', ts))) AS ex_ms, "
+                + "max(status = 'ERROR') AS ex_failed FROM xp_spans", scope);
+        q.add(" AND kind IN ('CLIENT', 'PRODUCER')");
+        if (caller != null) {
+            q.add(" AND service = ?", apmName(caller, "caller"));
+        }
+        spanWindow(q, scope, 0);
+        peerIn(q, peers);
+        q.add(" GROUP BY service, request ORDER BY n_calls DESC LIMIT 100");
+        return q.build(scope);
+    }
+
+    /**
+     * Endpoints and operations on one traced service-to-service connection. A client/producer span is joined to the
+     * server/consumer span that names the work performed by the selected callee.
+     */
+    public ScopedSql apmServiceCalls(QueryScope scope, String caller, String callee) {
+        Q q = start("SELECT s.name AS request, count() AS n_calls, countIf(s.status = 'ERROR') AS n_errors, "
+                + "arraySort(groupUniqArray(8)(s.http_status)) AS codes, quantile(0.5)(s.duration_ns / 1e6) AS p50, "
+                + "quantile(0.95)(s.duration_ns / 1e6) AS p95, toUnixTimestamp64Milli(max(s.ts)) AS last_ms, "
+                + "argMax(s.trace_id, (s.status = 'ERROR', s.ts)) AS ex_trace, "
+                + "toUnixTimestamp64Milli(argMax(s.ts, (s.status = 'ERROR', s.ts))) AS ex_ms, "
+                + "max(s.status = 'ERROR') AS ex_failed FROM (SELECT trace_id, span_id FROM xp_spans", scope);
+        q.add(" AND service = ? AND kind IN ('CLIENT', 'PRODUCER')", apmName(caller, "caller"));
+        spanWindow(q, scope, 0);
+        inList(q, "instance_id", scope.instanceIds());
+        StringBuilder ph = new StringBuilder();
+        for (int i = 0; i < q.tenants.size(); i++) {
+            ph.append(i == 0 ? "?" : ", ?");
+        }
+        q.add(") AS c INNER JOIN (SELECT trace_id, parent_span_id, name, status, http_status, duration_ns, ts FROM xp_spans WHERE "
+                + ScopedSql.TENANT_MARKER + ph + ")");
+        q.params.addAll(q.tenants);
+        q.add(" AND service = ? AND kind IN ('SERVER', 'CONSUMER')", apmName(callee, "callee"));
+        spanWindow(q, scope, 60_000L);
+        q.add(") AS s ON c.trace_id = s.trace_id AND c.span_id = s.parent_span_id "
+                + "GROUP BY request ORDER BY n_calls DESC LIMIT 100");
+        return q.build(scope);
+    }
+
+    /** A few request paths per remote address, to recognise a well-known API behind a bare IP. */
+    public ScopedSql apmPeerSamples(QueryScope scope, Collection<String> peers) {
+        if (peers == null || peers.isEmpty() || peers.size() > 500) {
+            throw new IllegalArgumentException("peers");
+        }
+        Q q = start("SELECT peer, groupUniqArray(5)(" + PEER_REQUEST_PATH + ") AS paths FROM xp_spans", scope);
+        q.add(" AND kind = 'CLIENT'");
+        spanWindow(q, scope, 0);
+        peerIn(q, peers);
+        q.add(" GROUP BY peer");
+        return q.build(scope);
+    }
+
+    /**
+     * How far before the range a DNS answer still names an address: a pooled HTTPS connection can outlive the one
+     * lookup that opened it by days.
+     */
+    static final java.time.Duration DNS_LOOKBACK = java.time.Duration.ofDays(7);
+
+    /**
+     * The names each address was looked up as (DNS answers the agents saw), the most recently seen first, at most 3 an
+     * address. Also how many hosts looked each one up.
+     */
+    public ScopedSql apmDnsNames(QueryScope scope, Collection<String> ips) {
+        if (ips == null || ips.isEmpty() || ips.size() > 500) {
+            throw new IllegalArgumentException("ips");
+        }
+        Q q = start("SELECT ip, name, toUnixTimestamp64Milli(max(last_seen)) AS seen_ms, uniqExact(instance_id) AS n_hosts FROM xp_dns_names", scope);
+        dnsWindow(q, scope);
+        inList(q, "ip", ips.stream().map(v -> apmName(v, "address")).toList());
+        q.add(" GROUP BY ip, name ORDER BY ip, seen_ms DESC, name LIMIT 3 BY ip");
+        return q.build(scope);
+    }
+
+    /** The addresses each name was looked up to, the most recently seen first, at most 20 a name. */
+    public ScopedSql apmDnsAddresses(QueryScope scope, Collection<String> names) {
+        if (names == null || names.isEmpty() || names.size() > 50) {
+            throw new IllegalArgumentException("names");
+        }
+        Q q = start("SELECT name, ip, toUnixTimestamp64Milli(max(last_seen)) AS seen_ms FROM xp_dns_names", scope);
+        dnsWindow(q, scope);
+        inList(q, "name", names.stream().map(v -> apmName(v, "name")).toList());
+        q.add(" GROUP BY name, ip ORDER BY name, seen_ms DESC, ip LIMIT 20 BY name");
+        return q.build(scope);
+    }
+
+    private static void dnsWindow(Q q, QueryScope scope) {
+        q.add(" AND last_seen >= fromUnixTimestamp64Milli(?) AND last_seen < fromUnixTimestamp64Milli(?)",
+                scope.from().minus(DNS_LOOKBACK).toEpochMilli(), scope.to().plus(java.time.Duration.ofMinutes(10)).toEpochMilli());
+    }
+
+    private static void peerIn(Q q, Collection<String> peers) {
+        StringBuilder ph = new StringBuilder();
+        List<Object> ps = new ArrayList<>();
+        for (String p : peers) {
+            ph.append(ps.isEmpty() ? "?" : ", ?");
+            ps.add(apmName(p, "address"));
+        }
+        q.add(" AND peer IN (" + ph + ")", ps.toArray());
+    }
+
+    /** Entry spans matching a search, one per trace: the slowest or the most recent. */
+    public ScopedSql traceSearch(QueryScope scope, TraceFilter f, TraceSort sort, int limit) {
+        Q q = start("SELECT trace_id, span_id, toUnixTimestamp64Micro(ts) AS ts_us, service, name, duration_ns, status, http_status, "
+                + "instance_id, container_id, exception_type FROM xp_spans", scope);
+        q.add(" AND entry = 1");
+        spanWindow(q, scope, 0);
+        inList(q, "instance_id", scope.instanceIds());
+        if (f != null) {
+            if (f.service() != null) {
+                q.add(" AND service = ?", apmName(f.service(), "service"));
+            }
+            if (f.operation() != null) {
+                q.add(" AND name = ?", apmName(f.operation(), "operation"));
+            }
+            if (f.errorsOnly()) {
+                q.add(" AND status = 'ERROR'");
+            }
+            if (f.minDurationMs() != null && f.minDurationMs() > 0) {
+                q.add(" AND duration_ns >= ?", f.minDurationMs() * 1_000_000L);
+            }
+            if (f.instanceId() != null) {
+                if (!INSTANCE.matcher(f.instanceId()).matches()) {
+                    throw XamPulseException.invalid("Invalid instance.");
+                }
+                q.add(" AND instance_id = ?", f.instanceId());
+            }
+        }
+        // A request held open by design (SockJS polling, a WebSocket) is the slowest by construction and says nothing.
+        q.add(sort == TraceSort.RECENT ? " ORDER BY ts DESC" : " AND held = 0 ORDER BY duration_ns DESC");
+        q.add(" LIMIT 1 BY trace_id LIMIT ?", Math.max(1, Math.min(limit, 200)));
+        return q.build(scope);
+    }
+
+    /** How many spans and services each listed trace has. */
+    public ScopedSql traceSummaries(QueryScope scope, Collection<String> traceIds) {
+        if (traceIds == null || traceIds.isEmpty() || traceIds.size() > 200) {
+            throw new IllegalArgumentException("trace ids");
+        }
+        Q q = start("SELECT trace_id, count() AS n_spans, uniqExact(service) AS n_services FROM xp_spans", scope);
+        spanWindow(q, scope, 0);
+        StringBuilder ph = new StringBuilder();
+        List<Object> ps = new ArrayList<>();
+        for (String id : traceIds) {
+            if (!isTraceId(id)) {
+                throw XamPulseException.invalid("Invalid trace id.");
+            }
+            ph.append(ps.isEmpty() ? "?" : ", ?");
+            ps.add(id);
+        }
+        q.add(" AND trace_id IN (" + ph + ") GROUP BY trace_id", ps.toArray());
+        return q.build(scope);
+    }
+
+    /** Every span of one trace in the window, in start order (one over the limit, to tell a cut trace). */
+    public ScopedSql trace(QueryScope scope, String traceId) {
+        if (!isTraceId(traceId)) {
+            throw XamPulseException.invalid("Invalid trace id.");
+        }
+        Q q = start("SELECT " + SPAN_COLUMNS + " FROM xp_spans", scope);
+        spanWindow(q, scope, 0);
+        q.add(" AND trace_id = ? ORDER BY ts LIMIT ?", traceId, TRACE_SPAN_LIMIT + 1);
+        return q.build(scope);
+    }
+
+    /** Per minute, the requests and jobs that started on one host, by service and operation (Explain the peak). */
+    public ScopedSql apmHostOperations(QueryScope scope, String instanceId, long fromSec, long toSec) {
+        if (instanceId == null || !INSTANCE.matcher(instanceId).matches()) {
+            throw XamPulseException.invalid("Invalid instance.");
+        }
+        Q q = start("SELECT service, name, toUnixTimestamp(minute) AS m, sum(calls) AS n_calls, sum(time_ms) AS t_ms FROM xp_span_stats_1m", scope);
+        q.add(" AND entry = 1 AND held = 0 AND instance_id = ? AND minute >= toDateTime(?, 'UTC') AND minute < toDateTime(?, 'UTC')", instanceId, fromSec, toSec);
+        q.add(" GROUP BY service, name, m");
+        return q.build(scope);
+    }
+
     private static Q start(String selectFrom, QueryScope scope) {
         List<Long> ids = scope.accountIds();
         StringBuilder ph = new StringBuilder();
@@ -782,7 +1257,28 @@ public final class TenantScopedQueryBuilder {
         for (int i = 0; i < f.values().size(); i++) {
             String v = f.values().get(i);
             String sep = i > 0 ? " OR " : "";
-            if (f.field() == LogField.ATTR) {
+            if (f.field() == LogField.CONTAINER) {
+                // An id (full or the 12-character short form) matches by prefix; anything else is a container name.
+                if (CONTAINER_ID.matcher(v).matches()) {
+                    q.add(sep + "startsWith(container_id, ?)", v);
+                } else {
+                    // The ids the container metrics give that name (last 30 days); every value is a parameter.
+                    StringBuilder tenants = new StringBuilder();
+                    for (int t = 0; t < q.tenants.size(); t++) {
+                        tenants.append(t == 0 ? "?" : ", ?");
+                    }
+                    q.add(sep + "container_id IN (SELECT substring(arrayFirst(x -> startsWith(x, ?), splitByChar(?, labels_key)), ?) FROM xp_metrics_1h WHERE "
+                            + "tenant_id IN (" + tenants + ")", "container.id=", ",", "container.id=".length() + 1);
+                    q.params.addAll(q.tenants);
+                    if (v.contains("*")) {
+                        q.add(" AND metric = ? AND ts >= now() - INTERVAL 30 DAY AND arrayExists(x -> x LIKE ?, splitByChar(?, labels_key)))",
+                                CONTAINER_METRIC, "container.name=" + likePattern(v), ",");
+                    } else {
+                        q.add(" AND metric = ? AND ts >= now() - INTERVAL 30 DAY AND has(splitByChar(?, labels_key), ?))",
+                                CONTAINER_METRIC, ",", "container.name=" + v);
+                    }
+                }
+            } else if (f.field() == LogField.ATTR) {
                 if (v.contains("*")) {
                     q.add(sep + "attrs[?] LIKE ?", f.attrKey(), likePattern(v));
                 } else {

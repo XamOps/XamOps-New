@@ -25,7 +25,7 @@ const PulseIndicator: React.FC<{ lastDataAt: string | null | undefined }> = ({ l
 };
 
 const SHORTCUTS: [string, string][] = [
-  ['g then o / h / c / l / m / a / i / s', 'Go to Mission Control, Hosts, Containers, Logs, Metrics, Alerts, Insights, Setup'],
+  ['g then o / f / h / c / p / l / m / a / i / s', 'Go to Mission Control, Infrastructure, Hosts, Containers, APM, Logs, Metrics, Alerts, Insights, Setup'],
   ['/', 'Focus the log query bar'],
   ['p', 'Pause or resume live tail'],
   ['j / k, Enter', 'Move through log rows and open one'],
@@ -34,7 +34,7 @@ const SHORTCUTS: [string, string][] = [
   ['?', 'Show this list'],
   ['Esc', 'Close panels'],
 ];
-const GO_KEYS: Record<string, XamPulseTab> = { o: 'overview', h: 'hosts', c: 'containers', l: 'logs', m: 'metrics', a: 'alerts', i: 'insights', s: 'setup' };
+const GO_KEYS: Record<string, XamPulseTab> = { o: 'overview', f: 'infrastructure', h: 'hosts', c: 'containers', p: 'apm', l: 'logs', m: 'metrics', a: 'alerts', i: 'insights', s: 'setup' };
 
 export const XamPulseShell: React.FC<{ tab: XamPulseTab | 'host'; children: React.ReactNode }> = ({ tab, children }) => {
   const ctx = useViewContext();

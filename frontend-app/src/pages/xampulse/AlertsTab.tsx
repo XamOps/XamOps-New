@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bell } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { inPageState } from '../../utils/inPageNavigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { describeRule, xampulseAlertsApi, type IncidentVerb } from '../../api/xampulseAlertsApi';
 import { isXpDemo } from '../../api/xampulseApi';
@@ -210,9 +211,10 @@ const AlertsTab: React.FC = () => {
     if (!hasRuleIntent) return;
     const next = new URLSearchParams(params);
     next.set('view', 'rules');
-    navigate({ pathname: location.pathname, search: `?${next.toString()}`, hash: location.hash }, { replace: true, state: null });
+    // Clears the one-time prefill and keeps the page mounted (utils/inPageNavigation).
+    navigate({ pathname: location.pathname, search: `?${next.toString()}`, hash: location.hash }, { replace: true, state: inPageState(location) });
   }, [hasRuleIntent, location.hash, location.pathname, navigate, params]);
-  const selectSub = (next: Sub) => setParams((current) => { const copy = new URLSearchParams(current); copy.set('view', next); if (next !== 'incidents') copy.delete('incident'); return copy; }, { replace: true });
+  const selectSub = (next: Sub) => setParams((current) => { const copy = new URLSearchParams(current); copy.set('view', next); if (next !== 'incidents') copy.delete('incident'); return copy; }, { replace: true, state: inPageState(location) });
   return (
     <>
       <PageHead icon={Bell} title="Alerts" sub="Incidents are the operational queue; rules, silences and channels control what happens next."

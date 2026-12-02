@@ -19,10 +19,15 @@ class SsmSnippetTest {
 
     @Test
     void asksTheServerForTheDesiredStateBeforeDownloadingAnything() {
-        int ask = LINUX.indexOf("--data-urlencode \"instanceId=");
-        int download = LINUX.indexOf("${RELEASE_BASE_URL}/latest/SHA256SUMS");
-        int install = LINUX.indexOf("install -m 0755");
-        assertTrue(ask > 0 && download > ask && install > download, "desired-state check must come first");
+        // What runs, from the top: the functions defined above it (the tracer's) only run when called further down.
+        int top = LINUX.indexOf("\nANSWER=\"$(curl");
+        assertTrue(top > LINUX.lastIndexOf("\n}\n", top), "no function is defined after the desired-state question");
+        int ask = LINUX.indexOf("--data-urlencode \"instanceId=", top);
+        int download = LINUX.indexOf("${RELEASE_BASE_URL}/latest/SHA256SUMS", top);
+        int install = LINUX.indexOf("install -m 0755", top);
+        int tracer = LINUX.indexOf("\napply_tracer ||", top);
+        assertTrue(top > 0 && ask > top && download > ask && install > download && tracer > download,
+                "desired-state check must come first");
         assertTrue(LINUX.contains("\"${ANSWER}\" = \"SKIP\""));
         assertTrue(LINUX.contains("\"${ANSWER}\" != \"INSTALL\""), "anything but INSTALL must not install");
     }
@@ -61,11 +66,90 @@ class SsmSnippetTest {
     @Test
     void systemdUnitIsHardenedAndStopsWhenTheMarkerExists() {
         for (String line : new String[] {"User=xampulse", "NoNewPrivileges=true", "ProtectSystem=strict", "ProtectHome=true", "PrivateTmp=true",
-                "ReadWritePaths=${STATE_DIR} ${LOG_DIR}", "CapabilityBoundingSet=CAP_DAC_READ_SEARCH", "ConditionPathExists=!${MARKER}",
-                "RestartPreventExitStatus=78"}) {
+                "ReadWritePaths=${STATE_DIR} ${LOG_DIR}", "ConditionPathExists=!${MARKER}", "RestartPreventExitStatus=78",
+                // Exactly these three: reading logs and /proc, which process holds each socket (connections map), and DNS
+                // answers (port 53 only) to name the APIs apps call.
+                "\nCapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE CAP_NET_RAW\n", "\nAmbientCapabilities=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE CAP_NET_RAW\n"}) {
             assertTrue(LINUX.contains(line), "unit is missing " + line);
         }
-        assertFalse(LINUX.contains("User=root"));
+        String agentUnit = heredoc("cat > \"${UNIT}\" <<EOF");
+        assertTrue(agentUnit.contains("\nUser=xampulse\n"), "the agent's own unit runs as the xampulse user");
+        assertFalse(agentUnit.contains("User=root"));
+        assertFalse(LINUX.contains("CAP_SYS_ADMIN") || LINUX.contains("CAP_NET_ADMIN"), "no broader capability anywhere");
+    }
+
+    /** The text of the heredoc that starts at {@code opener}, up to its EOF line. */
+    private static String heredoc(String opener) {
+        int start = LINUX.indexOf(opener);
+        assertTrue(start > 0, "missing " + opener);
+        return LINUX.substring(start, LINUX.indexOf("\nEOF\n", start));
+    }
+
+    // ------------------------------------------------------------------ application tracing (Grafana Beyla)
+
+    @Test
+    void theTracerRunsInItsOwnBoundedUnitAndSendsTracesOnlyToTheAgentOnTheSameHost() {
+        String unit = heredoc("cat > \"${TRACER_UNIT}\" <<EOF");
+        for (String line : new String[] {"ExecStart=${INSTALL_DIR}/xampulse-beyla\n", "ConditionPathExists=!${MARKER}\n",
+                "MemoryMax=512M\n", "CPUQuota=50%\n", "NoNewPrivileges=true\n", "StartLimitBurst=5\n",
+                "Environment=BEYLA_CONFIG_PATH=${TRACER_CONFIG}\n",
+                "Environment=OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:4318/v1/traces\n",
+                // Off: with it Beyla would add headers and TCP options to the customer's outgoing traffic.
+                "Environment=BEYLA_BPF_CONTEXT_PROPAGATION=disabled\n"}) {
+            assertTrue(unit.contains(line), "tracer unit is missing " + line.trim());
+        }
+        assertFalse(unit.contains("User="), "eBPF needs root, which is why the tracer has its own unit");
+        assertFalse(unit.contains("OTEL_EXPORTER_OTLP_ENDPOINT") || unit.contains("METRICS_ENDPOINT") || unit.contains("BEYLA_OPEN_PORT"),
+                "traces only, to loopback; what is traced is set in the config file");
+    }
+
+    @Test
+    void theTracerNeverTracesXamPulseItself() {
+        String config = heredoc("cat > \"${TRACER_CONFIG}\" <<EOF");
+        assertTrue(config.contains("    - open_ports: 1-65535\n"));
+        // Tracing the collector's receiver would turn every export into new spans.
+        assertTrue(config.contains("  exclude_instrument:\n    - exe_path: \"*xampulse-*\"\n"));
+        assertTrue(config.contains("\nroutes:\n  unmatched: heuristic"), "paths are grouped, not one route per id");
+    }
+
+    @Test
+    void theTracerFollowsTheServerAndNeverBreaksTheAgentInstall() {
+        int ask = LINUX.indexOf("--data-urlencode \"feature=ebpf\"");
+        assertTrue(ask > 0);
+        String answers = LINUX.substring(ask, LINUX.indexOf("esac", ask));
+        assertTrue(answers.contains("OFF) remove_tracer;"), "OFF removes it");
+        assertTrue(answers.contains("*) log \"application tracing: no answer from the server; left as it is\"; return 0"),
+                "an older server or no answer changes nothing");
+        String skip = LINUX.substring(LINUX.indexOf("if [ \"${ANSWER}\" = \"SKIP\" ]"), LINUX.indexOf("# Server unreachable or unexpected answer"));
+        assertTrue(skip.contains("remove_tracer"), "a server XamPulse no longer watches loses the tracer too");
+        assertTrue(LINUX.contains("\napply_tracer || log \"application tracing: not applied this time\"\n"), "never fails the install");
+        assertTrue(LINUX.indexOf("SUMS_DIGEST=") < LINUX.indexOf("\napply_tracer ||"), "only after the checksum list is verified");
+        assertTrue(LINUX.indexOf("\napply_tracer ||") < LINUX.indexOf("log \"already up to date\""), "also when the agent is up to date");
+        assertTrue(LINUX.contains("pgrep -x beyla") && LINUX.contains("systemctl is-active --quiet beyla.service"),
+                "a Beyla installed outside XamPulse is not doubled");
+    }
+
+    @Test
+    void theTracerArchiveIsCheckedBeforeItIsUnpackedAndOnlyItsBinaryAndLicencesAreKept() {
+        int verify = LINUX.indexOf("checksum mismatch for ${TRACER_FILE}");
+        int unpack = LINUX.indexOf("tar -xzf \"${TMP}/${TRACER_FILE}\" -C \"${TMP}/tracer\" beyla LICENSE NOTICE");
+        int place = LINUX.indexOf("install -m 0755 \"${TMP}/tracer/beyla\"");
+        assertTrue(verify > 0 && verify < unpack && unpack < place, "verify, then unpack, then install");
+        assertTrue(LINUX.contains("TRACER_FILE=\"xampulse-beyla_linux_${ARCH}.tar.gz\""));
+        assertTrue(LINUX.contains("\"${INSTALL_DIR}/xampulse-beyla.LICENSE\"") && LINUX.contains("\"${INSTALL_DIR}/xampulse-beyla.NOTICE\""),
+                "Apache-2.0: the licence and notice travel with the binary");
+        String remove = LINUX.substring(LINUX.indexOf("remove_tracer() {"), LINUX.indexOf("\n}\n", LINUX.indexOf("remove_tracer() {")));
+        for (String f : new String[] {"${INSTALL_DIR}/xampulse-beyla\"", "${TRACER_CONFIG}", "xampulse-beyla.LICENSE", "xampulse-beyla.NOTICE", "${TRACER_SHA_FILE}"}) {
+            assertTrue(remove.contains(f), "removal leaves " + f);
+        }
+    }
+
+    @Test
+    void aChangedUnitIsRewrittenEvenWhenTheBinariesDidNot() {
+        assertTrue(LINUX.contains("# xampulse-unit-version: ${UNIT_VERSION}\n[Unit]"), "the unit carries its version");
+        int skip = LINUX.indexOf("log \"already up to date\"");
+        int check = LINUX.indexOf("grep -qx \"# xampulse-unit-version: ${UNIT_VERSION}\" \"${UNIT}\"");
+        assertTrue(check > 0 && check < skip, "an older unit is not 'up to date'");
     }
 
     @Test

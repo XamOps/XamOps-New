@@ -125,6 +125,57 @@ class DeployFilesContractTest {
         }
     }
 
+    /**
+     * UAT: ClickHouse and the gateway on their own box, the app host's nginx and backend pointed at it. Pins what keeps
+     * that safe: ports published on the box's private IP only, memory caps, the narrow tenant-setting prefix,
+     * passwords only from the environment, the same edge protections as prod, and nothing started on the app host.
+     */
+    @Test
+    void uatXamPulseBoxListensPrivatelyStaysInsideItsMemoryAndTheEdgeKeepsProdProtections() throws IOException {
+        String box = read("uat/setup-clickhouse-host.sh");
+        assertTrue(box.contains("-p \"$BIND_IP:8123:8123\"") && box.contains("-p \"$BIND_IP:4318:4318\""), "published on the private IP");
+        assertEquals(2, Pattern.compile("\\s-p\\s+\"").matcher(box).results().count(), "8123 and 4318 only (9000 stays inside)");
+        assertFalse(Pattern.compile("\\s-p\\s+(0\\.0\\.0\\.0:)?[0-9]").matcher(box).find(), "never on all interfaces");
+        assertTrue(box.contains("--memory=2560m --memory-swap=2560m"), "ClickHouse is capped");
+        assertTrue(box.contains("--ip \"$CH_IP\"") && box.contains("--add-host \"clickhouse:$CH_IP\""),
+                "the gateway reaches ClickHouse at a fixed address, without Docker's name lookup (it failed on UAT's box)");
+        assertTrue(box.contains("s#tcp://clickhouse:9000#tcp://$CH_IP:9000#"), "the gateway's config names ClickHouse by address");
+        assertTrue(box.contains("--memory=384m --memory-swap=384m"), "the gateway is capped");
+        assertTrue(box.contains("CH_IMAGE=clickhouse/clickhouse-server:25.") && box.contains("GW_IMAGE=otel/opentelemetry-collector-contrib:0."));
+        assertFalse(box.contains(":latest"));
+
+        String app = read("uat/setup-app-host.sh");
+        assertFalse(Pattern.compile("^\\s*docker run", Pattern.MULTILINE).matcher(app).find(), "nothing runs on the app host");
+        assertTrue(app.contains("nginx -t") && app.contains("cat \"$BACKUP\" > \"$CONF\""), "a config nginx rejects is rolled back");
+        assertTrue(app.contains("XAMPULSE_CLICKHOUSE_URL=jdbc:clickhouse://$XP_CH_HOST:8123/xampulse"));
+
+        // The agent's installer deletes /opt/xampulse on a host it is told not to watch: settings live elsewhere.
+        for (String script : new String[] {box, app}) {
+            assertTrue(script.contains("DIR=${XP_DIR:-/etc/xamops-xampulse}"), "settings must stay out of the agent's /opt/xampulse");
+        }
+        String ci = Files.readString(Path.of("../.github/workflows/ci-cd.yml"), StandardCharsets.UTF_8);
+        assertTrue(ci.contains("for f in /etc/xamops-xampulse/backend.env "), "the deploy reads the settings from /etc/xamops-xampulse first");
+
+        String config = read("uat/clickhouse/config.d/xampulse-uat.xml");
+        assertTrue(config.contains("<custom_settings_prefixes>SQL_xp_</custom_settings_prefixes>"));
+        assertTrue(config.contains("<max_server_memory_usage>2147483648</max_server_memory_usage>"));
+        String users = read("uat/clickhouse/users.d/xampulse-uat.xml");
+        assertTrue(users.contains("from_env=\"XP_CH_WRITER_PASSWORD\""));
+        assertFalse(Pattern.compile("<password>[^<]+</password>").matcher(users).find());
+        assertFalse(users.contains("::/0"), "the writer is reachable from private networks only");
+
+        String edge = read("uat/nginx-xampulse.conf.template");
+        assertTrue(edge.contains("proxy_set_header X-Xp-Internal \"__XP_INTERNAL_SECRET__\";"), "the secret is filled in on the host");
+        assertFalse(edge.matches("(?s).*X-Xp-Internal \"[0-9a-f]{16,}\".*"));
+        int auth = edge.indexOf("location = /_xp_auth");
+        assertTrue(edge.substring(auth, edge.indexOf('}', auth)).contains("proxy_set_header Host $host;"));
+        for (String must : new String[] {"proxy_set_header X-Xp-Demo \"\";", "proxy_set_header X-Xp-Auth-Mode nginx;",
+                "error_page 403 = @xp_quota;", "return 429;", "proxy_set_header X-Xp-Tenant $xp_tenant;",
+                "proxy_pass http://__XP_GATEWAY__/;"}) {
+            assertTrue(edge.contains(must), "UAT ingest route lacks: " + must);
+        }
+    }
+
     @Test
     void localEdgeIsOptionalLoopbackOnlyAndTakesTheSecretFromTheEnvironment() throws IOException {
         String compose = read("docker-compose.yml");

@@ -9,6 +9,7 @@ import com.xammer.cloud.xampulse.dto.agent.HeartbeatRequest;
 import com.xammer.cloud.xampulse.service.agent.AgentConfigService;
 import com.xammer.cloud.xampulse.service.agent.AgentEnrollmentService;
 import com.xammer.cloud.xampulse.service.agent.AgentSessionService;
+import com.xammer.cloud.xampulse.service.agent.DnsNameRecorder;
 import com.xammer.cloud.xampulse.service.agent.EnrollmentNonceService;
 import com.xammer.cloud.xampulse.service.setup.DesiredStateService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,13 +43,21 @@ public class XamPulseAgentController {
     private final AgentEnrollmentService enrollment;
     private final AgentSessionService sessions;
     private final DesiredStateService desiredState;
+    private final DnsNameRecorder dnsNames;
 
     public XamPulseAgentController(EnrollmentNonceService nonces, AgentEnrollmentService enrollment, AgentSessionService sessions,
                                    DesiredStateService desiredState) {
+        this(nonces, enrollment, sessions, desiredState, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public XamPulseAgentController(EnrollmentNonceService nonces, AgentEnrollmentService enrollment, AgentSessionService sessions,
+                                   DesiredStateService desiredState, DnsNameRecorder dnsNames) {
         this.nonces = nonces;
         this.enrollment = enrollment;
         this.sessions = sessions;
         this.desiredState = desiredState;
+        this.dnsNames = dnsNames;
     }
 
     @PostMapping("/enroll/challenge")
@@ -89,7 +98,12 @@ public class XamPulseAgentController {
         if (agent == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(sessions.heartbeat(agent, body));
+        var answer = sessions.heartbeat(agent, body);
+        // After the heartbeat's own transaction, and not for a paused or revoked agent (it is told to uninstall).
+        if (dnsNames != null && body != null && body.dnsNames() != null && !"UNINSTALL".equals(answer.command())) {
+            dnsNames.record(agent, body.dnsNames());
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(answer);
     }
 
     @GetMapping("/config")
@@ -110,12 +124,18 @@ public class XamPulseAgentController {
         return ResponseEntity.ok().eTag(etag).cacheControl(CacheControl.noStore()).body(cfg);
     }
 
-    /** Plain text INSTALL or SKIP, no tenant data, never cached. */
+    /**
+     * Plain text, no tenant data, never cached. Without {@code feature}: INSTALL or SKIP. With {@code feature=ebpf}: ON
+     * or OFF for the application tracer. Any other feature: UNKNOWN, which an installer leaves alone (so an installer
+     * newer than this backend does not remove what it cannot ask about).
+     */
     @GetMapping(value = "/desired-state", produces = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<String> desiredState(@RequestParam(value = "accountId", required = false) String accountId,
-                                               @RequestParam(value = "instanceId", required = false) String instanceId) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.TEXT_PLAIN)
-                .body(desiredState.answer(accountId, instanceId));
+                                               @RequestParam(value = "instanceId", required = false) String instanceId,
+                                               @RequestParam(value = "feature", required = false) String feature) {
+        String body = feature == null ? desiredState.answer(accountId, instanceId)
+                : "ebpf".equals(feature) ? desiredState.tracing(accountId, instanceId) : "UNKNOWN";
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.TEXT_PLAIN).body(body);
     }
 
     private static String ip(HttpServletRequest request) {

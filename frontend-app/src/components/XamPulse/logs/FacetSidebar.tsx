@@ -3,7 +3,7 @@ import type { XpLogFacetsResponse } from '../../../types/xampulse';
 import { formatCount } from '../../../utils/xampulse/format';
 import { SkeletonBlock } from '../ui/ui';
 
-const TITLES: Record<string, string> = { severity: 'Severity', service: 'Service', instance_id: 'Host', region: 'Region', source: 'Source' };
+const TITLES: Record<string, string> = { severity: 'Severity', service: 'Service', container: 'Container', instance_id: 'Host', region: 'Region', source: 'Source' };
 
 export const FacetSidebar: React.FC<{ data: XpLogFacetsResponse | undefined; loading: boolean; onInclude: (field: string, value: string) => void; onExclude: (field: string, value: string) => void }> = ({ data, loading, onInclude, onExclude }) => {
   if (loading && !data) return <SkeletonBlock height={320} label="Loading facets" />;

@@ -25,6 +25,10 @@ type RenderOptions struct {
 	// processes (T1) and per-core CPU collected: both need datapoint filtering, and an older collector must never be
 	// handed a config it cannot load.
 	FilterProcessor bool
+	// Traces: receive application traces (OTLP on 127.0.0.1:4317 and :4318). The agent sets it when the collector
+	// has the OTLP receiver and those ports are free (or already the collector's): a port taken by another program
+	// would stop the whole collector.
+	Traces bool
 }
 
 // ConntrackCountFile is where the kernel reports the current number of tracked connections.
@@ -57,6 +61,8 @@ type renderModel struct {
 	SpikeLimitMiB   int
 	MetricReceivers []string
 	LogReceivers    []string
+	// Traces: the OTLP receiver and the traces pipeline (T1 and T2, like logs).
+	Traces bool
 }
 
 // Default log locations used when the SYSTEM source lists no paths.
@@ -103,6 +109,7 @@ func RenderCollectorConfig(cfg AgentConfig, opts RenderOptions) ([]byte, error) 
 	if level == "T0" {
 		m.MetricsInterval = "60s"
 	}
+	m.Traces = opts.Traces && level != "T0"
 	if m.MemoryLimitMiB <= 0 {
 		m.MemoryLimitMiB = 256
 	}
@@ -173,6 +180,7 @@ func RenderCollectorConfig(cfg AgentConfig, opts RenderOptions) ([]byte, error) 
 	funcs := template.FuncMap{
 		"yq":          yamlQuote,
 		"ottlReplace": ottlReplace,
+		"ottlReplaceAll": ottlReplaceAll,
 		"join":        strings.Join,
 	}
 	raw, err := assets.Templates.ReadFile("templates/linux.yaml.tmpl")
@@ -243,4 +251,14 @@ func ottlReplace(pattern, replacement string) string {
 		return strings.ReplaceAll(s, `"`, `\"`)
 	}
 	return fmt.Sprintf(`replace_pattern(body.string, "%s", "%s")`, esc(pattern), esc(replacement))
+}
+
+// ottlReplaceAll renders one OTTL statement that masks matches of pattern in every value of an attribute map
+// (span.attributes, spanevent.attributes), escaped like ottlReplace.
+func ottlReplaceAll(target, pattern, replacement string) string {
+	esc := func(s string) string {
+		s = strings.ReplaceAll(s, `\`, `\\`)
+		return strings.ReplaceAll(s, `"`, `\"`)
+	}
+	return fmt.Sprintf(`replace_all_patterns(%s, "value", "%s", "%s")`, target, esc(pattern), esc(replacement))
 }

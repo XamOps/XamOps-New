@@ -12,11 +12,11 @@ export { XpApiError };
 import type {
   XpAccountRef, XpChange, XpCloudWatchView, XpContainerSummary, XpEc2Facts, XpErrorEnvelope, XpEvent, XpForecast, XpHealthScore, XpHostLimits, XpHostRow, XpHostSummary,
   XpInsight, XpLogContextResponse, XpLogFacetsRequest, XpLogFacetsResponse, XpLogHistogramRequest,
-  XpLogHistogramResponse, XpLogPatternsRequest, XpLogPatternsResponse, XpLogSearchRequest, XpLogSearchResponse,
+  XpLogHistogramResponse, XpLogNoise, XpScope, XpExplain, XpApmOverview, XpApmServiceDetail, XpApmTraceRow, XpApmTrace, XpApmTraceQuery, XpApmPeerCalls, XpApmServiceCalls, XpLogPatternsRequest, XpLogPatternsResponse, XpLogSearchRequest, XpLogSearchResponse,
   XpMetricCatalogEntry, XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow,
   XpContainerRow, XpStatus, XpTailTicket, XpTailTicketRequest, XpTrustPanel, XpUsage, XpArchiveSearchRequest,
   XpArchiveEstimate, XpSavedView, XpInvestigation, XpPeers, XpExposure, XpCostPerf,
-  XpRunbookCatalog, XpRunbookStarted, XpRunbookResult,
+  XpRunbookCatalog, XpRunbookStarted, XpRunbookResult, XpInfrastructure,
 } from '../types/xampulse';
 
 export const XP_BASE = '/api/xamops/xampulse';
@@ -112,8 +112,10 @@ export const xampulseApi = {
   accounts: () => xpGet<XpAccountRef[]>('/accounts'),
   overview: (accountIds: number[], from: string, to: string) => xpGet<XpOverview>('/overview', { accountIds, from, to }),
   hosts: (q: { accountIds: number[]; q?: string; state?: string; page?: number; size?: number; sort?: string }) => xpGet<XpPage<XpHostRow>>('/hosts', q),
-  hostSummary: (accountId: number, instanceId: string, from: string, to: string) =>
-    xpGet<XpHostSummary>(`/hosts/${encodeURIComponent(instanceId)}/summary`, { accountId, from, to }),
+  /** Every resource in the accounts with its visibility, coverage per category and evidence-backed relationships. */
+  infrastructure: (accountIds: number[]) => xpGet<XpInfrastructure>('/infrastructure', { accountIds }),
+  hostSummary: (accountId: number, instanceId: string, from: string, to: string, compareOffsetSec?: number) =>
+    xpGet<XpHostSummary>(`/hosts/${encodeURIComponent(instanceId)}/summary`, { accountId, from, to, ...(compareOffsetSec ? { compareOffsetSec } : {}) }),
   // Throttle Radar: limits hit in the range, from agent data and CloudWatch data already fetched. No billed call.
   hostLimits: (accountId: number, instanceId: string, from: string, to: string) =>
     xpGet<XpHostLimits>(`/hosts/${encodeURIComponent(instanceId)}/limits`, { accountId, from, to }),
@@ -124,6 +126,21 @@ export const xampulseApi = {
   // Investigate: every usual explanation checked against measurements (no billed call).
   investigate: (accountId: number, instanceId: string, from: string, to: string) =>
     xpGet<XpInvestigation>(`/hosts/${encodeURIComponent(instanceId)}/investigate`, { accountId, from, to }),
+  explain: (accountId: number, instanceId: string, from: string, to: string, signal: 'CPU' | 'MEMORY', at?: string) =>
+    xpGet<XpExplain>(`/hosts/${encodeURIComponent(instanceId)}/explain`, { accountId, from, to, signal, at }),
+  // APM: services and the map, one service's page, trace lists and whole traces.
+  apmServices: (accountIds: number[], from: string, to: string) => xpGet<XpApmOverview>('/apm/services', { accountIds, from, to }),
+  apmService: (accountId: number, service: string, from: string, to: string, instanceId?: string) =>
+    xpGet<XpApmServiceDetail>(`/apm/services/${encodeURIComponent(service)}`, { accountId, from, to, instanceId }),
+  apmTraces: (accountId: number, from: string, to: string, q: XpApmTraceQuery) =>
+    xpGet<XpApmTraceRow[]>('/apm/traces', { accountId, from, to, ...q }),
+  apmTrace: (accountId: number, traceId: string, at?: string) => xpGet<XpApmTrace>(`/apm/traces/${encodeURIComponent(traceId)}`, { accountId, at }),
+  /** What callers asked of one or more remote addresses (an outside node on the service map). */
+  apmPeerCalls: (accountId: number, from: string, to: string, peers: string[], caller?: string) =>
+    xpGet<XpApmPeerCalls>('/apm/peer-calls', { accountId, from, to, peer: peers, caller }),
+  /** Endpoints and operations observed specifically between two traced service cards. */
+  apmServiceCalls: (accountId: number, caller: string, callee: string, from: string, to: string) =>
+    xpGet<XpApmServiceCalls>('/apm/service-calls', { accountId, caller, callee, from, to }),
   // Exposure: listening sockets against security groups (EC2 API, not billed). Cost: list price against use.
   hostExposure: (accountId: number, instanceId: string) =>
     xpGet<XpExposure>(`/hosts/${encodeURIComponent(instanceId)}/exposure`, { accountId }),
@@ -155,6 +172,7 @@ export const xampulseApi = {
   logHistogram: (req: XpLogHistogramRequest, signal?: AbortSignal) => xpPost<XpLogHistogramResponse>('/logs/histogram', req, signal),
   logFacets: (req: XpLogFacetsRequest, signal?: AbortSignal) => xpPost<XpLogFacetsResponse>('/logs/facets', req, signal),
   logPatterns: (req: XpLogPatternsRequest, signal?: AbortSignal) => xpPost<XpLogPatternsResponse>('/logs/patterns', req, signal),
+  logNoise: (req: { scope: XpScope; query: string }, signal?: AbortSignal) => xpPost<XpLogNoise>('/logs/noise', req, signal),
   logContext: (accountId: number, id: string, before = 20, after = 20) =>
     xpGet<XpLogContextResponse>('/logs/context', { accountId, id, before, after, sameSource: true }),
   tailTicket: (req: XpTailTicketRequest) => xpPost<XpTailTicket>('/logs/tail/tickets', req),

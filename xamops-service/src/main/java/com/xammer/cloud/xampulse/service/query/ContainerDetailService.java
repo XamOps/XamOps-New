@@ -78,7 +78,10 @@ public class ContainerDetailService {
 
         TenantScopedQueryBuilder.MetricPlan plan = TenantScopedQueryBuilder.planMetric(scope, null);
         Map<String, List<double[]>> series = new LinkedHashMap<>();
-        put(series, "cpu", series(scope, plan, new MetricSpec("container.cpu.utilization", "avg", List.of(), byName)));
+        // CPU from the cumulative counter's rate (see ContainerCpu), as percent of one CPU.
+        TreeMap<Long, Double> cpu = new TreeMap<>();
+        series(scope, plan, new MetricSpec(ContainerCpu.COUNTER, "rate", List.of(), byName)).forEach((t, v) -> cpu.put(t, ContainerCpu.fromRate(v)));
+        put(series, "cpu", cpu);
         // Seconds since the container started (the UI reads the latest point), and the host's total memory as one point,
         // so the page can say "no memory limit" when Docker reports the host's memory as the limit.
         put(series, "uptime", series(scope, plan, new MetricSpec("container.uptime", "max", List.of(), byName)));

@@ -92,6 +92,59 @@ public class InstanceCandidateService {
                 .map(i -> new Lookup(i, s.ssmManaged().contains(instanceId)));
     }
 
+    /** Direct AWS lookups allowed per connected account per minute (the desired-state endpoint is public). */
+    static final int LIVE_LOOKUPS_PER_MINUTE = 30;
+
+    private final com.github.benmanes.caffeine.cache.Cache<String, java.util.Optional<Lookup>> liveLookups =
+            com.github.benmanes.caffeine.cache.Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(5)).maximumSize(5000).build();
+    private final com.github.benmanes.caffeine.cache.Cache<Long, java.util.concurrent.atomic.AtomicInteger> liveBudget =
+            com.github.benmanes.caffeine.cache.Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(1)).maximumSize(10_000).build();
+
+    /**
+     * One instance straight from AWS, for when the inventory has not caught up: Resource Explorer can take a long
+     * while to show a new instance (an Auto Scaling group scaling out) or a tag that was just added, and tag targeting
+     * should not wait for it. Answers are cached for five minutes, and an account gets at most
+     * {@link #LIVE_LOOKUPS_PER_MINUTE} lookups a minute, so made-up instance ids cannot drive calls into the
+     * customer's account. Empty when the instance is not in that region, the budget is spent or AWS refuses.
+     */
+    public java.util.Optional<Lookup> liveLookup(CloudAccount account, String instanceId, String region, boolean needSsmState) {
+        String key = account.getId() + "|" + region + "|" + instanceId;
+        java.util.Optional<Lookup> cached = liveLookups.getIfPresent(key);
+        if (cached != null) {
+            return cached;
+        }
+        if (liveBudget.get(account.getId(), k -> new java.util.concurrent.atomic.AtomicInteger()).incrementAndGet() > LIVE_LOOKUPS_PER_MINUTE) {
+            return java.util.Optional.empty(); // not cached: the next run after the minute asks again
+        }
+        java.util.Optional<Lookup> out = java.util.Optional.empty();
+        try {
+            Ec2Client ec2 = aws.getEc2Client(account, region);
+            for (Reservation res : ec2.describeInstances(r -> r.instanceIds(instanceId)).reservations()) {
+                for (Instance i : res.instances()) {
+                    Map<String, String> tags = new HashMap<>();
+                    i.tags().forEach(t -> tags.put(t.key(), t.value()));
+                    Seen seen = new Seen(i.instanceId(), tags.getOrDefault("Name", i.instanceId()), region,
+                            i.state() == null ? "unknown" : i.state().nameAsString(), tags,
+                            i.platformAsString() != null && i.platformAsString().equalsIgnoreCase("windows") ? "WINDOWS" : "LINUX");
+                    boolean managed = false;
+                    if (needSsmState) {
+                        SsmClient s = aws.getSsmClient(account, region);
+                        managed = s.describeInstanceInformation(r -> r.filters(software.amazon.awssdk.services.ssm.model.InstanceInformationStringFilter
+                                        .builder().key("InstanceIds").values(instanceId).build()))
+                                .instanceInformationList().stream()
+                                .anyMatch(info -> info.pingStatus() == software.amazon.awssdk.services.ssm.model.PingStatus.ONLINE);
+                    }
+                    out = java.util.Optional.of(new Lookup(seen, managed));
+                }
+            }
+        } catch (RuntimeException e) {
+            // Not in this region (InvalidInstanceID.NotFound), or the role may not describe it: not covered here.
+            log.debug("XamPulse live lookup of {} in {} for account {}: {}", instanceId, region, account.getId(), e.toString());
+        }
+        liveLookups.put(key, out);
+        return out;
+    }
+
     public Snapshot snapshot(CloudAccount account) {
         Long id = account.getId();
         if (inventory.isFresh(id)) {

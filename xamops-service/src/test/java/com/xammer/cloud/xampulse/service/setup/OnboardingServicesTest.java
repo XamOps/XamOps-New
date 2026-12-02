@@ -172,6 +172,21 @@ class OnboardingServicesTest {
     }
 
     @Test
+    void applicationTracingIsOnByDefaultAndAReplanKeepsAnAdministratorsChoice() {
+        assertThrows(XamPulseException.class, () -> service.setAppTracing(account, false, null, "ip"), "needs a connected account");
+        service.plan(account, planCreate(inst("ap-south-1", 1)), null, "ip");
+        assertTrue(XamPulseSetupService.appTracingOf(stored));
+        assertEquals(Boolean.TRUE, service.overview(account).appTracing());
+        service.setAppTracing(account, false, null, "ip");
+        service.plan(account, planCreate(inst("ap-south-1", 3)), null, "ip");
+        assertFalse(XamPulseSetupService.appTracingOf(stored), "a replan does not turn it back on");
+        assertEquals("CREATE", XamPulseSetupService.kmsModeOf(stored), "and the KMS mode is still read");
+        assertEquals(Boolean.FALSE, service.overview(account).appTracing());
+        service.setAppTracing(account, true, null, "ip");
+        assertTrue(XamPulseSetupService.appTracingOf(stored));
+    }
+
+    @Test
     void withoutAHomeRegionSelectionTheGlobalStackSkipsRegionalResources() {
         XpSetupPlanResponse res = service.plan(account, planCreate(inst("eu-west-1", 1)), null, "ip");
         Map<String, String> g = params(res.stacks().get(0).quickCreateUrl());

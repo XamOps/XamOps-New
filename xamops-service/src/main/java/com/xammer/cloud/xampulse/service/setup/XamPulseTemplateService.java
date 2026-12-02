@@ -65,12 +65,25 @@ public class XamPulseTemplateService {
         return base.replaceAll("/+$", "") + "/" + t.fileName();
     }
 
-    public static String stackName(String awsAccountId) {
-        return "XamOpsXamPulse-" + awsAccountId;
+    /**
+     * This environment's stack names. The suffix (empty in prod and locally, "-uat" in UAT, the same value as the
+     * templates' ResourceSuffix) keeps each environment's stacks apart, so one AWS account can be connected to UAT and
+     * to another XamOps environment at once: XamOpsXamPulse-123456789012 and XamOpsXamPulse-uat-123456789012.
+     */
+    public String stackName(String awsAccountId) {
+        return stackName(awsAccountId, resourceSuffix());
     }
 
-    public static String regionalStackName(String awsAccountId, String region) {
-        return "XamOpsXamPulseRegion-" + awsAccountId + "-" + region;
+    public String regionalStackName(String awsAccountId, String region) {
+        return regionalStackName(awsAccountId, region, resourceSuffix());
+    }
+
+    public static String stackName(String awsAccountId, String suffix) {
+        return "XamOpsXamPulse" + (suffix == null ? "" : suffix) + "-" + awsAccountId;
+    }
+
+    public static String regionalStackName(String awsAccountId, String region, String suffix) {
+        return "XamOpsXamPulseRegion" + (suffix == null ? "" : suffix) + "-" + awsAccountId + "-" + region;
     }
 
     public String quickCreateUrl(String region, String templateUrl, String stackName, Map<String, String> params) {

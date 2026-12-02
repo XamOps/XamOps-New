@@ -17,9 +17,12 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** Disconnected, paused, revoked, out of scope and unknown all answer SKIP; only a covered instance answers INSTALL. */
@@ -108,6 +111,54 @@ class DesiredStateServiceTest {
         assertEquals("SKIP", service.answer(AWS, INST));
     }
 
+    // ------------------------------------------------------------------ application tracing (feature=ebpf)
+
+    @Test
+    void aCoveredServerRunsTheTracerByDefault() {
+        assertEquals("ON", service.tracing(AWS, INST));
+    }
+
+    @Test
+    void turningTracingOffForTheAccountAnswersOffEvenForCoveredServers() {
+        XpAccountConfig c = new XpAccountConfig();
+        c.setCloudAccountId(7L);
+        c.setState("CONNECTED");
+        c.setSettingsJson("{\"kmsMode\":\"CreateKey\",\"appTracing\":\"off\"}");
+        when(configs.findByCloudAccountId(7L)).thenReturn(Optional.of(c));
+        assertEquals("INSTALL", service.answer(AWS, INST));
+        assertEquals("OFF", service.tracing(AWS, INST));
+        c.setSettingsJson("{\"appTracing\":\"on\"}");
+        assertEquals("ON", service.tracing(AWS, INST));
+    }
+
+    @Test
+    void whatTheInstallerSkipsNeverRunsTheTracer() {
+        assertEquals("OFF", service.tracing(AWS, "i-0fffffffffffffff0"));
+        assertEquals("OFF", service.tracing("999999999999", INST));
+        agent("PAUSED");
+        assertEquals("OFF", service.tracing(AWS, INST));
+        agent("ACTIVE");
+        config("DISCONNECTED");
+        assertEquals("OFF", service.tracing(AWS, INST));
+        for (String[] bad : new String[][] {{null, INST}, {AWS, null}, {"abc", INST}, {AWS, "vol-1"}}) {
+            assertEquals("OFF", service.tracing(bad[0], bad[1]));
+        }
+    }
+
+    @Test
+    void aMetricsOnlyServerHasNoTraceReceiverSoTheTracerStaysOff() {
+        XpAgent a = new XpAgent();
+        a.setCloudAccountId(7L);
+        a.setInstanceId(INST);
+        a.setState("ACTIVE");
+        a.setCollectionLevel("T0");
+        when(agents.findByCloudAccountIdAndInstanceId(7L, INST)).thenReturn(Optional.of(a));
+        assertEquals("INSTALL", service.answer(AWS, INST));
+        assertEquals("OFF", service.tracing(AWS, INST));
+        a.setCollectionLevel("T2");
+        assertEquals("ON", service.tracing(AWS, INST));
+    }
+
     @Test
     void malformedInputGetsSkipWithoutTouchingTheDatabase() {
         for (String[] bad : new String[][] {{null, INST}, {AWS, null}, {"abc", INST}, {AWS, "vol-1"}, {AWS + "0", INST}, {"", ""}}) {
@@ -128,6 +179,39 @@ class DesiredStateServiceTest {
         var untagged = new InstanceCandidateService.Seen(INST, "web", "ap-south-1", "running", Map.of(), null);
         when(candidates.inventoryLookup(7L, INST)).thenReturn(Optional.of(new InstanceCandidateService.Lookup(untagged, true)));
         assertEquals("SKIP", service.answer(AWS, INST));
+    }
+
+    /** Resource Explorer can lag a new instance or a tag just added: AWS is then asked about that one instance. */
+    @Test
+    void aTaggedInstanceTheInventoryHasNotCaughtUpWithIsCheckedWithAwsDirectly() {
+        region("TAG", null);
+        var tagged = new InstanceCandidateService.Seen(INST, "web", "ap-south-1", "running", Map.of("xamops:observe", "true"), "LINUX");
+        var untagged = new InstanceCandidateService.Seen(INST, "web", "ap-south-1", "running", Map.of(), "LINUX");
+
+        when(candidates.inventoryLookup(7L, INST)).thenReturn(Optional.empty()); // a new Auto Scaling instance
+        when(candidates.liveLookup(any(), eq(INST), eq("ap-south-1"), eq(false))).thenReturn(Optional.of(new InstanceCandidateService.Lookup(tagged, false)));
+        assertEquals("INSTALL", service.answer(AWS, INST));
+
+        when(candidates.inventoryLookup(7L, INST)).thenReturn(Optional.of(new InstanceCandidateService.Lookup(untagged, true))); // tag not indexed yet
+        assertEquals("INSTALL", service.answer(AWS, INST));
+
+        when(candidates.liveLookup(any(), eq(INST), eq("ap-south-1"), eq(false))).thenReturn(Optional.of(new InstanceCandidateService.Lookup(untagged, false)));
+        assertEquals("SKIP", service.answer(AWS, INST), "AWS says it is not tagged either");
+    }
+
+    @Test
+    void anInstanceTheInventoryPlacesInAnotherRegionIsNotLookedUpHere() {
+        region("TAG", null);
+        var elsewhere = new InstanceCandidateService.Seen(INST, "web", "us-east-1", "running", Map.of("xamops:observe", "true"), null);
+        when(candidates.inventoryLookup(7L, INST)).thenReturn(Optional.of(new InstanceCandidateService.Lookup(elsewhere, true)));
+        assertEquals("SKIP", service.answer(AWS, INST));
+        verify(candidates, never()).liveLookup(any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void pickedInstancesNeverCallAws() {
+        assertEquals("SKIP", service.answer(AWS, "i-0aaaaaaaaaaaaaaaa"));
+        verify(candidates, never()).liveLookup(any(), any(), any(), anyBoolean());
     }
 
     @Test

@@ -127,6 +127,7 @@ class XamPulseOnboardingControllerTest {
         r.add(json(post(base + "/disconnect"), "{\"purgeHotData\":false,\"confirm\":\"DISCONNECT\"}"));
         r.add(get(base + "/sources"));
         r.add(json(put(base + "/sources"), "[]"));
+        r.add(json(put(base + "/setup/app-tracing"), "{\"enabled\":false}"));
         r.add(get("/api/xamops/xampulse/trust").param("accountId", String.valueOf(id)));
         return r;
     }
@@ -189,6 +190,17 @@ class XamPulseOnboardingControllerTest {
         when(disconnect.disconnect(any(), any(), any(), any())).thenReturn(new XpDisconnectResponse("job", List.of(new XpStackDeletionLink("ap-south-1", "https://x"))));
         mvc.perform(json(post("/api/xamops/xampulse/accounts/" + MINE + "/disconnect"), "{\"purgeHotData\":false,\"confirm\":\"DISCONNECT\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.stackDeletionLinks[0].region").value("ap-south-1"));
+    }
+
+    @Test
+    void applicationTracingIsSwitchedWithTheCallerAndAddressAndNeedsAnAnswer() throws Exception {
+        when(setup.setAppTracing(any(), eq(false), any(), any())).thenReturn(new XpAppTracing(false));
+        mvc.perform(json(put("/api/xamops/xampulse/accounts/" + MINE + "/setup/app-tracing").header("X-Forwarded-For", "9.9.9.9"),
+                        "{\"enabled\":false}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false));
+        verify(setup).setAppTracing(any(), eq(false), any(ClientUserDetails.class), eq("9.9.9.9"));
+        mvc.perform(json(put("/api/xamops/xampulse/accounts/" + MINE + "/setup/app-tracing"), "{}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -318,5 +330,18 @@ class XamPulseOnboardingControllerTest {
                 .andExpect(status().isOk()).andExpect(content().string("INSTALL")).andExpect(content().contentTypeCompatibleWith("text/plain"))
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
         mvc.perform(get("/api/v1/agent/xampulse/desired-state")).andExpect(status().isOk()).andExpect(content().string("SKIP"));
+    }
+
+    @Test
+    void desiredStateAnswersTheTracerQuestionAndLeavesUnknownFeaturesAlone() throws Exception {
+        when(desired.tracing("123456789012", "i-0123456789abcdef0")).thenReturn("ON");
+        mvc.perform(get("/api/v1/agent/xampulse/desired-state").param("accountId", "123456789012")
+                        .param("instanceId", "i-0123456789abcdef0").param("feature", "ebpf"))
+                .andExpect(status().isOk()).andExpect(content().string("ON"))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
+        mvc.perform(get("/api/v1/agent/xampulse/desired-state").param("accountId", "123456789012")
+                        .param("instanceId", "i-0123456789abcdef0").param("feature", "gpu"))
+                .andExpect(status().isOk()).andExpect(content().string("UNKNOWN"));
+        verify(desired, never()).answer(any(), any());
     }
 }

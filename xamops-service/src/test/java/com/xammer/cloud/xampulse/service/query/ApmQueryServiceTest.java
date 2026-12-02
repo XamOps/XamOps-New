@@ -1,0 +1,589 @@
+package com.xammer.cloud.xampulse.service.query;
+
+import com.xammer.cloud.domain.CloudAccount;
+import com.xammer.cloud.repository.CloudAccountRepository;
+import com.xammer.cloud.security.ClientUserDetails;
+import com.xammer.cloud.security.CloudAccountAccessService;
+import com.xammer.cloud.xampulse.config.XamPulseProperties;
+import com.xammer.cloud.xampulse.dto.XpApm;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class ApmQueryServiceTest {
+
+    private static final long ACCOUNT = 7L;
+    private static final Instant TO = Instant.parse("2026-11-26T10:00:00Z");
+
+    private ClientUserDetails user;
+    private QueryScopeFactory scopes;
+
+    @BeforeEach
+    void setUp() {
+        CloudAccountAccessService access = mock(CloudAccountAccessService.class);
+        CloudAccount mine = new CloudAccount();
+        mine.setId(ACCOUNT);
+        when(access.requireAccess(any(), any())).thenReturn(mine);
+        scopes = new QueryScopeFactory(new XamPulseAccessGuard(access, mock(CloudAccountRepository.class)), new XamPulseProperties());
+        user = new ClientUserDetails("u", "x", List.of(new SimpleGrantedAuthority("ROLE_XAMOPS")), 1L, 10L, "t");
+    }
+
+    /** An executor that answers each statement by what it reads, and records every statement it was given. */
+    private static ClickHouseExecutor executor(Function<String, List<Map<String, Object>>> bySql, List<ScopedSql> seen) {
+        ClickHouseExecutor ex = mock(ClickHouseExecutor.class);
+        when(ex.queryEach(any(), any())).thenAnswer(inv -> {
+            QueryScope scope = inv.getArgument(0);
+            @SuppressWarnings("unchecked")
+            Function<QueryScope, ScopedSql> fn = (Function<QueryScope, ScopedSql>) inv.getArgument(1);
+            List<ClickHouseExecutor.TenantRows> out = new ArrayList<>();
+            for (Long id : scope.accountIds()) {
+                ScopedSql q = fn.apply(scope.forTenant(id));
+                seen.add(q);
+                out.add(new ClickHouseExecutor.TenantRows(id, bySql.apply(q.sql())));
+            }
+            return out;
+        });
+        when(ex.query(any())).thenAnswer(inv -> {
+            ScopedSql q = inv.getArgument(0);
+            seen.add(q);
+            return bySql.apply(q.sql());
+        });
+        return ex;
+    }
+
+    private static Map<String, Object> row(Object... kv) {
+        Map<String, Object> r = new LinkedHashMap<>();
+        for (int i = 0; i < kv.length; i += 2) {
+            r.put((String) kv[i], kv[i + 1]);
+        }
+        return r;
+    }
+
+    private static List<Map<String, Object>> services() {
+        return List.of(
+                row("service", "web", "n_calls", 1200L, "n_errors", 6L, "t_ms", 9000.0, "mx_ms", 900.0, "p50", 40.0, "p95", 210.0, "p99", 600.0, "n_hosts", 2L, "last_min", 1_800_000_000L),
+                row("service", "api", "n_calls", 1000L, "n_errors", 0L, "t_ms", 5000.0, "mx_ms", 400.0, "p50", 20.0, "p95", 90.0, "p99", 150.0, "n_hosts", 1L, "last_min", 1_800_000_000L));
+    }
+
+    private static Function<String, List<Map<String, Object>>> mapData() {
+        return sql -> {
+            if (sql.contains("c.service AS caller")) {
+                return List.of(row("caller", "web", "callee", "api", "via", "api", "n_calls", 1000L, "n_errors", 3L, "p95", 95.0));
+            }
+            if (sql.contains("GROUP BY service, kind, db_system, peer")) {
+                return List.of(
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "api", "n_calls", 1000L, "n_errors", 3L, "p95", 97.0),
+                        row("service", "api", "kind", "CLIENT", "db_system", "postgresql", "peer", "db.internal", "n_calls", 3000L, "n_errors", 1L, "p95", 12.0),
+                        row("service", "api", "kind", "PRODUCER", "db_system", "", "peer", "kafka", "n_calls", 50L, "n_errors", 0L, "p95", 3.0),
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "api.stripe.com", "n_calls", 20L, "n_errors", 2L, "p95", 300.0),
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "", "n_calls", 5L, "n_errors", 0L, "p95", 1.0));
+            }
+            if (sql.contains("FROM xp_span_stats_1m") && sql.contains("GROUP BY service ORDER BY")) {
+                return services();
+            }
+            return List.of();
+        };
+    }
+
+    @Test
+    void theMapJoinsCallsToTheServicesThatAnsweredThemAndDrawsWhatIsNotInstrumented() {
+        List<ScopedSql> seen = new ArrayList<>();
+        ApmQueryService svc = new ApmQueryService(scopes, executor(mapData(), seen));
+        XpApm.Overview o = svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO);
+
+        assertEquals(List.of("web", "api"), o.services().stream().map(XpApm.Service::service).toList());
+        XpApm.Service web = o.services().get(0);
+        assertEquals(0.5, web.errorPct());
+        assertEquals(20.0, web.perMinute(), "1,200 requests in 60 minutes");
+        assertEquals(210.0, web.p95Ms());
+
+        Map<String, String> kinds = o.nodes().stream().collect(Collectors.toMap(XpApm.MapNode::id, XpApm.MapNode::kind));
+        assertEquals(Map.of("svc:7:web", "SERVICE", "svc:7:api", "SERVICE", "db:7:postgresql:db.internal", "DATABASE",
+                "queue:7:kafka", "QUEUE", "ext:7:api.stripe.com", "EXTERNAL"), kinds);
+        Map<String, Long> edges = o.edges().stream().collect(Collectors.toMap(e -> e.from() + ">" + e.to(), XpApm.MapEdge::calls));
+        assertEquals(Map.of("svc:7:web>svc:7:api", 1000L, "svc:7:api>db:7:postgresql:db.internal", 3000L,
+                "svc:7:api>queue:7:kafka", 50L, "svc:7:web>ext:7:api.stripe.com", 20L), edges,
+                "web's calls to api are counted once (from the join), and a call out with no target is not drawn");
+        assertFalse(o.mapSampled());
+        assertTrue(o.notes().isEmpty(), String.valueOf(o.notes()));
+        seen.forEach(q -> assertEquals(List.of(ACCOUNT), q.tenantIds()));
+    }
+
+    @Test
+    void awsApisAreOneNodeLoopbackIsNotDrawnTheLongTailFoldsAndSystemProcessesComeLast() {
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("GROUP BY service, kind, db_system, peer")) {
+                List<Map<String, Object>> out = new ArrayList<>(List.of(
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "ec2.ap-south-1.amazonaws.com", "n_calls", 100L, "n_errors", 1L, "p95", 80.0),
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "ec2.us-east-1.amazonaws.com", "n_calls", 50L, "n_errors", 0L, "p95", 210.0),
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "sts.amazonaws.com", "n_calls", 30L, "n_errors", 0L, "p95", 40.0),
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "logs-bucket.s3.amazonaws.com", "n_calls", 5L, "n_errors", 0L, "p95", 20.0),
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "127.0.0.1", "n_calls", 999L, "n_errors", 0L, "p95", 1.0)));
+                for (int i = 1; i <= 10; i++) {
+                    out.add(row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "h" + i + ".example.com", "n_calls", (long) (20 - i), "n_errors", 0L, "p95", 5.0));
+                }
+                return out;
+            }
+            if (sql.contains("GROUP BY service ORDER BY")) {
+                return List.of(
+                        row("service", "dockerd", "n_calls", 5000L, "n_errors", 0L, "t_ms", 9.0, "mx_ms", 1.0, "p50", 1.0, "p95", 1.0, "p99", 1.0, "n_hosts", 1L, "last_min", 1_800_000_000L),
+                        row("service", "web", "n_calls", 100L, "n_errors", 0L, "t_ms", 9.0, "mx_ms", 1.0, "p50", 1.0, "p95", 1.0, "p99", 1.0, "n_hosts", 1L, "last_min", 1_800_000_000L));
+            }
+            if (sql.contains("telemetry.sdk.name")) {
+                return List.of(row("service", "web", "sdk", "beyla", "lang", "java"));
+            }
+            return List.of();
+        };
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
+        XpApm.Overview o = svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO);
+
+        assertEquals(List.of("web", "dockerd"), o.services().stream().map(XpApm.Service::service).toList(), "apps first, busiest daemon after");
+        XpApm.Service web = o.services().get(0);
+        assertEquals("beyla", web.sdk());
+        assertEquals("java", web.language());
+        assertTrue(o.services().get(1).system());
+        assertTrue(o.nodes().stream().filter(n -> n.id().equals("svc:7:dockerd")).findFirst().orElseThrow().system());
+
+        XpApm.MapNode aws = o.nodes().stream().filter(n -> n.id().equals("aws:7")).findFirst().orElseThrow();
+        assertEquals("AWS APIs (3 services)", aws.label());
+        assertEquals(List.of("ec2 · 2 regions:150:1", "sts · global:30:0", "s3 · global:5:0"),
+                aws.members().stream().map(m -> m.label() + ":" + m.calls() + ":" + m.errors()).toList());
+        assertEquals(210.0, aws.members().get(0).p95Ms(), "the worst region's p95");
+        assertEquals(185L, o.edges().stream().filter(e -> e.to().equals("aws:7")).findFirst().orElseThrow().calls());
+
+        assertTrue(o.nodes().stream().noneMatch(n -> n.label().contains("127.0.0.1")), "a call to itself is not drawn");
+        List<String> hosts = o.nodes().stream().filter(n -> n.id().startsWith("ext:")).map(XpApm.MapNode::label).toList();
+        assertEquals(8, hosts.size(), "the 8 busiest remote hosts: " + hosts);
+        XpApm.MapNode more = o.nodes().stream().filter(n -> n.id().equals("ext-more:7")).findFirst().orElseThrow();
+        assertEquals("2 other hosts", more.label());
+        assertEquals(List.of("h9.example.com:11", "h10.example.com:10"), more.members().stream().map(m -> m.label() + ":" + m.calls()).toList());
+        assertEquals(21L, o.edges().stream().filter(e -> e.to().equals("ext-more:7")).findFirst().orElseThrow().calls());
+    }
+
+    @Test
+    void databaseCallsRecordedTheWrongWayRoundJoinTheCallersRealDatabase() {
+        // As on UAT: xamops-service's SQL to 10.30.21.26 is answered by the postgres service; 3,754 calls on pooled
+        // connections came with their ends reversed (an empty peer at ingest) and must not become a second database.
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("c.service AS caller")) {
+                return List.of(row("caller", "xamops-service", "callee", "postgres", "via", "10.30.21.26", "n_calls", 161_360L, "n_errors", 0L, "p95", 2.0));
+            }
+            if (sql.contains("GROUP BY service, kind, db_system, peer")) {
+                return List.of(
+                        row("service", "xamops-service", "kind", "CLIENT", "db_system", "postgresql", "peer", "10.30.21.26", "n_calls", 161_508L, "n_errors", 0L, "p95", 2.0),
+                        row("service", "xamops-service", "kind", "CLIENT", "db_system", "postgresql", "peer", "", "n_calls", 3754L, "n_errors", 0L, "p95", 1.0),
+                        row("service", "media-ops-service", "kind", "CLIENT", "db_system", "postgresql", "peer", "", "n_calls", 23L, "n_errors", 0L, "p95", 1.0),
+                        row("service", "media-ops-service", "kind", "CLIENT", "db_system", "postgresql", "peer", "10.0.0.9", "n_calls", 134L, "n_errors", 0L, "p95", 1.0),
+                        row("service", "billops-service", "kind", "CLIENT", "db_system", "mysql", "peer", "", "n_calls", 7L, "n_errors", 0L, "p95", 1.0));
+            }
+            if (sql.contains("GROUP BY service ORDER BY")) {
+                return List.of(row("service", "xamops-service", "n_calls", 470L, "n_errors", 0L, "t_ms", 9.0, "mx_ms", 1.0, "p50", 1.0, "p95", 1.0, "p99", 1.0, "n_hosts", 1L, "last_min", 1_800_000_000L));
+            }
+            return List.of();
+        };
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
+        XpApm.Overview o = svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO);
+        Map<String, Long> edges = o.edges().stream().collect(Collectors.toMap(e -> e.from() + ">" + e.to(), XpApm.MapEdge::calls));
+        assertEquals(165_114L, edges.get("svc:7:xamops-service>svc:7:postgres"), "the joined calls plus the reversed ones");
+        assertEquals(157L, edges.get("svc:7:media-ops-service>db:7:postgresql:10.0.0.9"), "media-ops' reversed calls join its own database");
+        assertEquals(List.of("db:7:mysql:", "db:7:postgresql:10.0.0.9"),
+                o.nodes().stream().filter(n -> "DATABASE".equals(n.kind())).map(XpApm.MapNode::id).sorted().toList(), "no database invented from a caller's own address");
+        assertEquals("mysql (address not seen)", o.nodes().stream().filter(n -> n.id().equals("db:7:mysql:")).findFirst().orElseThrow().label(),
+                "with nothing to join, it says the address was not seen");
+    }
+
+    @Test
+    void refusedConnectionsToAServicesBareAddressAreThatServicesFailures() {
+        // As on UAT during a redeploy: api-gateway reaches xamops-service as uat.xamops.com:8080; while it restarted,
+        // 103 connection attempts to its container address 192.168.176.5:8080 failed with nothing answering them.
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("c.service AS caller")) {
+                return List.of(
+                        row("caller", "api-gateway", "callee", "xamops-service", "via", "uat.xamops.com", "via_port", "8080", "n_calls", 4628L, "n_errors", 2L, "p95", 140.0),
+                        row("caller", "api-gateway", "callee", "frontend-app", "via", "uat.xamops.com", "via_port", "80", "n_calls", 191L, "n_errors", 0L, "p95", 1.0));
+            }
+            if (sql.contains("GROUP BY service, kind, db_system, peer")) {
+                return List.of(
+                        row("service", "api-gateway", "kind", "CLIENT", "db_system", "", "peer", "uat.xamops.com", "n_calls", 4819L, "n_errors", 2L, "p95", 140.0),
+                        row("service", "api-gateway", "kind", "CLIENT", "db_system", "", "peer", "192.168.176.5", "n_calls", 103L, "n_errors", 103L, "p95", 1.0),
+                        row("service", "api-gateway", "kind", "CLIENT", "db_system", "", "peer", "203.0.113.9", "n_calls", 4L, "n_errors", 0L, "p95", 9.0));
+            }
+            if (sql.contains("any(attrs['server.port']) AS port")) {
+                return List.of(row("service", "api-gateway", "peer", "192.168.176.5", "port", "8080"), row("service", "api-gateway", "peer", "203.0.113.9", "port", "443"));
+            }
+            if (sql.contains("GROUP BY service ORDER BY")) {
+                return List.of(row("service", "api-gateway", "n_calls", 4900L, "n_errors", 105L, "t_ms", 9.0, "mx_ms", 1.0, "p50", 1.0, "p95", 1.0, "p99", 1.0, "n_hosts", 1L, "last_min", 1_800_000_000L));
+            }
+            return List.of();
+        };
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
+        XpApm.Overview o = svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO);
+        XpApm.MapEdge toXamops = o.edges().stream().filter(e -> e.to().equals("svc:7:xamops-service")).findFirst().orElseThrow();
+        assertEquals(4731L, toXamops.calls());
+        assertEquals(105L, toXamops.errors(), "the refused connections are xamops-service's failures");
+        assertTrue(o.nodes().stream().noneMatch(n -> n.label().equals("192.168.176.5")), "not an outside host");
+        assertTrue(o.nodes().stream().anyMatch(n -> n.label().equals("203.0.113.9")), "an address on a port no service answers stays an outside host");
+    }
+
+    @Test
+    void longRangesSampleTheJoinByTraceAndSaySo() {
+        List<ScopedSql> seen = new ArrayList<>();
+        ApmQueryService svc = new ApmQueryService(scopes, executor(mapData(), seen));
+        XpApm.Overview o = svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(24 * 3600), TO);
+        XpApm.MapEdge webApi = o.edges().stream().filter(e -> e.to().equals("svc:7:api")).findFirst().orElseThrow();
+        assertEquals(4000L, webApi.calls(), "24 h: one trace in 4, scaled back up");
+        assertFalse(webApi.measured());
+        assertTrue(o.edges().stream().filter(e -> e.to().startsWith("db:")).allMatch(XpApm.MapEdge::measured), "calls out are exact");
+        assertTrue(o.mapSampled());
+        assertTrue(o.notes().get(0).contains("one trace in 4"), o.notes().get(0));
+        ScopedSql join = seen.stream().filter(q -> q.sql().contains("c.service AS caller")).findFirst().orElseThrow();
+        assertEquals(2, join.sql().split("cityHash64\\(trace_id\\) % \\? = 0", -1).length - 1, "both sides keep the same traces");
+    }
+
+    @Test
+    void noSpansSaysHowToSendThem() {
+        ApmQueryService svc = new ApmQueryService(scopes, executor(sql -> List.of(), new ArrayList<>()));
+        XpApm.Overview o = svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO);
+        assertTrue(o.services().isEmpty());
+        assertTrue(o.notes().get(0).startsWith("No spans in this range."), o.notes().get(0));
+    }
+
+    @Test
+    void aServicePageSplitsEndpointsFromCallsOutAndSharesTimeAcrossItsRequests() {
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("GROUP BY entry, held, kind, name, db_system, peer")) {
+                return List.of(
+                        row("entry", 1L, "kind", "SERVER", "name", "GET /api/dashboard", "db_system", "", "peer", "", "n_calls", 100L, "n_errors", 5L, "t_ms", 6000.0, "mx_ms", 900.0, "p50", 40.0, "p95", 200.0, "p99", 500.0),
+                        row("entry", 1L, "kind", "INTERNAL", "name", "CostSync.run", "db_system", "", "peer", "", "n_calls", 2L, "n_errors", 0L, "t_ms", 2000.0, "mx_ms", 1100.0, "p50", 1000.0, "p95", 1100.0, "p99", 1100.0),
+                        row("entry", 0L, "kind", "CLIENT", "name", "SELECT xamops.cost_data", "db_system", "postgresql", "peer", "db", "n_calls", 300L, "n_errors", 0L, "t_ms", 4000.0, "mx_ms", 300.0, "p50", 10.0, "p95", 40.0, "p99", 90.0),
+                        row("entry", 0L, "kind", "INTERNAL", "name", "DashboardController.get", "db_system", "", "peer", "", "n_calls", 100L, "n_errors", 0L, "t_ms", 5000.0, "mx_ms", 800.0, "p50", 30.0, "p95", 180.0, "p99", 400.0),
+                        // A SockJS poll: held open by design, so it is listed last and takes no share of the service's time.
+                        row("entry", 1L, "held", 1L, "kind", "SERVER", "name", "POST /xamops-ws/{id}/{id}/xhr", "db_system", "", "peer", "", "n_calls", 40L, "n_errors", 0L, "t_ms", 1_000_000.0, "mx_ms", 25000.0, "p50", 25000.0, "p95", 25000.0, "p99", 25000.0),
+                        // Its own health check over loopback: listed, but not one of its requests.
+                        row("entry", 1L, "held", 2L, "kind", "SERVER", "name", "GET /health", "db_system", "", "peer", "", "n_calls", 120L, "n_errors", 0L, "t_ms", 60.0, "mx_ms", 2.0, "p50", 0.5, "p95", 1.0, "p99", 2.0));
+            }
+            if (sql.contains("AS t, sum(calls)")) {
+                return List.of(row("t", 1_800_000_000L, "n_calls", 30L, "n_errors", 3L, "p50", 40.0, "p95", 200.0, "p99", 500.0));
+            }
+            if (sql.contains("GROUP BY instance_id")) {
+                return List.of(row("instance_id", "i-1", "n_calls", 102L, "n_errors", 5L));
+            }
+            if (sql.contains("GROUP BY service ORDER BY")) {
+                return List.of(row("service", "web", "n_calls", 102L, "n_errors", 5L, "t_ms", 8000.0, "mx_ms", 1100.0, "p50", 40.0, "p95", 200.0, "p99", 900.0, "n_hosts", 1L, "last_min", 1_800_000_000L));
+            }
+            return List.of();
+        };
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
+        XpApm.ServiceDetail d = svc.service(user, ACCOUNT, "web", TO.minusSeconds(3600), TO, null);
+        assertEquals(List.of("GET /api/dashboard", "CostSync.run", "POST /xamops-ws/{id}/{id}/xhr", "GET /health"), d.endpoints().stream().map(XpApm.Operation::name).toList(),
+                "requests and jobs, then what is held open or from itself");
+        assertTrue(d.endpoints().get(2).held());
+        assertFalse(d.endpoints().get(2).fromItself());
+        assertTrue(d.endpoints().get(3).held());
+        assertTrue(d.endpoints().get(3).fromItself());
+        assertEquals(0.0, d.endpoints().get(2).timeSharePct(), "waiting held open is not work");
+        assertEquals(75.0, d.endpoints().get(0).timeSharePct(), "6 of the 8 s spent in requests and jobs");
+        assertEquals(List.of("SELECT xamops.cost_data"), d.callsOut().stream().map(XpApm.Operation::name).toList(), "inner work is not a call out");
+        assertEquals(50.0, d.callsOut().get(0).timeSharePct());
+        assertEquals(60, d.stepSec());
+        assertEquals(30.0, d.series().get(0).perMinute());
+        assertEquals(1_800_000_000_000L, d.series().get(0).t());
+        assertEquals("i-1", d.hosts().get(0).instanceId());
+    }
+
+    @Test
+    void aSelectedServiceConnectionListsTheCalleeEndpointsItActuallyReached() {
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("s.name AS request")) {
+                return List.of(
+                        row("request", "GET /api/orders/{id}", "n_calls", 18L, "n_errors", 1L, "codes", List.of(200, 500),
+                                "p50", 12.0, "p95", 81.0, "last_ms", 1_795_700_000_000L,
+                                "ex_trace", "35963a666f85cb82c71da27937809818", "ex_ms", 1_795_700_000_000L, "ex_failed", 1L),
+                        row("request", "POST /api/orders", "n_calls", 7L, "n_errors", 0L, "codes", List.of(201),
+                                "p50", 21.0, "p95", 55.0, "last_ms", 1_795_699_000_000L,
+                                "ex_trace", "45963a666f85cb82c71da27937809818", "ex_ms", 1_795_699_000_000L, "ex_failed", 0L));
+            }
+            return List.of();
+        };
+        List<ScopedSql> seen = new ArrayList<>();
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, seen));
+        XpApm.ServiceCalls detail = svc.serviceCalls(user, ACCOUNT, "api-gateway", "orders-api", TO.minusSeconds(3600), TO);
+
+        assertEquals("api-gateway", detail.caller());
+        assertEquals("orders-api", detail.callee());
+        assertEquals(List.of("GET /api/orders/{id}", "POST /api/orders"), detail.calls().stream().map(XpApm.ServiceCall::request).toList());
+        assertEquals(List.of(200, 500), detail.calls().get(0).statusCodes());
+        assertTrue(detail.calls().get(0).exampleFailed());
+        assertEquals(81.0, detail.calls().get(0).p95Ms());
+        ScopedSql query = seen.stream().filter(q -> q.sql().contains("s.name AS request")).findFirst().orElseThrow();
+        assertTrue(query.params().containsAll(List.of("api-gateway", "orders-api")), String.valueOf(query.params()));
+        assertEquals(List.of(ACCOUNT), query.tenantIds());
+    }
+
+    @Test
+    void aTraceIsAssembledInStartOrderWithItsOrphansAndContainerNames() {
+        String cid = "ab".repeat(32);
+        Function<String, List<Map<String, Object>>> data = sql -> sql.contains("AND trace_id = ?") ? List.of(
+                span("aaaaaaaaaaaaaaa1", "", "web", "GET /api/dashboard", "SERVER", 1_800_000_000_000_000L, 412_000_000L, "ERROR", cid),
+                span("aaaaaaaaaaaaaaa2", "aaaaaaaaaaaaaaa1", "web", "SELECT x", "CLIENT", 1_800_000_000_010_000L, 360_000_000L, "UNSET", cid),
+                span("bbbbbbbbbbbbbbb1", "fffffffffffffff9", "api", "GET /x", "SERVER", 1_800_000_000_100_000L, 50_000_000L, "OK", "")) : List.of();
+        ContainerNameService names = mock(ContainerNameService.class);
+        when(names.names(anyLong())).thenReturn(Map.of(cid, "xamops-service"));
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
+        svc.setContainerNames(names);
+        XpApm.Trace t = svc.trace(user, ACCOUNT, "0123456789abcdef0123456789abcdef", TO);
+        assertEquals(3, t.spans().size());
+        assertEquals(2, t.services());
+        assertEquals(1, t.errors());
+        assertEquals(412.0, t.durationMs());
+        assertEquals(10.0, t.spans().get(1).startMs(), 1e-9);
+        assertEquals("xamops-service", t.spans().get(0).containerName());
+        assertNull(t.spans().get(0).parentSpanId());
+        assertNull(t.spans().get(2).containerId());
+        assertTrue(t.notes().get(0).startsWith("1 span's parent was not received"), t.notes().get(0));
+        assertFalse(t.truncated());
+    }
+
+    @Test
+    void anUnknownLatencyNeverBreaksTheMap() {
+        // A line whose calls were all held open has no latency; merging it with one that has must not throw (it did on 24 h).
+        assertNull(ApmQueryService.max(null, null));
+        assertEquals(5.0, ApmQueryService.max(null, 5.0));
+        assertEquals(5.0, ApmQueryService.max(5.0, null));
+        assertEquals(7.0, ApmQueryService.max(5.0, 7.0));
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("c.service AS caller")) {
+                Map<String, Object> held = row("caller", "web", "callee", "api", "via", "api", "via_port", "8080", "n_calls", 10L, "n_errors", 0L);
+                held.put("p95", Double.NaN); // every call held open: no latency
+                return List.of(held, row("caller", "web", "callee", "api", "via", "api", "via_port", "8081", "n_calls", 5L, "n_errors", 0L, "p95", 12.0),
+                        row("caller", "web", "callee", "api", "via", "api", "via_port", "8082", "n_calls", 5L, "n_errors", 0L, "p95", 0.0));
+            }
+            return sql.contains("GROUP BY service ORDER BY") ? services() : List.of();
+        };
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
+        XpApm.MapEdge e = svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO).edges().get(0);
+        assertEquals(20L, e.calls());
+        assertEquals(12.0, e.p95Ms());
+    }
+
+    @Test
+    void anOutsideAddressSaysWhatWasCalledAndNamesAnAzureIp() {
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("AS ex_trace")) {
+                return List.of(row("service", "xamops-service", "request", "GET /subscriptions/{id}/providers/Microsoft.Security/assessments",
+                        "n_calls", 4L, "n_failed", 0L, "n_noresp", 4L, "codes", List.of(0), "p50", 12100.0, "p95", 17300.0, "last_ms", 1_795_700_000_000L,
+                        "ex_trace", "35963a666f85cb82c71da27937809818", "ex_ms", 1_795_700_000_000L, "ex_failed", 0L),
+                        row("service", "xamops-service", "request", "GET /subscriptions/{id}/providers/Microsoft.Web/sites", "n_calls", 2L, "n_failed", 2L,
+                        "n_noresp", 0L, "codes", List.of(499), "p50", 65600.0, "p95", 66200.0, "last_ms", 1_795_700_001_000L,
+                        "ex_trace", "45963a666f85cb82c71da27937809818", "ex_ms", 1_795_700_001_000L, "ex_failed", 1L));
+            }
+            return List.of();
+        };
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
+        XpApm.PeerCalls p = svc.peerCalls(user, ACCOUNT, TO.minusSeconds(86_400), TO, List.of("4.150.240.10"));
+        assertEquals("Azure Resource Manager", p.recognized());
+        assertEquals(2, p.calls().size());
+        assertEquals(4L, p.calls().get(0).noResponse());
+        assertEquals(List.of(), p.calls().get(0).statusCodes(), "status 0 is no status");
+        assertEquals(List.of(499), p.calls().get(1).statusCodes());
+        assertTrue(p.calls().get(1).exampleFailed());
+        assertEquals(Instant.ofEpochMilli(1_795_700_001_000L), p.calls().get(1).lastSeen());
+
+        Function<String, List<Map<String, Object>>> map = sql -> {
+            if (sql.contains("GROUP BY service, kind, db_system, peer")) {
+                return List.of(row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "4.150.240.10", "n_calls", 34L, "n_errors", 6L, "p95", 66000.0));
+            }
+            if (sql.contains("groupUniqArray(5)")) {
+                return List.of(row("peer", "4.150.240.10", "paths", List.of("/subscriptions/904f8213-cabb-4591-b6e4-2cb80ac93158/providers/Microsoft.Web/sites")));
+            }
+            return sql.contains("GROUP BY service ORDER BY") ? services() : List.of();
+        };
+        ApmQueryService svc2 = new ApmQueryService(scopes, executor(map, new ArrayList<>()));
+        assertEquals("Azure Resource Manager · 4.150.240.10", svc2.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO).nodes().stream()
+                .filter(n -> n.id().equals("ext:7:4.150.240.10")).findFirst().orElseThrow().label());
+    }
+
+    /** DNS answers the agents saw: which name each address was looked up as, newest first per address. */
+    private static List<Map<String, Object>> dnsRows(String sql) {
+        if (sql.contains("FROM xp_dns_names") && sql.contains("GROUP BY ip, name")) {
+            return List.of(
+                    row("ip", "10.30.1.5", "name", "xamops.cluster-c1.ap-south-1.rds.amazonaws.com", "seen_ms", 2L, "n_hosts", 1L),
+                    row("ip", "10.30.21.26", "name", "ip-10-30-21-26.ap-south-1.compute.internal", "seen_ms", 2L, "n_hosts", 1L),
+                    row("ip", "100.48.178.241", "name", "api.upwind.io", "seen_ms", 2L, "n_hosts", 1L),
+                    row("ip", "104.18.1.1", "name", "api.stripe.com", "seen_ms", 3L, "n_hosts", 1L),
+                    row("ip", "104.18.1.1", "name", "files.stripe.com", "seen_ms", 1L, "n_hosts", 1L),
+                    row("ip", "3.213.224.246", "name", "api.upwind.io", "seen_ms", 2L, "n_hosts", 2L),
+                    row("ip", "52.94.0.10", "name", "sts.ap-south-1.amazonaws.com", "seen_ms", 2L, "n_hosts", 1L));
+        }
+        if (sql.contains("FROM xp_dns_names") && sql.contains("GROUP BY name, ip")) {
+            return List.of(row("name", "api.upwind.io", "ip", "3.213.224.246", "seen_ms", 2L),
+                    row("name", "api.upwind.io", "ip", "100.48.178.241", "seen_ms", 1L));
+        }
+        return null;
+    }
+
+    @Test
+    void bareIpsAreDrawnAsTheNamesTheirHostsLookedThemUpAs() {
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            List<Map<String, Object>> dns = dnsRows(sql);
+            if (dns != null) {
+                return dns;
+            }
+            if (sql.contains("GROUP BY service, kind, db_system, peer")) {
+                return List.of(
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "3.213.224.246", "n_calls", 120L, "n_errors", 120L, "p95", 50.0),
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "100.48.178.241", "n_calls", 80L, "n_errors", 80L, "p95", 60.0),
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "api.upwind.io", "n_calls", 5L, "n_errors", 0L, "p95", 40.0),
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "52.94.0.10", "n_calls", 6L, "n_errors", 6L, "p95", 30.0),
+                        row("service", "api", "kind", "CLIENT", "db_system", "postgresql", "peer", "10.30.1.5", "n_calls", 300L, "n_errors", 0L, "p95", 4.0),
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "104.18.1.1", "n_calls", 10L, "n_errors", 0L, "p95", 90.0),
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "8.8.4.4", "n_calls", 1L, "n_errors", 0L, "p95", 9.0),
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "10.30.21.26", "n_calls", 4L, "n_errors", 0L, "p95", 2.0));
+            }
+            return sql.contains("GROUP BY service ORDER BY") ? services() : List.of();
+        };
+        List<ScopedSql> seen = new ArrayList<>();
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, seen));
+        XpApm.Overview o = svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO);
+        Map<String, XpApm.MapNode> nodes = o.nodes().stream().collect(Collectors.toMap(XpApm.MapNode::id, n -> n));
+
+        // One card for the API, whichever address it answered at, with the addresses listed (busiest first).
+        XpApm.MapNode upwind = nodes.get("ext:7:api.upwind.io");
+        assertEquals("api.upwind.io", upwind.label());
+        assertEquals(List.of("3.213.224.246", "100.48.178.241", "api.upwind.io"), upwind.members().stream().map(XpApm.Member::label).toList());
+        assertFalse(nodes.containsKey("ext:7:3.213.224.246"));
+        XpApm.MapEdge toUpwind = o.edges().stream().filter(e -> e.to().equals("ext:7:api.upwind.io")).findFirst().orElseThrow();
+        assertEquals(205L, toUpwind.calls());
+        assertEquals(200L, toUpwind.errors());
+        // An AWS endpoint reached by IP is an AWS API like the others.
+        assertTrue(nodes.get("aws:7").members().stream().anyMatch(m -> m.label().startsWith("sts")), String.valueOf(nodes.get("aws:7").members()));
+        assertFalse(nodes.containsKey("ext:7:52.94.0.10"));
+        // A database reached by IP keeps its node (other calls join it by address) but shows its host name.
+        assertEquals("postgresql on xamops.cluster-c1.ap-south-1.rds.amazonaws.com", nodes.get("db:7:postgresql:10.30.1.5").label());
+        // A shared address that answered to two names says so.
+        assertEquals("api.stripe.com (or files.stripe.com)", nodes.get("ext:7:api.stripe.com").label());
+        // No answer seen: the address, as before.
+        assertEquals("8.8.4.4", nodes.get("ext:7:8.8.4.4").label());
+        // EC2's own host name only restates the address: the address it stays.
+        assertEquals("10.30.21.26", nodes.get("ext:7:10.30.21.26").label());
+        ScopedSql lookup = seen.stream().filter(q -> q.sql().contains("FROM xp_dns_names")).findFirst().orElseThrow();
+        assertEquals(ACCOUNT, lookup.params().get(0), "the lookup is the tenant's own");
+        assertFalse(lookup.params().contains("api.upwind.io"), "only addresses are looked up");
+
+        // The calls panel of a named API reads the calls made by name and at each address it was looked up to.
+        seen.clear();
+        svc.peerCalls(user, ACCOUNT, TO.minusSeconds(3600), TO, List.of("api.upwind.io"));
+        ScopedSql calls = seen.stream().filter(q -> q.sql().contains("AS ex_trace")).findFirst().orElseThrow();
+        assertTrue(calls.params().containsAll(List.of("api.upwind.io", "3.213.224.246", "100.48.178.241")), String.valueOf(calls.params()));
+    }
+
+    @Test
+    void aServicesCallsOutAndATracesSpansNameTheAddressesTheyReached() {
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            List<Map<String, Object>> dns = dnsRows(sql);
+            if (dns != null) {
+                return dns;
+            }
+            if (sql.contains("GROUP BY entry, held, kind, name, db_system, peer")) {
+                return List.of(row("entry", 0L, "kind", "CLIENT", "name", "POST /oauth/token", "db_system", "", "peer", "3.213.224.246", "n_calls", 10L,
+                        "n_errors", 10L, "t_ms", 100.0, "mx_ms", 20.0, "p50", 10.0, "p95", 15.0, "p99", 20.0));
+            }
+            if (sql.contains("AND trace_id = ?")) {
+                Map<String, Object> s1 = span("aaaaaaaaaaaaaaa1", "", "upwind-agent", "POST /oauth/token", "CLIENT", 1_800_000_000_000_000L, 1_000_000L, "ERROR", "");
+                s1.put("peer", "3.213.224.246");
+                return List.of(s1);
+            }
+            return List.of();
+        };
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
+        assertEquals("api.upwind.io (3.213.224.246)", svc.service(user, ACCOUNT, "web", TO.minusSeconds(3600), TO, null).callsOut().get(0).peer());
+        assertEquals("api.upwind.io (3.213.224.246)", svc.trace(user, ACCOUNT, "0123456789abcdef0123456789abcdef", TO).spans().get(0).peer());
+    }
+
+    @Test
+    void noDnsAnswersOrAFailedLookupLeavesTheAddresses() {
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("FROM xp_dns_names")) {
+                throw new IllegalStateException("table missing");
+            }
+            if (sql.contains("GROUP BY service, kind, db_system, peer")) {
+                return List.of(row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "3.213.224.246", "n_calls", 3L, "n_errors", 0L, "p95", 5.0));
+            }
+            return sql.contains("GROUP BY service ORDER BY") ? services() : List.of();
+        };
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
+        assertTrue(svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO).nodes().stream().anyMatch(n -> n.id().equals("ext:7:3.213.224.246")));
+        assertEquals(List.of("api.upwind.io"), svc.peerCalls(user, ACCOUNT, TO.minusSeconds(3600), TO, List.of("api.upwind.io")).peers());
+    }
+
+    @Test
+    void theLongTailFoldsByAddressWhateverTheCardSays() {
+        Map<String, XpApm.MapNode> nodes = new LinkedHashMap<>();
+        Map<String, XpApm.MapEdge> edges = new LinkedHashMap<>();
+        for (int i = 0; i < ApmQueryService.MAX_REMOTE_HOSTS + 3; i++) {
+            String id = "ext:7:h" + i + ".example.com";
+            nodes.put(id, new XpApm.MapNode(id, "h" + i + ".example.com (or other.example.com)", "EXTERNAL", 7L, null, null, null, null));
+            edges.put("svc:7:web>" + id, new XpApm.MapEdge("svc:7:web", id, 100L - i, 0L, 1.0, true));
+        }
+        nodes.put("ext:7:2603:1030:7::1", new XpApm.MapNode("ext:7:2603:1030:7::1", "2603:1030:7::1", "EXTERNAL", 7L, null, null, null, null));
+        edges.put("svc:7:web>ext:7:2603:1030:7::1", new XpApm.MapEdge("svc:7:web", "ext:7:2603:1030:7::1", 1L, 0L, 1.0, true));
+        Map<String, Map<String, ApmQueryService.Agg>> members = new LinkedHashMap<>();
+        ApmQueryService.foldLongTail(nodes, edges, members);
+        assertTrue(members.get("ext-more:7").keySet().containsAll(List.of("h10.example.com", "2603:1030:7::1")), String.valueOf(members.get("ext-more:7").keySet()));
+        assertEquals("2603:1030:7::1", ApmQueryService.peerOfId("ext:7:2603:1030:7::1"));
+    }
+
+    @Test
+    void hostsOnlySystemProcessesCallTakeNoneOfTheApplicationsPlaces() {
+        Map<String, XpApm.MapNode> nodes = new LinkedHashMap<>();
+        Map<String, XpApm.MapEdge> edges = new LinkedHashMap<>();
+        nodes.put("svc:7:web", new XpApm.MapNode("svc:7:web", "web", "SERVICE", 7L, "web", 1L, 0L, null, false, List.of()));
+        nodes.put("svc:7:xampulse-agent", new XpApm.MapNode("svc:7:xampulse-agent", "xampulse-agent", "SERVICE", 7L, "xampulse-agent", 1L, 0L, null, true, List.of()));
+        for (int i = 0; i < 5; i++) { // busy, but only the agent calls them
+            String id = "ext:7:localhost:" + (13133 + i);
+            nodes.put(id, new XpApm.MapNode(id, "localhost:" + (13133 + i), "EXTERNAL", 7L, null, null, null, null));
+            edges.put("svc:7:xampulse-agent>" + id, new XpApm.MapEdge("svc:7:xampulse-agent", id, 1000L, 0L, 1.0, true));
+        }
+        for (int i = 0; i < ApmQueryService.MAX_REMOTE_HOSTS; i++) {
+            String id = "ext:7:api" + i + ".example.com";
+            nodes.put(id, new XpApm.MapNode(id, "api" + i + ".example.com", "EXTERNAL", 7L, null, null, null, null));
+            edges.put("svc:7:web>" + id, new XpApm.MapEdge("svc:7:web", id, 10L - i, 0L, 1.0, true));
+        }
+        ApmQueryService.foldLongTail(nodes, edges, new LinkedHashMap<>());
+        assertFalse(nodes.containsKey("ext-more:7"), "the app's 8 APIs each keep a card");
+        assertTrue(nodes.containsKey("ext:7:localhost:13133"), "the agent's own endpoints stay, hidden with it by default");
+    }
+
+    @Test
+    void stepsKeepAboutAHundredAndTwentyPoints() {
+        assertEquals(60, ApmQueryService.stepFor(3600));
+        assertEquals(300, ApmQueryService.stepFor(6 * 3600));
+        assertEquals(900, ApmQueryService.stepFor(24 * 3600));
+        assertEquals(21600, ApmQueryService.stepFor(30L * 24 * 3600), "30 days in 120 points of 6 h");
+    }
+
+    private static Map<String, Object> span(String id, String parent, String service, String name, String kind, long tsUs, long durNs, String status, String cid) {
+        return row("trace_id", "0123456789abcdef0123456789abcdef", "span_id", id, "parent_span_id", parent, "service", service, "name", name,
+                "kind", kind, "ts_us", tsUs, "duration_ns", durNs, "status", status, "status_message", "", "instance_id", "i-1",
+                "container_id", cid, "http_method", "GET", "http_route", "/api/dashboard", "http_status", 500L, "url_path", "",
+                "peer", "", "db_system", "", "db_name", "", "db_statement", "", "messaging_system", "", "exception_type", "",
+                "exception_message", "", "exception_stack", "", "attrs", Map.of("k", "v"), "resource", Map.of());
+    }
+}

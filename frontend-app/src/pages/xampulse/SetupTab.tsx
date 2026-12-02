@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Settings2 } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { inPageState } from '../../utils/inPageNavigation';
 import { isXpDemo } from '../../api/xampulseApi';
 import { xampulseSetupApi } from '../../api/xampulseSetupApi';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
@@ -15,6 +16,7 @@ import { useIsXpAdmin } from '../../components/XamPulse/shell/useXamTabAccess';
 import { UsagePanel } from './InsightsTab';
 import { formatAgo, formatDateTime, formatPct } from '../../utils/xampulse/format';
 import type { XpCollectionLevel, XpLogSource, XpSetupOverview, XpSetupPlanResponse } from '../../types/xampulse';
+import { TraceSetupHelp } from '../../components/XamPulse/apm/TraceSetupHelp';
 
 type Sub = 'connect' | 'sources' | 'agents' | 'storage' | 'trust' | 'usage' | 'audit';
 const SUBS: [Sub, string][] = [['connect', 'Connect'], ['sources', 'Sources'], ['agents', 'Agents'], ['storage', 'Storage'], ['trust', 'Trust'], ['usage', 'Usage'], ['audit', 'Audit']];
@@ -42,6 +44,34 @@ const ConnectSummary: React.FC<{ o: XpSetupOverview; onChange: () => void; onDis
     </div>
   </>
 );
+
+/** Account switch for the eBPF tracer the install document adds to each covered Linux server. */
+const AppTracingSwitch: React.FC<{ accountId: number; o: XpSetupOverview | undefined; admin: boolean }> = ({ accountId, o, admin }) => {
+  const client = useQueryClient();
+  const save = useMutation({
+    mutationFn: (enabled: boolean) => xampulseSetupApi.setAppTracing(accountId, enabled),
+    onSuccess: () => { void client.invalidateQueries({ queryKey: ['xp'] }); },
+  });
+  const connected = o !== undefined && o.state !== 'NOT_SET_UP' && o.state !== 'DISCONNECTED';
+  const on = save.isPending ? save.variables : o?.appTracing !== false;
+  return (
+    <div className="xp-apm-auto" style={{ marginBottom: 12 }}>
+      <label className="xp-row" style={{ gap: 8, alignItems: 'center' }}>
+        <input type="checkbox" checked={on} disabled={!admin || !connected || save.isPending} onChange={(e) => save.mutate(e.target.checked)} />
+        <strong>Trace apps automatically (eBPF)</strong>
+        {connected && <StatusPill health={on ? 'OK' : 'NO_DATA'} label={on ? 'on' : 'off'} />}
+      </label>
+      <p className="xp-muted" style={{ margin: '6px 0 0' }}>
+        Every Linux server XamPulse watches, picked by ID or by tag (Auto Scaling groups included), gets a tracer with the agent:
+        requests between its programs, with method, route, status code, duration and SQL statement text. Request and response
+        bodies are never read into XamPulse, and the redaction rules apply to every span. A change reaches each server within 30 minutes.
+      </p>
+      {!connected && <p className="xp-muted">Connect the account first.</p>}
+      {connected && !admin && <p className="xp-muted">Only administrators can change this.</p>}
+      {save.error && <p className="xp-err" role="alert">{friendlyError(save.error)}</p>}
+    </div>
+  );
+};
 
 const SourcesView: React.FC<{ accountId: number; admin: boolean }> = ({ accountId, admin }) => {
   const q = useSources(accountId, admin);
@@ -164,14 +194,17 @@ const SetupTab: React.FC = () => {
   const setup = useSetupOverview(account?.cloudAccountId);
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const requested = params.get('view');
   const sub: Sub = SUBS.some(([id]) => id === requested) ? requested as Sub : 'connect';
   const selectSub = (next: Sub) => setParams((current) => {
     const copy = new URLSearchParams(current);
     copy.set('view', next);
     return copy;
-  }, { replace: true });
-  const [editing, setEditing] = useState(false);
+  }, { replace: true, state: inPageState(location) }); // stays mounted: see utils/inPageNavigation
+  // Infrastructure "Enable deep monitoring" links here with ?enable=i-1,i-2: open the wizard with them ticked.
+  const enableIds = useMemo(() => (params.get('enable') ?? '').split(',').map((v) => v.trim()).filter((v) => /^i-[0-9a-f]{8,17}$/.test(v)), [params]);
+  const [editing, setEditing] = useState(enableIds.length > 0);
   const [disconnecting, setDisconnecting] = useState(false);
   const [plan, setPlan] = useState<XpSetupPlanResponse | null>(null);
   const status = useXpStatus();
@@ -193,9 +226,17 @@ const SetupTab: React.FC = () => {
         </div>
       )}
       {sub === 'connect' && (setup.isLoading ? <SkeletonBlock height={300} /> : setup.error ? <ErrorState error={setup.error} onRetry={() => { void setup.refetch(); }} /> : needsWizard
-        ? <OnboardingWizard account={account} onPlanned={setPlan} onConnected={() => { void client.invalidateQueries({ queryKey: ['xp'] }); }} />
+        ? <OnboardingWizard account={account} onPlanned={setPlan} preselect={enableIds} onConnected={() => { void client.invalidateQueries({ queryKey: ['xp'] }); }} />
         : setup.data && <ConnectSummary o={setup.data} admin={admin} onChange={() => setEditing(true)} onDisconnect={() => setDisconnecting(true)} />)}
-      {sub === 'sources' && <SourcesView accountId={account.cloudAccountId} admin={admin} />}
+      {sub === 'sources' && (
+        <>
+          <SourcesView accountId={account.cloudAccountId} admin={admin} />
+          <Card title="Application traces (APM)" id="xp-traces">
+            <AppTracingSwitch accountId={account.cloudAccountId} o={setup.data} admin={admin} />
+            <TraceSetupHelp />
+          </Card>
+        </>
+      )}
       {sub === 'agents' && <AgentsView accountId={account.cloudAccountId} admin={admin} />}
       {sub === 'storage' && (setup.data ? <StorageView o={setup.data} plan={plan} /> : <SkeletonBlock height={200} />)}
       {sub === 'trust' && <TrustPanel accountId={account.cloudAccountId} />}

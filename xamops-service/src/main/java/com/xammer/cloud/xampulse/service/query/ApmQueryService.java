@@ -1,0 +1,792 @@
+package com.xammer.cloud.xampulse.service.query;
+
+import com.xammer.cloud.security.ClientUserDetails;
+import com.xammer.cloud.xampulse.dto.XpApm;
+import com.xammer.cloud.xampulse.exception.XamPulseException;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * APM reads: services (their requests and jobs), the map between them, one service's page and whole traces, from the
+ * spans apps send through the XamPulse agent on their host (V013). Every number is measured; a latency with no calls
+ * behind it is null. The service-to-service part of the map joins client spans to their server children, so on long
+ * ranges it reads one trace in N (the same traces on both sides) and says so.
+ */
+@Service("xpApmQueryService")
+@ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
+public class ApmQueryService {
+
+    /** The join behind the map reads at most this many hours of spans in full; longer ranges are sampled by trace. */
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ApmQueryService.class);
+
+    static final long MAP_FULL_HOURS = 6;
+    /** What traced a service is read from its spans in the last hour of the range. */
+    static final Duration SDK_WINDOW = Duration.ofHours(1);
+    /** Remote hosts drawn one by one; the rest of the long tail becomes one node. */
+    static final int MAX_REMOTE_HOSTS = 8;
+    /** A trace opened without a time hint is looked for in the last week. */
+    static final Duration TRACE_LOOKBACK = Duration.ofDays(7);
+    /** Around a known time (a log line, a list row), a trace is looked for this far either side. */
+    static final Duration TRACE_AROUND = Duration.ofHours(1);
+    private static final int[] STEPS = {60, 120, 300, 600, 900, 1800, 3600, 10800, 21600, 43200, 86400};
+
+    private final QueryScopeFactory scopes;
+    private final ClickHouseExecutor executor;
+    private final TenantScopedQueryBuilder builder = new TenantScopedQueryBuilder();
+    private ContainerNameService containerNames;
+
+    public ApmQueryService(QueryScopeFactory scopes, ClickHouseExecutor executor) {
+        this.scopes = scopes;
+        this.executor = executor;
+    }
+
+    @Autowired(required = false)
+    public void setContainerNames(ContainerNameService containerNames) {
+        this.containerNames = containerNames;
+    }
+
+    // ---- services and the map ----
+
+    public XpApm.Overview overview(ClientUserDetails user, List<Long> accountIds, Instant from, Instant to) {
+        QueryScope scope = scopes.build(user, accountIds, from, to);
+        double minutes = Math.max(1.0, scope.rangeSeconds() / 60.0);
+        List<XpApm.Service> services = new ArrayList<>();
+        for (ClickHouseExecutor.TenantRows tr : executor.queryEach(scope, builder::apmServices)) {
+            for (Map<String, Object> r : tr.rows()) {
+                services.add(service(tr.tenantId(), r, minutes));
+            }
+        }
+        // What traced each service (an OpenTelemetry SDK, or an eBPF tracer such as Beyla), from its latest spans.
+        if (!services.isEmpty()) {
+            Map<String, String[]> sdks = new HashMap<>();
+            QueryScope recent = scope.withRange(scope.to().minus(SDK_WINDOW).isAfter(scope.from()) ? scope.to().minus(SDK_WINDOW) : scope.from(), scope.to());
+            for (ClickHouseExecutor.TenantRows tr : executor.queryEach(recent, builder::apmServiceSdks)) {
+                for (Map<String, Object> r : tr.rows()) {
+                    sdks.put(tr.tenantId() + "|" + Rows.s(r, "service"), new String[] {Rows.s(r, "sdk"), Rows.s(r, "lang")});
+                }
+            }
+            services.replaceAll(s -> {
+                String[] k = sdks.getOrDefault(s.accountId() + "|" + s.service(), new String[] {"", ""});
+                return new XpApm.Service(s.accountId(), s.service(), s.calls(), s.errors(), s.errorPct(), s.perMinute(), s.p50Ms(), s.p95Ms(),
+                        s.p99Ms(), s.maxMs(), s.hosts(), s.lastSeen(), ApmPeers.isSystem(s.service()), emptyToNull(k[0]), emptyToNull(k[1]));
+            });
+        }
+        services.sort(Comparator.comparing(XpApm.Service::system).thenComparing(Comparator.comparingLong(XpApm.Service::calls).reversed()));
+
+        long hours = Math.max(1, Duration.between(scope.from(), scope.to()).toHours());
+        int sample = (int) Math.min(1000, Math.max(1, (hours + MAP_FULL_HOURS - 1) / MAP_FULL_HOURS));
+        Map<String, XpApm.MapNode> nodes = new LinkedHashMap<>();
+        Map<String, XpApm.MapEdge> edges = new LinkedHashMap<>();
+        Map<Long, Set<String>> known = new HashMap<>();
+        for (XpApm.Service s : services) {
+            known.computeIfAbsent(s.accountId(), k -> new HashSet<>()).add(s.service());
+            nodes.put(svcId(s.accountId(), s.service()), new XpApm.MapNode(svcId(s.accountId(), s.service()), s.service(), "SERVICE",
+                    s.accountId(), s.service(), s.calls(), s.errors(), s.p95Ms(), s.system(), List.of()));
+        }
+        // Instrumented callees: a client span answered by another service's server span.
+        Set<String> answered = new HashSet<>(); // account|caller|peer
+        Map<String, String> answeredBy = new HashMap<>(); // account|caller|peer -> the service that answered
+        Map<String, String> byPort = new HashMap<>(); // account|caller|port -> the one service reached there ("" if several)
+        if (!services.isEmpty()) {
+            for (ClickHouseExecutor.TenantRows tr : executor.queryEach(scope, s -> builder.apmEdges(s, sample))) {
+                for (Map<String, Object> r : tr.rows()) {
+                    String caller = Rows.s(r, "caller");
+                    String callee = Rows.s(r, "callee");
+                    answered.add(tr.tenantId() + "|" + caller + "|" + Rows.s(r, "via"));
+                    answeredBy.merge(tr.tenantId() + "|" + caller + "|" + Rows.s(r, "via"), callee, (a, b) -> a);
+                    String port = Rows.s(r, "via_port");
+                    if (!port.isEmpty()) {
+                        byPort.merge(tr.tenantId() + "|" + caller + "|" + port, callee, (a, b) -> a.equals(b) ? a : "");
+                    }
+                    String from1 = svcId(tr.tenantId(), caller);
+                    String to1 = svcId(tr.tenantId(), callee);
+                    ensureService(nodes, tr.tenantId(), caller);
+                    ensureService(nodes, tr.tenantId(), callee);
+                    String key = from1 + ">" + to1;
+                    XpApm.MapEdge prev = edges.get(key);
+                    long calls = Rows.l(r, "n_calls") * sample;
+                    long errors = Rows.l(r, "n_errors") * sample;
+                    edges.put(key, prev == null
+                            ? new XpApm.MapEdge(from1, to1, calls, errors, Rows.dOrNull(r, "p95"), sample == 1)
+                            : new XpApm.MapEdge(from1, to1, prev.calls() + calls, prev.errors() + errors, max(prev.p95Ms(), Rows.dOrNull(r, "p95")), sample == 1));
+                }
+            }
+            // What is not instrumented: databases, queues and remote hosts, from the client spans themselves (exact).
+            Set<String> stats = new HashSet<>();
+            Map<String, Map<String, Agg>> members = new LinkedHashMap<>(); // grouped node -> what it stands for
+            List<ClickHouseExecutor.TenantRows> callsOut = executor.queryEach(scope, builder::apmCallsOut);
+            // Calls to an address nothing answered (a refused connection, a container's bare IP): if the caller always
+            // reaches one service on that port, they are calls to that service, and their failures are its failures.
+            Map<String, String> unansweredService = new HashMap<>(); // account|caller|peer -> service
+            if (!byPort.isEmpty()) {
+                for (ClickHouseExecutor.TenantRows tr : callsOut) {
+                    java.util.Set<String> peers = new java.util.TreeSet<>();
+                    for (Map<String, Object> r : tr.rows()) {
+                        String peer = Rows.s(r, "peer");
+                        if (!peer.isEmpty() && Rows.s(r, "db_system").isEmpty() && "CLIENT".equals(Rows.s(r, "kind")) && !ApmPeers.isLoopback(peer)
+                                && ApmPeers.awsApi(peer) == null && !answered.contains(tr.tenantId() + "|" + Rows.s(r, "service") + "|" + peer)) {
+                            peers.add(peer);
+                        }
+                    }
+                    if (peers.isEmpty()) {
+                        continue;
+                    }
+                    for (Map<String, Object> r : executor.query(builder.apmPeerPorts(scope.forTenant(tr.tenantId()), peers.stream().limit(500).toList()))) {
+                        String caller = Rows.s(r, "service");
+                        String callee = byPort.get(tr.tenantId() + "|" + caller + "|" + Rows.s(r, "port"));
+                        if (callee != null && !callee.isEmpty() && !callee.equals(caller)) {
+                            unansweredService.put(tr.tenantId() + "|" + caller + "|" + Rows.s(r, "peer"), callee);
+                        }
+                    }
+                }
+            }
+            // What each bare IP was looked up as on the callers' hosts (DNS answers the agent reads, 1.6.0+): an
+            // HTTPS call an eBPF tracer saw only by address is then drawn as the API it was, one card per name.
+            Map<Long, Map<String, DnsHit>> dns = new HashMap<>();
+            Map<Long, Set<String>> dnsNamed = new HashMap<>(); // names that some address of the account resolved to
+            for (ClickHouseExecutor.TenantRows tr : callsOut) {
+                List<String> ips = new ArrayList<>();
+                for (Map<String, Object> r : tr.rows()) {
+                    String peer = Rows.s(r, "peer");
+                    if (ApmPeers.isIp(peer) && !answered.contains(tr.tenantId() + "|" + Rows.s(r, "service") + "|" + peer)
+                            && !unansweredService.containsKey(tr.tenantId() + "|" + Rows.s(r, "service") + "|" + peer)) {
+                        ips.add(peer);
+                    }
+                }
+                Map<String, DnsHit> hits = dnsNames(scope.forTenant(tr.tenantId()), ips);
+                dns.put(tr.tenantId(), hits);
+                hits.values().forEach(h -> dnsNamed.computeIfAbsent(tr.tenantId(), k -> new HashSet<>()).add(h.name()));
+            }
+            Map<String, Set<String>> otherNames = new HashMap<>(); // node -> other names its addresses also answered to
+            // Where each caller's calls to a database system mostly go (the database itself, or the service that
+            // answered them): calls whose address was recorded the wrong way round (an empty peer) go there too.
+            Map<String, String> busiest = new HashMap<>();
+            Map<String, Long> busiestCalls = new HashMap<>();
+            for (ClickHouseExecutor.TenantRows tr : callsOut) {
+                for (Map<String, Object> r : tr.rows()) {
+                    String caller = Rows.s(r, "service");
+                    String peer = Rows.s(r, "peer");
+                    String db = Rows.s(r, "db_system");
+                    if (db.isEmpty() || peer.isEmpty() || ApmPeers.isLoopback(peer)) {
+                        continue;
+                    }
+                    String by = answeredBy.get(tr.tenantId() + "|" + caller + "|" + peer);
+                    String target = by != null ? svcId(tr.tenantId(), by) : "db:" + tr.tenantId() + ":" + db + ":" + peer;
+                    String k = tr.tenantId() + "|" + caller + "|" + db;
+                    long c = busiestCalls.merge(k + "|" + target, Rows.l(r, "n_calls"), Long::sum);
+                    if (c > busiestCalls.getOrDefault(k, -1L)) {
+                        busiestCalls.put(k, c);
+                        busiest.put(k, target);
+                    }
+                }
+            }
+            for (ClickHouseExecutor.TenantRows tr : callsOut) {
+                for (Map<String, Object> r : tr.rows()) {
+                    String caller = Rows.s(r, "service");
+                    String peer = Rows.s(r, "peer");
+                    String db = Rows.s(r, "db_system");
+                    if (answered.contains(tr.tenantId() + "|" + caller + "|" + peer) || ApmPeers.isLoopback(peer)) {
+                        continue; // its server spans are in the map already, or it called itself
+                    }
+                    if (!db.isEmpty() && peer.isEmpty() && busiest.containsKey(tr.tenantId() + "|" + caller + "|" + db)) {
+                        // Ends the wrong way round: these are calls to the same database as the caller's others.
+                        String to1 = busiest.get(tr.tenantId() + "|" + caller + "|" + db);
+                        String from1 = svcId(tr.tenantId(), caller);
+                        XpApm.MapEdge prev = edges.get(from1 + ">" + to1);
+                        long calls = Rows.l(r, "n_calls");
+                        long errors = Rows.l(r, "n_errors");
+                        if (prev == null) {
+                            ensureService(nodes, tr.tenantId(), caller);
+                            if (to1.startsWith("db:")) { // the database node may come later in the rows
+                                String at = to1.substring(("db:" + tr.tenantId() + ":" + db + ":").length());
+                                nodes.putIfAbsent(to1, new XpApm.MapNode(to1, db + " on " + named(dns, tr.tenantId(), at), "DATABASE", tr.tenantId(), null, null, null, null));
+                            }
+                        }
+                        edges.put(from1 + ">" + to1, prev == null ? new XpApm.MapEdge(from1, to1, calls, errors, Rows.dOrNull(r, "p95"), true)
+                                : new XpApm.MapEdge(from1, to1, prev.calls() + calls, prev.errors() + errors, prev.p95Ms(), prev.measured()));
+                        continue;
+                    }
+                    String reached = unansweredService.get(tr.tenantId() + "|" + caller + "|" + peer);
+                    if (reached != null) {
+                        String from1 = svcId(tr.tenantId(), caller);
+                        String to1 = svcId(tr.tenantId(), reached);
+                        ensureService(nodes, tr.tenantId(), caller);
+                        ensureService(nodes, tr.tenantId(), reached);
+                        XpApm.MapEdge prev = edges.get(from1 + ">" + to1);
+                        long calls = Rows.l(r, "n_calls");
+                        long errors = Rows.l(r, "n_errors");
+                        edges.put(from1 + ">" + to1, prev == null ? new XpApm.MapEdge(from1, to1, calls, errors, Rows.dOrNull(r, "p95"), true)
+                                : new XpApm.MapEdge(from1, to1, prev.calls() + calls, prev.errors() + errors, prev.p95Ms(), prev.measured()));
+                        continue;
+                    }
+                    DnsHit hit = dns.getOrDefault(tr.tenantId(), Map.of()).get(peer);
+                    String callee = hit != null ? hit.name() : peer; // by name when the caller's host looked it up
+                    ApmPeers.AwsApi aws = db.isEmpty() ? ApmPeers.awsApi(callee) : null;
+                    String target;
+                    if (aws != null) {
+                        target = "aws:" + tr.tenantId();
+                        nodes.putIfAbsent(target, new XpApm.MapNode(target, "AWS APIs", "EXTERNAL", tr.tenantId(), null, null, null, null));
+                        members.computeIfAbsent(target, k -> new LinkedHashMap<>()).computeIfAbsent(aws.service(), k -> new Agg())
+                                .add(Rows.l(r, "n_calls"), Rows.l(r, "n_errors"), Rows.dOrNull(r, "p95"), aws.region());
+                    } else if (!db.isEmpty()) {
+                        target = "db:" + tr.tenantId() + ":" + db + ":" + peer;
+                        nodes.putIfAbsent(target, new XpApm.MapNode(target, db + (peer.isEmpty() ? " (address not seen)" : " on " + named(dns, tr.tenantId(), peer)), "DATABASE", tr.tenantId(), null, null, null, null));
+                    } else if (!peer.isEmpty() && known.getOrDefault(tr.tenantId(), Set.of()).contains(peer)) {
+                        target = svcId(tr.tenantId(), peer); // compose-style host name = the service's name
+                    } else if (!peer.isEmpty()) {
+                        boolean queue = "PRODUCER".equals(Rows.s(r, "kind"));
+                        target = (queue ? "queue:" : "ext:") + tr.tenantId() + ":" + callee;
+                        nodes.putIfAbsent(target, new XpApm.MapNode(target, callee, queue ? "QUEUE" : "EXTERNAL", tr.tenantId(), null, null, null, null));
+                        if (dnsNamed.getOrDefault(tr.tenantId(), Set.of()).contains(callee)) {
+                            // A named API lists the addresses it was reached at (and its name, for calls made by name).
+                            members.computeIfAbsent(target, k -> new LinkedHashMap<>()).computeIfAbsent(peer, k -> new Agg())
+                                    .add(Rows.l(r, "n_calls"), Rows.l(r, "n_errors"), Rows.dOrNull(r, "p95"), null);
+                            if (hit != null) {
+                                otherNames.computeIfAbsent(target, k -> new java.util.TreeSet<>()).addAll(hit.others());
+                            }
+                        }
+                    } else {
+                        continue; // a call out with no named target cannot be drawn
+                    }
+                    ensureService(nodes, tr.tenantId(), caller);
+                    String from1 = svcId(tr.tenantId(), caller);
+                    String key = from1 + ">" + target;
+                    XpApm.MapEdge prev = edges.get(key);
+                    if (prev != null && target.startsWith("svc:") && !stats.contains(key)) {
+                        continue; // the join already counted these calls (through another address of the same service)
+                    }
+                    stats.add(key);
+                    long calls = Rows.l(r, "n_calls");
+                    long errors = Rows.l(r, "n_errors");
+                    edges.put(key, prev == null
+                            ? new XpApm.MapEdge(from1, target, calls, errors, Rows.dOrNull(r, "p95"), true)
+                            : new XpApm.MapEdge(from1, target, prev.calls() + calls, prev.errors() + errors, max(prev.p95Ms(), Rows.dOrNull(r, "p95")), prev.measured()));
+                }
+            }
+            foldLongTail(nodes, edges, members);
+            // A bare IP is all an eBPF tracer may know of an HTTPS API: name it when its paths give it away (Azure).
+            Map<Long, List<String>> ipPeers = new HashMap<>();
+            nodes.values().stream().filter(n -> n.id().startsWith("ext:") && ApmPeers.isIp(n.label()))
+                    .forEach(n -> ipPeers.computeIfAbsent(n.accountId(), k -> new ArrayList<>()).add(n.label()));
+            ipPeers.forEach((account, peers) -> {
+                for (Map<String, Object> r : executor.query(builder.apmPeerSamples(scope.forTenant(account), peers))) {
+                    String api = ApmPeers.recognizeApi(stringList(r.get("paths")));
+                    String id = "ext:" + account + ":" + Rows.s(r, "peer");
+                    XpApm.MapNode n = nodes.get(id);
+                    if (api != null && n != null) {
+                        nodes.put(id, new XpApm.MapNode(id, api + " · " + n.label(), n.kind(), n.accountId(), null, null, null, null, false, n.members()));
+                    }
+                }
+            });
+            members.forEach((id, m) -> {
+                XpApm.MapNode n = nodes.get(id);
+                if (n != null) {
+                    List<XpApm.Member> list = m.entrySet().stream()
+                            .map(e -> new XpApm.Member(e.getKey() + e.getValue().where(), e.getValue().calls, e.getValue().errors, e.getValue().p95))
+                            .sorted(Comparator.comparingLong(XpApm.Member::calls).reversed()).toList();
+                    String label = id.startsWith("aws:") ? "AWS APIs (" + list.size() + (list.size() == 1 ? " service)" : " services)") : n.label();
+                    nodes.put(id, new XpApm.MapNode(id, label, n.kind(), n.accountId(), null, null, null, null, false, list));
+                }
+            });
+            // A shared address (a CDN, a load balancer in front of several APIs) answered to more than one name: its
+            // calls may be to any of them, so the card says so.
+            otherNames.forEach((id, alt) -> {
+                XpApm.MapNode n = nodes.get(id);
+                if (n == null) {
+                    return;
+                }
+                alt.remove(n.label());
+                if (!alt.isEmpty()) {
+                    String label = n.label() + (alt.size() == 1 ? " (or " + alt.iterator().next() + ")" : " (or " + alt.size() + " other names)");
+                    nodes.put(id, new XpApm.MapNode(id, label, n.kind(), n.accountId(), null, null, null, null, false, n.members()));
+                }
+            });
+        }
+        List<String> notes = new ArrayList<>();
+        if (services.isEmpty()) {
+            notes.add("No spans in this range. Apps send traces to the XamPulse agent on their host (agent 1.5.0 and later): "
+                    + "see Setup, Application traces.");
+        }
+        if (sample > 1 && !edges.isEmpty()) {
+            notes.add("Calls between services are counted from one trace in " + sample + " for this range, then scaled up: "
+                    + "narrow the range for exact numbers. Calls to databases and remote hosts are exact.");
+        }
+        return new XpApm.Overview(services, List.copyOf(nodes.values()), List.copyOf(edges.values()), sample > 1, notes);
+    }
+
+    // ---- one service ----
+
+    public XpApm.ServiceDetail service(ClientUserDetails user, long accountId, String service, Instant from, Instant to, String instanceId) {
+        if (service == null || service.isBlank()) {
+            throw XamPulseException.notFound();
+        }
+        QueryScope scope = scopes.build(user, List.of(accountId), from, to, null, instanceId == null ? null : List.of(instanceId), null, null);
+        double minutes = Math.max(1.0, scope.rangeSeconds() / 60.0);
+        XpApm.Service summary = null;
+        for (Map<String, Object> r : executor.query(builder.apmServices(scope))) {
+            if (service.equals(Rows.s(r, "service"))) {
+                summary = service(accountId, r, minutes);
+            }
+        }
+        int step = stepFor(scope.rangeSeconds());
+        List<XpApm.Point> series = new ArrayList<>();
+        for (Map<String, Object> r : executor.query(builder.apmSeries(scope, service, null, step))) {
+            series.add(new XpApm.Point(Rows.l(r, "t") * 1000L, Rows.l(r, "n_calls") * 60.0 / step, Rows.l(r, "n_errors") * 60.0 / step,
+                    Rows.dOrNull(r, "p50"), Rows.dOrNull(r, "p95"), Rows.dOrNull(r, "p99")));
+        }
+        List<Map<String, Object>> ops = executor.query(builder.apmOperations(scope, service));
+        double entryTime = 0;
+        for (Map<String, Object> r : ops) {
+            if (Rows.l(r, "entry") == 1 && Rows.l(r, "held") == 0) {
+                entryTime += Rows.d(r, "t_ms"); // time held open by design is waiting, not work
+            }
+        }
+        List<XpApm.Operation> endpoints = new ArrayList<>();
+        List<XpApm.Operation> callsOut = new ArrayList<>();
+        for (Map<String, Object> r : ops) {
+            String kind = Rows.s(r, "kind");
+            boolean entry = Rows.l(r, "entry") == 1;
+            XpApm.Operation op = operation(r, kind, entry, Rows.l(r, "held"), entryTime);
+            if (entry) {
+                endpoints.add(op);
+            } else if ("CLIENT".equals(kind) || "PRODUCER".equals(kind)) {
+                callsOut.add(op);
+            }
+        }
+        endpoints.sort(Comparator.comparing(XpApm.Operation::held)); // held open by design: last
+        Map<String, DnsHit> outNames = dnsNames(scope, callsOut.stream().map(XpApm.Operation::peer).filter(java.util.Objects::nonNull).toList());
+        if (!outNames.isEmpty()) {
+            callsOut.replaceAll(o -> {
+                DnsHit h = o.peer() == null ? null : outNames.get(o.peer());
+                return h == null ? o : new XpApm.Operation(o.name(), o.kind(), o.entry(), o.dbSystem(), h.name() + " (" + o.peer() + ")", o.calls(),
+                        o.errors(), o.errorPct(), o.timeMs(), o.timeSharePct(), o.p50Ms(), o.p95Ms(), o.p99Ms(), o.maxMs(), o.held(), o.fromItself());
+            });
+        }
+        List<XpApm.Host> hosts = new ArrayList<>();
+        for (Map<String, Object> r : executor.query(builder.apmServiceHosts(scope, service))) {
+            hosts.add(new XpApm.Host(Rows.s(r, "instance_id"), Rows.l(r, "n_calls"), Rows.l(r, "n_errors")));
+        }
+        List<XpApm.TraceRow> slowest = traceRows(scope, accountId,
+                new TenantScopedQueryBuilder.TraceFilter(service, null, false, null, null), TenantScopedQueryBuilder.TraceSort.SLOWEST, 10);
+        List<XpApm.TraceRow> failed = traceRows(scope, accountId,
+                new TenantScopedQueryBuilder.TraceFilter(service, null, true, null, null), TenantScopedQueryBuilder.TraceSort.RECENT, 10);
+        if (summary == null && endpoints.isEmpty() && callsOut.isEmpty()) {
+            throw XamPulseException.notFound();
+        }
+        return new XpApm.ServiceDetail(accountId, service, scope.from(), scope.to(), step, summary, series, endpoints, callsOut, hosts, slowest, failed);
+    }
+
+    // ---- what was called on a remote address ----
+
+    /** What callers asked of one or more remote addresses in the range (the panel of an outside node on the map). */
+    public XpApm.PeerCalls peerCalls(ClientUserDetails user, long accountId, Instant from, Instant to, List<String> peers) {
+        return peerCalls(user, accountId, from, to, peers, null);
+    }
+
+    public XpApm.PeerCalls peerCalls(ClientUserDetails user, long accountId, Instant from, Instant to, List<String> peers, String caller) {
+        QueryScope scope = scopes.build(user, List.of(accountId), from, to);
+        // A name (an API named from DNS answers) also stands for the addresses it was looked up to, since an eBPF
+        // tracer recorded those calls by address. What was asked comes first; at most 50 in all.
+        java.util.LinkedHashSet<String> look = new java.util.LinkedHashSet<>(peers);
+        List<String> names = peers.stream().filter(p -> !ApmPeers.isIp(p)).distinct().limit(50).toList();
+        if (!names.isEmpty()) {
+            try {
+                for (Map<String, Object> r : executor.query(builder.apmDnsAddresses(scope, names))) {
+                    look.add(Rows.s(r, "ip"));
+                }
+            } catch (RuntimeException e) {
+                log.debug("XamPulse APM: DNS addresses unavailable: {}", e.getMessage());
+            }
+        }
+        List<String> asked = look.stream().filter(p -> !p.isEmpty()).limit(50).toList();
+        List<XpApm.PeerCall> calls = new ArrayList<>();
+        for (Map<String, Object> r : executor.query(builder.apmPeerCalls(scope, asked, caller))) {
+            long ex = Rows.l(r, "ex_ms");
+            long last = Rows.l(r, "last_ms");
+            calls.add(new XpApm.PeerCall(Rows.s(r, "service"), Rows.s(r, "request"), Rows.l(r, "n_calls"), Rows.l(r, "n_failed"),
+                    Rows.l(r, "n_noresp"), statusCodes(r.get("codes")), Rows.dOrNull(r, "p50"), Rows.dOrNull(r, "p95"),
+                    last == 0 ? null : Instant.ofEpochMilli(last), emptyToNull(Rows.s(r, "ex_trace")),
+                    ex == 0 ? null : Instant.ofEpochMilli(ex), Rows.l(r, "ex_failed") == 1));
+        }
+        String api = peers.stream().allMatch(ApmPeers::isIp) ? ApmPeers.recognizeApi(calls.stream().map(XpApm.PeerCall::request).toList()) : null;
+        return new XpApm.PeerCalls(asked, api, calls);
+    }
+
+    /** The concrete endpoints and operations seen between two service cards on the map. */
+    public XpApm.ServiceCalls serviceCalls(ClientUserDetails user, long accountId, String caller, String callee, Instant from, Instant to) {
+        QueryScope scope = scopes.build(user, List.of(accountId), from, to);
+        List<XpApm.ServiceCall> calls = new ArrayList<>();
+        for (Map<String, Object> r : executor.query(builder.apmServiceCalls(scope, caller, callee))) {
+            long ex = Rows.l(r, "ex_ms");
+            long last = Rows.l(r, "last_ms");
+            calls.add(new XpApm.ServiceCall(Rows.s(r, "request"), Rows.l(r, "n_calls"), Rows.l(r, "n_errors"),
+                    statusCodes(r.get("codes")), Rows.dOrNull(r, "p50"), Rows.dOrNull(r, "p95"),
+                    last == 0 ? null : Instant.ofEpochMilli(last), emptyToNull(Rows.s(r, "ex_trace")),
+                    ex == 0 ? null : Instant.ofEpochMilli(ex), Rows.l(r, "ex_failed") == 1));
+        }
+        return new XpApm.ServiceCalls(accountId, caller, callee, calls);
+    }
+
+    private static List<Integer> statusCodes(Object value) {
+        List<Integer> codes = new ArrayList<>();
+        stringList(value).forEach(c -> {
+            try {
+                int v = Integer.parseInt(c);
+                if (v > 0) {
+                    codes.add(v);
+                }
+            } catch (NumberFormatException ignored) {
+                // not a status
+            }
+        });
+        return codes;
+    }
+
+    /** A ClickHouse array as strings (the JDBC driver returns a java.sql.Array, a List or an Object[]). */
+    static List<String> stringList(Object o) {
+        List<String> out = new ArrayList<>();
+        Object v = o;
+        if (v instanceof java.sql.Array a) {
+            try {
+                v = a.getArray();
+            } catch (java.sql.SQLException e) {
+                return out;
+            }
+        }
+        if (v instanceof Object[] arr) {
+            for (Object x : arr) {
+                out.add(String.valueOf(x));
+            }
+        } else if (v instanceof Iterable<?> it) {
+            it.forEach(x -> out.add(String.valueOf(x)));
+        } else if (v != null && v.getClass().isArray()) {
+            int n = java.lang.reflect.Array.getLength(v);
+            for (int i = 0; i < n; i++) {
+                out.add(String.valueOf(java.lang.reflect.Array.get(v, i)));
+            }
+        }
+        return out;
+    }
+
+    // ---- traces ----
+
+    public List<XpApm.TraceRow> traces(ClientUserDetails user, long accountId, Instant from, Instant to,
+                                       TenantScopedQueryBuilder.TraceFilter filter, TenantScopedQueryBuilder.TraceSort sort, int limit) {
+        QueryScope scope = scopes.build(user, List.of(accountId), from, to);
+        return traceRows(scope, accountId, filter, sort, limit);
+    }
+
+    public XpApm.Trace trace(ClientUserDetails user, long accountId, String traceId, Instant at) {
+        if (!TenantScopedQueryBuilder.isTraceId(traceId)) {
+            throw XamPulseException.notFound();
+        }
+        Instant now = Instant.now();
+        Instant from = at == null ? now.minus(TRACE_LOOKBACK) : at.minus(TRACE_AROUND);
+        Instant to = at == null ? now.plusSeconds(60) : at.plus(TRACE_AROUND);
+        QueryScope scope = scopes.build(user, List.of(accountId), from, to);
+        List<Map<String, Object>> rows = executor.query(builder.trace(scope, traceId));
+        if (rows.isEmpty()) {
+            throw XamPulseException.notFound();
+        }
+        boolean truncated = rows.size() > TenantScopedQueryBuilder.TRACE_SPAN_LIMIT;
+        if (truncated) {
+            rows = rows.subList(0, TenantScopedQueryBuilder.TRACE_SPAN_LIMIT);
+        }
+        Map<String, String> names = names(accountId);
+        Map<String, DnsHit> peerNames = dnsNames(scope, rows.stream().map(r -> Rows.s(r, "peer")).toList());
+        long startUs = Long.MAX_VALUE;
+        long endUs = Long.MIN_VALUE;
+        for (Map<String, Object> r : rows) {
+            long ts = Rows.l(r, "ts_us");
+            startUs = Math.min(startUs, ts);
+            endUs = Math.max(endUs, ts + Rows.l(r, "duration_ns") / 1000L);
+        }
+        List<XpApm.Span> spans = new ArrayList<>();
+        Set<String> services = new HashSet<>();
+        Set<String> ids = new HashSet<>();
+        int errors = 0;
+        for (Map<String, Object> r : rows) {
+            ids.add(Rows.s(r, "span_id"));
+        }
+        int orphans = 0;
+        for (Map<String, Object> r : rows) {
+            long ts = Rows.l(r, "ts_us");
+            String cid = Rows.s(r, "container_id");
+            String parent = Rows.s(r, "parent_span_id");
+            if (!parent.isEmpty() && !ids.contains(parent)) {
+                orphans++;
+            }
+            services.add(Rows.s(r, "service"));
+            if ("ERROR".equals(Rows.s(r, "status"))) {
+                errors++;
+            }
+            int http = (int) Rows.l(r, "http_status");
+            spans.add(new XpApm.Span(Rows.s(r, "span_id"), emptyToNull(parent), Rows.s(r, "service"), Rows.s(r, "name"), Rows.s(r, "kind"),
+                    Instant.ofEpochSecond(ts / 1_000_000L, (ts % 1_000_000L) * 1000L), (ts - startUs) / 1000.0, Rows.l(r, "duration_ns") / 1e6,
+                    Rows.s(r, "status"), emptyToNull(Rows.s(r, "status_message")), emptyToNull(Rows.s(r, "instance_id")), emptyToNull(cid),
+                    cid.isEmpty() ? null : names.get(cid),
+                    emptyToNull(Rows.s(r, "http_method")), emptyToNull(Rows.s(r, "http_route")), http == 0 ? null : http,
+                    emptyToNull(Rows.s(r, "url_path")), emptyToNull(withName(peerNames, Rows.s(r, "peer"))), emptyToNull(Rows.s(r, "db_system")),
+                    emptyToNull(Rows.s(r, "db_name")), emptyToNull(Rows.s(r, "db_statement")), emptyToNull(Rows.s(r, "messaging_system")),
+                    emptyToNull(Rows.s(r, "exception_type")), emptyToNull(Rows.s(r, "exception_message")), emptyToNull(Rows.s(r, "exception_stack")),
+                    Rows.stringMap(r.get("attrs")), Rows.stringMap(r.get("resource"))));
+        }
+        List<String> notes = new ArrayList<>();
+        if (truncated) {
+            notes.add("This trace has more than " + TenantScopedQueryBuilder.TRACE_SPAN_LIMIT + " spans; the first "
+                    + TenantScopedQueryBuilder.TRACE_SPAN_LIMIT + " by start time are shown.");
+        }
+        if (orphans > 0) {
+            notes.add(orphans + (orphans == 1 ? " span's parent was" : " spans' parents were")
+                    + " not received (an uninstrumented caller, or a span still in flight); "
+                    + (orphans == 1 ? "it is" : "they are") + " shown at the top level.");
+        }
+        return new XpApm.Trace(accountId, traceId, Instant.ofEpochSecond(startUs / 1_000_000L, (startUs % 1_000_000L) * 1000L),
+                (endUs - startUs) / 1000.0, services.size(), errors, spans, truncated, notes);
+    }
+
+    // ---- helpers ----
+
+    /** What DNS answers say an address is: the name it was looked up as last, and other names it also answered to. */
+    record DnsHit(String name, List<String> others) {}
+
+    /**
+     * The names the agents saw these addresses looked up as (agent 1.6.0+), by address. Loopback, link-local AWS
+     * addresses and host names are skipped; empty when nothing is known. A failed lookup only loses the names.
+     */
+    Map<String, DnsHit> dnsNames(QueryScope scope, java.util.Collection<String> peers) {
+        List<String> ips = peers.stream().filter(p -> ApmPeers.isIp(p) && !ApmPeers.isLoopback(p) && ApmPeers.awsApi(p) == null)
+                .distinct().limit(500).toList();
+        Map<String, DnsHit> out = new HashMap<>();
+        if (ips.isEmpty()) {
+            return out;
+        }
+        Map<String, List<String>> byIp = new LinkedHashMap<>();
+        try {
+            for (Map<String, Object> r : executor.query(builder.apmDnsNames(scope, ips))) {
+                String ip = Rows.s(r, "ip");
+                String name = Rows.s(r, "name");
+                if (!ApmPeers.restatesAddress(name, ip)) { // ip-10-30-21-26.compute.internal names nothing
+                    byIp.computeIfAbsent(ip, k -> new ArrayList<>()).add(name); // newest first
+                }
+            }
+        } catch (RuntimeException e) {
+            log.debug("XamPulse APM: DNS names unavailable: {}", e.getMessage());
+            return out;
+        }
+        byIp.forEach((ip, n) -> {
+            if (!n.isEmpty() && !n.get(0).isEmpty()) {
+                out.put(ip, new DnsHit(n.get(0), List.copyOf(n.subList(1, n.size()))));
+            }
+        });
+        return out;
+    }
+
+    /** An address as "name (address)" when DNS answers name it, else as it is. */
+    static String withName(Map<String, DnsHit> names, String peer) {
+        DnsHit h = peer == null ? null : names.get(peer);
+        return h == null ? peer : h.name() + " (" + peer + ")";
+    }
+
+    private static String named(Map<Long, Map<String, DnsHit>> dns, long account, String peer) {
+        DnsHit h = dns.getOrDefault(account, Map.of()).get(peer);
+        return h == null ? peer : h.name();
+    }
+
+    /** The address or name in a node id: "ext:&lt;account&gt;:&lt;peer&gt;" (an IPv6 peer has colons of its own). */
+    static String peerOfId(String id) {
+        int a = id.indexOf(':');
+        int b = a < 0 ? -1 : id.indexOf(':', a + 1);
+        return b < 0 ? id : id.substring(b + 1);
+    }
+
+    /** Calls to what a grouped node stands for: summed calls and errors, the worst p95, and the regions seen. */
+    static final class Agg {
+        long calls;
+        long errors;
+        Double p95;
+        final Set<String> regions = new java.util.TreeSet<>();
+
+        void add(long c, long e, Double p, String region) {
+            calls += c;
+            errors += e;
+            p95 = max(p95, p);
+            if (region != null) {
+                regions.add(region);
+            }
+        }
+
+        String where() {
+            if (regions.isEmpty()) {
+                return "";
+            }
+            return regions.size() == 1 ? " · " + regions.iterator().next() : " · " + regions.size() + " regions";
+        }
+    }
+
+    /**
+     * Remote hosts beyond the {@link #MAX_REMOTE_HOSTS} busiest of an account become one "N other hosts" node; their calls
+     * are moved onto it (one edge per caller) and they are listed as its members.
+     */
+    static void foldLongTail(Map<String, XpApm.MapNode> nodes, Map<String, XpApm.MapEdge> edges, Map<String, Map<String, Agg>> members) {
+        Map<Long, List<String>> byAccount = new HashMap<>();
+        Map<String, Long> callsTo = new HashMap<>();
+        edges.values().forEach(e -> callsTo.merge(e.to(), e.calls(), Long::sum));
+        // Hosts only system processes call (the agent's own endpoints, a security agent's backend) are hidden with them
+        // by default: they neither take one of the places nor fold, so the apps' own APIs keep all of them.
+        Map<String, Boolean> byApp = new HashMap<>();
+        edges.values().forEach(e -> {
+            XpApm.MapNode from = nodes.get(e.from());
+            byApp.merge(e.to(), from == null || !from.system(), Boolean::logicalOr);
+        });
+        nodes.values().stream().filter(n -> n.id().startsWith("ext:") && byApp.getOrDefault(n.id(), true))
+                .forEach(n -> byAccount.computeIfAbsent(n.accountId(), k -> new ArrayList<>()).add(n.id()));
+        byAccount.forEach((account, ids) -> {
+            if (ids.size() <= MAX_REMOTE_HOSTS + 1) {
+                return; // folding one host into "1 other host" helps nobody
+            }
+            ids.sort(Comparator.comparingLong((String id) -> callsTo.getOrDefault(id, 0L)).reversed().thenComparing(id -> id));
+            List<String> tail = ids.subList(MAX_REMOTE_HOSTS, ids.size());
+            String other = "ext-more:" + account;
+            nodes.put(other, new XpApm.MapNode(other, tail.size() + " other hosts", "EXTERNAL", account, null, null, null, null));
+            Map<String, Agg> list = members.computeIfAbsent(other, k -> new LinkedHashMap<>());
+            Set<String> folded = new HashSet<>(tail);
+            for (String id : tail) {
+                list.computeIfAbsent(peerOfId(id), k -> new Agg());
+                nodes.remove(id);
+            }
+            List<String> keys = new ArrayList<>(edges.keySet());
+            for (String key : keys) {
+                XpApm.MapEdge e = edges.get(key);
+                if (!folded.contains(e.to())) {
+                    continue;
+                }
+                edges.remove(key);
+                list.get(peerOfId(e.to())).add(e.calls(), e.errors(), e.p95Ms(), null);
+                String k2 = e.from() + ">" + other;
+                XpApm.MapEdge prev = edges.get(k2);
+                edges.put(k2, prev == null ? new XpApm.MapEdge(e.from(), other, e.calls(), e.errors(), e.p95Ms(), e.measured())
+                        : new XpApm.MapEdge(e.from(), other, prev.calls() + e.calls(), prev.errors() + e.errors(), max(prev.p95Ms(), e.p95Ms()), prev.measured()));
+            }
+        });
+    }
+
+    private List<XpApm.TraceRow> traceRows(QueryScope scope, long accountId, TenantScopedQueryBuilder.TraceFilter filter,
+                                           TenantScopedQueryBuilder.TraceSort sort, int limit) {
+        List<Map<String, Object>> rows = executor.query(builder.traceSearch(scope, filter, sort, limit));
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Map<String, long[]> size = new HashMap<>();
+        List<String> ids = rows.stream().map(r -> Rows.s(r, "trace_id")).distinct().toList();
+        // A trace's other spans can start just after the range ends.
+        QueryScope around = scope.withRange(scope.from(), scope.to().plus(Duration.ofMinutes(5)));
+        for (Map<String, Object> r : executor.query(builder.traceSummaries(around, ids))) {
+            size.put(Rows.s(r, "trace_id"), new long[] {Rows.l(r, "n_spans"), Rows.l(r, "n_services")});
+        }
+        Map<String, String> names = names(accountId);
+        List<XpApm.TraceRow> out = new ArrayList<>();
+        for (Map<String, Object> r : rows) {
+            long ts = Rows.l(r, "ts_us");
+            String cid = Rows.s(r, "container_id");
+            long[] sz = size.get(Rows.s(r, "trace_id"));
+            int http = (int) Rows.l(r, "http_status");
+            out.add(new XpApm.TraceRow(accountId, Rows.s(r, "trace_id"), Rows.s(r, "span_id"),
+                    Instant.ofEpochSecond(ts / 1_000_000L, (ts % 1_000_000L) * 1000L), Rows.s(r, "service"), Rows.s(r, "name"),
+                    Rows.l(r, "duration_ns") / 1e6, Rows.s(r, "status"), http == 0 ? null : http, emptyToNull(Rows.s(r, "instance_id")),
+                    cid.isEmpty() ? null : names.get(cid), emptyToNull(Rows.s(r, "exception_type")),
+                    sz == null ? null : (int) sz[0], sz == null ? null : (int) sz[1]));
+        }
+        return out;
+    }
+
+    private static XpApm.Service service(long accountId, Map<String, Object> r, double minutes) {
+        long calls = Rows.l(r, "n_calls");
+        long errors = Rows.l(r, "n_errors");
+        long last = Rows.l(r, "last_min");
+        return new XpApm.Service(accountId, Rows.s(r, "service"), calls, errors, pct(errors, calls), round(calls / minutes),
+                calls == 0 ? null : Rows.dOrNull(r, "p50"), calls == 0 ? null : Rows.dOrNull(r, "p95"),
+                calls == 0 ? null : Rows.dOrNull(r, "p99"), calls == 0 ? null : Rows.dOrNull(r, "mx_ms"),
+                (int) Rows.l(r, "n_hosts"), last == 0 ? null : Instant.ofEpochSecond(last + 60));
+    }
+
+    private static XpApm.Operation operation(Map<String, Object> r, String kind, boolean entry, long heldKind, double entryTime) {
+        boolean held = heldKind > 0;
+        long calls = Rows.l(r, "n_calls");
+        long errors = Rows.l(r, "n_errors");
+        double time = Rows.d(r, "t_ms");
+        return new XpApm.Operation(Rows.s(r, "name"), kind, entry, emptyToNull(Rows.s(r, "db_system")), emptyToNull(Rows.s(r, "peer")),
+                calls, errors, pct(errors, calls), round(time), held || entryTime <= 0 ? 0.0 : Math.min(100.0, round(time * 100.0 / entryTime)),
+                calls == 0 ? null : Rows.dOrNull(r, "p50"), calls == 0 ? null : Rows.dOrNull(r, "p95"),
+                calls == 0 ? null : Rows.dOrNull(r, "p99"), calls == 0 ? null : Rows.dOrNull(r, "mx_ms"), held, heldKind == 2);
+    }
+
+    private Map<String, String> names(long accountId) {
+        if (containerNames == null) {
+            return Map.of();
+        }
+        try {
+            return containerNames.names(accountId);
+        } catch (RuntimeException e) {
+            return Map.of();
+        }
+    }
+
+    private static void ensureService(Map<String, XpApm.MapNode> nodes, long accountId, String service) {
+        nodes.putIfAbsent(svcId(accountId, service), new XpApm.MapNode(svcId(accountId, service), service, "SERVICE", accountId, service,
+                null, null, null, ApmPeers.isSystem(service), List.of()));
+    }
+
+    static String svcId(long accountId, String service) {
+        return "svc:" + accountId + ":" + service;
+    }
+
+    /** About 120 points across the range, on a step the queries accept. */
+    static int stepFor(long rangeSeconds) {
+        long want = Math.max(60, rangeSeconds / 120);
+        for (int s : STEPS) {
+            if (s >= want) {
+                return s;
+            }
+        }
+        return STEPS[STEPS.length - 1];
+    }
+
+    /**
+     * The larger of two latencies, either of which may be unknown. Not a conditional expression: mixing Double and the
+     * double of Math.max there unboxes the null branch (a NullPointerException on a line with no latency).
+     */
+    static Double max(Double a, Double b) {
+        if (a == null) {
+            return b;
+        }
+        if (b == null) {
+            return a;
+        }
+        return Math.max(a, b);
+    }
+
+    private static double pct(long part, long whole) {
+        return whole == 0 ? 0.0 : round(part * 100.0 / whole);
+    }
+
+    private static double round(double v) {
+        return Math.round(v * 100.0) / 100.0;
+    }
+
+    private static String emptyToNull(String s) {
+        return s == null || s.isEmpty() ? null : s;
+    }
+}

@@ -25,6 +25,16 @@ type Config struct {
 	IMDSTimeout  time.Duration `mapstructure:"imds_timeout"`
 	// Listen reads the listening sockets from /proc/net (for the exposure check: what a security group could expose).
 	Listen bool `mapstructure:"listen"`
+	// Connections reads the established TCP connections of every network namespace (containers too) and the
+	// process holding each, from /proc/net and /proc/<pid>/fd: who this host talks to.
+	Connections bool `mapstructure:"connections"`
+	// DockerEndpoint is the Docker Engine API, used to name the containers at either end of a connection. Empty
+	// disables it; an unreachable socket only means containers are not named.
+	DockerEndpoint string `mapstructure:"docker_endpoint"`
+	// Kernel reads the OS limits from /proc: open file handles, local ports in use, TCP retransmissions and
+	// listen-queue overflows. ProcessFiles adds each process near its own open-file limit (reads /proc/<pid>/fd).
+	Kernel       bool `mapstructure:"kernel"`
+	ProcessFiles bool `mapstructure:"process_files"`
 	// ProcRoot is where /proc is mounted (tests, or a collector running in a container with the host's /proc).
 	ProcRoot string `mapstructure:"proc_root"`
 }
@@ -39,6 +49,10 @@ func defaultConfig() *Config {
 		ENADrivers:       []string{"ena"},
 		IMDS:             true,
 		Listen:           true,
+		Connections:      true,
+		DockerEndpoint:   "unix:///var/run/docker.sock",
+		Kernel:           true,
+		ProcessFiles:     true,
 		IMDSEndpoint:     "http://169.254.169.254",
 		IMDSTimeout:      time.Second,
 		ProcRoot:         "/proc",
@@ -56,8 +70,11 @@ func (c *Config) Validate() error {
 			return errors.New("imds_timeout must be between 0 and 10s")
 		}
 	}
-	if (c.PSI || c.Listen) && !strings.HasPrefix(c.ProcRoot, "/") {
+	if (c.PSI || c.Listen || c.Connections || c.Kernel) && !strings.HasPrefix(c.ProcRoot, "/") {
 		return errors.New("proc_root must be an absolute path")
+	}
+	if c.DockerEndpoint != "" && !strings.HasPrefix(c.DockerEndpoint, "unix:///") {
+		return errors.New("docker_endpoint must be a unix:/// socket path")
 	}
 	if c.ENA && len(c.ENADrivers) == 0 {
 		return errors.New("ena_drivers must list at least one driver when ena is enabled")

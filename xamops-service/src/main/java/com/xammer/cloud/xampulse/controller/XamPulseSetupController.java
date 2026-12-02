@@ -206,6 +206,16 @@ public class XamPulseSetupController {
         return disconnect.disconnect(account(user, accountId), body, user, XamPulseControllerSupport.ip(request));
     }
 
+    @PutMapping("/setup/app-tracing")
+    @PreAuthorize(XamPulseRoles.ADMIN)
+    public XpAppTracing appTracing(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId,
+                                   @RequestBody XpAppTracing body, HttpServletRequest request) {
+        if (body == null || body.enabled() == null) {
+            throw XamPulseException.invalid("enabled is required");
+        }
+        return setup.setAppTracing(account(user, accountId), body.enabled(), user, XamPulseControllerSupport.ip(request));
+    }
+
     @GetMapping("/sources")
     @PreAuthorize(XamPulseRoles.ADMIN)
     public List<XpLogSourceView> sources(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId) {

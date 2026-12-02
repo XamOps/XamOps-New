@@ -71,6 +71,9 @@ type HeartbeatRequest struct {
 	Queue            QueueStatus    `json:"queue"`
 	SourcesStatus    []SourceStatus `json:"sourcesStatus"`
 	Errors           []string       `json:"errors"`
+	// DNSNames: names apps on this host looked up and the addresses they got (new or still in use since the last
+	// heartbeat), so the APM map can name an HTTPS API the tracer saw only as an IP.
+	DNSNames []DNSName `json:"dnsNames,omitempty"`
 }
 
 // Commands the server may return on a heartbeat.

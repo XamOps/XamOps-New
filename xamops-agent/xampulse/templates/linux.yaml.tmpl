@@ -61,6 +61,11 @@ receivers:
         mute_process_exe_error: true
         mute_process_io_error: true
         mute_process_user_error: true
+        # The cgroup names the container a process runs in (or the systemd service of a host process), so "java" is
+        # told apart from its namesakes and joined to its container. One value per process, no command line.
+        resource_attributes:
+          process.cgroup:
+            enabled: true
         # Only the two utilization metrics XamPulse reads. The scraper's default-on extras (cpu.time, disk.io,
         # memory.usage, memory.virtual) are emitted for every process and are not filtered, so they stay off.
         metrics:
@@ -156,6 +161,20 @@ receivers:
         to: resource["container.id"]
         on_error: send_quiet
 {{- end }}
+{{- if not .Multiline }}
+      # A stack trace is written one line per frame. Join every continuation (an indented line, "Caused by:",
+      # "Suppressed:", a Java exception class, a Python "Traceback" or "XxxError: ...", a Go "goroutine N [")
+      # to the line before it in the same file, so an exception is one log line with its whole trace and the
+      # severity of the line that logged it. A line waits at most 2 s for its continuation.
+      - type: recombine
+        combine_field: body
+        combine_with: "{{ if .Docker }}{{ else }}\n{{ end }}"
+        source_identifier: attributes["log.file.path"]
+        is_first_entry: 'not (body matches "^(\\s|Caused by: |Suppressed: |Traceback \\(most recent call last\\):|goroutine \\d+ \\[)" or body matches "^[a-zA-Z_$][\\w$]*(\\.[a-zA-Z_$][\\w$]*)+(Exception|Error|Throwable)\\b" or body matches "^[A-Z][A-Za-z0-9]*(Error|Exception): ")'
+        force_flush_period: 2s
+        max_batch_size: 500
+        max_log_size: 262144
+{{- end }}
 {{- end }}
 {{- if .PackageLogs }}
   # Package installs, upgrades and removals (dpkg on Debian/Ubuntu, dnf on AL2023/RHEL, yum on AL2), for Change
@@ -244,6 +263,17 @@ receivers:
         to: body
         on_error: send_quiet
 {{- end }}
+{{- if .Traces }}
+  # Application traces (APM): apps on this host send OpenTelemetry spans here (OTLP gRPC 4317, HTTP 4318). Loopback
+  # only; containers reach it through the agent's forwarder on the Docker bridge addresses (HTTP 4318), so nothing
+  # outside this host can send.
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:4317
+      http:
+        endpoint: 127.0.0.1:4318
+{{- end }}
 
 processors:
   memory_limiter:
@@ -285,6 +315,34 @@ processors:
       - context: metric
         statements:
           - set(metric.name, "xp.cpu.core.utilization") where metric.name == "system.cpu.utilization"
+{{- end }}
+{{- if .Traces }}
+  # Spans: command lines and URL query strings are removed (they often carry tokens and ids), then the account's
+  # redaction rules mask attribute values and exception messages, as they do log lines.
+  transform/spans:
+    error_mode: ignore
+    trace_statements:
+      # A process's command line (the Java agent and other SDKs send it) can carry passwords and tokens.
+      - context: resource
+        statements:
+          - 'delete_key(resource.attributes, "process.command_args")'
+          - 'delete_key(resource.attributes, "process.command_line")'
+      - context: span
+        statements:
+          - 'delete_key(span.attributes, "url.query")'
+          - 'replace_pattern(span.attributes["url.full"], "\\?.*$", "")'
+          - 'replace_pattern(span.attributes["http.url"], "\\?.*$", "")'
+          - 'replace_pattern(span.attributes["http.target"], "\\?.*$", "")'
+{{- range .Redaction }}
+          - {{ ottlReplaceAll "span.attributes" .Pattern .Replacement | yq }}
+{{- end }}
+{{- if .Redaction }}
+      - context: spanevent
+        statements:
+{{- range .Redaction }}
+          - {{ ottlReplaceAll "spanevent.attributes" .Pattern .Replacement | yq }}
+{{- end }}
+{{- end }}
 {{- end }}
   batch:
     send_batch_size: 8192
@@ -334,5 +392,11 @@ service:
     logs:
       receivers: [{{ join .LogReceivers ", " }}]
       processors: [memory_limiter, resourcedetection{{ if .Redaction }}, transform/redact{{ end }}, batch]
+      exporters: [otlphttp]
+{{- end }}
+{{- if .Traces }}
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resourcedetection, transform/spans, batch]
       exporters: [otlphttp]
 {{- end }}

@@ -19,9 +19,16 @@ import java.util.Set;
 /**
  * The install document's authority (plan 3.7): {@code INSTALL} or {@code SKIP}, nothing else, no tenant data.
  * Anything unknown, disconnected, paused, revoked or not in scope answers SKIP, so the answer reveals only whether
- * this exact instance is covered. For tag and all-managed targeting the instance must be known to the inventory
- * plane and match the region's target; a brand-new instance answers SKIP until inventory has seen it, and the next
- * association run (30 minutes) asks again.
+ * this exact instance is covered. For tag and all-managed targeting the instance must match the region's target:
+ * the inventory plane is asked first, and when it does not confirm the instance (Resource Explorer can take a long
+ * while to show a new instance or a tag that was just added) AWS is asked about that one instance, cached and
+ * rate-limited (see InstanceCandidateService.liveLookup). So an Auto Scaling group's new instance gets the agent on the
+ * association's first run instead of waiting for the inventory.
+ *
+ * <p>The same document asks a second question, {@code feature=ebpf}: should this server run the application tracer
+ * (Grafana Beyla, see install-linux.sh)? {@link #tracing} answers {@code ON} only for a covered server whose account has
+ * application tracing on (the default) and whose collection level receives traces (T1, T2); otherwise {@code OFF},
+ * which makes the installer remove the tracer.
  */
 @Service("xpDesiredStateService")
 @ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
@@ -29,6 +36,8 @@ public class DesiredStateService {
 
     public static final String INSTALL = "INSTALL";
     public static final String SKIP = "SKIP";
+    public static final String ON = "ON";
+    public static final String OFF = "OFF";
     private static final Set<XpAccountState> ACTIVE = EnumSet.of(XpAccountState.PLANNED, XpAccountState.DEPLOYING,
             XpAccountState.VERIFYING, XpAccountState.CONNECTED, XpAccountState.DEGRADED);
 
@@ -54,14 +63,36 @@ public class DesiredStateService {
         }
         // The same AWS account can be connected more than once; the instance is covered if any connection covers it.
         for (CloudAccount a : accounts.findByAwsAccountId(awsAccountId)) {
-            if (covers(a.getId(), instanceId)) {
+            if (covers(a, instanceId)) {
                 return INSTALL;
             }
         }
         return SKIP;
     }
 
-    private boolean covers(Long cloudAccountId, String instanceId) {
+    /** {@code ON} or {@code OFF}: whether the installer should run the application tracer on this server. */
+    public String tracing(String awsAccountId, String instanceId) {
+        if (awsAccountId == null || !awsAccountId.matches("^\\d{12}$") || instanceId == null
+                || !SetupPlanValidator.INSTANCE_ID.matcher(instanceId).matches()) {
+            return OFF;
+        }
+        for (CloudAccount a : accounts.findByAwsAccountId(awsAccountId)) {
+            boolean on = configs.findByCloudAccountId(a.getId()).map(XamPulseSetupService::appTracingOf).orElse(false);
+            if (on && receivesTraces(a.getId(), instanceId) && covers(a, instanceId)) {
+                return ON;
+            }
+        }
+        return OFF;
+    }
+
+    /** T0 is metrics only: the agent runs no trace receiver there. A server not enrolled yet starts at T1. */
+    private boolean receivesTraces(Long cloudAccountId, String instanceId) {
+        return agents.findByCloudAccountIdAndInstanceId(cloudAccountId, instanceId)
+                .map(XpAgent::getCollectionLevel).map(level -> !"T0".equals(level)).orElse(true);
+    }
+
+    private boolean covers(CloudAccount account, String instanceId) {
+        Long cloudAccountId = account.getId();
         Optional<XpAccountConfig> cfg = configs.findByCloudAccountId(cloudAccountId);
         if (cfg.isEmpty() || !ACTIVE.contains(SetupStateMachine.parse(cfg.get().getState()))) {
             return false;
@@ -78,10 +109,18 @@ public class DesiredStateService {
                     }
                 }
                 default -> {
-                    // Tag and all-managed: the instance must be known to inventory and match the row.
+                    // Tag and all-managed: the instance must match the row, as the inventory sees it or, when the
+                    // inventory does not confirm it, as AWS describes it right now.
                     var found = candidates.inventoryLookup(cloudAccountId, instanceId);
                     if (found.isPresent() && row.getRegion().equals(found.get().seen().region())
                             && InstanceCandidateService.inScope(row, found.get().seen(), found.get().ssmManaged())) {
+                        return true;
+                    }
+                    if (found.isPresent() && !row.getRegion().equals(found.get().seen().region())) {
+                        continue; // the inventory knows it lives in another region
+                    }
+                    var live = candidates.liveLookup(account, instanceId, row.getRegion(), "ALL_MANAGED".equals(row.getTargetMode()));
+                    if (live.isPresent() && InstanceCandidateService.inScope(row, live.get().seen(), live.get().ssmManaged())) {
                         return true;
                     }
                 }

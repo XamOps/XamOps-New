@@ -6,13 +6,14 @@
  * shows the DEMO banner and pills. Hosts are named demo-* with instance ids i-demo*.
  */
 import { XpApiError } from '../api/xampulseErrors';
+import { apmOverview, apmPeerCalls, apmService, apmServiceCalls, apmTrace, apmTraces } from './xampulseApmDemo';
 import type {
-  XpAccountRef, XpAlertRule, XpAttentionItem, XpBucketCandidate, XpChange, XpChannel, XpChecklistCheck, XpContainerRow, XpContainerSummary, XpEvent,
+  XpAccountRef, XpAlertRule, XpAttentionItem, XpLogNoise, XpLogNoiseFinding, XpInfraConnection, XpInfraProcess, XpInfraRelation, XpInfraResource, XpInfrastructure, XpBucketCandidate, XpChange, XpChannel, XpChecklistCheck, XpContainerRow, XpContainerSummary, XpEvent,
   XpForecast, XpHealth, XpHostLimits, XpHostRow, XpHostSummary, XpIncident, XpInsight, XpInstanceCandidate, XpLane, XpLimitFinding, XpLimitSignal, XpLogRow,
   XpLogSource, XpMetricCatalogEntry, XpMetricQueryRequest, XpMetricQueryResponse, XpMetricSeries, XpOverview,
   XpProcessRow, XpSeverity, XpSetupOverview, XpSilence, XpTrustPanel, XpUsage, XpScope, XpLogSearchRequest,
   XpLogFacetsRequest, XpLogHistogramRequest, XpLogPatternsRequest, XpLogPattern,
-  XpAlertPreview, XpFiring, XpPeers, XpPeerMetric, XpInvestigation, XpHypothesis, XpExposure, XpCostPerf, XpRunbook,
+  XpAlertPreview, XpFiring, XpPeers, XpPeerMetric, XpInvestigation, XpHypothesis, XpExposure, XpCostPerf, XpRunbook, XpExplain, XpExplainContributor,
 } from '../types/xampulse';
 
 const ACCOUNT_ID = 1;
@@ -97,9 +98,16 @@ function pool(): XpLogRow[] {
       source: svc === 'nginx' ? '/var/log/nginx/access.log' : svc === 'auth' ? '/var/log/auth.log' : '/var/log/syslog', severity: sev, body,
       attrs: { host: h.name, 'xp.demo': 'true' },
       // The app runs as the "api" container on the api hosts and nginx as a container on web-1 (Container 360 logs).
-      ...(svc === 'app' && (h.name === 'demo-api-1' || h.name === 'demo-api-2') ? { containerId: '8c41d07e9a13bb22' }
-        : svc === 'nginx' && h.name === 'demo-web-1' ? { containerId: 'c3c7a1e0d2f4cc33' } : {}),
+      ...(svc === 'app' && (h.name === 'demo-api-1' || h.name === 'demo-api-2') ? { containerId: '8c41d07e9a13bb22', container: 'api' }
+        : svc === 'nginx' && h.name === 'demo-web-1' ? { containerId: 'c3c7a1e0d2f4cc33', container: 'nginx' } : {}),
     });
+  }
+  // A failure the app logs at INFO (the Logs Noise view finds it). Added after the loop: the random sequence the
+  // other demo rows come from is unchanged.
+  for (let k = 0; k < 12; k += 1) {
+    rows.push({ id: `demo-wh-${k}`, ts: iso(now - (k * 2 + 1) * 3_600_000), accountId: ACCOUNT_ID, region: 'us-east-1', instanceId: 'i-demo0004', service: 'app',
+      source: '/var/log/syslog', severity: 'INFO', body: `payment webhook delivery failed, will retry (attempt ${(k % 3) + 1}, order ${4800 + k})`,
+      attrs: { host: 'demo-api-1', 'xp.demo': 'true' }, containerId: '8c41d07e9a13bb22', container: 'api' });
   }
   rows.sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts));
   logPool = rows;
@@ -122,8 +130,10 @@ function matches(row: XpLogRow, query: string): boolean {
       const f = m[1].toLowerCase();
       const have = f === 'service' ? row.service : f === 'severity' || f === 'level' ? row.severity : f === 'instance' || f === 'instance_id' || f === 'host' ? row.instanceId : f === 'source' ? row.source : f === 'region' ? row.region : f === 'container' ? row.containerId ?? '' : '';
       const floor = (f === 'severity' || f === 'level') && m[2].startsWith('>=') ? SEV_RANK.indexOf(vals[0].toUpperCase() as XpSeverity) : -1;
-      hit = floor >= 0 ? SEV_RANK.indexOf(row.severity) >= floor
-        : vals.some((v) => have.toLowerCase() === v || (v.endsWith('*') && have.toLowerCase().startsWith(v.slice(0, -1))));
+      // A container is matched by its name, or by its id or the id's 12-character short form (as the server does).
+      const containerHit = f === 'container' && vals.some((v) => (row.container ?? '').toLowerCase() === v || (!!row.containerId && /^[0-9a-f]{12,64}$/.test(v) && row.containerId.startsWith(v)));
+      hit = containerHit || (floor >= 0 ? SEV_RANK.indexOf(row.severity) >= floor
+        : vals.some((v) => have.toLowerCase() === v || (v.endsWith('*') && have.toLowerCase().startsWith(v.slice(0, -1)))));
     } else {
       hit = row.body.toLowerCase().includes(tok.replace(/^"|"$/g, '').toLowerCase());
     }
@@ -167,7 +177,7 @@ function logHistogram(req: XpLogHistogramRequest) {
 
 function logFacets(req: XpLogFacetsRequest) {
   const rows = filtered(req.scope, req.query);
-  const pick = (f: string, r: XpLogRow): string => (f === 'service' ? r.service : f === 'severity' ? r.severity : f === 'instance_id' ? r.instanceId : f === 'source' ? r.source : f === 'region' ? r.region : r.containerId ?? '');
+  const pick = (f: string, r: XpLogRow): string => (f === 'service' ? r.service : f === 'severity' ? r.severity : f === 'instance_id' ? r.instanceId : f === 'source' ? r.source : f === 'region' ? r.region : f === 'container' ? (r.container ?? r.containerId ?? '') : '');
   return {
     approx: false,
     facets: req.fields.map((field) => {
@@ -176,6 +186,38 @@ function logFacets(req: XpLogFacetsRequest) {
       return { field, values: Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, req.topN ?? 8).map(([value, count]) => ({ value, count })) };
     }),
   };
+}
+
+/**
+ * Demo loops and noise, in the shape /logs/noise returns: the health checks that are a quarter of the logs, a
+ * connection-pool warning repeating since the deploy, and a delivery failure logged as INFO. DEMO data.
+ */
+function logNoise(req: { scope: XpScope; query: string }): XpLogNoise {
+  const rows = filtered(req.scope, req.query);
+  const from = Date.parse(req.scope.from);
+  const to = Date.parse(req.scope.to);
+  const days = Math.max(1, to - from) / 86_400_000;
+  const sample = (word: string) => rows.find((r) => r.body.toLowerCase().includes(word)) ?? rows[0];
+  const total = Math.max(rows.length, Math.round(120_000 * days));
+  const f = (tpl: string, template: string, kinds: XpLogNoiseFinding['kinds'], perDay: number, avgBytes: number, extra: Partial<XpLogNoiseFinding>, word: string): XpLogNoiseFinding => {
+    const lines = Math.round(perDay * days);
+    const s0 = sample(word);
+    return { tpl, template, kinds, lines, bytes: lines * avgBytes, sharePct: Math.round((1000 * lines) / total) / 10, linesPerDay: perDay, bytesPerDay: perDay * avgBytes,
+      spanMinutes: Math.round((to - from) / 60_000), firstSeen: iso(from), lastSeen: iso(to - 20_000), stillGoing: true, severity: 'INFO', hosts: 1,
+      sampleId: s0?.id ?? '', sampleAccountId: s0?.accountId ?? ACCOUNT_ID, ...extra };
+  };
+  // The same messages the demo logs (see SERVICES and the webhook lines in pool()), so "Show lines" finds them.
+  const findings: XpLogNoiseFinding[] = rows.length ? [
+    f('demo-healthz', 'GET /healthz # #ms', ['LOOP', 'HEAVY'], 28_800, 110,
+      { everySec: 3, container: 'nginx', instance: 'i-demo0001', hosts: 3 }, 'healthz'),
+    f('demo-retry', 'retrying payment provider call attempt #', ['LOOP'], 7_200, 60,
+      { everySec: 12, severity: 'WARN', container: 'api', instance: 'i-demo0005', firstSeen: iso(Math.max(from, to - 3 * 3_600_000)) }, 'retrying'),
+    f('demo-webhook', 'payment webhook delivery failed, will retry (attempt #, order #)', ['HIDDEN_FAILURE'], 12, 80,
+      { container: 'api', instance: 'i-demo0004', stillGoing: false, lastSeen: iso(to - 3_600_000) }, 'webhook'),
+  ] : [];
+  const noisy = findings.filter((x) => x.kinds.includes('LOOP') || x.kinds.includes('HEAVY'));
+  return { from: req.scope.from, to: req.scope.to, totalLines: total, totalBytes: total * 120,
+    noisyPct: Math.round((1000 * noisy.reduce((n, x) => n + x.lines, 0)) / total) / 10, noisyBytesPerDay: noisy.reduce((n, x) => n + x.bytesPerDay, 0), findings };
 }
 
 function logPatterns(req: XpLogPatternsRequest): { patterns: XpLogPattern[] } {
@@ -211,7 +253,17 @@ function lanesFor(h: DemoHost): XpLane[] {
 /** Generator values (0..100) as megabytes per second, expressed in bytes per second. */
 const mb = (pts: [number, number][]): [number, number][] => pts.map(([t, v]) => [t, v * 1024 * 1024]);
 
-function hostSummary(id: string, from: number, to: number): XpHostSummary {
+/** The demo's "usual" range: the generator's daily wave without noise or drift, give or take most of its amplitude. */
+function demoBand(base: number, amp: number, from: number, to: number, stepMs: number): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  for (let t = from; t <= to; t += stepMs) {
+    const mid = base + Math.sin((t / 3_600_000) * Math.PI / 6) * amp;
+    out.push([t, Math.max(0, mid - amp * 0.8), Math.min(100, mid + amp * 0.8)]);
+  }
+  return out;
+}
+
+function hostSummary(id: string, from: number, to: number, compareOffsetSec?: number): XpHostSummary {
   const i = hostIndex(id);
   const h = HOSTS[i];
   const step = Math.max(MIN, Math.floor((to - from) / 120));
@@ -237,11 +289,23 @@ function hostSummary(id: string, from: number, to: number): XpHostSummary {
   s['xp.pressure{resource=io,level=some}'] = series(530 + i, h.name === 'demo-db-1' ? 21 : 1.5, 2, from, to, step);
   s['xp.pressure{resource=io,level=full}'] = series(540 + i, h.name === 'demo-db-1' ? 14 : 0.6, 1.5, from, to, step);
   if (h.name === 'demo-web-1') s['xp.ena.allowance_exceeded{allowance=pps}'] = series(550, 1.2, 1.1, from, to, step);
+  // Normal range for CPU and memory (demo-web-3's CPU and demo-api-2's memory drift out of it), and the same window
+  // a day or a week earlier, moved onto today's axis, when a comparison is asked for.
+  const bands = { 'system.cpu.utilization': demoBand(h.cpu, 10, from, to, step), 'system.memory.utilization': demoBand(h.mem, 4, from, to, step) };
+  const off = compareOffsetSec && compareOffsetSec > 0 ? compareOffsetSec * 1000 : 0;
+  const shift = (pts: [number, number][]): [number, number][] => pts.map(([t, v]) => [t + off, v]);
+  const compare = off ? {
+    'system.cpu.utilization': shift(series(600 + i, h.cpu, 10, from - off, to - off, step)),
+    'system.memory.utilization': shift(series(610 + i, h.mem, 4, from - off, to - off, step)),
+    'system.network.io{direction=receive}': shift(mb(series(620 + i, 40, 25, from - off, to - off, step))),
+    'system.network.io{direction=transmit}': shift(mb(series(630 + i, 28, 18, from - off, to - off, step))),
+  } : undefined;
   return {
     host: hostRow(h, i), lanes: lanesFor(h), series: s,
     recentErrors: pool().filter((r) => r.instanceId === id && (r.severity === 'ERROR' || r.severity === 'WARN')).slice(0, 6),
     events: eventsFor(from, to).filter((e) => e.resource === id || e.resource === ''),
     openIncidents: h.health === 'CRIT' ? [incidents()[0]] : [],
+    bands, ...(compare ? { compare, compareOffsetSec } : {}),
   };
 }
 
@@ -351,6 +415,12 @@ function limits(id: string, from: number, to: number): XpHostLimits {
       detail: 'The container hit its CPU limit (--cpus / cpu quota); requests were delayed even though the host may have idle CPU.',
       fix: "Raise the container's CPU limit, or reduce its CPU use; the host's own CPU chart will not show this.", evidence: { throttled_ratio: 0.41, periods: Math.round(secs * 10), throttled_periods: Math.round(secs * 4.1) } });
   }
+  if (h.name === 'demo-api-2') {
+    limited.add('file_handles');
+    findings.push({ severity: 'WARNING', code: 'file_handles_process', source: 'KERNEL', title: 'java has 870 of its 1024 open files in use',
+      detail: 'At its limit it gets "Too many open files" (EMFILE): new connections and file opens fail, often as timeouts.',
+      fix: 'Look for a leak (the count keeps climbing), or raise its limit (LimitNOFILE in its systemd unit, or ulimit -n).', evidence: { open: 870, limit: 1024, fill: 870 / 1024, pid: 4121 } });
+  }
   if (h.name === 'demo-db-1') {
     limited.add('psi');
     findings.push({ severity: 'WARNING', code: 'psi_io_full', source: 'KERNEL', title: 'Every task was stalled on disk I/O 14% of the time',
@@ -363,16 +433,70 @@ function limits(id: string, from: number, to: number): XpHostLimits {
     h.name.startsWith('demo-db') ? { code: 'container_cpu', label: 'Container CPU limits', state: 'NOT_MEASURED', note: 'No container throttling data: no containers with a CPU limit, Docker not enabled in Setup, or the agent predates this check.' } : sig('container_cpu', 'Container CPU limits'),
     sig('conntrack_table', 'Connection-tracking table'), sig('spot', 'Spot interruption notices'),
     { code: 'ebs', label: 'EBS volume and instance limits', state: 'NOT_MEASURED', note: 'Not fetched for this range: press Refresh in the AWS section to read the EBS exceeded checks (Nitro instances).' },
+    // The OS limits (Throttle Radar 8 to 12), as agent 1.3.0 reports them.
+    sig('inodes', 'Filesystem inodes'), sig('file_handles', 'Open-file limits'), sig('local_ports', 'Local ports for outgoing connections'),
+    sig('tcp_retransmits', 'TCP retransmissions'), sig('listen_queue', 'Listen-queue overflows'),
   ];
   findings.sort((a, b) => (a.severity === 'CRITICAL' ? 0 : 1) - (b.severity === 'CRITICAL' ? 0 : 1));
   return { instanceId: id, from: iso(from), to: iso(to), findings, signals };
 }
 
+/** Which demo processes run in a container (the demo's Docker hosts), and the systemd service of the others. */
+const DEMO_IN_CONTAINER: Record<string, Record<string, string>> = { 'i-demo0004': { java: 'api' }, 'i-demo0005': { java: 'api' }, 'i-demo0001': { nginx: 'nginx' } };
+const DEMO_UNIT: Record<string, string> = { java: 'orders.service', nginx: 'nginx.service', postgres: 'postgresql@14-main.service', node: 'web.service', python3: 'worker.service',
+  containerd: 'containerd.service', 'amazon-ssm-agent': 'snap.amazon-ssm-agent.amazon-ssm-agent.service', 'xampulse-agent': 'xampulse-agent.service', sshd: 'ssh.service' };
+
 function processes(id: string): XpProcessRow[] {
   const r = rng(hostIndex(id) + 55);
   const names = ['java', 'nginx', 'postgres', 'node', 'python3', 'containerd', 'amazon-ssm-agent', 'xampulse-agent', 'sshd', 'systemd'];
-  return names.map((name, i) => ({ pid: 1000 + i * 137, name, user: i % 3 === 0 ? 'root' : 'app', cpuPct: Number((r() * (30 - i * 2)).toFixed(1)), memPct: Number((r() * (22 - i)).toFixed(1)), memBytes: Math.round(r() * 2e9), threads: 4 + Math.floor(r() * 60) }))
-    .sort((a, b) => b.cpuPct - a.cpuPct);
+  // demo-web-3's CPU climbs (its chart drifts up): java is the one that grew there, the rest are near their usual.
+  const grew = id === 'i-demo0003' ? 'java' : id === 'i-demo0005' ? 'java' : '';
+  return names.map((name, i) => {
+    const cpuPct = Number((r() * (30 - i * 2) + (name === grew ? 18 : 0)).toFixed(1));
+    const memPct = Number((r() * (22 - i) + (name === grew && id === 'i-demo0005' ? 25 : 0)).toFixed(1));
+    const container = DEMO_IN_CONTAINER[id]?.[name];
+    return { pid: 1000 + i * 137, name, user: i % 3 === 0 ? 'root' : 'app', cpuPct, memPct, memBytes: Math.round(r() * 2e9), threads: 4 + Math.floor(r() * 60),
+      container, unit: container ? undefined : DEMO_UNIT[name],
+      usualCpuPct: Number(Math.max(0, name === grew ? cpuPct - 18 - r() * 3 : cpuPct * (0.85 + r() * 0.25)).toFixed(1)),
+      usualMemPct: Number(Math.max(0, name === grew && id === 'i-demo0005' ? memPct - 25 : memPct * (0.95 + r() * 0.08)).toFixed(1)) };
+  }).sort((a, b) => b.cpuPct - a.cpuPct);
+}
+
+/** Demo "Explain the peak", from the demo's own chart series and processes with the server's rules. DEMO figures. */
+function explainFor(id: string, from: number, to: number, signal: 'CPU' | 'MEMORY'): XpExplain {
+  const pts = hostSummary(id, from, to).series[signal === 'CPU' ? 'system.cpu.utilization' : 'system.memory.utilization'] ?? [];
+  const what = signal === 'CPU' ? 'CPU' : 'Memory';
+  if (!pts.length) return { instanceId: id, signal, verdict: `No ${what.toLowerCase()} data in this range.`, contributors: [], alsoSeen: [], notes: [] };
+  const [peakAt, peak] = pts.reduce((a, b) => (b[1] > a[1] ? b : a));
+  const sorted = pts.map(([, v]) => v).sort((a, b) => a - b);
+  const normal = sorted[Math.floor(sorted.length / 2)];
+  const round = (v: number) => Math.round(v * 10) / 10;
+  const procs: XpExplainContributor[] = processes(id).map((p) => {
+    const usual = signal === 'CPU' ? p.usualCpuPct ?? 0 : p.usualMemPct ?? 0;
+    const during = signal === 'CPU' ? p.cpuPct : p.memPct;
+    return { kind: 'PROCESS' as const, name: p.name, where: p.container ?? p.unit, usual, during, change: round(during - usual), unit: '% of host', processes: p.name === 'java' || p.name === 'nginx' ? 4 : 1 };
+  }).filter((c) => (c.change ?? 0) >= 1).sort((a, b) => (b.change ?? 0) - (a.change ?? 0)).slice(0, 5);
+  const containers: XpExplainContributor[] = Object.entries(DEMO_IN_CONTAINER[id] ?? {}).map(([proc, name]): XpExplainContributor | null => {
+    const p = procs.find((c) => c.name === proc);
+    if (!p) return null;
+    const usual = signal === 'CPU' ? round((p.usual ?? 0) * 4) : 1200;
+    const during = signal === 'CPU' ? round((p.during ?? 0) * 4) : round(1200 + (p.change ?? 0) * 160);
+    return { kind: 'CONTAINER', name, usual, during, change: round(during - usual), unit: signal === 'CPU' ? '% of one CPU' : 'MB', processes: 0 };
+  }).filter((c): c is XpExplainContributor => c != null && (c.change ?? 0) >= (signal === 'CPU' ? 5 : 50));
+  // The demo's APM: orders-api runs in the api container on demo-api-1 and demo-api-2 (see xampulseApmDemo).
+  const operations: XpExplainContributor[] = id === 'i-demo0004' || id === 'i-demo0005'
+    ? [{ kind: 'OPERATION', name: 'POST /api/orders', where: 'orders-api', usual: 21, during: 64, change: 43, unit: 'calls/min', processes: 0 }] : [];
+  const top = procs[0];
+  const verdict = `${what} reached ${round(peak)}% (usually ${round(normal)}%).`
+    + (top ? ` The biggest change: ${top.name}${top.where && !top.where.endsWith('.service') ? ` in ${top.where}` : ''} went from ${top.usual}% to ${top.during}% of the host (+${top.change} points).`
+      : ' No process or container used clearly more than usual: the rise is spread out, or came from the kernel.');
+  const spikeFrom = peakAt - 2 * MIN;
+  const spikeTo = peakAt + 3 * MIN;
+  const inv = investigationFor(id, from, to).hypotheses.filter((h) => h.status === 'SUPPORTED').slice(0, 3);
+  return { instanceId: id, signal, peakAt: iso(peakAt), peakValue: round(peak), normalValue: round(normal), spikeFrom: iso(spikeFrom), spikeTo: iso(spikeTo),
+    normalFrom: iso(spikeFrom - 60 * MIN), normalTo: iso(spikeFrom),
+    verdict: operations.length ? `${verdict} Requests: ${operations[0].name} in ${operations[0].where} went from ${operations[0].usual} to ${operations[0].during} calls a minute.` : verdict,
+    contributors: [...procs, ...containers, ...operations], alsoSeen: inv, notes: [] };
 }
 
 /** Demo runbooks: the server's catalogue, with canned output for the demo hosts. DEMO output. */
@@ -663,11 +787,145 @@ function overview(): XpOverview {
   };
 }
 
+/**
+ * Infrastructure for the demo account, in the shape the real API returns: the six demo hosts monitored, plus what an
+ * estate usually has besides (an instance without the agent, a stopped one, one whose agent went quiet, a database,
+ * a load balancer, volumes) so every visibility state appears. Marked as demo by the i-demo ids.
+ */
+function infrastructure(): XpInfrastructure {
+  const now = nowMs();
+  const k = (type: string, id: string) => `${ACCOUNT_ID}:${type}:${id}`;
+  const vpc = k('VPC', 'vpc-demo1');
+  const base = { accountId: ACCOUNT_ID, awsAccountId: '000000000000', region: 'us-east-1', discoveredAt: iso(now - 30 * 86_400_000), source: 'AWS_INVENTORY' as const };
+  const meta = 'AWS metadata (type, state, network, tags)';
+  const resources: XpInfraResource[] = [
+    { ...base, key: vpc, resourceId: 'vpc-demo1', name: 'demo-prod', resourceType: 'VPC', entity: 'INFRASTRUCTURE', awsState: 'available', visibility: 'DISCOVERED',
+      telemetryAvailable: false, telemetry: [meta], missing: ['Telemetry (XamPulse has no source for this resource type)'], why: 'Found in the AWS inventory; XamPulse collects no telemetry for this resource type yet.' },
+  ];
+  const relations: XpInfraRelation[] = [];
+  const zones = ['us-east-1a', 'us-east-1b', 'us-east-1c'];
+  const procs: XpInfraProcess[] = [];
+  HOSTS.forEach((h, i) => {
+    const row = hostRow(h, i);
+    const key = k('EC2_INSTANCE', h.id);
+    processes(h.id).slice(0, 8).forEach((p) => procs.push({ key: k('PROCESS', `${h.id}/${p.name}${p.container ?? p.unit ? ` in ${p.container ?? p.unit}` : ''}`), hostKey: key, accountId: ACCOUNT_ID, instanceId: h.id, name: p.name,
+      user: p.user, count: p.name === 'java' || p.name === 'nginx' ? 4 : 1, cpuPct: p.cpuPct, memPct: p.memPct, lastSeen: iso(now - 30_000), container: p.container, unit: p.unit }));
+    resources.push({ ...base, availabilityZone: zones[i % 3], key, resourceId: h.id, name: h.name, resourceType: 'EC2_INSTANCE', entity: 'INFRASTRUCTURE', awsState: 'running', visibility: 'MONITORED',
+      agentStatus: 'CONNECTED', health: row.health, cpuPct: row.cpuPct ?? undefined, memPct: row.memPct ?? undefined, lastSeen: iso(now - 20_000), telemetryAvailable: true,
+      telemetry: [meta, 'Host metrics (CPU, memory, disk, network)', 'Pressure and OS limits (Throttle Radar)', 'Logs', 'Processes'], missing: [],
+      why: 'The XamPulse agent is reporting.', parentKey: vpc, instanceType: h.type, vpcId: 'vpc-demo1', tags: { Environment: 'production', ...(h.name.startsWith('demo-web') ? { 'aws:autoscaling:groupName': 'demo-web-asg' } : {}) },
+      ssmOnline: true, source: 'AWS_INVENTORY' });
+    relations.push({ from: vpc, to: key, kind: 'contains', source: 'AWS_METADATA', evidence: `The AWS inventory lists ${h.id} in vpc-demo1.` });
+    const vol = k('EBS_VOLUME', `vol-demo${i}`);
+    resources.push({ ...base, key: vol, resourceId: `vol-demo${i}`, name: `vol-demo${i}`, resourceType: 'EBS_VOLUME', entity: 'INFRASTRUCTURE', awsState: 'in-use', visibility: 'DISCOVERED',
+      telemetryAvailable: false, telemetry: [meta], missing: ['Volume metrics (the attached host\'s disk metrics cover its I/O when that host is monitored)'],
+      why: 'Found in the AWS inventory; XamPulse collects no telemetry for this resource type yet.', instanceType: 'gp3', details: { Size: '100 GiB', 'Attached to': h.id } });
+    relations.push({ from: key, to: vol, kind: 'attached volume', source: 'AWS_METADATA', evidence: `The AWS inventory lists the volume attached to ${h.id}.` });
+  });
+  const ec2 = (id: string, name: string, awsState: string, visibility: XpInfraResource['visibility'], agentStatus: string, why: string, ssmOnline: boolean, lastSeen?: string): XpInfraResource => ({
+    ...base, availabilityZone: zones[Number(id.slice(-1)) % 3], key: k('EC2_INSTANCE', id), resourceId: id, name, resourceType: 'EC2_INSTANCE', entity: 'INFRASTRUCTURE', awsState, visibility, agentStatus, lastSeen,
+    telemetryAvailable: false, telemetry: [meta], missing: ['Host metrics (CPU, memory, disk, network)', 'Processes', 'Containers', 'Logs'], why,
+    parentKey: vpc, instanceType: 't3.medium', vpcId: 'vpc-demo1', tags: { Environment: 'production' }, ssmOnline });
+  resources.push(
+    ec2('i-demo0007', 'demo-etl-1', 'running', 'DISCOVERED', 'NOT_INSTALLED', 'Found in the AWS inventory; no XamPulse agent is installed.', true),
+    ec2('i-demo0008', 'demo-legacy-1', 'running', 'DISCOVERED', 'NOT_INSTALLED', 'Found in the AWS inventory; no XamPulse agent is installed.', false),
+    ec2('i-demo0009', 'demo-batch-1', 'stopped', 'OFFLINE', 'NOT_INSTALLED', 'AWS reports the instance stopped.', false),
+    ec2('i-demo0010', 'demo-api-3', 'running', 'STALE', 'STALE', 'The agent stopped reporting; last telemetry 3 hours ago.', true, iso(now - 3 * 3_600_000)),
+  );
+  ['i-demo0007', 'i-demo0008', 'i-demo0009', 'i-demo0010'].forEach((id) => relations.push({ from: vpc, to: k('EC2_INSTANCE', id), kind: 'contains', source: 'AWS_METADATA', evidence: `The AWS inventory lists ${id} in vpc-demo1.` }));
+  const db = k('RDS_INSTANCE', 'demo-orders-db');
+  const alb = k('LOAD_BALANCER', 'demo-web-alb');
+  resources.push(
+    { ...base, key: db, resourceId: 'demo-orders-db', name: 'demo-orders-db', resourceType: 'RDS_INSTANCE', entity: 'INFRASTRUCTURE', awsState: 'available', visibility: 'DISCOVERED',
+      telemetryAvailable: false, telemetry: [meta], missing: ['Database metrics (not connected: XamPulse reads no CloudWatch data for this type yet)'],
+      why: 'Found in the AWS inventory; XamPulse collects no telemetry for this resource type yet.', parentKey: vpc, instanceType: 'db.r6g.large', vpcId: 'vpc-demo1', details: { Engine: 'postgres' } },
+    { ...base, key: alb, resourceId: 'demo-web-alb', name: 'demo-web-alb', resourceType: 'LOAD_BALANCER', entity: 'INFRASTRUCTURE', awsState: 'active', visibility: 'DISCOVERED',
+      telemetryAvailable: false, telemetry: [meta], missing: ['Request, latency and error metrics (not connected yet)'],
+      why: 'Found in the AWS inventory; XamPulse collects no telemetry for this resource type yet.', parentKey: vpc, vpcId: 'vpc-demo1' },
+  );
+  relations.push({ from: vpc, to: db, kind: 'contains', source: 'AWS_METADATA', evidence: 'The AWS inventory lists demo-orders-db in vpc-demo1.' },
+    { from: vpc, to: alb, kind: 'contains', source: 'AWS_METADATA', evidence: 'The AWS inventory lists demo-web-alb in vpc-demo1.' });
+  [['i-demo0004', 'api', 'demo/api:2.14.0'], ['i-demo0005', 'api', 'demo/api:2.14.0'], ['i-demo0001', 'nginx', 'nginx:1.27']].forEach(([host, name, image]) => {
+    const hostKey = k('EC2_INSTANCE', host);
+    const ckey = k('CONTAINER', `${host}/${name}`);
+    const hostZone = resources.find((r) => r.key === hostKey)?.availabilityZone;
+    resources.push({ ...base, availabilityZone: hostZone, source: 'AGENT', key: ckey, resourceId: `${name}-${host}`, name, resourceType: 'CONTAINER', entity: 'CONTAINER', awsState: 'running', visibility: 'MONITORED',
+      lastSeen: iso(now - 15_000), telemetryAvailable: true, telemetry: ['Container CPU and memory', 'Restarts', 'Container logs'], missing: [], why: "The host's agent reports this container.",
+      parentKey: hostKey, details: { Image: image } });
+    relations.push({ from: hostKey, to: ckey, kind: 'runs container', source: 'AGENT', evidence: `Reported by the XamPulse agent on ${host} (Docker).` });
+    if (image.startsWith('nginx')) {
+      const skey = k('SERVICE', `${host}/nginx/${name}`);
+      resources.push({ ...base, source: 'AGENT', key: skey, resourceId: skey, name: 'nginx', resourceType: 'SERVICE', entity: 'SERVICE', visibility: 'MONITORED', telemetryAvailable: true,
+        telemetry: ['Host and container metrics of where it runs', 'Logs'], missing: ['Application metrics (requests, latency, errors)'],
+        why: `nginx detected: container ${name} runs image ${image}.`, parentKey: hostKey, details: { Software: 'nginx', Kind: 'web' } });
+      relations.push({ from: ckey, to: skey, kind: 'runs', source: 'AGENT', evidence: `Container image ${image}.` });
+    }
+  });
+  // Connections the demo agents "saw": web tier to api tier, api tier to the database, the load balancer to the web
+  // tier, one call out to the internet, and an idle connection to an address nothing names.
+  const host = (id: string) => k('EC2_INSTANCE', id);
+  const nameOf = (key: string) => resources.find((r) => r.key === key)?.name ?? key;
+  const conn = (clientKey: string | undefined, clientProcess: string | undefined, clientLabel: string, serverKey: string | undefined, serverProcess: string | undefined,
+    serverLabel: string, port: number, count: number, ago = 30_000): XpInfraConnection => ({
+    clientKey, clientProcess, clientLabel, serverKey, serverProcess, serverLabel, port, count, lastSeen: iso(now - ago), active: ago < 15 * 60_000,
+    evidence: `Seen by the agent on ${clientKey ? nameOf(clientKey) : serverLabel}: ${count} connection${count === 1 ? '' : 's'} on port ${port}.` });
+  const peer = k('PEER', '10.20.0.15');
+  resources.push({ ...base, source: 'AGENT', key: peer, resourceId: '10.20.0.15', name: '10.20.0.15', resourceType: 'PEER', entity: 'DEPENDENCY', visibility: 'OBSERVED',
+    telemetryAvailable: false, telemetry: ['Connections seen by agents'], missing: ['Everything else: XamPulse does not know what this address is'],
+    why: "Seen as a peer of monitored hosts; the address is not in this account's AWS inventory or network interfaces (another account, a peered network or on-premises).", details: { Address: '10.20.0.15' } });
+  const connections: XpInfraConnection[] = [
+    conn(alb, undefined, 'demo-web-alb', host('i-demo0001'), 'nginx', 'demo-web-1', 80, 40),
+    conn(alb, undefined, 'demo-web-alb', host('i-demo0002'), 'nginx', 'demo-web-2', 80, 38),
+    { ...conn(host('i-demo0001'), 'nginx', 'demo-web-1', host('i-demo0004'), 'java', 'demo-api-1', 8080, 12), clientContainer: 'nginx', serverContainer: 'api' },
+    { ...conn(host('i-demo0002'), 'nginx', 'demo-web-2', host('i-demo0005'), 'java', 'demo-api-2', 8080, 9), serverContainer: 'api' },
+    { ...conn(host('i-demo0004'), 'java', 'demo-api-1', db, undefined, 'demo-orders-db', 5432, 20), clientContainer: 'api' },
+    { ...conn(host('i-demo0005'), 'java', 'demo-api-2', db, undefined, 'demo-orders-db', 5432, 18), clientContainer: 'api' },
+    { ...conn(host('i-demo0004'), 'java', 'demo-api-1', undefined, undefined, 'Internet', 443, 3), clientContainer: 'api' },
+    { ...conn(host('i-demo0005'), 'java', 'demo-api-2', peer, undefined, '10.20.0.15', 22, 1, 6 * 3_600_000), clientContainer: 'api' },
+  ];
+  connections.filter((c) => c.clientKey && c.serverKey && c.clientKey !== c.serverKey).forEach((c) => {
+    if (!relations.some((r) => r.from === c.clientKey && r.to === c.serverKey && r.kind === `connects to :${c.port}`)) {
+      relations.push({ from: c.clientKey!, to: c.serverKey!, kind: `connects to :${c.port}`, source: 'OBSERVED_TRAFFIC', evidence: c.evidence });
+    }
+  });
+  resources.forEach((r, i) => {
+    if (r.key === db || r.key === alb) {
+      resources[i] = { ...r, visibility: 'OBSERVED', telemetry: [...r.telemetry, 'Connections seen by agents'],
+        why: r.key === db ? 'Seen as a dependency: java on demo-api-1 connects to it on port 5432; java on demo-api-2 connects to it on port 5432.'
+          : 'Seen as a dependency: it connects to nginx on demo-web-1 on port 80; it connects to nginx on demo-web-2 on port 80.' };
+    }
+  });
+  const count = (type: string, v: XpInfraResource['visibility']) => resources.filter((r) => r.resourceType === type && r.visibility === v).length;
+  const ec2Total = resources.filter((r) => r.resourceType === 'EC2_INSTANCE').length;
+  const cat = (category: string, label: string, types: string[], extra: Partial<XpInfrastructure['coverage'][number]> = {}) => {
+    const list = resources.filter((r) => types.includes(r.resourceType));
+    const n = (v: XpInfraResource['visibility']) => list.filter((r) => r.visibility === v).length;
+    return { category, label, total: list.length, monitored: n('MONITORED'), observed: n('OBSERVED'), discovered: n('DISCOVERED'), stale: n('STALE'), offline: n('OFFLINE'), unknown: n('UNKNOWN'), ...extra };
+  };
+  return {
+    asOf: iso(now), inventoryAsOf: { [ACCOUNT_ID]: iso(now - 40 * 60_000) },
+    coverage: [
+      cat('EC2', 'EC2 instances', ['EC2_INSTANCE'], { coveragePct: Math.round((1000 * count('EC2_INSTANCE', 'MONITORED')) / ec2Total) / 10, running: ec2Total - 1,
+        runningCoveragePct: Math.round((1000 * count('EC2_INSTANCE', 'MONITORED')) / (ec2Total - 1)) / 10 }),
+      cat('CONTAINERS', 'Containers', ['CONTAINER'], { note: 'Containers are seen only on hosts with the agent; those on other hosts cannot be counted.' }),
+      cat('SERVICES', 'Detected services', ['SERVICE'], { note: 'Software detected on monitored hosts from container images and listening ports.' }),
+      cat('DATABASES', 'Managed databases and caches', ['RDS_INSTANCE'], { note: 'Discovered from AWS. Shown as observed once agents report connections to them.' }),
+      cat('LOAD_BALANCING', 'Load balancers and target groups', ['LOAD_BALANCER'], { note: 'Discovered from AWS; XamPulse collects no telemetry for these yet.' }),
+      cat('STORAGE', 'EBS volumes', ['EBS_VOLUME'], { note: 'Discovered from AWS; XamPulse collects no telemetry for these yet.' }),
+      cat('NETWORK', 'Networks (VPCs, subnets, gateways)', ['VPC'], { note: 'Discovered from AWS; XamPulse collects no telemetry for these yet.' }),
+    ],
+    agents: { reporting: HOSTS.length, stale: 1, pending: 0, removed: 0 },
+    resources, relations, processes: procs, connections,
+    problems: incidents().flatMap((inc) => inc.instanceIds.map((id) => ({ resourceKey: k('EC2_INSTANCE', id), incidentId: inc.id, title: inc.title, severity: inc.severity, state: inc.state, openedAt: inc.openedAt }))),
+    observation: { available: true, note: 'Connections reported by 6 monitored hosts in the last 72 hours. Hosts on agents older than 1.4.0 report none.' },
+  };
+}
+
+/** Only insight kinds the backend produces for real accounts: no RIGHTSIZING until a job creates it from measured use. */
 function insights(): XpInsight[] {
   return [
     { id: 'i1', kind: 'WHAT_CHANGED', severity: 'HIGH', title: 'Error rate tripled after the api v2.14.0 deploy', body: 'Errors went from 1.1 to 3.4 per minute within 10 minutes of the deploy on demo-api-1 and demo-api-2.', accountId: ACCOUNT_ID, evidence: [{ kind: 'EVENT', label: 'Deploy api v2.14.0', deepLink: '/xampulse/logs?q=severity%3Aerror&range=6h' }], confidence: 'HIGH', asOf: iso(nowMs()) },
     { id: 'i2', kind: 'NEW_PATTERN', severity: 'MEDIUM', title: 'New log pattern: OutOfMemoryError', body: 'Seen 38 times on demo-api-2 since 25 minutes ago. It did not appear in the previous 7 days.', accountId: ACCOUNT_ID, instanceId: 'i-demo0005', evidence: [{ kind: 'LOG', label: 'Open pattern', deepLink: '/xampulse/logs?q=OutOfMemoryError&range=1h' }], confidence: 'HIGH', asOf: iso(nowMs()) },
-    { id: 'i3', kind: 'RIGHTSIZING', severity: 'LOW', title: 'demo-web-1 and demo-web-2 look oversized', body: 'P95 CPU is below 55% and P95 memory below 60% over 30 days.', accountId: ACCOUNT_ID, evidence: [], confidence: 'MEDIUM', asOf: iso(nowMs()) },
     { id: 'i4', kind: 'COST', severity: 'INFO', title: 'nginx access logs are 61% of your log volume', body: 'Health-check requests (GET /healthz) make up 40% of those lines. You can drop them at the source.', accountId: ACCOUNT_ID, evidence: [], confidence: 'HIGH', asOf: iso(nowMs()) },
   ];
 }
@@ -690,12 +948,15 @@ function usage(): XpUsage {
 // ---- setup ----
 const CANDIDATES: XpInstanceCandidate[] = HOSTS.map((h) => ({ instanceId: h.id, name: h.name, region: 'us-east-1', platform: 'LINUX', state: 'running', tags: { env: 'demo' }, ssmManaged: true, inScope: true, collectionLevel: 'T1', agent: { version: '1.0.0', lastSeenAt: iso(nowMs() - 20_000), status: 'ACTIVE' } }));
 
+let demoAppTracing = true;
+
 function setupOverview(): XpSetupOverview {
   return {
     state: 'CONNECTED', demo: true, homeRegion: 'us-east-1', bucket: { name: 'demo-xampulse-archive', region: 'us-east-1', mode: 'CREATE' },
     archive: { state: 'OK', failures: 0, watermark: iso(nowMs() - 5 * MIN) },
     regions: [{ region: 'us-east-1', candidateInstances: 6, stackState: 'OK', targetMode: 'ALL_MANAGED', covered: 6, reporting: 6 }],
     instances: { total: 6, ssmManaged: 6, inScope: 6, enrolled: 6, reporting: 6, notCovered: 0 }, coveragePct: 100, lastDataAt: iso(nowMs() - 20_000),
+    appTracing: demoAppTracing,
   };
 }
 
@@ -707,8 +968,8 @@ const BUCKETS: XpBucketCandidate[] = [
 ];
 
 const TRUST: XpTrustPanel = {
-  collected: ['System metrics: CPU, memory, disk, network, processes', 'Log lines from the paths you choose', 'Docker container metrics and logs if enabled'],
-  neverCollected: ['File contents outside chosen log paths', 'Environment variables and secrets', 'Database contents', 'Your AWS credentials'],
+  collected: ['System metrics: CPU, memory, disk, network, processes', 'Log lines from the paths you choose', 'Docker container metrics and logs if enabled', 'Requests between programs, traced with eBPF: method, route, status code, duration and SQL statement text'],
+  neverCollected: ['File contents outside chosen log paths', 'Environment variables and secrets', 'Request and response bodies', 'Database contents', 'Your AWS credentials'],
   redaction: [{ rule: 'Bearer tokens', example: 'Authorization: Bearer ****' }, { rule: 'AWS access keys', example: 'AKIA************' }, { rule: 'Card numbers', example: '**** **** **** 4242' }],
   where: { hotRegion: 'us-east-1', hotDays: 14, archiveBucket: 'demo-xampulse-archive', archiveRegion: 'us-east-1', kms: 'AWS managed key' },
   access: ['Only members of your organisation can read this data', 'XamOps staff cannot read your logs'], controls: ['Disconnect at any time', 'Optional purge of hot data on disconnect'],
@@ -781,6 +1042,29 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     return containerSummary(decodeURIComponent(container[1]), decodeURIComponent(container[2]), Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
   }
   if (key === 'GET /runbooks') return { enabled: true, runbooks: DEMO_RUNBOOKS } as T;
+  if (key === 'GET /apm/services') return apmOverview(Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
+  if (key === 'GET /apm/peer-calls') {
+    return apmPeerCalls(String(q.peer ?? '').split(',').filter(Boolean), Date.parse(String(q.from)), Date.parse(String(q.to)), q.caller ? String(q.caller) : undefined) as T;
+  }
+  if (key === 'GET /apm/service-calls') {
+    return apmServiceCalls(String(q.caller), String(q.callee), Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
+  }
+  if (key === 'GET /apm/traces') {
+    return apmTraces(Date.parse(String(q.from)), Date.parse(String(q.to)), { service: q.service ? String(q.service) : undefined, operation: q.operation ? String(q.operation) : undefined,
+      errors: String(q.errors) === 'true', minMs: q.minMs ? Number(q.minMs) : undefined, sort: q.sort ? String(q.sort) : undefined, limit: q.limit ? Number(q.limit) : undefined }) as T;
+  }
+  const apmSvc = /^GET \/apm\/services\/([^/]+)$/.exec(key);
+  if (apmSvc) {
+    const d = apmService(decodeURIComponent(apmSvc[1]), Date.parse(String(q.from)), Date.parse(String(q.to)), q.instanceId ? String(q.instanceId) : undefined);
+    if (!d) throw notFound();
+    return d as T;
+  }
+  const apmTr = /^GET \/apm\/traces\/([^/]+)$/.exec(key);
+  if (apmTr) {
+    const t = apmTrace(decodeURIComponent(apmTr[1]), q.at ? Date.parse(String(q.at)) : undefined);
+    if (!t) throw notFound();
+    return t as T;
+  }
   const rbRun = /^POST \/hosts\/([^/]+)\/runbooks\/([a-z]+)$/.exec(key);
   if (rbRun) {
     const commandId = `0de0${String(DEMO_COMMANDS.size).padStart(4, '0')}-0000-4000-8000-${Date.now().toString(16).padStart(12, '0').slice(-12)}`;
@@ -795,17 +1079,18 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     return (c.polls < 2 ? { commandId: rbResult[2], runbook: c.runbook, status: 'IN_PROGRESS', output: '', error: '', truncated: false }
       : { commandId: rbResult[2], runbook: c.runbook, status: 'SUCCESS', output: runbookOutput(c.runbook, c.id), error: '', truncated: false }) as T;
   }
-  const host = /^GET \/hosts\/([^/]+)\/(summary|processes|limits|changes|investigate|peers|exposure|cost)$/.exec(key);
+  const host = /^GET \/hosts\/([^/]+)\/(summary|processes|limits|changes|investigate|explain|peers|exposure|cost)$/.exec(key);
   if (host) {
     const id = decodeURIComponent(host[1]);
     if (!HOSTS.some((h) => h.id === id)) throw notFound();
     if (host[2] === 'investigate') return investigationFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
+    if (host[2] === 'explain') return explainFor(id, Date.parse(String(q.from)), Date.parse(String(q.to)), q.signal === 'MEMORY' ? 'MEMORY' : 'CPU') as T;
     if (host[2] === 'peers') return peersFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     if (host[2] === 'exposure') return exposureFor(id) as T;
     if (host[2] === 'cost') return costFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     if (host[2] === 'limits') return limits(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     if (host[2] === 'changes') return changesFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
-    return (host[2] === 'summary' ? hostSummary(id, Date.parse(String(q.from)), Date.parse(String(q.to))) : processes(id)) as T;
+    return (host[2] === 'summary' ? hostSummary(id, Date.parse(String(q.from)), Date.parse(String(q.to)), q.compareOffsetSec ? Number(q.compareOffsetSec) : undefined) : processes(id)) as T;
   }
   const inc = /^POST \/alerts\/incidents\/(\d+)\/(ack|snooze|resolve|comment)$/.exec(key);
   if (inc) {
@@ -819,6 +1104,10 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     if (sub === '/instances') return { items: CANDIDATES, page: 0, size: 50, total: CANDIDATES.length } as T;
     if (sub === '/buckets') return BUCKETS as T;
     if (sub === '/sources') return SOURCES as T;
+    if (sub === '/setup/app-tracing') {
+      if (method === 'PUT' && typeof b.enabled === 'boolean') demoAppTracing = b.enabled;
+      return { enabled: demoAppTracing } as T;
+    }
     if (sub === '/setup-plan') {
       const bk = (b.bucket ?? {}) as { name?: string; region?: string };
       return { planId: 'demo-plan', preview: { resources: ['S3 bucket (archive)', 'IAM role xampulse-archive', 'SSM association for the agent'], iamActions: ['s3:PutObject', 's3:ListBucket'], neverCollected: TRUST.neverCollected, customerCostEstimate: { s3Usd: 3.1, kmsUsd: 1.0, notes: ['Estimate for 10 GB per day. DEMO figure.'] }, connectionRoleGrants: TRUST.permissionsDiff.connectionRoleGrants, templateSha256: TRUST.templateSha256 ?? '', templateUrl: 'https://example.invalid/demo-template.yml' }, stacks: [{ region: bk.region ?? 'us-east-1', kind: 'GLOBAL', stackName: 'demo-xampulse', quickCreateUrl: 'https://example.invalid/demo-quick-create' }], warnings: ['DEMO: this link does not create anything.'] } as T;
@@ -846,6 +1135,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
       const items = filteredRows.slice(page * size, (page + 1) * size);
       return { items, page, size, total: filteredRows.length } as T;
     }
+    case 'GET /infrastructure': return infrastructure() as T;
     case 'GET /containers': {
       const items: XpContainerRow[] = [
         { accountId: ACCOUNT_ID, instanceId: 'i-demo0004', containerId: 'c1a', name: 'api', image: 'demo/api:2.14.0', cpuPct: 31, memBytes: 1.2e9, memLimitBytes: 2.147e9, memLimitIsHost: false, restarts: 0, errors: 0, lastSeenAt: iso(nowMs() - 15_000) },
@@ -874,6 +1164,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     case 'POST /logs/histogram': return logHistogram(b as unknown as XpLogHistogramRequest) as T;
     case 'POST /logs/facets': return logFacets(b as unknown as XpLogFacetsRequest) as T;
     case 'POST /logs/patterns': return logPatterns(b as unknown as XpLogPatternsRequest) as T;
+    case 'POST /logs/noise': return logNoise(b as unknown as { scope: XpScope; query: string }) as T;
     case 'GET /logs/context': {
       const all = pool();
       const i = all.findIndex((r) => r.id === q.id);

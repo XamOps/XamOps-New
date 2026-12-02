@@ -82,11 +82,18 @@ export function toPlanRequest(s: WizardState): XpSetupPlanRequest {
 }
 
 /** Default selection: running and SSM-managed instances are ticked, grouped by region. */
-export function defaultRegions(instances: XpInstanceCandidate[]): WizardState['regions'] {
+/**
+ * The wizard's starting selection. Without `preselect` (first setup), every running instance Systems Manager manages.
+ * With `preselect` (Infrastructure: Enable deep monitoring), the instances already monitored plus the ones asked for,
+ * so adding an instance never silently drops or adds others.
+ */
+export function defaultRegions(instances: XpInstanceCandidate[], preselect?: string[]): WizardState['regions'] {
   const out: WizardState['regions'] = {};
+  const wanted = preselect && preselect.length ? new Set(preselect) : null;
   instances.forEach((i) => {
     const r = out[i.region] ?? { mode: 'INSTANCES' as XpTargetMode, ids: [], confirmAll: false, tagKey: '', tagValue: '' };
-    if (i.state === 'running' && i.ssmManaged === true) r.ids.push(i.instanceId);
+    const selectable = i.state === 'running' && i.ssmManaged === true;
+    if (selectable && (!wanted || i.inScope || wanted.has(i.instanceId))) r.ids.push(i.instanceId);
     out[i.region] = r;
   });
   return out;

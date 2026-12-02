@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, type LucideIcon } from 'lucide-react';
 import { XpApiError } from '../../../api/xampulseErrors';
-import type { XpHealth, XpSeverity } from '../../../types/xampulse';
+import type { XpHealth, XpSeverity, XpVisibility } from '../../../types/xampulse';
+import { VISIBILITY } from '../../../utils/xampulse/infra';
 
 /** Small shared UI pieces. Status is always a word plus colour, never colour alone. */
 
@@ -18,6 +19,19 @@ export const StatusPill: React.FC<{ health: XpHealth; label?: string }> = ({ hea
 );
 
 /** A severity-tinted pill for any of the four semantic tones. */
+/**
+ * How XamPulse knows a resource (never its health). Shape carries the meaning as well as colour: a filled dot is
+ * live telemetry, a ring is metadata only, a dotted ring is seen through a dependency.
+ */
+export const VisibilityBadge: React.FC<{ v: XpVisibility }> = ({ v }) => {
+  const meta = VISIBILITY[v];
+  return (
+    <span className={`xp-pill xp-pill--${meta.tone}`} title={meta.means}>
+      <span className={`xp-dot xp-vis-dot--${v.toLowerCase()}`} aria-hidden="true" />{meta.label}
+    </span>
+  );
+};
+
 export const TonePill: React.FC<{ tone: 'ok' | 'warn' | 'crit' | 'info' | 'nodata'; children: React.ReactNode; live?: boolean }> = ({ tone, children, live }) => (
   <span className={`xp-pill xp-pill--${tone}`}><span className={`xp-dot${live ? ' xp-live-dot' : ''}`} aria-hidden="true" />{children}</span>
 );

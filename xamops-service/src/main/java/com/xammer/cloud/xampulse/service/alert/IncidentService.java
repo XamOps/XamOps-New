@@ -126,6 +126,12 @@ public class IncidentService {
         return out;
     }
 
+    /** Open, acknowledged and snoozed incidents for an account, with their instances; callers have already authorised the account. */
+    @Transactional(readOnly = true)
+    public List<com.xammer.cloud.xampulse.dto.XpIncident> unresolvedFor(Long accountId) {
+        return incidents.findByCloudAccountIdAndStateIn(accountId, OPEN_STATES).stream().map(i -> toDto(i, false)).toList();
+    }
+
     /** Open (not acknowledged, not snoozed) incidents for an account; callers have already authorised the account. */
     public List<com.xammer.cloud.xampulse.dto.XpIncident> activeFor(Long accountId) {
         return incidents.findByCloudAccountIdAndStateIn(accountId, Set.of("OPEN")).stream().map(i -> toDto(i, false)).toList();

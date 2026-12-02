@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { XpApiError } from '../../api/xampulseErrors';
 import { xampulseApi, isXpDemo } from '../../api/xampulseApi';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
-import { useLogFacets, useLogHistogram, useLogPatterns, useLogSearch } from '../../hooks/xampulse/useXamPulseQueries';
+import { useLogFacets, useLogHistogram, useLogNoise, useLogPatterns, useLogSearch } from '../../hooks/xampulse/useXamPulseQueries';
 import { useLogTail } from '../../hooks/xampulse/useLogTail';
 import { setPrefs, usePrefs } from '../../hooks/xampulse/prefs';
 import { addFacetTerm } from '../../utils/xampulse/filterDsl';
@@ -17,10 +17,11 @@ import { FacetSidebar } from '../../components/XamPulse/logs/FacetSidebar';
 import { LogDetailDrawer } from '../../components/XamPulse/logs/LogDetailDrawer';
 import { PatternList, lineToPatternQuery, templateToQuery } from '../../components/XamPulse/logs/PatternList';
 import { ArchiveEstimatePanel } from '../../components/XamPulse/logs/ArchiveEstimatePanel';
-import type { XpLogRow, XpSavedView } from '../../types/xampulse';
+import { NoisePanel } from '../../components/XamPulse/logs/NoisePanel';
+import type { XpLogRow, XpSavedView, XpScope } from '../../types/xampulse';
 
-type View = 'explorer' | 'tail' | 'patterns' | 'archive';
-const VIEWS: [View, string][] = [['explorer', 'Explorer'], ['tail', 'Live tail'], ['patterns', 'Patterns'], ['archive', 'Archive']];
+type View = 'explorer' | 'tail' | 'patterns' | 'noise' | 'archive';
+const VIEWS: [View, string][] = [['explorer', 'Explorer'], ['tail', 'Live tail'], ['patterns', 'Patterns'], ['noise', 'Noise'], ['archive', 'Archive']];
 
 export { lineToPatternQuery };
 
@@ -52,6 +53,9 @@ const SavedViews: React.FC<{ accountId: number | undefined; q: string; onApply: 
   );
 };
 
+/** Hides a view without unmounting it, so its lines, loaded pages and scroll position are there when it comes back. */
+const KEPT_HIDDEN: React.CSSProperties = { visibility: 'hidden', position: 'absolute', left: 0, right: 0, height: 0, overflow: 'hidden', pointerEvents: 'none' };
+
 const LogsTab: React.FC = () => {
   const ctx = useViewContext();
   const prefs = usePrefs();
@@ -59,10 +63,21 @@ const LogsTab: React.FC = () => {
   const [selected, setSelected] = useState<XpLogRow | null>(null);
   const [patternSampleError, setPatternSampleError] = useState<string | null>(null);
   const explorer = view === 'explorer';
-  const search = useLogSearch(ctx.scope, ctx.q, explorer);
-  const hist = useLogHistogram(ctx.scope, ctx.q, explorer);
-  const facets = useLogFacets(ctx.scope, ctx.q, explorer);
+  // The Explorer is kept once opened, and keeps the window it searched: the page's window moves on every minute,
+  // which would otherwise start the Explorer over (first page only, scrolled to the top) each time it is shown.
+  // It moves on when the search, range, account or region changes, on refresh, or when asked ("Show newer lines").
+  const [explorerKept, setExplorerKept] = useState(explorer);
+  useEffect(() => { if (explorer) setExplorerKept(true); }, [explorer]);
+  const selection = JSON.stringify([ctx.effectiveAccountIds, ctx.range, ctx.absFrom, ctx.absTo, ctx.region, ctx.q, ctx.refreshes]);
+  const [pinned, setPinned] = useState<{ selection: string; scope: XpScope }>(() => ({ selection, scope: ctx.scope }));
+  const explorerScope = pinned.selection === selection ? pinned.scope : ctx.scope;
+  useEffect(() => { if (pinned.selection !== selection) setPinned({ selection, scope: ctx.scope }); }, [selection, pinned.selection, ctx.scope]);
+  const newerAvailable = !ctx.absTo && Date.parse(explorerScope.to) < Date.parse(ctx.scope.to);
+  const search = useLogSearch(explorerScope, ctx.q, explorerKept);
+  const hist = useLogHistogram(explorerScope, ctx.q, explorerKept);
+  const facets = useLogFacets(explorerScope, ctx.q, explorerKept);
   const patterns = useLogPatterns(ctx.scope, ctx.q, view === 'patterns');
+  const noise = useLogNoise(ctx.scope, ctx.q, view === 'noise');
   const tail = useLogTail(ctx.scope, ctx.q, view === 'tail');
   const searchRows = useMemo(() => {
     const seen = new Set<string>();
@@ -114,8 +129,14 @@ const LogsTab: React.FC = () => {
       <QueryBar value={ctx.q} onSubmit={setQ} serverError={badFilter} onRange={(r) => ctx.update({ range: r, absFrom: null, absTo: null })} />
       <FilterChips query={ctx.q} onChange={setQ} />
 
-      {view === 'explorer' && (
-        <>
+      {explorerKept && (
+        <div style={explorer ? undefined : KEPT_HIDDEN} aria-hidden={!explorer}>
+          {newerAvailable && (
+            <div className="xp-banner" role="status" style={{ marginBottom: 8, display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span>Showing lines up to {new Date(explorerScope.to).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}; newer lines may have arrived.</span>
+              <button type="button" className="xp-btn xp-btn--sm" onClick={() => setPinned({ selection, scope: ctx.scope })}>Show newer lines</button>
+            </div>
+          )}
           <Card title="Volume" actions={<span className="xp-hint" style={{ margin: 0 }}>Drag across the bars to zoom into a time window</span>}>
             {hist.isLoading ? <SkeletonBlock height={84} label="Loading volume" /> : hist.data ? <LogRibbon data={hist.data} onBrush={brush} /> : hist.error ? <ErrorState error={hist.error} compact /> : null}
           </Card>
@@ -136,7 +157,7 @@ const LogsTab: React.FC = () => {
               )}
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {view === 'tail' && (
@@ -168,6 +189,21 @@ const LogsTab: React.FC = () => {
             void xampulseApi.logContext(p.sampleAccountId, p.sampleId, 20, 20)
               .then((result) => setSelected(result.anchor))
               .catch(() => setPatternSampleError('The sample context could not be loaded. It may have expired or become unavailable.'));
+          }} />}
+        </Card>
+      )}
+
+      {view === 'noise' && (
+        <Card title="Loops and noise" id="xp-noise" actions={<span className="xp-eyebrow">Repeating loops · failures logged as info · heavy patterns</span>}>
+          {noise.isLoading && <SkeletonBlock height={240} label="Looking for loops and noise" />}
+          {noise.error && <ErrorState error={noise.error} onRetry={() => { void noise.refetch(); }} />}
+          {patternSampleError && <div className="xp-banner xp-banner--warn" role="alert">{patternSampleError}</div>}
+          {noise.data && <NoisePanel data={noise.data} scope={ctx.scope} baseQuery={ctx.q} selectedId={selected?.id} onSelect={setSelected}
+            onOpenInExplorer={(q) => choose('explorer', q)} onSample={(f) => {
+            setPatternSampleError(null);
+            void xampulseApi.logContext(f.sampleAccountId, f.sampleId, 20, 20)
+              .then((result) => setSelected(result.anchor))
+              .catch(() => setPatternSampleError('The example could not be loaded. It may have expired or become unavailable.'));
           }} />}
         </Card>
       )}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 )
@@ -28,6 +29,13 @@ type Agent struct {
 	started time.Time
 	mu      sync.Mutex
 	cfg     AgentConfig
+	// traces: the running collector config receives application traces (so 4317/4318 are its own, not taken).
+	traces bool
+	// tracesOff says why traces are not received although the collector could (reported in the heartbeat).
+	tracesOff string
+	// dns: the names apps looked up (see dnsnames.go); dnsOff says why they are not read, when they are not.
+	dns    *DNSNames
+	dnsOff string
 }
 
 func (a *Agent) store() TokenStore { return TokenStore{Dir: a.StateDir} }
@@ -116,6 +124,9 @@ func (a *Agent) runOnce(ctx context.Context) error {
 	}
 
 	sup := &Supervisor{BinaryFunc: a.collectorBinary, ConfigPath: a.configPath(), Stdout: os.Stdout, Stderr: os.Stderr}
+	a.mu.Lock()
+	a.traces = false // a new collector: the ports are checked again
+	a.mu.Unlock()
 	if err := a.render(sup, cfg); err != nil {
 		return err
 	}
@@ -123,6 +134,39 @@ func (a *Agent) runOnce(ctx context.Context) error {
 	defer cancel()
 	supDone := make(chan error, 1)
 	go func() { supDone <- sup.Run(runCtx) }()
+	// API names: the answers to the DNS lookups apps make, for the HTTPS calls a tracer sees only by IP.
+	a.mu.Lock()
+	if a.dns == nil {
+		a.dns = NewDNSNames()
+	}
+	names := a.dns
+	a.mu.Unlock()
+	go func() {
+		if err := WatchDNS(runCtx, names); err != nil {
+			log.Printf("xampulse: %v", err)
+			a.mu.Lock()
+			a.dnsOff = err.Error()
+			a.mu.Unlock()
+		}
+	}()
+	// Containers send traces through the bridge forwarder; it forwards to the collector only while traces are on.
+	bridge := &TraceBridge{Target: TraceHTTPAddr}
+	go func() {
+		for {
+			a.mu.Lock()
+			on := a.traces
+			a.mu.Unlock()
+			if on {
+				bridge.Run(runCtx)
+				return
+			}
+			select {
+			case <-runCtx.Done():
+				return
+			case <-time.After(30 * time.Second):
+			}
+		}
+	}()
 
 	hbErr := api.Loop(runCtx, HeartbeatInterval, statusFunc(func(c context.Context) HeartbeatRequest {
 		return a.status(c, sup)
@@ -168,17 +212,37 @@ func (a *Agent) collectorBinary() string {
 func (a *Agent) render(sup *Supervisor, cfg AgentConfig) error {
 	_, conntrackErr := os.Stat(ConntrackCountFile)
 	has := collectorComponents(context.Background(), a.collectorBinary())
+	a.mu.Lock()
+	running := a.traces
+	a.mu.Unlock()
+	// A port another program holds would stop the whole collector, so traces are only received on free ports (or on
+	// ports the running collector already holds for them).
+	traces, off := false, ""
+	if has(OTLPReceiverType) {
+		traces = running || portsFree(TraceGRPCAddr, TraceHTTPAddr)
+		if !traces {
+			off = "application traces are off: " + TraceGRPCAddr + " or " + TraceHTTPAddr + " is in use by another program"
+		}
+	}
 	data, err := RenderCollectorConfig(cfg, RenderOptions{
 		QueueDir:        a.queueDir(),
 		AccessTokenFile: a.store().AccessPath(),
 		Conntrack:       conntrackErr == nil,
 		EC2Receiver:     has(EC2ReceiverType),
 		FilterProcessor: has(FilterProcessorType),
+		Traces:          traces,
 	})
 	if err != nil {
 		return fmt.Errorf("render collector config: %w", err)
 	}
-	return sup.WriteConfig(data)
+	if err := sup.WriteConfig(data); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.traces = traces && !strings.EqualFold(cfg.Level, "T0")
+	a.tracesOff = off
+	a.mu.Unlock()
+	return nil
 }
 
 func (a *Agent) status(ctx context.Context, sup *Supervisor) HeartbeatRequest {
@@ -190,7 +254,18 @@ func (a *Agent) status(ctx context.Context, sup *Supervisor) HeartbeatRequest {
 	}
 	a.mu.Lock()
 	cfg := a.cfg
+	if a.tracesOff != "" {
+		errs = append(errs, a.tracesOff)
+	}
+	if a.dnsOff != "" {
+		errs = append(errs, a.dnsOff)
+	}
+	names := a.dns
 	a.mu.Unlock()
+	var dnsNames []DNSName
+	if names != nil {
+		dnsNames = names.Drain()
+	}
 	var statuses []SourceStatus
 	for _, s := range cfg.Sources {
 		statuses = append(statuses, SourceStatus{Source: s.Kind, State: state})
@@ -202,6 +277,7 @@ func (a *Agent) status(ctx context.Context, sup *Supervisor) HeartbeatRequest {
 		Queue:            QueueStatus{Bytes: QueueBytes(a.queueDir()), Dropped: DroppedItems(ctx, "")},
 		SourcesStatus:    statuses,
 		Errors:           errs,
+		DNSNames:         dnsNames,
 	}
 }
 
