@@ -4,8 +4,12 @@ import '../../../styles/xampulse-apm.css';
 /** How to send traces, for the empty state and Setup. */
 export const TraceSetupHelp: React.FC = () => (
   <div className="xp-apm-help">
-    <p>Apps send OpenTelemetry traces to the XamPulse agent on their own host (agent 1.5.0 and later, collection level T1 or T2).
-      Nothing else to install on the XamPulse side, and nothing is sent until an app sends spans.</p>
+    <p>Linux servers XamPulse watches are traced automatically: an eBPF tracer installed with the agent records the requests
+      between programs (HTTP, gRPC, SQL, Redis) with no change to the apps. It starts within 30 minutes of a server being
+      connected, needs a kernel with BTF (5.8 or later) and collection level T1 or T2, and an administrator can turn it off in
+      Setup, Sources.</p>
+    <p>For spans inside an app, or on servers the tracer cannot run on, send OpenTelemetry traces to the XamPulse agent on the
+      same host (agent 1.5.0 and later):</p>
     <ul>
       <li><strong>Java</strong> (no code changes): download <code>opentelemetry-javaagent.jar</code> from the OpenTelemetry Java
         instrumentation releases and start the JVM with <code>-javaagent:/path/opentelemetry-javaagent.jar</code>.</li>

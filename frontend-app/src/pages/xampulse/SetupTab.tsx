@@ -45,6 +45,34 @@ const ConnectSummary: React.FC<{ o: XpSetupOverview; onChange: () => void; onDis
   </>
 );
 
+/** Account switch for the eBPF tracer the install document adds to each covered Linux server. */
+const AppTracingSwitch: React.FC<{ accountId: number; o: XpSetupOverview | undefined; admin: boolean }> = ({ accountId, o, admin }) => {
+  const client = useQueryClient();
+  const save = useMutation({
+    mutationFn: (enabled: boolean) => xampulseSetupApi.setAppTracing(accountId, enabled),
+    onSuccess: () => { void client.invalidateQueries({ queryKey: ['xp'] }); },
+  });
+  const connected = o !== undefined && o.state !== 'NOT_SET_UP' && o.state !== 'DISCONNECTED';
+  const on = save.isPending ? save.variables : o?.appTracing !== false;
+  return (
+    <div className="xp-apm-auto" style={{ marginBottom: 12 }}>
+      <label className="xp-row" style={{ gap: 8, alignItems: 'center' }}>
+        <input type="checkbox" checked={on} disabled={!admin || !connected || save.isPending} onChange={(e) => save.mutate(e.target.checked)} />
+        <strong>Trace apps automatically (eBPF)</strong>
+        {connected && <StatusPill health={on ? 'OK' : 'NO_DATA'} label={on ? 'on' : 'off'} />}
+      </label>
+      <p className="xp-muted" style={{ margin: '6px 0 0' }}>
+        Every Linux server XamPulse watches, picked by ID or by tag (Auto Scaling groups included), gets a tracer with the agent:
+        requests between its programs, with method, route, status code, duration and SQL statement text. Request and response
+        bodies are never read into XamPulse, and the redaction rules apply to every span. A change reaches each server within 30 minutes.
+      </p>
+      {!connected && <p className="xp-muted">Connect the account first.</p>}
+      {connected && !admin && <p className="xp-muted">Only administrators can change this.</p>}
+      {save.error && <p className="xp-err" role="alert">{friendlyError(save.error)}</p>}
+    </div>
+  );
+};
+
 const SourcesView: React.FC<{ accountId: number; admin: boolean }> = ({ accountId, admin }) => {
   const q = useSources(accountId, admin);
   const client = useQueryClient();
@@ -203,7 +231,10 @@ const SetupTab: React.FC = () => {
       {sub === 'sources' && (
         <>
           <SourcesView accountId={account.cloudAccountId} admin={admin} />
-          <Card title="Application traces (APM)" id="xp-traces"><TraceSetupHelp /></Card>
+          <Card title="Application traces (APM)" id="xp-traces">
+            <AppTracingSwitch accountId={account.cloudAccountId} o={setup.data} admin={admin} />
+            <TraceSetupHelp />
+          </Card>
         </>
       )}
       {sub === 'agents' && <AgentsView accountId={account.cloudAccountId} admin={admin} />}

@@ -162,6 +162,128 @@ Resources:
 
                   log() { echo "xampulse-install: $*"; }
 
+                  # --- application tracing (Grafana Beyla, eBPF) --------------------------------------------------
+                  # Traces every program on this host that listens on a port (HTTP, gRPC, SQL, Redis calls between apps and containers),
+                  # with no change to the apps, and sends the spans to the XamPulse agent on this host (127.0.0.1:4318), which redacts
+                  # query strings and secrets before anything leaves. It sends request metadata (paths, status codes, SQL statements),
+                  # never request or response bodies. eBPF needs root, so it runs in its own unit; the agent itself stays unprivileged.
+                  # An administrator can switch it off in XamPulse Setup: the server then answers OFF for this instance and it is removed.
+                  TRACER_UNIT="/etc/systemd/system/xampulse-beyla.service"
+                  TRACER_UNIT_VERSION="1"
+                  TRACER_SHA_FILE="${STATE_DIR}/tracer.sha256"
+                  TRACER_CONFIG="${INSTALL_DIR}/xampulse-beyla.yml"
+
+                  remove_tracer() {
+                    if [ -e "${TRACER_UNIT}" ]; then
+                      systemctl stop xampulse-beyla.service >/dev/null 2>&1 || true
+                      systemctl disable xampulse-beyla.service >/dev/null 2>&1 || true
+                      rm -f "${TRACER_UNIT}"
+                      systemctl daemon-reload >/dev/null 2>&1 || true
+                    fi
+                    rm -f "${INSTALL_DIR}/xampulse-beyla" "${TRACER_CONFIG}" "${INSTALL_DIR}/xampulse-beyla.LICENSE" \
+                      "${INSTALL_DIR}/xampulse-beyla.NOTICE" "${TRACER_SHA_FILE}"
+                  }
+
+                  # Needs ARCH, TMP and the verified SHA256SUMS. Never fails the agent install: every problem is logged and skipped.
+                  apply_tracer() {
+                    TRACING="$(curl -fsS --max-time 10 -G "${DESIRED_STATE_URL}" --data-urlencode "accountId=${ACCOUNT_ID}" \
+                      --data-urlencode "instanceId=${INSTANCE_ID}" --data-urlencode "feature=ebpf" 2>/dev/null | tr -d '[:space:]' || true)"
+                    case "${TRACING}" in
+                      OFF) remove_tracer; log "application tracing is off for this server"; return 0 ;;
+                      ON) ;;
+                      *) log "application tracing: no answer from the server; left as it is"; return 0 ;;
+                    esac
+                    if [ ! -r /sys/kernel/btf/vmlinux ]; then
+                      log "application tracing needs a Linux kernel with BTF (5.8 or later); not installed"
+                      return 0
+                    fi
+                    # A Beyla installed outside XamPulse already traces this host: a second one would double every span.
+                    if pgrep -x beyla >/dev/null 2>&1 || systemctl is-active --quiet beyla.service 2>/dev/null; then
+                      remove_tracer
+                      log "a Beyla installed outside XamPulse is running; it already traces this host"
+                      return 0
+                    fi
+                    if ! command -v tar >/dev/null 2>&1; then
+                      log "application tracing needs tar; not installed"
+                      return 0
+                    fi
+                    # Grafana's own release archive, unchanged: its checksum here is the one Grafana publishes, and it carries the
+                    # Apache-2.0 LICENSE and NOTICE, which are kept next to the binary.
+                    TRACER_FILE="xampulse-beyla_linux_${ARCH}.tar.gz"
+                    TRACER_EXPECTED="$(grep "[[:space:]]${TRACER_FILE}\$" "${TMP}/SHA256SUMS" | head -n 1 | cut -d' ' -f1)"
+                    if [ -z "${TRACER_EXPECTED}" ]; then
+                      log "this release has no ${TRACER_FILE}; application tracing not installed"
+                      return 0
+                    fi
+                    if [ "$(cat "${TRACER_SHA_FILE}" 2>/dev/null)" = "${TRACER_EXPECTED}" ] \
+                       && grep -qx "# xampulse-beyla-unit-version: ${TRACER_UNIT_VERSION}" "${TRACER_UNIT}" 2>/dev/null \
+                       && [ -r "${TRACER_CONFIG}" ] && systemctl is-active --quiet xampulse-beyla.service; then
+                      return 0
+                    fi
+                    curl -fsS --max-time 300 -o "${TMP}/${TRACER_FILE}" "${RELEASE_BASE_URL}/latest/${TRACER_FILE}" || true
+                    if [ "$(sha256sum "${TMP}/${TRACER_FILE}" 2>/dev/null | cut -d' ' -f1)" != "${TRACER_EXPECTED}" ]; then
+                      log "checksum mismatch for ${TRACER_FILE}; application tracing not installed"
+                      return 0
+                    fi
+                    mkdir -p "${TMP}/tracer"
+                    if ! tar -xzf "${TMP}/${TRACER_FILE}" -C "${TMP}/tracer" beyla LICENSE NOTICE >/dev/null 2>&1 \
+                       || [ ! -f "${TMP}/tracer/beyla" ]; then
+                      log "could not unpack ${TRACER_FILE}; application tracing not installed"
+                      return 0
+                    fi
+                    mkdir -p "${INSTALL_DIR}" "${STATE_DIR}"
+                    install -m 0755 "${TMP}/tracer/beyla" "${INSTALL_DIR}/xampulse-beyla.new"
+                    mv -f "${INSTALL_DIR}/xampulse-beyla.new" "${INSTALL_DIR}/xampulse-beyla"
+                    install -m 0644 "${TMP}/tracer/LICENSE" "${INSTALL_DIR}/xampulse-beyla.LICENSE"
+                    install -m 0644 "${TMP}/tracer/NOTICE" "${INSTALL_DIR}/xampulse-beyla.NOTICE"
+                    # Every program with a listening port, except XamPulse's own (the agent, its collector and this tracer): tracing the
+                    # collector's receiver would turn each export into new spans. Paths are grouped (/users/123 -> /users/*).
+                    cat > "${TRACER_CONFIG}" <<EOF
+                  # Written by the XamPulse installer (tracer unit version ${TRACER_UNIT_VERSION}); changes here are overwritten.
+                  discovery:
+                    instrument:
+                      - open_ports: 1-65535
+                    exclude_instrument:
+                      - exe_path: "*xampulse-*"
+                  routes:
+                    unmatched: heuristic
+                  EOF
+                    chmod 0644 "${TRACER_CONFIG}"
+                    # Context propagation stays off (Grafana's default): with it Beyla would add headers and TCP options to this
+                    # server's outgoing traffic. Each service's requests, endpoints, latency and SQL are traced without it.
+                    cat > "${TRACER_UNIT}" <<EOF
+                  # xampulse-beyla-unit-version: ${TRACER_UNIT_VERSION}
+                  [Unit]
+                  Description=XamPulse application tracing (Grafana Beyla, eBPF)
+                  After=network-online.target xampulse-agent.service
+                  ConditionPathExists=!${MARKER}
+                  # A kernel Beyla cannot use fails at start: stop retrying after five tries instead of every 10 s forever.
+                  StartLimitIntervalSec=600
+                  StartLimitBurst=5
+
+                  [Service]
+                  ExecStart=${INSTALL_DIR}/xampulse-beyla
+                  Environment=BEYLA_CONFIG_PATH=${TRACER_CONFIG}
+                  Environment=BEYLA_BPF_CONTEXT_PROPAGATION=disabled
+                  Environment=OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:4318/v1/traces
+                  Environment=OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf
+                  NoNewPrivileges=true
+                  Restart=on-failure
+                  RestartSec=10
+                  MemoryMax=512M
+                  CPUQuota=50%
+
+                  [Install]
+                  WantedBy=multi-user.target
+                  EOF
+                    echo "${TRACER_EXPECTED}" > "${TRACER_SHA_FILE}"
+                    systemctl daemon-reload
+                    systemctl enable xampulse-beyla.service >/dev/null 2>&1 || true
+                    systemctl reset-failed xampulse-beyla.service >/dev/null 2>&1 || true
+                    systemctl restart xampulse-beyla.service || true
+                    log "application tracing installed"
+                  }
+
                   if [ "$(id -u)" != "0" ]; then
                     log "must run as root"
                     exit 1
@@ -199,6 +321,7 @@ Resources:
                   if [ "${ANSWER}" = "SKIP" ]; then
                     mkdir -p "${STATE_DIR}"
                     : > "${MARKER}"
+                    remove_tracer
                     if [ -e "${UNIT}" ] || [ -d "${INSTALL_DIR}" ]; then
                       systemctl stop xampulse-agent.service >/dev/null 2>&1 || true
                       systemctl disable xampulse-agent.service >/dev/null 2>&1 || true
@@ -249,6 +372,7 @@ Resources:
                   fi
 
                   SUMS_DIGEST="$(sha256sum "${TMP}/SHA256SUMS" | cut -d' ' -f1)"
+                  apply_tracer || log "application tracing: not applied this time"
                   if [ -r "${INSTALLED_SHA_FILE}" ] && [ "$(cat "${INSTALLED_SHA_FILE}")" = "${SUMS_DIGEST}" ] \
                      && grep -qx "# xampulse-unit-version: ${UNIT_VERSION}" "${UNIT}" 2>/dev/null \
                      && systemctl is-active --quiet xampulse-agent.service; then

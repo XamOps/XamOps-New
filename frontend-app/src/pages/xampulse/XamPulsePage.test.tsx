@@ -219,6 +219,17 @@ describe('XamPulsePage in demo mode', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Trust' }));
     expect(await screen.findByText('Your data, your rules')).toBeInTheDocument();
   });
+
+  it('Setup turns automatic application tracing off and on again from Sources', async () => {
+    renderAt('/xampulse/setup?view=sources');
+    const box = await screen.findByRole('checkbox', { name: /Trace apps automatically \(eBPF\)/ }, { timeout: 5000 });
+    expect(box).toBeChecked();
+    expect(screen.getByText(/Request and response\s+bodies are never read into XamPulse/)).toBeInTheDocument();
+    fireEvent.click(box);
+    await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: /Trace apps automatically/ })).not.toBeChecked(), { timeout: 5000 });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Trace apps automatically/ }));
+    await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: /Trace apps automatically/ })).toBeChecked(), { timeout: 5000 });
+  });
 });
 
 describe('shared UI states', () => {

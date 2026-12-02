@@ -48,12 +48,18 @@ public class TrustPanelService {
         String bucket = config == null ? null : config.getBucketName();
         String region = config == null ? null : config.getBucketRegion();
         String kms = config == null ? null : (config.getKmsKeyArn() == null || config.getKmsKeyArn().isBlank() ? "AWS managed or none" : config.getKmsKeyArn());
+        List<String> collected = new ArrayList<>(List.of("Host CPU, memory, disk and network metrics",
+                "Process names and resource use (command-line arguments are off)",
+                "Logs only from the sources you tick (defaults: syslog, journald, auth, kern, Docker)"));
+        if (config == null || XamPulseSetupService.appTracingOf(config)) {
+            collected.add("Requests between programs on Linux servers, traced with eBPF: method, route, status code, duration and"
+                    + " SQL statement text (on unless you turn it off in Setup, Sources)");
+        }
         return new XpTrustPanel(
-                List.of("Host CPU, memory, disk and network metrics",
-                        "Process names and resource use (command-line arguments are off)",
-                        "Logs only from the sources you tick (defaults: syslog, journald, auth, kern, Docker)"),
+                List.copyOf(collected),
                 List.of("Environment variables", "File contents outside the log paths you configure", "Process command lines",
-                        "Instance user-data", "IAM credentials", "Database contents", "Keystrokes or screen data"),
+                        "Request and response bodies", "Instance user-data", "IAM credentials", "Database contents",
+                        "Keystrokes or screen data"),
                 List.of(new XpRedaction("Runs on your host before data leaves it",
                         "Card numbers, AWS access keys, JWTs, bearer tokens, emails and password-like key/value pairs are masked. You can add rules.")),
                 new XpTrustWhere(props.getHotRegion().isBlank() ? null : props.getHotRegion(), hotDays, bucket, region, kms),
@@ -62,6 +68,7 @@ public class TrustPanelService {
                         "Your users reach the data through their normal XamOps account access.",
                         "Support access (impersonation) is written to the audit trail."),
                 List.of("Pause collection per instance.",
+                        "Turn application tracing off for the account (Setup, Sources): servers remove the tracer within 30 minutes.",
                         "Disconnect: agents are told to uninstall, tokens are revoked, and the install document stops reinstalling them.",
                         "The archive stays in your bucket until you delete it. Hot data can be purged on request."),
                 new XpPermissionsDiff(

@@ -21,6 +21,8 @@ export const xampulseSetupApi = {
   disconnect: (accountId: number, req: XpDisconnectRequest) => xpPost<XpDisconnectResponse>(`/accounts/${accountId}/disconnect`, req),
   sources: (accountId: number) => xpGet<XpLogSource[]>(`/accounts/${accountId}/sources`),
   saveSources: (accountId: number, s: XpLogSource[]) => xpRequest<XpLogSource[]>('PUT', `/accounts/${accountId}/sources`, { body: s }),
+  setAppTracing: (accountId: number, enabled: boolean) =>
+    xpRequest<{ enabled: boolean }>('PUT', `/accounts/${accountId}/setup/app-tracing`, { body: { enabled } }),
   audit: (accountId: number, page = 0) => xpGet<XpPage<XpAuditEntry>>('/audit', { accountId, page }),
   seedDemo: (accountId: number) => xpPost<XpDemoStatus>(`/accounts/${accountId}/demo/seed`, {}),
   removeDemo: (accountId: number) => xpRequest<XpDemoStatus>('DELETE', `/accounts/${accountId}/demo`),

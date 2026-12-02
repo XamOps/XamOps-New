@@ -124,12 +124,18 @@ public class XamPulseAgentController {
         return ResponseEntity.ok().eTag(etag).cacheControl(CacheControl.noStore()).body(cfg);
     }
 
-    /** Plain text INSTALL or SKIP, no tenant data, never cached. */
+    /**
+     * Plain text, no tenant data, never cached. Without {@code feature}: INSTALL or SKIP. With {@code feature=ebpf}: ON
+     * or OFF for the application tracer. Any other feature: UNKNOWN, which an installer leaves alone (so an installer
+     * newer than this backend does not remove what it cannot ask about).
+     */
     @GetMapping(value = "/desired-state", produces = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<String> desiredState(@RequestParam(value = "accountId", required = false) String accountId,
-                                               @RequestParam(value = "instanceId", required = false) String instanceId) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.TEXT_PLAIN)
-                .body(desiredState.answer(accountId, instanceId));
+                                               @RequestParam(value = "instanceId", required = false) String instanceId,
+                                               @RequestParam(value = "feature", required = false) String feature) {
+        String body = feature == null ? desiredState.answer(accountId, instanceId)
+                : "ebpf".equals(feature) ? desiredState.tracing(accountId, instanceId) : "UNKNOWN";
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.TEXT_PLAIN).body(body);
     }
 
     private static String ip(HttpServletRequest request) {

@@ -44,6 +44,17 @@ class TrustPanelAndDisconnectTest {
     }
 
     @Test
+    void thePanelSaysWhenRequestsAreTracedAndThatBodiesNeverAre() {
+        assertTrue(trust.panel(null, "abc").collected().stream().anyMatch(c -> c.contains("traced with eBPF")), "on by default");
+        assertTrue(trust.panel(null, "abc").neverCollected().contains("Request and response bodies"));
+        com.xammer.cloud.xampulse.domain.XpAccountConfig off = new com.xammer.cloud.xampulse.domain.XpAccountConfig();
+        off.setSettingsJson("{\"appTracing\":\"off\"}");
+        XpTrustPanel p = trust.panel(off, "abc");
+        assertTrue(p.collected().stream().noneMatch(c -> c.contains("eBPF")), "not listed once an administrator turned it off");
+        assertTrue(p.neverCollected().contains("Request and response bodies"));
+    }
+
+    @Test
     void grantsAreParsedFromTheShippedConnectionRoleTemplate() {
         List<String> grants = trust.connectionRoleGrants();
         assertFalse(grants.isEmpty());

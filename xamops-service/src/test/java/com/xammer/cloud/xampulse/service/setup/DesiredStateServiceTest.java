@@ -111,6 +111,54 @@ class DesiredStateServiceTest {
         assertEquals("SKIP", service.answer(AWS, INST));
     }
 
+    // ------------------------------------------------------------------ application tracing (feature=ebpf)
+
+    @Test
+    void aCoveredServerRunsTheTracerByDefault() {
+        assertEquals("ON", service.tracing(AWS, INST));
+    }
+
+    @Test
+    void turningTracingOffForTheAccountAnswersOffEvenForCoveredServers() {
+        XpAccountConfig c = new XpAccountConfig();
+        c.setCloudAccountId(7L);
+        c.setState("CONNECTED");
+        c.setSettingsJson("{\"kmsMode\":\"CreateKey\",\"appTracing\":\"off\"}");
+        when(configs.findByCloudAccountId(7L)).thenReturn(Optional.of(c));
+        assertEquals("INSTALL", service.answer(AWS, INST));
+        assertEquals("OFF", service.tracing(AWS, INST));
+        c.setSettingsJson("{\"appTracing\":\"on\"}");
+        assertEquals("ON", service.tracing(AWS, INST));
+    }
+
+    @Test
+    void whatTheInstallerSkipsNeverRunsTheTracer() {
+        assertEquals("OFF", service.tracing(AWS, "i-0fffffffffffffff0"));
+        assertEquals("OFF", service.tracing("999999999999", INST));
+        agent("PAUSED");
+        assertEquals("OFF", service.tracing(AWS, INST));
+        agent("ACTIVE");
+        config("DISCONNECTED");
+        assertEquals("OFF", service.tracing(AWS, INST));
+        for (String[] bad : new String[][] {{null, INST}, {AWS, null}, {"abc", INST}, {AWS, "vol-1"}}) {
+            assertEquals("OFF", service.tracing(bad[0], bad[1]));
+        }
+    }
+
+    @Test
+    void aMetricsOnlyServerHasNoTraceReceiverSoTheTracerStaysOff() {
+        XpAgent a = new XpAgent();
+        a.setCloudAccountId(7L);
+        a.setInstanceId(INST);
+        a.setState("ACTIVE");
+        a.setCollectionLevel("T0");
+        when(agents.findByCloudAccountIdAndInstanceId(7L, INST)).thenReturn(Optional.of(a));
+        assertEquals("INSTALL", service.answer(AWS, INST));
+        assertEquals("OFF", service.tracing(AWS, INST));
+        a.setCollectionLevel("T2");
+        assertEquals("ON", service.tracing(AWS, INST));
+    }
+
     @Test
     void malformedInputGetsSkipWithoutTouchingTheDatabase() {
         for (String[] bad : new String[][] {{null, INST}, {AWS, null}, {"abc", INST}, {AWS, "vol-1"}, {AWS + "0", INST}, {"", ""}}) {

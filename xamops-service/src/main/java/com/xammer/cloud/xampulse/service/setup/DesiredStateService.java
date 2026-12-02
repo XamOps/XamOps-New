@@ -24,6 +24,11 @@ import java.util.Set;
  * while to show a new instance or a tag that was just added) AWS is asked about that one instance, cached and
  * rate-limited (see InstanceCandidateService.liveLookup). So an Auto Scaling group's new instance gets the agent on the
  * association's first run instead of waiting for the inventory.
+ *
+ * <p>The same document asks a second question, {@code feature=ebpf}: should this server run the application tracer
+ * (Grafana Beyla, see install-linux.sh)? {@link #tracing} answers {@code ON} only for a covered server whose account has
+ * application tracing on (the default) and whose collection level receives traces (T1, T2); otherwise {@code OFF},
+ * which makes the installer remove the tracer.
  */
 @Service("xpDesiredStateService")
 @ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
@@ -31,6 +36,8 @@ public class DesiredStateService {
 
     public static final String INSTALL = "INSTALL";
     public static final String SKIP = "SKIP";
+    public static final String ON = "ON";
+    public static final String OFF = "OFF";
     private static final Set<XpAccountState> ACTIVE = EnumSet.of(XpAccountState.PLANNED, XpAccountState.DEPLOYING,
             XpAccountState.VERIFYING, XpAccountState.CONNECTED, XpAccountState.DEGRADED);
 
@@ -61,6 +68,27 @@ public class DesiredStateService {
             }
         }
         return SKIP;
+    }
+
+    /** {@code ON} or {@code OFF}: whether the installer should run the application tracer on this server. */
+    public String tracing(String awsAccountId, String instanceId) {
+        if (awsAccountId == null || !awsAccountId.matches("^\\d{12}$") || instanceId == null
+                || !SetupPlanValidator.INSTANCE_ID.matcher(instanceId).matches()) {
+            return OFF;
+        }
+        for (CloudAccount a : accounts.findByAwsAccountId(awsAccountId)) {
+            boolean on = configs.findByCloudAccountId(a.getId()).map(XamPulseSetupService::appTracingOf).orElse(false);
+            if (on && receivesTraces(a.getId(), instanceId) && covers(a, instanceId)) {
+                return ON;
+            }
+        }
+        return OFF;
+    }
+
+    /** T0 is metrics only: the agent runs no trace receiver there. A server not enrolled yet starts at T1. */
+    private boolean receivesTraces(Long cloudAccountId, String instanceId) {
+        return agents.findByCloudAccountIdAndInstanceId(cloudAccountId, instanceId)
+                .map(XpAgent::getCollectionLevel).map(level -> !"T0".equals(level)).orElse(true);
     }
 
     private boolean covers(CloudAccount account, String instanceId) {

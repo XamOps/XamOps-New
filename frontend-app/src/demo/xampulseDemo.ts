@@ -948,12 +948,15 @@ function usage(): XpUsage {
 // ---- setup ----
 const CANDIDATES: XpInstanceCandidate[] = HOSTS.map((h) => ({ instanceId: h.id, name: h.name, region: 'us-east-1', platform: 'LINUX', state: 'running', tags: { env: 'demo' }, ssmManaged: true, inScope: true, collectionLevel: 'T1', agent: { version: '1.0.0', lastSeenAt: iso(nowMs() - 20_000), status: 'ACTIVE' } }));
 
+let demoAppTracing = true;
+
 function setupOverview(): XpSetupOverview {
   return {
     state: 'CONNECTED', demo: true, homeRegion: 'us-east-1', bucket: { name: 'demo-xampulse-archive', region: 'us-east-1', mode: 'CREATE' },
     archive: { state: 'OK', failures: 0, watermark: iso(nowMs() - 5 * MIN) },
     regions: [{ region: 'us-east-1', candidateInstances: 6, stackState: 'OK', targetMode: 'ALL_MANAGED', covered: 6, reporting: 6 }],
     instances: { total: 6, ssmManaged: 6, inScope: 6, enrolled: 6, reporting: 6, notCovered: 0 }, coveragePct: 100, lastDataAt: iso(nowMs() - 20_000),
+    appTracing: demoAppTracing,
   };
 }
 
@@ -965,8 +968,8 @@ const BUCKETS: XpBucketCandidate[] = [
 ];
 
 const TRUST: XpTrustPanel = {
-  collected: ['System metrics: CPU, memory, disk, network, processes', 'Log lines from the paths you choose', 'Docker container metrics and logs if enabled'],
-  neverCollected: ['File contents outside chosen log paths', 'Environment variables and secrets', 'Database contents', 'Your AWS credentials'],
+  collected: ['System metrics: CPU, memory, disk, network, processes', 'Log lines from the paths you choose', 'Docker container metrics and logs if enabled', 'Requests between programs, traced with eBPF: method, route, status code, duration and SQL statement text'],
+  neverCollected: ['File contents outside chosen log paths', 'Environment variables and secrets', 'Request and response bodies', 'Database contents', 'Your AWS credentials'],
   redaction: [{ rule: 'Bearer tokens', example: 'Authorization: Bearer ****' }, { rule: 'AWS access keys', example: 'AKIA************' }, { rule: 'Card numbers', example: '**** **** **** 4242' }],
   where: { hotRegion: 'us-east-1', hotDays: 14, archiveBucket: 'demo-xampulse-archive', archiveRegion: 'us-east-1', kms: 'AWS managed key' },
   access: ['Only members of your organisation can read this data', 'XamOps staff cannot read your logs'], controls: ['Disconnect at any time', 'Optional purge of hot data on disconnect'],
@@ -1101,6 +1104,10 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     if (sub === '/instances') return { items: CANDIDATES, page: 0, size: 50, total: CANDIDATES.length } as T;
     if (sub === '/buckets') return BUCKETS as T;
     if (sub === '/sources') return SOURCES as T;
+    if (sub === '/setup/app-tracing') {
+      if (method === 'PUT' && typeof b.enabled === 'boolean') demoAppTracing = b.enabled;
+      return { enabled: demoAppTracing } as T;
+    }
     if (sub === '/setup-plan') {
       const bk = (b.bucket ?? {}) as { name?: string; region?: string };
       return { planId: 'demo-plan', preview: { resources: ['S3 bucket (archive)', 'IAM role xampulse-archive', 'SSM association for the agent'], iamActions: ['s3:PutObject', 's3:ListBucket'], neverCollected: TRUST.neverCollected, customerCostEstimate: { s3Usd: 3.1, kmsUsd: 1.0, notes: ['Estimate for 10 GB per day. DEMO figure.'] }, connectionRoleGrants: TRUST.permissionsDiff.connectionRoleGrants, templateSha256: TRUST.templateSha256 ?? '', templateUrl: 'https://example.invalid/demo-template.yml' }, stacks: [{ region: bk.region ?? 'us-east-1', kind: 'GLOBAL', stackName: 'demo-xampulse', quickCreateUrl: 'https://example.invalid/demo-quick-create' }], warnings: ['DEMO: this link does not create anything.'] } as T;

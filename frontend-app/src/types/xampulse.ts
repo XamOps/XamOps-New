@@ -348,6 +348,8 @@ export interface XpSetupOverview {
   regions: { region: string; candidateInstances: number; stackState: 'NONE' | 'DEPLOYING' | 'OK' | 'FAILED'; targetMode: 'INSTANCES' | 'ALL_MANAGED' | 'TAG'; covered: number; reporting: number }[];
   instances: { total: number; ssmManaged: number; inScope: number; enrolled: number; reporting: number; notCovered: number };
   coveragePct: number; lastDataAt: string | null;
+  /** Application tracing (eBPF) on covered Linux servers; absent from older backends, which means on. */
+  appTracing?: boolean;
 }
 export interface XpInstanceCandidate {
   instanceId: string; name: string; region: string; platform?: 'LINUX' | 'WINDOWS'; state: string; tags: Record<string, string>;
