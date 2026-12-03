@@ -51,7 +51,7 @@ const AgentObservabilityTab: React.FC = () => {
 
   if (state === 'loading' && traces.length === 0) return <div className="py-16 text-center text-sm text-[rgba(0,0,0,0.5)]">Loading agent traces...</div>;
   if (state === 'restricted')
-    return <Notice icon="mdi:lock-outline" title="Restricted" body="Agent observability shows Xammer's own agent traffic and is limited to Xammer administrators." />;
+    return <Notice icon="mdi:lock-outline" title="Restricted" body="Agent observability shows Xammer's own agent traffic. Select a Xammer AWS account in the account dropdown to open it." />;
   if (state === 'not_configured')
     return <Notice icon="mdi:key-alert-outline" title="Kytte is not configured" body="Set KYTTE_API_KEY on xamops-service to enable this tab." />;
   if (state === 'error')

@@ -26,14 +26,14 @@ import java.util.regex.Pattern;
  * Read-only proxy to the Kytte agent-observability API (traces, spans, issues).
  *
  * <p>The Kytte key is Xammer's own organisation key, so the data is Xammer's agent traffic, not a
- * customer's. The proxy is therefore limited to the admin roles (and the same demo/Login-As
- * conditions as the AutoSpotting admin reads); a customer-facing AIOps user gets a 403 and the
- * frontend shows a "restricted" state. The key stays on the server and is never sent to the browser.
+ * customer's. {@link com.xammer.cloud.security.KytteAccess} decides who may read it: platform admins,
+ * and Xammer's own users while a Xammer AWS account is selected in the account dropdown. Everyone
+ * else gets a 403 and the frontend hides the tab. The key stays on the server and is never sent to
+ * the browser.
  */
 @RestController
 @RequestMapping("/api/xamops/kytte")
-@PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN', 'ROLE_XAMOPS_ADMIN', 'ROLE_BILLOPS_ADMIN')"
-        + " and @autoSpottingAdminAccess.permits(authentication)")
+@PreAuthorize("@kytteAccess.permits(authentication)")
 public class KytteController {
 
     private static final Logger log = LoggerFactory.getLogger(KytteController.class);

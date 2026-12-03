@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../utils/apiClient';
+import { useOptionalAccounts } from '../contexts/AccountContext';
 
 /** xamops-service read-only proxy to the Kytte API (KytteController). The Kytte key stays server-side. */
 const BASE = '/api/xamops/kytte';
@@ -116,8 +117,27 @@ interface TracesPage {
   has_more: boolean;
 }
 
+/**
+ * The accounts applied in the account dropdown, as AccountContext persists them. A Xammer user may
+ * read Kytte data only while one of Xammer's own AWS accounts is selected; the backend checks the
+ * user really holds it (KytteAccess). Admins are let in whatever is selected.
+ */
+export const selectedAccountIds = (): string => {
+  try {
+    const ids = JSON.parse(sessionStorage.getItem('selectedAccountIds') || '[]');
+    return Array.isArray(ids) ? ids.map(String).filter(Boolean).join(',') : '';
+  } catch {
+    return '';
+  }
+};
+
+/** Re-renders when the dropdown selection changes, so the hooks below re-check and reload. */
+const useSelectionKey = () => (useOptionalAccounts()?.selectedAccountIds ?? []).join(',');
+
 async function getJson<T>(path: string): Promise<{ status: number; body: T | null }> {
-  const res = await apiFetch(`${BASE}${path}`, { credentials: 'include' });
+  const accounts = selectedAccountIds();
+  const query = accounts ? `${path.includes('?') ? '&' : '?'}accountIds=${encodeURIComponent(accounts)}` : '';
+  const res = await apiFetch(`${BASE}${path}${query}`, { credentials: 'include' });
   let body: T | null = null;
   try {
     body = (await res.json()) as T;
@@ -132,6 +152,7 @@ export const KYTTE_TRACE_LIMIT = 1000;
 
 /** Traces and issues from the Kytte proxy. A 403 means the caller is not Xammer staff. */
 export function useKytte() {
+  const selection = useSelectionKey();
   const [state, setState] = useState<KytteLoadState>('loading');
   const [traces, setTraces] = useState<KytteTrace[]>([]);
   const [totalTraces, setTotalTraces] = useState(0);
@@ -156,7 +177,8 @@ export function useKytte() {
     } catch {
       setState('error');
     }
-  }, []);
+    // The selection is read inside getJson; listing it here reloads when the dropdown changes.
+  }, [selection]);
 
   useEffect(() => {
     void load();
@@ -166,18 +188,20 @@ export function useKytte() {
 }
 
 /**
- * Whether the signed-in user may read Kytte data. The status endpoint carries the same admin check
- * as the data endpoints, so a 200 here means the tab will load. null while the check is running.
+ * Whether the signed-in user may read Kytte data with the current account selection. The status
+ * endpoint carries the same check as the data endpoints, so a 200 here means the tab will load.
+ * null until the first check returns; re-checked whenever the dropdown selection changes.
  */
 export function useKytteAccess(): boolean | null {
+  const selection = useSelectionKey();
   const [access, setAccess] = useState<boolean | null>(null);
   useEffect(() => {
     let live = true;
-    apiFetch(`${BASE}/status`, { credentials: 'include' })
+    getJson<unknown>('/status')
       .then(res => { if (live) setAccess(res.status === 200); })
       .catch(() => { if (live) setAccess(false); });
     return () => { live = false; };
-  }, []);
+  }, [selection]);
   return access;
 }
 

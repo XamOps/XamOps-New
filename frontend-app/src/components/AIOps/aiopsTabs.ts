@@ -15,8 +15,9 @@ export const TOP_TABS = [
 /**
  * The top tabs a user sees. Agent Observability needs no LLM provider (it reads Kytte, not the
  * user's own LLM traffic), so it is offered before a provider is connected, next to the LLM
- * Dashboard tab that holds the connect-a-provider prompt. It is offered only to users the backend
- * lets read Kytte data; everyone else would only ever see its "Restricted" notice.
+ * Dashboard tab that holds the connect-a-provider prompt. It is offered only while the backend lets
+ * the user read Kytte data: admins, and Xammer's users with a Xammer account selected in the
+ * dropdown. Everyone else would only ever see its "Restricted" notice.
  */
 export function visibleAIOpsTabs(hasProviders: boolean, kytteAccess: boolean | null) {
   const observability = kytteAccess === true;

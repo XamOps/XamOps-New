@@ -13,6 +13,7 @@ vi.mock('../../../utils/apiClient', () => ({
 }));
 
 import AgentObservabilityTab from '../AgentObservabilityTab';
+import { apiFetch } from '../../../utils/apiClient';
 
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString().replace('Z', '');
 
@@ -53,6 +54,8 @@ const SPANS = {
 };
 
 beforeEach(() => {
+  sessionStorage.clear();
+  vi.mocked(apiFetch).mockClear();
   responses.clear();
   responses.set('/traces?', { status: 200, body: TRACES });
   responses.set('/traces/bbbbbbbb-2/spans', { status: 200, body: SPANS });
@@ -116,6 +119,22 @@ describe('AgentObservabilityTab', () => {
     await openView('Clustering');
     expect(await screen.findByText('Kytte is still grouping your requests')).toBeInTheDocument();
     expect(screen.getByText('Unclassified')).toBeInTheDocument();
+  });
+
+  it('sends the accounts selected in the dropdown with every Kytte call', async () => {
+    sessionStorage.setItem('selectedAccountIds', JSON.stringify(['605134457560', '111111111111']));
+    render(<AgentObservabilityTab />);
+    await screen.findByText('sre_agent_useast');
+    const urls = vi.mocked(apiFetch).mock.calls.map(c => String(c[0]));
+    expect(urls.length).toBeGreaterThan(0);
+    for (const u of urls) expect(u).toContain('accountIds=605134457560%2C111111111111');
+    expect(urls.find(u => u.includes('/traces?'))).toMatch(/\/traces\?page=1&page_size=1000&accountIds=/);
+  });
+
+  it('sends no account parameter when nothing is selected', async () => {
+    render(<AgentObservabilityTab />);
+    await screen.findByText('sre_agent_useast');
+    for (const c of vi.mocked(apiFetch).mock.calls) expect(String(c[0])).not.toContain('accountIds');
   });
 
   it('tells a non-admin the data is restricted', async () => {
