@@ -286,7 +286,8 @@ export interface XpMetricQueryResponse { stepSec: number; series: XpMetricSeries
 export interface XpMetricCatalogEntry { name: string; unit: string; kind: 'GAUGE' | 'COUNTER'; labelKeys: string[] }
 
 // ---- alerts ----
-export type XpConditionType = 'METRIC_THRESHOLD' | 'LOG_COUNT' | 'HEARTBEAT_MISSING' | 'METRIC_ANOMALY' | 'FORECAST';
+export type XpConditionType = 'METRIC_THRESHOLD' | 'LOG_COUNT' | 'HEARTBEAT_MISSING' | 'METRIC_ANOMALY' | 'FORECAST'
+  | 'APM_ERROR_RATE' | 'APM_LATENCY' | 'APM_OUTSIDE_ERRORS';
 export type XpRuleSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
 export interface XpAlertRule {
   id?: number; version?: number; name: string; enabled: boolean; severity: XpRuleSeverity;
@@ -350,11 +351,19 @@ export interface XpSetupOverview {
   coveragePct: number; lastDataAt: string | null;
   /** Application tracing (eBPF) on covered Linux servers; absent from older backends, which means on. */
   appTracing?: boolean;
+  /** Connected traces: the tracer adds a W3C traceparent header to outgoing plain-HTTP requests. Off unless turned on. */
+  traceHeaders?: boolean;
 }
 export interface XpInstanceCandidate {
   instanceId: string; name: string; region: string; platform?: 'LINUX' | 'WINDOWS'; state: string; tags: Record<string, string>;
   ssmManaged: boolean | null; inScope: boolean; collectionLevel: XpCollectionLevel;
-  agent: { version?: string; lastSeenAt?: string; status: XpAgentStatus };
+  agent: {
+    version?: string; lastSeenAt?: string; status: XpAgentStatus;
+    /** From the install document's last report: whether application tracing runs, and why not. */
+    tracing?: { state: string; reason?: string };
+    /** The last install run: its release, ok or failed, and what failed. */
+    install?: { release?: string; result: 'ok' | 'failed'; detail?: string; at?: string };
+  };
 }
 export interface XpBucketCandidate {
   name: string; region: string; encryption: 'NONE' | 'SSE_S3' | 'SSE_KMS' | 'UNKNOWN'; versioning: boolean | null; publicAccessBlocked: boolean | null;

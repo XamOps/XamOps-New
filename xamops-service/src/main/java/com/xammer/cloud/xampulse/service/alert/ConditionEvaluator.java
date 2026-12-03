@@ -56,6 +56,9 @@ public class ConditionEvaluator {
             case "HEARTBEAT_MISSING" -> heartbeat(rows, universe(accountId, rule), c, now);
             case "METRIC_ANOMALY" -> anomalies(accountId, rule, rows, now);
             case "FORECAST" -> forecasts(accountId, rows, cond.forecastDays());
+            case "APM_ERROR_RATE", "APM_LATENCY" -> ApmAlertSignals.services(rows, cond);
+            case "APM_OUTSIDE_ERRORS" -> ApmAlertSignals.outside(ApmAlertSignals.foldOutside(rows,
+                    ApmAlertSignals.dnsNames(executor, builder, c.scope(), rows.stream().map(r -> Rows.s(r, "g0")).toList())), cond);
             default -> List.of();
         };
     }

@@ -9,6 +9,12 @@ vi.mock('../../../api/xampulseAlertsApi', async (importOriginal) => {
   return { ...actual, xampulseAlertsApi: { ...actual.xampulseAlertsApi, ...api } };
 });
 
+const apmServices = vi.hoisted(() => vi.fn());
+vi.mock('../../../api/xampulseApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../api/xampulseApi')>();
+  return { ...actual, xampulseApi: { ...actual.xampulseApi, apmServices } };
+});
+
 import { RuleEditor, blankRule } from './RuleEditor';
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -59,6 +65,33 @@ describe('creating an alert rule with dropdowns', () => {
     fireEvent.click(screen.getByLabelText('Email me when this alert fires'));
     expect(screen.getByText('Enter the email address alerts should go to.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save rule' })).toBeDisabled();
+  });
+
+  it('alerts on a service\'s error rate or an outside service, picked from what APM saw', async () => {
+    apmServices.mockResolvedValue({
+      services: [{ accountId: 1, service: 'xamops-service', calls: 100, errors: 1, errorPct: 1, perMinute: 2, hosts: 8 }, { accountId: 1, service: 'dockerd', calls: 5, errors: 0, errorPct: 0, perMinute: 1, hosts: 8, system: true }],
+      nodes: [
+        { id: 'ext:1:142.250.1.1', label: 'chat.googleapis.com (or 2 other names)', kind: 'EXTERNAL' },
+        { id: 'aws:1', label: 'AWS APIs (2 services)', kind: 'EXTERNAL', members: [{ label: 'sts \u00b7 ap-south-1', calls: 5, errors: 0 }, { label: 's3 \u00b7 2 regions', calls: 3, errors: 0 }] },
+      ],
+      edges: [], mapSampled: false, notes: [],
+    });
+    api.createRule.mockResolvedValue({});
+    renderEditor(blankRule(1), []);
+    fireEvent.change(screen.getByLabelText('Alert me when'), { target: { value: 'svc_errors' } });
+    await waitFor(() => expect(screen.getByRole('option', { name: 'xamops-service' })).toBeInTheDocument());
+    expect(screen.queryByRole('option', { name: 'dockerd' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Service'), { target: { value: 'xamops-service' } });
+    expect(screen.getByLabelText('Name')).toHaveValue('xamops-service: errors above 5%');
+
+    fireEvent.change(screen.getByLabelText('Alert me when'), { target: { value: 'outside_errors' } });
+    await waitFor(() => expect(screen.getByRole('option', { name: 'AWS sts' })).toBeInTheDocument());
+    expect(screen.getByRole('option', { name: 'chat.googleapis.com' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Outside service'), { target: { value: 'chat.googleapis.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save rule' }));
+    await waitFor(() => expect(api.createRule).toHaveBeenCalledTimes(1));
+    expect((api.createRule.mock.calls[0][0] as XpAlertRule).condition)
+      .toMatchObject({ type: 'APM_OUTSIDE_ERRORS', op: '>', value: 20, filters: [{ k: 'peer', op: '=', v: 'chat.googleapis.com' }] });
   });
 
   it('opens a rule the form cannot show as a custom rule, with every field still editable', () => {

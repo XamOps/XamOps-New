@@ -406,6 +406,37 @@ class AgentEnrollmentFlowTest {
     }
 
     @Test
+    void theInstallReportIsKeptForSetupWithOnlyKnownValues() {
+        EnrollResponse e = enrolled();
+        XpAgent agent = sessions.authenticate(e.accessToken()).orElseThrow();
+        assertTrue(sessions.recordInstall(agent, new com.xammer.cloud.xampulse.dto.agent.InstallReport("1.6.0", "ok", "", "unsupported", "kernel 4.14.336 has no BTF")));
+        var info = InstanceCandidateService.agentInfo(agent, Instant.now());
+        assertEquals("unsupported", info.tracing().state());
+        assertEquals("kernel 4.14.336 has no BTF", info.tracing().reason());
+        assertEquals("1.6.0", info.install().release());
+        assertEquals("ok", info.install().result());
+        assertNull(info.install().detail());
+
+        // A run that stopped at the release says nothing about the tracer: its last state stays.
+        assertTrue(sessions.recordInstall(agent, new com.xammer.cloud.xampulse.dto.agent.InstallReport("1.7.0", "failed", "release 1.7.0 is not signed by XamOps", "", "")));
+        info = InstanceCandidateService.agentInfo(agent, Instant.now());
+        assertEquals("unsupported", info.tracing().state());
+        assertEquals("failed", info.install().result());
+        assertEquals("release 1.7.0 is not signed by XamOps", info.install().detail());
+
+        for (var bad : List.of(new com.xammer.cloud.xampulse.dto.agent.InstallReport("1.6.0", "maybe", null, null, null),
+                new com.xammer.cloud.xampulse.dto.agent.InstallReport("1.6.0", "ok", null, "pwned", null),
+                new com.xammer.cloud.xampulse.dto.agent.InstallReport("../latest", "ok", null, "running", null))) {
+            assertFalse(sessions.recordInstall(agent, bad), bad.toString());
+        }
+        assertTrue(sessions.recordInstall(agent, new com.xammer.cloud.xampulse.dto.agent.InstallReport("1.6.0", "ok", null, "failed", "did not start\u0007\n" + "x".repeat(300))));
+        String reason = InstanceCandidateService.agentInfo(agent, Instant.now()).tracing().reason();
+        assertTrue(reason.length() <= 200 && reason.chars().noneMatch(Character::isISOControl), reason);
+        // An agent that never reported has neither.
+        assertNull(InstanceCandidateService.agentInfo(new XpAgent(), Instant.now()).tracing());
+    }
+
+    @Test
     void accessTokensThatAreExpiredForeignOrForUnknownAgentsDoNotAuthenticate() {
         EnrollResponse e = enrolled();
         assertTrue(sessions.authenticate(e.accessToken()).isPresent());

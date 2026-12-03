@@ -73,7 +73,8 @@ class SsmSnippetTest {
     void refusesAReleaseWithoutAValidXamOpsSignatureBeforeTouchingAnything() {
         int top = LINUX.indexOf("\nANSWER=\"$(curl");
         int sums = LINUX.indexOf("\"${RELEASE_URL}/SHA256SUMS\"", top);
-        int refuse = LINUX.indexOf("is not signed by XamOps (SHA256SUMS.sig missing or invalid); nothing installed or changed\"\n  exit 1\n");
+        int refuse = LINUX.indexOf("is not signed by XamOps (SHA256SUMS.sig missing or invalid); nothing installed or changed\"\n"
+                + "  report failed \"release ${RELEASE} is not signed by XamOps\"\n  exit 1\n");
         int verified = LINUX.indexOf("log \"release ${RELEASE}: signature verified\"");
         assertTrue(sums > 0 && refuse > sums && verified > refuse, "the checksum list is checked as soon as it is downloaded");
         assertTrue(LINUX.contains("! verify_release \"${TMP}/SHA256SUMS\" \"${TMP}/SHA256SUMS.sig\""));
@@ -83,7 +84,8 @@ class SsmSnippetTest {
                 "cat > \"${UNIT}\" <<EOF"}) {
             assertTrue(LINUX.indexOf(after, top) > verified, after.trim() + " runs before the signature is checked");
         }
-        assertTrue(LINUX.contains("openssl and base64 are needed to check the release signature; nothing installed or changed\"\n  exit 1"),
+        assertTrue(LINUX.contains("openssl and base64 are needed to check the release signature; nothing installed or changed\"\n"
+                + "  report failed \"openssl and base64 are needed to check the release signature\"\n  exit 1"),
                 "no openssl means no install, never an unchecked one");
         assertFalse(LINUX.contains("cosign verify-blob") || LINUX.contains("WARNING: release signature not verified"), "there is no unsigned path");
     }
@@ -215,6 +217,100 @@ class SsmSnippetTest {
     }
 
     @Test
+    void connectedTracesAddOnlyHttpHeadersAndOnlyWhereTheKernelCan(@TempDir Path dir) throws Exception {
+        // Never TCP options ("tcp", "all"): they change every connection, and a proxy can drop them.
+        assertFalse(LINUX.contains("PROPAGATION=all") || LINUX.contains("PROPAGATION=tcp") || LINUX.contains("headers,tcp"));
+        assertTrue(LINUX.contains("PROPAGATION=\"disabled\"\n"), "off unless decided otherwise");
+        // A server whose mode did not change keeps the marker it had, so the tracer is not restarted for nothing.
+        assertTrue(LINUX.contains("TRACER_MARK=\"# xampulse-beyla-unit-version: ${TRACER_UNIT_VERSION}\"\n  if [ \"${PROPAGATION}\" != \"disabled\" ]; then"));
+        assumeTrue(onPath("bash"), "needs bash");
+        Path bin = Files.createDirectories(dir.resolve("bin"));
+        int from = LINUX.indexOf("PROPAGATION=\"disabled\"\n");
+        String fn = LINUX.substring(from, LINUX.indexOf("\n}\n", from) + 3);
+        Path harness = Files.writeString(dir.resolve("run.sh"), "set -eu\nDESIRED_STATE_URL=x\nACCOUNT_ID=1\nINSTANCE_ID=i-1\n" + fn
+                + "propagation_mode\nprintf '%s|%s' \"$PROPAGATION\" \"$PROPAGATION_NOTE\"\n");
+        String[][] cases = {{"OFF", "6.1.119-129.201.amzn2023.x86_64", "disabled|"}, {"ON", "6.1.119-129.201.amzn2023.x86_64", "headers|"},
+                {"ON", "5.17.0", "headers|"}, {"ON", "5.10.234-225.910.amzn2.x86_64", "disabled|connected traces need kernel 5.17 or later; this server runs 5.10.234"},
+                {"ON", "4.14.336-257.562.amzn2.x86_64", "disabled|connected traces need kernel 5.17 or later; this server runs 4.14.336"},
+                {"UNKNOWN", "6.1.0", "disabled|"}};
+        for (String[] c : cases) {
+            Files.writeString(bin.resolve("curl"), "#!/bin/bash\necho " + c[0] + "\n").toFile().setExecutable(true);
+            Files.writeString(bin.resolve("uname"), "#!/bin/bash\necho " + c[1] + "\n").toFile().setExecutable(true);
+            ProcessBuilder pb = new ProcessBuilder("bash", harness.toString()).redirectErrorStream(true);
+            pb.environment().put("PATH", bin + java.io.File.pathSeparator + System.getenv("PATH"));
+            Process p = pb.start();
+            String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertTrue(p.waitFor(10, TimeUnit.SECONDS));
+            if (!java.nio.file.Files.exists(Path.of("/sys/kernel/security/lockdown"))) {
+                assertEquals(c[2], out, c[0] + " on " + c[1]);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ what each run reports to Setup
+
+    @Test
+    void everyWayOutOfTheTracerStepSaysWhy() {
+        int from = LINUX.indexOf("apply_tracer() {");
+        String body = LINUX.substring(from, LINUX.indexOf("\n}\n", from));
+        String[] lines = body.split("\n");
+        int returns = 0;
+        for (int i = 0; i < lines.length; i++) {
+            if (lines[i].contains("return 0")) {
+                returns++;
+                String before = String.join("\n", java.util.Arrays.copyOfRange(lines, Math.max(0, i - 4), i + 1));
+                assertTrue(before.contains("tracer "), "a way out without a tracer state: " + lines[i].trim());
+            }
+        }
+        assertTrue(returns >= 8, "expected to inspect every way out, found " + returns);
+        assertTrue(body.contains("tracer running") && body.contains("tracer failed \"did not start; see journalctl -u xampulse-beyla\""),
+                "a fresh install is checked after it starts");
+    }
+
+    @Test
+    void eachRunIsReportedWithTheAgentsTokenOnStandardInputOnly() {
+        assertTrue(LINUX.contains("printf 'header = \"X-Xp-Token: %s\"\\n' \"${XP_ACCESS}\" | curl -fsS --max-time 10 -K - -X POST"),
+                "the token goes to curl on stdin, never on its command line");
+        assertTrue(LINUX.contains("\"${DESIRED_STATE_URL%/desired-state}/install-report\""));
+        assertTrue(LINUX.contains("log \"already up to date (release ${RELEASE})\"\n  report ok\n  exit 0"));
+        assertTrue(LINUX.indexOf("report ok", LINUX.indexOf("log \"installed release ${RELEASE}\"")) > 0);
+        for (String failure : new String[] {"report failed \"openssl and base64 are needed", "report failed \"could not download release",
+                "report failed \"release ${RELEASE} is not signed by XamOps\"", "report failed \"checksum mismatch for ${f}\""}) {
+            assertTrue(LINUX.contains(failure), failure);
+        }
+        // A report that cannot be sent must never fail the run.
+        assertTrue(LINUX.contains("\"${DESIRED_STATE_URL%/desired-state}/install-report\" >/dev/null 2>&1 || true"));
+    }
+
+    @Test
+    void theReportIsValidJsonAndTheTokenNeverReachesCurlsArguments(@TempDir Path dir) throws Exception {
+        assumeTrue(onPath("bash"), "needs bash");
+        Path bin = Files.createDirectories(dir.resolve("bin"));
+        Path curl = Files.writeString(bin.resolve("curl"), "#!/bin/bash\nprintf '%s\\n' \"$@\" > \"" + dir.resolve("args") + "\"\ncat > \"" + dir.resolve("stdin") + "\"\n");
+        curl.toFile().setExecutable(true);
+        Path state = Files.createDirectories(dir.resolve("state"));
+        Files.writeString(state.resolve("access-token"), "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJpLTEifQ.c2ln");
+        int from = LINUX.indexOf("TRACER_STATE=\"\"");
+        String fns = LINUX.substring(from, LINUX.indexOf("\n", LINUX.indexOf("tracer() {", from)) + 1);
+        Path harness = Files.writeString(dir.resolve("run.sh"), "set -eu\nSTATE_DIR=\"$1\"\nDESIRED_STATE_URL=\"https://uat.xamops.com/api/v1/agent/xampulse/desired-state\"\nRELEASE=1.6.0\n"
+                + fns + "tracer unsupported 'kernel 4.14 \"old\" has no BTF'\nreport ok\n");
+        ProcessBuilder pb = new ProcessBuilder("bash", harness.toString(), state.toString()).redirectErrorStream(true);
+        pb.environment().put("PATH", bin + java.io.File.pathSeparator + System.getenv("PATH"));
+        Process p = pb.start();
+        p.getInputStream().readAllBytes();
+        assertTrue(p.waitFor(10, TimeUnit.SECONDS));
+        String args = Files.readString(dir.resolve("args"));
+        assertFalse(args.contains("eyJhbGci"), "the token is not in curl's arguments");
+        assertTrue(Files.readString(dir.resolve("stdin")).contains("X-Xp-Token: eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJpLTEifQ.c2ln"));
+        assertTrue(args.contains("https://uat.xamops.com/api/v1/agent/xampulse/install-report"));
+        String json = args.lines().filter(l -> l.startsWith("{")).findFirst().orElseThrow();
+        var node = new com.fasterxml.jackson.databind.ObjectMapper().readTree(json); // a quote in the reason must not break it
+        assertEquals("ok", node.get("result").asText());
+        assertEquals("unsupported", node.get("tracer").asText());
+        assertEquals("1.6.0", node.get("release").asText());
+    }
+
+    @Test
     void restartsTheAgentOnlyWhenItsOwnBinariesChanged() {
         int skip = LINUX.indexOf("log \"already up to date (release ${RELEASE})\"");
         String check = LINUX.substring(LINUX.lastIndexOf("\nif ", skip), skip);
@@ -298,7 +394,7 @@ class SsmSnippetTest {
                 "Environment=BEYLA_CONFIG_PATH=${TRACER_CONFIG}\n",
                 "Environment=OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:4318/v1/traces\n",
                 // Off: with it Beyla would add headers and TCP options to the customer's outgoing traffic.
-                "Environment=BEYLA_BPF_CONTEXT_PROPAGATION=disabled\n"}) {
+                "Environment=BEYLA_BPF_CONTEXT_PROPAGATION=${PROPAGATION}\n"}) {
             assertTrue(unit.contains(line), "tracer unit is missing " + line.trim());
         }
         assertFalse(unit.contains("User="), "eBPF needs root, which is why the tracer has its own unit");
@@ -321,7 +417,7 @@ class SsmSnippetTest {
         assertTrue(ask > 0);
         String answers = LINUX.substring(ask, LINUX.indexOf("esac", ask));
         assertTrue(answers.contains("OFF) remove_tracer;"), "OFF removes it");
-        assertTrue(answers.contains("*) log \"application tracing: no answer from the server; left as it is\"; return 0"),
+        assertTrue(answers.contains("log \"application tracing: no answer from the server; left as it is\"; return 0"),
                 "an older server or no answer changes nothing");
         String skip = LINUX.substring(LINUX.indexOf("if [ \"${ANSWER}\" = \"SKIP\" ]"), LINUX.indexOf("# Server unreachable or unexpected answer"));
         assertTrue(skip.contains("remove_tracer"), "a server XamPulse no longer watches loses the tracer too");

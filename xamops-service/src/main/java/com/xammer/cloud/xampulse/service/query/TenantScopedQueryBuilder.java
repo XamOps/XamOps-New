@@ -583,6 +583,31 @@ public final class TenantScopedQueryBuilder {
         return q.build(scope);
     }
 
+    /**
+     * Requests, errors and response time per service over an alert rule's window, counted as the APM page counts a
+     * service's requests (entry spans; requests held open by design left out).
+     */
+    public ScopedSql alertApmServices(QueryScope scope, String service) {
+        Q q = start("SELECT service AS g0, sum(calls) AS n, sum(errors) AS e, quantilesTDigestMerge(0.5, 0.95, 0.99)(q_state)[2] AS p95"
+                + " FROM xp_span_stats_1m", scope);
+        q.add(" AND entry = 1 AND held = 0");
+        statsWindow(q, scope);
+        if (service != null) {
+            q.add(" AND service = ?", apmName(service, "service"));
+        }
+        q.add(" GROUP BY g0");
+        return q.build(scope);
+    }
+
+    /** Calls out to anything but a database, per address, over an alert rule's window (named and folded by the caller). */
+    public ScopedSql alertApmOutside(QueryScope scope) {
+        Q q = start("SELECT peer AS g0, sum(calls) AS n, sum(errors) AS e FROM xp_span_stats_1m", scope);
+        q.add(" AND kind IN ('CLIENT', 'PRODUCER') AND db_system = '' AND peer != ''");
+        statsWindow(q, scope);
+        q.add(" GROUP BY g0 ORDER BY n DESC LIMIT 2000");
+        return q.build(scope);
+    }
+
     // ------------------------------------------------------------ alert backtest
     //
     // Replays the live evaluator once a minute over a past range. The evaluator at `now` reads the minute buckets in
@@ -599,6 +624,36 @@ public final class TenantScopedQueryBuilder {
 
     private static final String FANOUT = " ARRAY JOIN range(toUInt64(b), toUInt64(b) + toUInt64(?), toUInt64(60)) AS m"
             + " WHERE m >= toUInt64(?) AND m <= toUInt64(?)";
+
+    /** {@link #alertApmServices} at every evaluation minute: requests, errors and p95 per service. */
+    public ScopedSql backtestApmServices(QueryScope scope, String service, long fromMin, long lastMin, long windowSec, int limit) {
+        backtestArgs(fromMin, lastMin, windowSec);
+        Q q = start("SELECT g0, toUInt64(m) AS t, sum(cn) AS n, sum(ce) AS e, quantilesTDigestMerge(0.5, 0.95, 0.99)(st)[2] AS p95"
+                + " FROM (SELECT service AS g0, toUnixTimestamp(minute) AS b, sum(calls) AS cn, sum(errors) AS ce,"
+                + " quantilesTDigestMergeState(0.5, 0.95, 0.99)(q_state) AS st FROM xp_span_stats_1m", scope);
+        q.add(" AND entry = 1 AND held = 0");
+        q.add(" AND minute >= toDateTime(?, 'UTC') AND minute < toDateTime(?, 'UTC')", fromMin - windowSec + 60, lastMin + 60);
+        inList(q, "instance_id", scope.instanceIds());
+        if (service != null) {
+            q.add(" AND service = ?", apmName(service, "service"));
+        }
+        q.add(" GROUP BY g0, b)" + FANOUT, windowSec, fromMin, lastMin);
+        q.add(" GROUP BY g0, t ORDER BY g0, t LIMIT ?", clampBacktest(limit));
+        return q.build(scope);
+    }
+
+    /** {@link #alertApmOutside} at every evaluation minute: calls and errors per address. */
+    public ScopedSql backtestApmOutside(QueryScope scope, long fromMin, long lastMin, long windowSec, int limit) {
+        backtestArgs(fromMin, lastMin, windowSec);
+        Q q = start("SELECT g0, toUInt64(m) AS t, sum(cn) AS n, sum(ce) AS e FROM (SELECT peer AS g0, toUnixTimestamp(minute) AS b,"
+                + " sum(calls) AS cn, sum(errors) AS ce FROM xp_span_stats_1m", scope);
+        q.add(" AND kind IN ('CLIENT', 'PRODUCER') AND db_system = '' AND peer != ''");
+        q.add(" AND minute >= toDateTime(?, 'UTC') AND minute < toDateTime(?, 'UTC')", fromMin - windowSec + 60, lastMin + 60);
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" GROUP BY g0, b)" + FANOUT, windowSec, fromMin, lastMin);
+        q.add(" GROUP BY g0, t ORDER BY g0, t LIMIT ?", clampBacktest(limit));
+        return q.build(scope);
+    }
 
     /** Window aggregate (avg, min, max, sum, p95) of a gauge per instance at every evaluation minute. */
     public ScopedSql backtestMetric(QueryScope scope, MetricSpec spec, long fromMin, long lastMin, long windowSec, int limit) {

@@ -115,6 +115,20 @@ public class XamPulseAgentController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(answer);
     }
 
+    /**
+     * The install document's report after each run, sent with the agent's own access token (read from the server's disk
+     * by the installer): the release, whether the install worked, and whether application tracing runs. Shown in Setup.
+     */
+    @PostMapping("/install-report")
+    public ResponseEntity<?> installReport(@RequestHeader(value = TOKEN_HEADER, required = false) String token,
+                                           @RequestBody com.xammer.cloud.xampulse.dto.agent.InstallReport body) {
+        XpAgent agent = sessions.authenticate(token).orElse(null);
+        if (agent == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return sessions.recordInstall(agent, body) ? ResponseEntity.noContent().build() : ResponseEntity.badRequest().build();
+    }
+
     @GetMapping("/config")
     public ResponseEntity<?> config(@RequestHeader(value = TOKEN_HEADER, required = false) String token,
                                     @RequestParam(value = "version", defaultValue = "0") long version) {
@@ -145,6 +159,7 @@ public class XamPulseAgentController {
                                                @RequestParam(value = "feature", required = false) String feature) {
         String body = feature == null ? desiredState.answer(accountId, instanceId)
                 : "ebpf".equals(feature) ? desiredState.tracing(accountId, instanceId)
+                : "propagation".equals(feature) ? desiredState.propagation(accountId, instanceId)
                 : "version".equals(feature) && releases != null ? releases.versionFor(accountId, instanceId) : "UNKNOWN";
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.TEXT_PLAIN).body(body);
     }

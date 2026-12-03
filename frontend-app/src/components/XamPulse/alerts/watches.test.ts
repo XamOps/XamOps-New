@@ -44,6 +44,35 @@ describe('the simple rule form says what the server will compare', () => {
   });
 });
 
+describe('APM alerts in the same form', () => {
+  it('watches every service, or one by name, in percent and milliseconds as APM shows them', () => {
+    expect(toCondition({ watch: 'svc_errors', direction: 'above', value: 5, window: '5m', hold: '5m' }))
+      .toMatchObject({ type: 'APM_ERROR_RATE', op: '>', value: 5, filters: [], noData: 'OK' });
+    expect(toCondition({ watch: 'svc_latency', direction: 'above', value: 800, window: '5m', hold: '10m', target: 'billops-service' }))
+      .toMatchObject({ type: 'APM_LATENCY', value: 800, filters: [{ k: 'service', op: '=', v: 'billops-service' }] });
+    expect(toCondition({ watch: 'outside_errors', direction: 'above', value: 20, window: '10m', hold: '5m', target: 'chat.googleapis.com' }))
+      .toMatchObject({ type: 'APM_OUTSIDE_ERRORS', filters: [{ k: 'peer', op: '=', v: 'chat.googleapis.com' }] });
+  });
+
+  it('reopens APM rules in the form with their target', () => {
+    for (const s of [
+      { watch: 'svc_errors' as const, direction: 'above' as const, value: 5, window: '5m', hold: '5m', target: 'xamops-service' },
+      { watch: 'svc_latency' as const, direction: 'above' as const, value: 1200, window: '15m', hold: '10m' },
+      { watch: 'outside_errors' as const, direction: 'above' as const, value: 20, window: '10m', hold: '5m', target: 'AWS sts' },
+    ]) {
+      expect(fromCondition(toCondition(s))).toEqual(s);
+    }
+    expect(fromCondition({ type: 'APM_ERROR_RATE', op: '>', value: 5, window: '5m', for: '0m', noData: 'OK', filters: [{ k: 'peer', op: '=', v: 'x' }] })).toBeNull();
+  });
+
+  it('names APM rules by what they watch', () => {
+    expect(simpleName({ watch: 'svc_errors', direction: 'above', value: 5, window: '5m', hold: '5m', target: 'api-gateway' })).toBe('api-gateway: errors above 5%');
+    expect(simpleName(defaults('svc_latency'))).toBe('Any service: p95 above 1000 ms');
+    expect(simpleSentence({ watch: 'outside_errors', direction: 'above', value: 20, window: '10m', hold: '5m', target: 'chat.googleapis.com' }))
+      .toBe('more than 20% of calls to chat.googleapis.com fail (over 10 minutes) for 5 minutes');
+  });
+});
+
 describe('email on a rule', () => {
   const channels: XpChannel[] = [
     { id: 1, accountId: 1, kind: 'SLACK', name: '#ops', configured: true, summary: 'hooks' },

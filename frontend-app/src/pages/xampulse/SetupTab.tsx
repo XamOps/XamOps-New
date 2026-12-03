@@ -14,6 +14,7 @@ import { DisconnectDialog } from '../../components/XamPulse/setup/DisconnectDial
 import { useIsXpAdmin } from '../../components/XamPulse/shell/useXamTabAccess';
 import { UsagePanel } from './InsightsTab';
 import { formatAgo, formatDateTime, formatPct } from '../../utils/xampulse/format';
+import { TRACING } from '../../components/XamPulse/setup/tracing';
 import type { XpCollectionLevel, XpInstanceCandidate, XpLogSource, XpSetupOverview, XpSetupPlanResponse } from '../../types/xampulse';
 import { TraceSetupHelp } from '../../components/XamPulse/apm/TraceSetupHelp';
 
@@ -66,6 +67,40 @@ const AppTracingSwitch: React.FC<{ accountId: number; o: XpSetupOverview | undef
         bodies are never read into XamPulse, and the redaction rules apply to every span. A change reaches each server within 30 minutes.
       </p>
       {!connected && <p className="xp-muted">Connect the account first.</p>}
+      {connected && !admin && <p className="xp-muted">Only administrators can change this.</p>}
+      {save.error && <p className="xp-err" role="alert">{friendlyError(save.error)}</p>}
+    </div>
+  );
+};
+
+/**
+ * Connected traces: the tracer adds a W3C traceparent header to the plain-HTTP requests the account's services send, so
+ * one request is followed from service to service. Off by default because it changes outgoing traffic; only where the
+ * tracer runs and the server's kernel can do it (5.17 or later, Setup, Agents says when one cannot).
+ */
+const TraceHeadersSwitch: React.FC<{ accountId: number; o: XpSetupOverview | undefined; admin: boolean }> = ({ accountId, o, admin }) => {
+  const client = useQueryClient();
+  const save = useMutation({
+    mutationFn: (enabled: boolean) => xampulseSetupApi.setTraceHeaders(accountId, enabled),
+    onSuccess: () => { void client.invalidateQueries({ queryKey: ['xp'] }); },
+  });
+  const connected = o !== undefined && o.state !== 'NOT_SET_UP' && o.state !== 'DISCONNECTED';
+  const tracing = o?.appTracing !== false;
+  const on = save.isPending ? save.variables : o?.traceHeaders === true;
+  return (
+    <div className="xp-apm-auto" style={{ marginBottom: 12 }}>
+      <label className="xp-row" style={{ gap: 8, alignItems: 'center' }}>
+        <input type="checkbox" checked={on && tracing} disabled={!admin || !connected || !tracing || save.isPending} onChange={(e) => save.mutate(e.target.checked)} />
+        <strong>Connect traces across services</strong>
+        {connected && <StatusPill health={on && tracing ? 'OK' : 'NO_DATA'} label={on && tracing ? 'on' : 'off'} />}
+      </label>
+      <p className="xp-muted" style={{ margin: '6px 0 0' }}>
+        Follows one request from service to service (for example api-gateway, then xamops-service, then its SQL) as a single trace.
+        To do that the tracer adds a standard W3C <span className="xp-mono">traceparent</span> header to the plain-HTTP requests your
+        services send to each other; HTTPS is left as it is. Needs Linux 5.17 or later on the server; Setup, Agents says where a
+        server cannot. A change reaches each server within 30 minutes and restarts only the tracer.
+      </p>
+      {connected && !tracing && <p className="xp-muted">Turn on application tracing first.</p>}
       {connected && !admin && <p className="xp-muted">Only administrators can change this.</p>}
       {save.error && <p className="xp-err" role="alert">{friendlyError(save.error)}</p>}
     </div>
@@ -170,7 +205,7 @@ const AgentsView: React.FC<{ accountId: number; admin: boolean }> = ({ accountId
         <LevelsHelp />
         {level.error && <p className="xp-err" role="alert">{friendlyError(level.error)}</p>}
         <div className="xp-table-wrap"><table className="xp-table"><caption className="xp-sr">Agents by instance</caption>
-          <thead><tr><th scope="col">Instance</th><th scope="col">Scope and eligibility</th><th scope="col">Agent</th><th scope="col">Version</th><th scope="col">Last seen</th><th scope="col">Collection level</th></tr></thead>
+          <thead><tr><th scope="col">Instance</th><th scope="col">Scope and eligibility</th><th scope="col">Agent</th><th scope="col">Version</th><th scope="col">Last seen</th><th scope="col">Tracing</th><th scope="col">Collection level</th></tr></thead>
           <tbody>{items.map((i) => {
             const current = LEVELS.find((l) => l.id === i.collectionLevel);
             const justSaved = level.isSuccess && level.variables?.id === i.instanceId;
@@ -179,7 +214,12 @@ const AgentsView: React.FC<{ accountId: number; admin: boolean }> = ({ accountId
                 <td><span className="xp-cell-name">{i.name}</span><span className="xp-cell-sub">{i.instanceId} · {i.region} · {i.platform ?? 'platform unknown'}</span></td>
                 <td>{i.inScope ? 'In scope' : 'Out of scope'}<span className="xp-cell-sub">{i.ssmManaged === true ? 'SSM managed' : i.ssmManaged === false ? 'Not SSM managed' : 'SSM status unknown'}</span></td>
                 <td><span className={`xp-pill xp-pill--${AGENT_PILL[i.agent.status]}`}>{i.agent.status.toLowerCase()}</span></td>
-                <td>{i.agent.version ?? '—'}</td><td>{formatAgo(i.agent.lastSeenAt)}</td>
+                <td>{i.agent.version ?? '—'}{i.agent.install?.result === 'failed' && <span className="xp-cell-sub xp-install-failed">Last install failed: {i.agent.install.detail ?? 'see the install document\'s output'}</span>}</td>
+                <td>{formatAgo(i.agent.lastSeenAt)}</td>
+                <td>{i.agent.tracing ? (
+                  <><span className={`xp-pill xp-pill--${TRACING[i.agent.tracing.state]?.tone ?? 'nodata'}`}>{TRACING[i.agent.tracing.state]?.label ?? i.agent.tracing.state}</span>
+                    {i.agent.tracing.reason && <span className="xp-cell-sub xp-level-note">{i.agent.tracing.reason}</span>}</>
+                ) : hasAgent(i) ? <span className="xp-muted">{'—'}<span className="xp-cell-sub">Not reported yet</span></span> : <span className="xp-muted">{'—'}</span>}</td>
                 <td>
                   {!hasAgent(i) ? (
                     <span className="xp-muted">{'—'}<span className="xp-cell-sub">Set once an agent reports</span></span>
@@ -297,6 +337,7 @@ const SetupTab: React.FC = () => {
           <SourcesView accountId={account.cloudAccountId} admin={admin} />
           <Card title="Application traces (APM)" id="xp-traces">
             <AppTracingSwitch accountId={account.cloudAccountId} o={setup.data} admin={admin} />
+            <TraceHeadersSwitch accountId={account.cloudAccountId} o={setup.data} admin={admin} />
             <TraceSetupHelp />
           </Card>
         </>

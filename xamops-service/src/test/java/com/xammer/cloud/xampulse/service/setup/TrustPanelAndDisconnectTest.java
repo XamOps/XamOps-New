@@ -55,6 +55,18 @@ class TrustPanelAndDisconnectTest {
     }
 
     @Test
+    void thePanelSaysWhenTheTracerAddsAHeaderToOutgoingRequests() {
+        com.xammer.cloud.xampulse.domain.XpAccountConfig cfg = new com.xammer.cloud.xampulse.domain.XpAccountConfig();
+        cfg.setSettingsJson("{}");
+        assertTrue(trust.panel(cfg, "abc").collected().stream().noneMatch(c -> c.contains("traceparent")), "off by default");
+        assertTrue(trust.panel(cfg, "abc").controls().stream().anyMatch(c -> c.startsWith("Connected traces are off unless you turn them on")));
+        cfg.setSettingsJson("{\"traceHeaders\":\"on\"}");
+        assertTrue(trust.panel(cfg, "abc").collected().stream().anyMatch(c -> c.contains("W3C traceparent header")));
+        cfg.setSettingsJson("{\"traceHeaders\":\"on\",\"appTracing\":\"off\"}");
+        assertTrue(trust.panel(cfg, "abc").collected().stream().noneMatch(c -> c.contains("traceparent")), "no tracer, no header");
+    }
+
+    @Test
     void grantsAreParsedFromTheShippedConnectionRoleTemplate() {
         List<String> grants = trust.connectionRoleGrants();
         assertFalse(grants.isEmpty());

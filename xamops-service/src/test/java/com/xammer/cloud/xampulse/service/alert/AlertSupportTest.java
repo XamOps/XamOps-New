@@ -39,6 +39,41 @@ class AlertSupportTest {
     }
 
     @Test
+    void apmRulesWatchEveryServiceOrOneAndCompileToTheSpanStatistics() {
+        List<XpCondition> all = List.of(
+                new XpCondition("APM_ERROR_RATE", null, null, null, null, "5m", ">", 5.0, "5m", "OK", null),
+                new XpCondition("APM_ERROR_RATE", null, List.of(new XpMetricFilter("service", "=", "xamops-service")), null, null, "5m", ">", 5.0, "5m", "OK", null),
+                new XpCondition("APM_LATENCY", null, null, null, null, "5m", ">", 800.0, "5m", "OK", null),
+                new XpCondition("APM_OUTSIDE_ERRORS", null, List.of(new XpMetricFilter("peer", "=", "chat.googleapis.com")), null, null, "15m", ">", 20.0, "0m", "OK", null));
+        for (XpCondition c : all) {
+            XpAlertRule r = rule(c);
+            compiler.validate(r);
+            RuleCompiler.Compiled out = compiler.compile(7L, r, now);
+            assertTrue(out.sql().sql().contains("WHERE tenant_id IN (?)"), c.type());
+            assertTrue(out.sql().sql().contains("FROM xp_span_stats_1m"), c.type());
+            assertEquals(7L, out.sql().params().get(0));
+            assertFalse(out.sql().sql().contains("xamops-service"), "the service name is a parameter");
+        }
+        assertTrue(compiler.compile(7L, rule(all.get(1)), now).sql().params().contains("xamops-service"));
+        // Requests as the APM page counts them; calls out without databases.
+        assertTrue(compiler.compile(7L, rule(all.get(0)), now).sql().sql().contains("entry = 1 AND held = 0"));
+        assertTrue(compiler.compile(7L, rule(all.get(3)), now).sql().sql().contains("db_system = ''"));
+    }
+
+    @Test
+    void apmRulesRefuseValuesAndTargetsThatMakeNoSense() {
+        for (XpCondition bad : List.of(
+                new XpCondition("APM_ERROR_RATE", null, null, null, null, "5m", ">", 150.0, "0m", "OK", null),
+                new XpCondition("APM_LATENCY", null, null, null, null, "5m", ">", 0.0, "0m", "OK", null),
+                new XpCondition("APM_ERROR_RATE", null, List.of(new XpMetricFilter("peer", "=", "x")), null, null, "5m", ">", 5.0, "0m", "OK", null),
+                new XpCondition("APM_ERROR_RATE", null, List.of(new XpMetricFilter("service", "!=", "x")), null, null, "5m", ">", 5.0, "0m", "OK", null),
+                new XpCondition("APM_OUTSIDE_ERRORS", null, List.of(new XpMetricFilter("service", "=", "x")), null, null, "5m", ">", 5.0, "0m", "OK", null),
+                new XpCondition("APM_LATENCY", null, null, null, null, "5m", ">", null, "0m", "OK", null))) {
+            assertThrows(XamPulseException.class, () -> compiler.validate(rule(bad)), bad.toString());
+        }
+    }
+
+    @Test
     void everyConditionTypeValidatesAndCompilesToATenantScopedStatement() {
         List<XpCondition> all = List.of(
                 metric(),

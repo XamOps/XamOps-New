@@ -55,6 +55,10 @@ public class TrustPanelService {
             collected.add("Requests between programs on Linux servers, traced with eBPF: method, route, status code, duration and"
                     + " SQL statement text (on unless you turn it off in Setup, Sources)");
         }
+        if (config != null && XamPulseSetupService.appTracingOf(config) && XamPulseSetupService.traceHeadersOf(config)) {
+            collected.add("Connected traces: the tracer adds a W3C traceparent header to the plain-HTTP requests your services send,"
+                    + " so one request is followed across them (turned on in Setup, Sources; HTTPS bodies and headers are not read)");
+        }
         return new XpTrustPanel(
                 List.copyOf(collected),
                 List.of("Environment variables", "File contents outside the log paths you configure", "Process command lines",
@@ -69,6 +73,7 @@ public class TrustPanelService {
                         "Support access (impersonation) is written to the audit trail."),
                 List.of("Pause collection per instance.",
                         "Turn application tracing off for the account (Setup, Sources): servers remove the tracer within 30 minutes.",
+                        "Connected traces are off unless you turn them on (Setup, Sources); off again, servers stop adding the header within 30 minutes.",
                         "Disconnect: agents are told to uninstall, tokens are revoked, and the install document stops reinstalling them.",
                         "The archive stays in your bucket until you delete it. Hot data can be purged on request."),
                 new XpPermissionsDiff(

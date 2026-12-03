@@ -277,6 +277,43 @@ public class InstanceCandidateService {
         } else {
             status = "ACTIVE";
         }
-        return new XpAgentInfo(a.getAgentVersion(), a.getLastSeenAt(), status);
+        return new XpAgentInfo(a.getAgentVersion(), a.getLastSeenAt(), status, tracingOf(a.getInstallJson()), installOf(a.getInstallJson()));
+    }
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper INSTALL_JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    static XpAgentInfo.Tracing tracingOf(String json) {
+        com.fasterxml.jackson.databind.JsonNode n = installNode(json);
+        String state = n == null ? "" : n.path("tracer").asText("");
+        return state.isEmpty() ? null : new XpAgentInfo.Tracing(state, emptyToNull(n.path("tracerReason").asText("")));
+    }
+
+    static XpAgentInfo.Install installOf(String json) {
+        com.fasterxml.jackson.databind.JsonNode n = installNode(json);
+        if (n == null || n.path("result").asText("").isEmpty()) {
+            return null;
+        }
+        Instant at = null;
+        try {
+            at = n.hasNonNull("at") ? Instant.parse(n.get("at").asText()) : null;
+        } catch (java.time.format.DateTimeParseException ignored) {
+            // shown without a time
+        }
+        return new XpAgentInfo.Install(emptyToNull(n.path("release").asText("")), n.get("result").asText(), emptyToNull(n.path("detail").asText("")), at);
+    }
+
+    private static com.fasterxml.jackson.databind.JsonNode installNode(String json) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return INSTALL_JSON.readTree(json);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return null;
+        }
+    }
+
+    private static String emptyToNull(String s) {
+        return s == null || s.isEmpty() || "null".equals(s) ? null : s;
     }
 }

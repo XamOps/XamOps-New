@@ -128,6 +128,7 @@ class XamPulseOnboardingControllerTest {
         r.add(get(base + "/sources"));
         r.add(json(put(base + "/sources"), "[]"));
         r.add(json(put(base + "/setup/app-tracing"), "{\"enabled\":false}"));
+        r.add(json(put(base + "/setup/trace-headers"), "{\"enabled\":true}"));
         r.add(get("/api/xamops/xampulse/trust").param("accountId", String.valueOf(id)));
         return r;
     }
@@ -200,6 +201,17 @@ class XamPulseOnboardingControllerTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false));
         verify(setup).setAppTracing(any(), eq(false), any(ClientUserDetails.class), eq("9.9.9.9"));
         mvc.perform(json(put("/api/xamops/xampulse/accounts/" + MINE + "/setup/app-tracing"), "{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void connectedTracesAreSwitchedWithTheCallerAndAddressAndNeedAnAnswer() throws Exception {
+        when(setup.setTraceHeaders(any(), eq(true), any(), any())).thenReturn(new com.xammer.cloud.xampulse.dto.XpTraceHeaders(true));
+        mvc.perform(json(put("/api/xamops/xampulse/accounts/" + MINE + "/setup/trace-headers").header("X-Forwarded-For", "9.9.9.9"),
+                        "{\"enabled\":true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(true));
+        verify(setup).setTraceHeaders(any(), eq(true), any(ClientUserDetails.class), eq("9.9.9.9"));
+        mvc.perform(json(put("/api/xamops/xampulse/accounts/" + MINE + "/setup/trace-headers"), "{}"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -309,6 +321,19 @@ class XamPulseOnboardingControllerTest {
     }
 
     @Test
+    void theInstallDocumentReportsWithTheAgentsOwnToken() throws Exception {
+        String body = "{\"release\":\"1.6.0\",\"result\":\"ok\",\"detail\":\"\",\"tracer\":\"running\",\"tracerReason\":\"\"}";
+        mvc.perform(json(post("/api/v1/agent/xampulse/install-report"), body)).andExpect(status().isUnauthorized());
+        XpAgent agent = new XpAgent();
+        agent.setState("ACTIVE");
+        when(sessions.authenticate("good")).thenReturn(Optional.of(agent));
+        when(sessions.recordInstall(eq(agent), any())).thenReturn(true);
+        mvc.perform(json(post("/api/v1/agent/xampulse/install-report"), body).header("X-Xp-Token", "good")).andExpect(status().isNoContent());
+        when(sessions.recordInstall(eq(agent), any())).thenReturn(false);
+        mvc.perform(json(post("/api/v1/agent/xampulse/install-report"), body).header("X-Xp-Token", "good")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void configIsCachedByVersionAndRefusedForInactiveAgents() throws Exception {
         XpAgent agent = new XpAgent();
         agent.setState("ACTIVE");
@@ -343,6 +368,10 @@ class XamPulseOnboardingControllerTest {
                         .param("instanceId", "i-0123456789abcdef0").param("feature", "gpu"))
                 .andExpect(status().isOk()).andExpect(content().string("UNKNOWN"));
         verify(desired, never()).answer(any(), any());
+        when(desired.propagation("123456789012", "i-0123456789abcdef0")).thenReturn("ON");
+        mvc.perform(get("/api/v1/agent/xampulse/desired-state").param("accountId", "123456789012")
+                        .param("instanceId", "i-0123456789abcdef0").param("feature", "propagation"))
+                .andExpect(status().isOk()).andExpect(content().string("ON"));
     }
 
     @Test

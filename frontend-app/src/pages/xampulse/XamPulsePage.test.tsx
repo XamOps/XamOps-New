@@ -255,6 +255,40 @@ describe('XamPulsePage in demo mode', () => {
     await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: /Trace apps automatically/ })).toBeChecked(), { timeout: 5000 });
   });
 
+  it('Setup turns connected traces on and off, and only while application tracing is on', async () => {
+    renderAt('/xampulse/setup?view=sources');
+    const headers = await screen.findByRole('checkbox', { name: /Connect traces across services/ }, { timeout: 5000 });
+    expect(headers).not.toBeChecked();
+    expect(screen.getByText(/adds a standard W3C/)).toBeInTheDocument();
+    const box = () => screen.getByRole('checkbox', { name: /Connect traces across services/ });
+    // Each change is waited for until it is saved (the box is enabled again), not just shown.
+    fireEvent.click(headers);
+    await vi.waitFor(() => { expect(box()).toBeChecked(); expect(box()).toBeEnabled(); }, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Trace apps automatically/ }));
+    expect(await screen.findByText('Turn on application tracing first.', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(box()).toBeDisabled();
+    expect(box()).not.toBeChecked();
+    // Back as the demo started, for the tests that follow.
+    fireEvent.click(screen.getByRole('checkbox', { name: /Trace apps automatically/ }));
+    await vi.waitFor(() => { expect(box()).toBeEnabled(); expect(box()).toBeChecked(); }, { timeout: 5000 });
+    fireEvent.click(box());
+    await vi.waitFor(() => { expect(box()).not.toBeChecked(); expect(box()).toBeEnabled(); }, { timeout: 5000 });
+  });
+
+  it('Setup shows whether application tracing runs on each server, and APM says how many are traced', async () => {
+    renderAt('/xampulse/setup?view=agents');
+    const db = (await screen.findByText('demo-db-1', {}, { timeout: 5000 })).closest('tr') as HTMLElement;
+    expect(within(db).getByText('not supported')).toBeInTheDocument();
+    expect(within(db).getByText(/kernel 4\.14\.336 has no BTF/)).toBeInTheDocument();
+    const web = screen.getByText('demo-web-1').closest('tr') as HTMLElement;
+    expect(within(web).getByText('running')).toBeInTheDocument();
+    cleanup();
+
+    renderAt('/xampulse/apm');
+    expect(await screen.findByText('Application tracing runs on 11 of 12 servers.', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByText(/demo-db-1 \(i-demo0006\): not supported, kernel 4\.14\.336 has no BTF/)).toBeInTheDocument();
+  });
+
   it('Alerts turns email on and off for a rule from the list', async () => {
     renderAt('/xampulse/alerts?view=rules');
     const memory = await screen.findByRole('switch', { name: 'Email for Memory used above 90%' }, { timeout: 5000 });

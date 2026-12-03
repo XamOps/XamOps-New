@@ -966,11 +966,15 @@ function usage(): XpUsage {
 }
 
 // ---- setup ----
-const CANDIDATES: XpInstanceCandidate[] = HOSTS.map((h) => ({ instanceId: h.id, name: h.name, region: 'us-east-1', platform: 'LINUX', state: 'running', tags: { env: 'demo' }, ssmManaged: true, inScope: true, collectionLevel: 'T1', agent: { version: '1.0.0', lastSeenAt: iso(nowMs() - 20_000), status: 'ACTIVE' } }));
+const CANDIDATES: XpInstanceCandidate[] = HOSTS.map((h) => ({ instanceId: h.id, name: h.name, region: 'us-east-1', platform: 'LINUX', state: 'running', tags: { env: 'demo' }, ssmManaged: true, inScope: true, collectionLevel: 'T1',
+  agent: { version: '1.0.0', lastSeenAt: iso(nowMs() - 20_000), status: 'ACTIVE', install: { release: '1.0.0', result: 'ok', at: iso(nowMs() - 600_000) },
+    // One older server (the database, by id: the fleet grows) shows why tracing does not run everywhere.
+    tracing: h.id === 'i-demo0006' ? { state: 'unsupported', reason: 'kernel 4.14.336 has no BTF; tracing needs 5.8 or later' } : { state: 'running' } } }));
 // A server outside the plan, with no agent: the collection level cannot be set for it.
 CANDIDATES.push({ instanceId: 'i-demo0009', name: 'demo-batch-1', region: 'us-east-1', platform: 'LINUX', state: 'stopped', tags: { env: 'demo' }, ssmManaged: true, inScope: false, collectionLevel: 'T1', agent: { status: 'NONE' } });
 
 let demoAppTracing = true;
+let demoTraceHeaders = false;
 
 function setupOverview(): XpSetupOverview {
   return {
@@ -979,6 +983,7 @@ function setupOverview(): XpSetupOverview {
     regions: [{ region: 'us-east-1', candidateInstances: HOSTS.length, stackState: 'OK', targetMode: 'ALL_MANAGED', covered: HOSTS.length, reporting: HOSTS.length }],
     instances: { total: HOSTS.length, ssmManaged: HOSTS.length, inScope: HOSTS.length, enrolled: HOSTS.length, reporting: HOSTS.length, notCovered: 0 }, coveragePct: 100, lastDataAt: iso(nowMs() - 20_000),
     appTracing: demoAppTracing,
+    traceHeaders: demoTraceHeaders,
   };
 }
 
@@ -1127,6 +1132,10 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     if (sub === '/instances') return { items: CANDIDATES, page: 0, size: 50, total: CANDIDATES.length } as T;
     if (sub === '/buckets') return BUCKETS as T;
     if (sub === '/sources') return SOURCES as T;
+    if (sub === '/setup/trace-headers') {
+      if (method === 'PUT' && typeof b.enabled === 'boolean') demoTraceHeaders = b.enabled;
+      return { enabled: demoTraceHeaders } as T;
+    }
     if (sub === '/setup/app-tracing') {
       if (method === 'PUT' && typeof b.enabled === 'boolean') demoAppTracing = b.enabled;
       return { enabled: demoAppTracing } as T;

@@ -3,7 +3,8 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { ArrowLeft, Network } from 'lucide-react';
 import { inPageState } from '../../utils/inPageNavigation';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
-import { useApmPeerCalls, useApmService, useApmServiceCalls, useApmServices, useApmTrace, useApmTraces } from '../../hooks/xampulse/useXamPulseQueries';
+import { useApmPeerCalls, useApmService, useApmServiceCalls, useApmServices, useApmTrace, useApmTraces, useInstanceCandidates } from '../../hooks/xampulse/useXamPulseQueries';
+import { TRACING, tracingCoverage } from '../../components/XamPulse/setup/tracing';
 import { Card, Drawer, EmptyState, ErrorState, KpiTile, PageHead, SkeletonBlock } from '../../components/XamPulse/ui/ui';
 import { TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/charts/TimeSeriesChart';
 import ServiceFlowMap, { mapEdgeKey } from '../../components/XamPulse/apm/ServiceFlowMap';
@@ -425,6 +426,32 @@ const MapDetails: React.FC<{ o: XpApmOverview; node: XpApmMapNode; minutes: numb
  * APM: the services that send traces, the map of who calls whom (and the databases, queues and remote hosts they use),
  * each service's endpoints, latency and errors, and every request as a trace across the services it touched.
  */
+/**
+ * Whether every server that reports also runs the application tracer, from the install document's reports. An empty or
+ * thin map then says why: "8 of 8 servers run it", or which ones do not and the reason each gave.
+ */
+const TracingCoverageLine: React.FC<{ accountId: number | undefined }> = ({ accountId }) => {
+  const ctx = useViewContext();
+  const q = useInstanceCandidates(accountId);
+  if (!q.data) return null;
+  const c = tracingCoverage(q.data.items);
+  if (c.servers === 0) return null;
+  const setup = <Link to={ctx.link(`${xamPulsePath('setup')}?view=agents`)}>Setup, Agents</Link>;
+  if (c.notTraced.length === 0 && c.unreported === 0) {
+    return <p className="xp-status-line xp-apm-coverage" role="status">Application tracing runs on {c.traced === 1 ? 'the only server' : `all ${c.traced} servers`}.</p>;
+  }
+  const shown = c.notTraced.slice(0, 4);
+  return (
+    <div className="xp-banner xp-banner--warn xp-apm-coverage" role="status">
+      <strong>Application tracing runs on {c.traced} of {c.servers} servers.</strong>{' '}
+      {shown.map((n, k) => <span key={n.instanceId}>{k > 0 ? '; ' : ''}{n.name} ({n.instanceId}): {TRACING[n.state]?.label ?? n.state}{n.reason ? `, ${n.reason}` : ''}</span>)}
+      {c.notTraced.length > shown.length && <span>; {c.notTraced.length - shown.length} more</span>}
+      {c.unreported > 0 && <span>{c.notTraced.length ? '. ' : ''}{c.unreported} not reported yet (their install document reports within 30 minutes of a stack update)</span>}
+      . See {setup}.
+    </div>
+  );
+};
+
 const ApmTab: React.FC = () => {
   const ctx = useViewContext();
   const p = useApmParams();
@@ -460,6 +487,7 @@ const ApmTab: React.FC = () => {
         : (
           <div className="xp-apm">
             <PageHead sub={pageSub} />
+            {!multiAccount && <TracingCoverageLine accountId={ctx.effectiveAccountIds[0]} />}
             {overview.isLoading && <SkeletonBlock height={320} label="Loading services" />}
             {overview.error && <ErrorState error={overview.error} onRetry={() => { void overview.refetch(); }} />}
             {overview.data && overview.data.services.length === 0 && (

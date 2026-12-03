@@ -42,5 +42,11 @@ export function describeRule(r: XpAlertRule): string {
       return `Alert ${r.severity} when ${c.metric ?? 'metric'} leaves its normal band over ${c.window}${dur} on ${scope}`;
     case 'FORECAST':
       return `Alert ${r.severity} when ${c.metric ?? 'a filesystem'} is forecast to be full within ${c.forecastDays ?? 7} days on ${scope}`;
+    case 'APM_ERROR_RATE':
+      return `Alert ${r.severity} when the error rate of ${c.filters?.[0]?.v ?? 'any service'} is ${c.op} ${c.value ?? '?'}% over ${c.window}${dur}`;
+    case 'APM_LATENCY':
+      return `Alert ${r.severity} when the p95 response time of ${c.filters?.[0]?.v ?? 'any service'} is ${c.op} ${c.value ?? '?'} ms over ${c.window}${dur}`;
+    case 'APM_OUTSIDE_ERRORS':
+      return `Alert ${r.severity} when calls to ${c.filters?.[0]?.v ?? 'any outside service'} fail ${c.op} ${c.value ?? '?'}% over ${c.window}${dur}`;
   }
 }

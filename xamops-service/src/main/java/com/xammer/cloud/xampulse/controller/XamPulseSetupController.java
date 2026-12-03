@@ -216,6 +216,16 @@ public class XamPulseSetupController {
         return setup.setAppTracing(account(user, accountId), body.enabled(), user, XamPulseControllerSupport.ip(request));
     }
 
+    @PutMapping("/setup/trace-headers")
+    @PreAuthorize(XamPulseRoles.ADMIN)
+    public com.xammer.cloud.xampulse.dto.XpTraceHeaders traceHeaders(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId,
+                                                                     @RequestBody com.xammer.cloud.xampulse.dto.XpTraceHeaders body, HttpServletRequest request) {
+        if (body == null || body.enabled() == null) {
+            throw XamPulseException.invalid("enabled is required");
+        }
+        return setup.setTraceHeaders(account(user, accountId), body.enabled(), user, XamPulseControllerSupport.ip(request));
+    }
+
     @GetMapping("/sources")
     @PreAuthorize(XamPulseRoles.ADMIN)
     public List<XpLogSourceView> sources(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId) {

@@ -37,6 +37,7 @@ public class XamPulseSetupService {
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Settings key for application tracing: "off" turns it off, anything else (or nothing) leaves it on. */
     static final String APP_TRACING = "appTracing";
+    static final String TRACE_HEADERS = "traceHeaders";
 
     private final XpAccountConfigRepository configs;
     private final XpAccountRegionRepository regions;
@@ -115,7 +116,8 @@ public class XamPulseSetupService {
                 .map(c -> new XpBucketRef(c.getBucketName(), c.getBucketRegion(), c.getBucketMode())).orElse(null);
         return new XpSetupOverview(state, false, cfg.map(XpAccountConfig::getHomeRegion).orElse(null), bucket, regionOut,
                 new XpSetupInstances(total, ssm, inScope, enrolled, reporting, notCovered), coverage, last,
-                archiveStatus(cfg.orElse(null)), cfg.map(XamPulseSetupService::appTracingOf).orElse(true));
+                archiveStatus(cfg.orElse(null)), cfg.map(XamPulseSetupService::appTracingOf).orElse(true),
+                cfg.map(XamPulseSetupService::traceHeadersOf).orElse(false));
     }
 
     private XpSetupOverview.XpArchiveStatus archiveStatus(XpAccountConfig c) {
@@ -471,6 +473,26 @@ public class XamPulseSetupService {
         configs.save(cfg);
         audit.record(user, account.getId(), "setup.app-tracing", "enabled=" + enabled, ip);
         return new XpAppTracing(enabled);
+    }
+
+    /**
+     * Connected traces: the tracer adds a W3C traceparent header to the plain-HTTP requests the account's services send,
+     * so one request is followed across them. Off unless an administrator turned it on: it changes outgoing traffic.
+     */
+    public static boolean traceHeadersOf(XpAccountConfig cfg) {
+        return "on".equals(settingsOf(cfg.getSettingsJson()).get(TRACE_HEADERS));
+    }
+
+    /** Takes effect at each server's next install-document run (at most 30 minutes), which restarts only the tracer. */
+    @Transactional
+    public XpTraceHeaders setTraceHeaders(CloudAccount account, boolean enabled, ClientUserDetails user, String ip) {
+        XpAccountConfig cfg = configs.findByCloudAccountId(account.getId())
+                .orElseThrow(() -> XamPulseException.conflict("Connect the account first."));
+        cfg.setSettingsJson(withSetting(cfg.getSettingsJson(), TRACE_HEADERS, enabled ? "on" : "off"));
+        cfg.setUpdatedAt(Instant.now());
+        configs.save(cfg);
+        audit.record(user, account.getId(), "setup.trace-headers", "enabled=" + enabled, ip);
+        return new XpTraceHeaders(enabled);
     }
 
     private static XpRetention retentionOf(XpAccountConfig c) {

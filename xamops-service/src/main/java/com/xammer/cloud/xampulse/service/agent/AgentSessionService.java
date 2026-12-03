@@ -160,6 +160,52 @@ public class AgentSessionService {
         return new HeartbeatResponse(command, agent.getConfigVersion(), upgradeTo);
     }
 
+    static final java.util.Set<String> INSTALL_RESULTS = java.util.Set.of("ok", "failed");
+    static final java.util.Set<String> TRACER_STATES = java.util.Set.of("running", "off", "unsupported", "skipped", "failed", "unavailable", "unknown");
+    private static final java.util.regex.Pattern RELEASE = java.util.regex.Pattern.compile("^[A-Za-z0-9._-]{1,32}$");
+
+    /**
+     * Keeps the install document's last report for Setup: the release, ok or failed and why, and the tracer's state and
+     * why. Only known values are kept; free text is clipped and stripped of control characters.
+     *
+     * @return false when the report is not one the install document sends
+     */
+    @Transactional
+    public boolean recordInstall(XpAgent agent, com.xammer.cloud.xampulse.dto.agent.InstallReport r) {
+        if (r == null || r.result() == null || !INSTALL_RESULTS.contains(r.result())
+                || (r.tracer() != null && !r.tracer().isEmpty() && !TRACER_STATES.contains(r.tracer()))
+                || (r.release() != null && !r.release().isEmpty() && !RELEASE.matcher(r.release()).matches())) {
+            return false;
+        }
+        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("release", r.release() == null || r.release().isEmpty() ? null : r.release());
+        out.put("result", r.result());
+        out.put("detail", r.detail() == null || r.detail().isBlank() ? null : clip(r.detail(), 200));
+        if (r.tracer() == null || r.tracer().isEmpty()) {
+            // A run that stopped before it looked at the tracer (a release it could not use) says nothing about it:
+            // the last known state stays.
+            try {
+                com.fasterxml.jackson.databind.JsonNode prev = agent.getInstallJson() == null ? null : JSON.readTree(agent.getInstallJson());
+                out.put("tracer", prev == null || prev.path("tracer").isNull() ? null : prev.path("tracer").asText(null));
+                out.put("tracerReason", prev == null || prev.path("tracerReason").isNull() ? null : prev.path("tracerReason").asText(null));
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                out.put("tracer", null);
+                out.put("tracerReason", null);
+            }
+        } else {
+            out.put("tracer", r.tracer());
+            out.put("tracerReason", r.tracerReason() == null || r.tracerReason().isBlank() ? null : clip(r.tracerReason(), 200));
+        }
+        out.put("at", clock.instant().toString());
+        try {
+            agent.setInstallJson(JSON.writeValueAsString(out));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return false;
+        }
+        agents.save(agent);
+        return true;
+    }
+
     static final int MAX_SOURCES = 32;
     static final int MAX_ERRORS = 10;
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();

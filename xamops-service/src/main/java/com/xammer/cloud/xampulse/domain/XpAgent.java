@@ -55,4 +55,8 @@ public class XpAgent {
     @Column(name = "health_json", columnDefinition = "TEXT")
     private String healthJson;
 
+    /** The install document's last report (release, result, tracer state), as written by AgentSessionService.recordInstall. */
+    @Column(name = "install_json", columnDefinition = "TEXT")
+    private String installJson;
+
 }
