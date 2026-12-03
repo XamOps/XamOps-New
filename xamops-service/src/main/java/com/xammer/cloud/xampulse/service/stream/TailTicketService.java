@@ -38,7 +38,7 @@ public class TailTicketService {
         String ticket = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
         try {
             store.put(PREFIX + ticket, mapper.writeValueAsString(new Stored(data.userId(), data.accountIds(), data.query(),
-                    data.issuedAt().toEpochMilli(), data.actorUserId())), TTL);
+                    data.issuedAt().toEpochMilli(), data.actorUserId(), data.actorHoldsSession())), TTL);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Could not store tail ticket");
         }
@@ -58,16 +58,19 @@ public class TailTicketService {
         }
         try {
             Stored s = mapper.readValue(json.get(), Stored.class);
-            // When the ticket was issued while impersonating, the WebSocket handshake carries the real admin's session.
-            long expected = s.actorUserId() != null ? s.actorUserId() : s.userId();
+            // The identity the handshake's session carries: the admin's for "view as user", the impersonated user's for a
+            // "Login As" link (see TailTicketData). A ticket stored without the flag is from "view as user".
+            boolean adminSession = s.actorUserId() != null && !Boolean.FALSE.equals(s.actorHoldsSession());
+            long expected = adminSession ? s.actorUserId() : s.userId();
             if (presentedUserId != null && presentedUserId != expected) {
                 return Optional.empty();
             }
-            return Optional.of(new TailTicketData(s.userId(), s.accountIds(), s.query(), java.time.Instant.ofEpochMilli(s.issuedAtMs()), s.actorUserId()));
+            return Optional.of(new TailTicketData(s.userId(), s.accountIds(), s.query(), java.time.Instant.ofEpochMilli(s.issuedAtMs()),
+                    s.actorUserId(), adminSession));
         } catch (JsonProcessingException e) {
             return Optional.empty();
         }
     }
 
-    record Stored(long userId, List<Long> accountIds, String query, long issuedAtMs, Long actorUserId) {}
+    record Stored(long userId, List<Long> accountIds, String query, long issuedAtMs, Long actorUserId, Boolean actorHoldsSession) {}
 }

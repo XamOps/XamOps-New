@@ -253,6 +253,35 @@ describe('XamPulsePage in demo mode', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Trace apps automatically/ }));
     await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: /Trace apps automatically/ })).toBeChecked(), { timeout: 5000 });
   });
+
+  it('Setup explains each collection level and asks before health only stops logs and tracing', async () => {
+    renderAt('/xampulse/setup?view=agents');
+    const select = await screen.findByRole('combobox', { name: 'Collection level for demo-web-1' }, { timeout: 5000 });
+    // Each row says what its level collects; the panel above the table explains all three.
+    const row = select.closest('tr') as HTMLElement;
+    expect(within(row).getByText('Health every 30 s, logs, containers and APM.')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('What each collection level collects'));
+    const levels = screen.getByRole('table', { name: 'Collection levels' });
+    expect(within(levels).getByText(/Server health every 60 seconds/)).toBeInTheDocument();
+    expect(within(levels).getByText(/with every process on the server, idle ones included/)).toBeInTheDocument();
+
+    // Health only is confirmed in the row first; cancelling sends nothing.
+    fireEvent.change(select, { target: { value: 'T0' } });
+    const confirm = within(row).getByRole('group', { name: 'Switch demo-web-1 to health only' });
+    expect(confirm).toHaveTextContent('Health only stops logs and application tracing on this server.');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(within(row).getByRole('combobox', { name: 'Collection level for demo-web-1' })).toHaveValue('T1');
+
+    fireEvent.change(within(row).getByRole('combobox', { name: 'Collection level for demo-web-1' }), { target: { value: 'T0' } });
+    fireEvent.click(within(row).getByRole('button', { name: 'Switch to T0' }));
+    await vi.waitFor(() => expect(within(row).getByRole('combobox', { name: 'Collection level for demo-web-1' })).toHaveValue('T0'), { timeout: 5000 });
+    expect(within(row).getByText('Saved. The server applies it within 30 seconds.')).toBeInTheDocument();
+
+    // A server with no agent has nothing to set.
+    const batch = screen.getByText('demo-batch-1').closest('tr') as HTMLElement;
+    expect(within(batch).queryByRole('combobox')).toBeNull();
+    expect(within(batch).getByText('Set once an agent reports')).toBeInTheDocument();
+  });
 });
 
 describe('shared UI states', () => {

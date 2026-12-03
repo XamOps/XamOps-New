@@ -14,9 +14,11 @@ export interface TailState {
   rate: number;
   notice: string | null;
   endReason: string | null;
+  /** Why the tail is in 'error': the ticket request's own error, or what the connection said when it closed. */
+  failure: unknown;
 }
 
-export const INITIAL_TAIL: TailState = { rows: [], status: 'idle', matched: 0, dropped: 0, rate: 0, notice: null, endReason: null };
+export const INITIAL_TAIL: TailState = { rows: [], status: 'idle', matched: 0, dropped: 0, rate: 0, notice: null, endReason: null, failure: null };
 
 /** Newest first, capped. Pure so the ring-buffer behaviour is unit-testable. */
 export function pushTailRows(existing: XpLogRow[], incoming: XpLogRow[], cap: number = TAIL_BUFFER_CAP): XpLogRow[] {
@@ -53,10 +55,13 @@ export interface UseLogTail extends TailState {
   resume: () => void;
   clear: () => void;
   stop: () => void;
+  /** Opens the tail again after an error. */
+  retry: () => void;
 }
 
 export function useLogTail(scope: XpScope, query: string, enabled: boolean): UseLogTail {
   const [state, setState] = useState<TailState>(INITIAL_TAIL);
+  const [attempt, setAttempt] = useState(0);
   const wsRef = useRef<WebSocket | null>(null);
   const pausedRef = useRef(false);
   const scopeRef = useRef(scope);
@@ -115,18 +120,26 @@ export function useLogTail(scope: XpScope, query: string, enabled: boolean): Use
           if (ev.code === 4401 && !ticketRetried) { ticketRetried = true; void connect(); return; }
           setState((s) => {
             if (s.status === 'ended') return s;
-            return { ...s, status: ev.code === 4401 ? 'error' : 'reconnecting' };
+            return ev.code === 4401
+              ? { ...s, status: 'error', failure: new Error('The server did not accept the live tail ticket. Retry, or sign in again if it keeps happening.') }
+              : { ...s, status: 'reconnecting' };
           });
           if (ev.code === 4401) return;
           retries += 1;
-          if (retries > 8) { setState((s) => ({ ...s, status: 'error' })); return; }
+          if (retries > 8) {
+            // 1006 is the browser's code for a connection that never opened or was cut: the server refused the upgrade
+            // (a ticket it did not accept, an origin it does not allow) or something between dropped it.
+            const why = ev.code === 1006 ? 'the server refused it or the network cut it' : `closed with code ${ev.code}${ev.reason ? `: ${ev.reason}` : ''}`;
+            setState((s) => ({ ...s, status: 'error', failure: new Error(`The live connection could not be kept open (${why}).`) }));
+            return;
+          }
           const wait = Math.min(15_000, 500 * 2 ** retries) * (0.5 + Math.random() / 2);
           timer = setTimeout(() => { void connect(); }, wait);
         };
         ws.onerror = () => { /* onclose follows and handles the retry */ };
-      } catch {
+      } catch (e) {
         if (closed) return;
-        setState((s) => ({ ...s, status: 'error' }));
+        setState((s) => ({ ...s, status: 'error', failure: e }));
       }
     };
     void connect();
@@ -139,7 +152,7 @@ export function useLogTail(scope: XpScope, query: string, enabled: boolean): Use
       wsRef.current = null;
       if (ws) ws.close(1000);
     };
-  }, [enabled, accountKey, query]);
+  }, [enabled, accountKey, query, attempt]);
 
   const pause = useCallback(() => {
     pausedRef.current = true;
@@ -157,5 +170,7 @@ export function useLogTail(scope: XpScope, query: string, enabled: boolean): Use
     setState((s) => ({ ...s, status: 'ended', endReason: 'CLIENT_CLOSED' }));
   }, []);
 
-  return { ...state, pause, resume, clear, stop };
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+
+  return { ...state, pause, resume, clear, stop, retry };
 }

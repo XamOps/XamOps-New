@@ -15,7 +15,7 @@ import { DisconnectDialog } from '../../components/XamPulse/setup/DisconnectDial
 import { useIsXpAdmin } from '../../components/XamPulse/shell/useXamTabAccess';
 import { UsagePanel } from './InsightsTab';
 import { formatAgo, formatDateTime, formatPct } from '../../utils/xampulse/format';
-import type { XpCollectionLevel, XpLogSource, XpSetupOverview, XpSetupPlanResponse } from '../../types/xampulse';
+import type { XpCollectionLevel, XpInstanceCandidate, XpLogSource, XpSetupOverview, XpSetupPlanResponse } from '../../types/xampulse';
 import { TraceSetupHelp } from '../../components/XamPulse/apm/TraceSetupHelp';
 
 type Sub = 'connect' | 'sources' | 'agents' | 'storage' | 'trust' | 'usage' | 'audit';
@@ -113,35 +113,100 @@ const SourcesView: React.FC<{ accountId: number; admin: boolean }> = ({ accountI
   );
 };
 
+/**
+ * What each collection level collects, as the agent's collector config does it (xamops-agent config_render.go: T0
+ * host metrics every 60 s; T1 every 30 s with per-CPU, containers, logs and the trace receiver, processes above 0.5%
+ * CPU or 1% memory; T2 the same with every process).
+ */
+const LEVELS: { id: XpCollectionLevel; label: string; short: string; collects: string; use: string }[] = [
+  { id: 'T0', label: 'T0 · health only', short: 'Health every 60 s. No logs, containers or APM.',
+    collects: 'Server health every 60 seconds: CPU, load, memory, swap, disk space, disk reads and writes, network, number of processes, and EC2 details.',
+    use: 'Servers where knowing they are up and healthy is enough, at the lowest cost. No logs, container figures or application tracing.' },
+  { id: 'T1', label: 'T1 · metrics and logs', short: 'Health every 30 s, logs, containers and APM.',
+    collects: 'Everything in T0 every 30 seconds, plus per-CPU figures, Docker containers, logs (system logs, journald, Docker containers and your own paths from Sources), application tracing (APM), and the processes using at least 0.5% CPU or 1% memory.',
+    use: 'Most servers. This is the default.' },
+  { id: 'T2', label: 'T2 · adds processes', short: 'Everything in T1, plus every process.',
+    collects: 'Everything in T1, with every process on the server, idle ones included.',
+    use: 'Looking into one server where you need the full process list. It sends more data, so it costs more.' },
+];
+
+/** A level can be set only for a server with an agent: the server refuses it otherwise (no agent, or disconnected). */
+const hasAgent = (i: XpInstanceCandidate): boolean =>
+  i.agent.status !== 'REVOKED' && (i.agent.status !== 'NONE' || i.agent.lastSeenAt != null);
+
+const LevelsHelp: React.FC = () => (
+  <details className="xp-levels-help">
+    <summary>What each collection level collects</summary>
+    <div className="xp-table-wrap"><table className="xp-table"><caption className="xp-sr">Collection levels</caption>
+      <thead><tr><th scope="col">Level</th><th scope="col">What it collects</th><th scope="col">Use it for</th></tr></thead>
+      <tbody>{LEVELS.map((l) => <tr key={l.id}><th scope="row">{l.label}</th><td>{l.collects}</td><td>{l.use}</td></tr>)}</tbody>
+    </table></div>
+    <p className="xp-muted">A change reaches the server within 30 seconds; nothing is installed or restarted by hand. Choosing T0 also removes
+      application tracing from that server within 30 minutes, and choosing T1 or T2 again brings it back.</p>
+  </details>
+);
+
 const AgentsView: React.FC<{ accountId: number; admin: boolean }> = ({ accountId, admin }) => {
   const q = useInstanceCandidates(accountId);
   const client = useQueryClient();
   const [term, setTerm] = useState('');
+  // T0 stops logs and application tracing on that server: asked once, in the row, before it is sent.
+  const [confirmT0, setConfirmT0] = useState<string | null>(null);
   const level = useMutation({
     mutationFn: ({ id, lvl }: { id: string; lvl: XpCollectionLevel }) => xampulseSetupApi.setCollection(accountId, id, { enabled: true, level: lvl }),
     onSuccess: () => { void client.invalidateQueries({ queryKey: ['xp'] }); },
   });
+  const choose = (i: XpInstanceCandidate, lvl: XpCollectionLevel) => {
+    if (lvl === 'T0' && i.collectionLevel !== 'T0') {
+      setConfirmT0(i.instanceId);
+    } else {
+      level.mutate({ id: i.instanceId, lvl });
+    }
+  };
   return (
     <QueryBoundary query={q} skeleton={<SkeletonBlock height={240} />}>
       {(page) => {
         const items = page.items.filter((item) => !term || `${item.name} ${item.instanceId} ${item.region} ${item.platform ?? ''}`.toLowerCase().includes(term.toLowerCase()));
         return <><div className="xp-row" style={{ marginBottom: 10 }}><label className="xp-sr" htmlFor="xp-agent-search">Search agents</label><input id="xp-agent-search" className="xp-input" value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Search instance, region or platform" /><span className="xp-status-line">{items.length} of {page.total} shown</span></div>
+        <LevelsHelp />
+        {level.error && <p className="xp-err" role="alert">{friendlyError(level.error)}</p>}
         <div className="xp-table-wrap"><table className="xp-table"><caption className="xp-sr">Agents by instance</caption>
           <thead><tr><th scope="col">Instance</th><th scope="col">Scope and eligibility</th><th scope="col">Agent</th><th scope="col">Version</th><th scope="col">Last seen</th><th scope="col">Collection level</th></tr></thead>
-          <tbody>{items.map((i) => (
-            <tr key={i.instanceId}>
-              <td><span className="xp-cell-name">{i.name}</span><span className="xp-cell-sub">{i.instanceId} · {i.region} · {i.platform ?? 'platform unknown'}</span></td>
-              <td>{i.inScope ? 'In scope' : 'Out of scope'}<span className="xp-cell-sub">{i.ssmManaged === true ? 'SSM managed' : i.ssmManaged === false ? 'Not SSM managed' : 'SSM status unknown'}</span></td>
-              <td><span className={`xp-pill xp-pill--${AGENT_PILL[i.agent.status]}`}>{i.agent.status.toLowerCase()}</span></td>
-              <td>{i.agent.version ?? '\u2014'}</td><td>{formatAgo(i.agent.lastSeenAt)}</td>
-              <td>
-                <label className="xp-sr" htmlFor={`lvl-${i.instanceId}`}>Collection level for {i.name}</label>
-                <select id={`lvl-${i.instanceId}`} className="xp-select" value={i.collectionLevel} disabled={!admin || level.isPending} onChange={(e) => level.mutate({ id: i.instanceId, lvl: e.target.value as XpCollectionLevel })}>
-                  <option value="T0">T0 · health only</option><option value="T1">T1 · metrics and logs</option><option value="T2">T2 · adds processes</option>
-                </select>
-              </td>
-            </tr>
-          ))}</tbody>
+          <tbody>{items.map((i) => {
+            const current = LEVELS.find((l) => l.id === i.collectionLevel);
+            const justSaved = level.isSuccess && level.variables?.id === i.instanceId;
+            return (
+              <tr key={i.instanceId}>
+                <td><span className="xp-cell-name">{i.name}</span><span className="xp-cell-sub">{i.instanceId} · {i.region} · {i.platform ?? 'platform unknown'}</span></td>
+                <td>{i.inScope ? 'In scope' : 'Out of scope'}<span className="xp-cell-sub">{i.ssmManaged === true ? 'SSM managed' : i.ssmManaged === false ? 'Not SSM managed' : 'SSM status unknown'}</span></td>
+                <td><span className={`xp-pill xp-pill--${AGENT_PILL[i.agent.status]}`}>{i.agent.status.toLowerCase()}</span></td>
+                <td>{i.agent.version ?? '—'}</td><td>{formatAgo(i.agent.lastSeenAt)}</td>
+                <td>
+                  {!hasAgent(i) ? (
+                    <span className="xp-muted">{'—'}<span className="xp-cell-sub">Set once an agent reports</span></span>
+                  ) : confirmT0 === i.instanceId ? (
+                    <div className="xp-level-confirm" role="group" aria-label={`Switch ${i.name} to health only`}>
+                      <span>Health only stops logs and application tracing on this server.</span>
+                      <span className="xp-row">
+                        <button type="button" className="xp-btn xp-btn--sm" onClick={() => { setConfirmT0(null); level.mutate({ id: i.instanceId, lvl: 'T0' }); }}>Switch to T0</button>
+                        <button type="button" className="xp-btn xp-btn--sm xp-btn--ghost" onClick={() => setConfirmT0(null)}>Cancel</button>
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <label className="xp-sr" htmlFor={`lvl-${i.instanceId}`}>Collection level for {i.name}</label>
+                      <select id={`lvl-${i.instanceId}`} className="xp-select" value={i.collectionLevel} disabled={!admin || level.isPending}
+                        title={admin ? current?.collects : 'Only administrators can change the collection level.'}
+                        onChange={(e) => choose(i, e.target.value as XpCollectionLevel)}>
+                        {LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+                      </select>
+                      <span className="xp-cell-sub xp-level-note">{justSaved ? 'Saved. The server applies it within 30 seconds.' : current?.short}</span>
+                    </>
+                  )}
+                </td>
+              </tr>
+            );
+          })}</tbody>
         </table></div></>;
       }}
     </QueryBoundary>

@@ -172,7 +172,7 @@ const LogsTab: React.FC = () => {
             {tail.endReason ? ` · stream ended (${tail.endReason.toLowerCase().replace('_', ' ')})` : ''}
           </div>
           {tail.notice && <div className="xp-banner xp-banner--warn" style={{ marginBottom: 8 }}>{tail.notice}</div>}
-          {tail.status === 'error' && <ErrorState error={new XpApiError('XP_STORE_UNAVAILABLE', 'The live connection dropped. Check your network and reopen Live tail.', 0)} compact />}
+          {tail.status === 'error' && <ErrorState error={tail.failure ?? new Error('The live connection dropped. Check your network and retry.')} onRetry={tail.retry} compact />}
           {tail.status === 'connecting' && tail.rows.length === 0 ? <SkeletonBlock height={200} label="Connecting to live tail" /> : (
             <VirtualLogList rows={tail.rows} selectedId={selected?.id} onSelect={setSelected} wrap={prefs.logWrap} followTop label="Live log lines" emptyText="Waiting for new log lines that match your filter." />
           )}

@@ -83,6 +83,17 @@ class TailTests {
     }
 
     @Test
+    void aLoginAsTicketOpensFromTheImpersonatedUsersSessionOnly() {
+        TailTicketService svc = new TailTicketService(new MemoryStore(), mapper);
+        TailTicketData issued = new TailTicketData(5, List.of(7L), "", Instant.parse("2026-01-01T00:00:00Z"), 99L, false);
+        TailTicketData got = svc.consume(svc.issue(issued), 5L).orElseThrow();
+        assertEquals(99L, got.actorUserId());
+        assertFalse(got.actorHoldsSession());
+        assertTrue(svc.consume(svc.issue(issued), 99L).isEmpty(), "the admin has no session in this flow");
+        assertTrue(svc.consume(svc.issue(issued), 6L).isEmpty(), "a third party is refused");
+    }
+
+    @Test
     void ticketWithoutActorBehavesAsBefore() {
         TailTicketService svc = new TailTicketService(new MemoryStore(), mapper);
         assertNull(svc.consume(svc.issue(data(5)), 5L).orElseThrow().actorUserId());
