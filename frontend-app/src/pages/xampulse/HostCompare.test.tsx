@@ -35,7 +35,7 @@ afterEach(() => { cleanup(); window.localStorage.clear(); });
 
 describe('Host 360 normal range and compare (demo)', () => {
   it('shades the usual range and draws last week dashed when the link asks for it', async () => {
-    renderAt('/xampulse/hosts/i-demo0003?accountId=1&compare=week');
+    renderAt('/xampulse/hosts/i-demo0003?xpAccount=1&compare=week');
     expect((await screen.findAllByText(/Shaded: the range this host usually stays in/, undefined, WAIT)).length).toBeGreaterThan(0);
     expect((await screen.findAllByText(/Total, last week/, undefined, WAIT)).length).toBeGreaterThan(0);
     const select = screen.getByLabelText('Compare with') as HTMLSelectElement;
@@ -43,7 +43,7 @@ describe('Host 360 normal range and compare (demo)', () => {
   });
 
   it('turns the shaded range off and on from the header, and compares only when chosen', async () => {
-    renderAt('/xampulse/hosts/i-demo0003?accountId=1');
+    renderAt('/xampulse/hosts/i-demo0003?xpAccount=1');
     await screen.findAllByText(/Shaded: the range this host usually stays in/, undefined, WAIT);
     expect(screen.queryByText(/Total, last week/)).toBeNull();
     const toggle = screen.getByRole('button', { name: 'Normal range' });
@@ -51,5 +51,22 @@ describe('Host 360 normal range and compare (demo)', () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
     expect(screen.queryByText(/Shaded: the range this host usually stays in/)).toBeNull();
+  });
+});
+
+// The sidebar's account context switches the sidebar to any `accountId` in the URL, so XamPulse uses xpAccount.
+describe('Host 360 account in the link (demo)', () => {
+  it('reads the account from xpAccount and does not carry it to other pages', async () => {
+    renderAt('/xampulse/hosts/i-demo0003?xpAccount=1&compare=week');
+    expect(await screen.findByRole('heading', { level: 1, name: 'demo-web-3' }, WAIT)).toBeInTheDocument();
+    const href = screen.getByRole('link', { name: 'All hosts' }).getAttribute('href') ?? '';
+    expect(href).toContain('compare=week');
+    expect(href).not.toMatch(/xpAccount|accountId/);
+  });
+
+  it('still opens a link saved before the rename, without carrying its accountId on', async () => {
+    renderAt('/xampulse/hosts/i-demo0003?accountId=1');
+    expect(await screen.findByRole('heading', { level: 1, name: 'demo-web-3' }, WAIT)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'All hosts' }).getAttribute('href')).not.toMatch(/accountId/);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildMetricRequest, metricFormat, mixedPartition, parseFilters, type SeriesRow } from './MetricsTab';
 import { sortHosts, hostsToCsv } from './HostsTab';
-import { VALID_XAMPULSE_TABS, XAMPULSE_TABS, xamPulseHostPath } from '../../constants/xampulseTabs';
+import { VALID_XAMPULSE_TABS, XAMPULSE_TABS, requestedXpAccount, xamPulseContainerPath, xamPulseHostPath } from '../../constants/xampulseTabs';
 import type { XpHostRow } from '../../types/xampulse';
 
 const scope = { accountIds: [1], from: '2026-01-01T00:00:00.000Z', to: '2026-01-01T01:00:00.000Z' };
@@ -78,6 +78,16 @@ describe('tab catalog', () => {
     XAMPULSE_TABS.forEach((t) => expect(t.accessKey.startsWith('xp-')).toBe(true));
     expect(VALID_XAMPULSE_TABS.has('overview')).toBe(true);
     expect(VALID_XAMPULSE_TABS.has('traces')).toBe(false);
-    expect(xamPulseHostPath('i-1/2', 7)).toBe('/xampulse/hosts/i-1%2F2?accountId=7');
+    expect(xamPulseHostPath('i-1/2', 7)).toBe('/xampulse/hosts/i-1%2F2?xpAccount=7');
+  });
+
+  // The sidebar's account context reads any `accountId` in the URL as its own AWS account, so links never set it.
+  it('puts the resource account in xpAccount, never accountId', () => {
+    expect(xamPulseHostPath('i-1', 7, '?accountId=69&range=6h')).toBe('/xampulse/hosts/i-1?range=6h&xpAccount=7');
+    expect(xamPulseContainerPath('i-1', 'api', 7)).toBe('/xampulse/containers/i-1/api?xpAccount=7');
+    expect(requestedXpAccount('?xpAccount=7')).toBe(7);
+    expect(requestedXpAccount('?accountId=69')).toBe(69);
+    expect(requestedXpAccount('?xpAccount=7&accountId=605134457560')).toBe(7);
+    expect(requestedXpAccount('')).toBe(0);
   });
 });

@@ -31,9 +31,22 @@ export const VALID_XAMPULSE_TABS = new Set<string>(XAMPULSE_TABS.map((t) => t.id
 export const XAMPULSE_BASE_PATH = '/xampulse';
 export const xamPulsePath = (tab: XamPulseTab, search = ''): string => `${XAMPULSE_BASE_PATH}/${tab}${search}`;
 
+/**
+ * URL parameter of a resource link's XamPulse account (the cloud_account id). Not `accountId`: the app-wide account
+ * context (contexts/AccountContext) reads that one as the sidebar's AWS account and would switch the sidebar to it.
+ */
+export const XP_ACCOUNT_PARAM = 'xpAccount';
+
+/** The account a resource link asks for: xpAccount, else `accountId` from links made before the rename (bookmarks). */
+export function requestedXpAccount(search: string): number {
+  const params = new URLSearchParams(search);
+  return Number(params.get(XP_ACCOUNT_PARAM) ?? params.get('accountId'));
+}
+
 function resourceSearch(accountId: number, search = ''): string {
   const params = new URLSearchParams(search.replace(/^\?/, ''));
-  params.set('accountId', String(accountId));
+  params.delete('accountId');
+  params.set(XP_ACCOUNT_PARAM, String(accountId));
   return `?${params.toString()}`;
 }
 

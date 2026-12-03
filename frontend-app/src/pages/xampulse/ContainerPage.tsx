@@ -9,7 +9,7 @@ import { ContainerLogs } from '../../components/XamPulse/containers/ContainerLog
 import { evidenceLabel, formatEvidence } from '../../components/XamPulse/hosts/ThrottleRadar';
 import { ChangeList, changeMarkers } from '../../components/XamPulse/hosts/ChangeList';
 import { TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/charts/TimeSeriesChart';
-import { xamPulseHostPath } from '../../constants/xampulseTabs';
+import { requestedXpAccount, xamPulseHostPath } from '../../constants/xampulseTabs';
 import { formatAgo, formatBytes, formatClock, formatRate } from '../../utils/xampulse/format';
 import { containerVerdict, containerVitals, formatCorePct, memoryLimitState, type ContainerIssue, type ContainerVerdict, type ContainerVital } from '../../utils/xampulse/containerVerdict';
 import { containerLogQuery, severityTotals, type SeverityFilter } from '../../utils/xampulse/containerLogs';
@@ -29,7 +29,7 @@ const ContainerPage: React.FC = () => {
   const ctx = useViewContext();
   const location = useLocation();
   const accounts = useXpAccounts();
-  const requestedAccount = Number(new URLSearchParams(location.search).get('accountId'));
+  const requestedAccount = requestedXpAccount(location.search);
   const accountId = useMemo(() => {
     const allowed = accounts.data ?? [];
     if (Number.isInteger(requestedAccount) && requestedAccount > 0) return allowed.some((account) => account.cloudAccountId === requestedAccount) ? requestedAccount : undefined;

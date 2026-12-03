@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useOptionalAccounts } from '../../contexts/AccountContext';
+import { XP_ACCOUNT_PARAM } from '../../constants/xampulseTabs';
 import { inPageState } from '../../utils/inPageNavigation';
 import type { XpScope } from '../../types/xampulse';
 import { parseCompare, type CompareMode } from '../../utils/xampulse/compare';
@@ -144,6 +145,10 @@ export const ViewContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const [pathname, own] = path.split('?');
       const merged = serializeViewState({}, sp);
       merged.delete('q');
+      // A resource page's own account stays on that page; a resource link sets its own. `accountId` is dropped too:
+      // links made before the rename carried XamPulse's id there, which the sidebar reads as an AWS account id.
+      merged.delete(XP_ACCOUNT_PARAM);
+      merged.delete('accountId');
       // Parameters already on the target (for example q and range from an evidence link) win over the current context.
       new URLSearchParams(own ?? '').forEach((v, k) => { merged.set(k, v); });
       if (new URLSearchParams(own ?? '').has('range')) { merged.delete('from'); merged.delete('to'); }

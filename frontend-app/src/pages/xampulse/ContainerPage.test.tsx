@@ -40,7 +40,7 @@ afterEach(() => { cleanup(); window.localStorage.clear(); });
 
 describe('Container 360 (demo)', () => {
   it('leads with the verdict, then vitals and charts, then the container\'s own logs', async () => {
-    renderAt('/xampulse/containers/i-demo0005/api?accountId=1');
+    renderAt('/xampulse/containers/i-demo0005/api?xpAccount=1');
     const verdict = await screen.findByRole('region', { name: 'Container verdict' }, WAIT);
     // Each problem once: the OOM headline is the verdict, not repeated in a second finding card.
     expect(within(verdict).getAllByText(/likely an OOM kill/)).toHaveLength(1);
@@ -70,7 +70,7 @@ describe('Container 360 (demo)', () => {
   });
 
   it('opens with Error+ selected from the containers list errors link', async () => {
-    renderAt('/xampulse/containers/i-demo0005/api?accountId=1#errors');
+    renderAt('/xampulse/containers/i-demo0005/api?xpAccount=1#errors');
     const logs = await screen.findByRole('region', { name: 'Logs' }, WAIT);
     expect(within(logs).getByRole('button', { name: /Error\+/ })).toHaveAttribute('aria-pressed', 'true');
   });
@@ -82,6 +82,8 @@ describe('Containers list', () => {
     expect(await screen.findByRole('columnheader', { name: 'Errors 15m' }, WAIT)).toBeInTheDocument();
     const link = await screen.findByRole('link', { name: '19' }, WAIT);
     expect(link.getAttribute('href')).toMatch(/\/xampulse\/containers\/i-demo0005\/api.*#errors$/);
+    expect(link.getAttribute('href')).toContain('xpAccount=1');
+    expect(link.getAttribute('href')).not.toContain('accountId=');
   });
 
   it('leads each row with a status and filters to the containers that need attention', async () => {

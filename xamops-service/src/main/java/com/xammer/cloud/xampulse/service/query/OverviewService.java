@@ -129,7 +129,8 @@ public class OverviewService {
             candidates.add(new AttentionRanker.Candidate(id, sev, "HIGH", 1, now, false, false));
             items.put(id, new XpAttentionItem(id, sev, h.instanceId() + " needs attention", h.reason() == null ? "" : h.reason(),
                     h.accountId(), h.instanceId(), now, "HIGH",
-                    List.of(new XpEvidence("METRIC", "Host health", "/xampulse/hosts/" + h.instanceId() + "?accountId=" + h.accountId()))));
+                    // xpAccount, not accountId: the app's account context reads accountId as the sidebar's AWS account.
+                    List.of(new XpEvidence("METRIC", "Host health", "/xampulse/hosts/" + h.instanceId() + "?xpAccount=" + h.accountId()))));
         }
         return ranker.rank(candidates, now, 20).stream().map(r -> items.get(r.candidate().id())).toList();
     }

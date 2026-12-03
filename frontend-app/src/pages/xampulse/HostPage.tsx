@@ -22,7 +22,7 @@ import { compareLabel, compareOffsetSec } from '../../utils/xampulse/compare';
 import { Sparkline } from '../../components/XamPulse/charts/Visuals';
 import { formatAgo, formatBytes, formatClock, formatPct, formatRate } from '../../utils/xampulse/format';
 import { cpuVerdict } from '../../utils/xampulse/cpuVerdict';
-import { xamPulseContainerPath } from '../../constants/xampulseTabs';
+import { requestedXpAccount, xamPulseContainerPath } from '../../constants/xampulseTabs';
 import type { XpChange, XpHostSummary, XpLane } from '../../types/xampulse';
 
 const pct = (v: number): string => `${v.toFixed(v < 10 ? 1 : 0)}%`;
@@ -378,7 +378,7 @@ const HostPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const accounts = useXpAccounts();
-  const requestedAccount = Number(new URLSearchParams(location.search).get('accountId'));
+  const requestedAccount = requestedXpAccount(location.search);
   const accountId = useMemo(() => {
     const allowed = accounts.data ?? [];
     if (Number.isInteger(requestedAccount) && requestedAccount > 0) return allowed.some((account) => account.cloudAccountId === requestedAccount) ? requestedAccount : undefined;

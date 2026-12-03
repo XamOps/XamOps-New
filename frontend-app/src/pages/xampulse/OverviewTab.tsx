@@ -6,7 +6,7 @@ import { useEvents, useOverview, useXpAccounts } from '../../hooks/xampulse/useX
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { Card, EmptyState, KpiTile, LoadingGrid, PageHead, SkeletonBlock, StatusPill, TonePill } from '../../components/XamPulse/ui/ui';
 import { formatAgo, formatBytes, formatCount, formatDateTime, formatPct } from '../../utils/xampulse/format';
-import { xamPulseHostPath } from '../../constants/xampulseTabs';
+import { XP_ACCOUNT_PARAM, xamPulseHostPath } from '../../constants/xampulseTabs';
 import type { XpAttentionItem, XpEvent, XpHealth, XpOverview } from '../../types/xampulse';
 
 const SEV_TONE: Record<XpAttentionItem['severity'], 'crit' | 'warn' | 'info'> = { CRITICAL: 'crit', HIGH: 'crit', MEDIUM: 'warn', LOW: 'info' };
@@ -14,7 +14,7 @@ const KIND_ICON: Record<XpEvent['kind'], LucideIcon> = { DEPLOY: Rocket, EC2_STA
 const HEALTH_ORDER: XpHealth[] = ['CRIT', 'WARN', 'NO_DATA', 'OK'];
 function scopedEvidencePath(path: string, accountId: number): string {
   const url = new URL(path, 'https://xampulse.local');
-  if (/^\/xampulse\/hosts\/[^/]+$/.test(url.pathname)) url.searchParams.set('accountId', String(accountId));
+  if (/^\/xampulse\/hosts\/[^/]+$/.test(url.pathname)) { url.searchParams.delete('accountId'); url.searchParams.set(XP_ACCOUNT_PARAM, String(accountId)); }
   if (url.pathname === '/xampulse/alerts' && !url.searchParams.has('view')) url.searchParams.set('view', 'incidents');
   return `${url.pathname}${url.search}${url.hash}`;
 }

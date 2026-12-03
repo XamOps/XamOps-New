@@ -6,7 +6,7 @@ import { useForecasts, useInsights } from '../../hooks/xampulse/useXamPulseQueri
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { Card, EmptyState, SkeletonBlock, PageHead, TonePill } from '../../components/XamPulse/ui/ui';
 import { ForecastFan } from '../../components/XamPulse/charts/Visuals';
-import { xamPulseHostPath } from '../../constants/xampulseTabs';
+import { XP_ACCOUNT_PARAM, xamPulseHostPath } from '../../constants/xampulseTabs';
 import { formatAgo, formatBytes, formatUsd } from '../../utils/xampulse/format';
 import type { XpInsight, XpUsage } from '../../types/xampulse';
 
@@ -14,7 +14,7 @@ const KIND_LABEL: Record<XpInsight['kind'], string> = { NARRATIVE: 'Summary', AN
 const SEV_PILL: Record<XpInsight['severity'], string> = { INFO: 'info', LOW: 'info', MEDIUM: 'warn', HIGH: 'crit' };
 function scopedEvidencePath(path: string, accountId: number): string {
   const url = new URL(path, 'https://xampulse.local');
-  if (/^\/xampulse\/hosts\/[^/]+$/.test(url.pathname)) url.searchParams.set('accountId', String(accountId));
+  if (/^\/xampulse\/hosts\/[^/]+$/.test(url.pathname)) { url.searchParams.delete('accountId'); url.searchParams.set(XP_ACCOUNT_PARAM, String(accountId)); }
   if (url.pathname === '/xampulse/alerts' && !url.searchParams.has('view')) url.searchParams.set('view', 'incidents');
   return `${url.pathname}${url.search}${url.hash}`;
 }

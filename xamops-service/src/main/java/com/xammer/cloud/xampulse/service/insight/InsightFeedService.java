@@ -67,7 +67,7 @@ public class InsightFeedService {
                     out.add(new XpInsight("forecast:" + account + ":" + f.instanceId() + ":" + f.resource(), "ANOMALY", sev,
                             "Disk filling up on " + f.instanceId(), f.message(), account, f.instanceId(),
                             List.of(new XpEvidence("METRIC", f.resource() + " utilisation trend (R2 " + String.format(Locale.ROOT, "%.2f", f.r2()) + ")",
-                                    "/xampulse/hosts/" + f.instanceId() + "?accountId=" + account)),
+                                    "/xampulse/hosts/" + f.instanceId() + "?xpAccount=" + account)),
                             f.r2() >= 0.85 ? "HIGH" : "MEDIUM", now));
                 }
             }
