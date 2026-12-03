@@ -148,6 +148,7 @@ const DevOpsInTheBoxPage = lazy(() => import('./pages/DevOpsInTheBoxPage'));
 const CICDPipelinesPage = lazy(() => import('./pages/CICDPipelinesPage'));
 const SonarQubePage = lazy(() => import('./pages/SonarQubePage'));
 const AIOpsPage = lazy(() => import('./pages/AIOpsPage'));
+const AgentObservabilityPage = lazy(() => import('./pages/AgentObservabilityPage'));
 const DataOpsPage = lazy(() => import('./pages/DataOpsPage'));
 const ObservabilityPage = lazy(() => import('./pages/ObservabilityPage'));
 const SreDashboardPage = lazy(() => import('./pages/SreDashboardPage'));
@@ -608,6 +609,7 @@ const AppContent: React.FC = () => {
                             <Route path="/cicd-pipelines" element={<CICDPipelinesPage />} />
                             <Route path="/sonarqube" element={<SonarQubePage />} />
                             <Route path="/aiops" element={<AIOpsPage />} />
+                            <Route path="/aiops/agent-observability" element={<AgentObservabilityPage />} />
                             <Route path="/dataops" element={<DataOpsPage />} />
                             <Route path="/gcp-dataops" element={<GcpDataOpsPage />} />
                             <Route path="/azure-dataops" element={<AzureDataOpsPage />} />
