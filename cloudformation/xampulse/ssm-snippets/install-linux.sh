@@ -166,6 +166,27 @@ EOF
   log "application tracing installed"
 }
 
+# --- a server started from an image of another connected server ----------------------------------
+# The agent keeps its login under STATE_DIR, and the login names the server it was issued to (the subject of the access
+# token, a JWT). An image made from a connected server carries that login, so every server started from it reports as
+# the original one and never appears under its own name. Prints the instance ID the stored login belongs to, or
+# nothing. The token is only read here, never trusted: the server checks every token it receives.
+login_owner() {
+  XP_TOKEN="$(cat "${STATE_DIR}/access-token" 2>/dev/null || true)"
+  if [ -z "${XP_TOKEN}" ]; then
+    XP_TOKEN="$(sed -n 's/.*"accessToken"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${STATE_DIR}/agent-token.json" 2>/dev/null | head -n 1)"
+  fi
+  XP_PAYLOAD="$(printf '%s' "${XP_TOKEN}" | cut -d. -f2 | tr '_-' '/+')"
+  while [ $(( ${#XP_PAYLOAD} % 4 )) -ne 0 ]; do
+    XP_PAYLOAD="${XP_PAYLOAD}="
+  done
+  XP_OWNER="$(printf '%s' "${XP_PAYLOAD}" | base64 -d 2>/dev/null | sed -n 's/.*"sub"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+  case "${XP_OWNER}" in
+    i-|i-*[!0-9a-f]*) ;;
+    i-*) printf '%s' "${XP_OWNER}" ;;
+  esac
+}
+
 if [ "$(id -u)" != "0" ]; then
   log "must run as root"
   exit 1
@@ -234,6 +255,16 @@ esac
 if ! command -v systemctl >/dev/null 2>&1; then
   log "systemd is required"
   exit 1
+fi
+
+# A copy of another server's agent login (see login_owner): start this server fresh, so its agent registers as itself
+# on the next start. The buffered data goes too: it was collected on the original server.
+OWNER="$(login_owner || true)"
+if [ -n "${OWNER}" ] && [ "${OWNER}" != "${INSTANCE_ID}" ]; then
+  systemctl stop xampulse-agent.service >/dev/null 2>&1 || true
+  rm -f "${STATE_DIR}/agent-token.json" "${STATE_DIR}/access-token"
+  rm -rf "${STATE_DIR}/queue"
+  log "this server carried the agent login of ${OWNER} (it was started from an image of that server); it registers as ${INSTANCE_ID} now"
 fi
 
 TMP="$(mktemp -d)"
