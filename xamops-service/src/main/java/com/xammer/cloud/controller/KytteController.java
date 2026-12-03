@@ -19,6 +19,7 @@ import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.Duration;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -37,7 +38,10 @@ public class KytteController {
 
     private static final Logger log = LoggerFactory.getLogger(KytteController.class);
     /** Kytte ids are UUIDs; anything else never reaches the upstream path. */
-    private static final Pattern ID = Pattern.compile("^[A-Za-z0-9-]{1,64}$");
+    private static final Pattern ID = Pattern.compile("^[A-Za-z0-9_-]{1,80}$");
+    /** The only values Kytte accepts for the clusters endpoint; anything else is a 400 here. */
+    private static final Set<String> CLUSTER_VIEWS = Set.of("approach", "results", "answer");
+    private static final Set<String> CLUSTER_WINDOWS = Set.of("1h", "24h", "7d", "30d", "60d");
 
     private final String baseUrl;
     private final String apiKey;
@@ -85,6 +89,15 @@ public class KytteController {
             return ResponseEntity.badRequest().build();
         }
         return forward("/v2/issues/" + id);
+    }
+
+    @GetMapping("/clusters")
+    public ResponseEntity<String> clusters(@RequestParam(defaultValue = "approach") String view,
+                                           @RequestParam(defaultValue = "30d") String window) {
+        if (!CLUSTER_VIEWS.contains(view) || !CLUSTER_WINDOWS.contains(window)) {
+            return ResponseEntity.badRequest().build();
+        }
+        return forward("/v2/request-types/clusters?view=" + view + "&window=" + window);
     }
 
     private ResponseEntity<String> forward(String path) {
