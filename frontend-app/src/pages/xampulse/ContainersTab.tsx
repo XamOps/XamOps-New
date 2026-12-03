@@ -19,6 +19,8 @@ type SortKey = 'name' | 'cpuPct' | 'memBytes' | 'restarts' | 'lastSeenAt';
 type Filter = 'all' | 'attention' | 'healthy';
 interface Row { c: XpContainerRow; h: ContainerRowHealth }
 
+const PAGE_SIZE = 15;
+
 const plural = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 /** Memory against a real limit as a bar; with no limit set, the bytes and the host's memory it can grow into. */
@@ -61,7 +63,7 @@ const ContainersTab: React.FC = () => {
   const [sort, setSort] = useState<{ key: SortKey; direction: 1 | -1 }>({ key: 'restarts', direction: -1 });
   useEffect(() => setPage(0), [term, ctx.effectiveAccountIds]);
   const sortParam = `${sort.direction === -1 ? '-' : ''}${sort.key}`;
-  const query = useContainers(ctx.effectiveAccountIds, { q: term, page, size: 50, sort: sortParam });
+  const query = useContainers(ctx.effectiveAccountIds, { q: term, page, size: PAGE_SIZE, sort: sortParam });
   const multiAccount = ctx.effectiveAccountIds.length > 1;
   const accountName = (id: number) => accounts.data?.find((account) => account.cloudAccountId === id)?.name ?? `Account ${id}`;
 

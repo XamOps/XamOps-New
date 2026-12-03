@@ -14,6 +14,7 @@ type SortKey = 'name' | 'health' | 'cpuPct' | 'memPct' | 'lastSeenAt';
 type ColKey = 'disk' | 'net' | 'load' | 'type';
 const SORT_API: Record<SortKey, string> = { name: 'name', health: 'health', cpuPct: 'cpu', memPct: 'mem', lastSeenAt: 'lastSeen' };
 const HEALTH_RANK = { CRIT: 0, WARN: 1, NO_DATA: 2, OK: 3 } as const;
+const PAGE_SIZE = 10;
 
 /** Up to three customer tags under the host id (Name is already the title); the full set in the tooltip. */
 function tagLine(tags: Record<string, string> | undefined): React.ReactNode {
@@ -51,7 +52,7 @@ const HostsTab: React.FC = () => {
   const [available, setAvailable] = useState({ net: false, load: false });
   useEffect(() => setPage(0), [term, health, ctx.effectiveAccountIds]);
   const apiSort = `${sort.dir === -1 ? '-' : ''}${SORT_API[sort.key]}`;
-  const query = useHosts(ctx.effectiveAccountIds, { q: term, state: health || undefined, page, size: 50, sort: apiSort });
+  const query = useHosts(ctx.effectiveAccountIds, { q: term, state: health || undefined, page, size: PAGE_SIZE, sort: apiSort });
   useEffect(() => {
     if (!query.data) return;
     setAvailable((value) => ({

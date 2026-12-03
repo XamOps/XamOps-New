@@ -38,8 +38,16 @@ const HOSTS: DemoHost[] = [
   { id: 'i-demo0004', name: 'demo-api-1', type: 'm5.xlarge', cpu: 45, mem: 63, disk: 38, health: 'OK' },
   { id: 'i-demo0005', name: 'demo-api-2', type: 'm5.xlarge', cpu: 52, mem: 91, disk: 40, health: 'CRIT', reason: 'Out-of-memory kills in the last 30 minutes' },
   { id: 'i-demo0006', name: 'demo-db-1', type: 'r5.xlarge', cpu: 29, mem: 72, disk: 86, health: 'WARN', reason: '/var is 86% full and growing' },
+  { id: 'i-demo0011', name: 'demo-web-4', type: 't3.large', cpu: 36, mem: 49, disk: 40, health: 'OK' },
+  { id: 'i-demo0012', name: 'demo-worker-1', type: 'm5.large', cpu: 58, mem: 66, disk: 47, health: 'OK' },
+  { id: 'i-demo0013', name: 'demo-worker-2', type: 'm5.large', cpu: 54, mem: 62, disk: 45, health: 'OK' },
+  { id: 'i-demo0014', name: 'demo-cache-1', type: 'r5.large', cpu: 22, mem: 71, disk: 33, health: 'OK' },
+  { id: 'i-demo0015', name: 'demo-queue-1', type: 'm5.large', cpu: 31, mem: 57, disk: 52, health: 'OK' },
+  { id: 'i-demo0016', name: 'demo-search-1', type: 'r5.xlarge', cpu: 49, mem: 84, disk: 63, health: 'WARN', reason: 'Memory is 84% and the JVM heap is nearly full' },
 ];
 
+/** The Infrastructure map models the first six hosts only; the Hosts and Overview pages show the whole fleet. */
+const INFRA_HOSTS = 6;
 const nowMs = (): number => Date.now();
 const iso = (ms: number): string => new Date(ms).toISOString();
 
@@ -778,11 +786,13 @@ function overview(): XpOverview {
       evidence: [{ kind: 'METRIC', label: '/var 86%', deepLink: '/xampulse/hosts/i-demo0006' }] },
     { id: 'a3', severity: 'MEDIUM', title: 'demo-web-3 has CPU steal', detail: 'Steal time is 14% versus a 2% baseline. A noisy neighbour or an undersized burstable instance is likely.', accountId: ACCOUNT_ID, instanceId: 'i-demo0003', since: iso(nowMs() - 40 * MIN), confidence: 'MEDIUM',
       evidence: [{ kind: 'METRIC', label: 'Steal 14%', deepLink: '/xampulse/hosts/i-demo0003' }] },
+    { id: 'a4', severity: 'MEDIUM', title: 'demo-search-1 memory is high', detail: 'Memory is at 84% and the JVM heap is close to its limit. Garbage collection pauses are growing.', accountId: ACCOUNT_ID, instanceId: 'i-demo0016', since: iso(nowMs() - 2 * 3_600_000), confidence: 'MEDIUM',
+      evidence: [{ kind: 'METRIC', label: 'Memory 84%', deepLink: '/xampulse/hosts/i-demo0016' }] },
   ];
   return {
     demo: true, state: 'CONNECTED', lastDataAt: iso(nowMs() - 20_000), healthScore: 74,
-    kpis: { hostsReporting: 6, hostsTotal: 6, errorsPerMin: 3.4, ingestBytes24h: 1.8e9, openIncidents: 1, coveragePct: 100 },
-    narrative: ['Your fleet is mostly healthy, but 1 of 6 hosts needs attention now.', 'demo-api-2 ran out of memory after the 14:02 deploy; two more hosts show early warning signs.'],
+    kpis: { hostsReporting: HOSTS.length, hostsTotal: HOSTS.length, errorsPerMin: 3.4, ingestBytes24h: 1.8e9, openIncidents: 1, coveragePct: 100 },
+    narrative: [`Your fleet is mostly healthy, but 1 of ${HOSTS.length} hosts needs attention now.`, 'demo-api-2 ran out of memory after the 14:02 deploy; three more hosts show early warning signs.'],
     attention, tiles: rows.map((r) => ({ accountId: r.accountId, instanceId: r.instanceId, name: r.name, health: r.health, score: r.score, cpuPct: r.cpuPct, memPct: r.memPct })),
   };
 }
@@ -805,7 +815,7 @@ function infrastructure(): XpInfrastructure {
   const relations: XpInfraRelation[] = [];
   const zones = ['us-east-1a', 'us-east-1b', 'us-east-1c'];
   const procs: XpInfraProcess[] = [];
-  HOSTS.forEach((h, i) => {
+  HOSTS.slice(0, INFRA_HOSTS).forEach((h, i) => {
     const row = hostRow(h, i);
     const key = k('EC2_INSTANCE', h.id);
     processes(h.id).slice(0, 8).forEach((p) => procs.push({ key: k('PROCESS', `${h.id}/${p.name}${p.container ?? p.unit ? ` in ${p.container ?? p.unit}` : ''}`), hostKey: key, accountId: ACCOUNT_ID, instanceId: h.id, name: p.name,
@@ -914,10 +924,10 @@ function infrastructure(): XpInfrastructure {
       cat('STORAGE', 'EBS volumes', ['EBS_VOLUME'], { note: 'Discovered from AWS; XamPulse collects no telemetry for these yet.' }),
       cat('NETWORK', 'Networks (VPCs, subnets, gateways)', ['VPC'], { note: 'Discovered from AWS; XamPulse collects no telemetry for these yet.' }),
     ],
-    agents: { reporting: HOSTS.length, stale: 1, pending: 0, removed: 0 },
+    agents: { reporting: INFRA_HOSTS, stale: 1, pending: 0, removed: 0 },
     resources, relations, processes: procs, connections,
     problems: incidents().flatMap((inc) => inc.instanceIds.map((id) => ({ resourceKey: k('EC2_INSTANCE', id), incidentId: inc.id, title: inc.title, severity: inc.severity, state: inc.state, openedAt: inc.openedAt }))),
-    observation: { available: true, note: 'Connections reported by 6 monitored hosts in the last 72 hours. Hosts on agents older than 1.4.0 report none.' },
+    observation: { available: true, note: `Connections reported by ${INFRA_HOSTS} monitored hosts in the last 72 hours. Hosts on agents older than 1.4.0 report none.` },
   };
 }
 
@@ -956,8 +966,8 @@ function setupOverview(): XpSetupOverview {
   return {
     state: 'CONNECTED', demo: true, homeRegion: 'us-east-1', bucket: { name: 'demo-xampulse-archive', region: 'us-east-1', mode: 'CREATE' },
     archive: { state: 'OK', failures: 0, watermark: iso(nowMs() - 5 * MIN) },
-    regions: [{ region: 'us-east-1', candidateInstances: 6, stackState: 'OK', targetMode: 'ALL_MANAGED', covered: 6, reporting: 6 }],
-    instances: { total: 6, ssmManaged: 6, inScope: 6, enrolled: 6, reporting: 6, notCovered: 0 }, coveragePct: 100, lastDataAt: iso(nowMs() - 20_000),
+    regions: [{ region: 'us-east-1', candidateInstances: HOSTS.length, stackState: 'OK', targetMode: 'ALL_MANAGED', covered: HOSTS.length, reporting: HOSTS.length }],
+    instances: { total: HOSTS.length, ssmManaged: HOSTS.length, inScope: HOSTS.length, enrolled: HOSTS.length, reporting: HOSTS.length, notCovered: 0 }, coveragePct: 100, lastDataAt: iso(nowMs() - 20_000),
     appTracing: demoAppTracing,
   };
 }
@@ -1120,7 +1130,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     }
     if (sub === '/stack-status') return [{ region: 'us-east-1', kind: 'GLOBAL', stackName: 'demo-xampulse', status: 'CREATE_COMPLETE', events: [] }] as T;
     if (sub === '/disconnect') return { jobId: 'demo-job', stackDeletionLinks: [] } as T;
-    if (sub.startsWith('/demo')) return { demo: true, hosts: 6, message: 'Demo data is always on in demo mode.' } as T;
+    if (sub.startsWith('/demo')) return { demo: true, hosts: HOSTS.length, message: 'Demo data is always on in demo mode.' } as T;
     const collection = /^\/instances\/([^/]+)\/collection$/.exec(sub);
     if (method === 'PUT' && collection) {
       const c = CANDIDATES.find((x) => x.instanceId === decodeURIComponent(collection[1]));
@@ -1191,7 +1201,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     case 'GET /usage': return usage() as T;
     case 'GET /insights/feed': return insights() as T;
     case 'GET /insights/forecasts': return forecasts() as T;
-    case 'GET /health-score': return { score: 74, lanes: lanesFor(HOSTS[4]), asOf: iso(nowMs()), explanation: ['1 host critical (memory)', '2 hosts warning (CPU steal, disk)'] } as T;
+    case 'GET /health-score': return { score: 74, lanes: lanesFor(HOSTS[4]), asOf: iso(nowMs()), explanation: ['1 host critical (memory)', '3 hosts warning (CPU steal, disk, memory)'] } as T;
     case 'GET /trust': return TRUST as T;
     case 'GET /views': return [] as T;
     case 'POST /views': return b as T;

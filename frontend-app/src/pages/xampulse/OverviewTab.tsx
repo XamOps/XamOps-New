@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Activity, AlertTriangle, ArrowUpRight, Bell, Cpu, Database, FileWarning, OctagonAlert, Power, Rocket, Server, Settings2, type LucideIcon } from 'lucide-react';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useEvents, useOverview, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
-import { Card, EmptyState, KpiTile, LoadingGrid, PageHead, SkeletonBlock, StatusPill, TonePill } from '../../components/XamPulse/ui/ui';
+import { Card, Drawer, EmptyState, KpiTile, LoadingGrid, PageHead, SkeletonBlock, StatusPill, TonePill } from '../../components/XamPulse/ui/ui';
 import { formatAgo, formatBytes, formatCount, formatDateTime, formatPct } from '../../utils/xampulse/format';
 import { XP_ACCOUNT_PARAM, xamPulseHostPath } from '../../constants/xampulseTabs';
 import type { XpAttentionItem, XpEvent, XpHealth, XpOverview } from '../../types/xampulse';
@@ -64,9 +64,11 @@ const KpiStrip: React.FC<{ overview: XpOverview }> = ({ overview }) => {
   );
 };
 
-const AttentionFeed: React.FC<{ items: XpAttentionItem[]; accountName: (id: number) => string }> = ({ items, accountName }) => {
+/** How many findings the Overview card shows before "View all". */
+export const ATTENTION_PREVIEW = 3;
+
+const AttentionList: React.FC<{ items: XpAttentionItem[]; accountName: (id: number) => string }> = ({ items, accountName }) => {
   const ctx = useViewContext();
-  if (!items.length) return <EmptyState title="Nothing needs attention" body="No returned finding is currently prioritized for this selection." />;
   return (
     <ol className="xp-list xp-priority-list">
       {items.map((item, index) => (
@@ -87,6 +89,31 @@ const AttentionFeed: React.FC<{ items: XpAttentionItem[]; accountName: (id: numb
         </li>
       ))}
     </ol>
+  );
+};
+
+/** The worst few findings, worst first; "View all" opens a side panel with every finding in the same order. */
+export const AttentionFeed: React.FC<{ items: XpAttentionItem[]; accountName: (id: number) => string }> = ({ items, accountName }) => {
+  const [panel, setPanel] = useState(false);
+  // Stable, so the drawer's focus trap does not re-run (and move focus) each time the overview refetches.
+  const close = useCallback(() => setPanel(false), []);
+  if (!items.length) return <EmptyState title="Nothing needs attention" body="No returned finding is currently prioritized for this selection." />;
+  const shown = items.slice(0, ATTENTION_PREVIEW);
+  return (
+    <>
+      <AttentionList items={shown} accountName={accountName} />
+      {items.length > shown.length && (
+        <div className="xp-row" style={{ marginTop: 10, gap: 10 }}>
+          <button type="button" className="xp-btn xp-btn--sm" onClick={() => setPanel(true)}>View all {items.length}</button>
+          <span className="xp-muted" style={{ fontSize: 12 }}>Showing the worst {shown.length} of {items.length}</span>
+        </div>
+      )}
+      {panel && (
+        <Drawer title={<strong>Needs attention now <span className="xp-muted" style={{ fontWeight: 400 }}>({items.length})</span></strong>} label="Needs attention now" onClose={close}>
+          <AttentionList items={items} accountName={accountName} />
+        </Drawer>
+      )}
+    </>
   );
 };
 
