@@ -6,9 +6,12 @@ import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useContainers, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { BarMeter, EmptyState, PageHead, StatusPill } from '../../components/XamPulse/ui/ui';
+import { AddFilter } from '../../components/XamPulse/ui/AddFilter';
 import { xamPulseContainerPath, xamPulseHostPath } from '../../constants/xampulseTabs';
 import { formatAgo, formatBytes } from '../../utils/xampulse/format';
 import { containerRowHealth, healthRank, needsAttention, type ContainerRowHealth } from '../../utils/xampulse/containerHealth';
+import { containerFilterDimensions, containerFilterValue } from '../../utils/xampulse/containerFilters';
+import { hasActiveFilters, matchesFilters, type FilterState } from '../../utils/xampulse/listFilters';
 import { formatCorePct } from '../../utils/xampulse/containerVerdict';
 import type { XpContainerRow, XpPage } from '../../types/xampulse';
 
@@ -53,6 +56,8 @@ const ContainersTab: React.FC = () => {
   const [term, setTerm] = useState('');
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState<Filter>('all');
+  /** "Add filter" selections. Like the status switch, they filter the rows of the loaded page. */
+  const [filters, setFilters] = useState<FilterState>({});
   const [sort, setSort] = useState<{ key: SortKey; direction: 1 | -1 }>({ key: 'restarts', direction: -1 });
   useEffect(() => setPage(0), [term, ctx.effectiveAccountIds]);
   const sortParam = `${sort.direction === -1 ? '-' : ''}${sort.key}`;
@@ -63,12 +68,16 @@ const ContainersTab: React.FC = () => {
   // "Not reporting" is judged against the end of the range: now for a relative range, the chosen end for an absolute one.
   const now = ctx.absTo ? ctx.toMs : Date.now();
   const rows = useMemo<Row[]>(() => (query.data?.items ?? []).map((c) => ({ c, h: containerRowHealth(c, now) })), [query.data, now]);
+  const filtering = hasActiveFilters(filters);
+  const dimensions = containerFilterDimensions(rows, filters, multiAccount ? accountName : undefined);
+  const filtered = filtering ? rows.filter((r) => matchesFilters(filters, (key) => containerFilterValue(r, key))) : rows;
+  // The switch counts what the added filters leave, so its numbers always match the rows it shows.
   const counts: Record<Filter, number> = {
-    all: rows.length,
-    attention: rows.filter((r) => needsAttention(r.h)).length,
-    healthy: rows.filter((r) => r.h.state === 'OK').length,
+    all: filtered.length,
+    attention: filtered.filter((r) => needsAttention(r.h)).length,
+    healthy: filtered.filter((r) => r.h.state === 'OK').length,
   };
-  const shown = filter === 'all' ? rows : rows.filter((r) => (filter === 'attention' ? needsAttention(r.h) : r.h.state === 'OK'));
+  const shown = filter === 'all' ? filtered : filtered.filter((r) => (filter === 'attention' ? needsAttention(r.h) : r.h.state === 'OK'));
   const href = (c: XpContainerRow) => ctx.link(xamPulseContainerPath(c.instanceId, c.name, c.accountId));
 
   const header = (key: SortKey, label: string, numeric = false, title?: string) => (
@@ -81,7 +90,7 @@ const ContainersTab: React.FC = () => {
 
   return (
     <div className="xp-ct">
-      <PageHead icon={Boxes} title="Containers"
+      <PageHead
         sub={query.data ? summary(query.data, rows) : 'Docker containers on your hosts: CPU, memory against its limit, restarts and errors, newest data first.'} />
 
       <section className="xp-ct-panel" aria-label="Containers">
@@ -98,6 +107,7 @@ const ContainersTab: React.FC = () => {
               </button>
             ))}
           </div>
+          <AddFilter dimensions={dimensions} filters={filters} onChange={setFilters} disabled={!query.data} />
         </div>
 
         <QueryBoundary query={query} skeleton={<ListSkeleton />}>
@@ -160,8 +170,13 @@ const ContainersTab: React.FC = () => {
                     ))}
                     {shown.length === 0 && (
                       <tr className="xp-ct-empty-row"><td colSpan={8}>
-                        {filter === 'attention' ? 'Nothing needs attention on this page.' : 'No healthy containers on this page.'}{' '}
-                        <button type="button" className="xp-linkbtn" onClick={() => setFilter('all')}>Show all</button>
+                        {filtering && filtered.length === 0 ? <>
+                          No containers on this page match these filters.{' '}
+                          <button type="button" className="xp-linkbtn" onClick={() => setFilters({})}>Clear filters</button>
+                        </> : <>
+                          {filter === 'attention' ? 'Nothing needs attention on this page.' : 'No healthy containers on this page.'}{' '}
+                          <button type="button" className="xp-linkbtn" onClick={() => setFilter('all')}>Show all</button>
+                        </>}
                       </td></tr>
                     )}
                   </tbody>
@@ -169,7 +184,7 @@ const ContainersTab: React.FC = () => {
               </div>
               <div className="xp-ct-foot">
                 <span role="status">
-                  {filter === 'all' ? `Showing ${start}–${end} of ${result.total.toLocaleString()}` : `Showing ${shown.length} of ${rows.length} on this page`}
+                  {filter === 'all' && !filtering ? `Showing ${start}–${end} of ${result.total.toLocaleString()}` : `Showing ${shown.length} of ${rows.length} on this page`}
                   {' · sorted by '}{({ name: 'name', cpuPct: 'CPU', memBytes: 'memory', restarts: 'restarts', lastSeenAt: 'last seen' } as Record<SortKey, string>)[sort.key]}
                 </span>
                 {pages > 1 && (

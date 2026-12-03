@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChartLine, Plus, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { usePrefs } from '../../hooks/xampulse/prefs';
@@ -115,7 +115,7 @@ const MetricsTab: React.FC = () => {
 
   return (
     <>
-      <PageHead icon={ChartLine} title="Metrics Explorer" sub="Plot any agent metric across hosts. Drag across a chart to zoom the whole page to that window." actions={<>
+      <PageHead sub="Plot any agent metric across hosts. Drag across a chart to zoom the whole page to that window." actions={<>
         <ChartControls id="xp-metrics-compare" />
       </>} />
       <Card title="Chart" id="xp-mchart">

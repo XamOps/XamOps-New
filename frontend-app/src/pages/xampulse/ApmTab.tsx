@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Network, Waypoints } from 'lucide-react';
+import { ArrowLeft, Network } from 'lucide-react';
 import { inPageState } from '../../utils/inPageNavigation';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useApmPeerCalls, useApmService, useApmServiceCalls, useApmServices, useApmTrace, useApmTraces } from '../../hooks/xampulse/useXamPulseQueries';
@@ -459,7 +459,7 @@ const ApmTab: React.FC = () => {
         ? <ServiceView accountId={p.serviceAccount} service={p.service} host={p.host} onBack={() => p.set({ service: null, serviceAccount: null, host: null })} onTrace={openTrace} />
         : (
           <div className="xp-apm">
-            <PageHead icon={Waypoints} title="APM" sub={pageSub} />
+            <PageHead sub={pageSub} />
             {overview.isLoading && <SkeletonBlock height={320} label="Loading services" />}
             {overview.error && <ErrorState error={overview.error} onRetry={() => { void overview.refetch(); }} />}
             {overview.data && overview.data.services.length === 0 && (

@@ -44,14 +44,14 @@ export const SeverityBadge: React.FC<{ severity: XpSeverity }> = ({ severity }) 
 
 export const DemoPill: React.FC = () => <span className="xp-pill xp-pill--demo" title="Generated sample data, not from your AWS account">Demo</span>;
 
-/** Page title row: muted contextual icon, light title, one terse context line, actions on the right. */
-export const PageHead: React.FC<{ icon?: LucideIcon; title: React.ReactNode; sub?: React.ReactNode; actions?: React.ReactNode; extra?: React.ReactNode }> = ({ icon: Icon, title, sub, actions, extra }) => (
+/**
+ * Page intro row: the section's view switch, one terse context line, actions on the right. No title of its own: the
+ * app's top bar shows the section name as the page's h1.
+ */
+export const PageHead: React.FC<{ sub?: React.ReactNode; actions?: React.ReactNode; extra?: React.ReactNode }> = ({ sub, actions, extra }) => (
   <div className="xp-pagehead">
     <div className="xp-pagehead__l">
-      <div className="xp-row" style={{ gap: 14 }}>
-        <h1 className="xp-title">{Icon && <Icon size={18} strokeWidth={1.5} aria-hidden="true" />}{title}</h1>
-        {extra}
-      </div>
+      {extra && <div className="xp-row" style={{ gap: 14 }}>{extra}</div>}
       {sub && <p className="xp-sub">{sub}</p>}
     </div>
     {actions && <div className="xp-pagehead__r">{actions}</div>}

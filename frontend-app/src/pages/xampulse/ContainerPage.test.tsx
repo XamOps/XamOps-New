@@ -101,6 +101,67 @@ describe('Containers list', () => {
     expect(screen.queryByRole('navigation', { name: 'Container pages' })).toBeNull();
   });
 
+  it('adds Include and Exclude filters from the Add filter panel, shows them as chips and clears them', async () => {
+    renderAt('/xampulse/containers');
+    await screen.findByText('Critical', {}, WAIT);
+    const table = screen.getByRole('table');
+    const addFilter = screen.getByRole('button', { name: 'Add filter' });
+    fireEvent.click(addFilter);
+    const panel = screen.getByRole('dialog', { name: 'Add filter' });
+    const dims = within(panel).getByRole('list', { name: 'Filter by' });
+    expect(within(dims).getAllByRole('button').map((b) => b.textContent)).toEqual(['Status', 'Host', 'Image', 'Container']);
+    // Status opens first, worst first, with its count on the page.
+    expect(within(panel).getByRole('checkbox', { name: /Critical\s*1/ })).toBeInTheDocument();
+
+    fireEvent.click(within(dims).getByRole('button', { name: 'Host' }));
+    expect(within(panel).getByRole('textbox', { name: 'Search host values' })).toHaveFocus();
+    fireEvent.click(within(panel).getByRole('checkbox', { name: /i-demo0005/ }));
+    expect(within(table).getAllByRole('row')).toHaveLength(2); // header + the api container on i-demo0005
+    expect(within(dims).getByRole('button', { name: /Host/ })).toHaveTextContent('1');
+    expect(screen.getByText('Showing 1 of 3 on this page', { exact: false })).toBeInTheDocument();
+    // The status switch counts what the filters leave.
+    expect(within(screen.getByRole('group', { name: 'Show containers' })).getByRole('button', { name: /All/ })).toHaveTextContent('1');
+
+    fireEvent.change(within(panel).getByRole('combobox', { name: 'Include or exclude' }), { target: { value: 'exclude' } });
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(within(table).queryByRole('link', { name: 'i-demo0005' })).toBeNull();
+
+    // The search narrows the list; Select all then picks what it shows.
+    fireEvent.click(within(dims).getByRole('button', { name: 'Image' }));
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Search image values' }), { target: { value: 'nginx' } });
+    expect(within(panel).getAllByRole('checkbox')).toHaveLength(2); // Select all + nginx:1.27
+    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Select all' }));
+    expect(within(table).getAllByRole('row')).toHaveLength(2); // nginx, the one row not on i-demo0005
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Add filter' })).toBeNull();
+    expect(addFilter).toHaveFocus();
+
+    const chips = screen.getByRole('list', { name: 'Active filters' });
+    expect(within(chips).getByText('Host is not')).toBeInTheDocument();
+    expect(within(chips).getByText('i-demo0005')).toBeInTheDocument();
+    fireEvent.click(within(chips).getByRole('button', { name: 'Remove Image filter' }));
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    fireEvent.click(within(chips).getByRole('button', { name: 'Clear filters' }));
+    expect(within(table).getAllByRole('row')).toHaveLength(4);
+    expect(screen.queryByRole('list', { name: 'Active filters' })).toBeNull();
+  });
+
+  it('says when no row on the page matches the filters and offers to clear them', async () => {
+    renderAt('/xampulse/containers');
+    await screen.findByText('Critical', {}, WAIT);
+    fireEvent.click(screen.getByRole('button', { name: 'Add filter' }));
+    const panel = screen.getByRole('dialog', { name: 'Add filter' });
+    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Select all' }));
+    fireEvent.change(within(panel).getByRole('combobox', { name: 'Include or exclude' }), { target: { value: 'exclude' } });
+    expect(screen.getByText(/No containers on this page match these filters/)).toBeInTheDocument();
+    // An outside click closes the panel; the filters stay.
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole('dialog', { name: 'Add filter' })).toBeNull();
+    fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: 'Clear filters' }));
+    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(4);
+  });
+
   it('says "No limit" instead of a bar when the limit is the host\'s memory', () => {
     const row: XpContainerRow = { accountId: 1, instanceId: 'i-1', containerId: 'c', name: 'svc', memBytes: 1.2e9, memLimitBytes: 8.15e9, memLimitIsHost: true };
     const { container } = render(<>{memoryCell(row)}</>);

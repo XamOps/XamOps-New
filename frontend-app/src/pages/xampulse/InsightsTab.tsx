@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Lightbulb } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useForecasts, useInsights } from '../../hooks/xampulse/useXamPulseQueries';
@@ -86,7 +85,7 @@ const InsightsTab: React.FC = () => {
   useEffect(() => { setFeedPage(0); setFcPage(0); }, [scopeKey]);
   return (
     <>
-      <PageHead icon={Lightbulb} title="Insights" sub="Plain-language findings with the evidence behind them." />
+      <PageHead sub="Plain-language findings with the evidence behind them." />
       <div className="xp-grid xp-grid--main">
         <Card title="What we noticed" id="xp-feed">
           <QueryBoundary query={feed} skeleton={<SkeletonBlock height={240} />}>

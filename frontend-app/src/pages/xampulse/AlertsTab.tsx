@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Bell } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { inPageState } from '../../utils/inPageNavigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -217,7 +216,7 @@ const AlertsTab: React.FC = () => {
   const selectSub = (next: Sub) => setParams((current) => { const copy = new URLSearchParams(current); copy.set('view', next); if (next !== 'incidents') copy.delete('incident'); return copy; }, { replace: true, state: inPageState(location) });
   return (
     <>
-      <PageHead icon={Bell} title="Alerts" sub="Incidents are the operational queue; rules, silences and channels control what happens next."
+      <PageHead sub="Incidents are the operational queue; rules, silences and channels control what happens next."
         extra={<div className="xp-seg" role="group" aria-label="Alerts view">{SUBS.map(([id, label]) => <button key={id} type="button" aria-pressed={sub === id} onClick={() => selectSub(id)}>{label}</button>)}</div>} />
       {isXpDemo() && sub !== 'channels' && <div className="xp-banner" role="note">DEMO: alerts created in demo mode never send external notifications.</div>}
       {sub === 'rules' && <RulesView initialPrefill={state?.prefill ?? null} startNew={!!state?.newRule} />}

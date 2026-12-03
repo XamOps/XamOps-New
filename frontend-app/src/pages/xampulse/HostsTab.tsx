@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Download, Server } from 'lucide-react';
+import { ChevronDown, ChevronUp, Download } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useHosts, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
@@ -70,7 +70,7 @@ const HostsTab: React.FC = () => {
   const header = (key: SortKey, label: string, numeric = false) => <th scope="col" className={numeric ? 'xp-num' : undefined} aria-sort={sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}><button type="button" onClick={() => { setPage(0); setSort((value) => ({ key, dir: value.key === key ? (value.dir === 1 ? -1 : 1) : key === 'health' ? 1 : -1 })); }}>{label}{sort.key === key ? sort.dir === 1 ? <ChevronUp size={11} aria-hidden="true" /> : <ChevronDown size={11} aria-hidden="true" /> : null}</button></th>;
 
   return <>
-    <PageHead icon={Server} title="Hosts" sub="Reporting EC2 fleet with health, location, live 15-minute signals and collection freshness." actions={<>
+    <PageHead sub="Reporting EC2 fleet with health, location, live 15-minute signals and collection freshness." actions={<>
       <label className="xp-sr" htmlFor="xp-host-q">Search hosts</label><input id="xp-host-q" className="xp-input" placeholder="Search name or instance ID" value={term} onChange={(event) => setTerm(event.target.value)} />
       <label className="xp-sr" htmlFor="xp-host-health">Health</label><select id="xp-host-health" className="xp-select" value={health} onChange={(event) => setHealth(event.target.value as XpHealth | '')}><option value="">All health</option><option value="CRIT">Critical</option><option value="WARN">Warning</option><option value="NO_DATA">No data</option><option value="OK">Healthy</option></select>
       <div className="xp-seg" role="group" aria-label="Hosts view"><button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')}>Table</button><button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}>Map</button></div>

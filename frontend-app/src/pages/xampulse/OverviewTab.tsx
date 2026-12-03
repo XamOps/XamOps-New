@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, AlertTriangle, ArrowUpRight, Bell, Cpu, Database, FileWarning, Gauge, OctagonAlert, Power, Rocket, Server, Settings2, type LucideIcon } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowUpRight, Bell, Cpu, Database, FileWarning, OctagonAlert, Power, Rocket, Server, Settings2, type LucideIcon } from 'lucide-react';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useEvents, useOverview, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
@@ -173,7 +173,7 @@ const OverviewTab: React.FC = () => {
   const selectedLabel = ctx.effectiveAccountIds.length === 1 ? accountName(ctx.effectiveAccountIds[0]) : `${ctx.effectiveAccountIds.length} accounts`;
   return (
     <>
-      <PageHead icon={Gauge} title="Overview" sub="Current estate health, recent change, active impact, location and the next investigation step." />
+      <PageHead sub="Current estate health, recent change, active impact, location and the next investigation step." />
       <QueryBoundary query={query} skeleton={<><SkeletonBlock height={128} label="Loading estate health" /><LoadingGrid count={6} height={96} /></>}>
         {(overview) => <>
           <EstateStatus overview={overview} accountLabel={selectedLabel} />

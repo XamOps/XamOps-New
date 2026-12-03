@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { inPageState } from '../../utils/inPageNavigation';
-import { Boxes, Eye, Network, Radar, Server, ServerOff, Waypoints } from 'lucide-react';
+import { Boxes, Eye, Radar, Server, ServerOff, Waypoints } from 'lucide-react';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useInfrastructure, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
@@ -184,7 +184,7 @@ const InfrastructureTab: React.FC = () => {
 
   return (
     <>
-      <PageHead icon={Network} title="Infrastructure" sub="Everything XamPulse can see in your AWS accounts: what an agent monitors, what is only discovered, and how it connects."
+      <PageHead sub="Everything XamPulse can see in your AWS accounts: what an agent monitors, what is only discovered, and how it connects."
         extra={<div className="xp-seg" role="group" aria-label="Infrastructure view">
           <button type="button" aria-pressed={view === 'explorer'} onClick={() => switchView('explorer')}>Explorer</button>
           <button type="button" aria-pressed={view === 'topology'} onClick={() => switchView('topology')}>Map</button>

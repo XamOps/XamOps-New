@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import XamPulsePage from '../XamPulsePage';
@@ -81,14 +81,16 @@ describe('XamPulsePage in demo mode', () => {
 
   it('renders Mission Control with the narrative and a health score', async () => {
     renderAt('/xampulse/overview');
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Overview');
     expect(await screen.findByText('74 / 100')).toBeInTheDocument();
+    expect(screen.getByText(/^Current estate health/)).toBeInTheDocument();
   });
 
-  it('every tab renders a first-level heading and has no unlabeled buttons or inputs', async () => {
+  it('every tab leaves its title to the top bar and has no unlabeled buttons or inputs', async () => {
     for (const tab of ['overview', 'infrastructure', 'hosts', 'containers', 'apm', 'logs', 'metrics', 'alerts', 'insights', 'setup']) {
       const { unmount } = renderAt(`/xampulse/${tab}`);
-      await screen.findByRole('heading', { level: 1 }, { timeout: 5000 });
+      await waitFor(() => expect(document.querySelector('.xp-pagehead'), `intro row on ${tab}`).not.toBeNull(), { timeout: 5000 });
+      // The app's top bar renders the section name as the page's h1, so the page adds no heading of its own.
+      expect(screen.queryByRole('heading', { level: 1 }), `in-page title on ${tab}`).toBeNull();
       document.querySelectorAll('button').forEach((b) => {
         const name = (b.textContent ?? '').trim() || b.getAttribute('aria-label') || b.getAttribute('title');
         expect(name, `unnamed button on ${tab}`).toBeTruthy();
@@ -160,7 +162,6 @@ describe('XamPulsePage in demo mode', () => {
 
   it('APM: lists services, opens one, and follows a failed request through every service it touched', async () => {
     renderAt('/xampulse/apm');
-    expect(await screen.findByRole('heading', { level: 1, name: 'APM' })).toBeInTheDocument();
     const services = await screen.findByRole('table', { name: /Services with requests/ }, { timeout: 5000 });
     expect(within(services).getAllByRole('row').map((r) => r.textContent ?? '').join('\n')).toMatch(/orders-api[\s\S]*payments/);
     // The map in words (shown when the drawing cannot be made, as in jsdom; for screen readers always).

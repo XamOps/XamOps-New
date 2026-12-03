@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollText } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { XpApiError } from '../../api/xampulseErrors';
 import { xampulseApi, isXpDemo } from '../../api/xampulseApi';
@@ -118,7 +117,7 @@ const LogsTab: React.FC = () => {
 
   return (
     <>
-      <PageHead icon={ScrollText} title="Logs"
+      <PageHead
         extra={<div className="xp-seg" role="group" aria-label="Logs view">
           {VIEWS.map(([id, label]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => choose(id)}>{label}</button>)}
         </div>}

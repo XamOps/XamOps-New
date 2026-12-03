@@ -97,10 +97,6 @@
 .xp-pagehead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
 .xp-pagehead__l { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .xp-pagehead__r { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.xp-title { display: flex; align-items: center; gap: 10px; margin: 0; font-family: var(--xp-display); font-size: 30px; line-height: 1.15; font-weight: 400; letter-spacing: 0; }
-/* Instrument Serif has no bold: italic is its emphasis voice, as on the login headline. */
-.xp-title em, .xp-title strong { font-style: italic; font-weight: 400; }
-.xp-title svg { color: var(--xp-muted); flex: none; }
 .xp-sub { margin: 0; font-size: 12.5px; color: var(--xp-muted); max-width: 76ch; }
 .xp-h1 { font-size: 23px; line-height: 1.3; font-weight: 400; letter-spacing: -0.02em; margin: 0; max-width: 62ch; }
 .xp-eyebrow { text-transform: uppercase; letter-spacing: 0.12em; font-size: 10px; color: var(--xp-muted); font-weight: 600; }
@@ -416,11 +412,53 @@
   .xp-drawer { animation: xp-slide 240ms var(--xp-ease); }
   .xp-modal, .xp-palette { animation: xp-pop 180ms ease-out; }
   .xp-tip { animation: xp-fade 120ms ease-out; }
-  .xp-menu { animation: xp-rise 150ms ease-out; }
+  .xp-menu, .xp-af__panel { animation: xp-rise 150ms ease-out; }
 }
 @media (prefers-reduced-motion: reduce) {
   .xp-root *, .xp-root *::before, .xp-root *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
+/* ---------- Add filter: two-pane popover (dimensions | the chosen one's values) and the active-filter chips ---------- */
+.xp-af { position: relative; }
+.xp-af__panel { position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; display: flex; width: 520px; max-width: calc(100vw - 32px);
+  background: var(--xp-surface); border: 1px solid var(--xp-edge); border-radius: var(--xp-radius); box-shadow: var(--xp-shadow); text-align: left; }
+.xp-af__dims { flex: none; width: 164px; margin: 0; padding: 6px; list-style: none; border-right: 1px solid var(--xp-line); }
+.xp-af__dims button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 9px; border-radius: 6px;
+  font-size: 12.5px; color: var(--xp-text2); cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.xp-af__dims button:hover { background: var(--xp-hover); color: var(--xp-text); }
+.xp-af__dims button[aria-pressed='true'] { background: var(--xp-select); color: var(--xp-text); font-weight: 600; }
+.xp-af__dims button:focus-visible { outline: 2px solid var(--xp-accent-text); outline-offset: -2px; }
+.xp-af__dim { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xp-af__badge { box-sizing: border-box; min-width: 18px; padding: 1px 6px; border-radius: 999px; background: var(--xp-text); color: var(--xp-bg);
+  font-family: var(--xp-mono); font-size: 10px; font-weight: 600; line-height: 1.5; text-align: center; }
+.xp-af__pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.xp-af__head { display: flex; gap: 8px; padding: 8px; border-bottom: 1px solid var(--xp-line); }
+.xp-af__search { position: relative; flex: 1; min-width: 0; }
+.xp-af__search svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--xp-muted); pointer-events: none; }
+.xp-af__search .xp-input { width: 100%; height: 30px; padding-left: 28px; font-size: 12.5px; }
+.xp-af__head .xp-select { height: 30px; font-size: 12px; }
+.xp-af__list { max-height: 264px; overflow-y: auto; padding: 4px; }
+.xp-af__list ul { margin: 0; padding: 0; list-style: none; }
+.xp-af__row { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 5px; font-size: 12.5px; color: var(--xp-text2); cursor: pointer;
+  transition: background-color 150ms ease-out, color 150ms ease-out; }
+.xp-af__row:hover { background: var(--xp-hover); color: var(--xp-text); }
+.xp-af__all { display: flex; align-items: center; gap: 8px; }
+.xp-af__all .xp-af__row { flex: 1; font-weight: 600; }
+.xp-af__all .xp-linkbtn { margin-right: 8px; font-size: 11.5px; }
+.xp-af__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xp-af__label[data-mono='true'], .xp-af-chip [data-mono='true'] { font-family: var(--xp-mono); font-size: 11.5px; }
+.xp-af__count { flex: none; font-family: var(--xp-mono); font-size: 11px; color: var(--xp-muted); font-variant-numeric: tabular-nums; }
+.xp-af__none { margin: 0; padding: 16px 8px; text-align: center; font-size: 12px; color: var(--xp-muted); }
+.xp-af-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.xp-af-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 320px; height: 26px; padding: 0 3px 0 10px; border: 1px solid var(--xp-edge);
+  border-radius: 999px; background: var(--xp-surface); font-size: 11.5px; color: var(--xp-text2); }
+.xp-af-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xp-af-chip b { font-weight: 600; color: var(--xp-text); }
+.xp-af-chip button { all: unset; flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--xp-muted); cursor: pointer;
+  transition: background-color 150ms ease-out, color 150ms ease-out; }
+.xp-af-chip button:hover { background: var(--xp-hover); color: var(--xp-text); }
+.xp-af-chip button:focus-visible { outline: 2px solid var(--xp-accent-text); }
+.xp-af-clear { font-size: 11.5px; }
+@media (max-width: 640px) { .xp-af__dims { width: 128px; } }
 .xp-menu { position: absolute; right: 0; top: 38px; z-index: 10; min-width: 180px; padding: 6px; background: var(--xp-surface2); border: 1px solid var(--xp-edge); border-radius: 9px; box-shadow: var(--xp-lift); }
 .xp-menu label { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 5px; font-size: 12.5px; cursor: pointer; color: var(--xp-text2); }
 .xp-menu label:hover { background: var(--xp-hover); color: var(--xp-text); }

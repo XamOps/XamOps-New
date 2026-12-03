@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { Settings2 } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { inPageState } from '../../utils/inPageNavigation';
@@ -215,7 +214,7 @@ const SetupTab: React.FC = () => {
 
   return (
     <>
-      <PageHead icon={Settings2} title="Setup & Storage" sub="Connect AWS accounts, choose what is collected, and decide where logs live and for how long."
+      <PageHead sub="Connect AWS accounts, choose what is collected, and decide where logs live and for how long."
         extra={<div className="xp-seg" role="group" aria-label="Setup sections">{SUBS.map(([id, label]) => <button key={id} type="button" aria-pressed={sub === id} onClick={() => selectSub(id)}>{label}</button>)}</div>} />
       {isXpDemo() && <div className="xp-banner" role="note">DEMO: this account shows generated sample data. Deploy links do not create anything.</div>}
       {sub === 'connect' && needsWizard && admin && status.data?.demoAvailable && !isXpDemo() && (
