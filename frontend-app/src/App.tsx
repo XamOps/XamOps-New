@@ -192,6 +192,7 @@ const BillOpsAdminUserManagerPage = lazy(() => import('./pages/BillOpsAdminUserM
 // credential per customer on a 180-day expiry needs a table that can be sorted by expiry.
 const DspmAdminPage = lazy(() => import('./pages/DspmAdminPage'));
 const ClientDetailsPage = lazy(() => import('./pages/ClientDetailsPage'));
+const BillOpsAdminKyttePage = lazy(() => import('./pages/BillOpsAdminKyttePage'));
 const BillOpsAdminDemoUsersPage = lazy(() => import('./pages/BillOpsAdminDemoUsersPage'));
 const BillOpsClientIntakePage = lazy(() => import('./pages/BillOpsClientIntakePage'));
 
@@ -637,6 +638,7 @@ const AppContent: React.FC = () => {
                             <Route path="/billops-support-dashboard" element={<BillOpsSupportDashboardPage />} />
                             <Route path="/billops-admin-dashboard" element={<BillOpsAdminDashboardPage />} />
                             <Route path="/autospotting-admin" element={<AutoSpottingAdminDashboardPage />} />
+                            <Route path="/billops-admin-kytte" element={<BillOpsAdminKyttePage />} />
                             <Route path="/billops-admin-autospotting" element={<AutoSpottingBillingAdminPage />} />
                             <Route path="/billops-admin-invoices" element={<BillOpsAdminInvoicesPage />} />
                             <Route path="/billops-admin-invoice-detail" element={<BillOpsAdminInvoiceDetailPage />} />

@@ -155,6 +155,65 @@ class SsmSnippetTest {
         }
     }
 
+    // ------------------------------------------------------------------ a server started from an image of another
+
+    @Test
+    void aServerStartedFromAnImageOfAConnectedServerRegistersAsItself() {
+        int install = LINUX.indexOf("rm -f \"${MARKER}\"");
+        int check = LINUX.indexOf("OWNER=\"$(login_owner || true)\"");
+        int upToDate = LINUX.indexOf("log \"already up to date (release ${RELEASE})\"");
+        assertTrue(install > 0 && check > install && check < upToDate,
+                "checked on every run of a server told INSTALL, also when the binaries are up to date");
+        String fresh = LINUX.substring(check, LINUX.indexOf("\nfi\n", check));
+        assertTrue(fresh.contains("[ -n \"${OWNER}\" ] && [ \"${OWNER}\" != \"${INSTANCE_ID}\" ]"), "only another server's login");
+        assertTrue(fresh.contains("systemctl stop xampulse-agent.service"));
+        assertTrue(fresh.contains("rm -f \"${STATE_DIR}/agent-token.json\" \"${STATE_DIR}/access-token\""), "the copied login goes");
+        assertTrue(fresh.contains("rm -rf \"${STATE_DIR}/queue\""), "data buffered on the original server is not sent as this one");
+        // Stopped, the agent is not "up to date": the normal path starts it again and it registers as this server.
+        assertTrue(LINUX.indexOf("systemctl is-active --quiet xampulse-agent.service; then", check) > check);
+    }
+
+    @Test
+    void theLoginOwnerIsReadFromTheTokenWithoutTrustingIt(@TempDir Path dir) throws Exception {
+        assumeTrue(onPath("bash"), "needs bash");
+        String[] claims = {"{\"sub\":\"i-0061575fc3bbd5d40\",\"iss\":\"xamops\",\"tid\":69,\"iat\":1764670000,\"exp\":1764673600}",
+                "{\"sub\":\"i-0061575fc3bbd5d40\",\"iss\":\"x\",\"tid\":69}", "{\"sub\":\"i-0061575fc3bbd5d40\",\"iss\":\"xx\",\"tid\":69}",
+                "{\"sub\":\"i-0061575fc3bbd5d40\",\"iss\":\"xxx\",\"tid\":69}"};
+        for (String c : claims) { // every padding a base64url payload can need
+            Path state = Files.createTempDirectory(dir, "s");
+            Files.writeString(state.resolve("access-token"), jwt(c));
+            assertEquals("i-0061575fc3bbd5d40", owner(dir, state), c);
+        }
+        Path json = Files.createTempDirectory(dir, "j");
+        Files.writeString(json.resolve("agent-token.json"), "{\"accessToken\":\"" + jwt("{\"sub\":\"i-08e3cb16ae4c3603d\",\"tid\":69}")
+                + "\",\"refreshToken\":\"r\",\"expiresAt\":\"2026-12-03T10:00:00Z\"}");
+        assertEquals("i-08e3cb16ae4c3603d", owner(dir, json), "the token file the agent writes, when access-token is missing");
+        assertEquals("", owner(dir, Files.createTempDirectory(dir, "none")), "no login: nothing to compare");
+        Path junk = Files.createTempDirectory(dir, "junk");
+        Files.writeString(junk.resolve("access-token"), "not.a.jwt");
+        assertEquals("", owner(dir, junk));
+        Path hostile = Files.createTempDirectory(dir, "h");
+        Files.writeString(hostile.resolve("access-token"), jwt("{\"sub\":\"i-00; rm -rf /\",\"tid\":1}"));
+        assertEquals("", owner(dir, hostile), "only an instance ID is ever used");
+    }
+
+    private static String jwt(String claims) {
+        Base64.Encoder b = Base64.getUrlEncoder().withoutPadding();
+        return b.encodeToString("{\"alg\":\"ES256\",\"kid\":\"k1\"}".getBytes(StandardCharsets.UTF_8)) + "."
+                + b.encodeToString(claims.getBytes(StandardCharsets.UTF_8)) + "." + b.encodeToString("signature".getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String owner(Path dir, Path state) throws Exception {
+        Path harness = dir.resolve("owner.sh");
+        int from = LINUX.indexOf("login_owner() {");
+        Files.writeString(harness, "set -eu\nSTATE_DIR=\"$1\"\n" + LINUX.substring(from, LINUX.indexOf("\n}\n", from) + 3)
+                + "printf '%s' \"$(login_owner || true)\"\n");
+        Process p = new ProcessBuilder("bash", harness.toString(), state.toString()).redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertTrue(p.waitFor(10, TimeUnit.SECONDS));
+        return out;
+    }
+
     @Test
     void restartsTheAgentOnlyWhenItsOwnBinariesChanged() {
         int skip = LINUX.indexOf("log \"already up to date (release ${RELEASE})\"");

@@ -87,8 +87,9 @@ public class XamPulseLogsController {
                                    HttpServletRequest http) {
         QueryScope scope = scopes.build(user, req.scope()); // authorises every account and bounds the range
         FilterDslParser.parse(req.query());                  // reject a bad filter now, not after the upgrade
-        Long actor = XamPulseControllerSupport.impersonationActor(http);
-        String ticket = tickets.issue(new TailTicketData(user.getId(), scope.accountIds(), req.query() == null ? "" : req.query(), Instant.now(), actor));
+        XamPulseControllerSupport.Impersonation imp = XamPulseControllerSupport.impersonation(http);
+        String ticket = tickets.issue(new TailTicketData(user.getId(), scope.accountIds(), req.query() == null ? "" : req.query(), Instant.now(),
+                imp == null ? null : imp.actorUserId(), imp != null && imp.adminHoldsSession()));
         return new XpTailTicket(ticket, props.getWs().getTailUrl() + "?ticket=" + ticket, (int) com.xammer.cloud.xampulse.service.stream.TailTicketService.TTL.toSeconds());
     }
 }

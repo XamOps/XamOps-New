@@ -87,6 +87,7 @@ export const BILLOPS_ADMIN_MODULES: BillOpsAdminModule[] = [
     icon: 'mdi:cog-outline',
     tabs: [
       { key: 'autospotting-admin', label: 'AutoSpotting', icon: 'mdi:auto-fix', route: '/autospotting-admin' },
+      { key: 'kytte-admin', label: 'Kytte', icon: 'mdi:radar', route: '/billops-admin-kytte' },
       { key: 'dspm-admin', label: 'XamLens', icon: 'mdi:database-eye-outline', route: '/dspm-admin' },
       { key: 'user-manager', label: 'User Manager', icon: 'mdi:account-settings-outline', route: '/billops-admin-user-manager' },
     ],

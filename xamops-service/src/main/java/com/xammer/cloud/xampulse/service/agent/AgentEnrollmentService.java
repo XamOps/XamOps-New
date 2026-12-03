@@ -193,10 +193,17 @@ public class AgentEnrollmentService {
                 }
                 continue;
             }
-            // Tag and all-managed targeting depend on inventory, which may not have seen the instance yet.
+            // Tag and all-managed targeting: the inventory first. It can take a long while to show a new instance (an
+            // Auto Scaling group scaling out) or a tag that was just added, so when it does not confirm the instance,
+            // AWS is asked about this one instance, as the desired-state answer does. Safe here: AWS has just proven
+            // the caller is this instance, and the lookups are cached and capped per account.
             var found = candidates.inventoryLookup(a.getId(), instanceId);
             if (found.isPresent() && region.equals(found.get().seen().region())
                     && InstanceCandidateService.inScope(row.get(), found.get().seen(), found.get().ssmManaged())) {
+                return new Decision(Outcome.IN, a);
+            }
+            var live = candidates.liveLookup(a, instanceId, region, "ALL_MANAGED".equals(mode));
+            if (live.isPresent() && InstanceCandidateService.inScope(row.get(), live.get().seen(), live.get().ssmManaged())) {
                 return new Decision(Outcome.IN, a);
             }
             pending = true;

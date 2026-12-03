@@ -40,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -242,6 +243,24 @@ class AgentEnrollmentFlowTest {
         var seen = new InstanceCandidateService.Seen(INST, "web", REGION, "running", Map.of("xamops:observe", "true"), null);
         when(candidates.inventoryLookup(7L, INST)).thenReturn(Optional.of(new InstanceCandidateService.Lookup(seen, true)));
         assertInstanceOf(AgentEnrollmentService.Success.class, enrollment.enroll(request(nonces.issue(REGION)), "ip"));
+    }
+
+    @Test
+    void aNewAutoScalingServerTheInventoryHasNotSeenRegistersWhenAwsConfirmsItsTag() {
+        region.setTargetMode("TAG");
+        region.setObserveTagKey("xamops:observe");
+        region.setObserveTagValue("true");
+        when(candidates.inventoryLookup(7L, INST)).thenReturn(Optional.empty());
+        var untagged = new InstanceCandidateService.Seen(INST, "web", REGION, "running", Map.of("Name", "web"), "LINUX");
+        when(candidates.liveLookup(any(), eq(INST), eq(REGION), eq(false))).thenReturn(Optional.of(new InstanceCandidateService.Lookup(untagged, true)));
+        assertInstanceOf(AgentEnrollmentService.Pending.class, enrollment.enroll(request(nonces.issue(REGION)), "ip"),
+                "AWS shows it without the tag: not covered yet");
+
+        var tagged = new InstanceCandidateService.Seen(INST, "web", REGION, "running", Map.of("xamops:observe", "true"), "LINUX");
+        when(candidates.liveLookup(any(), eq(INST), eq(REGION), eq(false))).thenReturn(Optional.of(new InstanceCandidateService.Lookup(tagged, true)));
+        assertInstanceOf(AgentEnrollmentService.Success.class, enrollment.enroll(request(nonces.issue(REGION)), "ip"),
+                "registered on its first try instead of waiting for the inventory");
+        assertEquals(1, agentRows.size());
     }
 
     @Test

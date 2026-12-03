@@ -77,6 +77,16 @@ class DbTailAccessRevalidatorTest {
     }
 
     @Test
+    void aLoginAsTokenThatDoesNotNameTheAdminStillChecksTheUser() {
+        Long unknown = com.xammer.cloud.config.multitenancy.ImpersonationJwtFilter.ACTOR_UNKNOWN;
+        when(users.findById(5L)).thenReturn(Optional.of(user(5, "XAMOPS")));
+        assertEquals(Verdict.ALLOWED, revalidator.check(5L, unknown, List.of(7L)), "no admin to look up: the user decides");
+        verify(users, never()).findById(unknown);
+        when(users.findById(5L)).thenReturn(Optional.of(user(5, "BILLOPS")));
+        assertEquals(Verdict.DENIED, revalidator.check(5L, unknown, List.of(7L)), "a user who lost the role is still cut off");
+    }
+
+    @Test
     void accountMovedToAnotherClientIsDeniedByTheAccessService() {
         when(users.findById(5L)).thenReturn(Optional.of(user(5, "XAMOPS_ADMIN")));
         when(access.requireAccess(any(), eq(7L))).thenThrow(new AccessDeniedException("moved"));

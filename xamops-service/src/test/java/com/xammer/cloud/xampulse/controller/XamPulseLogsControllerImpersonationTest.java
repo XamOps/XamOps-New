@@ -123,6 +123,34 @@ class XamPulseLogsControllerImpersonationTest {
     }
 
     @Test
+    void aLoginAsSessionGetsATicketNamingTheAdminFromTheTokenAndOpensItAsTheUser() throws Exception {
+        // A "Login As" link: ImpersonationJwtFilter sets the impersonated user and puts the admin on the request; the
+        // session carries the impersonated user, so that is who opens the WebSocket.
+        ImpersonationContext.setImpersonatedUserId(10L);
+        String res = mvc.perform(post("/api/xamops/xampulse/logs/tail/tickets")
+                        .requestAttr(com.xammer.cloud.config.multitenancy.ImpersonationJwtFilter.ATTR_ACTOR_USER_ID, 99L)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(MINE)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        TailTicketData data = tickets.consume(ticketFrom(res), 10L).orElseThrow();
+        assertEquals(99L, data.actorUserId(), "the admin is still recorded");
+        assertEquals(10L, data.userId());
+
+        String again = mvc.perform(post("/api/xamops/xampulse/logs/tail/tickets")
+                        .requestAttr(com.xammer.cloud.config.multitenancy.ImpersonationJwtFilter.ATTR_ACTOR_USER_ID, 99L)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(MINE)))
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(tickets.consume(ticketFrom(again), 99L).isEmpty(), "no admin session exists here: refused");
+
+        String unknownAdmin = mvc.perform(post("/api/xamops/xampulse/logs/tail/tickets")
+                        .requestAttr(com.xammer.cloud.config.multitenancy.ImpersonationJwtFilter.ATTR_ACTOR_USER_ID,
+                                com.xammer.cloud.config.multitenancy.ImpersonationJwtFilter.ACTOR_UNKNOWN)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(MINE)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertEquals(-1L, tickets.consume(ticketFrom(unknownAdmin), 10L).orElseThrow().actorUserId(),
+                "an older token without the admin's id still works, recorded as unknown");
+    }
+
+    @Test
     void impersonationWithoutAnAdminMarkerIsRefused() throws Exception {
         ImpersonationContext.setImpersonatedUserId(10L);
         mvc.perform(post("/api/xamops/xampulse/logs/tail/tickets").contentType(MediaType.APPLICATION_JSON).content(body(MINE)))

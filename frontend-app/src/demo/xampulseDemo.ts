@@ -947,6 +947,8 @@ function usage(): XpUsage {
 
 // ---- setup ----
 const CANDIDATES: XpInstanceCandidate[] = HOSTS.map((h) => ({ instanceId: h.id, name: h.name, region: 'us-east-1', platform: 'LINUX', state: 'running', tags: { env: 'demo' }, ssmManaged: true, inScope: true, collectionLevel: 'T1', agent: { version: '1.0.0', lastSeenAt: iso(nowMs() - 20_000), status: 'ACTIVE' } }));
+// A server outside the plan, with no agent: the collection level cannot be set for it.
+CANDIDATES.push({ instanceId: 'i-demo0009', name: 'demo-batch-1', region: 'us-east-1', platform: 'LINUX', state: 'stopped', tags: { env: 'demo' }, ssmManaged: true, inScope: false, collectionLevel: 'T1', agent: { status: 'NONE' } });
 
 let demoAppTracing = true;
 
@@ -1119,6 +1121,13 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     if (sub === '/stack-status') return [{ region: 'us-east-1', kind: 'GLOBAL', stackName: 'demo-xampulse', status: 'CREATE_COMPLETE', events: [] }] as T;
     if (sub === '/disconnect') return { jobId: 'demo-job', stackDeletionLinks: [] } as T;
     if (sub.startsWith('/demo')) return { demo: true, hosts: 6, message: 'Demo data is always on in demo mode.' } as T;
+    const collection = /^\/instances\/([^/]+)\/collection$/.exec(sub);
+    if (method === 'PUT' && collection) {
+      const c = CANDIDATES.find((x) => x.instanceId === decodeURIComponent(collection[1]));
+      const level = (body as { level?: XpInstanceCandidate['collectionLevel'] } | undefined)?.level;
+      if (c && level) c.collectionLevel = level;
+      return (c ?? CANDIDATES[0]) as T;
+    }
     if (method === 'PUT') return (Array.isArray(body) ? body : CANDIDATES[0]) as T;
     if (sub.startsWith('/regions')) return { region: 'us-east-1', kind: 'REGIONAL', stackName: 'demo-xampulse-region', quickCreateUrl: 'https://example.invalid/demo-quick-create' } as T;
   }

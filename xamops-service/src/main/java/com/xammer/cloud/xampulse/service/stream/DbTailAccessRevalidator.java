@@ -45,7 +45,9 @@ public class DbTailAccessRevalidator implements TailAccessRevalidator {
             if (!VIEWER_ROLES.contains(role)) {
                 return Verdict.DENIED;
             }
-            if (actorUserId != null) {
+            // A "Login As" token minted before it named the admin carries ACTOR_UNKNOWN: there is no one to look up, and
+            // the token itself was checked when the ticket was issued. The impersonated user is still checked below.
+            if (actorUserId != null && !com.xammer.cloud.config.multitenancy.ImpersonationJwtFilter.ACTOR_UNKNOWN.equals(actorUserId)) {
                 Optional<User> actor = users.findById(actorUserId);
                 if (actor.isEmpty() || !IMPERSONATOR_ROLES.contains(roleOf(actor.get()))) {
                     return Verdict.DENIED;
