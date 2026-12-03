@@ -1,3 +1,4 @@
+import { fromCondition, simpleSentence } from '../components/XamPulse/alerts/watches';
 import { xpGet, xpPost, xpRequest } from './xampulseApi';
 import type {
   XpAlertPreview, XpAlertRule, XpChannel, XpChannelInput, XpIncident, XpIncidentAction, XpPage, XpSilence,
@@ -26,6 +27,9 @@ export const xampulseAlertsApi = {
 export function describeRule(r: XpAlertRule): string {
   const c = r.condition;
   const scope = r.scope.tag ? `hosts tagged ${r.scope.tag}` : r.scope.instanceIds?.length ? `${r.scope.instanceIds.length} selected host(s)` : 'all hosts';
+  // A rule made with the simple form reads as the form put it: "CPU busy is above 90%", not "idle < 0.1".
+  const simple = fromCondition(c);
+  if (simple) return `Alert ${r.severity} when ${simpleSentence(simple)} on ${scope}`;
   const dur = c.for && c.for !== '0m' ? ` for ${c.for}` : '';
   switch (c.type) {
     case 'METRIC_THRESHOLD':

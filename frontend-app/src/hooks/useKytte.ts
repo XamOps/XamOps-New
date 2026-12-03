@@ -193,15 +193,27 @@ export function useKytte() {
  * null until the first check returns; re-checked whenever the dropdown selection changes.
  */
 export function useKytteAccess(): boolean | null {
-  const selection = useSelectionKey();
+  return useKytteAccessFor(useSelectionKey(), true);
+}
+
+/**
+ * The same check for callers that already hold the dropdown selection (the sidebar reads it from
+ * useAccounts). `selection` only triggers the re-check; the request reads the persisted selection.
+ * With `enabled` false no request is made and the answer is false.
+ */
+export function useKytteAccessFor(selection: string, enabled: boolean): boolean | null {
   const [access, setAccess] = useState<boolean | null>(null);
   useEffect(() => {
+    if (!enabled) {
+      setAccess(false);
+      return;
+    }
     let live = true;
     getJson<unknown>('/status')
       .then(res => { if (live) setAccess(res.status === 200); })
       .catch(() => { if (live) setAccess(false); });
     return () => { live = false; };
-  }, [selection]);
+  }, [selection, enabled]);
   return access;
 }
 

@@ -9,6 +9,8 @@ import { useChannels, useIncidents, useRules, useSilences } from '../../hooks/xa
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { Card, EmptyState, ErrorState, SkeletonBlock, friendlyError, TonePill, PageHead } from '../../components/XamPulse/ui/ui';
 import { RuleEditor, blankRule } from '../../components/XamPulse/alerts/RuleEditor';
+import { emailChannelIds, sendsEmail, withEmail } from '../../components/XamPulse/alerts/watches';
+import { useAuth } from '../../contexts/AuthContext';
 import { useIsXpAdmin } from '../../components/XamPulse/shell/useXamTabAccess';
 import { xamPulseHostPath } from '../../constants/xampulseTabs';
 import { formatAgo, formatDateTime } from '../../utils/xampulse/format';
@@ -86,23 +88,49 @@ const RulesView: React.FC<{ initialPrefill: Partial<XpAlertRule['condition']> | 
   const refresh = useRefresh();
   const accountId = ctx.effectiveAccountIds[0] ?? 0;
   const [editing, setEditing] = useState<XpAlertRule | null>(() => (initialPrefill || startNew ? { ...blankRule(accountId), condition: { ...blankRule(accountId).condition, ...(initialPrefill ?? {}) } } : null));
-  const channels = useChannels(ctx.effectiveAccountIds[0], editing !== null);
+  // Loaded with the list: the Email column reads which rules send to an email channel.
+  const channels = useChannels(ctx.effectiveAccountIds[0], true);
+  const userEmail = useAuth().userProfile?.email;
   const toggle = useMutation({ mutationFn: (r: XpAlertRule) => xampulseAlertsApi.updateRule({ ...r, enabled: !r.enabled }), onSuccess: () => { void refresh(); } });
+  const channelList = channels.data ?? [];
+  // Email on or off for one rule. The first time, with no email channel in the account, the signed-in user's address
+  // becomes the account's alert email; without one the rule opens in the editor to ask for it.
+  const email = useMutation({
+    mutationFn: async (r: XpAlertRule) => {
+      const on = !sendsEmail(r, channelList);
+      let created: number | undefined;
+      if (on && emailChannelIds(channelList).length === 0 && userEmail) {
+        created = (await xampulseAlertsApi.createChannel({ accountId: r.scope.accountIds[0] ?? accountId, kind: 'EMAIL', name: 'Alert emails', config: { to: [userEmail] } })).id;
+      }
+      return xampulseAlertsApi.updateRule({ ...r, routing: withEmail(r, channelList, on, created) });
+    },
+    onSuccess: () => { void refresh(); void channels.refetch(); },
+  });
+  const emailTo = channelList.find((ch) => ch.kind === 'EMAIL');
   const del = useMutation({ mutationFn: (id: number) => xampulseAlertsApi.deleteRule(id), onSuccess: () => { void refresh(); } });
   return (
     <>
-      {editing && <RuleEditor initial={editing} channels={channels.data ?? []} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); void refresh(); }} onReload={() => { void rules.refetch().then((r) => { const fresh = r.data?.find((x) => x.id === editing.id); setEditing(fresh ?? null); }); }} />}
+      {editing && <RuleEditor key={editing.id ?? 'new'} initial={editing} channels={channelList} userEmail={userEmail} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); void refresh(); }} onReload={() => { void rules.refetch().then((r) => { const fresh = r.data?.find((x) => x.id === editing.id); setEditing(fresh ?? null); }); }} />}
+      {email.error && <p className="xp-err" role="alert">{friendlyError(email.error)}</p>}
       <QueryBoundary query={rules} skeleton={<SkeletonBlock height={200} />}>
         {(list) => list.length === 0 ? <Card><EmptyState title="No alert rules yet" body="Start with a rule for high CPU or a host that stops reporting." action={<button type="button" className="xp-btn xp-btn--primary" onClick={() => setEditing(blankRule(accountId))}>Create a rule</button>} /></Card> : (
           <div className="xp-table-wrap"><table className="xp-table">
             <caption className="xp-sr">Alert rules</caption>
-            <thead><tr><th scope="col">Rule</th><th scope="col">What it does</th><th scope="col">Severity</th><th scope="col">Enabled</th><th scope="col"><span className="xp-sr">Actions</span></th></tr></thead>
+            <thead><tr><th scope="col">Rule</th><th scope="col">What it does</th><th scope="col">Severity</th><th scope="col">Enabled</th><th scope="col">Email</th><th scope="col"><span className="xp-sr">Actions</span></th></tr></thead>
             <tbody>{list.map((r) => (
               <tr key={r.id}>
                 <td><span className="xp-cell-name">{r.name}</span></td>
                 <td style={{ whiteSpace: 'normal', maxWidth: 520, color: 'var(--xp-text2)', padding: '10px 12px' }}>{describeRule(r)}</td>
                 <td><TonePill tone={r.severity === 'CRITICAL' || r.severity === 'HIGH' ? 'crit' : r.severity === 'MEDIUM' ? 'warn' : 'info'}>{r.severity}</TonePill></td>
                 <td><button type="button" role="switch" aria-checked={r.enabled} className="xp-switch" disabled={toggle.isPending} onClick={() => toggle.mutate(r)}><span className="xp-sr">{r.enabled ? 'On' : 'Off'}</span></button></td>
+                <td>
+                  <button type="button" role="switch" aria-checked={sendsEmail(r, channelList)} aria-label={`Email for ${r.name}`} className="xp-switch"
+                    disabled={email.isPending || channels.isLoading}
+                    title={sendsEmail(r, channelList) ? `Emails go to ${emailTo?.summary ?? 'the alert email'}` : 'Send an email when this rule fires'}
+                    onClick={() => { if (!sendsEmail(r, channelList) && emailChannelIds(channelList).length === 0 && !userEmail) { setEditing(r); return; } email.mutate(r); }}>
+                    <span className="xp-sr">{sendsEmail(r, channelList) ? 'On' : 'Off'}</span>
+                  </button>
+                </td>
                 <td><div className="xp-row"><button type="button" className="xp-btn xp-btn--sm" onClick={() => setEditing(r)}>Edit</button><button type="button" className="xp-btn xp-btn--sm xp-btn--danger" onClick={() => { if (r.id !== undefined && window.confirm(`Delete "${r.name}"?`)) del.mutate(r.id); }}>Delete</button></div></td>
               </tr>
             ))}</tbody>

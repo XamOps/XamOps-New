@@ -28,14 +28,12 @@ import ComputeMetricsSection from '../components/AIOps/ComputeMetricsSection';
 import ManagedInferenceTab from '../components/AIOps/ManagedInferenceTab';
 import { useManagedInferenceData } from '../hooks/useManagedInferenceData';
 import LiteLLMTab from '../components/AIOps/LiteLLMTab';
-import AgentObservabilityTab from '../components/AIOps/AgentObservabilityTab';
-import { useKytteAccess } from '../hooks/useKytte';
-import { visibleAIOpsTabs } from '../components/AIOps/aiopsTabs';
 import { useDashboardEnhancedData } from '../hooks/useDashboardEnhancedData';
 import type { LlmProviderConfig, BudgetConfig, InsightCard } from '../types/aiops';
 import { PROVIDER_COLORS } from '../types/aiops';
 import { Icon } from '@iconify/react';
 import { useTabState } from '../hooks/useTabState';
+import { Navigate } from 'react-router-dom';
 
 const PERIODS = [
   { key: 'today', label: 'Today' },
@@ -44,6 +42,17 @@ const PERIODS = [
   { key: '90d', label: '90 Days' },
   { key: '365d', label: '1 Year' },
 ] as const;
+
+const TOP_TABS = [
+  { id: 'dashboard', label: 'LLM Dashboard', icon: 'mdi:chart-line' },
+  { id: 'usage-analytics', label: 'Usage Analytics', icon: 'mdi:microscope' },
+  { id: 'budget-controls', label: 'Budget & Controls', icon: 'mdi:wallet-outline' },
+  { id: 'cost-optimizer', label: 'Cost Optimizer', icon: 'mdi:directions-fork' },
+  { id: 'api-keys', label: 'API Keys', icon: 'mdi:key-outline' },
+  { id: 'managed-inference', label: 'Inference', icon: 'mdi:server-outline' },
+  { id: 'insights', label: 'Insights', icon: 'mdi:lightbulb-outline' },
+  { id: 'litellm', label: 'AI Gateway', icon: 'mdi:access-point-network' },
+];
 
 const USAGE_SUB_TABS = [
   { id: 'request-logs', label: 'Request Logs', icon: 'mdi:format-list-bulleted' },
@@ -136,7 +145,7 @@ function UsageAnalyticsFilters({
   );
 }
 
-type AIOpsTab = 'dashboard' | 'usage-analytics' | 'budget-controls' | 'cost-optimizer' | 'api-keys' | 'managed-inference' | 'insights' | 'litellm' | 'agent-observability';
+type AIOpsTab = 'dashboard' | 'usage-analytics' | 'budget-controls' | 'cost-optimizer' | 'api-keys' | 'managed-inference' | 'insights' | 'litellm';
 
 /** A tab whose data failed to load: says so, with Retry, instead of rendering it as empty. */
 function SectionError({ message, onRetry }: { message: string; onRetry: () => void }) {
@@ -304,9 +313,6 @@ const AIOpsPage: React.FC = () => {
   };
 
   const hasProviders = providers.length > 0;
-  const kytteAccess = useKytteAccess();
-  const topTabs = visibleAIOpsTabs(hasProviders, kytteAccess);
-  const onObservability = activeTab === 'agent-observability';
 
   // Topbar integration — period selector, provider badges, Add Provider, Refresh
   const { setActions, clearActions } = useTopbar();
@@ -393,13 +399,16 @@ const AIOpsPage: React.FC = () => {
     URL.revokeObjectURL(url);
   }, [analytics.requestLogs]);
 
+  // Agent Observability moved from a tab here to its own page under AIOps in the sidebar.
+  if ((activeTab as string) === 'agent-observability') return <Navigate to="/aiops/agent-observability" replace />;
+
   return (
     <main className="flex-1 flex flex-col min-h-screen bg-white">
       {/* Top-Level Tabs */}
-      {topTabs.length > 0 && (
+      {hasProviders && (
         <div className="px-6 bg-white border-b border-[rgba(0,0,0,0.06)]">
           <AriaTabGroup
-            tabs={topTabs}
+            tabs={TOP_TABS}
             selectedKey={activeTab}
             onSelectionChange={setActiveTab as (key: string) => void}
             variant="underline"
@@ -419,7 +428,7 @@ const AIOpsPage: React.FC = () => {
       <div className="flex-1 p-6">
         <div className="space-y-6">
           {/* Error State */}
-          {error && !onObservability && (
+          {error && (
             <div className="bg-red-50 border border-red-100 rounded-lg p-4 flex items-center gap-3">
               <Icon icon="mdi:alert-circle-outline" width={18} color="#ef4444" />
               <p className="text-sm text-red-700">{error}</p>
@@ -433,7 +442,7 @@ const AIOpsPage: React.FC = () => {
           )}
 
           {/* Empty State */}
-          {!hasProviders && !isLoading && !error && !onObservability && (
+          {!hasProviders && !isLoading && !error && (
             <div className="bg-white border border-[rgba(0,0,0,0.12)] rounded-xl shadow-sm">
               <div className="text-center py-20 px-8">
                 <div className="mb-6 flex justify-center">
@@ -713,12 +722,6 @@ const AIOpsPage: React.FC = () => {
             </motion.div>
           )}
 
-          {/* Tab 9: Agent Observability (Kytte traces and issues, admin-only data) */}
-          {activeTab === 'agent-observability' && (
-            <motion.div key="agent-observability" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18, ease: 'easeOut' }}>
-              <AgentObservabilityTab />
-            </motion.div>
-          )}
           </AnimatePresence>
         </div>
       </div>

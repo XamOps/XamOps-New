@@ -255,6 +255,19 @@ describe('XamPulsePage in demo mode', () => {
     await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: /Trace apps automatically/ })).toBeChecked(), { timeout: 5000 });
   });
 
+  it('Alerts turns email on and off for a rule from the list', async () => {
+    renderAt('/xampulse/alerts?view=rules');
+    const memory = await screen.findByRole('switch', { name: 'Email for Memory used above 90%' }, { timeout: 5000 });
+    expect(memory).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('switch', { name: 'Email for CPU busy above 90%' })).toHaveAttribute('aria-checked', 'true');
+    // The rules read as the form wrote them, not as raw metric comparisons.
+    expect(screen.getByText(/cpu busy is above 90% \(averaged over 5 minutes\) for 10 minutes/)).toBeInTheDocument();
+    fireEvent.click(memory);
+    await vi.waitFor(() => expect(screen.getByRole('switch', { name: 'Email for Memory used above 90%' })).toHaveAttribute('aria-checked', 'true'), { timeout: 5000 });
+    fireEvent.click(screen.getByRole('switch', { name: 'Email for Memory used above 90%' }));
+    await vi.waitFor(() => expect(screen.getByRole('switch', { name: 'Email for Memory used above 90%' })).toHaveAttribute('aria-checked', 'false'), { timeout: 5000 });
+  });
+
   it('Setup explains each collection level and asks before health only stops logs and tracing', async () => {
     renderAt('/xampulse/setup?view=agents');
     const select = await screen.findByRole('combobox', { name: 'Collection level for demo-web-1' }, { timeout: 5000 });

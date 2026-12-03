@@ -64,7 +64,8 @@ beforeEach(() => {
   responses.set('/clusters', { status: 200, body: [] });
 });
 
-const openView = (name: string) => userEvent.click(screen.getByRole('tab', { name: new RegExp(name) }));
+// The tab list fills in on a second render pass (react-aria collections), so wait for the tab.
+const openView = async (name: string) => userEvent.click(await screen.findByRole('tab', { name: new RegExp(name) }));
 
 describe('AgentObservabilityTab', () => {
   it('shows agents for the default 30-day window, excluding older runs', async () => {

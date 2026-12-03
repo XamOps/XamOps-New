@@ -37,15 +37,17 @@ describe('xpRequest over fetch', () => {
 describe('alert rule helpers', () => {
   it('describes every condition type in plain words', () => {
     const r = blankRule(1);
-    expect(describeRule({ ...r, name: 'x' })).toBe('Alert HIGH when avg system.cpu.utilization is > 90 over 5m for 10m on all hosts');
-    expect(describeRule({ ...r, condition: { ...r.condition, type: 'HEARTBEAT_MISSING' } })).toMatch(/stop reporting/);
+    // The default rule is the simple form's CPU choice, read back as the form says it (not "idle < 0.1").
+    expect(describeRule({ ...r, name: 'x' })).toBe('Alert HIGH when cpu busy is above 90% (averaged over 5 minutes) for 10 minutes on all hosts');
+    expect(describeRule({ ...r, condition: { ...r.condition, type: 'HEARTBEAT_MISSING' } })).toMatch(/stops? reporting/);
     expect(describeRule({ ...r, condition: { ...r.condition, type: 'LOG_COUNT', query: 'severity:error' } })).toMatch(/matching logs/);
     expect(describeRule({ ...r, condition: { ...r.condition, type: 'METRIC_ANOMALY' } })).toMatch(/normal band/);
     expect(describeRule({ ...r, condition: { ...r.condition, type: 'FORECAST', forecastDays: 5 } })).toMatch(/within 5 days/);
   });
   it('validates names, windows and thresholds', () => {
     const r = blankRule(1);
-    expect(validateRule(r)).toContain('Give the rule a name.');
+    expect(validateRule({ ...r, name: ' ' })).toContain('Give the rule a name.');
+    expect(validateRule(r)).toEqual([]); // a new rule is named after its choices
     expect(validateRule({ ...r, name: 'ok' })).toEqual([]);
     expect(validateRule({ ...r, name: 'ok', condition: { ...r.condition, window: 'five' } })).toHaveLength(1);
   });

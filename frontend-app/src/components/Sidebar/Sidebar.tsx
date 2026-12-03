@@ -21,6 +21,7 @@ import { XAMSECURE_SIDEBAR_TABS } from '../../constants/xamsecureTabs';
 import { XAMLENS_HOME, XAMLENS_SIDEBAR_TABS } from '../../constants/xamlensTabs';
 import { XAMPULSE_TABS } from '../../constants/xampulseTabs';
 import { ClusterSectionsNav } from '../CloudK8s/shared/ClusterSectionsNav';
+import { useKytteAccessFor } from '../../hooks/useKytte';
 import clsx from 'clsx';
 
 // XamSecure nested entries come from the tab catalog rather than a copy kept in step by hand.
@@ -115,6 +116,12 @@ const Sidebar: React.FC = () => {
   const { isXamops, loaded: xamAccessLoaded, gate: xamGate, dspmEnabled } = useXamTabAccess();
   const isXamTabAllowed = xamGate.isTabAllowed;
   const isXamModuleAllowed = xamGate.isModuleAllowed;
+  // AIOps > Agent Observability (Kytte) is Xammer's own agent data: listed only when the backend
+  // lets this user read it with the current dropdown selection (admins, or Xammer's own AWS account
+  // selected). Asked only of users who can see AIOps, and again when the selection changes.
+  const showsAiops = (hasAnyRole('ROLE_XAMOPS') || hasAnyRole('ROLE_SUPER_ADMIN'))
+    && xamAccessLoaded && isXamModuleAllowed('cloudops') && isXamTabAllowed('cloudops-aiops');
+  const kytteAccess = useKytteAccessFor((selectedAccountIds ?? []).join(','), showsAiops);
 
   // Whether this org holds XamLens (the Matters.ai DSPM add-on) only decides the "Locked" pill: the
   // module is listed either way so its Request access screen stays reachable. Not before the profile
@@ -408,7 +415,18 @@ const Sidebar: React.FC = () => {
                 {isXamTabAllowed('cloudops-code-quality') && <NavItem href="/sonarqube" icon="fas fa-chart-line" label="Code Quality" isActive={isActive('/sonarqube')} />}
                 {isXamTabAllowed('cloudops-cicd') && <NavItem href="/cicd-pipelines" icon="fas fa-cogs" label="CICD Pipelines" isActive={isActive('/cicd-pipelines')} />}
                 {isXamTabAllowed('cloudops-devops-box') && <NavItem href="/devops-in-the-box" icon="fas fa-toolbox" label="DevOps-in-the-Box" isActive={isActive('/devops-in-the-box')} />}
-                {isXamTabAllowed('cloudops-aiops') && <NavItem href="/aiops" icon="fas fa-brain" label="AIOps" isActive={isActive('/aiops')} />}
+                {isXamTabAllowed('cloudops-aiops') && (
+                  <>
+                    <NavItem href="/aiops" icon="fas fa-brain" label="AIOps" isActive={isActive('/aiops')} />
+                    {kytteAccess === true && (
+                      <SubNav isOpen={location.pathname.startsWith('/aiops')} dark={theme === 'dark'}>
+                        <NavItem href="/aiops/agent-observability" icon="fas fa-satellite-dish" label="Agent Observability"
+                          isActive={location.pathname.startsWith('/aiops/agent-observability')}
+                          tooltip="Xammer's agent traces, issues and detectors from Kytte" />
+                      </SubNav>
+                    )}
+                  </>
+                )}
                 {isXamTabAllowed('cloudops-dbops') && <NavItem href={selectedAccountDisplay.provider === 'GCP' ? '/gcp-dataops' : selectedAccountDisplay.provider === 'Azure' ? '/azure-dataops' : '/dataops'} icon="fas fa-database" label="DbOps" isActive={isActive('/dataops') || isActive('/gcp-dataops') || isActive('/azure-dataops')} />}
               </NavSection>
               )}
