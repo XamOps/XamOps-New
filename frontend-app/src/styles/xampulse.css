@@ -578,6 +578,17 @@
 .xp-lane--button:hover { border-color: var(--xp-border); background: var(--xp-hover); }
 .xp-peer-values { margin-top: 5px; font-weight: 400; color: var(--xp-muted); font-size: 11px; }
 .xp-peer-values summary, .xp-rule-advanced summary { cursor: pointer; }
+/* Alert rule form: help under the choice, value with its unit, server picker, email. */
+.xp-rule-help { display: block; margin-top: 4px; font-size: 12px; }
+.xp-rule-amount { flex-wrap: nowrap; gap: 8px; align-items: center; }
+.xp-rule-amount .xp-input { max-width: 120px; }
+.xp-rule-servers { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--xp-border); border-radius: 8px; }
+.xp-rule-servers legend { font-size: 12.5px; padding: 0 4px; }
+.xp-rule-servers ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 220px; overflow: auto; display: grid; gap: 4px; }
+.xp-rule-servers label { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.xp-rule-email { display: grid; gap: 6px; margin-top: 14px; font-size: 13px; }
+.xp-rule-email > label { display: flex; gap: 8px; align-items: center; }
+.xp-rule-email .xp-field { max-width: 360px; }
 .xp-metric-groups { display: grid; gap: 22px; }
 .xp-metric-group + .xp-metric-group { padding-top: 18px; border-top: 1px solid var(--xp-line); }
 .xp-metric-group .xp-section-title { margin: 0 0 8px; color: var(--xp-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; }

@@ -14,7 +14,9 @@ import type {
   XpProcessRow, XpSeverity, XpSetupOverview, XpSilence, XpTrustPanel, XpUsage, XpScope, XpLogSearchRequest,
   XpLogFacetsRequest, XpLogHistogramRequest, XpLogPatternsRequest, XpLogPattern,
   XpAlertPreview, XpFiring, XpPeers, XpPeerMetric, XpInvestigation, XpHypothesis, XpExposure, XpCostPerf, XpRunbook, XpExplain, XpExplainContributor,
+  XpChannelInput,
 } from '../types/xampulse';
+import { toCondition, type Simple } from '../components/XamPulse/alerts/watches';
 
 const ACCOUNT_ID = 1;
 const MIN = 60_000;
@@ -726,12 +728,20 @@ function incidents(): XpIncident[] {
   }];
 }
 
+// Built with the rule form's own mapping (watches.ts), so the demo rules are ones that would really fire.
+let DEMO_RULES: XpAlertRule[] | null = null;
 function rules(): XpAlertRule[] {
-  return [
-    { id: 1, version: 1, name: 'CPU above 90%', enabled: true, severity: 'HIGH', scope: { accountIds: [ACCOUNT_ID] }, condition: { type: 'METRIC_THRESHOLD', metric: 'system.cpu.utilization', agg: 'avg', window: '5m', op: '>', value: 90, for: '10m', noData: 'KEEP' }, grouping: { by: ['instance_id'], dedupeWindow: '30m' }, routing: { channelIds: [1], createTicket: false } },
-    { id: 2, version: 1, name: 'Memory above 90%', enabled: true, severity: 'HIGH', scope: { accountIds: [ACCOUNT_ID] }, condition: { type: 'METRIC_THRESHOLD', metric: 'system.memory.utilization', agg: 'avg', window: '5m', op: '>', value: 90, for: '5m', noData: 'KEEP' }, grouping: { by: ['instance_id'], dedupeWindow: '30m' }, routing: { channelIds: [1], createTicket: false } },
-    { id: 3, version: 1, name: 'Host stopped reporting', enabled: true, severity: 'CRITICAL', scope: { accountIds: [ACCOUNT_ID] }, condition: { type: 'HEARTBEAT_MISSING', window: '5m', op: '>', for: '0m', noData: 'ALERT' }, grouping: { by: ['instance_id'], dedupeWindow: '1h' }, routing: { channelIds: [1], createTicket: false } },
+  if (DEMO_RULES) return DEMO_RULES;
+  const rule = (id: number, name: string, severity: XpAlertRule['severity'], s: Simple, dedupe: string, channelIds: number[]): XpAlertRule => ({
+    id, version: 1, name, enabled: true, severity, scope: { accountIds: [ACCOUNT_ID] }, condition: toCondition(s),
+    grouping: { by: ['instance_id'], dedupeWindow: dedupe }, routing: { channelIds, createTicket: false },
+  });
+  DEMO_RULES = [
+    rule(1, 'CPU busy above 90%', 'HIGH', { watch: 'cpu', direction: 'above', value: 90, window: '5m', hold: '10m' }, '30m', [1, 2]),
+    rule(2, 'Memory used above 90%', 'HIGH', { watch: 'memory', direction: 'above', value: 90, window: '5m', hold: '5m' }, '30m', [1]),
+    rule(3, 'Server stops reporting', 'CRITICAL', { watch: 'heartbeat', direction: 'above', value: 0, window: '5m', hold: '0m' }, '1h', [1, 2]),
   ];
+  return DEMO_RULES;
 }
 
 // ---- metrics ----
@@ -980,6 +990,7 @@ const TRUST: XpTrustPanel = {
 };
 
 const CHANNELS: XpChannel[] = [{ id: 1, accountId: ACCOUNT_ID, kind: 'SLACK', name: 'DEMO #ops-alerts', configured: true, summary: 'hooks.slack.com/\u2026/\u2022\u2022\u2022\u2022' }];
+CHANNELS.push({ id: 2, accountId: ACCOUNT_ID, kind: 'EMAIL', name: 'DEMO alert emails', configured: true, summary: 'o\u2022\u2022\u2022@example.com' });
 const SOURCES: XpLogSource[] = [
   { id: 1, kind: 'SYSTEM', paths: ['/var/log/syslog', '/var/log/auth.log'], enabled: true },
   { id: 2, kind: 'CUSTOM', paths: ['/var/log/nginx/*.log'], parser: 'nginx', enabled: true },
@@ -1196,15 +1207,23 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     case 'GET /views': return [] as T;
     case 'POST /views': return b as T;
     case 'GET /alerts/rules': return rules() as T;
-    case 'POST /alerts/rules': return { ...b, id: 99, version: 1 } as T;
+    case 'POST /alerts/rules': { const created = { ...(b as unknown as XpAlertRule), id: 100 + rules().length, version: 1 }; rules().push(created); return created as T; }
     case 'POST /alerts/rules/preview': return backtest(b as unknown as XpAlertRule) as T;
     case 'GET /alerts/incidents': return { items: incidents(), page: 0, size: 50, total: 1 } as T;
     case 'GET /alerts/silences': return SILENCES as T;
     case 'POST /alerts/silences': return { ...b, id: 5 } as T;
     case 'GET /alerts/channels': return CHANNELS as T;
-    case 'POST /alerts/channels': return CHANNELS[0] as T;
+    case 'POST /alerts/channels': { const input = b as unknown as XpChannelInput; const ch: XpChannel = { id: 10 + CHANNELS.length, accountId: ACCOUNT_ID, kind: input.kind, name: input.name, configured: true, summary: input.kind === 'EMAIL' ? (input.config.to ?? []).join(', ') : 'demo' }; CHANNELS.push(ch); return ch as T; }
     case 'GET /audit': return { items: [{ ts: iso(nowMs() - 2 * 3_600_000), userId: 1, accountId: ACCOUNT_ID, action: 'DEMO_VIEWED', target: 'DEMO' }], page: 0, size: 50, total: 1 } as T;
     default: break;
+  }
+  const ruleUpdate = /^PUT \/alerts\/rules\/(\d+)$/.exec(key);
+  if (ruleUpdate) {
+    const list = rules();
+    const i = list.findIndex((r) => r.id === Number(ruleUpdate[1]));
+    const next = { ...(b as unknown as XpAlertRule), id: Number(ruleUpdate[1]), version: (list[i]?.version ?? 1) + 1 };
+    if (i >= 0) list[i] = next;
+    return next as T;
   }
   if (method === 'DELETE' || key.endsWith('/test')) return {} as T;
   throw notFound();
