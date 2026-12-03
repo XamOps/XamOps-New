@@ -1,4 +1,5 @@
-import { useInfiniteQuery, useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery as useTanstackQuery, type QueryKey, type UseQueryOptions, type UseQueryResult } from '@tanstack/react-query';
+import { keepWhileSliding } from '../../utils/xampulse/slidingWindow';
 import { xampulseApi, XpApiError, isXpDemo } from '../../api/xampulseApi';
 import { xampulseSetupApi } from '../../api/xampulseSetupApi';
 import { xampulseAlertsApi } from '../../api/xampulseAlertsApi';
@@ -15,6 +16,17 @@ const retry = (count: number, err: unknown): boolean => !(err instanceof XpApiEr
 
 const base = { retry, refetchOnWindowFocus: false } as const;
 const demoKey = (): string => (isXpDemo() ? 'demo' : 'live');
+
+/**
+ * Every XamPulse query: when only the time window slid (each minute, or on refresh) the previous answer stays on
+ * screen until the new one arrives, so panels update in place instead of flashing their skeleton. Another host,
+ * account, filter or range length still starts empty (utils/xampulse/slidingWindow). A query's own placeholderData wins.
+ */
+function useQuery<T, E>(options: UseQueryOptions<T, E, T, QueryKey>): UseQueryResult<T, E> {
+  // The cast only bridges TanStack's NonFunctionGuard<T> for a generic T: the function returns the previous data as is.
+  const placeholderData = keepWhileSliding<T>(options.queryKey) as UseQueryOptions<T, E, T, QueryKey>['placeholderData'];
+  return useTanstackQuery<T, E, T, QueryKey>({ placeholderData, ...options });
+}
 
 export function useXpStatus(): UseQueryResult<XpStatus, XpApiError> {
   return useQuery<XpStatus, XpApiError>({ ...base, queryKey: ['xp', demoKey(), 'status'], queryFn: () => xampulseApi.status(), staleTime: 60_000 });
@@ -51,11 +63,12 @@ export function useHostSummary(accountId: number | undefined, instanceId: string
   return useQuery<XpHostSummary, XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'host', accountId, instanceId, from, to, compareOffsetSec ?? null], enabled: accountId !== undefined && !!instanceId,
     queryFn: () => xampulseApi.hostSummary(accountId as number, instanceId as string, from, to, compareOffsetSec),
-    // Turning the comparison on or off keeps today's charts on screen while it loads; another host or range never
-    // shows the previous one's numbers.
+    // Turning the comparison on or off, or the window sliding on, keeps the charts on screen while it loads; another
+    // host or range length never shows the previous one's numbers.
     placeholderData: (previous, previousQuery) => {
       const k = previousQuery?.queryKey;
-      return k && k[3] === accountId && k[4] === instanceId && k[5] === from && k[6] === to ? previous : undefined;
+      if (k && k[3] === accountId && k[4] === instanceId && k[5] === from && k[6] === to) return previous;
+      return keepWhileSliding<XpHostSummary>(['xp', demoKey(), 'host', accountId, instanceId, from, to, compareOffsetSec ?? null])(previous, previousQuery);
     },
   });
 }
@@ -184,6 +197,7 @@ export function useLogSearch(scope: XpScope, query: string, enabled: boolean) {
     initialPageParam: undefined as string | undefined,
     queryFn: ({ signal, pageParam }) => xampulseApi.logSearch({ scope, query, limit: 500, sort: 'TS_DESC', cursor: pageParam as string | undefined }, signal),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    placeholderData: keepWhileSliding(['xp', demoKey(), 'logs', scope, query]),
   });
 }
 
