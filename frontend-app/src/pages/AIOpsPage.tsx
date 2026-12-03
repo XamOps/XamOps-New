@@ -28,6 +28,7 @@ import ComputeMetricsSection from '../components/AIOps/ComputeMetricsSection';
 import ManagedInferenceTab from '../components/AIOps/ManagedInferenceTab';
 import { useManagedInferenceData } from '../hooks/useManagedInferenceData';
 import LiteLLMTab from '../components/AIOps/LiteLLMTab';
+import AgentObservabilityTab from '../components/AIOps/AgentObservabilityTab';
 import { useDashboardEnhancedData } from '../hooks/useDashboardEnhancedData';
 import type { LlmProviderConfig, BudgetConfig, InsightCard } from '../types/aiops';
 import { PROVIDER_COLORS } from '../types/aiops';
@@ -51,6 +52,7 @@ const TOP_TABS = [
   { id: 'managed-inference', label: 'Inference', icon: 'mdi:server-outline' },
   { id: 'insights', label: 'Insights', icon: 'mdi:lightbulb-outline' },
   { id: 'litellm', label: 'AI Gateway', icon: 'mdi:access-point-network' },
+  { id: 'agent-observability', label: 'Agent Observability', icon: 'mdi:radar' },
 ];
 
 const USAGE_SUB_TABS = [
@@ -144,7 +146,7 @@ function UsageAnalyticsFilters({
   );
 }
 
-type AIOpsTab = 'dashboard' | 'usage-analytics' | 'budget-controls' | 'cost-optimizer' | 'api-keys' | 'managed-inference' | 'insights' | 'litellm';
+type AIOpsTab = 'dashboard' | 'usage-analytics' | 'budget-controls' | 'cost-optimizer' | 'api-keys' | 'managed-inference' | 'insights' | 'litellm' | 'agent-observability';
 
 /** A tab whose data failed to load: says so, with Retry, instead of rendering it as empty. */
 function SectionError({ message, onRetry }: { message: string; onRetry: () => void }) {
@@ -718,6 +720,12 @@ const AIOpsPage: React.FC = () => {
             </motion.div>
           )}
 
+          {/* Tab 9: Agent Observability (Kytte traces and issues, admin-only data) */}
+          {activeTab === 'agent-observability' && (
+            <motion.div key="agent-observability" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18, ease: 'easeOut' }}>
+              <AgentObservabilityTab />
+            </motion.div>
+          )}
           </AnimatePresence>
         </div>
       </div>
