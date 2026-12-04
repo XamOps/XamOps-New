@@ -53,6 +53,14 @@ public class AlertPreviewService {
         this.agents = agents;
     }
 
+    /** Names the account's own private addresses for outside-service rules, as live evaluation does. */
+    private com.xammer.cloud.xampulse.service.query.PrivateAddressNames addressNames;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAddressNames(com.xammer.cloud.xampulse.service.query.PrivateAddressNames addressNames) {
+        this.addressNames = addressNames;
+    }
+
     public XpAlertPreview preview(ClientUserDetails user, XpAlertRule rule) {
         return preview(user, rule, Instant.now());
     }
@@ -100,6 +108,24 @@ public class AlertPreviewService {
                 AlertPreviewEngine.Config cfg = new AlertPreviewEngine.Config(">", window, RuleCompiler.hold(c), policy, dedupe);
                 result = AlertPreviewEngine.replay(ages(rows, universe, fromMin, lastMin), universe, null, fromMin, lastMin, cfg, MAX_SERIES);
                 notes.add("Value is the seconds since the host last sent data; it alerts above " + window + " s.");
+            }
+            case "APM_ERROR_RATE", "APM_LATENCY", "APM_OUTSIDE_ERRORS" -> {
+                if (window > 6 * 3600) {
+                    throw XamPulseException.invalid("Backtest replays windows up to 6h.");
+                }
+                boolean outside = "APM_OUTSIDE_ERRORS".equals(c.type());
+                List<Map<String, Object>> rows = executor.query(outside
+                        ? builder.backtestApmOutside(scope, fromMin, lastMin, window, ROW_LIMIT)
+                        : builder.backtestApmServices(scope, RuleCompiler.apmTarget(c), fromMin, lastMin, window, ROW_LIMIT));
+                truncated(rows, notes);
+                Map<String, String> names = outside
+                        ? ApmAlertSignals.dnsNames(executor, builder, scope, rows.stream().map(r -> Rows.s(r, "g0")).distinct().toList(), addressNames)
+                        : Map.of();
+                AlertPreviewEngine.Config cfg = new AlertPreviewEngine.Config(c.op(), c.value(), RuleCompiler.hold(c), policy, dedupe);
+                result = AlertPreviewEngine.replay(ApmAlertSignals.backtest(rows, c, names), List.of(), null, fromMin, lastMin, cfg, MAX_SERIES);
+                notes.add("APM_LATENCY".equals(c.type())
+                        ? "A service is judged once it had " + RuleCompiler.APM_MIN_CALLS_LATENCY + " traced requests in the window; value is p95 in ms."
+                        : "Judged once there were " + RuleCompiler.APM_MIN_CALLS_RATE + " traced calls in the window; value is the percentage that failed.");
             }
             default -> throw XamPulseException.invalid("Backtest is not available for anomaly and forecast rules: their baselines are rebuilt over time and cannot be replayed exactly.");
         }

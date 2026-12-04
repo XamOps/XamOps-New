@@ -315,7 +315,7 @@ const Sidebar: React.FC = () => {
                   {isTabAllowed('demo-users') && <NavItem href="/billops-admin-demo-users" icon="fas fa-user-clock" label="Demo Users" isActive={isActive('/billops-admin-demo-users')} />}
                   {isTabAllowed('agreement-admin') && <NavItem href="/billops-admin-agreements" icon="fas fa-file-signature" label="Agreement" isActive={isActive('/billops-admin-agreements')} />}
                   {isTabAllowed('autospotting-admin') && <NavItem href="/autospotting-admin" icon="fas fa-magic" label="AutoSpotting" isActive={isActive('/autospotting-admin')} />}
-                  {isTabAllowed('kytte-admin') && <NavItem href="/billops-admin-kytte" icon="fas fa-satellite-dish" label="Kytte" isActive={isActive('/billops-admin-kytte')} />}
+                  {isTabAllowed('kytte-admin') && <NavItem href="/billops-admin-kytte" icon="fas fa-satellite-dish" label="AIOps Admin" isActive={isActive('/billops-admin-kytte')} />}
                   {isTabAllowed('historical-billing') && <NavItem href="/billops-admin-historical-billing" icon="fas fa-history" label="Historical Billing" isActive={isActive('/billops-admin-historical-billing')} />}
                   {isTabAllowed('autospotting-billing') && <NavItem href="/billops-admin-autospotting" icon="fas fa-file-contract" label="AutoSpotting Billing" isActive={isActive('/billops-admin-autospotting')} />}
                   {isTabAllowed('client-intake') && <NavItem href="/billops-client-intake" icon="fas fa-clipboard-list" label="Client Intake" isActive={isActive('/billops-client-intake')} />}

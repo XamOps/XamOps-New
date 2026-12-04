@@ -44,6 +44,26 @@ verify_release() {
   return 1
 }
 
+# --- what this run did, for Setup --------------------------------------------------------------
+# After each run XamOps is told the release, whether the install worked and why not, and whether application tracing runs
+# here and why not, so Setup shows it instead of someone reading this server's logs. Sent with the agent's own access
+# token, read from this server's disk and handed to curl on standard input, never on the command line. Before the agent
+# has registered there is no token yet and nothing is sent. A report that cannot be sent changes nothing.
+TRACER_STATE=""
+TRACER_REASON=""
+clean() { printf '%s' "$1" | tr -d '"\\' | tr -d '\000-\037' | cut -c1-200; }
+report() {
+  XP_ACCESS="$(cat "${STATE_DIR}/access-token" 2>/dev/null || true)"
+  if [ -z "${XP_ACCESS}" ]; then
+    return 0
+  fi
+  XP_REPORT="$(printf '{"release":"%s","result":"%s","detail":"%s","tracer":"%s","tracerReason":"%s"}' \
+    "$(clean "${RELEASE:-}")" "$(clean "$1")" "$(clean "${2:-}")" "$(clean "${TRACER_STATE}")" "$(clean "${TRACER_REASON}")")"
+  printf 'header = "X-Xp-Token: %s"\n' "${XP_ACCESS}" | curl -fsS --max-time 10 -K - -X POST -H "Content-Type: application/json" \
+    --data "${XP_REPORT}" "${DESIRED_STATE_URL%/desired-state}/install-report" >/dev/null 2>&1 || true
+}
+tracer() { TRACER_STATE="$1"; TRACER_REASON="${2:-}"; }
+
 # --- application tracing (Grafana Beyla, eBPF) --------------------------------------------------
 # Traces every program on this host that listens on a port (HTTP, gRPC, SQL, Redis calls between apps and containers),
 # with no change to the apps, and sends the spans to the XamPulse agent on this host (127.0.0.1:4318), which redacts
@@ -66,50 +86,95 @@ remove_tracer() {
     "${INSTALL_DIR}/xampulse-beyla.NOTICE" "${TRACER_SHA_FILE}"
 }
 
+# Connected traces: whether this server's tracer adds a W3C traceparent header to the plain-HTTP requests its programs
+# send, so one request is followed across services. Only when the account turned it on (feature=propagation answers ON)
+# and the kernel can do it: header injection needs Linux 5.17 or later and no kernel lockdown (Grafana's Beyla docs).
+# Sets PROPAGATION to the Beyla mode, "headers" or "disabled", and PROPAGATION_NOTE when the account wants it and this
+# kernel cannot. Called directly, never in $(...), so both stay set.
+PROPAGATION="disabled"
+PROPAGATION_NOTE=""
+propagation_mode() {
+  PROPAGATION=disabled
+  PROPAGATION_NOTE=""
+  XP_WANTED="$(curl -fsS --max-time 10 -G "${DESIRED_STATE_URL}" --data-urlencode "accountId=${ACCOUNT_ID}" \
+    --data-urlencode "instanceId=${INSTANCE_ID}" --data-urlencode "feature=propagation" 2>/dev/null | tr -d '[:space:]' || true)"
+  if [ "${XP_WANTED}" != "ON" ]; then
+    return 0
+  fi
+  XP_KV="$(uname -r | cut -d- -f1)"
+  XP_MAJOR="${XP_KV%%.*}"
+  XP_MINOR="$(echo "${XP_KV#*.}" | cut -d. -f1)"
+  case "${XP_MAJOR}${XP_MINOR}" in
+    ''|*[!0-9]*) PROPAGATION_NOTE="connected traces: could not read the kernel version"; return 0 ;;
+  esac
+  if [ "${XP_MAJOR}" -lt 5 ] || { [ "${XP_MAJOR}" -eq 5 ] && [ "${XP_MINOR}" -lt 17 ]; }; then
+    PROPAGATION_NOTE="connected traces need kernel 5.17 or later; this server runs ${XP_KV}"
+    return 0
+  fi
+  if [ -r /sys/kernel/security/lockdown ] && ! grep -q '^\[none\]' /sys/kernel/security/lockdown; then
+    PROPAGATION_NOTE="connected traces are not possible while the kernel is locked down"
+    return 0
+  fi
+  PROPAGATION=headers
+}
+
 # Needs ARCH, TMP, RELEASE_URL and the verified SHA256SUMS. Never fails the agent install: every problem is logged and skipped.
 apply_tracer() {
   TRACING="$(curl -fsS --max-time 10 -G "${DESIRED_STATE_URL}" --data-urlencode "accountId=${ACCOUNT_ID}" \
     --data-urlencode "instanceId=${INSTANCE_ID}" --data-urlencode "feature=ebpf" 2>/dev/null | tr -d '[:space:]' || true)"
   case "${TRACING}" in
-    OFF) remove_tracer; log "application tracing is off for this server"; return 0 ;;
+    OFF) remove_tracer; tracer off "turned off for this account, or the server collects health only (T0)"; log "application tracing is off for this server"; return 0 ;;
     ON) ;;
-    *) log "application tracing: no answer from the server; left as it is"; return 0 ;;
+    *) tracer unknown "no answer from XamOps"; log "application tracing: no answer from the server; left as it is"; return 0 ;;
   esac
   if [ ! -r /sys/kernel/btf/vmlinux ]; then
+    tracer unsupported "kernel $(uname -r) has no BTF; tracing needs 5.8 or later"
     log "application tracing needs a Linux kernel with BTF (5.8 or later); not installed"
     return 0
   fi
   # A Beyla installed outside XamPulse already traces this host: a second one would double every span.
   if pgrep -x beyla >/dev/null 2>&1 || systemctl is-active --quiet beyla.service 2>/dev/null; then
     remove_tracer
+    tracer skipped "another Beyla already traces this server"
     log "a Beyla installed outside XamPulse is running; it already traces this host"
     return 0
   fi
   if ! command -v tar >/dev/null 2>&1; then
+    tracer failed "tar is not installed"
     log "application tracing needs tar; not installed"
     return 0
   fi
   # Grafana's own release archive, unchanged: its checksum here is the one Grafana publishes, and it carries the
   # Apache-2.0 LICENSE and NOTICE, which are kept next to the binary.
+  # The unit's first line records its version and, when connected traces are on, the mode: a change rewrites it.
+  propagation_mode
+  TRACER_MARK="# xampulse-beyla-unit-version: ${TRACER_UNIT_VERSION}"
+  if [ "${PROPAGATION}" != "disabled" ]; then
+    TRACER_MARK="${TRACER_MARK} propagation=${PROPAGATION}"
+  fi
   TRACER_FILE="xampulse-beyla_linux_${ARCH}.tar.gz"
   TRACER_EXPECTED="$(grep "[[:space:]]${TRACER_FILE}\$" "${TMP}/SHA256SUMS" | head -n 1 | cut -d' ' -f1)"
   if [ -z "${TRACER_EXPECTED}" ]; then
+    tracer unavailable "release ${RELEASE} has no tracer for ${ARCH}"
     log "this release has no ${TRACER_FILE}; application tracing not installed"
     return 0
   fi
   if [ "$(cat "${TRACER_SHA_FILE}" 2>/dev/null)" = "${TRACER_EXPECTED}" ] \
-     && grep -qx "# xampulse-beyla-unit-version: ${TRACER_UNIT_VERSION}" "${TRACER_UNIT}" 2>/dev/null \
+     && grep -qx "${TRACER_MARK}" "${TRACER_UNIT}" 2>/dev/null \
      && [ -r "${TRACER_CONFIG}" ] && systemctl is-active --quiet xampulse-beyla.service; then
+    tracer running "${PROPAGATION_NOTE}"
     return 0
   fi
   curl -fsS --max-time 300 -o "${TMP}/${TRACER_FILE}" "${RELEASE_URL}/${TRACER_FILE}" || true
   if [ "$(sha256sum "${TMP}/${TRACER_FILE}" 2>/dev/null | cut -d' ' -f1)" != "${TRACER_EXPECTED}" ]; then
+    tracer failed "the tracer download failed its checksum"
     log "checksum mismatch for ${TRACER_FILE}; application tracing not installed"
     return 0
   fi
   mkdir -p "${TMP}/tracer"
   if ! tar -xzf "${TMP}/${TRACER_FILE}" -C "${TMP}/tracer" beyla LICENSE NOTICE >/dev/null 2>&1 \
      || [ ! -f "${TMP}/tracer/beyla" ]; then
+    tracer failed "could not unpack the tracer"
     log "could not unpack ${TRACER_FILE}; application tracing not installed"
     return 0
   fi
@@ -131,10 +196,10 @@ routes:
   unmatched: heuristic
 EOF
   chmod 0644 "${TRACER_CONFIG}"
-  # Context propagation stays off (Grafana's default): with it Beyla would add headers and TCP options to this
-  # server's outgoing traffic. Each service's requests, endpoints, latency and SQL are traced without it.
+  # Context propagation is off (Grafana's default) unless the account turned connected traces on: then "headers" adds a
+  # W3C traceparent header to plain-HTTP requests, never TCP options. Each service is traced either way.
   cat > "${TRACER_UNIT}" <<EOF
-# xampulse-beyla-unit-version: ${TRACER_UNIT_VERSION}
+${TRACER_MARK}
 [Unit]
 Description=XamPulse application tracing (Grafana Beyla, eBPF)
 After=network-online.target xampulse-agent.service
@@ -146,7 +211,7 @@ StartLimitBurst=5
 [Service]
 ExecStart=${INSTALL_DIR}/xampulse-beyla
 Environment=BEYLA_CONFIG_PATH=${TRACER_CONFIG}
-Environment=BEYLA_BPF_CONTEXT_PROPAGATION=disabled
+Environment=BEYLA_BPF_CONTEXT_PROPAGATION=${PROPAGATION}
 Environment=OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:4318/v1/traces
 Environment=OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf
 NoNewPrivileges=true
@@ -163,6 +228,13 @@ EOF
   systemctl enable xampulse-beyla.service >/dev/null 2>&1 || true
   systemctl reset-failed xampulse-beyla.service >/dev/null 2>&1 || true
   systemctl restart xampulse-beyla.service || true
+  # A kernel Beyla cannot use fails within seconds of starting.
+  sleep 5
+  if systemctl is-active --quiet xampulse-beyla.service; then
+    tracer running "${PROPAGATION_NOTE}"
+  else
+    tracer failed "did not start; see journalctl -u xampulse-beyla"
+  fi
   log "application tracing installed"
 }
 
@@ -288,6 +360,7 @@ RELEASE_URL="${RELEASE_BASE_URL}/${RELEASE}"
 
 if ! curl -fsS --max-time 60 -o "${TMP}/SHA256SUMS" "${RELEASE_URL}/SHA256SUMS"; then
   log "could not download release ${RELEASE} (${RELEASE_URL}/SHA256SUMS); nothing installed or changed"
+  report failed "could not download release ${RELEASE}"
   exit 1
 fi
 
@@ -295,11 +368,13 @@ fi
 # already running keeps running.
 if ! command -v openssl >/dev/null 2>&1 || ! command -v base64 >/dev/null 2>&1; then
   log "openssl and base64 are needed to check the release signature; nothing installed or changed"
+  report failed "openssl and base64 are needed to check the release signature"
   exit 1
 fi
 if ! curl -fsS --max-time 60 -o "${TMP}/SHA256SUMS.sig" "${RELEASE_URL}/SHA256SUMS.sig" \
    || ! verify_release "${TMP}/SHA256SUMS" "${TMP}/SHA256SUMS.sig"; then
   log "release ${RELEASE} is not signed by XamOps (SHA256SUMS.sig missing or invalid); nothing installed or changed"
+  report failed "release ${RELEASE} is not signed by XamOps"
   exit 1
 fi
 log "release ${RELEASE}: signature verified"
@@ -308,6 +383,7 @@ AGENT_SHA="$(grep "[[:space:]]${AGENT_FILE}\$" "${TMP}/SHA256SUMS" | head -n 1 |
 COLLECTOR_SHA="$(grep "[[:space:]]${COLLECTOR_FILE}\$" "${TMP}/SHA256SUMS" | head -n 1 | cut -d' ' -f1)"
 if [ -z "${AGENT_SHA}" ] || [ -z "${COLLECTOR_SHA}" ]; then
   log "release ${RELEASE} has no ${AGENT_FILE} or ${COLLECTOR_FILE}; nothing installed or changed"
+  report failed "release ${RELEASE} has no agent for ${ARCH}"
   exit 1
 fi
 
@@ -320,6 +396,7 @@ if [ "$(sha256sum "${INSTALL_DIR}/xampulse-agent" 2>/dev/null | cut -d' ' -f1)" 
    && systemctl is-active --quiet xampulse-agent.service; then
   rm -f "${STATE_DIR}/installed.sha256" # written by installers before releases were signed
   log "already up to date (release ${RELEASE})"
+  report ok
   exit 0
 fi
 
@@ -329,6 +406,7 @@ for f in "${AGENT_FILE}" "${COLLECTOR_FILE}"; do
   ACTUAL="$(sha256sum "${TMP}/${f}" | cut -d' ' -f1)"
   if [ -z "${EXPECTED}" ] || [ "${EXPECTED}" != "${ACTUAL}" ]; then
     log "checksum mismatch for ${f}; aborting"
+    report failed "checksum mismatch for ${f}"
     exit 1
   fi
 done
@@ -388,3 +466,9 @@ systemctl daemon-reload
 systemctl enable xampulse-agent.service >/dev/null 2>&1 || true
 systemctl restart xampulse-agent.service
 log "installed release ${RELEASE}"
+# A new agent registers within seconds; wait briefly for its token so this run is reported too.
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  [ -s "${STATE_DIR}/access-token" ] && break
+  sleep 2
+done
+report ok

@@ -5,7 +5,7 @@ import { SERIES_COLORS } from '../charts/TimeSeriesChart';
 import { useViewContext } from '../../../hooks/xampulse/useViewContext';
 import { xamPulseContainerPath, xamPulseHostPath } from '../../../constants/xampulseTabs';
 import { formatClock } from '../../../utils/xampulse/format';
-import { formatMs, spanWhat, timeShares, waterfall } from '../../../utils/xampulse/apm';
+import { around, formatMs, spanWhat, timeShares, waterfall } from '../../../utils/xampulse/apm';
 import type { XpApmSpan, XpApmTrace } from '../../../types/xampulse';
 
 /** One colour per service, in the order services first appear in the trace. */
@@ -16,6 +16,10 @@ export function serviceColors(spans: XpApmSpan[]): Map<string, string> {
   });
   return out;
 }
+
+/** The logs a span's process wrote: its container's when known, else its host's. */
+export const logQuery = (s: Pick<XpApmSpan, 'instanceId' | 'containerName'>): string =>
+  s.containerName ? `container:${s.containerName}` : `instance:${s.instanceId}`;
 
 const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <><dt>{label}</dt><dd>{children}</dd></>
@@ -42,9 +46,14 @@ const SpanDetail: React.FC<{ span: XpApmSpan; selfMs: number; accountId: number 
         {s.peer && <Field label="Remote">{s.peer}</Field>}
         {s.dbSystem && <Field label="Database">{s.dbSystem}{s.dbName ? ` · ${s.dbName}` : ''}</Field>}
         {s.messagingSystem && <Field label="Messaging">{s.messagingSystem}</Field>}
-        {s.instanceId && <Field label="Host"><Link to={ctx.link(xamPulseHostPath(s.instanceId, accountId))}>{s.instanceId}</Link></Field>}
+        {s.instanceId && (
+          <Field label="Host">
+            <Link to={ctx.link(xamPulseHostPath(s.instanceId, accountId), around(s.ts, 15 * 60_000, 15 * 60_000))} title="Its CPU, memory, disk and network around this span">{s.instanceId}</Link>
+            {' · '}<Link to={ctx.link('/xampulse/logs', { q: logQuery(s), ...around(s.ts, 2 * 60_000, s.durationMs + 2 * 60_000) })}>logs then</Link>
+          </Field>
+        )}
         {s.instanceId && s.containerName && (
-          <Field label="Container"><Link to={ctx.link(xamPulseContainerPath(s.instanceId, s.containerName, accountId))}>{s.containerName}</Link></Field>
+          <Field label="Container"><Link to={ctx.link(xamPulseContainerPath(s.instanceId, s.containerName, accountId), around(s.ts, 15 * 60_000, 15 * 60_000))}>{s.containerName}</Link></Field>
         )}
         {!s.containerName && s.containerId && <Field label="Container">{s.containerId.slice(0, 12)}</Field>}
       </dl>
@@ -92,6 +101,8 @@ export const TraceView: React.FC<{ trace: XpApmTrace }> = ({ trace }) => {
   const startMs = Date.parse(trace.start);
   const logsLink = ctx.link('/xampulse/logs', { q: `trace_id:${trace.traceId}`, range: null,
     absFrom: new Date(startMs - 5 * 60_000).toISOString(), absTo: new Date(startMs + trace.durationMs + 5 * 60_000).toISOString() });
+  // Where the request started: that server at that minute, and what it logged then (no trace id needed in the logs).
+  const where = all.find((r) => r.span.instanceId)?.span;
 
   return (
     <div className="xp-trace">
@@ -103,8 +114,16 @@ export const TraceView: React.FC<{ trace: XpApmTrace }> = ({ trace }) => {
         </p>
         <p className="xp-muted xp-mono" style={{ margin: '2px 0 0', fontSize: 11.5 }}>{formatClock(trace.start, true)} · trace {trace.traceId}</p>
         {trace.notes.map((n) => <p key={n} className="xp-muted" style={{ margin: '4px 0 0', fontSize: 12 }}>{n}</p>)}
-        <div className="xp-row" style={{ gap: 8, marginTop: 8 }}>
-          <Link className="xp-btn xp-btn--sm" to={logsLink}>Logs of this trace</Link>
+        <div className="xp-row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+          {where?.instanceId && (
+            <>
+              <Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulseHostPath(where.instanceId, trace.accountId), around(trace.start, 15 * 60_000, 15 * 60_000))}
+                title="CPU, memory, disk and network of the server the request started on, 15 minutes either side">Server at that time</Link>
+              <Link className="xp-btn xp-btn--sm" to={ctx.link('/xampulse/logs', { q: logQuery(where), ...around(trace.start, 2 * 60_000, trace.durationMs + 2 * 60_000) })}
+                title="Everything its process logged from 2 minutes before to 2 minutes after">Logs {where.containerName ? `of ${where.containerName}` : 'on that server'} then</Link>
+            </>
+          )}
+          <Link className="xp-btn xp-btn--sm xp-btn--ghost" to={logsLink} title="Only lines that print this trace id (an app with the OpenTelemetry agent, or one that logs it)">Logs with this trace id</Link>
         </div>
       </div>
 

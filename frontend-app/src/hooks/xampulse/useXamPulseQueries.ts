@@ -132,6 +132,13 @@ export function useApmService(accountId: number | undefined, service: string | u
   });
 }
 
+export function useApmServiceChanges(accountId: number | undefined, service: string | undefined, from: string, to: string, instanceId?: string): UseQueryResult<XpChange[], XpApiError> {
+  return useQuery<XpChange[], XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'apm-service-changes', accountId, service, from, to, instanceId ?? null], enabled: accountId !== undefined && !!service,
+    queryFn: () => xampulseApi.apmServiceChanges(accountId as number, service as string, from, to, instanceId),
+  });
+}
+
 export function useApmTraces(accountId: number | undefined, from: string, to: string, q: XpApmTraceQuery, enabled = true): UseQueryResult<XpApmTraceRow[], XpApiError> {
   return useQuery<XpApmTraceRow[], XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'apm-traces', accountId, from, to, q], enabled: enabled && accountId !== undefined,
@@ -143,6 +150,13 @@ export function useApmPeerCalls(accountId: number | undefined, from: string, to:
   return useQuery<XpApmPeerCalls, XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'apm-peer-calls', accountId, from, to, peers, caller ?? null], enabled: accountId !== undefined && peers.length > 0,
     queryFn: () => xampulseApi.apmPeerCalls(accountId as number, from, to, peers, caller),
+  });
+}
+
+export function useApmAwsCalls(accountId: number | undefined, from: string, to: string, service: string | undefined, caller?: string): UseQueryResult<XpApmPeerCalls, XpApiError> {
+  return useQuery<XpApmPeerCalls, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'apm-aws-calls', accountId, from, to, service ?? null, caller ?? null], enabled: accountId !== undefined && !!service,
+    queryFn: () => xampulseApi.apmAwsCalls(accountId as number, from, to, service as string, caller),
   });
 }
 

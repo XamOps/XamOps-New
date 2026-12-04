@@ -49,6 +49,10 @@ export function apmOverview(from: number, to: number): XpApmOverview {
     { id: `ext:${ACCOUNT_ID}:api.stripe.com`, label: 'api.stripe.com', kind: 'EXTERNAL', accountId: ACCOUNT_ID,
       members: [{ label: '192.0.2.10', calls: Math.round(19 * minutes), errors: Math.round(0.8 * minutes), p95Ms: 690 },
         { label: '198.51.100.24', calls: Math.round(12 * minutes), errors: Math.round(0.4 * minutes), p95Ms: 650 }] },
+    // orders-api's AWS calls, one node broken down by AWS service and region; SQS fails in one region (see apmAwsCalls).
+    { id: `aws:${ACCOUNT_ID}`, label: 'AWS APIs (2 services)', kind: 'EXTERNAL', accountId: ACCOUNT_ID,
+      members: [{ label: 's3 \u00b7 us-east-1', calls: Math.round(14 * minutes), errors: 0, p95Ms: 48 },
+        { label: 'sqs \u00b7 2 regions', calls: Math.round(9 * minutes), errors: Math.round(3 * minutes), p95Ms: 130 }] },
   ];
   const e = (from1: string, to1: string, perMin: number, errPct: number, p95: number, measured = true): XpApmMapEdge => {
     const calls = Math.round(perMin * minutes);
@@ -62,6 +66,7 @@ export function apmOverview(from: number, to: number): XpApmOverview {
     e(svcId('orders-api'), `db:${ACCOUNT_ID}:postgresql:demo-orders-db`, 252, 0, 38),
     e(svcId('inventory-worker'), `db:${ACCOUNT_ID}:postgresql:demo-orders-db`, 30, 0, 12),
     e(svcId('payments'), `ext:${ACCOUNT_ID}:api.stripe.com`, 31, 3.9, 680),
+    e(svcId('orders-api'), `aws:${ACCOUNT_ID}`, 23, 13, 120),
   ];
   return { services, nodes, edges, mapSampled: sampled,
     notes: sampled ? [`Calls between services are counted from one trace in ${Math.ceil(minutes / 360)} for this range, then scaled up: narrow the range for exact numbers. Calls to databases and remote hosts are exact.`] : [] };
@@ -114,8 +119,22 @@ export function apmService(service: string, from: number, to: number, host?: str
   });
   const hosts = (host ? [host] : s.hosts).map((h) => ({ instanceId: h, calls: Math.round(calls / (host ? 1 : s.hosts.length)), errors: Math.round(errors / (host ? 1 : s.hosts.length)) }));
   const rows = apmTraces(from, to, { service, limit: 60 });
+  // The same hours yesterday and last week: checkout got slower and fails more since yesterday's release (DEMO figures).
+  const comparisons = ([['yesterday', 86_400], ['last week', 7 * 86_400]] as const).filter(([, off]) => to - from <= off * 1000).map(([label, off]) => ({
+    label, offsetSec: off, from: new Date(from - off * 1000).toISOString(), to: new Date(to - off * 1000).toISOString(),
+    summary: { ...summary, p95Ms: round(s.p95 / (label === 'yesterday' ? 1.18 : 1.05)), perMinute: round(summary.perMinute * 0.94) },
+    endpoints: endpoints.map((o) => (o.name === 'GET /checkout'
+      ? { ...o, p95Ms: round((o.p95Ms ?? 0) / (label === 'yesterday' ? 1.5 : 1.1)), errorPct: label === 'yesterday' ? 0.8 : 2.9 }
+      : { ...o, p95Ms: round((o.p95Ms ?? 0) * 0.97) })),
+  }));
   return { accountId: ACCOUNT_ID, service, from: new Date(from).toISOString(), to: new Date(to).toISOString(), stepSec, summary, series, endpoints, callsOut, hosts,
-    slowest: [...rows].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10), failed: rows.filter((x) => x.status === 'ERROR').slice(0, 10) };
+    slowest: [...rows].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10), failed: rows.filter((x) => x.status === 'ERROR').slice(0, 10), comparisons };
+}
+
+/** Where a demo service runs: its hosts and its container (the changes on its charts are theirs). */
+export function apmServicePlaces(service: string): { hosts: string[]; container?: string } | null {
+  const s = SERVICES.find((x) => x.name === service);
+  return s ? { hosts: s.hosts, container: s.container } : null;
 }
 
 const traceId = (i: number) => `dec0de${i.toString(16).padStart(26, '0')}`;
@@ -182,6 +201,23 @@ export function apmPeerCalls(peers: string[], from: number, to: number, caller?:
       p50Ms: 180, p95Ms: 3000, lastSeen: new Date(to - 40_000).toISOString(), exampleTraceId: traceId(4), exampleAt: new Date(to - 4 * 37_000).toISOString(), exampleFailed: true });
   }
   return { peers, calls };
+}
+
+/** What the demo shop asked of one AWS service, endpoint by endpoint: SQS is refused in eu-west-1. DEMO figures. */
+export function apmAwsCalls(service: string, from: number, to: number, caller?: string): XpApmPeerCalls {
+  const minutes = Math.max(1, (to - from) / MIN);
+  if (caller && caller !== 'orders-api') return { peers: [], recognized: `AWS ${service}`, calls: [] };
+  const row = (peer: string, request: string, perMin: number, failedPct: number, codes: number[], p95: number, k: number, errorMessage?: string): XpApmPeerCall => {
+    const n = Math.round(perMin * minutes);
+    return { caller: 'orders-api', peer, request, calls: n, failed: Math.round((n * failedPct) / 100), noResponse: 0, statusCodes: codes, p50Ms: round(p95 * 0.4), p95Ms: p95,
+      lastSeen: new Date(to - 25_000).toISOString(), exampleTraceId: traceId(40 + k), exampleAt: new Date(to - (k + 2) * 41_000).toISOString(), exampleFailed: failedPct > 0, errorMessage };
+  };
+  const calls = service === 'sqs'
+    ? [row('sqs.eu-west-1.amazonaws.com', 'POST /', 3, 100, [403], 95, 1,
+      'AccessDenied: orders-api-role is not authorized to perform sqs:SendMessage on arn:aws:sqs:eu-west-1:123456789012:orders-eu (DEMO)'),
+    row('sqs.us-east-1.amazonaws.com', 'POST /', 6, 0, [200], 140, 2)]
+    : service === 's3' ? [row('s3.us-east-1.amazonaws.com', 'PUT /demo-invoices/{id}', 14, 0, [200], 48, 3)] : [];
+  return { peers: [...new Set(calls.map((c) => c.peer ?? ''))], recognized: `AWS ${service}`, calls };
 }
 
 /** Endpoints seen specifically on one service-to-service edge in the demo shop. */

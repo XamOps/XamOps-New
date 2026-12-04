@@ -406,6 +406,69 @@ class AgentEnrollmentFlowTest {
     }
 
     @Test
+    void theInstallReportIsKeptForSetupWithOnlyKnownValues() {
+        EnrollResponse e = enrolled();
+        XpAgent agent = sessions.authenticate(e.accessToken()).orElseThrow();
+        assertTrue(sessions.recordInstall(agent, new com.xammer.cloud.xampulse.dto.agent.InstallReport("1.6.0", "ok", "", "unsupported", "kernel 4.14.336 has no BTF")));
+        var info = InstanceCandidateService.agentInfo(agent, Instant.now());
+        assertEquals("unsupported", info.tracing().state());
+        assertEquals("kernel 4.14.336 has no BTF", info.tracing().reason());
+        assertEquals("1.6.0", info.install().release());
+        assertEquals("ok", info.install().result());
+        assertNull(info.install().detail());
+
+        // A run that stopped at the release says nothing about the tracer: its last state stays.
+        assertTrue(sessions.recordInstall(agent, new com.xammer.cloud.xampulse.dto.agent.InstallReport("1.7.0", "failed", "release 1.7.0 is not signed by XamOps", "", "")));
+        info = InstanceCandidateService.agentInfo(agent, Instant.now());
+        assertEquals("unsupported", info.tracing().state());
+        assertEquals("failed", info.install().result());
+        assertEquals("release 1.7.0 is not signed by XamOps", info.install().detail());
+
+        for (var bad : List.of(new com.xammer.cloud.xampulse.dto.agent.InstallReport("1.6.0", "maybe", null, null, null),
+                new com.xammer.cloud.xampulse.dto.agent.InstallReport("1.6.0", "ok", null, "pwned", null),
+                new com.xammer.cloud.xampulse.dto.agent.InstallReport("../latest", "ok", null, "running", null))) {
+            assertFalse(sessions.recordInstall(agent, bad), bad.toString());
+        }
+        assertTrue(sessions.recordInstall(agent, new com.xammer.cloud.xampulse.dto.agent.InstallReport("1.6.0", "ok", null, "failed", "did not start\u0007\n" + "x".repeat(300))));
+        String reason = InstanceCandidateService.agentInfo(agent, Instant.now()).tracing().reason();
+        assertTrue(reason.length() <= 200 && reason.chars().noneMatch(Character::isISOControl), reason);
+        // An agent that never reported has neither.
+        assertNull(InstanceCandidateService.agentInfo(new XpAgent(), Instant.now()).tracing());
+    }
+
+    /**
+     * The timeline gets what a report changed, so the charts can mark it: a server's first enrolment, a new release
+     * installed, tracing starting or stopping. Nothing for the first report (nothing to compare with) or an unchanged one.
+     */
+    @Test
+    void enrolmentsReleasesAndTracingChangesGoOnTheTimeline() throws Exception {
+        com.xammer.cloud.xampulse.service.insight.EventWriter events = mock(com.xammer.cloud.xampulse.service.insight.EventWriter.class);
+        enrollment.setEvents(events);
+        sessions.setEvents(events);
+        EnrollResponse e = enrolled();
+        verify(events).record(eq(7L), eq("AGENT"), eq(INST), eq("XamPulse agent connected"), contains("1.0.0"), any());
+        XpAgent agent = sessions.authenticate(e.accessToken()).orElseThrow();
+
+        assertTrue(sessions.recordInstall(agent, new com.xammer.cloud.xampulse.dto.agent.InstallReport("1.6.0", "ok", null, "running", null)));
+        assertTrue(sessions.recordInstall(agent, new com.xammer.cloud.xampulse.dto.agent.InstallReport("1.6.0", "ok", null, "running", null)));
+        verify(events, org.mockito.Mockito.times(1)).record(anyLong(), any(), any(), any(), any(), any()); // the enrolment only
+        assertTrue(sessions.recordInstall(agent, new com.xammer.cloud.xampulse.dto.agent.InstallReport("1.7.0", "ok", null, "failed", "did not start")));
+        verify(events).record(7L, "AGENT", INST, "XamPulse agent updated to 1.7.0", "Was 1.6.0.", clock.instant());
+        verify(events).record(7L, "AGENT", INST, "Application tracing stopped", "Now failed: did not start.", clock.instant());
+
+        // A failing timeline never fails the report.
+        org.mockito.Mockito.doThrow(new java.sql.SQLException("down")).when(events).record(anyLong(), any(), any(), any(), any(), any());
+        assertTrue(sessions.recordInstall(agent, new com.xammer.cloud.xampulse.dto.agent.InstallReport("1.7.0", "ok", null, "running", null)));
+
+        assertEquals(List.of(), AgentSessionService.installChanges("1.6.0", "running", "failed", "1.7.0", "running", null).stream().map(x -> x[0]).toList(),
+                "a release that failed to install changed nothing");
+        assertEquals(List.of("Application tracing started"), AgentSessionService.installChanges(null, "unsupported", "ok", "1.7.0", "running", null)
+                .stream().map(x -> x[0]).toList());
+        assertEquals(List.of(), AgentSessionService.installChanges("1.6.0", "off", "ok", "1.6.0", "unsupported", "kernel 4.14").stream().map(x -> x[0]).toList(),
+                "from one not-running state to another is not tracing stopping");
+    }
+
+    @Test
     void accessTokensThatAreExpiredForeignOrForUnknownAgentsDoNotAuthenticate() {
         EnrollResponse e = enrolled();
         assertTrue(sessions.authenticate(e.accessToken()).isPresent());

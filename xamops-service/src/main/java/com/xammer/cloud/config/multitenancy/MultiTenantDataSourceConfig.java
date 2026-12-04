@@ -52,6 +52,14 @@ public class MultiTenantDataSourceConfig {
     @Value("${spring.datasource.hikari.master-maximum-pool-size:10}")
     private int masterMaximumPoolSize;
 
+    /**
+     * Connections the master pool keeps open while idle. Unset (-1) keeps the old
+     * behaviour of half the max. Every app server holds these open permanently against
+     * the one shared Postgres, so prod sets it low and lets idle-timeout close the rest.
+     */
+    @Value("${spring.datasource.hikari.master-minimum-idle:-1}")
+    private int masterMinimumIdle;
+
     @Value("${spring.datasource.hikari.validation-timeout:3000}")
     private long validationTimeout;
 
@@ -74,7 +82,9 @@ public class MultiTenantDataSourceConfig {
     private void applyMasterHikariSettings(HikariDataSource ds, String poolName) {
         ds.setPoolName(poolName);
         ds.setMaximumPoolSize(masterMaximumPoolSize);
-        ds.setMinimumIdle(masterMaximumPoolSize / 2);
+        ds.setMinimumIdle(masterMinimumIdle >= 0
+                ? Math.min(masterMinimumIdle, masterMaximumPoolSize)
+                : masterMaximumPoolSize / 2);
         ds.setConnectionTimeout(connectionTimeout);
         ds.setIdleTimeout(idleTimeout);
         ds.setMaxLifetime(maxLifetime);

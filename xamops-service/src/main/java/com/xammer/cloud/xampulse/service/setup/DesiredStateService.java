@@ -85,6 +85,23 @@ public class DesiredStateService {
         return OFF;
     }
 
+    /**
+     * {@code ON} or {@code OFF}: whether the tracer on this server adds a trace header to outgoing HTTP requests. Only
+     * where the tracer runs ({@link #tracing}) and the account turned connected traces on.
+     */
+    public String propagation(String awsAccountId, String instanceId) {
+        if (!ON.equals(tracing(awsAccountId, instanceId))) {
+            return OFF;
+        }
+        for (CloudAccount a : accounts.findByAwsAccountId(awsAccountId)) {
+            boolean on = configs.findByCloudAccountId(a.getId()).map(XamPulseSetupService::traceHeadersOf).orElse(false);
+            if (on && covers(a, instanceId)) {
+                return ON;
+            }
+        }
+        return OFF;
+    }
+
     /** T0 is metrics only: the agent runs no trace receiver there. A server not enrolled yet starts at T1. */
     private boolean receivesTraces(Long cloudAccountId, String instanceId) {
         return agents.findByCloudAccountIdAndInstanceId(cloudAccountId, instanceId)

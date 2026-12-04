@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Icon } from '@iconify/react';
+import AIOpsTenantsAdmin from '../components/BillOps/AIOpsTenantsAdmin';
 
 /**
  * BillOps admin: Kytte agent-observability management.
@@ -78,8 +79,8 @@ const BillOpsAdminKyttePage: React.FC = () => {
     <main className="flex-1 p-6 space-y-6">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-lg font-semibold text-[rgba(0,0,0,0.88)]">Kytte Agent Observability</h1>
-          <p className="text-sm text-[rgba(0,0,0,0.5)]">Manage the Kytte connection, detectors and monitored agents.</p>
+          <h1 className="text-lg font-semibold text-[rgba(0,0,0,0.88)]">AIOps Admin</h1>
+          <p className="text-sm text-[rgba(0,0,0,0.5)]">Manage AIOps Agent Observability tenants, and the Kytte connection, detectors and monitored agents.</p>
         </div>
         <span className="px-2 py-1 rounded-md bg-amber-100 text-amber-800 text-xs font-medium">Mock data. Changes are not saved.</span>
       </div>
@@ -88,6 +89,9 @@ const BillOpsAdminKyttePage: React.FC = () => {
         <div className="fixed top-20 right-6 z-50 px-4 py-2 bg-[rgba(0,0,0,0.88)] text-white rounded-lg shadow-xl text-sm">{toast}</div>
       )}
 
+      <AIOpsTenantsAdmin onNotice={flash} />
+
+      <h2 className="pt-2 text-sm font-semibold text-[rgba(0,0,0,0.7)]">Kytte connection</h2>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card title="Connection">
           <dl className="space-y-3 text-sm">

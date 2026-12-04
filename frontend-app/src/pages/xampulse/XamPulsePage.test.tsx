@@ -185,9 +185,52 @@ describe('XamPulsePage in demo mode', () => {
     expect(items.some((i) => /POST \/charge/.test(i.textContent ?? '') && i.getAttribute('aria-level') === '5')).toBe(true);
     // The first failed span is selected: its error says what failed.
     expect(within(drawer).getByRole('alert')).toHaveTextContent(/^Failed: com\.demo\.orders\.PaymentFailedException|^Failed/);
-    expect(within(drawer).getByRole('link', { name: 'Logs of this trace' })).toHaveAttribute('href', expect.stringContaining('trace_id%3Adec0de'));
+    expect(within(drawer).getByRole('link', { name: 'Logs with this trace id' })).toHaveAttribute('href', expect.stringContaining('trace_id%3Adec0de'));
+    // One click to the server and its logs at that minute, which needs no trace id in the logs.
+    expect(within(drawer).getByRole('link', { name: 'Server at that time' })).toHaveAttribute('href', expect.stringMatching(/\/xampulse\/hosts\/i-demo\d+.*from=.*to=/));
+    const logsThen = within(drawer).getByRole('link', { name: /^Logs (of .+|on that server) then$/ }).getAttribute('href') ?? '';
+    expect(logsThen).toMatch(/^\/xampulse\/logs\?/);
+    expect(logsThen).toMatch(/[?&]q=(container|instance)%3A/);
+    expect(logsThen).toMatch(/[?&]from=/);
     fireEvent.click(within(drawer).getByRole('button', { name: 'Close panel' }));
     expect(screen.queryByRole('dialog', { name: 'Trace' })).not.toBeInTheDocument();
+  }, 20_000);
+
+  it('APM: a service page compares with the same hours yesterday and marks what changed where it runs', async () => {
+    renderAt('/xampulse/apm?service=storefront&serviceAccount=1');
+    const endpoints = await screen.findByRole('table', { name: /Endpoints and jobs/ }, { timeout: 5000 });
+    expect(within(endpoints).getByRole('columnheader', { name: 'vs yesterday' })).toBeInTheDocument();
+    expect(screen.getByText('Changed most against the same hours yesterday:')).toBeInTheDocument();
+    expect(screen.getByText('GET /checkout fails more: 0.8% → 3.2% of requests')).toBeInTheDocument();
+    expect(screen.getByText(/^GET \/checkout is 50% slower \(p95 /)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'vs last week' }));
+    expect(await screen.findByRole('columnheader', { name: 'vs last week' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'No comparison' }));
+    await waitFor(() => expect(screen.queryByRole('columnheader', { name: /^vs / })).toBeNull());
+
+    cleanup();
+    renderAt('/xampulse/apm?service=orders-api&serviceAccount=1');
+    const list = await screen.findByRole('list', { name: 'Changes, newest first' }, { timeout: 5000 });
+    // A rolling deploy: once on each of its two servers.
+    expect(within(list).getAllByText('Container api deployed demo/api:2.14.0')).toHaveLength(2);
+    expect(within(list).queryByText(/Container worker/)).toBeNull(); // the neighbouring container's changes are not this service's
+    expect(screen.getByText('What changed where it runs')).toBeInTheDocument();
+  }, 20_000);
+
+  it('APM: an AWS service opens like any outside host, region by region, with why calls failed', async () => {
+    renderAt('/xampulse/apm');
+    fireEvent.click(await screen.findByRole('button', { name: /^AWS APIs \(2 services\): / }, { timeout: 5000 }));
+    const panel = await screen.findByRole('region', { name: 'Selected: AWS APIs (2 services)' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'sqs \u00b7 2 regions' }));
+    const table = await within(panel).findByRole('table', { name: 'Requests made, endpoint by endpoint, failed first' }, { timeout: 5000 });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent('sqs.eu-west-1.amazonaws.com');
+    expect(rows[0]).toHaveTextContent(/failed \(403\)/);
+    expect(rows[0]).toHaveTextContent(/not authorized to perform sqs:SendMessage/);
+    expect(within(rows[0]).getByRole('button', { name: 'A failed one' })).toBeInTheDocument();
+    expect(within(rows[0]).getByRole('link', { name: "orders-api's logs then" })).toHaveAttribute('href', expect.stringMatching(/q=container%3Aorders-api/));
+    expect(rows[1]).toHaveTextContent('sqs.us-east-1.amazonaws.com');
+    expect(within(panel).getByRole('heading', { name: 'What was asked of AWS sqs, endpoint by endpoint' })).toBeInTheDocument();
   }, 20_000);
 
   it('APM: an outside card says what was called on it and opens a failed example', async () => {
@@ -259,6 +302,40 @@ describe('XamPulsePage in demo mode', () => {
     await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: /Trace apps automatically/ })).not.toBeChecked(), { timeout: 5000 });
     fireEvent.click(screen.getByRole('checkbox', { name: /Trace apps automatically/ }));
     await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: /Trace apps automatically/ })).toBeChecked(), { timeout: 5000 });
+  });
+
+  it('Setup turns connected traces on and off, and only while application tracing is on', async () => {
+    renderAt('/xampulse/setup?view=sources');
+    const headers = await screen.findByRole('checkbox', { name: /Connect traces across services/ }, { timeout: 5000 });
+    expect(headers).not.toBeChecked();
+    expect(screen.getByText(/adds a standard W3C/)).toBeInTheDocument();
+    const box = () => screen.getByRole('checkbox', { name: /Connect traces across services/ });
+    // Each change is waited for until it is saved (the box is enabled again), not just shown.
+    fireEvent.click(headers);
+    await vi.waitFor(() => { expect(box()).toBeChecked(); expect(box()).toBeEnabled(); }, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Trace apps automatically/ }));
+    expect(await screen.findByText('Turn on application tracing first.', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(box()).toBeDisabled();
+    expect(box()).not.toBeChecked();
+    // Back as the demo started, for the tests that follow.
+    fireEvent.click(screen.getByRole('checkbox', { name: /Trace apps automatically/ }));
+    await vi.waitFor(() => { expect(box()).toBeEnabled(); expect(box()).toBeChecked(); }, { timeout: 5000 });
+    fireEvent.click(box());
+    await vi.waitFor(() => { expect(box()).not.toBeChecked(); expect(box()).toBeEnabled(); }, { timeout: 5000 });
+  });
+
+  it('Setup shows whether application tracing runs on each server, and APM says how many are traced', async () => {
+    renderAt('/xampulse/setup?view=agents');
+    const db = (await screen.findByText('demo-db-1', {}, { timeout: 5000 })).closest('tr') as HTMLElement;
+    expect(within(db).getByText('not supported')).toBeInTheDocument();
+    expect(within(db).getByText(/kernel 4\.14\.336 has no BTF/)).toBeInTheDocument();
+    const web = screen.getByText('demo-web-1').closest('tr') as HTMLElement;
+    expect(within(web).getByText('running')).toBeInTheDocument();
+    cleanup();
+
+    renderAt('/xampulse/apm');
+    expect(await screen.findByText('Application tracing runs on 11 of 12 servers.', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByText(/demo-db-1 \(i-demo0006\): not supported, kernel 4\.14\.336 has no BTF/)).toBeInTheDocument();
   });
 
   it('Alerts turns email on and off for a rule from the list', async () => {

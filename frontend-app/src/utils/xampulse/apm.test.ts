@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { edgeLabel, errorHealth, formatMs, formatPerMin, mapServiceCounts, selfTime, spanWhat, timeShares, tracedBy, visibleMap, waterfall } from './apm';
+import { around, changePct, edgeLabel, endpointChanges, endpointDelta, errorHealth, formatMs, formatPerMin, mapServiceCounts, outsideKey, selfTime, spanWhat, timeShares, tracedBy, visibleMap, waterfall } from './apm';
 import { CARD_W, layoutServiceMap, neighbourhood } from './serviceMapLayout';
-import type { XpApmOverview, XpApmSpan } from '../../types/xampulse';
+import type { XpApmOperation, XpApmOverview, XpApmSpan } from '../../types/xampulse';
 
 const span = (spanId: string, parentSpanId: string | undefined, startMs: number, durationMs: number, p: Partial<XpApmSpan> = {}): XpApmSpan => ({
   spanId, parentSpanId, service: 'web', name: spanId, kind: 'INTERNAL', ts: '2026-11-26T10:00:00Z', startMs, durationMs, status: 'UNSET',
@@ -178,5 +178,55 @@ describe('APM trace helpers', () => {
     const l = layoutServiceMap(loop, 1);
     expect(l.cards).toHaveLength(3);
     expect(l.lines.every((x) => x.d.startsWith('M '))).toBe(true);
+  });
+});
+
+describe('APM: endpoints against the same hours earlier', () => {
+  const op = (name: string, calls: number, p95Ms: number, errorPct = 0, extra: Partial<XpApmOperation> = {}): XpApmOperation => ({
+    name, kind: 'SERVER', entry: true, calls, errors: Math.round((calls * errorPct) / 100), errorPct, timeMs: 0, timeSharePct: 0, p95Ms, ...extra,
+  });
+
+  it('judges an endpoint only with enough requests on both sides, and only a real move', () => {
+    expect(endpointDelta(op('GET /a', 19, 900), op('GET /a', 500, 100))).toEqual({ kind: 'skip' });
+    expect(endpointDelta(op('GET /a', 100, 900, 0, { folded: 37 }), op('GET /a', 100, 100))).toEqual({ kind: 'skip' });
+    expect(endpointDelta(op('GET /a', 100, 900, 0, { held: true }), op('GET /a', 100, 100))).toEqual({ kind: 'skip' });
+    expect(endpointDelta(op('GET /a', 100, 900), undefined)).toEqual({ kind: 'new' });
+    expect(endpointDelta(op('GET /a', 100, 900), op('GET /a', 5, 100))).toEqual({ kind: 'thin', callsBefore: 5 });
+    const slower = endpointDelta(op('GET /a', 100, 246), op('GET /a', 100, 176));
+    expect(slower).toMatchObject({ kind: 'delta', p95Pct: 40, slower: true, faster: false });
+    expect(endpointDelta(op('GET /a', 100, 2), op('GET /a', 100, 1))).toMatchObject({ p95Pct: 100, slower: false }); // 1 ms more is not slower
+    expect(endpointDelta(op('GET /a', 100, 110), op('GET /a', 100, 100))).toMatchObject({ p95Pct: 10, slower: false });
+    expect(endpointDelta(op('GET /a', 100, 50), op('GET /a', 100, 100))).toMatchObject({ p95Pct: -50, faster: true });
+    expect(endpointDelta(op('GET /a', 100, 100, 3.1), op('GET /a', 100, 100, 0.2))).toMatchObject({ moreErrors: true, fewerErrors: false });
+    expect(endpointDelta(op('GET /a', 100, 100, 11), op('GET /a', 100, 100, 10))).toMatchObject({ moreErrors: false }, ); // one point is noise
+    expect(endpointDelta(op('GET /a', 100, 100, 0.5), op('GET /a', 100, 100, 4))).toMatchObject({ fewerErrors: true });
+  });
+
+  it('says what moved most, worst first', () => {
+    const now = [op('GET /api/reports', 300, 246), op('POST /login', 200, 40, 3.1), op('GET /new', 50, 10), op('GET /fast', 100, 50), op('GET /same', 100, 100)];
+    const before = [op('GET /api/reports', 280, 176), op('POST /login', 210, 40, 0.2), op('GET /fast', 100, 100), op('GET /same', 100, 101)];
+    expect(endpointChanges(now, before, 5).map((c) => c.text)).toEqual([
+      'POST /login fails more: 0.2% → 3.1% of requests',
+      'GET /api/reports is 40% slower (p95 176 ms → 246 ms)',
+      'GET /new is new (50 requests; none then)',
+      'GET /fast is 50% faster (p95 100 ms → 50 ms)',
+    ]);
+    expect(endpointChanges(now, before)).toHaveLength(3);
+    expect(endpointChanges([op('GET /same', 100, 100)], [op('GET /same', 100, 101)])).toEqual([]);
+  });
+
+  it('words a service-level move and the window around a moment', () => {
+    expect(changePct(112, 100)).toBe('+12%');
+    expect(changePct(70, 100)).toBe('\u221230%');
+    expect(changePct(100, 100)).toBe('\u00b10%');
+    expect(changePct(100, undefined)).toBeUndefined();
+    expect(changePct(100, 0)).toBeUndefined();
+    expect(around('2026-12-03T10:00:00Z', 15 * 60_000, 15 * 60_000)).toEqual({ range: null, absFrom: '2026-12-03T09:45:00.000Z', absTo: '2026-12-03T10:15:00.000Z' });
+  });
+
+  it('names an outside node by its own key, as the alerts group it', () => {
+    expect(outsideKey({ id: 'ext:7:chat.googleapis.com', label: 'chat.googleapis.com (or 2 other names)' })).toBe('chat.googleapis.com');
+    expect(outsideKey({ id: 'ext:7:XamOps-Prod-OpenObserve', label: 'XamOps-Prod-OpenObserve (stopped)' })).toBe('XamOps-Prod-OpenObserve');
+    expect(outsideKey({ id: 'ext:7:2001:db8::1', label: '2001:db8::1' })).toBe('2001:db8::1');
   });
 });

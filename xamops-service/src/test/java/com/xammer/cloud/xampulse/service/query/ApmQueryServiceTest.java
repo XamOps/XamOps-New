@@ -518,6 +518,151 @@ class ApmQueryServiceTest {
     }
 
     @Test
+    void aServicePageComparesWithYesterdayAndLastWeekAndListsTheLongTailAsOneRow() {
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("GROUP BY entry, held, kind, f_name")) {
+                return List.of(
+                        row("entry", 1L, "held", 0L, "kind", "SERVER", "name", "GET /api/reports", "db_system", "", "peer", "", "other", 0L, "n_folded", 1L,
+                                "n_calls", 100L, "n_errors", 1L, "t_ms", 9000.0, "mx_ms", 900.0, "p50", 40.0, "p95", 246.0, "p99", 500.0),
+                        row("entry", 1L, "held", 0L, "kind", "SERVER", "name", "", "db_system", "", "peer", "", "other", 1L, "n_folded", 37L,
+                                "n_calls", 50L, "n_errors", 0L, "t_ms", 1000.0, "mx_ms", 90.0, "p50", 10.0, "p95", 30.0, "p99", 60.0),
+                        row("entry", 0L, "held", 0L, "kind", "CLIENT", "name", "", "db_system", "", "peer", "", "other", 1L, "n_folded", 12L,
+                                "n_calls", 20L, "n_errors", 2L, "t_ms", 100.0, "mx_ms", 9.0, "p50", 2.0, "p95", 5.0, "p99", 9.0));
+            }
+            if (sql.contains("AND entry = 1 AND held = 0 AND service = ?") && sql.contains("GROUP BY service")) {
+                return List.of(row("service", "web", "n_calls", 150L, "n_errors", 1L, "t_ms", 10000.0, "mx_ms", 900.0, "p50", 30.0, "p95", 200.0, "p99", 450.0,
+                        "n_hosts", 1L, "last_min", 1_800_000_000L));
+            }
+            return List.of();
+        };
+        List<ScopedSql> seen = new ArrayList<>();
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, seen));
+        Instant from = TO.minusSeconds(3600);
+        XpApm.ServiceDetail d = svc.service(user, ACCOUNT, "web", from, TO, null);
+
+        assertEquals(List.of("GET /api/reports", "37 more endpoints (fewest by time, together)"), d.endpoints().stream().map(XpApm.Operation::name).toList());
+        assertEquals(37, d.endpoints().get(1).folded());
+        assertEquals(0, d.endpoints().get(0).folded());
+        assertEquals(90.0, d.endpoints().get(0).timeSharePct(), "the folded endpoints' time still counts: 9 of 10 s");
+        assertEquals("12 more calls (fewest by time, together)", d.callsOut().get(0).name());
+        assertEquals(150L, d.summary().calls());
+
+        assertEquals(List.of("yesterday", "last week"), d.comparisons().stream().map(XpApm.Comparison::label).toList());
+        XpApm.Comparison y = d.comparisons().get(0);
+        assertEquals(86_400L, y.offsetSec());
+        assertEquals(from.minusSeconds(86_400), y.from());
+        assertEquals(TO.minusSeconds(86_400), y.to());
+        assertEquals(150L, y.summary().calls());
+        assertEquals(2, y.endpoints().size(), "endpoints only, not calls out");
+        assertEquals(from.minusSeconds(7 * 86_400), d.comparisons().get(1).from());
+        assertTrue(seen.stream().anyMatch(q -> q.params().contains(from.minusSeconds(7 * 86_400).getEpochSecond())), "last week's window was read");
+
+        assertEquals(List.of("last week"), svc.service(user, ACCOUNT, "web", TO.minusSeconds(2 * 86_400), TO, null).comparisons().stream()
+                .map(XpApm.Comparison::label).toList(), "two days compare only with last week");
+        assertTrue(svc.service(user, ACCOUNT, "web", TO.minusSeconds(8 * 86_400), TO, null).comparisons().isEmpty(), "longer ranges compare with nothing");
+    }
+
+    @Test
+    void aStoppedServerOfTheAccountIsAnOutsideServiceByItsNameAndTheLongTailIsSaid() {
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("GROUP BY service, f_kind")) {
+                return List.of(
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "10.1.11.163", "other", 0L, "n_calls", 26L, "n_errors", 26L, "p95", 3.0),
+                        row("service", "web", "kind", "CLIENT", "db_system", "postgresql", "peer", "10.1.10.124", "other", 0L, "n_calls", 900L, "n_errors", 0L, "p95", 2.0),
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "10.1.12.5", "other", 0L, "n_calls", 4L, "n_errors", 4L, "p95", 1.0),
+                        row("service", "web", "kind", "", "db_system", "", "peer", "", "other", 1L, "n_folded", 51L, "n_calls", 99L, "n_errors", 0L, "p95", 1.0));
+            }
+            return sql.contains("GROUP BY service ORDER BY") ? services() : List.of();
+        };
+        PrivateAddressNames owners = mock(PrivateAddressNames.class);
+        when(owners.owners(org.mockito.ArgumentMatchers.eq(ACCOUNT), org.mockito.ArgumentMatchers.anyCollection())).thenReturn(Map.of(
+                "10.1.11.163", new PrivateAddressNames.Owner("XamOps-Prod-OpenObserve", "stopped", "i-008a7bafc0d8cb464", false),
+                "10.1.10.124", new PrivateAddressNames.Owner("xamops-prod-app", "running", "i-0app", true),
+                "10.1.12.5", new PrivateAddressNames.Owner("xamops-prod-worker", "running", "i-0wrk", true)));
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
+        svc.setAddressNames(owners);
+        XpApm.Overview o = svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO);
+
+        XpApm.MapNode stopped = o.nodes().stream().filter(n -> n.id().equals("ext:7:XamOps-Prod-OpenObserve")).findFirst().orElseThrow();
+        assertEquals("XamOps-Prod-OpenObserve (stopped)", stopped.label());
+        assertEquals("EXTERNAL", stopped.kind());
+        assertTrue(stopped.note().contains("i-008a7bafc0d8cb464") && stopped.note().contains("stopped"), stopped.note());
+        assertEquals(List.of("10.1.11.163"), stopped.members().stream().map(XpApm.Member::label).toList(), "reached at its address");
+        assertEquals(26L, o.edges().stream().filter(e -> e.to().equals(stopped.id())).findFirst().orElseThrow().errors());
+        assertTrue(o.nodes().stream().anyMatch(n -> n.kind().equals("DATABASE") && n.label().equals("postgresql on xamops-prod-app")),
+                "a database is named after the server it runs on: " + o.nodes());
+        assertTrue(o.nodes().stream().anyMatch(n -> n.id().equals("ext:7:10.1.12.5")), "a reporting server stays an address there, as in the alerts");
+        assertTrue(o.notes().stream().anyMatch(n -> n.contains("web also called 51 more destinations (99 calls)")), String.valueOf(o.notes()));
+    }
+
+    @Test
+    void aServicesChangesAreItsHostsChangesAndItsOwnContainers() {
+        Function<String, List<Map<String, Object>>> data = sql -> sql.contains("SELECT instance_id, container_id, count() AS n FROM xp_spans")
+                ? List.of(row("instance_id", "i-1", "container_id", "c-api", "n", 90L), row("instance_id", "i-2", "container_id", "", "n", 5L),
+                        row("instance_id", "i-1", "container_id", "c-unnamed", "n", 1L))
+                : List.of();
+        ContainerNameService containers = mock(ContainerNameService.class);
+        when(containers.names(ACCOUNT)).thenReturn(Map.of("c-api", "api", "c-db", "postgres"));
+        com.xammer.cloud.xampulse.service.insight.ChangeIntelligenceService changes = mock(com.xammer.cloud.xampulse.service.insight.ChangeIntelligenceService.class);
+        com.xammer.cloud.xampulse.dto.XpChange restart = new com.xammer.cloud.xampulse.dto.XpChange(TO.minusSeconds(600), "i-1", "RESTART", "Container api restarted",
+                "", "AGENT", "api", null, false, List.of());
+        when(changes.changesForService(org.mockito.ArgumentMatchers.eq(ACCOUNT), org.mockito.ArgumentMatchers.eq(List.of("i-1", "i-2")),
+                org.mockito.ArgumentMatchers.eq(java.util.Set.of("api")), any(), any())).thenReturn(List.of(restart));
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
+        assertTrue(svc.serviceChanges(user, ACCOUNT, "api", TO.minusSeconds(3600), TO, null).isEmpty(), "no change detection: no markers");
+        svc.setContainerNames(containers);
+        svc.setChanges(changes);
+        assertEquals(List.of(restart), svc.serviceChanges(user, ACCOUNT, "api", TO.minusSeconds(3600), TO, null));
+    }
+
+    /** An AWS service on the map opens like any outside host: what was asked of it, region by region, and why it failed. */
+    @Test
+    void anAwsServiceIsReadEndpointByEndpointForOneCallerOrAll() {
+        List<ScopedSql> seen = new ArrayList<>(); // the fake executor records each statement before answering it
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            List<Map<String, Object>> dns = dnsRows(sql);
+            if (dns != null) {
+                return dns;
+            }
+            if (sql.contains("GROUP BY service, f_kind")) {
+                return List.of(
+                        row("service", "xamops-service", "kind", "CLIENT", "db_system", "", "peer", "resource-explorer-2.eu-north-1.amazonaws.com", "other", 0L, "n_calls", 100L, "n_errors", 100L),
+                        row("service", "xamops-service", "kind", "CLIENT", "db_system", "", "peer", "ec2.ap-south-1.amazonaws.com", "other", 0L, "n_calls", 50L, "n_errors", 0L),
+                        row("service", "xamops-service", "kind", "CLIENT", "db_system", "", "peer", "resource-explorer-2.ap-south-1.amazonaws.com", "other", 0L, "n_calls", 40L, "n_errors", 0L),
+                        row("service", "xamops-service", "kind", "CLIENT", "db_system", "", "peer", "52.94.0.10", "other", 0L, "n_calls", 30L, "n_errors", 30L),
+                        row("service", "billops-service", "kind", "CLIENT", "db_system", "", "peer", "resource-explorer-2.us-east-1.amazonaws.com", "other", 0L, "n_calls", 5L, "n_errors", 0L),
+                        row("service", "xamops-service", "kind", "", "db_system", "", "peer", "", "other", 1L, "n_folded", 3L, "n_calls", 3L, "n_errors", 0L));
+            }
+            if (sql.contains("GROUP BY service, peer, request")) {
+                boolean sts = seen.get(seen.size() - 1).params().contains("52.94.0.10");
+                return List.of(row("service", "xamops-service", "peer", sts ? "52.94.0.10" : "resource-explorer-2.eu-north-1.amazonaws.com",
+                        "request", "POST /", "n_calls", 100L, "n_failed", 100L, "n_noresp", 0L, "codes", List.of(403L), "p50", 300.0, "p95", 900.0,
+                        "last_ms", 1_800_000_000_000L, "ex_trace", "0123456789abcdef0123456789abcdef", "ex_ms", 1_800_000_000_000L, "ex_failed", 1L,
+                        "ex_msg", "User is not authorized to perform: resource-explorer-2:Search"));
+            }
+            return List.of();
+        };
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, seen));
+        XpApm.PeerCalls rx = svc.awsCalls(user, ACCOUNT, TO.minusSeconds(3600), TO, "resource-explorer-2", "xamops-service");
+        assertEquals(List.of("resource-explorer-2.eu-north-1.amazonaws.com", "resource-explorer-2.ap-south-1.amazonaws.com"), rx.peers(),
+                "its endpoints, busiest first; not another caller's");
+        assertEquals("AWS resource-explorer-2", rx.recognized());
+        XpApm.PeerCall c = rx.calls().get(0);
+        assertEquals("resource-explorer-2.eu-north-1.amazonaws.com", c.peer());
+        assertEquals(List.of(403), c.statusCodes());
+        assertEquals("User is not authorized to perform: resource-explorer-2:Search", c.errorMessage());
+        assertEquals("0123456789abcdef0123456789abcdef", c.exampleTraceId());
+        ScopedSql q = seen.stream().filter(x -> x.sql().contains("GROUP BY service, peer, request")).reduce((a, b) -> b).orElseThrow();
+        assertTrue(q.params().contains("xamops-service") && q.params().contains("resource-explorer-2.ap-south-1.amazonaws.com"));
+
+        assertEquals(3, svc.awsCalls(user, ACCOUNT, TO.minusSeconds(3600), TO, "resource-explorer-2", null).peers().size(), "every caller's");
+        XpApm.PeerCalls sts = svc.awsCalls(user, ACCOUNT, TO.minusSeconds(3600), TO, "sts", "xamops-service");
+        assertEquals(List.of("52.94.0.10"), sts.peers(), "an address its host looked up as an STS endpoint");
+        assertEquals("sts.ap-south-1.amazonaws.com (52.94.0.10)", sts.calls().get(0).peer());
+        assertTrue(svc.awsCalls(user, ACCOUNT, TO.minusSeconds(3600), TO, "lambda", null).calls().isEmpty());
+    }
+
+    @Test
     void noDnsAnswersOrAFailedLookupLeavesTheAddresses() {
         Function<String, List<Map<String, Object>>> data = sql -> {
             if (sql.contains("FROM xp_dns_names")) {

@@ -63,6 +63,30 @@ public final class ApmPeers {
         return arm > 0 && arm * 2 >= paths.stream().filter(p -> p != null && !p.isEmpty()).count() ? "Azure Resource Manager" : null;
     }
 
+    /** RFC 1918, carrier-grade NAT, link-local and IPv6 unique-local / link-local addresses. */
+    public static boolean isPrivate(String ip) {
+        if (ip == null) {
+            return false;
+        }
+        String p = ip.toLowerCase(Locale.ROOT);
+        if (p.contains(":")) {
+            return p.startsWith("fc") || p.startsWith("fd") || p.startsWith("fe8") || p.startsWith("fe9") || p.startsWith("fea") || p.startsWith("feb");
+        }
+        String[] o = p.split("\\.");
+        if (o.length != 4) {
+            return false;
+        }
+        int a;
+        int b;
+        try {
+            a = Integer.parseInt(o[0]);
+            b = Integer.parseInt(o[1]);
+        } catch (NumberFormatException e) {
+            return false;
+        }
+        return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) || (a == 100 && b >= 64 && b <= 127) || (a == 169 && b == 254);
+    }
+
     /** A host daemon or agent rather than an app. */
     public static boolean isSystem(String service) {
         if (service == null) {

@@ -164,6 +164,8 @@ export interface XpApmMapNode {
   system?: boolean;
   /** A grouped node (all AWS APIs, the long tail of remote hosts): what it stands for, busiest first. */
   members?: XpApmMember[];
+  /** What the node is when its label alone does not say (a server of the account named from its private address). */
+  note?: string;
 }
 /** measured: exact; false when counted from one trace in N (long ranges) and scaled up. */
 export interface XpApmMapEdge { from: string; to: string; calls: number; errors: number; p95Ms?: number; measured: boolean }
@@ -174,6 +176,10 @@ export interface XpApmMapEdge { from: string; to: string; calls: number; errors:
 export interface XpApmPeerCall {
   caller: string; request: string; calls: number; failed: number; noResponse: number; statusCodes: number[];
   p50Ms?: number; p95Ms?: number; lastSeen?: string; exampleTraceId?: string; exampleAt?: string; exampleFailed: boolean;
+  /** The endpoint, when the calls are listed address by address (an AWS service region by region). */
+  peer?: string;
+  /** The latest failure's message, when the tracer saw one (a bare HTTP status has none). */
+  errorMessage?: string;
 }
 export interface XpApmPeerCalls { peers: string[]; recognized?: string; calls: XpApmPeerCall[] }
 /** One endpoint or operation observed on a parent-linked call between two traced services. */
@@ -189,6 +195,9 @@ export interface XpApmOperation {
   /** Listed, but not part of the service's requests and response times: held open by design (SockJS polling, a
    *  WebSocket upgrade), or with fromItself, a call the service made to itself over loopback (its own health check). */
   held?: boolean; fromItself?: boolean;
+  /** Not one operation but this many of the least busy, beyond what the page lists one by one (exact calls, errors and
+   *  time; percentiles over all of them). */
+  folded?: number;
 }
 /** t is epoch ms at the start of the step; perMinute and errorsPerMinute are rates over the step. */
 export interface XpApmPoint { t: number; perMinute: number; errorsPerMinute: number; p50Ms?: number; p95Ms?: number; p99Ms?: number }
@@ -196,10 +205,16 @@ export interface XpApmTraceRow {
   accountId: number; traceId: string; spanId: string; ts: string; service: string; name: string; durationMs: number; status: string;
   httpStatus?: number; instanceId?: string; containerName?: string; exceptionType?: string; spans?: number; services?: number;
 }
+/** The same window an offset earlier ("yesterday", "last week"): the service's summary then and its endpoints then. */
+export interface XpApmComparison {
+  label: string; offsetSec: number; from: string; to: string; summary?: XpApmService; endpoints: XpApmOperation[];
+}
 export interface XpApmServiceDetail {
   accountId: number; service: string; from: string; to: string; stepSec: number; summary?: XpApmService; series: XpApmPoint[];
   endpoints: XpApmOperation[]; callsOut: XpApmOperation[]; hosts: { instanceId: string; calls: number; errors: number }[];
   slowest: XpApmTraceRow[]; failed: XpApmTraceRow[];
+  /** Only the offsets no shorter than the range (yesterday up to a day, last week up to a week). */
+  comparisons?: XpApmComparison[];
 }
 export interface XpApmSpan {
   spanId: string; parentSpanId?: string; service: string; name: string; kind: string; ts: string; startMs: number; durationMs: number;
@@ -287,7 +302,8 @@ export interface XpMetricQueryResponse { stepSec: number; series: XpMetricSeries
 export interface XpMetricCatalogEntry { name: string; unit: string; kind: 'GAUGE' | 'COUNTER'; labelKeys: string[] }
 
 // ---- alerts ----
-export type XpConditionType = 'METRIC_THRESHOLD' | 'LOG_COUNT' | 'HEARTBEAT_MISSING' | 'METRIC_ANOMALY' | 'FORECAST';
+export type XpConditionType = 'METRIC_THRESHOLD' | 'LOG_COUNT' | 'HEARTBEAT_MISSING' | 'METRIC_ANOMALY' | 'FORECAST'
+  | 'APM_ERROR_RATE' | 'APM_LATENCY' | 'APM_OUTSIDE_ERRORS';
 export type XpRuleSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
 export interface XpAlertRule {
   id?: number; version?: number; name: string; enabled: boolean; severity: XpRuleSeverity;
@@ -351,11 +367,19 @@ export interface XpSetupOverview {
   coveragePct: number; lastDataAt: string | null;
   /** Application tracing (eBPF) on covered Linux servers; absent from older backends, which means on. */
   appTracing?: boolean;
+  /** Connected traces: the tracer adds a W3C traceparent header to outgoing plain-HTTP requests. Off unless turned on. */
+  traceHeaders?: boolean;
 }
 export interface XpInstanceCandidate {
   instanceId: string; name: string; region: string; platform?: 'LINUX' | 'WINDOWS'; state: string; tags: Record<string, string>;
   ssmManaged: boolean | null; inScope: boolean; collectionLevel: XpCollectionLevel;
-  agent: { version?: string; lastSeenAt?: string; status: XpAgentStatus };
+  agent: {
+    version?: string; lastSeenAt?: string; status: XpAgentStatus;
+    /** From the install document's last report: whether application tracing runs, and why not. */
+    tracing?: { state: string; reason?: string };
+    /** The last install run: its release, ok or failed, and what failed. */
+    install?: { release?: string; result: 'ok' | 'failed'; detail?: string; at?: string };
+  };
 }
 export interface XpBucketCandidate {
   name: string; region: string; encryption: 'NONE' | 'SSE_S3' | 'SSE_KMS' | 'UNKNOWN'; versioning: boolean | null; publicAccessBlocked: boolean | null;

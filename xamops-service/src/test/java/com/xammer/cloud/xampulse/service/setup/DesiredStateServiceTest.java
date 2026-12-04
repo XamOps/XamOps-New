@@ -132,6 +132,20 @@ class DesiredStateServiceTest {
     }
 
     @Test
+    void connectedTracesAreOffUntilTheAccountTurnsThemOnAndOnlyWhereTheTracerRuns() {
+        assertEquals("OFF", service.propagation(AWS, INST), "off by default: it changes outgoing traffic");
+        XpAccountConfig c = new XpAccountConfig();
+        c.setCloudAccountId(7L);
+        c.setState("CONNECTED");
+        c.setSettingsJson("{\"traceHeaders\":\"on\"}");
+        when(configs.findByCloudAccountId(7L)).thenReturn(Optional.of(c));
+        assertEquals("ON", service.propagation(AWS, INST));
+        assertEquals("OFF", service.propagation(AWS, "i-0fffffffffffffff0"), "not a covered server");
+        c.setSettingsJson("{\"traceHeaders\":\"on\",\"appTracing\":\"off\"}");
+        assertEquals("OFF", service.propagation(AWS, INST), "no tracer, no header");
+    }
+
+    @Test
     void whatTheInstallerSkipsNeverRunsTheTracer() {
         assertEquals("OFF", service.tracing(AWS, "i-0fffffffffffffff0"));
         assertEquals("OFF", service.tracing("999999999999", INST));

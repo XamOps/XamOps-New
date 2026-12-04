@@ -8,7 +8,8 @@ import type { XpAlertRule, XpChannel } from '../../../types/xampulse';
  * (HostQueryService CPU_BUSY, MEMORY_USED, DISK_FULLEST). Every choice here maps one way to a condition and back, so a
  * rule made with the form opens in the form again; anything else opens as a custom rule.
  */
-export type WatchId = 'cpu' | 'memory' | 'disk' | 'load' | 'heartbeat' | 'errors' | 'disk_forecast' | 'cpu_unusual' | 'memory_unusual';
+export type WatchId = 'cpu' | 'memory' | 'disk' | 'load' | 'heartbeat' | 'errors' | 'disk_forecast' | 'cpu_unusual' | 'memory_unusual'
+  | 'svc_errors' | 'svc_latency' | 'outside_errors';
 export type Direction = 'above' | 'below';
 
 export interface Watch {
@@ -16,8 +17,12 @@ export interface Watch {
   label: string;
   /** One line under the choice: what exactly is measured. */
   help: string;
-  /** What the user sets: a percentage, a plain number, a count of lines, a number of days, or nothing. */
-  input: 'percent' | 'number' | 'count' | 'days' | 'none';
+  /** What the user sets: a percentage, a plain number, a count of lines, a number of days, milliseconds, or nothing. */
+  input: 'percent' | 'number' | 'count' | 'days' | 'ms' | 'none';
+  /** Where it sits in the list. */
+  group: 'Servers' | 'Logs' | 'Applications (APM)';
+  /** APM choices watch every service (or outside service) or one picked by name. */
+  target?: 'service' | 'outside';
   directions: Direction[];
   defaultValue?: number;
   defaultWindow: string;
@@ -29,15 +34,18 @@ export interface Watch {
 }
 
 export const WATCHES: Watch[] = [
-  { id: 'cpu', label: 'CPU busy', help: 'Share of CPU time not idle, across all cores (as Hosts shows it).', input: 'percent', directions: ['above', 'below'], defaultValue: 90, defaultWindow: '5m', defaultFor: '10m', hasWindow: true, hasFor: true, severity: 'HIGH' },
-  { id: 'memory', label: 'Memory used', help: 'Share of memory in use (as Hosts shows it).', input: 'percent', directions: ['above', 'below'], defaultValue: 90, defaultWindow: '5m', defaultFor: '10m', hasWindow: true, hasFor: true, severity: 'HIGH' },
-  { id: 'disk', label: 'Disk space used', help: 'The fullest disk on the server (as Hosts shows it).', input: 'percent', directions: ['above'], defaultValue: 85, defaultWindow: '5m', defaultFor: '10m', hasWindow: true, hasFor: true, severity: 'HIGH' },
-  { id: 'load', label: 'Load average (5 minutes)', help: 'Processes running or waiting for CPU. Compare it with the number of cores.', input: 'number', directions: ['above'], defaultValue: 4, defaultWindow: '5m', defaultFor: '10m', hasWindow: true, hasFor: true, severity: 'MEDIUM' },
-  { id: 'heartbeat', label: 'Server stops reporting', help: 'The agent sent nothing (server down, stopped, or cut off).', input: 'none', directions: [], defaultWindow: '5m', defaultFor: '0m', hasWindow: true, hasFor: false, severity: 'CRITICAL' },
-  { id: 'errors', label: 'Error log lines', help: 'Log lines with severity error or worse.', input: 'count', directions: ['above'], defaultValue: 10, defaultWindow: '5m', defaultFor: '0m', hasWindow: true, hasFor: false, severity: 'HIGH' },
-  { id: 'disk_forecast', label: 'Disk will fill up', help: 'Forecast from the last 14 days of disk use.', input: 'days', directions: [], defaultValue: 7, defaultWindow: '1h', defaultFor: '0m', hasWindow: false, hasFor: false, severity: 'MEDIUM' },
-  { id: 'cpu_unusual', label: 'Unusual CPU', help: 'CPU outside the range XamPulse learned for this server at this hour of the week.', input: 'none', directions: [], defaultWindow: '15m', defaultFor: '15m', hasWindow: true, hasFor: true, severity: 'MEDIUM' },
-  { id: 'memory_unusual', label: 'Unusual memory', help: 'Memory outside the range XamPulse learned for this server at this hour of the week.', input: 'none', directions: [], defaultWindow: '15m', defaultFor: '15m', hasWindow: true, hasFor: true, severity: 'MEDIUM' },
+  { id: 'cpu', label: 'CPU busy', help: 'Share of CPU time not idle, across all cores (as Hosts shows it).', input: 'percent', group: 'Servers', directions: ['above', 'below'], defaultValue: 90, defaultWindow: '5m', defaultFor: '10m', hasWindow: true, hasFor: true, severity: 'HIGH' },
+  { id: 'memory', label: 'Memory used', help: 'Share of memory in use (as Hosts shows it).', input: 'percent', group: 'Servers', directions: ['above', 'below'], defaultValue: 90, defaultWindow: '5m', defaultFor: '10m', hasWindow: true, hasFor: true, severity: 'HIGH' },
+  { id: 'disk', label: 'Disk space used', help: 'The fullest disk on the server (as Hosts shows it).', input: 'percent', group: 'Servers', directions: ['above'], defaultValue: 85, defaultWindow: '5m', defaultFor: '10m', hasWindow: true, hasFor: true, severity: 'HIGH' },
+  { id: 'load', label: 'Load average (5 minutes)', help: 'Processes running or waiting for CPU. Compare it with the number of cores.', input: 'number', group: 'Servers', directions: ['above'], defaultValue: 4, defaultWindow: '5m', defaultFor: '10m', hasWindow: true, hasFor: true, severity: 'MEDIUM' },
+  { id: 'heartbeat', label: 'Server stops reporting', help: 'The agent sent nothing (server down, stopped, or cut off).', input: 'none', group: 'Servers', directions: [], defaultWindow: '5m', defaultFor: '0m', hasWindow: true, hasFor: false, severity: 'CRITICAL' },
+  { id: 'disk_forecast', label: 'Disk will fill up', help: 'Forecast from the last 14 days of disk use.', input: 'days', group: 'Servers', directions: [], defaultValue: 7, defaultWindow: '1h', defaultFor: '0m', hasWindow: false, hasFor: false, severity: 'MEDIUM' },
+  { id: 'cpu_unusual', label: 'Unusual CPU', help: 'CPU outside the range XamPulse learned for this server at this hour of the week.', input: 'none', group: 'Servers', directions: [], defaultWindow: '15m', defaultFor: '15m', hasWindow: true, hasFor: true, severity: 'MEDIUM' },
+  { id: 'memory_unusual', label: 'Unusual memory', help: 'Memory outside the range XamPulse learned for this server at this hour of the week.', input: 'none', group: 'Servers', directions: [], defaultWindow: '15m', defaultFor: '15m', hasWindow: true, hasFor: true, severity: 'MEDIUM' },
+  { id: 'errors', label: 'Error log lines', help: 'Log lines with severity error or worse.', input: 'count', group: 'Logs', directions: ['above'], defaultValue: 10, defaultWindow: '5m', defaultFor: '0m', hasWindow: true, hasFor: false, severity: 'HIGH' },
+  { id: 'svc_errors', label: 'Service error rate', help: 'Share of a service\'s requests that failed, as APM shows it. Judged once the service had 20 requests in the window.', input: 'percent', group: 'Applications (APM)', target: 'service', directions: ['above'], defaultValue: 5, defaultWindow: '5m', defaultFor: '5m', hasWindow: true, hasFor: true, severity: 'HIGH' },
+  { id: 'svc_latency', label: 'Service response time (p95)', help: 'The time 95% of a service\'s requests finish within, as APM shows it. Judged once the service had 5 requests in the window.', input: 'ms', group: 'Applications (APM)', target: 'service', directions: ['above'], defaultValue: 1000, defaultWindow: '5m', defaultFor: '10m', hasWindow: true, hasFor: true, severity: 'MEDIUM' },
+  { id: 'outside_errors', label: 'Outside service failing', help: 'Share of calls your services make to an outside API or host that failed (databases and your own services are left out). Judged once there were 20 calls in the window.', input: 'percent', group: 'Applications (APM)', target: 'outside', directions: ['above'], defaultValue: 20, defaultWindow: '10m', defaultFor: '5m', hasWindow: true, hasFor: true, severity: 'MEDIUM' },
 ];
 
 export const watchById = (id: WatchId): Watch => WATCHES.find((w) => w.id === id) as Watch;
@@ -47,7 +55,8 @@ export const WINDOWS: [string, string][] = [['1m', '1 minute'], ['5m', '5 minute
 export const HOLDS: [string, string][] = [['0m', 'immediately'], ['1m', '1 minute'], ['5m', '5 minutes'], ['10m', '10 minutes'], ['15m', '15 minutes'], ['30m', '30 minutes'], ['1h', '1 hour']];
 export const durationWords = (d: string): string => [...WINDOWS, ...HOLDS].find(([v]) => v === d)?.[1] ?? d;
 
-export interface Simple { watch: WatchId; direction: Direction; value: number; window: string; hold: string }
+/** target: the one service or outside service an APM choice watches; absent means all of them. */
+export interface Simple { watch: WatchId; direction: Direction; value: number; window: string; hold: string; target?: string }
 
 const CPU = 'system.cpu.utilization';
 const MEMORY = 'system.memory.utilization';
@@ -81,7 +90,21 @@ export function toCondition(s: Simple): XpAlertRule['condition'] {
       return { ...base, type: 'METRIC_ANOMALY', metric: CPU, op: '>' };
     case 'memory_unusual':
       return { ...base, type: 'METRIC_ANOMALY', metric: MEMORY, op: '>' };
+    // APM: a percentage (not a fraction) or milliseconds, as the APM page shows them. No traffic means nothing failing.
+    case 'svc_errors':
+      return { ...base, type: 'APM_ERROR_RATE', op: '>', value: s.value, filters: s.target ? [{ k: 'service', op: '=', v: s.target }] : [], noData: 'OK' };
+    case 'svc_latency':
+      return { ...base, type: 'APM_LATENCY', op: '>', value: s.value, filters: s.target ? [{ k: 'service', op: '=', v: s.target }] : [], noData: 'OK' };
+    case 'outside_errors':
+      return { ...base, type: 'APM_OUTSIDE_ERRORS', op: '>', value: s.value, filters: s.target ? [{ k: 'peer', op: '=', v: s.target }] : [], noData: 'OK' };
   }
+}
+
+/** The one name an APM condition watches, undefined for all of them, or null when its filters are not a single name. */
+function apmTarget(c: XpAlertRule['condition'], key: 'service' | 'peer'): string | undefined | null {
+  if (!c.filters || c.filters.length === 0) return undefined;
+  const f = c.filters[0];
+  return c.filters.length === 1 && f.k === key && f.op === '=' && f.v ? f.v : null;
 }
 
 const onlyFilter = (c: XpAlertRule['condition'], k: string, v: string): boolean =>
@@ -110,6 +133,12 @@ export function fromCondition(c: XpAlertRule['condition']): Simple | null {
   if (c.type === 'HEARTBEAT_MISSING') return { ...t, watch: 'heartbeat', direction: 'above', value: 0 };
   if (c.type === 'LOG_COUNT' && c.query === ERRORS && c.op === '>' && c.value !== undefined) return { ...t, watch: 'errors', direction: 'above', value: c.value };
   if (c.type === 'FORECAST' && (c.metric ?? DISK) === DISK) return { ...t, watch: 'disk_forecast', direction: 'above', value: c.forecastDays ?? 7 };
+  if ((c.type === 'APM_ERROR_RATE' || c.type === 'APM_LATENCY' || c.type === 'APM_OUTSIDE_ERRORS') && c.op === '>' && c.value !== undefined) {
+    const target = apmTarget(c, c.type === 'APM_OUTSIDE_ERRORS' ? 'peer' : 'service');
+    if (target === null) return null;
+    const watch: WatchId = c.type === 'APM_ERROR_RATE' ? 'svc_errors' : c.type === 'APM_LATENCY' ? 'svc_latency' : 'outside_errors';
+    return { ...t, watch, direction: 'above', value: c.value, ...(target ? { target } : {}) };
+  }
   if (c.type === 'METRIC_ANOMALY' && noFilters(c)) {
     if (c.metric === CPU) return { ...t, watch: 'cpu_unusual', direction: 'above', value: 0 };
     if (c.metric === MEMORY) return { ...t, watch: 'memory_unusual', direction: 'above', value: 0 };
@@ -123,11 +152,17 @@ export const defaults = (id: WatchId): Simple => {
 };
 
 const amount = (s: Simple, w: Watch): string =>
-  w.input === 'percent' ? `${s.value}%` : w.input === 'count' ? `${s.value} lines` : String(s.value);
+  w.input === 'percent' ? `${s.value}%` : w.input === 'count' ? `${s.value} lines` : w.input === 'ms' ? `${s.value} ms` : String(s.value);
 
 /** A short name for the rule, e.g. "CPU busy above 90%". */
 export function simpleName(s: Simple): string {
   const w = watchById(s.watch);
+  switch (w.id) {
+    case 'svc_errors': return `${s.target ?? 'Any service'}: errors above ${amount(s, w)}`;
+    case 'svc_latency': return `${s.target ?? 'Any service'}: p95 above ${amount(s, w)}`;
+    case 'outside_errors': return `${s.target ?? 'An outside service'}: failing above ${amount(s, w)}`;
+    default: break;
+  }
   switch (w.input) {
     case 'percent': case 'number': return `${w.label} ${s.direction} ${amount(s, w)}`;
     case 'count': return `${w.label} above ${s.value} in ${durationWords(s.window)}`;
@@ -144,6 +179,9 @@ export function simpleSentence(s: Simple): string {
     case 'heartbeat': return `a server stops reporting for ${durationWords(s.window)}`;
     case 'errors': return `more than ${s.value} error log lines arrive in ${durationWords(s.window)}`;
     case 'disk_forecast': return `a disk is forecast to fill within ${s.value} days`;
+    case 'svc_errors': return `more than ${amount(s, w)} of ${s.target ? `${s.target}'s` : 'a service\'s'} requests fail (over ${durationWords(s.window)})${hold}`;
+    case 'svc_latency': return `${s.target ? `${s.target}'s` : 'a service\'s'} p95 response time is above ${amount(s, w)} (over ${durationWords(s.window)})${hold}`;
+    case 'outside_errors': return `more than ${amount(s, w)} of calls to ${s.target ?? 'an outside service'} fail (over ${durationWords(s.window)})${hold}`;
     case 'cpu_unusual': case 'memory_unusual': return `${w.label.replace('Unusual ', '').toLowerCase()} leaves its normal range (over ${durationWords(s.window)})${hold}`;
     default: return `${w.label.toLowerCase()} is ${s.direction} ${amount(s, w)} (averaged over ${durationWords(s.window)})${hold}`;
   }

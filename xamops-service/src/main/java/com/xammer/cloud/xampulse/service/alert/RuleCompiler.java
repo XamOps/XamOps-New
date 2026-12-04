@@ -25,7 +25,14 @@ import java.util.regex.Pattern;
 @Service("xpRuleCompiler")
 public class RuleCompiler {
 
-    static final Set<String> TYPES = Set.of("METRIC_THRESHOLD", "LOG_COUNT", "HEARTBEAT_MISSING", "METRIC_ANOMALY", "FORECAST");
+    static final Set<String> TYPES = Set.of("METRIC_THRESHOLD", "LOG_COUNT", "HEARTBEAT_MISSING", "METRIC_ANOMALY", "FORECAST",
+            "APM_ERROR_RATE", "APM_LATENCY", "APM_OUTSIDE_ERRORS");
+    /**
+     * Traced requests a service (or calls an outside service) needs in the window before its error rate is judged: one
+     * failed request out of one is not a 100% error rate worth waking anyone for. Response time needs fewer.
+     */
+    public static final int APM_MIN_CALLS_RATE = 20;
+    public static final int APM_MIN_CALLS_LATENCY = 5;
     static final Set<String> SEVERITIES = Set.of("CRITICAL", "HIGH", "MEDIUM", "LOW");
     static final Set<String> OPS = Set.of(">", ">=", "<", "<=");
     static final Set<String> THRESHOLD_AGGS = Set.of("avg", "min", "max", "sum", "p95");
@@ -107,6 +114,22 @@ public class RuleCompiler {
                     throw XamPulseException.invalid("A normal-range rule watches the host's whole value; remove the label filters.");
                 }
             }
+            case "APM_ERROR_RATE", "APM_OUTSIDE_ERRORS" -> {
+                requireOp(c);
+                requireValue(c);
+                if (c.value() < 0 || c.value() > 100) {
+                    throw XamPulseException.invalid("An error rate is a percentage between 0 and 100.");
+                }
+                apmTarget(c);
+            }
+            case "APM_LATENCY" -> {
+                requireOp(c);
+                requireValue(c);
+                if (c.value() <= 0 || c.value() > 600_000) {
+                    throw XamPulseException.invalid("Enter a response time in milliseconds, above 0 and at most 600000.");
+                }
+                apmTarget(c);
+            }
             case "FORECAST" -> {
                 if (c.forecastDays() == null || c.forecastDays() < 1 || c.forecastDays() > 90) {
                     throw XamPulseException.invalid("Choose a forecast horizon between 1 and 90 days.");
@@ -162,6 +185,8 @@ public class RuleCompiler {
                         .orElse(new MetricSpec(spec.metric(), "avg", spec.groupBy(), spec.filters())));
             }
             case "LOG_COUNT" -> sql = builder.alertLogCount(scope, query(c));
+            case "APM_ERROR_RATE", "APM_LATENCY" -> sql = builder.alertApmServices(scope, apmTarget(c));
+            case "APM_OUTSIDE_ERRORS" -> sql = builder.alertApmOutside(scope);
             case "HEARTBEAT_MISSING" -> {
                 scope = new QueryScope(List.of(accountId), now.minus(Duration.ofHours(24)), now, List.of(), instances, List.of(), List.of());
                 sql = builder.lastHeartbeat(scope);
@@ -175,6 +200,26 @@ public class RuleCompiler {
             default -> throw XamPulseException.invalid("Unknown condition type.");
         }
         return new Compiled(accountId, window, hold(c), scope, sql, c.type());
+    }
+
+    /**
+     * The one service (APM_ERROR_RATE, APM_LATENCY) or outside service (APM_OUTSIDE_ERRORS, by the name the APM page shows)
+     * the rule watches, or null for all of them. Given as the only filter: {"k": "service" or "peer", "op": "=", "v": name}.
+     */
+    public static String apmTarget(XpCondition c) {
+        if (c.filters() == null || c.filters().isEmpty()) {
+            return null;
+        }
+        boolean outside = "APM_OUTSIDE_ERRORS".equals(c.type());
+        XpMetricFilter f = c.filters().get(0);
+        if (c.filters().size() != 1 || !(outside ? "peer" : "service").equals(f.k()) || !"=".equals(f.op())) {
+            throw XamPulseException.invalid(outside ? "Watch every outside service, or one by name." : "Watch every service, or one by name.");
+        }
+        String v = f.v();
+        if (v == null || v.isBlank() || v.length() > 200 || v.chars().anyMatch(Character::isISOControl)) {
+            throw XamPulseException.invalid(outside ? "That outside service name is not valid." : "That service name is not valid.");
+        }
+        return v;
     }
 
     static MetricSpec spec(XpCondition c, String metric) {

@@ -12,7 +12,20 @@ import { RuleEditor, blankRule } from '../../components/XamPulse/alerts/RuleEdit
 import { emailChannelIds, sendsEmail, withEmail } from '../../components/XamPulse/alerts/watches';
 import { useAuth } from '../../contexts/AuthContext';
 import { useIsXpAdmin } from '../../components/XamPulse/shell/useXamTabAccess';
-import { xamPulseHostPath } from '../../constants/xampulseTabs';
+import { xamPulseHostPath, xamPulseServicePath } from '../../constants/xampulseTabs';
+
+/** APM alert groups are services and outside services, not hosts (ApmAlertSignals on the server). */
+const SERVICE_GROUP = 'service:';
+const OUTSIDE_GROUP = 'outside:';
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+function impacted(ids: string[]): string {
+  const services = ids.filter((id) => id.startsWith(SERVICE_GROUP)).length;
+  const outside = ids.filter((id) => id.startsWith(OUTSIDE_GROUP)).length;
+  const hosts = ids.length - services - outside;
+  const parts = [hosts || (!services && !outside) ? plural(hosts, 'impacted host', 'impacted hosts') : '', services ? plural(services, 'service', 'services') : '',
+    outside ? plural(outside, 'outside service', 'outside services') : ''].filter(Boolean);
+  return parts.join(' · ');
+}
 import { formatAgo, formatDateTime } from '../../utils/xampulse/format';
 import type { XpAlertRule, XpChannelInput, XpIncident } from '../../types/xampulse';
 
@@ -56,8 +69,12 @@ const IncidentsView: React.FC = () => {
                 <span className="xp-item__meta">opened <span className="xp-mono">{formatAgo(i.openedAt)}</span></span>
               </div>
               <p className="xp-item__body">{i.summary}</p>
-              <div className="xp-location">Account {i.accountId} · {i.instanceIds.length} impacted host{i.instanceIds.length === 1 ? '' : 's'} · {i.ruleIds.length} rule{i.ruleIds.length === 1 ? '' : 's'}{i.ackBy ? ` · acknowledged by ${i.ackBy}` : ''}{i.resolvedAt ? ` · resolved ${formatAgo(i.resolvedAt)}` : ''}</div>
-              {i.instanceIds.length > 0 && <div className="xp-item__actions">{i.instanceIds.map((id) => <Link key={id} className="xp-btn xp-btn--sm" to={ctx.link(xamPulseHostPath(id, i.accountId))}>{id}</Link>)}</div>}
+              <div className="xp-location">Account {i.accountId} · {impacted(i.instanceIds)} · {i.ruleIds.length} rule{i.ruleIds.length === 1 ? '' : 's'}{i.ackBy ? ` · acknowledged by ${i.ackBy}` : ''}{i.resolvedAt ? ` · resolved ${formatAgo(i.resolvedAt)}` : ''}</div>
+              {i.instanceIds.length > 0 && <div className="xp-item__actions">{i.instanceIds.map((id) => (
+                id.startsWith(SERVICE_GROUP) ? <Link key={id} className="xp-btn xp-btn--sm" to={ctx.link(xamPulseServicePath(id.slice(SERVICE_GROUP.length), i.accountId))}>{id.slice(SERVICE_GROUP.length)}</Link>
+                  : id.startsWith(OUTSIDE_GROUP) ? <span key={id} className="xp-pill xp-pill--info" title="An outside service your apps call">{id.slice(OUTSIDE_GROUP.length)}</span>
+                    : <Link key={id} className="xp-btn xp-btn--sm" to={ctx.link(xamPulseHostPath(id, i.accountId))}>{id}</Link>
+              ))}</div>}
               <div className="xp-row">
                 <button type="button" className="xp-btn" disabled={act.isPending || i.state !== 'OPEN'} onClick={() => act.mutate({ id: i.id, verb: 'ack' })}>Acknowledge</button>
                 <button type="button" className="xp-btn" disabled={act.isPending || i.state === 'RESOLVED'} onClick={() => act.mutate({ id: i.id, verb: 'snooze' })}>Snooze 1h</button>

@@ -6,7 +6,7 @@
  * shows the DEMO banner and pills. Hosts are named demo-* with instance ids i-demo*.
  */
 import { XpApiError } from '../api/xampulseErrors';
-import { apmOverview, apmPeerCalls, apmService, apmServiceCalls, apmTrace, apmTraces } from './xampulseApmDemo';
+import { apmAwsCalls, apmOverview, apmPeerCalls, apmService, apmServiceCalls, apmServicePlaces, apmTrace, apmTraces } from './xampulseApmDemo';
 import type {
   XpAccountRef, XpAlertRule, XpAttentionItem, XpLogNoise, XpLogNoiseFinding, XpInfraConnection, XpInfraProcess, XpInfraRelation, XpInfraResource, XpInfrastructure, XpBucketCandidate, XpChange, XpChannel, XpChecklistCheck, XpContainerRow, XpContainerSummary, XpEvent,
   XpForecast, XpHealth, XpHostLimits, XpHostRow, XpHostSummary, XpIncident, XpInsight, XpInstanceCandidate, XpLane, XpLimitFinding, XpLimitSignal, XpLogRow,
@@ -967,11 +967,15 @@ function usage(): XpUsage {
 }
 
 // ---- setup ----
-const CANDIDATES: XpInstanceCandidate[] = HOSTS.map((h) => ({ instanceId: h.id, name: h.name, region: 'us-east-1', platform: 'LINUX', state: 'running', tags: { env: 'demo' }, ssmManaged: true, inScope: true, collectionLevel: 'T1', agent: { version: '1.0.0', lastSeenAt: iso(nowMs() - 20_000), status: 'ACTIVE' } }));
+const CANDIDATES: XpInstanceCandidate[] = HOSTS.map((h) => ({ instanceId: h.id, name: h.name, region: 'us-east-1', platform: 'LINUX', state: 'running', tags: { env: 'demo' }, ssmManaged: true, inScope: true, collectionLevel: 'T1',
+  agent: { version: '1.0.0', lastSeenAt: iso(nowMs() - 20_000), status: 'ACTIVE', install: { release: '1.0.0', result: 'ok', at: iso(nowMs() - 600_000) },
+    // One older server (the database, by id: the fleet grows) shows why tracing does not run everywhere.
+    tracing: h.id === 'i-demo0006' ? { state: 'unsupported', reason: 'kernel 4.14.336 has no BTF; tracing needs 5.8 or later' } : { state: 'running' } } }));
 // A server outside the plan, with no agent: the collection level cannot be set for it.
 CANDIDATES.push({ instanceId: 'i-demo0009', name: 'demo-batch-1', region: 'us-east-1', platform: 'LINUX', state: 'stopped', tags: { env: 'demo' }, ssmManaged: true, inScope: false, collectionLevel: 'T1', agent: { status: 'NONE' } });
 
 let demoAppTracing = true;
+let demoTraceHeaders = false;
 
 function setupOverview(): XpSetupOverview {
   return {
@@ -980,6 +984,7 @@ function setupOverview(): XpSetupOverview {
     regions: [{ region: 'us-east-1', candidateInstances: HOSTS.length, stackState: 'OK', targetMode: 'ALL_MANAGED', covered: HOSTS.length, reporting: HOSTS.length }],
     instances: { total: HOSTS.length, ssmManaged: HOSTS.length, inScope: HOSTS.length, enrolled: HOSTS.length, reporting: HOSTS.length, notCovered: 0 }, coveragePct: 100, lastDataAt: iso(nowMs() - 20_000),
     appTracing: demoAppTracing,
+    traceHeaders: demoTraceHeaders,
   };
 }
 
@@ -1070,12 +1075,26 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
   if (key === 'GET /apm/peer-calls') {
     return apmPeerCalls(String(q.peer ?? '').split(',').filter(Boolean), Date.parse(String(q.from)), Date.parse(String(q.to)), q.caller ? String(q.caller) : undefined) as T;
   }
+  if (key === 'GET /apm/aws-calls') {
+    return apmAwsCalls(String(q.service), Date.parse(String(q.from)), Date.parse(String(q.to)), q.caller ? String(q.caller) : undefined) as T;
+  }
   if (key === 'GET /apm/service-calls') {
     return apmServiceCalls(String(q.caller), String(q.callee), Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
   }
   if (key === 'GET /apm/traces') {
     return apmTraces(Date.parse(String(q.from)), Date.parse(String(q.to)), { service: q.service ? String(q.service) : undefined, operation: q.operation ? String(q.operation) : undefined,
       errors: String(q.errors) === 'true', minMs: q.minMs ? Number(q.minMs) : undefined, sort: q.sort ? String(q.sort) : undefined, limit: q.limit ? Number(q.limit) : undefined }) as T;
+  }
+  const apmChanges = /^GET \/apm\/services\/([^/]+)\/changes$/.exec(key);
+  if (apmChanges) {
+    // As the server reads them: the service's hosts' own changes, and only its own container's, newest first, no effects.
+    const places = apmServicePlaces(decodeURIComponent(apmChanges[1]));
+    if (!places) return [] as T;
+    return places.hosts.filter((h) => !q.instanceId || h === String(q.instanceId))
+      .flatMap((h) => changesFor(h, Date.parse(String(q.from)), Date.parse(String(q.to))))
+      .filter((c) => !c.subject || c.subject === places.container)
+      .map((c) => ({ ...c, verdict: undefined, effects: [] }))
+      .sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)) as T;
   }
   const apmSvc = /^GET \/apm\/services\/([^/]+)$/.exec(key);
   if (apmSvc) {
@@ -1128,6 +1147,10 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     if (sub === '/instances') return { items: CANDIDATES, page: 0, size: 50, total: CANDIDATES.length } as T;
     if (sub === '/buckets') return BUCKETS as T;
     if (sub === '/sources') return SOURCES as T;
+    if (sub === '/setup/trace-headers') {
+      if (method === 'PUT' && typeof b.enabled === 'boolean') demoTraceHeaders = b.enabled;
+      return { enabled: demoTraceHeaders } as T;
+    }
     if (sub === '/setup/app-tracing') {
       if (method === 'PUT' && typeof b.enabled === 'boolean') demoAppTracing = b.enabled;
       return { enabled: demoAppTracing } as T;

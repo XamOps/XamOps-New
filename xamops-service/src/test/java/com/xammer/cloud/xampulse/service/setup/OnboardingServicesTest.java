@@ -172,6 +172,19 @@ class OnboardingServicesTest {
     }
 
     @Test
+    void connectedTracesAreOffByDefaultAndKeptAcrossAReplan() {
+        assertThrows(XamPulseException.class, () -> service.setTraceHeaders(account, true, null, "ip"), "needs a connected account");
+        service.plan(account, planCreate(inst("ap-south-1", 1)), null, "ip");
+        assertFalse(XamPulseSetupService.traceHeadersOf(stored));
+        assertEquals(Boolean.FALSE, service.overview(account).traceHeaders());
+        service.setTraceHeaders(account, true, null, "ip");
+        service.plan(account, planCreate(inst("ap-south-1", 3)), null, "ip");
+        assertTrue(XamPulseSetupService.traceHeadersOf(stored), "a replan keeps it");
+        assertTrue(XamPulseSetupService.appTracingOf(stored), "and does not touch application tracing");
+        assertEquals(Boolean.TRUE, service.overview(account).traceHeaders());
+    }
+
+    @Test
     void applicationTracingIsOnByDefaultAndAReplanKeepsAnAdministratorsChoice() {
         assertThrows(XamPulseException.class, () -> service.setAppTracing(account, false, null, "ip"), "needs a connected account");
         service.plan(account, planCreate(inst("ap-south-1", 1)), null, "ip");

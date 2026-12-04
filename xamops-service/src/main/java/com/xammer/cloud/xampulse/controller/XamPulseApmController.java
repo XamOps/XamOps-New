@@ -50,6 +50,17 @@ public class XamPulseApmController {
         return apm.service(user, accountId, name(service, "service"), from, to, instance(instanceId));
     }
 
+    /** What changed where the service runs, in the range: the markers on its charts. */
+    @GetMapping("/services/{service}/changes")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public List<com.xammer.cloud.xampulse.dto.XpChange> serviceChanges(@AuthenticationPrincipal ClientUserDetails user, @PathVariable String service,
+                                                                     @RequestParam Long accountId,
+                                                                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                                                                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+                                                                     @RequestParam(required = false) String instanceId) {
+        return apm.serviceChanges(user, accountId, name(service, "service"), from, to, instance(instanceId));
+    }
+
     @GetMapping("/peer-calls")
     @PreAuthorize(XamPulseRoles.VIEWER)
     public XpApm.PeerCalls peerCalls(@AuthenticationPrincipal ClientUserDetails user, @RequestParam Long accountId,
@@ -61,6 +72,19 @@ public class XamPulseApmController {
         }
         return apm.peerCalls(user, accountId, from, to, peer.stream().map(p -> name(p, "address")).toList(),
                 caller == null ? null : name(caller, "caller"));
+    }
+
+    /** What was asked of one AWS service (as the map groups AWS APIs), endpoint by endpoint, by one caller or all. */
+    @GetMapping("/aws-calls")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public XpApm.PeerCalls awsCalls(@AuthenticationPrincipal ClientUserDetails user, @RequestParam Long accountId,
+                                    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                                    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+                                    @RequestParam String service, @RequestParam(required = false) String caller) {
+        if (!service.matches("^[A-Za-z0-9 ._-]{1,64}$")) {
+            throw XamPulseException.invalid("Invalid AWS service.");
+        }
+        return apm.awsCalls(user, accountId, from, to, service, caller == null ? null : name(caller, "caller"));
     }
 
     @GetMapping("/service-calls")

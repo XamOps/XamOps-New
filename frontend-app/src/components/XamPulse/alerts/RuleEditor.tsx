@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { XpApiError } from '../../../api/xampulseErrors';
 import { describeRule, xampulseAlertsApi } from '../../../api/xampulseAlertsApi';
-import { useHosts } from '../../../hooks/xampulse/useXamPulseQueries';
+import { useApmServices, useHosts } from '../../../hooks/xampulse/useXamPulseQueries';
+import { outsideKey } from '../../../utils/xampulse/apm';
 import type { XpAlertRule, XpChannel, XpConditionType } from '../../../types/xampulse';
 import { Card, ErrorState, friendlyError } from '../ui/ui';
 import { BacktestPanel } from './BacktestPanel';
@@ -64,6 +65,23 @@ export const RuleEditor: React.FC<Props> = ({ initial, channels, onSaved, onCanc
   const [pickServers, setPickServers] = useState((initial.scope.instanceIds?.length ?? 0) > 0);
   const [serverFilter, setServerFilter] = useState('');
   const hosts = useHosts(pickServers ? rule.scope.accountIds : [], { size: 200 });
+  // Names for the APM pickers: the services and outside services APM saw in the last day.
+  const [day] = useState(() => ({ to: new Date().toISOString(), from: new Date(Date.now() - 86_400_000).toISOString() }));
+  const apmTarget = simple ? watchById(simple.watch).target : undefined;
+  const apm = useApmServices(apmTarget ? rule.scope.accountIds : [], day.from, day.to);
+  const serviceNames = useMemo(() => [...new Set((apm.data?.services ?? []).filter((x) => !x.system).map((x) => x.service))].sort(), [apm.data]);
+  const outsideNames = useMemo(() => {
+    const names = new Set<string>();
+    for (const n of apm.data?.nodes ?? []) {
+      if (n.kind !== 'EXTERNAL') continue;
+      // The name an outside rule groups by: an AWS service, each host of the folded long tail, else the node's own
+      // key (a DNS name, a server of the account, or an address), never its addresses or its label's decorations.
+      if (n.id.startsWith('aws:')) (n.members ?? []).forEach((m) => names.add(`AWS ${m.label.split(' \u00b7 ')[0]}`));
+      else if (n.id.startsWith('ext-more:')) (n.members ?? []).forEach((m) => names.add(m.label));
+      else names.add(outsideKey(n));
+    }
+    return [...names].sort();
+  }, [apm.data]);
 
   const emailChannels = channels.filter((ch) => ch.kind === 'EMAIL');
   const otherChannels = channels.filter((ch) => ch.kind !== 'EMAIL');
@@ -123,11 +141,29 @@ export const RuleEditor: React.FC<Props> = ({ initial, channels, onSaved, onCanc
         <div className="xp-grid xp-grid--2">
           <div className="xp-field"><label htmlFor="r-watch">Alert me when</label>
             <select id="r-watch" className="xp-select" value={simple.watch} onChange={(e) => chooseWatch(e.target.value as WatchId)}>
-              {WATCHES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+              {(['Servers', 'Logs', 'Applications (APM)'] as const).map((g) => (
+                <optgroup key={g} label={g}>{WATCHES.filter((x) => x.group === g).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
+              ))}
             </select>
             <span className="xp-muted xp-rule-help">{w.help}</span>
           </div>
-          {(w.input === 'percent' || w.input === 'number') && (
+          {w.target === 'service' && (
+            <div className="xp-field"><label htmlFor="r-target">Service</label>
+              <select id="r-target" className="xp-select" value={simple.target ?? ''} onChange={(e) => applySimple({ ...simple, target: e.target.value || undefined })}>
+                <option value="">Every service</option>
+                {[...new Set([...(simple.target ? [simple.target] : []), ...serviceNames])].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </div>
+          )}
+          {w.target === 'outside' && (
+            <div className="xp-field"><label htmlFor="r-target">Outside service</label>
+              <select id="r-target" className="xp-select" value={simple.target ?? ''} onChange={(e) => applySimple({ ...simple, target: e.target.value || undefined })}>
+                <option value="">Every outside service</option>
+                {[...new Set([...(simple.target ? [simple.target] : []), ...outsideNames])].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </div>
+          )}
+          {(w.input === 'percent' || w.input === 'number' || w.input === 'ms') && (
             <div className="xp-field"><label htmlFor="r-amount">Is</label>
               <div className="xp-row xp-rule-amount">
                 {w.directions.length > 1 ? (
@@ -137,6 +173,7 @@ export const RuleEditor: React.FC<Props> = ({ initial, channels, onSaved, onCanc
                 ) : <span>above</span>}
                 <input id="r-amount" type="number" min={0} step="any" className="xp-input" value={Number.isFinite(simple.value) ? simple.value : ''} onChange={(e) => applySimple({ ...simple, value: e.target.value === '' ? Number.NaN : Number(e.target.value) })} />
                 {w.input === 'percent' && <span>%</span>}
+                {w.input === 'ms' && <span>ms</span>}
               </div>
             </div>
           )}
