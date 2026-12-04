@@ -132,6 +132,13 @@ export function useApmService(accountId: number | undefined, service: string | u
   });
 }
 
+export function useApmServiceChanges(accountId: number | undefined, service: string | undefined, from: string, to: string, instanceId?: string): UseQueryResult<XpChange[], XpApiError> {
+  return useQuery<XpChange[], XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'apm-service-changes', accountId, service, from, to, instanceId ?? null], enabled: accountId !== undefined && !!service,
+    queryFn: () => xampulseApi.apmServiceChanges(accountId as number, service as string, from, to, instanceId),
+  });
+}
+
 export function useApmTraces(accountId: number | undefined, from: string, to: string, q: XpApmTraceQuery, enabled = true): UseQueryResult<XpApmTraceRow[], XpApiError> {
   return useQuery<XpApmTraceRow[], XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'apm-traces', accountId, from, to, q], enabled: enabled && accountId !== undefined,

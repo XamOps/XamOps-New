@@ -50,6 +50,17 @@ public class XamPulseApmController {
         return apm.service(user, accountId, name(service, "service"), from, to, instance(instanceId));
     }
 
+    /** What changed where the service runs, in the range: the markers on its charts. */
+    @GetMapping("/services/{service}/changes")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public List<com.xammer.cloud.xampulse.dto.XpChange> serviceChanges(@AuthenticationPrincipal ClientUserDetails user, @PathVariable String service,
+                                                                     @RequestParam Long accountId,
+                                                                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                                                                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+                                                                     @RequestParam(required = false) String instanceId) {
+        return apm.serviceChanges(user, accountId, name(service, "service"), from, to, instance(instanceId));
+    }
+
     @GetMapping("/peer-calls")
     @PreAuthorize(XamPulseRoles.VIEWER)
     public XpApm.PeerCalls peerCalls(@AuthenticationPrincipal ClientUserDetails user, @RequestParam Long accountId,

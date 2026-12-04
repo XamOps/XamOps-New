@@ -104,6 +104,33 @@ public class ChangeIntelligenceService {
         return out;
     }
 
+    /**
+     * What changed where one service runs, for its APM charts: each host's own changes (reboots, data gaps, packages,
+     * EC2 state, agent updates) and, of the containers' changes, only those of the containers the service ran in. No
+     * effects (as fleet lists): they are worked out on each host's page. Newest first.
+     */
+    public List<XpChange> changesForService(Long accountId, List<String> instances, java.util.Set<String> containers, Instant from, Instant to) {
+        if (instances.isEmpty()) {
+            return List.of();
+        }
+        QueryScope window = new QueryScope(List.of(accountId), from, to, List.of(), instances, List.of(), List.of());
+        return forService(detect(accountId, window, instances, null), containers);
+    }
+
+    /** Of a host's changes, the service's: the host's own, and its containers' only for the containers it ran in. */
+    static List<XpChange> forService(List<Raw> detected, java.util.Set<String> containers) {
+        List<Raw> own = new ArrayList<>();
+        for (Raw r : detected) {
+            if (r.subject() == null || containers.contains(r.subject())) {
+                own.add(r);
+            }
+        }
+        own.sort(Comparator.comparing(Raw::ts).reversed());
+        List<Raw> raw = own.size() > MAX_CHANGES ? List.copyOf(own.subList(0, MAX_CHANGES)) : List.copyOf(own);
+        return raw.stream().map(r -> new XpChange(r.ts(), r.instanceId(), r.kind(), r.title(), r.detail(), r.source(), r.subject(),
+                null, overlapping(r, raw), List.of())).toList();
+    }
+
     // ------------------------------------------------------------------ detection
 
     List<Raw> detect(Long accountId, QueryScope window, List<String> instances, String container) {

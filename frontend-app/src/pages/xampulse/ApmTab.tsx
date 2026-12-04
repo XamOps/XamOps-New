@@ -3,7 +3,8 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { ArrowLeft, Network } from 'lucide-react';
 import { inPageState } from '../../utils/inPageNavigation';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
-import { useApmPeerCalls, useApmService, useApmServiceCalls, useApmServices, useApmTrace, useApmTraces, useInstanceCandidates } from '../../hooks/xampulse/useXamPulseQueries';
+import { useApmPeerCalls, useApmService, useApmServiceCalls, useApmServiceChanges, useApmServices, useApmTrace, useApmTraces, useInstanceCandidates } from '../../hooks/xampulse/useXamPulseQueries';
+import { ChangeList, changeMarkers } from '../../components/XamPulse/hosts/ChangeList';
 import { TRACING, tracingCoverage } from '../../components/XamPulse/setup/tracing';
 import { Card, Drawer, EmptyState, ErrorState, KpiTile, PageHead, SkeletonBlock } from '../../components/XamPulse/ui/ui';
 import { TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/charts/TimeSeriesChart';
@@ -12,9 +13,9 @@ import { TraceView } from '../../components/XamPulse/apm/TraceView';
 import { TraceSetupHelp } from '../../components/XamPulse/apm/TraceSetupHelp';
 import { xamPulseHostPath, xamPulsePath } from '../../constants/xampulseTabs';
 import { formatAgo, formatClock, formatCount } from '../../utils/xampulse/format';
-import { edgeLabel, errorHealth, formatMs, formatPerMin, mapServiceCounts, namedAddresses, tracedBy, visibleMap } from '../../utils/xampulse/apm';
+import { around, changePct, COMPARE_MIN_CALLS, edgeLabel, endpointChanges, endpointDelta, errorHealth, formatMs, formatPerMin, mapServiceCounts, namedAddresses, opKey, tracedBy, visibleMap } from '../../utils/xampulse/apm';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
-import type { XpApmMapEdge, XpApmMapNode, XpApmOperation, XpApmOverview, XpApmService, XpApmServiceCall, XpApmTraceRow } from '../../types/xampulse';
+import type { XpApmComparison, XpApmMapEdge, XpApmMapNode, XpApmOperation, XpApmOverview, XpApmService, XpApmServiceCall, XpApmTraceRow } from '../../types/xampulse';
 import '../../styles/xampulse-apm.css';
 
 const pct = (v: number) => `${v < 10 && v > 0 ? v.toFixed(1) : Math.round(v)}%`;
@@ -72,8 +73,9 @@ const ServiceTable: React.FC<{ services: XpApmService[]; multiAccount: boolean; 
   </table></div>
 );
 
-const TraceTable: React.FC<{ rows: XpApmTraceRow[]; label: string; onOpen: (r: XpApmTraceRow) => void; empty: string }> = ({ rows, label, onOpen, empty }) => (
-  rows.length === 0 ? <p className="xp-muted" style={{ margin: 0 }}>{empty}</p> : (
+const TraceTable: React.FC<{ rows: XpApmTraceRow[]; label: string; onOpen: (r: XpApmTraceRow) => void; empty: string }> = ({ rows, label, onOpen, empty }) => {
+  const ctx = useViewContext();
+  return rows.length === 0 ? <p className="xp-muted" style={{ margin: 0 }}>{empty}</p> : (
     <div className="xp-table-wrap"><table className="xp-table">
       <caption className="xp-sr">{label}</caption>
       <thead><tr><th scope="col">When</th><th scope="col">Request or job</th><th scope="col" className="xp-num">Took</th><th scope="col">Result</th><th scope="col">Size</th><th scope="col">Host</th></tr></thead>
@@ -86,24 +88,52 @@ const TraceTable: React.FC<{ rows: XpApmTraceRow[]; label: string; onOpen: (r: X
             ? <span className="xp-pill xp-pill--crit">{r.httpStatus ? `${r.httpStatus} ` : ''}{r.exceptionType ? r.exceptionType.split('.').pop() : 'Failed'}</span>
             : <span className="xp-muted">{r.httpStatus ?? 'OK'}</span>}</td>
           <td className="xp-muted">{r.spans != null ? `${r.spans} spans${r.services && r.services > 1 ? `, ${r.services} services` : ''}` : '—'}</td>
-          <td className="xp-mono xp-muted">{r.instanceId ?? '—'}</td>
+          <td className="xp-mono xp-muted">{r.instanceId
+            ? <Link to={ctx.link(xamPulseHostPath(r.instanceId, r.accountId), around(r.ts, 15 * 60_000, 15 * 60_000))} title="The server's CPU, memory and logs around this request">{r.instanceId}</Link>
+            : '—'}</td>
         </tr>
       ))}</tbody>
     </table></div>
-  )
-);
+  );
+};
 
-const OperationTable: React.FC<{ ops: XpApmOperation[]; label: string; out?: boolean; minutes: number }> = ({ ops, label, out, minutes }) => (
+/** How one endpoint moved against the same window earlier: its p95 change, and its error rate when that moved. */
+const CompareCell: React.FC<{ op: XpApmOperation; before?: XpApmOperation; label: string }> = ({ op, before, label }) => {
+  const d = endpointDelta(op, before);
+  if (d.kind === 'skip') return <td />;
+  if (d.kind === 'new') return <td><span className="xp-pill xp-pill--info" title={`No requests ${label}`}>new</span></td>;
+  if (d.kind === 'thin') return <td className="xp-muted" title={`Only ${d.callsBefore} requests ${label}: too few to compare`}>—</td>;
+  const p = d.p95Pct;
+  return (
+    <td className="xp-apm-delta">
+      {p != null && (
+        <span data-status={d.slower ? 'warning' : undefined} className={d.faster ? 'xp-apm-delta--better' : !d.slower ? 'xp-muted' : undefined}
+          title={`p95 ${formatMs(d.p95Before)} ${label}, ${formatMs(op.p95Ms)} now`}>
+          {p > 0 ? '+' : p < 0 ? '−' : '±'}{Math.abs(p)}%
+        </span>
+      )}
+      {(d.moreErrors || d.fewerErrors) && (
+        <span data-status={d.moreErrors ? 'critical' : undefined} className={d.fewerErrors ? 'xp-apm-delta--better' : undefined} style={{ display: 'block', fontSize: 11.5 }}>
+          errors {pct(d.errBefore)} → {pct(op.errorPct)}
+        </span>
+      )}
+    </td>
+  );
+};
+
+const OperationTable: React.FC<{ ops: XpApmOperation[]; label: string; out?: boolean; minutes: number; compare?: { label: string; before: Map<string, XpApmOperation> } }> = ({ ops, label, out, minutes, compare }) => (
   <div className="xp-table-wrap"><table className="xp-table">
     <caption className="xp-sr">{label}</caption>
     <thead><tr>
       <th scope="col">{out ? 'Call' : 'Endpoint or job'}</th><th scope="col" className="xp-num">Calls</th><th scope="col" className="xp-num">Errors</th>
       <th scope="col" className="xp-num">p50</th><th scope="col" className="xp-num">p95</th><th scope="col" className="xp-num">p99</th>
+      {compare && <th scope="col" title={`p95 against the same hours ${compare.label}, judged only with ${COMPARE_MIN_CALLS}+ requests in both`}>vs {compare.label}</th>}
       <th scope="col" title={out ? 'Time in this call, as a share of the time the service spent on its requests and jobs' : 'Share of the time the service spent on its requests and jobs'}>Time</th>
     </tr></thead>
     <tbody>{ops.map((o) => (
-      <tr key={`${o.kind}:${o.name}:${o.dbSystem ?? ''}:${o.peer ?? ''}`}>
-        <td>{o.name}{out && (o.dbSystem || o.peer) ? <span className="xp-muted"> · {[o.dbSystem, o.peer].filter(Boolean).join(' on ')}</span> : null}
+      <tr key={`${o.kind}:${o.name}:${o.dbSystem ?? ''}:${o.peer ?? ''}`} className={o.folded ? 'xp-apm-folded' : undefined}>
+        <td>{o.folded ? <span className="xp-muted" title="The least busy, beyond what is listed one by one: their calls, errors and time are exact, their percentiles over all of them">{o.name}</span> : o.name}
+          {out && (o.dbSystem || o.peer) ? <span className="xp-muted"> · {[o.dbSystem, o.peer].filter(Boolean).join(' on ')}</span> : null}
           {!out && o.kind !== 'SERVER' ? <span className="xp-muted"> · {o.kind === 'CONSUMER' ? 'message' : 'job'}</span> : null}
           {o.fromItself
             ? <span className="xp-pill xp-pill--info" style={{ marginLeft: 6 }} title="The service called itself over loopback (127.0.0.1), such as its own health check: not a request from anyone, so it is left out of its requests and response times">from itself</span>
@@ -111,6 +141,7 @@ const OperationTable: React.FC<{ ops: XpApmOperation[]; label: string; out?: boo
         <td className="xp-num">{formatPerMin(o.calls / Math.max(1, minutes))}<span className="xp-muted" style={{ display: 'block', fontSize: 11 }}>{formatCount(o.calls)}</span></td>
         <td><ErrorRate errors={o.errors} calls={o.calls} /></td>
         <td className="xp-num xp-mono">{formatMs(o.p50Ms)}</td><td className="xp-num xp-mono">{formatMs(o.p95Ms)}</td><td className="xp-num xp-mono">{formatMs(o.p99Ms)}</td>
+        {compare && <CompareCell op={o} before={compare.before.get(opKey(o))} label={compare.label} />}
         <td style={{ minWidth: 120 }}><span className="xp-apm-share"><span style={{ width: `${Math.min(100, o.timeSharePct)}%` }} aria-hidden="true" /></span>
           <span className="xp-muted" style={{ fontSize: 11.5 }}>{pct(o.timeSharePct)}</span></td>
       </tr>
@@ -127,6 +158,14 @@ const ServiceView: React.FC<{ accountId: number; service: string; host?: string;
   const [operation, setOperation] = useState('');
   const search = useApmTraces(accountId, ctx.from, ctx.to, { service, operation: operation || undefined, minMs: Number(minMs) || undefined, sort: 'SLOWEST', limit: 50 }, list === 'search');
   const minutes = Math.max(1, (ctx.toMs - ctx.fromMs) / 60_000);
+  const changes = useApmServiceChanges(accountId, service, ctx.from, ctx.to, host);
+  const markers = useMemo(() => changeMarkers(changes.data), [changes.data]);
+  // Compared with the same hours yesterday by default (when the range allows it), last week, or nothing.
+  const [compareWith, setCompareWith] = useState<string | null>(null);
+  const comparisons: XpApmComparison[] = q.data?.comparisons ?? [];
+  const cmp = compareWith === 'off' ? undefined : comparisons.find((c) => c.label === (compareWith ?? comparisons[0]?.label));
+  const before = useMemo(() => new Map((cmp?.endpoints ?? []).map((o) => [opKey(o), o])), [cmp]);
+  const moved = useMemo(() => (cmp && q.data ? endpointChanges(q.data.endpoints, cmp.endpoints) : []), [cmp, q.data]);
   const series = useMemo(() => {
     const pts = q.data?.series ?? [];
     const req: ChartSeries[] = [
@@ -153,18 +192,38 @@ const ServiceView: React.FC<{ accountId: number; service: string; host?: string;
       {q.data && (
         <>
           <div className="xp-grid xp-grid--kpi">
-            <KpiTile label="Requests" value={s ? formatPerMin(s.perMinute) : '—'} hint={s ? `${formatCount(s.calls)} in the range` : 'No requests in the range'} />
+            <KpiTile label="Requests" value={s ? formatPerMin(s.perMinute) : '—'}
+              hint={s ? `${formatCount(s.calls)} in the range${cmp && changePct(s.perMinute, cmp.summary?.perMinute) ? ` · ${changePct(s.perMinute, cmp.summary?.perMinute)} vs ${cmp.label}` : ''}` : 'No requests in the range'} />
             <KpiTile label="Errors" value={s ? <ErrorRate errors={s.errors} calls={s.calls} /> : '—'} hint={s ? `${formatCount(s.errors)} failed` : undefined}
               tone={s && errorHealth(s.errorPct, s.calls) === 'CRIT' ? 'red' : s && errorHealth(s.errorPct, s.calls) === 'WARN' ? 'amber' : 'green'} />
-            <KpiTile label="p95 latency" value={formatMs(s?.p95Ms)} hint={s ? `p50 ${formatMs(s.p50Ms)} · p99 ${formatMs(s.p99Ms)}` : undefined} />
+            <KpiTile label="p95 latency" value={formatMs(s?.p95Ms)}
+              hint={s ? `p50 ${formatMs(s.p50Ms)} · p99 ${formatMs(s.p99Ms)}${cmp && changePct(s.p95Ms, cmp.summary?.p95Ms) ? ` · ${changePct(s.p95Ms, cmp.summary?.p95Ms)} vs ${cmp.label}` : ''}` : undefined} />
             <KpiTile label="Slowest" value={formatMs(s?.maxMs)} hint={s ? `on ${s.hosts} host${s.hosts === 1 ? '' : 's'}` : undefined} />
           </div>
           <div className="xp-grid xp-grid--2">
-            <Card title="Requests and errors"><TimeSeriesChart showLegend series={series.req} height={180} format={(v) => `${v.toFixed(v < 10 ? 1 : 0)}/min`} ariaLabel="Requests and errors per minute" fromMs={ctx.fromMs} toMs={ctx.toMs} /></Card>
-            <Card title="Latency"><TimeSeriesChart showLegend series={series.lat} height={180} format={(v) => formatMs(v)} ariaLabel="Latency p50, p95 and p99" fromMs={ctx.fromMs} toMs={ctx.toMs} /></Card>
+            <Card title="Requests and errors"><TimeSeriesChart showLegend series={series.req} height={180} format={(v) => `${v.toFixed(v < 10 ? 1 : 0)}/min`} ariaLabel="Requests and errors per minute" fromMs={ctx.fromMs} toMs={ctx.toMs} markers={markers} /></Card>
+            <Card title="Latency"><TimeSeriesChart showLegend series={series.lat} height={180} format={(v) => formatMs(v)} ariaLabel="Latency p50, p95 and p99" fromMs={ctx.fromMs} toMs={ctx.toMs} markers={markers} /></Card>
           </div>
-          <Card title="Endpoints and jobs">
-            {q.data.endpoints.length ? <OperationTable ops={q.data.endpoints} label="Endpoints and jobs of this service, most time first" minutes={minutes} />
+          {(changes.data?.length ?? 0) > 0 && (
+            <Card title="What changed where it runs" actions={<span className="xp-muted" style={{ fontSize: 12 }}>Marked on the charts above</span>}>
+              <ChangeList changes={changes.data ?? []} limit={6} />
+              {(changes.data?.length ?? 0) > 6 && <p className="xp-muted" style={{ margin: '6px 0 0', fontSize: 12 }}>and {(changes.data?.length ?? 0) - 6} earlier; each host&apos;s page lists all of them with what followed.</p>}
+            </Card>
+          )}
+          <Card title="Endpoints and jobs" actions={comparisons.length > 0 && (
+            <div className="xp-seg" role="group" aria-label="Compare with">
+              {comparisons.map((c) => <button key={c.label} type="button" aria-pressed={cmp?.label === c.label} onClick={() => setCompareWith(c.label)}>vs {c.label}</button>)}
+              <button type="button" aria-pressed={!cmp} onClick={() => setCompareWith('off')}>No comparison</button>
+            </div>
+          )}>
+            {cmp && q.data.endpoints.length > 0 && (
+              moved.length
+                ? <div className="xp-apm-moved" role="status"><strong>Changed most against the same hours {cmp.label}:</strong>
+                    <ul>{moved.map((m) => <li key={`${m.what}:${m.name}`} data-status={m.what === 'more errors' ? 'critical' : m.what === 'slower' ? 'warning' : undefined}>{m.text}</li>)}</ul></div>
+                : <p className="xp-muted" style={{ margin: '0 0 8px', fontSize: 12.5 }}>No endpoint changed much against the same hours {cmp.label} (at least {COMPARE_MIN_CALLS} requests in both, and 25% and 10 ms, or 2 points of errors).</p>
+            )}
+            {q.data.endpoints.length ? <OperationTable ops={q.data.endpoints} label="Endpoints and jobs of this service, most time first" minutes={minutes}
+                compare={cmp ? { label: cmp.label, before } : undefined} />
               : <p className="xp-muted" style={{ margin: 0 }}>No requests or jobs started in this service in the range.</p>}
             {q.data.endpoints.some((o) => o.held) && (
               <p className="xp-muted" style={{ margin: '8px 0 0', fontSize: 12 }}>
@@ -379,10 +438,10 @@ const MapDetails: React.FC<{ o: XpApmOverview; node: XpApmMapNode; minutes: numb
   const infraHref = node.kind === 'SERVICE' && node.service && node.accountId ? withParams(ctx.link(xamPulsePath('infrastructure'), { accountIds: [node.accountId] }), {
     view: 'layers', traffic: node.service, trafficAccount: node.accountId,
   }) : null;
-  const what = node.kind === 'SERVICE' ? (node.system ? 'System process' : 'Service') : node.kind === 'DATABASE' ? 'Database (seen from the calls to it)'
+  const what = node.note ? node.note : node.kind === 'SERVICE' ? (node.system ? 'System process' : 'Service') : node.kind === 'DATABASE' ? 'Database (seen from the calls to it)'
     : node.kind === 'QUEUE' ? 'Queue (seen from the messages sent to it)'
     : namedAddresses(node).length ? 'Remote API (named from the DNS lookups on its callers\' hosts)' : 'Remote host (seen from the calls to it)';
-  const membersAre = node.id.startsWith('aws:') ? ['AWS services called', 'Service'] : namedAddresses(node).length ? ['Reached at', 'Address'] : ['Hosts', 'Host'];
+  const membersAre = node.id.startsWith('aws:') ? ['AWS services called', 'Service'] : node.id.startsWith('ext-more:') ? ['Hosts', 'Host'] : ['Reached at', 'Address'];
   const row = (e: typeof o.edges[number], other: string) => (
     <li key={`${e.from}>${e.to}`}>{label.get(other) ?? other}: {e.measured ? '' : '≈'}{formatPerMin(e.calls / minutes)}
       {e.errors ? <span data-status="critical"> · {((e.errors * 100) / Math.max(1, e.calls)).toFixed(1)}% failed</span> : null}

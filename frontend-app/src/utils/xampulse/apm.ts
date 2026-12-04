@@ -2,7 +2,7 @@
  * APM helpers: a trace's spans as a tree for the waterfall, the time each span spent itself (not waiting on its
  * children), where a trace's time went, and the wording the APM pages share. Pure functions, unit-tested.
  */
-import type { XpApmMapEdge, XpApmMapNode, XpApmOverview, XpApmService, XpApmSpan } from '../../types/xampulse';
+import type { XpApmMapEdge, XpApmMapNode, XpApmOperation, XpApmOverview, XpApmService, XpApmSpan } from '../../types/xampulse';
 
 export interface WaterfallRow { span: XpApmSpan; depth: number; children: number; selfMs: number }
 
@@ -164,4 +164,104 @@ export function edgeLabel(e: XpApmMapEdge, minutes: number): string {
   const rate = formatPerMin(e.calls / Math.max(1, minutes));
   const err = e.calls ? (e.errors * 100) / e.calls : 0;
   return `${e.measured ? '' : '≈'}${rate}${err >= 0.1 ? ` · ${err.toFixed(err < 10 ? 1 : 0)}% err` : ''}${e.p95Ms != null ? ` · p95 ${formatMs(e.p95Ms)}` : ''}`;
+}
+
+// ---- comparing with the same window earlier (yesterday, last week) ----
+
+/** Both windows need this many requests before a change is judged: a handful of requests proves nothing. */
+export const COMPARE_MIN_CALLS = 20;
+/** p95 must move this much, relatively and in milliseconds, to count as slower or faster. */
+export const COMPARE_MIN_PCT = 25;
+export const COMPARE_MIN_MS = 10;
+/** The error rate must move this many points, and at least double or halve, to count. */
+export const COMPARE_MIN_ERR_POINTS = 2;
+
+/** An endpoint's identity across the two windows. */
+export const opKey = (o: XpApmOperation): string => `${o.kind}:${o.name}`;
+
+export type EndpointDelta =
+  | { kind: 'skip' }
+  | { kind: 'new' }
+  | { kind: 'thin'; callsBefore: number }
+  | { kind: 'delta'; p95Pct?: number; p95Before?: number; slower: boolean; faster: boolean; errBefore: number; moreErrors: boolean; fewerErrors: boolean };
+
+/**
+ * How an endpoint moved against the same window earlier. Folded rows, requests held open by design and endpoints with
+ * fewer than {@link COMPARE_MIN_CALLS} requests now are not judged (skip); one with no requests then is new; one with
+ * too few then is thin. Otherwise its p95 change and whether that, or its error rate, moved enough to say so.
+ */
+export function endpointDelta(now: XpApmOperation, before: XpApmOperation | undefined): EndpointDelta {
+  if (now.folded || now.held || now.calls < COMPARE_MIN_CALLS) return { kind: 'skip' };
+  if (!before || before.calls === 0) return { kind: 'new' };
+  if (before.calls < COMPARE_MIN_CALLS) return { kind: 'thin', callsBefore: before.calls };
+  let p95Pct: number | undefined;
+  let slower = false;
+  let faster = false;
+  if (now.p95Ms != null && before.p95Ms != null && before.p95Ms > 0) {
+    p95Pct = Math.round(((now.p95Ms - before.p95Ms) * 100) / before.p95Ms);
+    const ms = Math.abs(now.p95Ms - before.p95Ms);
+    slower = p95Pct >= COMPARE_MIN_PCT && ms >= COMPARE_MIN_MS;
+    faster = p95Pct <= -COMPARE_MIN_PCT && ms >= COMPARE_MIN_MS;
+  }
+  const errNow = now.errorPct;
+  const errBefore = before.errorPct;
+  const moreErrors = errNow - errBefore >= COMPARE_MIN_ERR_POINTS && errNow >= 2 * errBefore;
+  const fewerErrors = errBefore - errNow >= COMPARE_MIN_ERR_POINTS && errBefore >= 2 * errNow;
+  return { kind: 'delta', p95Pct, p95Before: before.p95Ms, slower, faster, errBefore, moreErrors, fewerErrors };
+}
+
+const pctText = (v: number) => `${v < 10 && v > 0 ? v.toFixed(1) : Math.round(v)}%`;
+
+export interface EndpointChange { name: string; what: 'more errors' | 'slower' | 'new' | 'fewer errors' | 'faster'; text: string }
+
+/**
+ * The endpoints that changed enough against the same window earlier, the worst first (more errors, slower, new, then
+ * the improvements), at most {@code limit}: "GET /api/reports is 40% slower (176 ms → 246 ms)".
+ */
+export function endpointChanges(now: XpApmOperation[], before: XpApmOperation[], limit = 3): EndpointChange[] {
+  const then = new Map(before.filter((o) => !o.folded).map((o) => [opKey(o), o]));
+  const out: (EndpointChange & { rank: number; size: number })[] = [];
+  for (const o of now) {
+    const d = endpointDelta(o, then.get(opKey(o)));
+    const b = then.get(opKey(o));
+    if (d.kind === 'new') {
+      out.push({ name: o.name, what: 'new', text: `${o.name} is new (${formatCount(o.calls)} requests; none then)`, rank: 2, size: o.calls });
+    } else if (d.kind === 'delta' && b) {
+      if (d.moreErrors) out.push({ name: o.name, what: 'more errors', text: `${o.name} fails more: ${pctText(d.errBefore)} → ${pctText(o.errorPct)} of requests`, rank: 0, size: o.errorPct - d.errBefore });
+      if (d.slower) out.push({ name: o.name, what: 'slower', text: `${o.name} is ${d.p95Pct}% slower (p95 ${formatMs(b.p95Ms)} → ${formatMs(o.p95Ms)})`, rank: 1, size: d.p95Pct ?? 0 });
+      if (d.fewerErrors) out.push({ name: o.name, what: 'fewer errors', text: `${o.name} fails less: ${pctText(d.errBefore)} → ${pctText(o.errorPct)} of requests`, rank: 3, size: d.errBefore - o.errorPct });
+      if (d.faster) out.push({ name: o.name, what: 'faster', text: `${o.name} is ${Math.abs(d.p95Pct ?? 0)}% faster (p95 ${formatMs(b.p95Ms)} → ${formatMs(o.p95Ms)})`, rank: 4, size: Math.abs(d.p95Pct ?? 0) });
+    }
+  }
+  out.sort((a, b) => a.rank - b.rank || b.size - a.size || a.name.localeCompare(b.name));
+  return out.slice(0, limit).map(({ name, what, text }) => ({ name, what, text }));
+}
+
+/** A whole number with thousands separated ("12,400"). */
+function formatCount(n: number): string {
+  return Math.round(n).toLocaleString('en-US');
+}
+
+/** How a service's p95 or request rate moved against the same window earlier, as "+12%", or undefined when either is missing. */
+export function changePct(now: number | null | undefined, before: number | null | undefined): string | undefined {
+  if (now == null || before == null || !Number.isFinite(now) || !Number.isFinite(before) || before <= 0) return undefined;
+  const p = Math.round(((now - before) * 100) / before);
+  return `${p > 0 ? '+' : p < 0 ? '−' : '±'}${Math.abs(p)}%`;
+}
+
+/**
+ * Link parameters for a window around a moment (a request, a span): the view's range is replaced by
+ * [t - before, t + after], so the host's charts or the logs open at that minute rather than at "the last hour".
+ */
+export function around(t: string | number, beforeMs: number, afterMs: number): { range: null; absFrom: string; absTo: string } {
+  const ms = typeof t === 'number' ? t : Date.parse(t);
+  return { range: null, absFrom: new Date(ms - beforeMs).toISOString(), absTo: new Date(ms + afterMs).toISOString() };
+}
+
+/**
+ * The name an outside node stands for in the outside-service alerts: its key, "ext:<account>:<name or address>" (a DNS
+ * name, a server of the account, or an address), not its addresses or its label's decorations ("(stopped)", "(or ...)").
+ */
+export function outsideKey(n: Pick<XpApmMapNode, 'id' | 'label'>): string {
+  return n.id.split(':').slice(2).join(':') || n.label;
 }

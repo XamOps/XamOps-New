@@ -132,6 +132,9 @@ export const xampulseApi = {
   apmServices: (accountIds: number[], from: string, to: string) => xpGet<XpApmOverview>('/apm/services', { accountIds, from, to }),
   apmService: (accountId: number, service: string, from: string, to: string, instanceId?: string) =>
     xpGet<XpApmServiceDetail>(`/apm/services/${encodeURIComponent(service)}`, { accountId, from, to, instanceId }),
+  /** What changed where a service runs (deploys, restarts, reboots, agent updates): the markers on its charts. */
+  apmServiceChanges: (accountId: number, service: string, from: string, to: string, instanceId?: string) =>
+    xpGet<XpChange[]>(`/apm/services/${encodeURIComponent(service)}/changes`, { accountId, from, to, instanceId }),
   apmTraces: (accountId: number, from: string, to: string, q: XpApmTraceQuery) =>
     xpGet<XpApmTraceRow[]>('/apm/traces', { accountId, from, to, ...q }),
   apmTrace: (accountId: number, traceId: string, at?: string) => xpGet<XpApmTrace>(`/apm/traces/${encodeURIComponent(traceId)}`, { accountId, at }),

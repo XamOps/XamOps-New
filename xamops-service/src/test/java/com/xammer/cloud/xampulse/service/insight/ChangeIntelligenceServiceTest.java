@@ -149,6 +149,22 @@ class ChangeIntelligenceServiceTest {
                 List.of(new Signal("cpu", "CPU", "%", 5, sparse)), TO, false).verdict());
     }
 
+    /** A service's charts mark its hosts' own changes and its own containers' changes, not its neighbours'. */
+    @Test
+    void aServiceSeesItsHostsChangesAndOnlyItsOwnContainers() {
+        Instant at = Instant.ofEpochSecond(T);
+        List<XpChange> out = ChangeIntelligenceService.forService(List.of(
+                new Raw(at.minusSeconds(3600), "i-1", "REBOOT", "Host rebooted", "", "AGENT", null),
+                new Raw(at, "i-1", "DEPLOY", "Container api deployed api:2", "", "AGENT", "api"),
+                new Raw(at.plusSeconds(60), "i-1", "RESTART", "Container postgres restarted", "", "AGENT", "postgres"),
+                new Raw(at.plusSeconds(120), "i-1", "AGENT", "XamPulse agent updated to 1.7.0", "Was 1.6.0.", "PLATFORM", null)),
+                java.util.Set.of("api"));
+        assertEquals(List.of("XamPulse agent updated to 1.7.0", "Container api deployed api:2", "Host rebooted"), out.stream().map(XpChange::title).toList(),
+                "newest first; the neighbouring postgres container's restart is not the service's");
+        assertTrue(out.get(0).overlapping(), "two changes within ten minutes on one host are said to be inseparable");
+        assertTrue(out.get(0).effects().isEmpty(), "effects are worked out on the host's page");
+    }
+
     @Test
     void changesWithinTenMinutesOnOneHostAreFlaggedAsIndistinguishable() {
         Raw a = new Raw(Instant.ofEpochSecond(T), "i-1", "DEPLOY", "a", "", "AGENT", "api");

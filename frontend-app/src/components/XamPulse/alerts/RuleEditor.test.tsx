@@ -70,8 +70,15 @@ describe('creating an alert rule with dropdowns', () => {
   it('alerts on a service\'s error rate or an outside service, picked from what APM saw', async () => {
     apmServices.mockResolvedValue({
       services: [{ accountId: 1, service: 'xamops-service', calls: 100, errors: 1, errorPct: 1, perMinute: 2, hosts: 8 }, { accountId: 1, service: 'dockerd', calls: 5, errors: 0, errorPct: 0, perMinute: 1, hosts: 8, system: true }],
+      // As the server draws them: a DNS-named API keyed by its name and listing the addresses it was reached at, a
+      // stopped server of the account keyed by its name, an address nothing named, and the folded long tail.
       nodes: [
-        { id: 'ext:1:142.250.1.1', label: 'chat.googleapis.com (or 2 other names)', kind: 'EXTERNAL' },
+        { id: 'ext:1:chat.googleapis.com', label: 'chat.googleapis.com (or 2 other names)', kind: 'EXTERNAL',
+          members: [{ label: '142.250.1.1', calls: 10, errors: 5 }, { label: '142.250.1.2', calls: 20, errors: 10 }] },
+        { id: 'ext:1:XamOps-Prod-OpenObserve', label: 'XamOps-Prod-OpenObserve (stopped)', kind: 'EXTERNAL', members: [{ label: '10.1.11.163', calls: 26, errors: 26 }],
+          note: 'EC2 server in this account (i-008a7bafc0d8cb464, stopped).' },
+        { id: 'ext:1:4.150.240.10', label: 'Azure Resource Manager \u00b7 4.150.240.10', kind: 'EXTERNAL' },
+        { id: 'ext-more:1', label: '2 other hosts', kind: 'EXTERNAL', members: [{ label: 'api.upwind.io', calls: 2, errors: 0 }, { label: '34.66.208.65', calls: 1, errors: 1 }] },
         { id: 'aws:1', label: 'AWS APIs (2 services)', kind: 'EXTERNAL', members: [{ label: 'sts \u00b7 ap-south-1', calls: 5, errors: 0 }, { label: 's3 \u00b7 2 regions', calls: 3, errors: 0 }] },
       ],
       edges: [], mapSampled: false, notes: [],
@@ -86,7 +93,12 @@ describe('creating an alert rule with dropdowns', () => {
 
     fireEvent.change(screen.getByLabelText('Alert me when'), { target: { value: 'outside_errors' } });
     await waitFor(() => expect(screen.getByRole('option', { name: 'AWS sts' })).toBeInTheDocument());
-    expect(screen.getByRole('option', { name: 'chat.googleapis.com' })).toBeInTheDocument();
+    // Each by the name the rule groups by: never an API's addresses, never a label's "(stopped)" or "(or ...)".
+    const outside = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(outside).toEqual(expect.arrayContaining(['chat.googleapis.com', 'XamOps-Prod-OpenObserve', '4.150.240.10', 'api.upwind.io', '34.66.208.65', 'AWS s3']));
+    expect(outside).not.toContain('142.250.1.1');
+    expect(outside).not.toContain('10.1.11.163');
+    expect(outside).not.toContain('XamOps-Prod-OpenObserve (stopped)');
     fireEvent.change(screen.getByLabelText('Outside service'), { target: { value: 'chat.googleapis.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save rule' }));
     await waitFor(() => expect(api.createRule).toHaveBeenCalledTimes(1));

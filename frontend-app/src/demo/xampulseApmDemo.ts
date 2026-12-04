@@ -114,8 +114,22 @@ export function apmService(service: string, from: number, to: number, host?: str
   });
   const hosts = (host ? [host] : s.hosts).map((h) => ({ instanceId: h, calls: Math.round(calls / (host ? 1 : s.hosts.length)), errors: Math.round(errors / (host ? 1 : s.hosts.length)) }));
   const rows = apmTraces(from, to, { service, limit: 60 });
+  // The same hours yesterday and last week: checkout got slower and fails more since yesterday's release (DEMO figures).
+  const comparisons = ([['yesterday', 86_400], ['last week', 7 * 86_400]] as const).filter(([, off]) => to - from <= off * 1000).map(([label, off]) => ({
+    label, offsetSec: off, from: new Date(from - off * 1000).toISOString(), to: new Date(to - off * 1000).toISOString(),
+    summary: { ...summary, p95Ms: round(s.p95 / (label === 'yesterday' ? 1.18 : 1.05)), perMinute: round(summary.perMinute * 0.94) },
+    endpoints: endpoints.map((o) => (o.name === 'GET /checkout'
+      ? { ...o, p95Ms: round((o.p95Ms ?? 0) / (label === 'yesterday' ? 1.5 : 1.1)), errorPct: label === 'yesterday' ? 0.8 : 2.9 }
+      : { ...o, p95Ms: round((o.p95Ms ?? 0) * 0.97) })),
+  }));
   return { accountId: ACCOUNT_ID, service, from: new Date(from).toISOString(), to: new Date(to).toISOString(), stepSec, summary, series, endpoints, callsOut, hosts,
-    slowest: [...rows].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10), failed: rows.filter((x) => x.status === 'ERROR').slice(0, 10) };
+    slowest: [...rows].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10), failed: rows.filter((x) => x.status === 'ERROR').slice(0, 10), comparisons };
+}
+
+/** Where a demo service runs: its hosts and its container (the changes on its charts are theirs). */
+export function apmServicePlaces(service: string): { hosts: string[]; container?: string } | null {
+  const s = SERVICES.find((x) => x.name === service);
+  return s ? { hosts: s.hosts, container: s.container } : null;
 }
 
 const traceId = (i: number) => `dec0de${i.toString(16).padStart(26, '0')}`;

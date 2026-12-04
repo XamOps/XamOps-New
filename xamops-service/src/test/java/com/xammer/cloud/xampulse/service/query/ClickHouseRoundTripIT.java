@@ -464,6 +464,66 @@ class ClickHouseRoundTripIT {
     }
 
     /**
+     * Unbounded names cannot push calls off the pages: a service with 130 endpoints and 251 destinations gets its
+     * {@link TenantScopedQueryBuilder#APM_MAX_OPERATIONS} busiest endpoints and {@link TenantScopedQueryBuilder#APM_MAX_PEERS}
+     * busiest destinations one by one, and the rest as one row each whose calls are exact (so the totals are), with
+     * percentiles over all of them. Also: the one-service summary and where its requests ran (host and container).
+     */
+    @Test
+    void apmFoldsTheLongTailWithExactTotals() throws Exception {
+        long t = Instant.now().truncatedTo(ChronoUnit.MINUTES).minusSeconds(14 * 60).getEpochSecond();
+        String tenant = String.valueOf(T1);
+        String head = "INSERT INTO xp_land_traces (Timestamp, TraceId, SpanId, ParentSpanId, TraceState, SpanName, SpanKind, ServiceName, "
+                + "ResourceAttributes, ScopeName, ScopeVersion, SpanAttributes, Duration, StatusCode, StatusMessage, "
+                + "`Events.Timestamp`, `Events.Name`, `Events.Attributes`, `Links.TraceId`, `Links.SpanId`, `Links.TraceState`, `Links.Attributes`) ";
+        // 130 endpoints, two requests each; endpoint n takes (n + 1) ms, so time ranks them; every tenth request failed.
+        mutations.execute(head + "SELECT toDateTime64(? + intDiv(number, 130), 9, 'UTC'), lower(hex(randomString(16))), lower(hex(randomString(8))), "
+                + "'', '', concat('GET /route-', toString(number % 130)), 'Server', 'it-fold', map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-fold', "
+                + "'container.id', 'c0ffee000000000000000000000000000000000000000000000000000000f01d'), '', '', map('http.response.status_code', '200'), "
+                + "((number % 130) + 1) * 1000000, if(number % 10 = 0, 'Error', 'Unset'), '', [], [], [], [], [], [], [] FROM numbers(260)", List.of(t, tenant));
+        // 250 destinations called once, and one called ten times.
+        mutations.execute(head + "SELECT toDateTime64(? + number % 50, 9, 'UTC'), lower(hex(randomString(16))), lower(hex(randomString(8))), "
+                + "'', '', 'GET', 'Client', 'it-fold', map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-fold'), '', '', "
+                + "map('server.address', if(number < 250, concat('host-', toString(number), '.example.com'), 'busy.example.com'), 'server.port', '443'), "
+                + "2000000, 'Unset', '', [], [], [], [], [], [], [] FROM numbers(260)", List.of(t, tenant));
+
+        QueryScope scope = QueryScope.of(List.of(T1), Instant.ofEpochSecond(t - 60), Instant.ofEpochSecond(t + 300));
+        List<Map<String, Object>> ops = List.of();
+        for (int i = 0; i < 10 && ops.stream().mapToLong(r -> ((Number) r.get("n_calls")).longValue()).sum() < 520; i++) {
+            Thread.sleep(i == 0 ? 0 : 300);
+            ops = executor.query(builder.apmOperations(scope, "it-fold"));
+        }
+        List<Map<String, Object>> entry = ops.stream().filter(r -> ((Number) r.get("entry")).longValue() == 1).toList();
+        assertEquals(TenantScopedQueryBuilder.APM_MAX_OPERATIONS + 1, entry.size(), "the busiest endpoints one by one, the rest as one row");
+        Map<String, Object> rest = entry.stream().filter(r -> ((Number) r.get("other")).longValue() == 1).findFirst().orElseThrow();
+        assertEquals(30L, ((Number) rest.get("n_folded")).longValue());
+        assertEquals(60L, ((Number) rest.get("n_calls")).longValue(), "the folded endpoints' requests are all there");
+        assertEquals(260L, entry.stream().mapToLong(r -> ((Number) r.get("n_calls")).longValue()).sum(), "and so is every request");
+        assertEquals(26L, entry.stream().mapToLong(r -> ((Number) r.get("n_errors")).longValue()).sum());
+        assertTrue(entry.stream().filter(r -> ((Number) r.get("other")).longValue() == 0).noneMatch(r -> String.valueOf(r.get("name")).matches("GET /route-([0-9]|[12][0-9])")),
+                "the least busy (the fastest) are the ones folded");
+        double p95 = ((Number) rest.get("p95")).doubleValue();
+        assertTrue(p95 >= 25 && p95 <= 31, "the folded rows' percentiles are over all of them (1-30 ms): " + p95);
+        ApmQueryService.splitOperations(ops, new ArrayList<>(), new ArrayList<>()); // reads every row it returns
+
+        List<Map<String, Object>> out = executor.query(builder.apmCallsOut(scope)).stream().filter(r -> "it-fold".equals(r.get("service"))).toList();
+        assertEquals(TenantScopedQueryBuilder.APM_MAX_PEERS + 1, out.size(), "the busiest destinations one by one, the rest as one row");
+        Map<String, Object> others = out.stream().filter(r -> ((Number) r.get("other")).longValue() == 1).findFirst().orElseThrow();
+        assertEquals(51L, ((Number) others.get("n_folded")).longValue());
+        assertEquals("", others.get("peer"));
+        assertEquals(260L, out.stream().mapToLong(r -> ((Number) r.get("n_calls")).longValue()).sum(), "every call is counted");
+        assertTrue(out.stream().anyMatch(r -> "busy.example.com".equals(r.get("peer")) && ((Number) r.get("n_calls")).longValue() == 10));
+
+        Map<String, Object> summary = executor.query(builder.apmServiceSummary(scope, "it-fold")).get(0);
+        assertEquals(260L, ((Number) summary.get("n_calls")).longValue());
+        assertEquals(1L, ((Number) summary.get("n_hosts")).longValue());
+        List<Map<String, Object>> places = executor.query(builder.apmServicePlaces(scope, "it-fold"));
+        assertEquals(1, places.size(), String.valueOf(places));
+        assertEquals("i-it-fold", places.get(0).get("instance_id"));
+        assertEquals("c0ffee000000000000000000000000000000000000000000000000000000f01d", places.get(0).get("container_id"));
+    }
+
+    /**
      * Throttle Radar end to end: the xampulse_ec2 receiver's metrics, as it sends them, through landing, V011 and the
      * minute rollup. ens5's PPS allowance counter rises 100 per 30 s scrape (1,800 in the 9 measured minutes), CPU
      * PSI "some" rises 9 s per 30 s (30% of the time stalled), and IMDS reports a Spot terminate notice.

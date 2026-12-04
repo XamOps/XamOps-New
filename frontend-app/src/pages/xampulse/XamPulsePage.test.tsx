@@ -185,9 +185,36 @@ describe('XamPulsePage in demo mode', () => {
     expect(items.some((i) => /POST \/charge/.test(i.textContent ?? '') && i.getAttribute('aria-level') === '5')).toBe(true);
     // The first failed span is selected: its error says what failed.
     expect(within(drawer).getByRole('alert')).toHaveTextContent(/^Failed: com\.demo\.orders\.PaymentFailedException|^Failed/);
-    expect(within(drawer).getByRole('link', { name: 'Logs of this trace' })).toHaveAttribute('href', expect.stringContaining('trace_id%3Adec0de'));
+    expect(within(drawer).getByRole('link', { name: 'Logs with this trace id' })).toHaveAttribute('href', expect.stringContaining('trace_id%3Adec0de'));
+    // One click to the server and its logs at that minute, which needs no trace id in the logs.
+    expect(within(drawer).getByRole('link', { name: 'Server at that time' })).toHaveAttribute('href', expect.stringMatching(/\/xampulse\/hosts\/i-demo\d+.*from=.*to=/));
+    const logsThen = within(drawer).getByRole('link', { name: /^Logs (of .+|on that server) then$/ }).getAttribute('href') ?? '';
+    expect(logsThen).toMatch(/^\/xampulse\/logs\?/);
+    expect(logsThen).toMatch(/[?&]q=(container|instance)%3A/);
+    expect(logsThen).toMatch(/[?&]from=/);
     fireEvent.click(within(drawer).getByRole('button', { name: 'Close panel' }));
     expect(screen.queryByRole('dialog', { name: 'Trace' })).not.toBeInTheDocument();
+  }, 20_000);
+
+  it('APM: a service page compares with the same hours yesterday and marks what changed where it runs', async () => {
+    renderAt('/xampulse/apm?service=storefront&serviceAccount=1');
+    const endpoints = await screen.findByRole('table', { name: /Endpoints and jobs/ }, { timeout: 5000 });
+    expect(within(endpoints).getByRole('columnheader', { name: 'vs yesterday' })).toBeInTheDocument();
+    expect(screen.getByText('Changed most against the same hours yesterday:')).toBeInTheDocument();
+    expect(screen.getByText('GET /checkout fails more: 0.8% → 3.2% of requests')).toBeInTheDocument();
+    expect(screen.getByText(/^GET \/checkout is 50% slower \(p95 /)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'vs last week' }));
+    expect(await screen.findByRole('columnheader', { name: 'vs last week' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'No comparison' }));
+    await waitFor(() => expect(screen.queryByRole('columnheader', { name: /^vs / })).toBeNull());
+
+    cleanup();
+    renderAt('/xampulse/apm?service=orders-api&serviceAccount=1');
+    const list = await screen.findByRole('list', { name: 'Changes, newest first' }, { timeout: 5000 });
+    // A rolling deploy: once on each of its two servers.
+    expect(within(list).getAllByText('Container api deployed demo/api:2.14.0')).toHaveLength(2);
+    expect(within(list).queryByText(/Container worker/)).toBeNull(); // the neighbouring container's changes are not this service's
+    expect(screen.getByText('What changed where it runs')).toBeInTheDocument();
   }, 20_000);
 
   it('APM: an outside card says what was called on it and opens a failed example', async () => {

@@ -77,6 +77,33 @@ class ApmAlertSignalsTest {
         assertEquals(1, one.size());
     }
 
+    /**
+     * The account's own address DNS did not name: what owns it when it does not answer for itself (a stopped server),
+     * so "outside service failing" can watch it, under the same name the APM map gives it.
+     */
+    @Test
+    void aStoppedServerOfTheAccountIsWatchedByItsName() {
+        com.xammer.cloud.xampulse.service.query.ClickHouseExecutor executor = org.mockito.Mockito.mock(com.xammer.cloud.xampulse.service.query.ClickHouseExecutor.class);
+        org.mockito.Mockito.when(executor.query(org.mockito.ArgumentMatchers.any())).thenReturn(List.of()); // no DNS answers
+        com.xammer.cloud.xampulse.service.query.PrivateAddressNames owners = org.mockito.Mockito.mock(com.xammer.cloud.xampulse.service.query.PrivateAddressNames.class);
+        org.mockito.Mockito.when(owners.outsideNames(org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.anyCollection()))
+                .thenReturn(Map.of("10.1.11.163", "XamOps-Prod-OpenObserve"));
+        com.xammer.cloud.xampulse.service.query.QueryScope scope = com.xammer.cloud.xampulse.service.query.QueryScope.of(List.of(7L),
+                java.time.Instant.parse("2026-12-03T09:00:00Z"), java.time.Instant.parse("2026-12-03T10:00:00Z"));
+        com.xammer.cloud.xampulse.service.query.TenantScopedQueryBuilder builder = new com.xammer.cloud.xampulse.service.query.TenantScopedQueryBuilder();
+
+        assertTrue(ApmAlertSignals.dnsNames(executor, builder, scope, List.of("10.1.11.163")).isEmpty(), "without owners it stays unnamed");
+        Map<String, String> names = ApmAlertSignals.dnsNames(executor, builder, scope, List.of("10.1.11.163", "10.1.10.124", "34.66.208.65"), owners);
+        assertEquals(Map.of("10.1.11.163", "XamOps-Prod-OpenObserve"), names);
+        Map<String, long[]> folded = ApmAlertSignals.foldOutside(List.of(row("10.1.11.163", 26, 26, null), row("10.1.10.124", 900, 0, null)), names);
+        assertEquals(java.util.Set.of("XamOps-Prod-OpenObserve"), folded.keySet(), "a reporting server's address stays its own services' business");
+        List<ConditionEvaluator.Observation> obs = ApmAlertSignals.outside(folded,
+                cond("APM_OUTSIDE_ERRORS", 20.0, new XpMetricFilter("peer", "=", "XamOps-Prod-OpenObserve")));
+        assertEquals("outside:XamOps-Prod-OpenObserve", obs.get(0).group());
+        assertEquals(100.0, obs.get(0).value(), 1e-9);
+        assertTrue(obs.get(0).breaching());
+    }
+
     @Test
     void theBacktestJudgesEveryMinuteTheSameWay() {
         Map<String, Object> m1 = row("142.250.1.1", 25, 0, null);

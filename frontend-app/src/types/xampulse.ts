@@ -164,6 +164,8 @@ export interface XpApmMapNode {
   system?: boolean;
   /** A grouped node (all AWS APIs, the long tail of remote hosts): what it stands for, busiest first. */
   members?: XpApmMember[];
+  /** What the node is when its label alone does not say (a server of the account named from its private address). */
+  note?: string;
 }
 /** measured: exact; false when counted from one trace in N (long ranges) and scaled up. */
 export interface XpApmMapEdge { from: string; to: string; calls: number; errors: number; p95Ms?: number; measured: boolean }
@@ -189,6 +191,9 @@ export interface XpApmOperation {
   /** Listed, but not part of the service's requests and response times: held open by design (SockJS polling, a
    *  WebSocket upgrade), or with fromItself, a call the service made to itself over loopback (its own health check). */
   held?: boolean; fromItself?: boolean;
+  /** Not one operation but this many of the least busy, beyond what the page lists one by one (exact calls, errors and
+   *  time; percentiles over all of them). */
+  folded?: number;
 }
 /** t is epoch ms at the start of the step; perMinute and errorsPerMinute are rates over the step. */
 export interface XpApmPoint { t: number; perMinute: number; errorsPerMinute: number; p50Ms?: number; p95Ms?: number; p99Ms?: number }
@@ -196,10 +201,16 @@ export interface XpApmTraceRow {
   accountId: number; traceId: string; spanId: string; ts: string; service: string; name: string; durationMs: number; status: string;
   httpStatus?: number; instanceId?: string; containerName?: string; exceptionType?: string; spans?: number; services?: number;
 }
+/** The same window an offset earlier ("yesterday", "last week"): the service's summary then and its endpoints then. */
+export interface XpApmComparison {
+  label: string; offsetSec: number; from: string; to: string; summary?: XpApmService; endpoints: XpApmOperation[];
+}
 export interface XpApmServiceDetail {
   accountId: number; service: string; from: string; to: string; stepSec: number; summary?: XpApmService; series: XpApmPoint[];
   endpoints: XpApmOperation[]; callsOut: XpApmOperation[]; hosts: { instanceId: string; calls: number; errors: number }[];
   slowest: XpApmTraceRow[]; failed: XpApmTraceRow[];
+  /** Only the offsets no shorter than the range (yesterday up to a day, last week up to a week). */
+  comparisons?: XpApmComparison[];
 }
 export interface XpApmSpan {
   spanId: string; parentSpanId?: string; service: string; name: string; kind: string; ts: string; startMs: number; durationMs: number;

@@ -53,6 +53,14 @@ public class AlertPreviewService {
         this.agents = agents;
     }
 
+    /** Names the account's own private addresses for outside-service rules, as live evaluation does. */
+    private com.xammer.cloud.xampulse.service.query.PrivateAddressNames addressNames;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAddressNames(com.xammer.cloud.xampulse.service.query.PrivateAddressNames addressNames) {
+        this.addressNames = addressNames;
+    }
+
     public XpAlertPreview preview(ClientUserDetails user, XpAlertRule rule) {
         return preview(user, rule, Instant.now());
     }
@@ -111,7 +119,7 @@ public class AlertPreviewService {
                         : builder.backtestApmServices(scope, RuleCompiler.apmTarget(c), fromMin, lastMin, window, ROW_LIMIT));
                 truncated(rows, notes);
                 Map<String, String> names = outside
-                        ? ApmAlertSignals.dnsNames(executor, builder, scope, rows.stream().map(r -> Rows.s(r, "g0")).distinct().toList())
+                        ? ApmAlertSignals.dnsNames(executor, builder, scope, rows.stream().map(r -> Rows.s(r, "g0")).distinct().toList(), addressNames)
                         : Map.of();
                 AlertPreviewEngine.Config cfg = new AlertPreviewEngine.Config(c.op(), c.value(), RuleCompiler.hold(c), policy, dedupe);
                 result = AlertPreviewEngine.replay(ApmAlertSignals.backtest(rows, c, names), List.of(), null, fromMin, lastMin, cfg, MAX_SERIES);

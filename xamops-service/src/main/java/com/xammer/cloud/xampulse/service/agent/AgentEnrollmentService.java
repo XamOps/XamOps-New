@@ -75,6 +75,13 @@ public class AgentEnrollmentService {
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
     private final Cache<String, AtomicInteger> perInstance = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(1)).maximumSize(50_000).build();
+    private com.xammer.cloud.xampulse.service.insight.EventWriter events;
+
+    /** The timeline (a server joining shows as a change on its charts and its services' APM charts); absent in some tests. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEvents(com.xammer.cloud.xampulse.service.insight.EventWriter events) {
+        this.events = events;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
     public AgentEnrollmentService(EnrollmentNonceService nonces, StsIdentityVerifier verifier, CloudAccountRepository accounts,
@@ -166,6 +173,14 @@ public class AgentEnrollmentService {
         saveCredential(agent.getId(), UUID.randomUUID(), refresh, now);
         String access = tokens.issue(id.instanceId(), accountId);
         audit.recordForUser(null, accountId, first ? "agent.enroll" : "agent.re-enroll", id.instanceId(), ip);
+        if (first && events != null) {
+            try {
+                events.record(accountId, "AGENT", id.instanceId(), "XamPulse agent connected",
+                        "Agent " + (agent.getAgentVersion() == null ? "" : agent.getAgentVersion() + " ") + "enrolled: this server's data starts here.", now);
+            } catch (Exception e) {
+                log.debug("XamPulse enrol: timeline event not written: {}", e.getMessage());
+            }
+        }
         return new Success(new EnrollResponse(access, refresh, now.plus(AgentTokenService.TTL).toString(), configService.render(agent)));
     }
 

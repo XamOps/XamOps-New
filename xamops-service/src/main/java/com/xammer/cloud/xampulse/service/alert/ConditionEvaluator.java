@@ -46,6 +46,14 @@ public class ConditionEvaluator {
         this.anomaly = anomaly;
     }
 
+    /** Names the account's own private addresses for outside-service rules, as the APM map does; absent in some tests. */
+    private com.xammer.cloud.xampulse.service.query.PrivateAddressNames addressNames;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAddressNames(com.xammer.cloud.xampulse.service.query.PrivateAddressNames addressNames) {
+        this.addressNames = addressNames;
+    }
+
     public List<Observation> observe(Long accountId, XpAlertRule rule, Instant now) {
         RuleCompiler.Compiled c = compiler.compile(accountId, rule, now);
         XpCondition cond = rule.condition();
@@ -58,7 +66,7 @@ public class ConditionEvaluator {
             case "FORECAST" -> forecasts(accountId, rows, cond.forecastDays());
             case "APM_ERROR_RATE", "APM_LATENCY" -> ApmAlertSignals.services(rows, cond);
             case "APM_OUTSIDE_ERRORS" -> ApmAlertSignals.outside(ApmAlertSignals.foldOutside(rows,
-                    ApmAlertSignals.dnsNames(executor, builder, c.scope(), rows.stream().map(r -> Rows.s(r, "g0")).toList())), cond);
+                    ApmAlertSignals.dnsNames(executor, builder, c.scope(), rows.stream().map(r -> Rows.s(r, "g0")).toList(), addressNames)), cond);
             default -> List.of();
         };
     }

@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { XpApiError } from '../../../api/xampulseErrors';
 import { describeRule, xampulseAlertsApi } from '../../../api/xampulseAlertsApi';
 import { useApmServices, useHosts } from '../../../hooks/xampulse/useXamPulseQueries';
+import { outsideKey } from '../../../utils/xampulse/apm';
 import type { XpAlertRule, XpChannel, XpConditionType } from '../../../types/xampulse';
 import { Card, ErrorState, friendlyError } from '../ui/ui';
 import { BacktestPanel } from './BacktestPanel';
@@ -73,9 +74,11 @@ export const RuleEditor: React.FC<Props> = ({ initial, channels, onSaved, onCanc
     const names = new Set<string>();
     for (const n of apm.data?.nodes ?? []) {
       if (n.kind !== 'EXTERNAL') continue;
+      // The name an outside rule groups by: an AWS service, each host of the folded long tail, else the node's own
+      // key (a DNS name, a server of the account, or an address), never its addresses or its label's decorations.
       if (n.id.startsWith('aws:')) (n.members ?? []).forEach((m) => names.add(`AWS ${m.label.split(' \u00b7 ')[0]}`));
-      else if (n.members?.length) n.members.forEach((m) => names.add(m.label));
-      else names.add(n.label.replace(/ \(or .*$/, '').split(' \u00b7 ').pop() ?? n.label);
+      else if (n.id.startsWith('ext-more:')) (n.members ?? []).forEach((m) => names.add(m.label));
+      else names.add(outsideKey(n));
     }
     return [...names].sort();
   }, [apm.data]);

@@ -918,13 +918,54 @@ public final class TenantScopedQueryBuilder {
         return q.build(scope);
     }
 
-    /** One service's operations: its endpoints and jobs (entry spans), its calls out and its inner work, most time first. */
+    /** Endpoints, calls out and inner operations kept one by one per service page; the rest are folded into one row each. */
+    public static final int APM_MAX_OPERATIONS = 100;
+    /** Addresses kept one by one per service for the map; the rest are folded into one row per service. */
+    public static final int APM_MAX_PEERS = 200;
+    private static final String APM_MERGED_QUANTILES = "quantilesTDigestMerge(0.5, 0.95, 0.99)(qs)[1] AS p50, "
+            + "quantilesTDigestMerge(0.5, 0.95, 0.99)(qs)[2] AS p95, quantilesTDigestMerge(0.5, 0.95, 0.99)(qs)[3] AS p99";
+
+    /**
+     * One service's operations: its endpoints and jobs (entry spans), its calls out and its inner work, most time first.
+     * Each of the three keeps its {@link #APM_MAX_OPERATIONS} busiest (by time) one by one; the rest of each come back
+     * as one row with other = 1, n_folded operations, their exact calls, errors and time, and percentiles over all of
+     * them. Unbounded names (an app putting ids in its span names) can then never drop calls silently.
+     */
     public ScopedSql apmOperations(QueryScope scope, String service) {
-        Q q = start("SELECT entry, held, kind, name, db_system, peer, sum(calls) AS n_calls, sum(errors) AS n_errors, sum(time_ms) AS t_ms, "
-                + "max(max_ms) AS mx_ms, " + APM_QUANTILES + " FROM xp_span_stats_1m", scope);
+        Q q = start("SELECT entry, held, kind, f_name AS name, f_db AS db_system, f_peer AS peer, other, sum(c) AS n_calls, sum(e) AS n_errors, "
+                + "sum(tm) AS t_ms, max(mx) AS mx_ms, count() AS n_folded, " + APM_MERGED_QUANTILES + " FROM (SELECT entry, held, kind, "
+                + "toUInt8(rk > " + APM_MAX_OPERATIONS + ") AS other, if(other = 1, '', name) AS f_name, if(other = 1, '', db_system) AS f_db, "
+                + "if(other = 1, '', peer) AS f_peer, c, e, tm, mx, qs FROM (SELECT entry, held, kind, name, db_system, peer, sum(calls) AS c, "
+                + "sum(errors) AS e, sum(time_ms) AS tm, max(max_ms) AS mx, quantilesTDigestMergeState(0.5, 0.95, 0.99)(q_state) AS qs, "
+                + "row_number() OVER (PARTITION BY entry, kind IN ('CLIENT', 'PRODUCER') ORDER BY sum(time_ms) DESC, name, peer) AS rk "
+                + "FROM xp_span_stats_1m", scope);
         q.add(" AND service = ?", apmName(service, "service"));
         statsWindow(q, scope);
-        q.add(" GROUP BY entry, held, kind, name, db_system, peer ORDER BY t_ms DESC LIMIT 300");
+        q.add(" GROUP BY entry, held, kind, name, db_system, peer)) GROUP BY entry, held, kind, f_name, f_db, f_peer, other "
+                + "ORDER BY other, t_ms DESC LIMIT " + (3 * APM_MAX_OPERATIONS + 30));
+        return q.build(scope);
+    }
+
+    /** One service's requests in the range (the services list's row for it): calls, errors, latency and hosts. */
+    public ScopedSql apmServiceSummary(QueryScope scope, String service) {
+        Q q = start("SELECT service, sum(calls) AS n_calls, sum(errors) AS n_errors, sum(time_ms) AS t_ms, max(max_ms) AS mx_ms, "
+                + APM_QUANTILES + ", uniqExact(instance_id) AS n_hosts, toUnixTimestamp(max(minute)) AS last_min FROM xp_span_stats_1m", scope);
+        q.add(" AND entry = 1 AND held = 0 AND service = ?", apmName(service, "service"));
+        statsWindow(q, scope);
+        q.add(" GROUP BY service");
+        return q.build(scope);
+    }
+
+    /**
+     * Where one service's requests ran: the hosts and containers of its entry spans in the range (for the changes on
+     * its charts). At most 200.
+     */
+    public ScopedSql apmServicePlaces(QueryScope scope, String service) {
+        Q q = start("SELECT instance_id, container_id, count() AS n FROM xp_spans", scope);
+        q.add(" AND service = ? AND entry = 1", apmName(service, "service"));
+        spanWindow(q, scope, 0);
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" GROUP BY instance_id, container_id ORDER BY n DESC LIMIT 200");
         return q.build(scope);
     }
 
@@ -944,13 +985,22 @@ public final class TenantScopedQueryBuilder {
         return q.build(scope);
     }
 
-    /** Calls out of each service (client and producer spans): to a database, a queue, another service or a remote host. */
+    /**
+     * Calls out of each service (client and producer spans): to a database, a queue, another service or a remote host.
+     * Each service keeps its {@link #APM_MAX_PEERS} busiest destinations one by one; the rest come back as one row per
+     * service with other = 1, n_folded destinations and their exact calls and errors (rotating addresses of a CDN, a
+     * scanner's thousand targets), so one service can never push the others' calls off the map.
+     */
     public ScopedSql apmCallsOut(QueryScope scope) {
-        Q q = start("SELECT service, kind, db_system, peer, sum(calls) AS n_calls, sum(errors) AS n_errors, " + APM_QUANTILES
-                + " FROM xp_span_stats_1m", scope);
+        Q q = start("SELECT service, f_kind AS kind, f_db AS db_system, f_peer AS peer, other, sum(c) AS n_calls, sum(e) AS n_errors, "
+                + "count() AS n_folded, " + APM_MERGED_QUANTILES + " FROM (SELECT service, toUInt8(rk > " + APM_MAX_PEERS + ") AS other, "
+                + "if(other = 1, '', kind) AS f_kind, if(other = 1, '', db_system) AS f_db, if(other = 1, '', peer) AS f_peer, c, e, qs "
+                + "FROM (SELECT service, kind, db_system, peer, sum(calls) AS c, sum(errors) AS e, "
+                + "quantilesTDigestMergeState(0.5, 0.95, 0.99)(q_state) AS qs, row_number() OVER (PARTITION BY service ORDER BY sum(calls) DESC, peer, kind, db_system) AS rk "
+                + "FROM xp_span_stats_1m", scope);
         q.add(" AND kind IN ('CLIENT', 'PRODUCER')");
         statsWindow(q, scope);
-        q.add(" GROUP BY service, kind, db_system, peer ORDER BY n_calls DESC LIMIT 1000");
+        q.add(" GROUP BY service, kind, db_system, peer)) GROUP BY service, f_kind, f_db, f_peer, other ORDER BY other, n_calls DESC LIMIT 5000");
         return q.build(scope);
     }
 

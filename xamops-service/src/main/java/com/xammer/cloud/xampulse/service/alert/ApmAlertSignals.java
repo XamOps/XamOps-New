@@ -3,6 +3,7 @@ package com.xammer.cloud.xampulse.service.alert;
 import com.xammer.cloud.xampulse.dto.XpCondition;
 import com.xammer.cloud.xampulse.service.query.ApmPeers;
 import com.xammer.cloud.xampulse.service.query.ClickHouseExecutor;
+import com.xammer.cloud.xampulse.service.query.PrivateAddressNames;
 import com.xammer.cloud.xampulse.service.query.QueryScope;
 import com.xammer.cloud.xampulse.service.query.Rows;
 import com.xammer.cloud.xampulse.service.query.TenantScopedQueryBuilder;
@@ -26,9 +27,11 @@ import java.util.TreeMap;
  *   <li>APM_LATENCY: per service, the 95th percentile response time in milliseconds, from
  *       {@link RuleCompiler#APM_MIN_CALLS_LATENCY} requests.</li>
  *   <li>APM_OUTSIDE_ERRORS: per outside service, the percentage of calls to it that failed. Outside means not a database
- *       (those have their own node on the map) and not a private address nobody looked up by name, which is one of the
- *       account's own services: their failures are its error rate. Addresses are folded under the name the hosts looked
- *       them up as (an API behind many addresses is one service), AWS endpoints under "AWS service".</li>
+ *       (those have their own node on the map) and not a private address of a server that answers for itself (its
+ *       XamPulse agent reports, so its services' failures are their own error rates). Addresses are folded under the
+ *       name the hosts looked them up as (an API behind many addresses is one service), AWS endpoints under "AWS
+ *       service", and a private address under what owns it in the account (a stopped server, a load balancer):
+ *       {@link PrivateAddressNames}, as the APM map reads it. A private address nothing names is left out.</li>
  * </ul>
  * Groups carry a prefix ("service:", "outside:") so incidents and notifications never take them for an instance id.
  */
@@ -62,7 +65,10 @@ final class ApmAlertSignals {
         return calls >= RuleCompiler.APM_MIN_CALLS_RATE ? 100.0 * errors / calls : null;
     }
 
-    /** The outside service an address belongs to, or null when it is not one (loopback, an unnamed private address). */
+    /**
+     * The outside service an address belongs to, or null when it is not one (loopback, a private address nothing named).
+     * {@code dnsNames} holds the names from DNS answers and from what owns a private address (see {@link #dnsNames}).
+     */
     static String outsideName(String peer, Map<String, String> dnsNames) {
         if (peer == null || peer.isEmpty() || ApmPeers.isLoopback(peer)) {
             return null;
@@ -133,9 +139,15 @@ final class ApmAlertSignals {
 
     /**
      * The names the account's hosts looked these addresses up as, newest first (the same reading as the APM page,
-     * ApmQueryService.dnsNames). A failed lookup only loses the names.
+     * ApmQueryService.dnsNames), then, for private addresses DNS did not name, what owns them in the account when it
+     * does not answer for itself ({@link PrivateAddressNames#outsideNames}). A failed lookup only loses the names.
      */
     static Map<String, String> dnsNames(ClickHouseExecutor executor, TenantScopedQueryBuilder builder, QueryScope scope, Collection<String> peers) {
+        return dnsNames(executor, builder, scope, peers, null);
+    }
+
+    static Map<String, String> dnsNames(ClickHouseExecutor executor, TenantScopedQueryBuilder builder, QueryScope scope, Collection<String> peers,
+                                        PrivateAddressNames owners) {
         List<String> ips = peers.stream().filter(p -> ApmPeers.isIp(p) && !ApmPeers.isLoopback(p) && ApmPeers.awsApi(p) == null)
                 .distinct().limit(500).toList();
         Map<String, String> out = new HashMap<>();
@@ -151,30 +163,23 @@ final class ApmAlertSignals {
                 }
             }
         } catch (RuntimeException e) {
-            return out;
+            // DNS names lost; the account's own addresses can still be named below
+        }
+        if (owners != null) {
+            List<String> unnamed = ips.stream().filter(ip -> !out.containsKey(ip) && ApmPeers.isPrivate(ip)).toList();
+            for (Long account : scope.accountIds()) {
+                if (unnamed.isEmpty()) {
+                    break;
+                }
+                owners.outsideNames(account, unnamed).forEach(out::putIfAbsent);
+            }
         }
         return out;
     }
 
     /** RFC 1918, carrier-grade NAT, link-local and IPv6 unique-local / link-local addresses. */
     static boolean isPrivate(String ip) {
-        String p = ip.toLowerCase(java.util.Locale.ROOT);
-        if (p.contains(":")) {
-            return p.startsWith("fc") || p.startsWith("fd") || p.startsWith("fe8") || p.startsWith("fe9") || p.startsWith("fea") || p.startsWith("feb");
-        }
-        String[] o = p.split("\\.");
-        if (o.length != 4) {
-            return false;
-        }
-        int a;
-        int b;
-        try {
-            a = Integer.parseInt(o[0]);
-            b = Integer.parseInt(o[1]);
-        } catch (NumberFormatException e) {
-            return false;
-        }
-        return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) || (a == 100 && b >= 64 && b <= 127) || (a == 169 && b == 254);
+        return ApmPeers.isPrivate(ip);
     }
 
     private static ConditionEvaluator.Observation observation(String group, double value, XpCondition cond, String detail) {

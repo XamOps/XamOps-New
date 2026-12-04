@@ -6,7 +6,7 @@
  * shows the DEMO banner and pills. Hosts are named demo-* with instance ids i-demo*.
  */
 import { XpApiError } from '../api/xampulseErrors';
-import { apmOverview, apmPeerCalls, apmService, apmServiceCalls, apmTrace, apmTraces } from './xampulseApmDemo';
+import { apmOverview, apmPeerCalls, apmService, apmServiceCalls, apmServicePlaces, apmTrace, apmTraces } from './xampulseApmDemo';
 import type {
   XpAccountRef, XpAlertRule, XpAttentionItem, XpLogNoise, XpLogNoiseFinding, XpInfraConnection, XpInfraProcess, XpInfraRelation, XpInfraResource, XpInfrastructure, XpBucketCandidate, XpChange, XpChannel, XpChecklistCheck, XpContainerRow, XpContainerSummary, XpEvent,
   XpForecast, XpHealth, XpHostLimits, XpHostRow, XpHostSummary, XpIncident, XpInsight, XpInstanceCandidate, XpLane, XpLimitFinding, XpLimitSignal, XpLogRow,
@@ -1080,6 +1080,17 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
   if (key === 'GET /apm/traces') {
     return apmTraces(Date.parse(String(q.from)), Date.parse(String(q.to)), { service: q.service ? String(q.service) : undefined, operation: q.operation ? String(q.operation) : undefined,
       errors: String(q.errors) === 'true', minMs: q.minMs ? Number(q.minMs) : undefined, sort: q.sort ? String(q.sort) : undefined, limit: q.limit ? Number(q.limit) : undefined }) as T;
+  }
+  const apmChanges = /^GET \/apm\/services\/([^/]+)\/changes$/.exec(key);
+  if (apmChanges) {
+    // As the server reads them: the service's hosts' own changes, and only its own container's, newest first, no effects.
+    const places = apmServicePlaces(decodeURIComponent(apmChanges[1]));
+    if (!places) return [] as T;
+    return places.hosts.filter((h) => !q.instanceId || h === String(q.instanceId))
+      .flatMap((h) => changesFor(h, Date.parse(String(q.from)), Date.parse(String(q.to))))
+      .filter((c) => !c.subject || c.subject === places.container)
+      .map((c) => ({ ...c, verdict: undefined, effects: [] }))
+      .sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)) as T;
   }
   const apmSvc = /^GET \/apm\/services\/([^/]+)$/.exec(key);
   if (apmSvc) {

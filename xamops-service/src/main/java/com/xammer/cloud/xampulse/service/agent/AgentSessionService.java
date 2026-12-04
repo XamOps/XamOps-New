@@ -46,6 +46,13 @@ public class AgentSessionService {
     private final XamPulseProperties props;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
+    private com.xammer.cloud.xampulse.service.insight.EventWriter events;
+
+    /** The timeline: agent updates and tracing starting or stopping show as changes on the charts; absent in some tests. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEvents(com.xammer.cloud.xampulse.service.insight.EventWriter events) {
+        this.events = events;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
     public AgentSessionService(XpAgentRepository agents, XpAgentCredentialRepository credentials, AgentTokenService tokens,
@@ -177,6 +184,12 @@ public class AgentSessionService {
                 || (r.release() != null && !r.release().isEmpty() && !RELEASE.matcher(r.release()).matches())) {
             return false;
         }
+        com.fasterxml.jackson.databind.JsonNode before = null;
+        try {
+            before = agent.getInstallJson() == null ? null : JSON.readTree(agent.getInstallJson());
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            // an unreadable earlier report: nothing to compare with
+        }
         java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("release", r.release() == null || r.release().isEmpty() ? null : r.release());
         out.put("result", r.result());
@@ -203,7 +216,43 @@ public class AgentSessionService {
             return false;
         }
         agents.save(agent);
+        installEvents(agent, before, out);
         return true;
+    }
+
+    /**
+     * What a report changed, on the timeline: a new agent release installed, application tracing starting or stopping.
+     * Only against an earlier report (the first one says nothing changed); best effort, never failing the report.
+     */
+    private void installEvents(XpAgent agent, com.fasterxml.jackson.databind.JsonNode before, java.util.Map<String, Object> now) {
+        if (events == null || before == null) {
+            return;
+        }
+        List<String[]> found = installChanges(before.path("release").asText(null), before.path("tracer").asText(null),
+                (String) now.get("result"), (String) now.get("release"), (String) now.get("tracer"), (String) now.get("tracerReason"));
+        for (String[] e : found) {
+            try {
+                events.record(agent.getCloudAccountId(), "AGENT", agent.getInstanceId(), e[0], e[1], clock.instant());
+            } catch (Exception ex) {
+                log.debug("XamPulse install report: timeline event not written: {}", ex.getMessage());
+            }
+        }
+    }
+
+    /** The changes between two install reports, as {title, detail}: a release installed, tracing started or stopped. */
+    static List<String[]> installChanges(String releaseBefore, String tracerBefore, String result, String release, String tracer, String tracerReason) {
+        List<String[]> out = new java.util.ArrayList<>();
+        if ("ok".equals(result) && release != null && releaseBefore != null && !release.equals(releaseBefore)) {
+            out.add(new String[] {"XamPulse agent updated to " + release, "Was " + releaseBefore + "."});
+        }
+        if (tracer != null && tracerBefore != null && !tracer.equals(tracerBefore)) {
+            if ("running".equals(tracer)) {
+                out.add(new String[] {"Application tracing started", "Was " + tracerBefore + "."});
+            } else if ("running".equals(tracerBefore)) {
+                out.add(new String[] {"Application tracing stopped", "Now " + tracer + (tracerReason == null ? "." : ": " + tracerReason + ".")});
+            }
+        }
+        return out;
     }
 
     static final int MAX_SOURCES = 32;
