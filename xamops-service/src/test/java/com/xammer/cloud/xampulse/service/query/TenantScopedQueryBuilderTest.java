@@ -66,6 +66,8 @@ class TenantScopedQueryBuilderTest {
         FilterAst containers = FilterDslParser.parse("container:api" + SENTINEL + " -container:abcdef012345");
         out.add(b.search(s, containers, true, 50, null));
         out.add(b.facet(s, f, LogField.CONTAINER, null, 10));
+        out.add(b.facetAll(s, f, LogField.CONTAINER));
+        out.add(b.facetAll(s, f, LogField.SERVICE));
         out.add(b.noise(s, f, 100, false));
         out.add(b.noise(s, f, 50, true));
         out.add(b.noiseTotals(s, f));
@@ -192,6 +194,21 @@ class TenantScopedQueryBuilderTest {
         QueryScope s = QueryScope.of(List.of(1L), from, to);
         assertThrows(RuntimeException.class, () -> b.facet(s, null, LogField.ATTR, "k'] OR 1=1 --", 5));
         assertThrows(RuntimeException.class, () -> b.facet(s, null, LogField.ATTR, null, 5));
+    }
+
+    @Test
+    void facetAllListsEveryValueOfTheBoundedFieldsOnly() {
+        QueryScope s = scope(List.of(11L));
+        for (LogField field : List.of(LogField.SERVICE, LogField.INSTANCE, LogField.SEVERITY, LogField.SOURCE, LogField.REGION, LogField.CONTAINER)) {
+            ScopedSql all = b.facetAll(s, null, field);
+            assertFalse(all.sql().contains("LIMIT"), field + ": " + all.sql());
+            assertTrue(all.sql().endsWith("GROUP BY v ORDER BY c DESC"), field + ": " + all.sql());
+        }
+        ScopedSql capped = b.facet(s, null, LogField.SERVICE, null, 500);
+        assertTrue(capped.sql().endsWith("LIMIT ?"), capped.sql());
+        assertEquals(50, capped.params().get(capped.params().size() - 1));
+        assertThrows(RuntimeException.class, () -> b.facetAll(s, null, LogField.TRACE_ID));
+        assertThrows(RuntimeException.class, () -> b.facetAll(s, null, LogField.ATTR));
     }
 
     @Test

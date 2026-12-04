@@ -4,8 +4,7 @@
  * apiClient throws `Error("HTTP <status>: <raw body>")`. The AutoSpotting controllers answer
  * typed refusals with `{ success: false, code, error }` (for example 409
  * AUTOSPOTTING_CONVERSIONS_PAUSED). Showing the raw message leaked the HTTP envelope and a
- * JSON blob into toasts, so the envelope is unwrapped here, the same way extractApiError in
- * hooks/useObservabilityData.ts does it.
+ * JSON blob into toasts, so the envelope is unwrapped here.
  */
 
 export const AUTOSPOTTING_CONVERSIONS_PAUSED = 'AUTOSPOTTING_CONVERSIONS_PAUSED';

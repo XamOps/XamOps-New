@@ -223,11 +223,17 @@ describe('XamPulsePage in demo mode', () => {
     expect(await screen.findByText(/DEMO DATA/)).toBeInTheDocument();
   });
 
-  it('filters logs when a facet is included', async () => {
+  it('filters logs when a value is picked under "Add filter", and keeps the other values listed', async () => {
     renderAt('/xampulse/logs');
-    const include = await screen.findByRole('button', { name: /Include Service nginx/ });
-    fireEvent.click(include);
+    const add = await screen.findByRole('button', { name: 'Add filter' });
+    await waitFor(() => expect(add).toBeEnabled());
+    fireEvent.click(add);
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Add filter' })).getByRole('button', { name: 'Service' }));
+    const values = () => within(screen.getByRole('list', { name: 'Service values' })).getAllByRole('checkbox');
+    const before = values().length;
+    fireEvent.click(within(screen.getByRole('list', { name: 'Service values' })).getByRole('checkbox', { name: /^nginx\s*[\d,]+$/ }));
     expect(await screen.findByRole('button', { name: 'Remove filter service:nginx' })).toBeInTheDocument();
+    expect(values()).toHaveLength(before);
   });
 
   it('shows the archive cost estimate before anything is run', async () => {

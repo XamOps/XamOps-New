@@ -166,45 +166,6 @@ public final class FeatureFaqCatalog {
                     "and desktops. Each shows record counts, severity, scan status and the files that " +
                     "hold the data."),
 
-            new FeatureFaqEntry("obs-overview", "Observability", "Overview",
-                    List.of("observability overview", "openobserve", "data streams", "retention", "org id"),
-                    "The Observability Overview shows stat cards for your total log, metric, and trace " +
-                    "data streams, your data retention period, and your OpenObserve org ID."),
-
-            new FeatureFaqEntry("obs-logs", "Observability", "Logs",
-                    List.of("logs", "log explorer", "search logs", "query logs", "observability logs"),
-                    "The Logs tab is a log explorer for querying and browsing the log data ingested into " +
-                    "your Observability workspace."),
-
-            new FeatureFaqEntry("obs-metrics", "Observability", "Metrics",
-                    List.of("metrics", "time series", "cpu", "memory", "observability metrics"),
-                    "The Metrics tab is a dashboard of time-series metrics — CPU, memory, disk, and " +
-                    "network — collected from your connected hosts."),
-
-            new FeatureFaqEntry("obs-traces", "Observability", "Traces",
-                    List.of("traces", "distributed tracing", "opentelemetry", "otlp", "coming soon"),
-                    "Traces is a coming-soon feature for distributed request tracing — the plan is to " +
-                    "instrument your services with the OpenTelemetry SDK and deploy the OTel Collector, " +
-                    "but it isn't functional in the product yet."),
-
-            new FeatureFaqEntry("obs-alerts", "Observability", "Alerts",
-                    List.of("alert rules", "threshold", "webhook", "notification", "observability alerts"),
-                    "Observability Alerts lets you create alert rules from templates with configurable " +
-                    "thresholds, evaluation periods, and silence windows, routing notifications to your " +
-                    "configured webhook destinations."),
-
-            new FeatureFaqEntry("obs-setup", "Observability", "Setup",
-                    List.of("otel collector", "ec2", "gce", "eks", "helm", "observability setup"),
-                    "The Observability Setup tab walks you through installing the OTel Collector — as a " +
-                    "systemd service on EC2/GCE Linux hosts today, with Helm/kubectl support for EKS " +
-                    "coming soon — plus retention and other settings."),
-
-            new FeatureFaqEntry("obs-grafana", "Observability", "Grafana",
-                    List.of("grafana", "infrastructure monitoring", "terraform setup", "grafana dashboard"),
-                    "The Grafana tab embeds an Infrastructure Monitoring Grafana dashboard directly in " +
-                    "XamOps, based on your account's Grafana configuration, with a Terraform setup guide " +
-                    "and a link to open it in Grafana directly."),
-
             new FeatureFaqEntry("sre-dashboard", "SRE", "Dashboard",
                     List.of("sre dashboard", "investigations", "detection events", "mttr"),
                     "The SRE Dashboard shows recent detection events and investigations, currently " +
@@ -219,9 +180,9 @@ public final class FeatureFaqCatalog {
                     "Coming Soon in the sidebar."),
 
             new FeatureFaqEntry("sre-setup", "SRE", "Setup",
-                    List.of("sre setup", "prometheus", "datadog", "new relic", "openobserve", "detection stream"),
+                    List.of("sre setup", "prometheus", "datadog", "new relic", "detection stream"),
                     "SRE Setup is a wizard for connecting your existing observability stack — " +
-                    "Prometheus/Grafana, Datadog, New Relic, or OpenObserve — so XamOps can auto-trigger " +
+                    "Prometheus/Grafana, Datadog, or New Relic — so XamOps can auto-trigger " +
                     "root-cause investigations from detection events. This module is marked Coming Soon " +
                     "in the sidebar."),
 
@@ -305,12 +266,6 @@ public final class FeatureFaqCatalog {
                     "SecOps covers your security tooling — Security Center findings, XamSecure (CNAPP), " +
                     "XamLens (data security posture), ComplianceOps framework scoring, Performance " +
                     "Insights, and Alerts."),
-
-            new FeatureFaqEntry("observability", "Observability", "Observability",
-                    List.of("observability module", "logs metrics traces", "monitoring suite"),
-                    "Observability covers your logs, metrics, and traces — an Overview, Logs explorer, " +
-                    "Metrics dashboard, Traces (coming soon), Alerts, a Setup guide, and an embedded " +
-                    "Grafana dashboard."),
 
             new FeatureFaqEntry("sre", "SRE", "SRE",
                     List.of("sre module", "site reliability engineering", "reliability engineering suite"),

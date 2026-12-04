@@ -1,16 +1,14 @@
 // frontend-app/src/pages/SreSetupPage.tsx
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { verifyDetectionStream } from '../hooks/useSreInvestigation';
-import { DatadogIcon, GrafanaIcon, NewRelicIcon, NothingYetIcon, OpenObserveIcon } from '../components/SRE/SreStackIcons';
+import { DatadogIcon, GrafanaIcon, NewRelicIcon, NothingYetIcon } from '../components/SRE/SreStackIcons';
 
-type Stack = 'prometheus' | 'datadog' | 'newrelic' | 'openobserve' | 'none';
+type Stack = 'prometheus' | 'datadog' | 'newrelic' | 'none';
 
 const stackConfig: Record<Stack, { label: string; icon: React.ReactNode; description: string; effort: string }> = {
   prometheus:   { label: 'Prometheus / Grafana', icon: <GrafanaIcon size={26} />,     description: 'Add OTel Collector alongside existing stack', effort: '~1 hour' },
   datadog:      { label: 'Datadog',              icon: <DatadogIcon size={26} />,     description: 'Fan-out to XamOps via OTel Collector',      effort: '~30 min' },
   newrelic:     { label: 'New Relic',            icon: <NewRelicIcon size={26} />,    description: 'Fan-out to XamOps via OTel Collector',      effort: '~30 min' },
-  openobserve:  { label: 'OpenObserve',          icon: <OpenObserveIcon size={26} />, description: 'Already connected — just configure',         effort: '~5 min' },
   none:         { label: 'Nothing yet',          icon: <NothingYetIcon size={26} />,  description: 'Deploy full stack with one Helm command',   effort: '~2 hours' },
 };
 
@@ -18,28 +16,8 @@ const SreSetupPage: React.FC = () => {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [stack, setStack] = useState<Stack | null>(null);
-  const [verified, setVerified] = useState(false);
-  const [verifying, setVerifying] = useState(false);
-  const [verifyError, setVerifyError] = useState('');
 
   const apiKey = 'xamops_key_' + Math.random().toString(36).slice(2, 10);
-
-  const handleVerify = async () => {
-    setVerifying(true);
-    setVerifyError('');
-    try {
-      const result = await verifyDetectionStream('default', 'health-check');
-      setVerified(result.connected);
-      if (!result.connected) {
-        setVerifyError('No signals detected in the last 24h. Make sure your agent is sending data.');
-      }
-    } catch {
-      setVerified(false);
-      setVerifyError('Could not reach the verification endpoint. Check your network connection.');
-    } finally {
-      setVerifying(false);
-    }
-  };
 
   return (
     <div className="flex flex-col h-full overflow-y-auto bg-gray-50">
@@ -47,7 +25,7 @@ const SreSetupPage: React.FC = () => {
 
         {/* Steps indicator */}
         <div className="flex items-center gap-0">
-          {[1, 2, 3, 4].map((s, i) => (
+          {[1, 2, 3].map((s, i) => (
             <React.Fragment key={s}>
               <div className={`flex items-center gap-2 ${step >= s ? 'text-indigo-600' : 'text-gray-300'}`}>
                 <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all ${
@@ -58,10 +36,10 @@ const SreSetupPage: React.FC = () => {
                   {step > s ? '✓' : s}
                 </div>
                 <span className="text-xs font-medium hidden sm:block">
-                  {s === 1 ? 'Choose stack' : s === 2 ? 'Connect' : s === 3 ? 'Verify' : 'Done'}
+                  {s === 1 ? 'Choose stack' : s === 2 ? 'Connect' : 'Done'}
                 </span>
               </div>
-              {i < 3 && <div className={`flex-1 h-0.5 mx-3 ${step > s ? 'bg-indigo-400' : 'bg-gray-200'}`} />}
+              {i < 2 && <div className={`flex-1 h-0.5 mx-3 ${step > s ? 'bg-indigo-400' : 'bg-gray-200'}`} />}
             </React.Fragment>
           ))}
         </div>
@@ -129,7 +107,6 @@ const SreSetupPage: React.FC = () => {
               <p className="text-xs font-medium text-gray-400 mb-3">
                 {stack === 'prometheus' ? 'otel-collector-config.yaml' :
                  stack === 'datadog' || stack === 'newrelic' ? 'otel-collector-config.yaml' :
-                 stack === 'openobserve' ? 'OpenObserve Settings → Forwarding' :
                  'Deploy command'}
               </p>
               <pre className="text-xs text-green-400 leading-relaxed font-mono">
@@ -158,9 +135,6 @@ service:
   pipelines:
     metrics:
       exporters: [${stack}, otlphttp]  # fan-out`}
-                {stack === 'openobserve' && `# In OpenObserve → Settings → Forwarding:
-Endpoint: https://ingest.xamops.io/v1
-Authorization: Bearer ${apiKey}`}
                 {stack === 'none' && `helm install xamops-sre ./charts/xamops-sre \\
   --set global.apiKey=${apiKey} \\
   --set global.ingestEndpoint=https://ingest.xamops.io`}
@@ -178,69 +152,8 @@ Authorization: Bearer ${apiKey}`}
           </div>
         )}
 
-        {/* Step 3 — Verify */}
+        {/* Step 3 — Done */}
         {step === 3 && (
-          <div className="space-y-5">
-            <div>
-              <h2 className="text-xl font-bold text-gray-900">Verify connection</h2>
-              <p className="text-sm text-gray-500 mt-1">Send some traffic to your services, then verify we're receiving signals.</p>
-            </div>
-
-            <div className={`bg-white border-2 rounded-2xl p-6 text-center transition-all ${
-              verified ? 'border-emerald-300' : 'border-gray-200'
-            }`}>
-              {!verified && !verifying && (
-                <div className="space-y-3">
-                  <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto">
-                    <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
-                    </svg>
-                  </div>
-                  <p className="text-sm text-gray-600">Click below to check if we're receiving signals from your stack.</p>
-                  <button onClick={handleVerify} className="px-6 py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors">
-                    Check Connection
-                  </button>
-                  {verifyError && (
-                    <p className="text-xs text-red-500 mt-2">{verifyError}</p>
-                  )}
-                </div>
-              )}
-              {verifying && (
-                <div className="space-y-3">
-                  <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto" />
-                  <p className="text-sm text-gray-500">Listening for signals…</p>
-                </div>
-              )}
-              {verified && (
-                <div className="space-y-3">
-                  <div className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center mx-auto">
-                    <svg className="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                  </div>
-                  <p className="text-sm font-semibold text-emerald-700">Connection verified!</p>
-                  <p className="text-xs text-gray-500">Signals are flowing. Your services are now being monitored.</p>
-                </div>
-              )}
-            </div>
-
-            <div className="flex gap-3">
-              <button onClick={() => setStep(2)} className="px-4 py-3 border border-gray-200 text-gray-600 text-sm font-medium rounded-xl hover:bg-gray-50 transition-colors">
-                Back
-              </button>
-              <button
-                disabled={!verified}
-                onClick={() => setStep(4)}
-                className="flex-1 py-3 bg-indigo-600 text-white font-medium rounded-xl hover:bg-indigo-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                Continue
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Step 4 — Done */}
-        {step === 4 && (
           <div className="space-y-6 text-center">
             <div className="w-16 h-16 rounded-2xl bg-indigo-100 flex items-center justify-center mx-auto">
               <svg className="w-8 h-8 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">

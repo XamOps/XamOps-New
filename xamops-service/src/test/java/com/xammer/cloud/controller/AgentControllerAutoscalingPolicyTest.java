@@ -22,7 +22,6 @@ import com.xammer.cloud.service.AgentIngestService;
 import com.xammer.cloud.service.DbAgentService;
 import com.xammer.cloud.service.EksAutoscalingService;
 import com.xammer.cloud.service.K8sAutomationPolicyNormalizer;
-import com.xammer.cloud.service.OpenObserveService;
 import com.xammer.cloud.service.RedisCacheService;
 import com.xammer.cloud.service.sre.SreInvestigationService;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,7 +74,7 @@ class AgentControllerAutoscalingPolicyTest {
                 mock(UserTabAccessRepository.class), mock(com.xammer.cloud.security.DemoClientMembership.class));
         controller = new AgentController(ingest, mock(DbAgentService.class), clusterConfigRepository, cacheRepository,
                 mock(AgentEventRepository.class), mock(RedisCacheService.class), cloudAccountRepository,
-                mock(SreInvestigationService.class), mock(OpenObserveService.class),
+                mock(SreInvestigationService.class),
                 mock(ExplainRequestRepository.class), mock(AgentApiKeyService.class),
                 new K8sAutomationPolicyNormalizer(new K8sAutomationReadinessProperties()), accessService,
                 new DbOpsFeatureFlags(false));

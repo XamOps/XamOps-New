@@ -8,7 +8,6 @@ a real XamOps environment:
   GET  /api/v1/agent/autoscaling-policy  -> PolicyBundle JSON from POLICY_FILE
   POST /api/v1/agent/ingest              -> 200, payload recorded
   POST /api/v1/agent/heartbeat           -> 200, recorded (autoscaler)
-  GET  /api/v1/agent/config              -> 200 {"openobserve": {}} (no credentials)
   GET  /api/v1/agent/commands            -> 204 (no pending commands)
   anything else                          -> 404, still recorded
 
@@ -175,11 +174,6 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, served)
             label = policy.get("_label", "")
             return self._finish(200, auth, None, "", 0, note=f"policy={label}")
-        if u.path == "/api/v1/agent/config":
-            # Minimal valid answer with no credentials: the agent leaves its
-            # OpenObserve password empty, so the log watcher stays off.
-            self._send(200, {"openobserve": {}})
-            return self._finish(200, auth, None, "", 0)
         if u.path == "/api/v1/agent/commands":
             self._send(204)
             return self._finish(204, auth, None, "", 0)

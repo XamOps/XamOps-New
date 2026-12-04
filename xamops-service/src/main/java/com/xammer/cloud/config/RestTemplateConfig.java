@@ -102,30 +102,6 @@ public class RestTemplateConfig {
     }
 
     /**
-     * RestTemplate for OpenObserve API calls.
-     *
-     * The Observability screens fan out hard — the Metrics tab alone issues ~18
-     * concurrent query_range calls — so the pool must allow real parallelism
-     * (HttpClient's built-in default is only 2 connections per route, which would
-     * serialise the whole dashboard). Timeouts are mandatory: O2 is a remote
-     * service and a bare RestTemplate waits forever, pinning a Tomcat thread and
-     * leaving the browser spinner up indefinitely.
-     */
-    @Bean
-    @Qualifier("openObserveRestTemplate")
-    public RestTemplate openObserveRestTemplate() {
-        // one route (the O2 host) — must cover the dashboard fan-out.
-        // 5 s connect — O2 is same-network, fail fast if down
-        CloseableHttpClient httpClient = HttpClients.custom()
-                .setConnectionManager(HttpClient5Support.connectionManager(100, 50, 5000))
-                .build();
-        HttpComponentsClientHttpRequestFactory factory = new HttpComponentsClientHttpRequestFactory(httpClient);
-        factory.setReadTimeout(20000);             // 20 s — covers wide-range PromQL / stream stats
-        factory.setConnectionRequestTimeout(5000); // 5 s — don't queue forever on a saturated pool
-        return new RestTemplate(factory);
-    }
-
-    /**
      * RestTemplate for external OAuth providers (Google, Microsoft).
      *
      * Token and userinfo exchanges happen inline during a browser login, so they must fail

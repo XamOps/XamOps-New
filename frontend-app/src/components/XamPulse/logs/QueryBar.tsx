@@ -48,7 +48,11 @@ export const FilterChips: React.FC<{ query: string; onChange: (q: string) => voi
  * mode the words are turned into a query in the browser (nothing is sent anywhere until Search) and shown before it
  * runs; a time range in the words ("last 2 hours") sets the page's range through {@code onRange}.
  */
-export const QueryBar: React.FC<{ value: string; onSubmit: (q: string) => void; serverError?: string | null; onRange?: (r: RangePreset) => void }> = ({ value, onSubmit, serverError, onRange }) => {
+export const QueryBar: React.FC<{
+  value: string; onSubmit: (q: string) => void; serverError?: string | null; onRange?: (r: RangePreset) => void;
+  /** Shown at the start of the Fields row, before the field helpers (the Logs page's "Add filter"). */
+  lead?: React.ReactNode;
+}> = ({ value, onSubmit, serverError, onRange, lead }) => {
   const [draft, setDraft] = useState(value);
   const [english, setEnglish] = useState(false);
   const [words, setWords] = useState('');
@@ -94,7 +98,8 @@ export const QueryBar: React.FC<{ value: string; onSubmit: (q: string) => void; 
       )}
       {error && <div id="xp-query-err" className="xp-err" role="alert">{error}</div>}
       <div className="xp-row" style={{ fontSize: 12, gap: 4, paddingLeft: 6 }}>
-        <span className="xp-eyebrow" style={{ marginRight: 4 }}>Fields</span>
+        {lead}
+        <span className="xp-eyebrow" style={{ marginRight: 4, marginLeft: lead ? 14 : 0 }}>Fields</span>
         {DSL_FIELDS.map((f) => <button key={f} type="button" className="xp-btn xp-btn--ghost" style={{ height: 24, padding: '0 7px', fontFamily: 'var(--xp-mono)', fontSize: 11.5 }} onClick={() => setDraft((d) => `${d}${d && !d.endsWith(' ') ? ' ' : ''}${f}:`)}>{f}:</button>)}
         {recent.length > 0 && (
           <>

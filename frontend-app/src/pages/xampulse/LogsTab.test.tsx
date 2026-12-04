@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { pageKeyOf } from '../../utils/inPageNavigation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import XamPulsePage from '../XamPulsePage';
 import { templateToQuery } from '../../components/XamPulse/logs/PatternList';
+import { xampulseApi } from '../../api/xampulseApi';
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ hasAnyRole: () => true }) }));
 
@@ -42,11 +43,29 @@ beforeEach(() => { installStorage(); window.localStorage.setItem('xp:demo', '1')
 afterEach(() => { cleanup(); window.localStorage.clear(); });
 
 describe('Logs (demo)', () => {
-  it('names the container of each line and offers it as a facet', async () => {
+  it('offers the containers of the lines under "Add filter" and filters the search by one', async () => {
     renderAt('/xampulse/logs');
-    const facets = await screen.findByRole('complementary', { name: 'Facets' }, WAIT);
-    const container = await within(facets).findByRole('region', { name: 'Container' }, WAIT);
-    expect(within(container).getByRole('button', { name: /^Include Container api, \d+ lines/ })).toBeInTheDocument();
+    await screen.findByRole('grid', { name: 'Log lines' }, WAIT);
+    const add = await screen.findByRole('button', { name: 'Add filter' }, WAIT);
+    await waitFor(() => expect(add).toBeEnabled(), WAIT);
+    fireEvent.click(add);
+    const panel = screen.getByRole('dialog', { name: 'Add filter' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Container' }));
+    fireEvent.click(within(within(panel).getByRole('list', { name: 'Container values' })).getByRole('checkbox', { name: /^api\s*[\d,]+$/ }));
+    expect(await screen.findByRole('button', { name: 'Remove filter container:api' }, WAIT)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Log query' })).toHaveValue('container:api');
+  }, 20_000);
+
+  it('asks for every value in use, and puts "Add filter" before the Fields helpers', async () => {
+    const facets = vi.spyOn(xampulseApi, 'logFacets');
+    renderAt('/xampulse/logs');
+    const add = await screen.findByRole('button', { name: 'Add filter' }, WAIT);
+    await waitFor(() => expect(facets).toHaveBeenCalled(), WAIT);
+    facets.mock.calls.forEach(([req]) => { expect(req.all).toBe(true); expect(req.topN).toBeUndefined(); });
+    const fields = screen.getByText('Fields');
+    expect(add.closest('.xp-row')).toBe(fields.parentElement);
+    expect(add.compareDocumentPosition(fields) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    facets.mockRestore();
   }, 20_000);
 
   it('lists loops, failures logged as info and heavy patterns, and opens their lines', async () => {

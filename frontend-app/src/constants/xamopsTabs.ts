@@ -85,21 +85,7 @@ export const XAMOPS_MODULES: XamOpsModule[] = [
       { key: 'secops-alerts', label: 'Alerts', icon: 'mdi:bell-outline' },
     ],
   },
-  {
-    key: 'observability',
-    label: 'Observability',
-    icon: 'mdi:satellite-uplink',
-    tabs: [
-      { key: 'obs-overview', label: 'Overview', icon: 'mdi:chart-pie' },
-      { key: 'obs-logs', label: 'Logs', icon: 'mdi:format-list-bulleted' },
-      { key: 'obs-metrics', label: 'Metrics', icon: 'mdi:chart-line' },
-      { key: 'obs-traces', label: 'Traces', icon: 'mdi:vector-polyline' },
-      { key: 'obs-alerts', label: 'Alerts', icon: 'mdi:bell-outline' },
-      { key: 'obs-setup', label: 'Setup', icon: 'mdi:cog-outline' },
-      { key: 'obs-grafana', label: 'Grafana', icon: 'mdi:chart-areaspline' },
-    ],
-  },
-  // XamPulse (Observability 1.0): its own module, separate from the Beta Observability module above.
+  // XamPulse (Observability 1.0): its own module.
   // Tab ids live in constants/xampulseTabs.ts. Like every new key here, existing restricted users do not
   // have these until a migration grants them (see the warning on secops-xamlens above).
   {
@@ -278,7 +264,7 @@ export const makeXamTabGate = (
 /**
  * Route prefix → the XamOps tab key that owns it, for the URL guard (XamTabRouteGuard).
  * A path matches a prefix when it equals it or continues with "/". The longest match wins, so
- * `/observability/logs` resolves to obs-logs while `/observability` itself is obs-overview.
+ * `/sre/investigations` resolves to sre-investigations while `/sre` itself is sre-dashboard.
  *
  * Covers the AWS, GCP and Azure variants the sidebar links to. A route missing here is simply not
  * URL-guarded; it is still removed from the sidebar.
@@ -346,14 +332,6 @@ export const XAMOPS_ROUTE_TABS: Readonly<Record<string, string>> = {
   '/alerts': 'secops-alerts',
   '/gcp-alerts': 'secops-alerts',
   '/azure-alerts': 'secops-alerts',
-
-  '/observability': 'obs-overview',
-  '/observability/logs': 'obs-logs',
-  '/observability/metrics': 'obs-metrics',
-  '/observability/traces': 'obs-traces',
-  '/observability/alerts': 'obs-alerts',
-  '/observability/setup': 'obs-setup',
-  '/grafana-dashboard': 'obs-grafana',
 
   '/sre': 'sre-dashboard',
   '/sre/investigations': 'sre-investigations',

@@ -15,7 +15,6 @@ import com.xammer.cloud.service.AgentApiKeyService;
 import com.xammer.cloud.service.AgentIngestService;
 import com.xammer.cloud.service.DbAgentService;
 import com.xammer.cloud.service.K8sAutomationPolicyNormalizer;
-import com.xammer.cloud.service.OpenObserveService;
 import com.xammer.cloud.service.RedisCacheService;
 import com.xammer.cloud.service.sre.SreInvestigationService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -64,7 +63,6 @@ class AgentControllerIngestBatchTest {
                 mock(RedisCacheService.class),
                 mock(CloudAccountRepository.class),
                 mock(SreInvestigationService.class),
-                mock(OpenObserveService.class),
                 mock(ExplainRequestRepository.class),
                 mock(AgentApiKeyService.class),
                 mock(K8sAutomationPolicyNormalizer.class),

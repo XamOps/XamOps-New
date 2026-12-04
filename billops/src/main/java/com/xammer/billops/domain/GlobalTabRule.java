@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * A platform-wide visibility rule for one XamOps sidebar key, set from the BillOps admin User Manager.
  *
- * <p>{@code tabKey} is either a module key ({@code observability}) or a tab key ({@code obs-logs})
+ * <p>{@code tabKey} is either a module key ({@code xampulse}) or a tab key ({@code xp-logs})
  * from the frontend catalog {@code constants/xamopsTabs.ts}. A tab rule wins over its module's rule.
  * <ul>
  *   <li>{@link Mode#HIDE}: hidden from every ROLE_XAMOPS user, in the sidebar and by URL.</li>

@@ -17,9 +17,6 @@ data:
   SPRING_REDIS_HOST: "redis"
   SPRING_REDIS_PORT: "6379"
 
-  # ── OpenObserve (UAT EC2: i-0eeeb2d2506b987c0, private IP 10.0.12.171) ───────
-  # Private IP used so backend traffic stays inside the VPC (no egress cost)
-  OPENOBSERVE_URL: "http://10.0.12.171:5080"
 
   # ── CORS & Frontend ───────────────────────────────────────────────────────────
   CORS_ALLOWED_ORIGINS: "https://uat.xamops.com"

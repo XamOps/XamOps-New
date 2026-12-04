@@ -30,7 +30,6 @@ import com.xammer.cloud.service.AgentApiKeyService;
 import com.xammer.cloud.service.AgentIngestService;
 import com.xammer.cloud.service.DbAgentService;
 import com.xammer.cloud.service.K8sAutomationPolicyNormalizer;
-import com.xammer.cloud.service.OpenObserveService;
 import com.xammer.cloud.service.RedisCacheService;
 import com.xammer.cloud.service.auth.TrialService;
 import com.xammer.cloud.service.sre.SreInvestigationService;
@@ -133,7 +132,6 @@ class DbAgentEndpointAuthTest {
     @MockitoBean AgentEventRepository agentEventRepository;
     @MockitoBean RedisCacheService redisCacheService;
     @MockitoBean SreInvestigationService sreInvestigationService;
-    @MockitoBean OpenObserveService openObserveService;
     @MockitoBean ExplainRequestRepository explainRequestRepository;
     @MockitoBean AgentApiKeyService agentApiKeyService;
     @MockitoBean K8sAutomationPolicyNormalizer policyNormalizer;
@@ -361,8 +359,6 @@ class DbAgentEndpointAuthTest {
                 .content("{\"clusterName\":\"" + AGENT + "\",\"cloudAccountId\":\"" + ACCOUNT + "\"}")))).isEqualTo(200);
         assertThat(status(run("agent-key GET /commands", get("/api/v1/agent/commands")
                 .header("Authorization", "Bearer " + AGENT_KEY).header("X-Agent-Name", AGENT)))).isEqualTo(204);
-        assertThat(status(run("agent-key GET /config", get("/api/v1/agent/config?accountId=" + ACCOUNT)
-                .header("Authorization", "Bearer " + AGENT_KEY)))).isEqualTo(200);
         assertThat(status(run("anon GET /install-info", get("/api/v1/agent/install-info?accountId=" + ACCOUNT)))).isEqualTo(401);
     }
 }

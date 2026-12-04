@@ -65,7 +65,6 @@ const COMMANDS: RouteCommand[] = [
   { path: '/azure-war',           label: 'Azure WAR — Attack-surface Review', group: 'Azure',    icon: HiOutlineShieldCheck, keywords: 'war attack surface crypto mining miner exposure hardening' },
   { path: '/performance',         label: 'AWS Performance',           group: 'AWS',              icon: HiOutlineTrendingUp },
   { path: '/alerts',              label: 'AWS Alerts',                group: 'AWS',              icon: HiOutlineBell },
-  { path: '/grafana-dashboard',   label: 'Grafana Dashboard',         group: 'AWS',              icon: HiOutlineTrendingUp },
   { path: '/cloudshell',          label: 'Cloud Shell',               group: 'AWS',              icon: HiOutlineTerminal, keywords: 'terminal' },
 
   // GCP
@@ -111,7 +110,6 @@ const COMMANDS: RouteCommand[] = [
   { path: '/sonarqube',           label: 'SonarQube',                 group: 'DevOps & Tools',   icon: HiOutlineShieldCheck, keywords: 'code quality' },
   { path: '/aiops',               label: 'AI Operations',             group: 'DevOps & Tools',   icon: HiOutlineLightningBolt, keywords: 'ai advisor' },
   { path: '/dataops',             label: 'Data Operations',           group: 'DevOps & Tools',   icon: HiOutlineServer },
-  { path: '/observability',       label: 'Observability',             group: 'DevOps & Tools',   icon: HiOutlineTrendingUp, keywords: 'openobserve monitoring' },
   { path: '/complianceops',       label: 'Compliance Operations',     group: 'DevOps & Tools',   icon: HiOutlineShieldCheck },
   { path: '/resource-labels',     label: 'Resource Labels',           group: 'DevOps & Tools',   icon: HiOutlineTag },
   { path: '/calculator',          label: 'Cost Calculator',           group: 'DevOps & Tools',   icon: HiOutlineCalculator },

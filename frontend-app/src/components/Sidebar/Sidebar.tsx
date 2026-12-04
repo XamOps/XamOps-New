@@ -153,7 +153,6 @@ const Sidebar: React.FC = () => {
     const secopsRoutes = ['/xamsecure', '/xamlens', '/security', '/gcp-security', '/azure-security', '/war', '/gcp-war', '/azure-war', '/complianceops', '/soc2-program',
       '/performance', '/gcp-performance', '/azure-performance', '/alerts', '/gcp-alerts', '/azure-alerts'];
     const licensesRoutes = ['/marketplace-purchases', '/workspace-licenses', '/isv-metering'];
-    const observabilityRoutes = ['/observability', '/grafana-dashboard'];
     const xampulseRoutes = ['/xampulse'];
     const sreRoutes = ['/sre'];
     const mediaopsRoutes = ['/media-ops'];
@@ -164,7 +163,6 @@ const Sidebar: React.FC = () => {
     else if (ticketsRoutes.some(r => path.startsWith(r))) setOpenDropdown('tickets');
     else if (secopsRoutes.some(r => path.startsWith(r))) setOpenDropdown('security');
     else if (licensesRoutes.some(r => path.startsWith(r))) setOpenDropdown('licenses');
-    else if (observabilityRoutes.some(r => path.startsWith(r))) setOpenDropdown('observability');
     else if (xampulseRoutes.some(r => path.startsWith(r))) setOpenDropdown('xampulse');
     else if (sreRoutes.some(r => path.startsWith(r))) setOpenDropdown('sre');
     else if (mediaopsRoutes.some(r => path.startsWith(r))) setOpenDropdown('mediaops');
@@ -517,25 +515,7 @@ const Sidebar: React.FC = () => {
 
 
 
-              {isXamModuleAllowed('observability') && (
-              <NavSection
-                icon="fas fa-satellite-dish"
-                label="Observability"
-                gradientClass="from-violet-500 to-purple-600"
-                badge="Beta"
-                isOpen={openDropdown === 'observability'}
-                onToggle={() => toggleDropdown('observability')}
-              >
-                {isXamTabAllowed('obs-overview') && <NavItem href="/observability" icon="fas fa-chart-pie" label="Overview" isActive={location.pathname === '/observability'} />}
-                {isXamTabAllowed('obs-logs') && <NavItem href="/observability/logs" icon="fas fa-list-alt" label="Logs" isActive={isActive('/observability/logs')} />}
-                {isXamTabAllowed('obs-metrics') && <NavItem href="/observability/metrics" icon="fas fa-chart-line" label="Metrics" isActive={isActive('/observability/metrics')} />}
-                {isXamTabAllowed('obs-traces') && <NavItem href="/observability/traces" icon="fas fa-project-diagram" label="Traces" isActive={isActive('/observability/traces')} />}
-                {isXamTabAllowed('obs-alerts') && <NavItem href="/observability/alerts" icon="fas fa-bell" label="Alerts" isActive={isActive('/observability/alerts')} />}
-                {isXamTabAllowed('obs-setup') && <NavItem href="/observability/setup" icon="fas fa-cog" label="Setup" isActive={isActive('/observability/setup')} />}
-                {isXamTabAllowed('obs-grafana') && <NavItem href="/grafana-dashboard" icon="fas fa-chart-line" label="Grafana" isActive={isActive('/grafana-dashboard')} />}
-              </NavSection>
-              )}
-              {/* XamPulse (Observability 1.0): its own top-level entry with its own sub-tabs, next to the Beta entry above. */}
+              {/* XamPulse (Observability 1.0): its own top-level entry with its own sub-tabs. */}
               {isXamModuleAllowed('xampulse') && (
               <NavSection
                 icon="fas fa-heart-pulse"

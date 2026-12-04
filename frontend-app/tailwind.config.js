@@ -66,6 +66,17 @@ export default {
         'nav-active': 'rgba(0,0,0,0.06)',
         'nav-hover': 'rgba(0,0,0,0.06)',
       },
+      keyframes: {
+        // Announcement banner ticker. The track has padding-left: 100%, so it starts just past
+        // the right edge and ends once the text has fully left on the left.
+        'banner-marquee': {
+          from: { transform: 'translateX(0)' },
+          to: { transform: 'translateX(-100%)' },
+        },
+      },
+      animation: {
+        'banner-marquee': 'banner-marquee 20s linear infinite',
+      },
     },
   },
   plugins: [],

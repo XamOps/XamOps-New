@@ -9,7 +9,6 @@ import com.xammer.cloud.dto.sre.RcaCompleteRequest;
 import com.xammer.cloud.dto.sre.SreStatsDto;
 import com.xammer.cloud.dto.sre.TriggerInvestigationRequest;
 import com.xammer.cloud.repository.CloudAccountRepository;
-import com.xammer.cloud.repository.ObservabilityConfigRepository;
 import com.xammer.cloud.repository.SreInvestigationRepository;
 import com.xammer.cloud.repository.SreNotificationRepository;
 import com.xammer.cloud.service.AwsClientProvider;
@@ -21,7 +20,6 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.auth.credentials.AwsCredentials;
 
-import org.springframework.beans.factory.annotation.Value;
 import jakarta.annotation.PostConstruct;
 
 import java.time.Instant;
@@ -39,11 +37,9 @@ public class SreInvestigationService {
     private final SreNotificationRepository notificationRepo;
     private final OpenSreClient openSreClient;
     private final CloudAccountRepository cloudAccountRepo;
-    private final ObservabilityConfigRepository observabilityConfigRepo;
     private final SreNotificationService notificationService;
     private final AwsClientProvider awsClientProvider;
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final String openObserveExternalUrl;
 
     // Self-injection via proxy to ensure @Async is honoured (Spring AOP self-invocation bypass)
     @Lazy
@@ -54,18 +50,14 @@ public class SreInvestigationService {
                                    SreNotificationRepository notificationRepo,
                                    OpenSreClient openSreClient,
                                    CloudAccountRepository cloudAccountRepo,
-                                   ObservabilityConfigRepository observabilityConfigRepo,
                                    SreNotificationService notificationService,
-                                   AwsClientProvider awsClientProvider,
-                                   @Value("${openobserve.external.url:http://openobserve:5080}") String openObserveExternalUrl) {
+                                   AwsClientProvider awsClientProvider) {
         this.investigationRepo = investigationRepo;
         this.notificationRepo = notificationRepo;
         this.openSreClient = openSreClient;
         this.cloudAccountRepo = cloudAccountRepo;
-        this.observabilityConfigRepo = observabilityConfigRepo;
         this.notificationService = notificationService;
         this.awsClientProvider = awsClientProvider;
-        this.openObserveExternalUrl = openObserveExternalUrl;
     }
 
     public SreInvestigation createInvestigation(Long clientId,
@@ -253,7 +245,6 @@ public class SreInvestigationService {
         input.put("raw_alert", rawAlert);
 
         Map<String, Object> integrations = new HashMap<>();
-        buildObservabilityIntegration(inv.getClientId(), integrations);
         if (inv.getCloudAccountId() != null) {
             buildCloudIntegration(inv.getCloudAccountId(), inv.getResourceType(), integrations);
         }
@@ -269,17 +260,6 @@ public class SreInvestigationService {
             case GCP_VM -> "gcp";
             case GENERIC -> "generic";
         };
-    }
-
-    private void buildObservabilityIntegration(Long clientId, Map<String, Object> integrations) {
-        observabilityConfigRepo.findByClientId(clientId).ifPresent(obs -> {
-            Map<String, Object> oo = new HashMap<>();
-            oo.put("base_url", openObserveExternalUrl);
-            oo.put("org", obs.getO2OrgId());
-            oo.put("api_token", obs.getO2ApiKey());
-            oo.put("connection_verified", true);
-            integrations.put("openobserve", oo);
-        });
     }
 
     private void buildCloudIntegration(Long cloudAccountId,

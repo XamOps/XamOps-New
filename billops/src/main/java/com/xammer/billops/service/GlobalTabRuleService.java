@@ -31,7 +31,7 @@ public class GlobalTabRuleService {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalTabRuleService.class);
 
-    /** Catalog keys are lowercase kebab-case ("observability", "obs-logs"). */
+    /** Catalog keys are lowercase kebab-case ("xampulse", "xp-logs"). */
     private static final Pattern KEY_PATTERN = Pattern.compile("^[a-z0-9][a-z0-9-]{0,99}$");
 
     /** Exceptions are for a handful of users; anything larger is better done as the opposite rule. */

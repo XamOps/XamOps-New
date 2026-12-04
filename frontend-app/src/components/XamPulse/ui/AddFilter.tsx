@@ -16,7 +16,7 @@ function clippingParent(el: HTMLElement): HTMLElement | null {
 }
 
 /** One dimension's values: a search over the labels, Include / Exclude, "Select all" and a checkbox per value. */
-const ValuePane: React.FC<{ dimension: FilterDimension; filters: FilterState; onChange: (next: FilterState) => void }> = ({ dimension, filters, onChange }) => {
+const ValuePane: React.FC<{ dimension: FilterDimension; filters: FilterState; onChange: (next: FilterState) => void; emptyText: string }> = ({ dimension, filters, onChange, emptyText }) => {
   const [query, setQuery] = useState('');
   const { key, label, options, mono } = dimension;
   const mode: FilterMode = filters[key]?.mode ?? 'include';
@@ -48,7 +48,7 @@ const ValuePane: React.FC<{ dimension: FilterDimension; filters: FilterState; on
             {selected.length > 0 && <button type="button" className="xp-linkbtn" onClick={() => onChange(clearDimension(filters, key))}>Clear</button>}
           </div>
         )}
-        {visible.length === 0 ? <p className="xp-af__none">{options.length ? 'No matches' : 'Nothing on this page to filter by'}</p> : (
+        {visible.length === 0 ? <p className="xp-af__none">{options.length ? 'No matches' : emptyText}</p> : (
           <ul aria-label={`${label} values`}>
             {visible.map((o) => (
               <li key={o.value}>
@@ -88,7 +88,13 @@ export const AddFilter: React.FC<{
   filters: FilterState;
   onChange: (next: FilterState) => void;
   disabled?: boolean;
-}> = ({ dimensions, filters, onChange, disabled }) => {
+  /** Off when the page shows the selections itself (the Logs page's query chips). */
+  chips?: boolean;
+  /** What the value pane says when a dimension has no values at all. */
+  emptyText?: string;
+  /** A value list sized to 10 values, then a scroll bar, for dimensions with many values (the Logs page lists every value in use). */
+  tall?: boolean;
+}> = ({ dimensions, filters, onChange, disabled, chips: showChips = true, emptyText = 'Nothing on this page to filter by', tall }) => {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const [shift, setShift] = useState(0);
@@ -140,10 +146,10 @@ export const AddFilter: React.FC<{
     setOpen(!open);
   };
 
-  const chips = dimensions.filter((d) => (filters[d.key]?.values.length ?? 0) > 0);
+  const chips = !showChips ? [] : dimensions.filter((d) => (filters[d.key]?.values.length ?? 0) > 0);
 
   return <>
-    <div className="xp-af" ref={wrapper}>
+    <div className={tall ? 'xp-af xp-af--tall' : 'xp-af'} ref={wrapper}>
       <button ref={trigger} type="button" className="xp-btn xp-btn--ghost" aria-expanded={open} aria-haspopup="dialog"
         aria-controls={open ? panelId : undefined} onClick={toggleOpen} disabled={disabled}>
         <Plus size={14} aria-hidden="true" />Add filter
@@ -163,7 +169,7 @@ export const AddFilter: React.FC<{
               );
             })}
           </ul>
-          {current && <ValuePane key={current.key} dimension={current} filters={filters} onChange={onChange} />}
+          {current && <ValuePane key={current.key} dimension={current} filters={filters} onChange={onChange} emptyText={emptyText} />}
         </div>
       )}
     </div>

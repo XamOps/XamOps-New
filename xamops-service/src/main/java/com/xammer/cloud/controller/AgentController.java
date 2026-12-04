@@ -25,7 +25,6 @@ import com.xammer.cloud.service.DbAgentService;
 import com.xammer.cloud.service.DiskAgentPeaks;
 import com.xammer.cloud.service.EksAutoscalingService;
 import com.xammer.cloud.service.K8sAutomationPolicyNormalizer;
-import com.xammer.cloud.service.OpenObserveService;
 import com.xammer.cloud.service.RedisCacheService;
 import com.xammer.cloud.service.sre.SreInvestigationService;
 import org.slf4j.Logger;
@@ -87,7 +86,6 @@ public class AgentController {
     private final RedisCacheService redisCacheService;
     private final CloudAccountRepository cloudAccountRepository;
     private final SreInvestigationService sreInvestigationService;
-    private final OpenObserveService openObserveService;
     private final ExplainRequestRepository explainRequestRepository;
     private final AgentApiKeyService agentApiKeyService;
     private final K8sAutomationPolicyNormalizer policyNormalizer;
@@ -103,7 +101,6 @@ public class AgentController {
             RedisCacheService redisCacheService,
             CloudAccountRepository cloudAccountRepository,
             SreInvestigationService sreInvestigationService,
-            OpenObserveService openObserveService,
             ExplainRequestRepository explainRequestRepository,
             AgentApiKeyService agentApiKeyService,
             K8sAutomationPolicyNormalizer policyNormalizer,
@@ -120,7 +117,6 @@ public class AgentController {
         this.redisCacheService = redisCacheService;
         this.cloudAccountRepository = cloudAccountRepository;
         this.sreInvestigationService = sreInvestigationService;
-        this.openObserveService = openObserveService;
         this.explainRequestRepository = explainRequestRepository;
         this.dbOpsFeatureFlags = dbOpsFeatureFlags;
     }
@@ -508,52 +504,6 @@ public class AgentController {
                 "apiKey", agentApiKeyService.getOrCreate(account.getId()),
                 "accountId", accountId
         ));
-    }
-
-    /**
-     * GET /api/v1/agent/config
-     * Returns server-side config the agent needs at runtime (OpenObserve credentials).
-     * The agent calls this on startup so operators never need to pass credentials manually.
-     */
-    @GetMapping("/config")
-    public ResponseEntity<Map<String, Object>> getAgentConfig(
-            @RequestHeader(value = "Authorization", required = false) String authHeader,
-            @RequestParam(value = "accountId", required = false) String accountId,
-            HttpServletRequest request) {
-        String apiKey = extractApiKey(authHeader);
-        AgentPrincipal principal = apiKey == null
-                ? null
-                : agentIngestService.authenticate(apiKey, getClientIp(request));
-        if (principal == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-
-        // `accountId` selects whose observability credential is returned, and the only previous
-        // guard was the shared key — which is published in the install scripts and the frontend
-        // bundle. Anyone could therefore enumerate account ids and collect every tenant's
-        // ingestion credential. A scoped key may now only ask about its own account.
-        String denied = agentIngestService.checkOwnership(principal, accountId, null);
-        if (denied != null) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", denied));
-        }
-
-        // A scoped key knows its own account, so it never needs to be asked for one.
-        String effectiveAccountId = principal.isScoped() ? principal.getProviderAccountId() : accountId;
-
-        Map<String, Object> response = new HashMap<>();
-        try {
-            response.put("openobserve", openObserveService.getAgentConfig(effectiveAccountId));
-        } catch (IllegalStateException e) {
-            // No org-scoped ingestion credential for this account. Answering 409 leaves the
-            // agent's OpenObserve settings unset, which disables log shipping — the correct
-            // outcome. This used to answer with the OpenObserve root credential instead, which
-            // gave every agent host read/write access to every tenant's telemetry.
-            logger.warn("Refusing to issue agent OpenObserve config for account {}: {}",
-                    effectiveAccountId, e.getMessage());
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of("error", e.getMessage()));
-        }
-        return ResponseEntity.ok(response);
     }
 
     /**

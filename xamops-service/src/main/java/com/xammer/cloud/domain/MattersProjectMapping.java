@@ -75,7 +75,7 @@ public class MattersProjectMapping {
     /**
      * The XamOps customer org this mapping belongs to.
      *
-     * Client-scoped rather than user-scoped, following {@code ObservabilityConfig}. Most
+     * Client-scoped rather than user-scoped. Most
      * integration configs in this codebase hang off {@code user_id} ({@code JenkinsIntegrationConfig}
      * and friends), which means the connection dies with whoever created it. A DSPM subscription
      * belongs to the customer, not to an individual, and an operator — not a customer user —

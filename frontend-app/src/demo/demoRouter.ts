@@ -1405,45 +1405,6 @@ function routeXamops(url: string, method = 'GET', body?: string): Response | nul
   if (url.includes('/api/marketops/'))
     return makeResponse({ entries: [], accountLevel: false });
 
-  // Observability — specific paths before generic catch-all
-  // histogram before logs/search (both contain /logs/)
-  if (url.includes('/api/observability/logs/histogram'))
-    return makeResponse(xamops.demoObservabilityHistogram);
-  if (url.includes('/api/observability/logs/'))
-    return makeResponse(xamops.demoObservabilityLogs);
-  if (url.includes('/api/observability/config'))
-    return makeResponse(xamops.demoObservabilityConfig);
-  if (url.includes('/api/observability/overview'))
-    return makeResponse(xamops.demoObservabilityOverview);
-  if (url.includes('/api/observability/streams'))
-    return makeResponse(xamops.demoObservabilityStreams);
-  if (url.includes('/api/observability/alert-destinations'))
-    return makeResponse(xamops.demoObservabilityDestinations);
-  if (url.includes('/api/observability/alerts'))
-    return makeResponse(xamops.demoObservabilityAlerts);
-  if (url.includes('/api/observability/clusters'))
-    return makeResponse(xamops.demoObservabilityClusters);
-  if (url.includes('/api/observability/metrics/'))
-    return makeResponse(xamops.demoObservabilityMetrics);
-  // Traces. Three separate checks rather than one `/traces/` prefix, because the explorer reads
-  // a different envelope off each (`data.traces`, the whole stats object, `data.spans`) and a
-  // shared fixture would satisfy none of them. These are POSTs whose body carries the selected
-  // account as `providerAccountId`, so the fixtures take `body` and vary host names and
-  // downstream span names per cloud.
-  if (url.includes('/api/observability/traces/search'))
-    return makeResponse(xamops.demoObservabilityTraces(body));
-  if (url.includes('/api/observability/traces/stats'))
-    return makeResponse(xamops.demoObservabilityTraceStats(body));
-  if (url.includes('/api/observability/traces/spans'))
-    return makeResponse(xamops.demoObservabilityTraceSpans(body));
-  // Connected Instances on the Overview tab — same missing-route story as traces.
-  if (url.includes('/api/observability/agents'))
-    return makeResponse(xamops.demoObservabilityAgents);
-  if (url.includes('/api/observability/setup/'))
-    return makeResponse('# Demo configuration — contact support to deploy collectors');
-  if (url.includes('/api/observability/'))
-    return makeResponse({});
-
   // MediaOps. There was no matcher here at all, not even a catch-all, so routeXamops returned
   // null, main.tsx fell through to the real fetch, and every call hit media-ops-service with no
   // session — the page showed "Could not connect to media-ops-service: 401" with empty tables.

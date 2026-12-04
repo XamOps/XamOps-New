@@ -8,7 +8,7 @@
  *   - Show to all:  shown to every XamOps user, even when their own tab list leaves it out.
  * Each rule can list exceptions: users the rule skips, who keep their own tab access.
  *
- * A tab rule wins over its module's rule, so "hide Observability, but show Logs to everyone" works.
+ * A tab rule wins over its module's rule, so "hide XamPulse, but show Logs to everyone" works.
  * Changes reach users on their next page load or navigation.
  *
  * Built from XAMOPS_MODULES, so a page added to the catalog shows up here with no extra wiring.
@@ -36,7 +36,7 @@ const MODE_PILL: Record<XamPageRuleMode, { label: string; className: string; ico
 
 const MAX_SEARCH_RESULTS = 20;
 
-/** "Observability" for a module, "Observability › Logs" for a tab. */
+/** "XamPulse" for a module, "XamPulse › Logs" for a tab. */
 const KEY_LABELS: Record<string, string> = Object.fromEntries(
   XAMOPS_MODULES.flatMap(m => [
     [m.key, m.label] as const,

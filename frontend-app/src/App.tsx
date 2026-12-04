@@ -88,7 +88,6 @@ const CloudListPage = lazy(() => import('./pages/CloudListPage'));
 const CloudMapPage = lazy(() => import('./pages/CloudMapPage'));
 const CloudShellPage = lazy(() => import('./pages/CloudShellPage'));
 const ResourceLabelsPage = lazy(() => import('./pages/ResourceLabelsPage'));
-const GrafanaDashboardPage = lazy(() => import('./pages/GrafanaDashboardPage'));
 
 // AWS — Security & Monitoring
 const SecurityPage = lazy(() => import('./pages/SecurityPage'));
@@ -100,7 +99,7 @@ const AzureWarPage = lazy(() => import('./pages/AzureWarPage'));
 const XamSecurePage = lazy(() => import('./pages/XamSecurePage'));
 // DSPM (Matters.ai). Its own module, separate from XamSecure (Upwind CNAPP).
 const XamLensPage = lazy(() => import('./pages/XamLensPage'));
-// XamPulse (Observability 1.0). Independent of the Beta Observability page.
+// XamPulse (Observability 1.0).
 const XamPulsePage = lazy(() => import('./pages/XamPulsePage'));
 const PerformancePage = lazy(() => import('./pages/PerformancePage'));
 const AlertsPage = lazy(() => import('./pages/AlertsPage'));
@@ -150,7 +149,6 @@ const SonarQubePage = lazy(() => import('./pages/SonarQubePage'));
 const AIOpsPage = lazy(() => import('./pages/AIOpsPage'));
 const AgentObservabilityPage = lazy(() => import('./pages/AgentObservabilityPage'));
 const DataOpsPage = lazy(() => import('./pages/DataOpsPage'));
-const ObservabilityPage = lazy(() => import('./pages/ObservabilityPage'));
 const SreDashboardPage = lazy(() => import('./pages/SreDashboardPage'));
 const SreInvestigationsPage = lazy(() => import('./pages/SreInvestigationsPage'));
 const SreInvestigationDetailPage = lazy(() => import('./pages/SreInvestigationDetailPage'));
@@ -222,7 +220,6 @@ import './styles/reservation.css';
 import './styles/cloudsitter.css';
 import './styles/spotautomation.css';
 import './styles/actionsHistory.css';
-import './styles/grafana.css';
 import './styles/cloudk8s.css';
 import './styles/k8sSemanticTokens.css';
 import './components/CloudK8s/shared/styles/k8sChromeTokens.css';
@@ -276,7 +273,6 @@ import './styles/azureCloudList.css';
 import './styles/azureFinops.css';
 import './styles/flexCompute.css';
 import './styles/autoscaling.css';
-import './styles/observability.css';
 // import './styles/accessops.css';
 
 
@@ -565,7 +561,6 @@ const AppContent: React.FC = () => {
                             <Route path="/ebs-rightsizing" element={<EbsRightsizingPage />} />
                             <Route path="/gcp-disk-rightsizing" element={<GcpDiskRightsizingPage />} />
                             <Route path="/azure-disk-rightsizing" element={<AzureDiskRightsizingPage />} />
-                            <Route path="/grafana-dashboard" element={<GrafanaDashboardPage />} />
                             <Route path="/cloudk8s" element={<CloudK8sPage />} />
                             <Route path="/gcp-cloudk8s" element={<GcpCloudK8sPage />} />
                             <Route path="/azure-cloudk8s" element={<AzureCloudK8sPage />} />
@@ -613,7 +608,6 @@ const AppContent: React.FC = () => {
                             <Route path="/dataops" element={<DataOpsPage />} />
                             <Route path="/gcp-dataops" element={<GcpDataOpsPage />} />
                             <Route path="/azure-dataops" element={<AzureDataOpsPage />} />
-                            <Route path="/observability/*" element={<ObservabilityPage />} />
                             <Route path="/sre" element={<SreDashboardPage />} />
                             <Route path="/sre/investigations" element={<SreInvestigationsPage />} />
                             <Route path="/sre/investigations/:id" element={<SreInvestigationDetailPage />} />

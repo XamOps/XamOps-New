@@ -34,8 +34,7 @@ class AwsPermissionCatalogKubernetesTest {
                 XamOpsFeature.RIGHTSIZING,
                 XamOpsFeature.WASTE,
                 XamOpsFeature.DASHBOARD,
-                XamOpsFeature.DBOPS,
-                XamOpsFeature.OBSERVABILITY);
+                XamOpsFeature.DBOPS);
     }
 
     @Test
@@ -43,7 +42,6 @@ class AwsPermissionCatalogKubernetesTest {
     void logsDegradesKubernetes_andKeepsItsOtherFeatures() {
         assertThat(AwsPermissionCatalog.featuresFor("logs")).contains(
                 XamOpsFeature.KUBERNETES,
-                XamOpsFeature.OBSERVABILITY,
                 XamOpsFeature.ALERTS,
                 XamOpsFeature.SRE);
         PermissionGap gap = PermissionGaps.denied("123456789012", "logs", "DescribeLogGroups",

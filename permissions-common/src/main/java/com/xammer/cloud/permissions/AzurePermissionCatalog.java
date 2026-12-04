@@ -75,7 +75,7 @@ public final class AzurePermissionCatalog {
         feature("Microsoft.DBforMySQL", CLOUD_LIST, DBOPS);
         feature("Microsoft.DBforPostgreSQL", CLOUD_LIST, DBOPS);
         feature("Microsoft.DocumentDB", CLOUD_LIST, DBOPS, DATAOPS);
-        feature("Microsoft.Insights", PERFORMANCE, ALERTS, OBSERVABILITY);
+        feature("Microsoft.Insights", PERFORMANCE, ALERTS);
         feature("Microsoft.Authorization", SECURITY, COMPLIANCE);
         feature("Microsoft.Billing", FINOPS, BILLOPS);
         feature("Microsoft.CostManagement", FINOPS, DASHBOARD, WASTE, COST);

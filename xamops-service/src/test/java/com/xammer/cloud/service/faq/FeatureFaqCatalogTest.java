@@ -22,8 +22,6 @@ class FeatureFaqCatalogTest {
             "cloudops-devops-box", "cloudops-aiops", "cloudops-dbops",
             "secops-security-center", "secops-war", "secops-xamsecure", "secops-xamlens",
             "secops-compliance", "secops-performance", "secops-alerts",
-            "obs-overview", "obs-logs", "obs-metrics", "obs-traces", "obs-alerts",
-            "obs-setup", "obs-grafana",
             "sre-dashboard", "sre-investigations", "sre-setup",
             "mediaops-overview", "mediaops-transcode", "mediaops-streams",
             "mediaops-storage", "mediaops-cost-savings",
@@ -36,7 +34,7 @@ class FeatureFaqCatalogTest {
     // with EXPECTED_TAB_KEYS above). No entry for "dashboard": it's a
     // single-tab module already covered by account-dashboard.
     private static final List<String> EXPECTED_MODULE_KEYS = List.of(
-            "finops", "cloudops", "secops", "observability", "sre", "mediaops", "licenses", "tickets"
+            "finops", "cloudops", "secops", "sre", "mediaops", "licenses", "tickets"
     );
 
     @Test

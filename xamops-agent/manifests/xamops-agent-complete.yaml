@@ -266,24 +266,6 @@ data:
   # Keep false to avoid duplicate data.
   COLLECTOR_METRICS: "false"
 
-  # ── Log watcher — replaces Fluent Bit ──────────────────────────────────────
-  # Streams pod logs directly to OpenObserve and detects anomalies inline
-  # (OOM kills, CrashLoopBackOff, kernel panics). Triggers SRE investigations
-  # automatically. Set to "false" if you are still using Fluent Bit.
-  COLLECTOR_LOG_WATCHER: "true"
-  LOG_WATCHER_INTERVAL: "60"       # seconds between log collection runs
-  LOG_WATCHER_BATCH_SIZE: "500"    # max log records per OpenObserve ingest call
-
-  # ── OpenObserve connection (for log shipping) ───────────────────────────────
-  # Leave URL/ORG/USERNAME empty — the agent fetches them from the XamOps backend
-  # on startup via GET /api/v1/agent/config (FetchConfig). The backend returns the
-  # correct private IP and tenant org ID automatically.
-  # Only set these manually if you need to override the server-provided values.
-  OPENOBSERVE_URL: ""
-  OPENOBSERVE_ORG: ""
-  OPENOBSERVE_USERNAME: ""
-  OPENOBSERVE_STREAM: "k8s-logs"
-
   # ── OpenCost configuration ──────────────────────────────────────────────────
   OPENCOST_SERVICE_URL: "http://opencost.opencost.svc.cluster.local:9003"
   OPENCOST_ALLOCATION_WINDOW: "1d"
@@ -331,11 +313,6 @@ stringData:
   # ============================================
   CLUSTER_NAME: "your-cluster-name"
   CLOUD_ACCOUNT_ID: "123456789"
-
-  # ── OpenObserve password (for log shipping) ─────────────────────────────────
-  # Set this to your OpenObserve admin password.
-  # Leave empty to disable log watcher even if COLLECTOR_LOG_WATCHER=true.
-  OPENOBSERVE_PASSWORD: ""
 
 ---
 # =============================================================================
@@ -531,12 +508,6 @@ spec:
       ports:
         - protocol: TCP
           port: 9090
-    # Allow OpenObserve (for log shipping)
-    - to:
-        - namespaceSelector: {}
-      ports:
-        - protocol: TCP
-          port: 5080
     # Allow HTTPS to XamOps server (external)
     - to:
         - ipBlock:

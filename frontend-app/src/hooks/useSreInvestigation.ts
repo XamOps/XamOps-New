@@ -165,11 +165,3 @@ export interface DetectionEvent {
 export const listDetectionEvents = async (): Promise<DetectionEvent[]> => {
   return apiClient.get<DetectionEvent[]>('/api/sre/detection/events');
 };
-
-export const verifyDetectionStream = async (
-  stream: string,
-  entity: string
-): Promise<{ connected: boolean; lastEventAt: string | null }> => {
-  const params = new URLSearchParams({ stream, entity }).toString();
-  return apiClient.get(`/api/sre/detection/verify?${params}`);
-};

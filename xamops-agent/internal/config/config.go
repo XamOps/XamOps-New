@@ -35,17 +35,7 @@ type Config struct {
 	CollectorDB                bool // DB query stats collector (opt-in)
 	CollectorDisk              bool // disk usage collector (opt-in, for EBS/GCP disk rightsizing)
 	CollectorSreWatcher        bool // auto-detect pod anomalies and trigger SRE investigations (opt-in)
-	CollectorLogWatcher        bool // stream logs to OpenObserve + inline anomaly detection (opt-in)
 	CollectorCloudNodegroups   bool // EKS nodegroup scaling via eks:ListNodegroups/DescribeNodegroup (opt-in; read role)
-	LogWatcherInterval         int  // seconds between log collection runs (default 60)
-	LogWatcherBatchSize        int  // max log records per OpenObserve ingest call (default 500)
-
-	// OpenObserve log shipping
-	OpenObserveURL             string // e.g. http://openobserve:5080
-	OpenObserveOrg             string // e.g. default
-	OpenObserveStream          string // stream name (default: k8s-logs or ec2-logs based on mode)
-	OpenObserveUsername        string // basic auth username (usually email)
-	OpenObservePassword        string // basic auth password or API token
 
 	// Cloud provider — "AWS", "GCP", or empty for auto-detect via IMDS
 	CloudProvider string
@@ -114,17 +104,7 @@ func Load() (*Config, error) {
 		CollectorDB:                getEnvBool("COLLECTOR_DB", false),                 // opt-in
 		CollectorDisk:              getEnvBool("COLLECTOR_DISK", false),               // opt-in
 		CollectorSreWatcher:        getEnvBool("COLLECTOR_SRE_WATCHER", false),        // opt-in
-		CollectorLogWatcher:        getEnvBool("COLLECTOR_LOG_WATCHER", false),        // opt-in
 		CollectorCloudNodegroups:   getEnvBool("COLLECTOR_CLOUD_NODEGROUPS", false),   // opt-in; set when a read role exists
-		LogWatcherInterval:         getEnvInt("LOG_WATCHER_INTERVAL", 60),
-		LogWatcherBatchSize:        getEnvInt("LOG_WATCHER_BATCH_SIZE", 500),
-
-		// OpenObserve log shipping
-		OpenObserveURL:             getEnv("OPENOBSERVE_URL", "http://openobserve:5080"),
-		OpenObserveOrg:             getEnv("OPENOBSERVE_ORG", "default"),
-		OpenObserveStream:          getEnv("OPENOBSERVE_STREAM", ""),
-		OpenObserveUsername:        getEnv("OPENOBSERVE_USERNAME", "root@example.com"),
-		OpenObservePassword:        getEnv("OPENOBSERVE_PASSWORD", ""),
 
 		// DB settings
 		DBDSNs:            getEnvDSNs(),
@@ -193,12 +173,6 @@ func getEnvBool(key string, defaultValue bool) bool {
 		return value == "true" || value == "1" || value == "yes"
 	}
 	return defaultValue
-}
-
-// LogWatcherSettings returns log watcher config values for the collector package.
-func (c *Config) LogWatcherSettings() (url, org, username, password, stream string, batchSize, interval int) {
-	return c.OpenObserveURL, c.OpenObserveOrg, c.OpenObserveUsername, c.OpenObservePassword,
-		c.OpenObserveStream, c.LogWatcherBatchSize, c.LogWatcherInterval
 }
 
 // getEnvDSNs reads DB_DSN_0, DB_DSN_1, ... up to 20 entries

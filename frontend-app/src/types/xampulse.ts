@@ -251,7 +251,8 @@ export interface XpLogSearchRequest { scope: XpScope; query: string; sort?: 'TS_
 export interface XpLogSearchResponse { rows: XpLogRow[]; nextCursor?: string; scanned: { rows: number; bytes: number }; tookMs: number; truncated: boolean; parsed?: { normalised: string } }
 export interface XpLogHistogramRequest { scope: XpScope; query: string; buckets?: number }
 export interface XpLogHistogramResponse { bucketSec: number; buckets: { t: string; counts: Partial<Record<XpSeverity, number>> }[] }
-export interface XpLogFacetsRequest { scope: XpScope; query: string; fields: string[]; topN?: number }
+/** `all`: every value of severity, service, container, host, region and source; trace ids and attr.* keep `topN` (max 50). */
+export interface XpLogFacetsRequest { scope: XpScope; query: string; fields: string[]; topN?: number; all?: boolean }
 export interface XpLogFacetsResponse { approx: boolean; facets: { field: string; values: { value: string; count: number }[] }[] }
 export interface XpLogPatternsRequest { scope: XpScope; query: string; compareToPrevious?: boolean; limit?: number }
 export interface XpLogPattern { patternId: string; template: string; count: number; deltaPct: number | null; isNew: boolean; trend: number[]; firstSeen: string; sampleId: string; sampleAccountId: number; severity: XpSeverity }

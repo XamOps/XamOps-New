@@ -68,7 +68,7 @@ public final class GcpPermissionCatalog {
         feature("datastore", CLOUD_LIST, DBOPS);
         feature("firestore", CLOUD_LIST, DBOPS);
         feature("monitoring", PERFORMANCE, ALERTS, DASHBOARD);
-        feature("logging", OBSERVABILITY, ALERTS, SRE);
+        feature("logging", ALERTS, SRE);
         feature("cloudkms", SECURITY, CLOUD_LIST);
         feature("iam", SECURITY, COMPLIANCE, CLOUD_LIST);
         feature("resourcemanager", DASHBOARD, COMPLIANCE);

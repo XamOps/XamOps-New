@@ -33,8 +33,6 @@ type Manager struct {
 	dynamicClient  dynamic.Interface
 	metricsClient  metricsv.Interface
 	httpClient     *http.Client
-	logWatcher     *logWatcher
-	logWatcherOnce sync.Once
 
 	// Phase 2 console: the hourly governance catalog collectors (db-access-grants, db-fk-graph)
 	// are gated by name to DBCatalogCollectInterval; this records each one's last run across the
@@ -91,11 +89,6 @@ func NewCollectorManager(cfg *config.Config) *Manager {
 		log.Printf("WARN: metrics-server client unavailable (metrics-server may not be installed): %v", err)
 	} else {
 		m.metricsClient = metricsClient
-	}
-
-	if cfg.CollectorLogWatcher && cfg.OpenObservePassword != "" {
-		url, org, username, password, stream, batchSize, interval := cfg.LogWatcherSettings()
-		m.logWatcher = newLogWatcher(url, org, username, password, stream, batchSize, interval, m.k8sClient)
 	}
 
 	return m
@@ -405,33 +398,6 @@ func (m *Manager) CollectAll() (*AgentPayload, error) {
 		}
 	}
 
-	// ── 9. Drain log-watcher anomaly queue into sre-alerts batch ──────────────
-	if m.logWatcher != nil {
-		var logAlerts []SreAlertItem
-	drain:
-		for {
-			select {
-			case a := <-m.logWatcher.anomalyQueue:
-				logAlerts = append(logAlerts, a)
-			default:
-				break drain
-			}
-		}
-		if len(logAlerts) > 0 {
-			items := make([]interface{}, len(logAlerts))
-			for i, a := range logAlerts {
-				items[i] = a
-			}
-			payload.Batches = append(payload.Batches, DataBatch{
-				Collector:   "sre-alerts",
-				Items:       items,
-				Count:       len(items),
-				CollectedAt: time.Now(),
-			})
-			log.Printf("log-watcher: drained %d anomalies into sre-alerts batch", len(logAlerts))
-		}
-	}
-
 	return payload, nil
 }
 
@@ -454,31 +420,6 @@ func runDBCollector(parent context.Context, name string, timeout time.Duration,
 		return batch, fmt.Errorf("%s: %w", name, err)
 	}
 	return batch, nil
-}
-
-// StartLogWatcher launches the log watcher goroutine. Call once from main.go.
-// No-op if log watcher is disabled or OpenObserve password is not configured.
-func (m *Manager) StartLogWatcher(ctx context.Context) {
-	if m.logWatcher == nil {
-		return
-	}
-	m.logWatcherOnce.Do(func() {
-		log.Printf("log-watcher: starting (interval=%ds, stream=%s)", m.logWatcher.interval, m.logWatcher.streamName)
-		go func() {
-			m.logWatcher.runOnce(ctx)
-			ticker := time.NewTicker(time.Duration(m.logWatcher.interval) * time.Second)
-			defer ticker.Stop()
-			for {
-				select {
-				case <-ctx.Done():
-					log.Println("log-watcher: stopped")
-					return
-				case <-ticker.C:
-					m.logWatcher.runOnce(ctx)
-				}
-			}
-		}()
-	})
 }
 
 // ── Helpers shared by multiple collectors ─────────────────────────────────────

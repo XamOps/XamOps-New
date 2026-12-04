@@ -33,9 +33,8 @@ public class AgentDataCleanupScheduler {
     /**
      * Days of agent cache/event history to keep.
      *
-     * This is a short-lived ingest cache read by the dashboards, not a historical record, so
-     * it does not need to match the OpenObserve retention window. Overridable in case a
-     * deployment wants to trade disk for a longer debugging trail.
+     * This is a short-lived ingest cache read by the dashboards, not a historical record.
+     * Overridable in case a deployment wants to trade disk for a longer debugging trail.
      */
     @Value("${xamops.agent.data.retention-days:14}")
     private int retentionDays;

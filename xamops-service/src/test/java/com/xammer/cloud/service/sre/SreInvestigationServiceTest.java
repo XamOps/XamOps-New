@@ -3,7 +3,6 @@ package com.xammer.cloud.service.sre;
 import com.xammer.cloud.domain.SreInvestigation;
 import com.xammer.cloud.dto.sre.TriggerInvestigationRequest;
 import com.xammer.cloud.repository.CloudAccountRepository;
-import com.xammer.cloud.repository.ObservabilityConfigRepository;
 import com.xammer.cloud.repository.SreInvestigationRepository;
 import com.xammer.cloud.repository.SreNotificationRepository;
 import com.xammer.cloud.service.AwsClientProvider;
@@ -29,10 +28,8 @@ class SreInvestigationServiceTest {
             mock(SreNotificationRepository.class),
             mock(OpenSreClient.class),
             mock(CloudAccountRepository.class),
-            mock(ObservabilityConfigRepository.class),
             mock(SreNotificationService.class),
-            mock(AwsClientProvider.class),
-            "http://openobserve:5080"
+            mock(AwsClientProvider.class)
         );
         // Self-injection field (used for @Async proxy) is null in unit tests.
         // Set it to a mock so createInvestigation() can call self.runInvestigationAsync()

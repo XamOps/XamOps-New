@@ -222,7 +222,7 @@ function normaliseSeverity(v: string): string {
   return u;
 }
 
-function quoteIfNeeded(v: string): string {
+export function quoteIfNeeded(v: string): string {
   const plain = v.length > 0 && !/[\s()"]/.test(v);
   return plain ? v : `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }

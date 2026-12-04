@@ -193,7 +193,8 @@ function logFacets(req: XpLogFacetsRequest) {
     facets: req.fields.map((field) => {
       const m = new Map<string, number>();
       rows.forEach((r) => { const v = pick(field, r); if (v) m.set(v, (m.get(v) ?? 0) + 1); });
-      return { field, values: Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, req.topN ?? 8).map(([value, count]) => ({ value, count })) };
+      const limit = req.all && field !== 'trace_id' && !field.startsWith('attr.') ? Infinity : req.topN ?? 8;
+      return { field, values: Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, limit).map(([value, count]) => ({ value, count })) };
     }),
   };
 }

@@ -89,6 +89,26 @@ public final class TenantScopedQueryBuilder {
 
     /** Top-N values of one field. {@code attrKey} is only used when {@code field == ATTR}. */
     public ScopedSql facet(QueryScope scope, FilterAst filter, LogField field, String attrKey, int topN) {
+        return facetSql(scope, filter, field, attrKey, Math.max(1, Math.min(topN, 50)));
+    }
+
+    /** The fields whose values are bounded by the estate (hosts, services, containers...), so all of them can be listed. */
+    public static boolean listsAllValues(LogField field) {
+        return switch (field) {
+            case SERVICE, INSTANCE, SEVERITY, SOURCE, REGION, CONTAINER -> true;
+            case TRACE_ID, ATTR -> false;
+        };
+    }
+
+    /** Every value of one field with its count, busiest first. Trace ids and attributes are refused: they have no bound. */
+    public ScopedSql facetAll(QueryScope scope, FilterAst filter, LogField field) {
+        if (!listsAllValues(field)) {
+            throw XamPulseException.badFilter("Cannot list every value of that field.");
+        }
+        return facetSql(scope, filter, field, null, null);
+    }
+
+    private ScopedSql facetSql(QueryScope scope, FilterAst filter, LogField field, String attrKey, Integer limit) {
         String col = switch (field) {
             case SEVERITY -> "toString(severity)";
             case ATTR -> {
@@ -102,7 +122,8 @@ public final class TenantScopedQueryBuilder {
         Q q = start("SELECT " + col + " AS v, count() AS c FROM xp_logs", scope);
         logWhere(q, scope, filter);
         q.add(" AND " + col + " != ''");
-        q.add(" GROUP BY v ORDER BY c DESC LIMIT ?", Math.max(1, Math.min(topN, 50)));
+        if (limit == null) q.add(" GROUP BY v ORDER BY c DESC");
+        else q.add(" GROUP BY v ORDER BY c DESC LIMIT ?", limit);
         return q.build(scope);
     }
 

@@ -30,7 +30,6 @@ public enum XamOpsFeature {
     SPOT_AUTOMATION("Spot Automation", "/spot-automation"),
     DBOPS("DbOps", "/dbops"),
     DATAOPS("DataOps", "/dataops"),
-    OBSERVABILITY("Observability", "/observability"),
     CICD("CI/CD Pipelines", "/cicd-pipelines"),
     AIOPS("AIOps", "/aiops"),
     SRE("SRE", "/sre"),

@@ -100,7 +100,6 @@ const ROUTE_FEATURES: Array<[string, string]> = [
   ['/flex-compute', 'SPOT_AUTOMATION'],
   ['/dbops', 'DBOPS'],
   ['/dataops', 'DATAOPS'],
-  ['/observability', 'OBSERVABILITY'],
   ['/cicd-pipelines', 'CICD'],
   ['/devops-in-the-box', 'CICD'],
   ['/aiops', 'AIOPS'],

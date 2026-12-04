@@ -29,7 +29,7 @@ public class RootController {
         "/reservation", "/gcp-reservations", "/azure-reservations",
         "/cloudsitter", "/spot-automation", "/autospotting",
         "/asg-detail", "/asg-config", "/flex-compute",
-        "/grafana-dashboard", "/cloudk8s", "/gcp-cloudk8s", "/azure-cloudk8s",
+        "/cloudk8s", "/gcp-cloudk8s", "/azure-cloudk8s",
         "/eks-details", "/gke-details", "/aks-details",
         "/security", "/gcp-security", "/azure-security",
         "/performance", "/gcp-performance", "/azure-performance",

@@ -10,9 +10,6 @@ public class AccountDto {
     private String roleArn;
     private String externalId;
     private String provider;
-    private String grafanaIp;
-    private String grafanaDashboardUid;
-    private String grafanaDashboardSlug;
     private String billingExportTable;
     private boolean cspManaged;
     private String billingSource;
@@ -105,30 +102,6 @@ public class AccountDto {
 
     public void setProvider(String provider) {
         this.provider = provider;
-    }
-
-    public String getGrafanaIp() {
-        return grafanaIp;
-    }
-
-    public void setGrafanaIp(String grafanaIp) {
-        this.grafanaIp = grafanaIp;
-    }
-
-    public String getGrafanaDashboardUid() {
-        return grafanaDashboardUid;
-    }
-
-    public void setGrafanaDashboardUid(String grafanaDashboardUid) {
-        this.grafanaDashboardUid = grafanaDashboardUid;
-    }
-
-    public String getGrafanaDashboardSlug() {
-        return grafanaDashboardSlug;
-    }
-
-    public void setGrafanaDashboardSlug(String grafanaDashboardSlug) {
-        this.grafanaDashboardSlug = grafanaDashboardSlug;
     }
 
     public String getBillingExportTable() {

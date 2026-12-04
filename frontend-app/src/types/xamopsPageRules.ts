@@ -15,7 +15,7 @@ export interface XamPageRuleExceptionUser {
 }
 
 export interface XamPageRule {
-  /** XamOps module key ("observability") or tab key ("obs-logs"). */
+  /** XamOps module key ("xampulse") or tab key ("xp-logs"). */
   tabKey: string;
   mode: XamPageRuleMode;
   updatedBy: string | null;

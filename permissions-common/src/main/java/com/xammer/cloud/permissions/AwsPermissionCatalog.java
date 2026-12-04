@@ -114,18 +114,18 @@ public final class AwsPermissionCatalog {
         // KUBERNETES belongs here because EksService.fetchNodeNames discovers node names
         // from cloudwatch:ListMetrics. Without it a query scoped to KUBERNETES drops the
         // cloudwatch denial and the CloudK8s page reports no gap while showing no nodes.
-        features("cloudwatch", PERFORMANCE, ALERTS, RIGHTSIZING, WASTE, DASHBOARD, DBOPS, OBSERVABILITY,
+        features("cloudwatch", PERFORMANCE, ALERTS, RIGHTSIZING, WASTE, DASHBOARD, DBOPS,
                 KUBERNETES);
         // KUBERNETES belongs here because EksService.checkContainerInsightsStatus calls
         // logs:DescribeLogGroups for every listed cluster. Without it a query scoped to KUBERNETES
         // drops the denial and the CloudK8s page shows Container Insights "Unknown" with no gap.
-        features("logs", OBSERVABILITY, ALERTS, SRE, KUBERNETES);
+        features("logs", ALERTS, SRE, KUBERNETES);
         features("rds", CLOUD_LIST, DBOPS, CLOUDSITTER, WASTE);
         features("dynamodb", CLOUD_LIST, DBOPS);
         features("elasticache", CLOUD_LIST, DBOPS);
         features("redshift", CLOUD_LIST, DBOPS, DATAOPS);
         features("memorydb", CLOUD_LIST, DBOPS);
-        features("es", CLOUD_LIST, DBOPS, OBSERVABILITY);
+        features("es", CLOUD_LIST, DBOPS);
         features("s3", CLOUD_LIST, SECURITY, WASTE, MEDIAOPS);
         features("lambda", CLOUD_LIST, WASTE, PERFORMANCE);
         features("eks", KUBERNETES, CLOUD_LIST);

@@ -65,7 +65,6 @@ public class RouteCatalog {
         TRACKED.put("/aiops", "AIOps");
         TRACKED.put("/dataops", "DataOps");
         TRACKED.put("/sre", "SRE");
-        TRACKED.put("/observability", "Observability");
 
         // Support & billing
         TRACKED.put("/tickets", "Support Tickets");

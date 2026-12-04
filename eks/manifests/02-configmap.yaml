@@ -17,8 +17,6 @@ data:
   SPRING_REDIS_HOST: "redis"
   SPRING_REDIS_PORT: "6379"
 
-  # ── OpenObserve (prod EC2: i-021da16d98a9c4239, private IP 10.1.10.93) ─────────
-  OPENOBSERVE_URL: "http://10.1.10.93:5080"
 
   # ── CORS & Frontend ───────────────────────────────────────────────────────────
   # Update with your actual domain after ALB DNS or custom domain is ready

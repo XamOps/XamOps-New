@@ -56,14 +56,3 @@ export const NothingYetIcon: React.FC<{ size?: number }> = ({ size = 28 }) => (
     />
   </svg>
 );
-
-export const OpenObserveIcon: React.FC<{ size?: number }> = ({ size = 28 }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width={size} height={size} fill="none">
-    <circle cx="12" cy="12" r="9" stroke="#8b5cf6" strokeWidth="1.8" fill="none" />
-    <circle cx="12" cy="12" r="4" stroke="#8b5cf6" strokeWidth="1.8" fill="none" />
-    <line x1="3" y1="12" x2="8" y2="12" stroke="#8b5cf6" strokeWidth="1.8" strokeLinecap="round" />
-    <line x1="16" y1="12" x2="21" y2="12" stroke="#8b5cf6" strokeWidth="1.8" strokeLinecap="round" />
-    <line x1="12" y1="3" x2="12" y2="8" stroke="#8b5cf6" strokeWidth="1.8" strokeLinecap="round" />
-    <line x1="12" y1="16" x2="12" y2="21" stroke="#8b5cf6" strokeWidth="1.8" strokeLinecap="round" />
-  </svg>
-);

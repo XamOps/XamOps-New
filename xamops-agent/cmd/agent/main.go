@@ -29,19 +29,14 @@ func main() {
 	log.Printf("Server: %s", cfg.ServerURL)
 	log.Printf("Collect interval: %ds, Push interval: %ds", cfg.CollectInterval, cfg.PushInterval)
 
-	// Create pusher and fetch remote config FIRST so OpenObserve credentials are
-	// available before NewCollectorManager decides whether to create the log watcher.
 	dataPusher := pusher.NewPusher(cfg)
-	dataPusher.FetchConfig()
 
-	// Create collectors (log watcher is only created when OpenObserve password is set)
+	// Create collectors
 	collectors := collector.NewCollectorManager(cfg)
 
 	// Create context for graceful shutdown
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-
-	collectors.StartLogWatcher(ctx)
 
 	// Start health server
 	go startHealthServer(cfg)

@@ -51,19 +51,19 @@ class FeatureFaqMatcherTest {
 
     @Test
     void match_returnsEmpty_whenTopScoreIsTiedBetweenTwoEntries() {
-        // "Alerts" is a tab label shared by secops-alerts and obs-alerts — a bare
-        // "what does alerts do" ties at the label-match score with no differentiating
+        // "Alerts" (secops-alerts) and "Setup" (sre-setup) are both bare tab labels —
+        // a message naming both ties at the label-match score with no differentiating
         // keywords, so the matcher must not guess.
-        Optional<FeatureFaqEntry> result = matcher.match("what does alerts do");
+        Optional<FeatureFaqEntry> result = matcher.match("what do alerts and setup do");
 
         assertThat(result).isEmpty();
     }
 
     @Test
     void match_breaksTie_whenOneEntryHasAdditionalKeywordHits() {
-        // Still contains the tied "alerts" label match, but "cloudguard" is a
-        // secops-alerts-only keyword, pushing its score above obs-alerts.
-        Optional<FeatureFaqEntry> result = matcher.match("what does the cloudguard alerts tab do");
+        // Ties on the "alerts" and "setup" label matches, but "cloudguard" is a
+        // secops-alerts-only keyword, pushing its score above sre-setup.
+        Optional<FeatureFaqEntry> result = matcher.match("what do the cloudguard alerts and setup tabs do");
 
         assertThat(result).isPresent();
         assertThat(result.get().tabKey()).isEqualTo("secops-alerts");

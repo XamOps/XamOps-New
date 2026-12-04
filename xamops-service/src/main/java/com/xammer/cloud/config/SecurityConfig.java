@@ -135,8 +135,8 @@ public class SecurityConfig {
                                                 // any site. With cookie-based sessions that is a clickjacking
                                                 // primitive: an attacker frames a real, logged-in page and
                                                 // overlays their own UI to harvest clicks. SAMEORIGIN keeps the
-                                                // app's own iframes (the embedded Grafana dashboards) working
-                                                // while blocking third-party framing.
+                                                // app's own same-origin iframes working while blocking
+                                                // third-party framing.
                                                 .frameOptions(frameOptions -> frameOptions.sameOrigin())
 
                                                 // No CSP existed at all, which is what let the stored XSS in
@@ -288,7 +288,6 @@ public class SecurityConfig {
                                                                 PATH.matcher("/add-github-config"),
                                                                 PATH.matcher("/devops-in-the-box"),
                                                                 PATH.matcher("/cicd-pipelines"),
-                                                                PATH.matcher("/grafana-dashboard"),
                                                                 PATH.matcher("/cloudk8s"),
                                                                 PATH.matcher("/eks-details"),
                                                                 PATH.matcher("/gcp-dashboard"),

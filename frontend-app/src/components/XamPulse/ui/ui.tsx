@@ -48,8 +48,8 @@ export const DemoPill: React.FC = () => <span className="xp-pill xp-pill--demo" 
  * Page intro row: the section's view switch, one terse context line, actions on the right. No title of its own: the
  * app's top bar shows the section name as the page's h1.
  */
-export const PageHead: React.FC<{ sub?: React.ReactNode; actions?: React.ReactNode; extra?: React.ReactNode }> = ({ sub, actions, extra }) => (
-  <div className="xp-pagehead">
+export const PageHead: React.FC<{ sub?: React.ReactNode; actions?: React.ReactNode; extra?: React.ReactNode; className?: string }> = ({ sub, actions, extra, className }) => (
+  <div className={`xp-pagehead${className ? ` ${className}` : ''}`}>
     <div className="xp-pagehead__l">
       {extra && <div className="xp-row" style={{ gap: 14 }}>{extra}</div>}
       {sub && <p className="xp-sub">{sub}</p>}

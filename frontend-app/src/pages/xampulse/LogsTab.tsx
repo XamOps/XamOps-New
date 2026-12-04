@@ -7,12 +7,13 @@ import { useLogFacets, useLogHistogram, useLogNoise, useLogPatterns, useLogSearc
 import { useLogTail } from '../../hooks/xampulse/useLogTail';
 import { setPrefs, usePrefs } from '../../hooks/xampulse/prefs';
 import { addFacetTerm } from '../../utils/xampulse/filterDsl';
+import { applyLogFilters, logFilterDimensions, logFiltersFromQuery, queryWithoutLogFilters } from '../../utils/xampulse/logFilters';
 import { formatBytes, formatCount } from '../../utils/xampulse/format';
 import { Card, EmptyState, ErrorState, SkeletonBlock, PageHead } from '../../components/XamPulse/ui/ui';
 import { LogRibbon } from '../../components/XamPulse/charts/Visuals';
 import { VirtualLogList } from '../../components/XamPulse/tables/VirtualLogList';
 import { FilterChips, QueryBar } from '../../components/XamPulse/logs/QueryBar';
-import { FacetSidebar } from '../../components/XamPulse/logs/FacetSidebar';
+import { AddFilter } from '../../components/XamPulse/ui/AddFilter';
 import { LogDetailDrawer } from '../../components/XamPulse/logs/LogDetailDrawer';
 import { PatternList, lineToPatternQuery, templateToQuery } from '../../components/XamPulse/logs/PatternList';
 import { ArchiveEstimatePanel } from '../../components/XamPulse/logs/ArchiveEstimatePanel';
@@ -74,7 +75,11 @@ const LogsTab: React.FC = () => {
   const newerAvailable = !ctx.absTo && Date.parse(explorerScope.to) < Date.parse(ctx.scope.to);
   const search = useLogSearch(explorerScope, ctx.q, explorerKept);
   const hist = useLogHistogram(explorerScope, ctx.q, explorerKept);
-  const facets = useLogFacets(explorerScope, ctx.q, explorerKept);
+  // "Add filter" values come from the search without the panel's own filters, so picking one value keeps its siblings
+  // listed, and toggling values does not ask for the facets again. The filters apply to every view, so this always runs.
+  const filters = useMemo(() => logFiltersFromQuery(ctx.q), [ctx.q]);
+  const facets = useLogFacets(explorerScope, queryWithoutLogFilters(ctx.q), true);
+  const filterDimensions = logFilterDimensions(facets.data, filters);
   const patterns = useLogPatterns(ctx.scope, ctx.q, view === 'patterns');
   const noise = useLogNoise(ctx.scope, ctx.q, view === 'noise');
   const tail = useLogTail(ctx.scope, ctx.q, view === 'tail');
@@ -125,7 +130,9 @@ const LogsTab: React.FC = () => {
           <button type="button" className="xp-btn" aria-pressed={prefs.logWrap} onClick={() => setPrefs({ logWrap: !prefs.logWrap })}>Wrap lines</button>
           <SavedViews accountId={ctx.effectiveAccountIds[0]} q={ctx.q} onApply={setQ} />
         </>} />
-      <QueryBar value={ctx.q} onSubmit={setQ} serverError={badFilter} onRange={(r) => ctx.update({ range: r, absFrom: null, absTo: null })} />
+      <QueryBar value={ctx.q} onSubmit={setQ} serverError={badFilter} onRange={(r) => ctx.update({ range: r, absFrom: null, absTo: null })}
+        lead={<AddFilter dimensions={filterDimensions} filters={filters} onChange={(next) => setQ(applyLogFilters(ctx.q, next))}
+          disabled={!facets.data} chips={false} emptyText="No values in this range" tall />} />
       <FilterChips query={ctx.q} onChange={setQ} />
 
       {explorerKept && (
@@ -140,7 +147,6 @@ const LogsTab: React.FC = () => {
             {hist.isLoading ? <SkeletonBlock height={84} label="Loading volume" /> : hist.data ? <LogRibbon data={hist.data} onBrush={brush} /> : hist.error ? <ErrorState error={hist.error} compact /> : null}
           </Card>
           <div className="xp-logs">
-            <FacetSidebar data={facets.data} loading={facets.isLoading} onInclude={(f, v) => filter(f, v)} onExclude={(f, v) => filter(f, v, true)} />
             <div>
               {search.isLoading && <SkeletonBlock height={560} label="Searching logs" />}
               {search.error && !badFilter && <ErrorState error={search.error} onRetry={() => { void search.refetch(); }} />}

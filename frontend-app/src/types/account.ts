@@ -17,10 +17,6 @@ export interface Account {
   /** The connection role ARN, already in the account response (CloudK8s setup cards, D13). */
   roleArn?: string;
   azureSubscriptionId?: string;
-  // Grafana monitoring configuration
-  grafanaIp?: string;
-  grafanaDashboardUid?: string;
-  grafanaDashboardSlug?: string;
   // Add other fields as needed based on your API response
 }
 

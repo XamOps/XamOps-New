@@ -36,14 +36,6 @@ const PARAM_PATTERNS: string[] = [
   '/xamlens/:tab',
 ];
 
-/**
- * Splat routes, which own every path beneath them.
- *
- * `/observability/*` renders one page that manages its own internal navigation, so the whole
- * subtree reports as a single route rather than inventing a page per sub-view.
- */
-const SPLAT_PREFIXES: string[] = ['/observability'];
-
 /** Values that look like identifiers rather than route segments. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NUMERIC = /^\d+$/;
@@ -90,12 +82,6 @@ export function normalizeRoute(pathname: string): string {
 
   const pathSegments = segmentsOf(pathname);
   if (pathSegments.length === 0) return '/';
-
-  for (const prefix of SPLAT_PREFIXES) {
-    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
-      return prefix;
-    }
-  }
 
   for (const pattern of PARAM_PATTERNS) {
     if (matchesPattern(pathSegments, pattern)) {

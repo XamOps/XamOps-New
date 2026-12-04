@@ -26,8 +26,7 @@ import static org.mockito.Mockito.when;
  * scripts and in the frontend bundle, and identity came from {@code clusterName} /
  * {@code cloudAccountId} in the request body, which nothing verified. So the account id was
  * effectively an unauthenticated parameter: a caller could push data into another tenant's
- * dashboards, or ask {@code /api/v1/agent/config?accountId=<other>} for that tenant's
- * observability credential.
+ * dashboards.
  *
  * These tests cover the two properties that fix: a scoped key resolves to a known identity, and
  * a claim outside that identity is refused.

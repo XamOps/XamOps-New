@@ -617,9 +617,6 @@ public class AccountManagerController {
                 account.getRoleArn(),
                 account.getExternalId(),
                 account.getProvider());
-        dto.setGrafanaIp(account.getGrafanaIp());
-        dto.setGrafanaDashboardUid(account.getGrafanaDashboardUid());
-        dto.setGrafanaDashboardSlug(account.getGrafanaDashboardSlug());
         dto.setBillingExportTable(account.getBillingExportTable());
         dto.setCspManaged(account.isCspManaged());
         dto.setBillingSource(account.resolveBillingSource().name());
@@ -818,43 +815,5 @@ public class AccountManagerController {
             userCloudAccountAccessRepository.save(new UserCloudAccountAccess(userOpt.get(), savedAccount));
             logger.info("Granted sub-user {} access to account {}", userDetails.getId(), savedAccount.getId());
         }
-    }
-
-    @PostMapping("/accounts/{accountId}/monitoring")
-    public ResponseEntity<?> updateMonitoringEndpoint(@PathVariable String accountId,
-            @RequestBody Map<String, String> payload) {
-        String grafanaIp = payload.get("grafanaIp");
-        if (grafanaIp == null || grafanaIp.trim().isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("message", "grafanaIp is required in the request body."));
-        }
-
-        String grafanaDashboardUid = payload.get("grafanaDashboardUid");
-        if (grafanaDashboardUid == null || grafanaDashboardUid.trim().isEmpty()) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("message", "grafanaDashboardUid is required in the request body."));
-        }
-
-        String grafanaDashboardSlug = payload.get("grafanaDashboardSlug");
-        if (grafanaDashboardSlug == null || grafanaDashboardSlug.trim().isEmpty()) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("message", "grafanaDashboardSlug is required in the request body."));
-        }
-
-        CloudAccount account = cloudAccountRepository
-                .findByAwsAccountIdOrGcpProjectIdOrAzureSubscriptionId(accountId, accountId, accountId)
-                .orElse(null);
-
-        if (account == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(Map.of("message", "Account not found with ID: " + accountId));
-        }
-
-        account.setGrafanaIp(grafanaIp.trim());
-        account.setGrafanaDashboardUid(grafanaDashboardUid.trim());
-        account.setGrafanaDashboardSlug(grafanaDashboardSlug.trim());
-        cloudAccountRepository.save(account);
-
-        return ResponseEntity.ok()
-                .body(Map.of("message", "Monitoring endpoint updated successfully for account: " + accountId));
     }
 }

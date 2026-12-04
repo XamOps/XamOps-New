@@ -183,9 +183,6 @@ public class SuperAdminController {
                 account.getRoleArn(),
                 account.getExternalId(),
                 account.getProvider());
-        dto.setGrafanaIp(account.getGrafanaIp());
-        dto.setGrafanaDashboardUid(account.getGrafanaDashboardUid());
-        dto.setGrafanaDashboardSlug(account.getGrafanaDashboardSlug());
         return dto;
     }
 

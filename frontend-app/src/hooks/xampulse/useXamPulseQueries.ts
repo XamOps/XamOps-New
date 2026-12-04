@@ -213,7 +213,8 @@ export const FACET_FIELDS = ['severity', 'service', 'container', 'instance_id', 
 export function useLogFacets(scope: XpScope, query: string, enabled: boolean): UseQueryResult<XpLogFacetsResponse, XpApiError> {
   return useQuery<XpLogFacetsResponse, XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'facets', scope, query], enabled: enabled && scope.accountIds.length > 0,
-    queryFn: ({ signal }) => xampulseApi.logFacets({ scope, query, fields: FACET_FIELDS, topN: 8 }, signal),
+    // Every value in use, not the top few: the "Add filter" panel lists them all.
+    queryFn: ({ signal }) => xampulseApi.logFacets({ scope, query, fields: FACET_FIELDS, all: true }, signal),
   });
 }
 

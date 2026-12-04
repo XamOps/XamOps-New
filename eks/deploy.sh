@@ -31,43 +31,38 @@ patch_image() {
 }
 
 # ── Step 1: Namespace + Secrets + ConfigMap ───────────────────────────────────
-echo "[1/6] Applying namespace, secrets, configmap..."
+echo "[1/5] Applying namespace, secrets, configmap..."
 kubectl apply -f "${MANIFESTS_DIR}/00-namespace.yaml"
 kubectl apply -f "${MANIFESTS_DIR}/01-secrets.yaml"
 kubectl apply -f "${MANIFESTS_DIR}/02-configmap.yaml"
 
 # ── Step 2: Redis ─────────────────────────────────────────────────────────────
-echo "[2/6] Deploying Redis..."
+echo "[2/5] Deploying Redis..."
 kubectl apply -f "${MANIFESTS_DIR}/03-redis.yaml"
 
-# ── Step 3: OpenObserve ───────────────────────────────────────────────────────
-echo "[3/6] Deploying OpenObserve..."
-kubectl apply -f "${MANIFESTS_DIR}/04-openobserve.yaml"
-
-# ── Step 4: Backend ───────────────────────────────────────────────────────────
-echo "[4/6] Deploying backend (xamops-service)..."
+# ── Step 3: Backend ───────────────────────────────────────────────────────────
+echo "[3/5] Deploying backend (xamops-service)..."
 patch_image "${MANIFESTS_DIR}/05-backend.yaml" | kubectl apply -f -
 # Force pull latest image if tag is 'latest'
 if [[ "${IMAGE_TAG}" == "latest" ]]; then
   kubectl rollout restart deployment/xamops-service -n xamops
 fi
 
-# ── Step 5: Frontend ──────────────────────────────────────────────────────────
-echo "[5/6] Deploying frontend (xamops-frontend)..."
+# ── Step 4: Frontend ──────────────────────────────────────────────────────────
+echo "[4/5] Deploying frontend (xamops-frontend)..."
 patch_image "${MANIFESTS_DIR}/06-frontend.yaml" | kubectl apply -f -
 if [[ "${IMAGE_TAG}" == "latest" ]]; then
   kubectl rollout restart deployment/xamops-frontend -n xamops
 fi
 
-# ── Step 6: HPA ───────────────────────────────────────────────────────────────
-echo "[6/6] Applying HPA..."
+# ── Step 5: HPA ───────────────────────────────────────────────────────────────
+echo "[5/5] Applying HPA..."
 kubectl apply -f "${MANIFESTS_DIR}/07-hpa.yaml"
 
 # ── Wait for rollouts ─────────────────────────────────────────────────────────
 echo ""
 echo "Waiting for rollouts to complete..."
 kubectl rollout status deployment/redis          -n xamops --timeout=120s
-kubectl rollout status deployment/openobserve    -n xamops --timeout=180s
 kubectl rollout status deployment/xamops-service -n xamops --timeout=300s
 kubectl rollout status deployment/xamops-frontend -n xamops --timeout=120s
 
