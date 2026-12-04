@@ -177,7 +177,6 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
     );
   }
 
-  const providerCfg = config?.providers?.[adapter.provider];
   const error = groups.error;
   const permissionError =
     (error instanceof AutoSpottingApiError && (error.status === 403 || error.code === 'PERMISSION')) ||
@@ -243,8 +242,6 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
   return (
     <main className="flex-1 px-6 pb-6 pt-4 text-[rgba(0,0,0,0.88)]">
       <AutoSpottingHeader
-        icon={adapter.icon}
-        beta={providerCfg?.beta ?? true}
         accountName={account?.name}
         refreshDisabled={accountId === null}
         onRefresh={refreshGroups}

@@ -48,7 +48,7 @@ const gke = row({
 });
 
 describe('AutoSpottingPage with GCP preselected', () => {
-  it('reads the GCP project with the GCP adapter: MIG noun, machine type column and official icon', async () => {
+  it('reads the GCP project with the GCP adapter: MIG noun, machine type column and no header icon', async () => {
     const { calls, fn } = installFetch([
       { match: /\/v2\/config$/, responses: [{ body: config }] },
       { match: /\/accounts\/11\/groups$/, responses: [{ body: { items: [mig, gke], partial: false, failedLocations: [], asOf: '2026-11-19T00:00:00Z' } }] },
@@ -58,7 +58,7 @@ describe('AutoSpottingPage with GCP preselected', () => {
     expect(screen.getByText('gke-pool-1-grp')).toBeInTheDocument();
     expect(screen.getByText('Machine type')).toBeInTheDocument();
     expect(screen.getByText('GCP Analytics')).toBeInTheDocument();
-    expect(container.querySelector('img[src="/icons/gcp-compute-engine.png"]')).not.toBeNull();
+    expect(container.querySelector('img[src="/icons/gcp-compute-engine.png"]')).toBeNull();
     expect(fn).toHaveBeenCalled();
     expect(calls.some(c => /\/accounts\/7\//.test(c.url))).toBe(false);
     expect(calls.some(c => /stack-capabilities|region-coverage/.test(c.url))).toBe(false);

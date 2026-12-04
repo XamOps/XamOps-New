@@ -3,9 +3,6 @@ import { Icon } from '@iconify/react';
 import { useOptionalTopbarActions } from '../../../contexts/TopbarContext';
 
 interface AutoSpottingHeaderProps {
-  /** Provider mark (`adapter.icon`). */
-  icon: string;
-  beta: boolean;
   accountName?: string | null;
   refreshDisabled: boolean;
   onRefresh: () => void;
@@ -13,22 +10,16 @@ interface AutoSpottingHeaderProps {
 
 /**
  * The page's compact header in the Topbar, like the CloudSitter and SpotAutomation headers: accent dot,
- * page name, Beta tag, the account and a Refresh action. Outside a TopbarProvider (standalone renders) it
+ * page name, the account and a Refresh action. Like the other page headers it has no icon. Outside a TopbarProvider (standalone renders) it
  * renders in place, so the actions stay reachable.
  */
-const AutoSpottingHeader: React.FC<AutoSpottingHeaderProps> = ({ icon, beta, accountName, refreshDisabled, onRefresh }) => {
+const AutoSpottingHeader: React.FC<AutoSpottingHeaderProps> = ({ accountName, refreshDisabled, onRefresh }) => {
   const topbar = useOptionalTopbarActions();
   const node = useMemo(
     () => (
       <div className="flex items-center gap-2">
         <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
-        <img src={icon} alt="" className="h-3.5 w-3.5" />
         <span className="text-[11px] font-semibold uppercase tracking-wide text-[rgba(0,0,0,0.55)]">AutoSpotting</span>
-        {beta && (
-          <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
-            Beta
-          </span>
-        )}
         {accountName && (
           <>
             <span aria-hidden="true" className="select-none text-[12px] text-[rgba(0,0,0,0.15)]">
@@ -51,7 +42,7 @@ const AutoSpottingHeader: React.FC<AutoSpottingHeaderProps> = ({ icon, beta, acc
         </button>
       </div>
     ),
-    [icon, beta, accountName, refreshDisabled, onRefresh],
+    [accountName, refreshDisabled, onRefresh],
   );
   useEffect(() => {
     if (!topbar) return undefined;

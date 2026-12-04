@@ -58,6 +58,13 @@ const mount = (
 };
 
 describe('AutoSpottingPage table and panel', () => {
+  it('shows the AutoSpotting header without a Beta tag or provider icon, even when the config says beta', async () => {
+    const { container } = mount(list([row({ id: 'g-1', name: 'web-asg', groupKey: 'us-east-1/web-asg' })]));
+    await screen.findByText('web-asg');
+    expect(screen.getByText('AutoSpotting')).toBeInTheDocument();
+    expect(screen.queryByText(/^beta$/i)).not.toBeInTheDocument();
+    expect(container.querySelector('img')).toBeNull();
+  });
   it('sorts rows by estimated savings, unpriced last', async () => {
     mount(
       list([
