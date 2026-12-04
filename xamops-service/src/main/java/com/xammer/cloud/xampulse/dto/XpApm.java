@@ -52,10 +52,18 @@ public final class XpApm {
     /**
      * One request a caller made to a remote address: calls, failed (an error status, a refused connection, a timeout),
      * no response seen (the tracer saw the request but could not read the answer, so the outcome is unknown), the HTTP
-     * statuses seen, latency, when last, and an example trace (a failed one when there is one).
+     * statuses seen, latency, when last, and an example trace (a failed one when there is one). peer: the endpoint,
+     * when the calls are listed address by address (an AWS service region by region); errorMessage: the latest
+     * failure's message, when the tracer saw one.
      */
     public record PeerCall(String caller, String request, long calls, long failed, long noResponse, List<Integer> statusCodes,
-                           Double p50Ms, Double p95Ms, Instant lastSeen, String exampleTraceId, Instant exampleAt, boolean exampleFailed) {}
+                           Double p50Ms, Double p95Ms, Instant lastSeen, String exampleTraceId, Instant exampleAt, boolean exampleFailed,
+                           String peer, String errorMessage) {
+        public PeerCall(String caller, String request, long calls, long failed, long noResponse, List<Integer> statusCodes,
+                        Double p50Ms, Double p95Ms, Instant lastSeen, String exampleTraceId, Instant exampleAt, boolean exampleFailed) {
+            this(caller, request, calls, failed, noResponse, statusCodes, p50Ms, p95Ms, lastSeen, exampleTraceId, exampleAt, exampleFailed, null, null);
+        }
+    }
 
     /** What was called on one or more remote addresses, and the API recognised there (when it is a bare IP). */
     public record PeerCalls(List<String> peers, String recognized, List<PeerCall> calls) {}

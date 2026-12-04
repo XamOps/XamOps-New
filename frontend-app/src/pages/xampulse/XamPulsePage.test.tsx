@@ -217,6 +217,22 @@ describe('XamPulsePage in demo mode', () => {
     expect(screen.getByText('What changed where it runs')).toBeInTheDocument();
   }, 20_000);
 
+  it('APM: an AWS service opens like any outside host, region by region, with why calls failed', async () => {
+    renderAt('/xampulse/apm');
+    fireEvent.click(await screen.findByRole('button', { name: /^AWS APIs \(2 services\): / }, { timeout: 5000 }));
+    const panel = await screen.findByRole('region', { name: 'Selected: AWS APIs (2 services)' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'sqs \u00b7 2 regions' }));
+    const table = await within(panel).findByRole('table', { name: 'Requests made, endpoint by endpoint, failed first' }, { timeout: 5000 });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent('sqs.eu-west-1.amazonaws.com');
+    expect(rows[0]).toHaveTextContent(/failed \(403\)/);
+    expect(rows[0]).toHaveTextContent(/not authorized to perform sqs:SendMessage/);
+    expect(within(rows[0]).getByRole('button', { name: 'A failed one' })).toBeInTheDocument();
+    expect(within(rows[0]).getByRole('link', { name: "orders-api's logs then" })).toHaveAttribute('href', expect.stringMatching(/q=container%3Aorders-api/));
+    expect(rows[1]).toHaveTextContent('sqs.us-east-1.amazonaws.com');
+    expect(within(panel).getByRole('heading', { name: 'What was asked of AWS sqs, endpoint by endpoint' })).toBeInTheDocument();
+  }, 20_000);
+
   it('APM: an outside card says what was called on it and opens a failed example', async () => {
     renderAt('/xampulse/apm');
     const stripe = await screen.findByRole('button', { name: /^api\.stripe\.com: / }, { timeout: 5000 });

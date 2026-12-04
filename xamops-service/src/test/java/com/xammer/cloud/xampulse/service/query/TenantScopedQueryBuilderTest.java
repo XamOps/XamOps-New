@@ -84,6 +84,7 @@ class TenantScopedQueryBuilderTest {
         out.add(b.apmPeerPorts(s, List.of("192.168.176.5" + SENTINEL, "10.0.0.1")));
         out.add(b.apmPeerCalls(s, List.of("4.150.240.10" + SENTINEL)));
         out.add(b.apmPeerCalls(s, List.of("4.150.240.10" + SENTINEL), "caller" + SENTINEL));
+        out.add(b.apmPeerCalls(s, List.of("4.150.240.10" + SENTINEL), "caller" + SENTINEL, true));
         out.add(b.apmServiceCalls(s, "caller" + SENTINEL, "callee" + SENTINEL));
         out.add(b.apmPeerSamples(s, List.of("4.150.240.10" + SENTINEL)));
         out.add(b.apmDnsNames(s, List.of("4.150.240.10" + SENTINEL, "2603:1030:7::1")));

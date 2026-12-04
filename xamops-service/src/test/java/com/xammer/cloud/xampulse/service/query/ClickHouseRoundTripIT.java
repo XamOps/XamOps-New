@@ -456,6 +456,13 @@ class ClickHouseRoundTripIT {
         assertEquals("GET /subscriptions/{id}/providers/Microsoft.Security/alerts", azure.get(0).get("request"));
         assertEquals(4L, ((Number) azure.get(0).get("n_noresp")).longValue(), "no response seen");
         assertEquals(0L, ((Number) azure.get(0).get("n_failed")).longValue(), "an answer the tracer could not read is not a failure");
+        // An AWS service endpoint by endpoint (the map's AWS APIs drill-down): one row per address, failed first, with
+        // the latest failure's message (none here: the tracer saw a bare 403).
+        List<Map<String, Object>> byPeer = executor.query(builder.apmPeerCalls(scope, List.of("4.150.240.10", "ec2.ap-south-1.amazonaws.com"), "it-beyla", true));
+        assertEquals("ec2.ap-south-1.amazonaws.com", byPeer.get(0).get("peer"), "failed first: " + byPeer);
+        assertEquals(20L, ((Number) byPeer.get(0).get("n_failed")).longValue());
+        assertEquals("", byPeer.get(0).get("ex_msg"));
+        assertTrue(byPeer.stream().anyMatch(r -> "4.150.240.10".equals(r.get("peer"))));
         assertEquals("Azure Resource Manager", ApmPeers.recognizeApi(ApmQueryService.stringList(
                 executor.query(builder.apmPeerSamples(scope, List.of("4.150.240.10"))).get(0).get("paths"))));
         List<Map<String, Object>> slowest = executor.query(builder.traceSearch(scope,

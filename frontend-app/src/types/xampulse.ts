@@ -176,6 +176,10 @@ export interface XpApmMapEdge { from: string; to: string; calls: number; errors:
 export interface XpApmPeerCall {
   caller: string; request: string; calls: number; failed: number; noResponse: number; statusCodes: number[];
   p50Ms?: number; p95Ms?: number; lastSeen?: string; exampleTraceId?: string; exampleAt?: string; exampleFailed: boolean;
+  /** The endpoint, when the calls are listed address by address (an AWS service region by region). */
+  peer?: string;
+  /** The latest failure's message, when the tracer saw one (a bare HTTP status has none). */
+  errorMessage?: string;
 }
 export interface XpApmPeerCalls { peers: string[]; recognized?: string; calls: XpApmPeerCall[] }
 /** One endpoint or operation observed on a parent-linked call between two traced services. */

@@ -615,6 +615,53 @@ class ApmQueryServiceTest {
         assertEquals(List.of(restart), svc.serviceChanges(user, ACCOUNT, "api", TO.minusSeconds(3600), TO, null));
     }
 
+    /** An AWS service on the map opens like any outside host: what was asked of it, region by region, and why it failed. */
+    @Test
+    void anAwsServiceIsReadEndpointByEndpointForOneCallerOrAll() {
+        List<ScopedSql> seen = new ArrayList<>(); // the fake executor records each statement before answering it
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            List<Map<String, Object>> dns = dnsRows(sql);
+            if (dns != null) {
+                return dns;
+            }
+            if (sql.contains("GROUP BY service, f_kind")) {
+                return List.of(
+                        row("service", "xamops-service", "kind", "CLIENT", "db_system", "", "peer", "resource-explorer-2.eu-north-1.amazonaws.com", "other", 0L, "n_calls", 100L, "n_errors", 100L),
+                        row("service", "xamops-service", "kind", "CLIENT", "db_system", "", "peer", "ec2.ap-south-1.amazonaws.com", "other", 0L, "n_calls", 50L, "n_errors", 0L),
+                        row("service", "xamops-service", "kind", "CLIENT", "db_system", "", "peer", "resource-explorer-2.ap-south-1.amazonaws.com", "other", 0L, "n_calls", 40L, "n_errors", 0L),
+                        row("service", "xamops-service", "kind", "CLIENT", "db_system", "", "peer", "52.94.0.10", "other", 0L, "n_calls", 30L, "n_errors", 30L),
+                        row("service", "billops-service", "kind", "CLIENT", "db_system", "", "peer", "resource-explorer-2.us-east-1.amazonaws.com", "other", 0L, "n_calls", 5L, "n_errors", 0L),
+                        row("service", "xamops-service", "kind", "", "db_system", "", "peer", "", "other", 1L, "n_folded", 3L, "n_calls", 3L, "n_errors", 0L));
+            }
+            if (sql.contains("GROUP BY service, peer, request")) {
+                boolean sts = seen.get(seen.size() - 1).params().contains("52.94.0.10");
+                return List.of(row("service", "xamops-service", "peer", sts ? "52.94.0.10" : "resource-explorer-2.eu-north-1.amazonaws.com",
+                        "request", "POST /", "n_calls", 100L, "n_failed", 100L, "n_noresp", 0L, "codes", List.of(403L), "p50", 300.0, "p95", 900.0,
+                        "last_ms", 1_800_000_000_000L, "ex_trace", "0123456789abcdef0123456789abcdef", "ex_ms", 1_800_000_000_000L, "ex_failed", 1L,
+                        "ex_msg", "User is not authorized to perform: resource-explorer-2:Search"));
+            }
+            return List.of();
+        };
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, seen));
+        XpApm.PeerCalls rx = svc.awsCalls(user, ACCOUNT, TO.minusSeconds(3600), TO, "resource-explorer-2", "xamops-service");
+        assertEquals(List.of("resource-explorer-2.eu-north-1.amazonaws.com", "resource-explorer-2.ap-south-1.amazonaws.com"), rx.peers(),
+                "its endpoints, busiest first; not another caller's");
+        assertEquals("AWS resource-explorer-2", rx.recognized());
+        XpApm.PeerCall c = rx.calls().get(0);
+        assertEquals("resource-explorer-2.eu-north-1.amazonaws.com", c.peer());
+        assertEquals(List.of(403), c.statusCodes());
+        assertEquals("User is not authorized to perform: resource-explorer-2:Search", c.errorMessage());
+        assertEquals("0123456789abcdef0123456789abcdef", c.exampleTraceId());
+        ScopedSql q = seen.stream().filter(x -> x.sql().contains("GROUP BY service, peer, request")).reduce((a, b) -> b).orElseThrow();
+        assertTrue(q.params().contains("xamops-service") && q.params().contains("resource-explorer-2.ap-south-1.amazonaws.com"));
+
+        assertEquals(3, svc.awsCalls(user, ACCOUNT, TO.minusSeconds(3600), TO, "resource-explorer-2", null).peers().size(), "every caller's");
+        XpApm.PeerCalls sts = svc.awsCalls(user, ACCOUNT, TO.minusSeconds(3600), TO, "sts", "xamops-service");
+        assertEquals(List.of("52.94.0.10"), sts.peers(), "an address its host looked up as an STS endpoint");
+        assertEquals("sts.ap-south-1.amazonaws.com (52.94.0.10)", sts.calls().get(0).peer());
+        assertTrue(svc.awsCalls(user, ACCOUNT, TO.minusSeconds(3600), TO, "lambda", null).calls().isEmpty());
+    }
+
     @Test
     void noDnsAnswersOrAFailedLookupLeavesTheAddresses() {
         Function<String, List<Map<String, Object>>> data = sql -> {

@@ -534,15 +534,58 @@ public class ApmQueryService {
         List<String> asked = look.stream().filter(p -> !p.isEmpty()).limit(50).toList();
         List<XpApm.PeerCall> calls = new ArrayList<>();
         for (Map<String, Object> r : executor.query(builder.apmPeerCalls(scope, asked, caller))) {
-            long ex = Rows.l(r, "ex_ms");
-            long last = Rows.l(r, "last_ms");
-            calls.add(new XpApm.PeerCall(Rows.s(r, "service"), Rows.s(r, "request"), Rows.l(r, "n_calls"), Rows.l(r, "n_failed"),
-                    Rows.l(r, "n_noresp"), statusCodes(r.get("codes")), Rows.dOrNull(r, "p50"), Rows.dOrNull(r, "p95"),
-                    last == 0 ? null : Instant.ofEpochMilli(last), emptyToNull(Rows.s(r, "ex_trace")),
-                    ex == 0 ? null : Instant.ofEpochMilli(ex), Rows.l(r, "ex_failed") == 1));
+            calls.add(peerCall(r, Map.of()));
         }
         String api = peers.stream().allMatch(ApmPeers::isIp) ? ApmPeers.recognizeApi(calls.stream().map(XpApm.PeerCall::request).toList()) : null;
         return new XpApm.PeerCalls(asked, api, calls);
+    }
+
+    /** The busiest endpoints of one AWS service that its calls are read from (region by region). */
+    static final int MAX_AWS_ENDPOINTS = 50;
+
+    /**
+     * What a caller (or every caller) asked of one AWS service, endpoint by endpoint, so region by region: requests,
+     * outcome and status codes, the latest failure's message, and an example (a failed one first) to open as a trace.
+     * The endpoints are the map's for that service: its host names, and the addresses the callers' hosts looked up as
+     * one of them. The busiest {@link #MAX_AWS_ENDPOINTS}.
+     */
+    public XpApm.PeerCalls awsCalls(ClientUserDetails user, long accountId, Instant from, Instant to, String awsService, String caller) {
+        QueryScope scope = scopes.build(user, List.of(accountId), from, to);
+        Map<String, Long> byPeer = new HashMap<>();
+        for (Map<String, Object> r : executor.query(builder.apmCallsOut(scope))) {
+            String peer = Rows.s(r, "peer");
+            if (Rows.l(r, "other") == 1 || peer.isEmpty() || !Rows.s(r, "db_system").isEmpty() || (caller != null && !caller.equals(Rows.s(r, "service")))) {
+                continue;
+            }
+            byPeer.merge(peer, Rows.l(r, "n_calls"), Long::sum);
+        }
+        Map<String, DnsHit> dns = dnsNames(scope, byPeer.keySet());
+        List<String> peers = byPeer.entrySet().stream().filter(e -> {
+            DnsHit h = dns.get(e.getKey());
+            ApmPeers.AwsApi a = ApmPeers.awsApi(h != null ? h.name() : e.getKey());
+            return a != null && a.service().equalsIgnoreCase(awsService);
+        }).sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .map(Map.Entry::getKey).limit(MAX_AWS_ENDPOINTS).toList();
+        if (peers.isEmpty()) {
+            return new XpApm.PeerCalls(List.of(), "AWS " + awsService, List.of());
+        }
+        List<XpApm.PeerCall> calls = new ArrayList<>();
+        for (Map<String, Object> r : executor.query(builder.apmPeerCalls(scope, peers, caller, true))) {
+            calls.add(peerCall(r, dns));
+        }
+        return new XpApm.PeerCalls(peers, "AWS " + awsService, calls);
+    }
+
+    /** A row of the peer-calls query; its address named from DNS answers when it has a peer column. */
+    private static XpApm.PeerCall peerCall(Map<String, Object> r, Map<String, DnsHit> names) {
+        long ex = Rows.l(r, "ex_ms");
+        long last = Rows.l(r, "last_ms");
+        String peer = Rows.s(r, "peer");
+        return new XpApm.PeerCall(Rows.s(r, "service"), Rows.s(r, "request"), Rows.l(r, "n_calls"), Rows.l(r, "n_failed"),
+                Rows.l(r, "n_noresp"), statusCodes(r.get("codes")), Rows.dOrNull(r, "p50"), Rows.dOrNull(r, "p95"),
+                last == 0 ? null : Instant.ofEpochMilli(last), emptyToNull(Rows.s(r, "ex_trace")),
+                ex == 0 ? null : Instant.ofEpochMilli(ex), Rows.l(r, "ex_failed") == 1, emptyToNull(withName(names, peer)),
+                emptyToNull(Rows.s(r, "ex_msg")));
     }
 
     /** The concrete endpoints and operations seen between two service cards on the map. */

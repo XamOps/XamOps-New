@@ -138,6 +138,9 @@ export const xampulseApi = {
   apmTraces: (accountId: number, from: string, to: string, q: XpApmTraceQuery) =>
     xpGet<XpApmTraceRow[]>('/apm/traces', { accountId, from, to, ...q }),
   apmTrace: (accountId: number, traceId: string, at?: string) => xpGet<XpApmTrace>(`/apm/traces/${encodeURIComponent(traceId)}`, { accountId, at }),
+  /** What was asked of one AWS service (as the map groups AWS APIs), endpoint by endpoint, by one caller or all. */
+  apmAwsCalls: (accountId: number, from: string, to: string, service: string, caller?: string) =>
+    xpGet<XpApmPeerCalls>('/apm/aws-calls', { accountId, from, to, service, caller }),
   /** What callers asked of one or more remote addresses (an outside node on the service map). */
   apmPeerCalls: (accountId: number, from: string, to: string, peers: string[], caller?: string) =>
     xpGet<XpApmPeerCalls>('/apm/peer-calls', { accountId, from, to, peer: peers, caller }),

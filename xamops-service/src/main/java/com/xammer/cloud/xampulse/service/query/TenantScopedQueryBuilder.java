@@ -920,8 +920,11 @@ public final class TenantScopedQueryBuilder {
 
     /** Endpoints, calls out and inner operations kept one by one per service page; the rest are folded into one row each. */
     public static final int APM_MAX_OPERATIONS = 100;
-    /** Addresses kept one by one per service for the map; the rest are folded into one row per service. */
-    public static final int APM_MAX_PEERS = 200;
+    /**
+     * Destinations kept one by one per service for the map; the rest are folded into one row per service. High enough
+     * for an app that scans AWS (every service in every region, each endpoint at several addresses).
+     */
+    public static final int APM_MAX_PEERS = 1000;
     private static final String APM_MERGED_QUANTILES = "quantilesTDigestMerge(0.5, 0.95, 0.99)(qs)[1] AS p50, "
             + "quantilesTDigestMerge(0.5, 0.95, 0.99)(qs)[2] AS p95, quantilesTDigestMerge(0.5, 0.95, 0.99)(qs)[3] AS p99";
 
@@ -1078,21 +1081,32 @@ public final class TenantScopedQueryBuilder {
 
     /** The remote calls, optionally limited to the selected caller on one map edge. */
     public ScopedSql apmPeerCalls(QueryScope scope, Collection<String> peers, String caller) {
+        return apmPeerCalls(scope, peers, caller, false);
+    }
+
+    /**
+     * As {@link #apmPeerCalls(QueryScope, Collection, String)}, with {@code byPeer} one row per address as well (an AWS
+     * service's calls region by region). Each row also carries the latest failure's message (ex_msg: the exception's,
+     * else the span status's; empty when the tracer saw none, as for a bare HTTP status).
+     */
+    public ScopedSql apmPeerCalls(QueryScope scope, Collection<String> peers, String caller, boolean byPeer) {
         if (peers == null || peers.isEmpty() || peers.size() > 50) {
             throw XamPulseException.invalid("Name between 1 and 50 addresses.");
         }
-        Q q = start("SELECT service, " + PEER_REQUEST + " AS request, count() AS n_calls, countIf(status = 'ERROR') AS n_failed, "
+        Q q = start("SELECT service, " + (byPeer ? "peer, " : "") + PEER_REQUEST + " AS request, count() AS n_calls, countIf(status = 'ERROR') AS n_failed, "
                 + "countIf(attrs['xp.outcome'] != '') AS n_noresp, arraySort(groupUniqArray(8)(http_status)) AS codes, "
                 + "quantile(0.5)(duration_ns / 1e6) AS p50, quantile(0.95)(duration_ns / 1e6) AS p95, toUnixTimestamp64Milli(max(ts)) AS last_ms, "
                 + "argMax(trace_id, (status = 'ERROR', ts)) AS ex_trace, toUnixTimestamp64Milli(argMax(ts, (status = 'ERROR', ts))) AS ex_ms, "
-                + "max(status = 'ERROR') AS ex_failed FROM xp_spans", scope);
+                + "max(status = 'ERROR') AS ex_failed, "
+                + "substring(argMaxIf(if(exception_message != '', exception_message, status_message), ts, status = 'ERROR'), 1, 300) AS ex_msg FROM xp_spans", scope);
         q.add(" AND kind IN ('CLIENT', 'PRODUCER')");
         if (caller != null) {
             q.add(" AND service = ?", apmName(caller, "caller"));
         }
         spanWindow(q, scope, 0);
         peerIn(q, peers);
-        q.add(" GROUP BY service, request ORDER BY n_calls DESC LIMIT 100");
+        q.add(byPeer ? " GROUP BY service, peer, request ORDER BY n_failed DESC, n_calls DESC LIMIT 200"
+                : " GROUP BY service, request ORDER BY n_calls DESC LIMIT 100");
         return q.build(scope);
     }
 

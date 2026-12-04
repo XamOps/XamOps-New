@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { ArrowLeft, Network } from 'lucide-react';
 import { inPageState } from '../../utils/inPageNavigation';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
-import { useApmPeerCalls, useApmService, useApmServiceCalls, useApmServiceChanges, useApmServices, useApmTrace, useApmTraces, useInstanceCandidates } from '../../hooks/xampulse/useXamPulseQueries';
+import { useApmAwsCalls, useApmPeerCalls, useApmService, useApmServiceCalls, useApmServiceChanges, useApmServices, useApmTrace, useApmTraces, useInstanceCandidates } from '../../hooks/xampulse/useXamPulseQueries';
 import { ChangeList, changeMarkers } from '../../components/XamPulse/hosts/ChangeList';
 import { TRACING, tracingCoverage } from '../../components/XamPulse/setup/tracing';
 import { Card, Drawer, EmptyState, ErrorState, KpiTile, PageHead, SkeletonBlock } from '../../components/XamPulse/ui/ui';
@@ -15,7 +15,7 @@ import { xamPulseHostPath, xamPulsePath } from '../../constants/xampulseTabs';
 import { formatAgo, formatClock, formatCount } from '../../utils/xampulse/format';
 import { around, changePct, COMPARE_MIN_CALLS, edgeLabel, endpointChanges, endpointDelta, errorHealth, formatMs, formatPerMin, mapServiceCounts, namedAddresses, opKey, tracedBy, visibleMap } from '../../utils/xampulse/apm';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
-import type { XpApmComparison, XpApmMapEdge, XpApmMapNode, XpApmOperation, XpApmOverview, XpApmService, XpApmServiceCall, XpApmTraceRow } from '../../types/xampulse';
+import type { XpApmComparison, XpApmMapEdge, XpApmMapNode, XpApmMember, XpApmOperation, XpApmOverview, XpApmPeerCalls, XpApmService, XpApmServiceCall, XpApmTraceRow } from '../../types/xampulse';
 import '../../styles/xampulse-apm.css';
 
 const pct = (v: number) => `${v < 10 && v > 0 ? v.toFixed(1) : Math.round(v)}%`;
@@ -290,37 +290,37 @@ export function peersOf(node: XpApmMapNode): string[] {
 }
 
 /**
- * What was asked of an outside node: each caller's requests with their outcome (failed, or no response seen when the
- * tracer could not read the answer), status codes, latency and when, with an example trace and the caller's logs then.
+ * What was asked of an outside node (or of one AWS service, endpoint by endpoint): each caller's requests with their
+ * outcome (failed, or no response seen when the tracer could not read the answer), status codes and the latest
+ * failure's message, latency and when, with an example trace and the caller's logs then.
  */
-const PeerCalls: React.FC<{ accountId: number; peers: string[]; caller?: string; onTrace: (r: XpApmTraceRow) => void }> = ({ accountId, peers, caller, onTrace }) => {
+const PeerCallsTable: React.FC<{ accountId: number; data: XpApmPeerCalls; heading: string; onTrace: (r: XpApmTraceRow) => void }> = ({ accountId, data, heading, onTrace }) => {
   const ctx = useViewContext();
-  const q = useApmPeerCalls(accountId, ctx.from, ctx.to, peers, caller);
-  if (q.isLoading) return <SkeletonBlock height={90} label="Loading what was called" />;
-  if (q.error) return <ErrorState error={q.error} compact onRetry={() => { void q.refetch(); }} />;
-  if (!q.data || !q.data.calls.length) return <p className="xp-muted" style={{ margin: 0 }}>No calls in this range.</p>;
-  const unknown = q.data.calls.some((c) => c.noResponse > 0);
+  const unknown = data.calls.some((c) => c.noResponse > 0);
+  const byEndpoint = data.calls.some((c) => c.peer);
   return (
     <div className="xp-apm-sel__members">
-      <h4>{caller ? 'Observed operations on this connection' : 'What was called'}{q.data.recognized ? ` · ${q.data.recognized}` : ''}</h4>
+      <h4>{heading}</h4>
       <div className="xp-table-wrap"><table className="xp-table xp-table--compact">
-        <caption className="xp-sr">Requests made to this address, most first</caption>
-        <thead><tr><th scope="col">From</th><th scope="col">Request</th><th scope="col" className="xp-num">Calls</th><th scope="col">Outcome</th>
+        <caption className="xp-sr">{byEndpoint ? 'Requests made, endpoint by endpoint, failed first' : 'Requests made to this address, most first'}</caption>
+        <thead><tr><th scope="col">From</th>{byEndpoint && <th scope="col">Endpoint</th>}<th scope="col">Request</th><th scope="col" className="xp-num">Calls</th><th scope="col">Outcome</th>
           <th scope="col" className="xp-num">p50</th><th scope="col" className="xp-num">p95</th><th scope="col">Last</th><th scope="col"><span className="xp-sr">Actions</span></th></tr></thead>
-        <tbody>{q.data.calls.map((c) => {
+        <tbody>{data.calls.map((c) => {
           const ok = c.calls - c.failed - c.noResponse;
           const at = c.exampleAt ? Date.parse(c.exampleAt) : undefined;
           return (
-            <tr key={`${c.caller}:${c.request}`}>
+            <tr key={`${c.caller}:${c.peer ?? ''}:${c.request}`}>
               <td>{c.caller}</td>
+              {byEndpoint && <td className="xp-mono" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{c.peer ?? '—'}</td>}
               <td className="xp-mono" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{c.request}</td>
               <td className="xp-num">{formatCount(c.calls)}</td>
-              <td>
+              <td style={{ whiteSpace: 'normal' }}>
                 {c.failed > 0 && <span data-status="critical">{formatCount(c.failed)} failed{c.statusCodes.length ? ` (${c.statusCodes.join(', ')})` : ''}</span>}
                 {c.failed > 0 && (c.noResponse > 0 || ok > 0) && ' · '}
                 {c.noResponse > 0 && <span className="xp-muted" title="The request was seen but not its answer (an eBPF tracer cannot read some HTTPS, such as HTTP/2): the outcome is unknown">{formatCount(c.noResponse)} no response seen</span>}
                 {c.noResponse > 0 && ok > 0 && ' · '}
                 {ok > 0 && <span>{formatCount(ok)} ok{!c.failed && c.statusCodes.length ? ` (${c.statusCodes.join(', ')})` : ''}</span>}
+                {c.errorMessage && <span className="xp-muted xp-apm-errmsg" title={c.errorMessage}>{c.errorMessage}</span>}
               </td>
               <td className="xp-num xp-mono">{formatMs(c.p50Ms)}</td><td className="xp-num xp-mono">{formatMs(c.p95Ms)}</td>
               <td className="xp-muted">{c.lastSeen ? formatClock(c.lastSeen) : '—'}</td>
@@ -329,8 +329,7 @@ const PeerCalls: React.FC<{ accountId: number; peers: string[]; caller?: string;
                   <button type="button" className="xp-linkbtn" onClick={() => onTrace({ accountId, traceId: c.exampleTraceId!, spanId: '', ts: c.exampleAt!, service: c.caller,
                     name: c.request, durationMs: 0, status: c.exampleFailed ? 'ERROR' : 'UNSET' })}>{c.exampleFailed ? 'A failed one' : 'An example'}</button>
                 )}
-                {at !== undefined && <>{' · '}<Link to={ctx.link('/xampulse/logs', { q: `container:${c.caller}`, range: null,
-                  absFrom: new Date(at - 2 * 60_000).toISOString(), absTo: new Date(at + 2 * 60_000).toISOString() })}>{c.caller}&apos;s logs then</Link></>}
+                {at !== undefined && <>{' · '}<Link to={ctx.link('/xampulse/logs', { q: `container:${c.caller}`, ...around(at, 2 * 60_000, 2 * 60_000) })}>{c.caller}&apos;s logs then</Link></>}
               </td>
             </tr>
           );
@@ -343,6 +342,54 @@ const PeerCalls: React.FC<{ accountId: number; peers: string[]; caller?: string;
           records the outcome itself.
         </p>
       )}
+    </div>
+  );
+};
+
+const PeerCalls: React.FC<{ accountId: number; peers: string[]; caller?: string; onTrace: (r: XpApmTraceRow) => void }> = ({ accountId, peers, caller, onTrace }) => {
+  const ctx = useViewContext();
+  const q = useApmPeerCalls(accountId, ctx.from, ctx.to, peers, caller);
+  if (q.isLoading) return <SkeletonBlock height={90} label="Loading what was called" />;
+  if (q.error) return <ErrorState error={q.error} compact onRetry={() => { void q.refetch(); }} />;
+  if (!q.data || !q.data.calls.length) return <p className="xp-muted" style={{ margin: 0 }}>No calls in this range.</p>;
+  return <PeerCallsTable accountId={accountId} data={q.data} onTrace={onTrace}
+    heading={`${caller ? 'Observed operations on this connection' : 'What was called'}${q.data.recognized ? ` · ${q.data.recognized}` : ''}`} />;
+};
+
+/** What was asked of one AWS service, endpoint by endpoint (so region by region), and why calls failed. */
+const AwsCalls: React.FC<{ accountId: number; service: string; caller?: string; onTrace: (r: XpApmTraceRow) => void }> = ({ accountId, service, caller, onTrace }) => {
+  const ctx = useViewContext();
+  const q = useApmAwsCalls(accountId, ctx.from, ctx.to, service, caller);
+  if (q.isLoading) return <SkeletonBlock height={90} label={`Loading what was asked of AWS ${service}`} />;
+  if (q.error) return <ErrorState error={q.error} compact onRetry={() => { void q.refetch(); }} />;
+  if (!q.data || !q.data.calls.length) return <p className="xp-muted" style={{ margin: '6px 0 0' }}>No calls to AWS {service}{caller ? ` from ${caller}` : ''} in this range.</p>;
+  return <PeerCallsTable accountId={accountId} data={q.data} onTrace={onTrace}
+    heading={`What was asked of AWS ${service}${caller ? ` by ${caller}` : ''}, endpoint by endpoint`} />;
+};
+
+/** The AWS services an "AWS APIs" node stands for; each opens what was asked of it, region by region. */
+const AwsMembers: React.FC<{ members: XpApmMember[]; minutes: number; accountId?: number; caller?: string; heading: string; note?: string;
+  onTrace: (r: XpApmTraceRow) => void }> = ({ members, minutes, accountId, caller, heading, note, onTrace }) => {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <div className="xp-apm-sel__members">
+      <h4>{heading}</h4>
+      <p className="xp-muted" style={{ margin: '0 0 6px', fontSize: 12 }}>{note ? `${note} ` : ''}Select a service for what was asked of it, region by region, and why calls failed.</p>
+      <div className="xp-table-wrap"><table className="xp-table xp-table--compact">
+        <caption className="xp-sr">AWS services represented by this node, busiest first</caption>
+        <thead><tr><th scope="col">Service</th><th scope="col" className="xp-num">Calls</th><th scope="col" className="xp-num">Failed</th><th scope="col" className="xp-num">p95</th></tr></thead>
+        <tbody>{members.slice(0, 40).map((m) => {
+          const service = m.label.split(' \u00b7 ')[0];
+          return (
+            <tr key={m.label} aria-selected={open === service}>
+              <td><button type="button" className="xp-linkbtn" aria-pressed={open === service} onClick={() => setOpen(open === service ? null : service)}>{m.label}</button></td>
+              <td className="xp-num">{formatPerMin(m.calls / minutes)}</td>
+              <td className="xp-num" data-status={m.errors ? 'critical' : undefined}>{m.errors ? formatCount(m.errors) : '—'}</td><td className="xp-num xp-mono">{formatMs(m.p95Ms)}</td>
+            </tr>
+          );
+        })}</tbody>
+      </table></div>
+      {open && accountId !== undefined && <AwsCalls accountId={accountId} service={open} caller={caller} onTrace={onTrace} />}
     </div>
   );
 };
@@ -410,16 +457,8 @@ const EdgeDetails: React.FC<{ o: XpApmOverview; edge: XpApmMapEdge; minutes: num
         {accountId !== undefined && caller && callee && <ServiceConnectionCalls accountId={accountId} caller={caller} callee={callee} onTrace={onTrace} />}
         {accountId !== undefined && caller && !callee && peers.length > 0 && <PeerCalls accountId={accountId} peers={peers} caller={caller} onTrace={onTrace} />}
         {aws && to.members && to.members.length > 0 && (
-          <div className="xp-apm-sel__members">
-            <h4>AWS services represented by this node</h4>
-            <p className="xp-muted" style={{ margin: '0 0 6px', fontSize: 12 }}>These member totals cover all callers represented by the grouped AWS node.</p>
-            <div className="xp-table-wrap"><table className="xp-table xp-table--compact">
-              <caption className="xp-sr">AWS services represented by the selected grouped node</caption>
-              <thead><tr><th scope="col">Service</th><th scope="col" className="xp-num">Calls</th><th scope="col" className="xp-num">Failed</th><th scope="col" className="xp-num">p95</th></tr></thead>
-              <tbody>{to.members.slice(0, 40).map((m) => <tr key={m.label}><td>{m.label}</td><td className="xp-num">{formatPerMin(m.calls / minutes)}</td>
-                <td className="xp-num" data-status={m.errors ? 'critical' : undefined}>{m.errors ? formatCount(m.errors) : '—'}</td><td className="xp-num xp-mono">{formatMs(m.p95Ms)}</td></tr>)}</tbody>
-            </table></div>
-          </div>
+          <AwsMembers members={to.members} minutes={minutes} accountId={accountId} caller={caller} onTrace={onTrace}
+            heading="AWS services represented by this node" note="These member totals cover all callers represented by the grouped AWS node." />
         )}
         {!callee && peers.length === 0 && !aws && <p className="xp-muted" style={{ margin: 0 }}>No operation-level details were recorded for this connection.</p>}
       </div>
@@ -463,7 +502,10 @@ const MapDetails: React.FC<{ o: XpApmOverview; node: XpApmMapNode; minutes: numb
         {into.length > 0 && <div><h4>Application ingress · called by</h4><ul>{into.map((e) => row(e, e.from))}</ul></div>}
         {out.length > 0 && <div><h4>Application egress · calls</h4><ul>{out.map((e) => row(e, e.to))}</ul></div>}
         {node.accountId !== undefined && peersOf(node).length > 0 && <PeerCalls accountId={node.accountId} peers={peersOf(node).slice(0, 50)} onTrace={onTrace} />}
-        {node.members && node.members.length > 0 && (
+        {node.id.startsWith('aws:') && node.members && node.members.length > 0 && (
+          <AwsMembers members={node.members} minutes={minutes} accountId={node.accountId} onTrace={onTrace} heading={membersAre[0]} />
+        )}
+        {!node.id.startsWith('aws:') && node.members && node.members.length > 0 && (
           <div className="xp-apm-sel__members">
             <h4>{membersAre[0]}</h4>
             <table className="xp-table xp-table--compact"><caption className="xp-sr">What this node stands for, busiest first</caption>

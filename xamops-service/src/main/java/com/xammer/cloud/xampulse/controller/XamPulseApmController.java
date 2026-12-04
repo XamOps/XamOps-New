@@ -74,6 +74,19 @@ public class XamPulseApmController {
                 caller == null ? null : name(caller, "caller"));
     }
 
+    /** What was asked of one AWS service (as the map groups AWS APIs), endpoint by endpoint, by one caller or all. */
+    @GetMapping("/aws-calls")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public XpApm.PeerCalls awsCalls(@AuthenticationPrincipal ClientUserDetails user, @RequestParam Long accountId,
+                                    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                                    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+                                    @RequestParam String service, @RequestParam(required = false) String caller) {
+        if (!service.matches("^[A-Za-z0-9 ._-]{1,64}$")) {
+            throw XamPulseException.invalid("Invalid AWS service.");
+        }
+        return apm.awsCalls(user, accountId, from, to, service, caller == null ? null : name(caller, "caller"));
+    }
+
     @GetMapping("/service-calls")
     @PreAuthorize(XamPulseRoles.VIEWER)
     public XpApm.ServiceCalls serviceCalls(@AuthenticationPrincipal ClientUserDetails user, @RequestParam Long accountId,

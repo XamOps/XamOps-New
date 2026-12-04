@@ -139,3 +139,5 @@ button.xp-wf__toggle:focus-visible, .xp-wf__label:focus-visible { outline: 2px s
 .xp-apm-delta--better { color: var(--xp-ok); }
 /* The least busy operations, folded into one row with exact totals. */
 .xp-apm-folded td { font-style: italic; }
+/* The latest failure's message under a request's outcome: one line, the whole of it on hover. */
+.xp-apm-errmsg { display: block; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }

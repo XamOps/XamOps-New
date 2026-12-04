@@ -153,6 +153,13 @@ export function useApmPeerCalls(accountId: number | undefined, from: string, to:
   });
 }
 
+export function useApmAwsCalls(accountId: number | undefined, from: string, to: string, service: string | undefined, caller?: string): UseQueryResult<XpApmPeerCalls, XpApiError> {
+  return useQuery<XpApmPeerCalls, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'apm-aws-calls', accountId, from, to, service ?? null, caller ?? null], enabled: accountId !== undefined && !!service,
+    queryFn: () => xampulseApi.apmAwsCalls(accountId as number, from, to, service as string, caller),
+  });
+}
+
 export function useApmServiceCalls(accountId: number | undefined, caller: string | undefined, callee: string | undefined, from: string, to: string,
   enabled = true): UseQueryResult<XpApmServiceCalls, XpApiError> {
   return useQuery<XpApmServiceCalls, XpApiError>({
