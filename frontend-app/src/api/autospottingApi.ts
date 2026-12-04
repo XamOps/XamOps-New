@@ -141,6 +141,15 @@ export interface PlanRequest {
   policyEdit?: Record<string, unknown> | null;
   /** AWS only: the customer's choices for this plan. Leaving a field out keeps the group's last confirmed choice. */
   options?: PlanOptions | null;
+  /** AWS only: the settings of the `custom` profile. Sent exactly when `profileId` is `custom`. */
+  custom?: CustomSettings | null;
+}
+/** The Custom profile's settings (AWS): On-Demand base, On-Demand percentage above it, and the instance types to use. */
+export interface CustomSettings {
+  onDemandBase: number;
+  onDemandPercentageAboveBase: number;
+  /** null keeps the type selector's own list. */
+  instanceTypes: string[] | null;
 }
 
 /** AWS plan options (design-aws.md AD-09). */
@@ -155,6 +164,10 @@ export interface PlanOptionsDoc {
   burstableApplicable?: boolean;
   burstableAlternatives?: string[];
   burstableAdded?: string[];
+  /** The instance types a custom plan can choose from. */
+  selectableTypes?: string[];
+  /** The group's current type: it stays the On-Demand type and cannot be unchecked. */
+  originalType?: string | null;
 }
 
 export interface ConfirmRequest {

@@ -11,6 +11,7 @@ import { MAINTENANCE_POLICY_FIELD, MAINTENANCE_POLICY_HELP, POLICY_UNCHANGED } f
 import { Icon } from '@iconify/react';
 import { BTN_PRIMARY, BTN_SECONDARY, CHECKBOX, FIELD_LABEL, INPUT, MUTED, Notice } from './theme';
 import { BuildingPlan, DiffTable, Outcome } from './dialogParts';
+import CustomProfileForm, { DEFAULT_CUSTOM_FORM, sameCustom, validateCustom, type CustomFormValues } from './CustomProfileForm';
 
 export const BURSTABLE_LABEL = 'Allow burstable alternatives (for example t3a for t3)';
 export const BURSTABLE_HELP =
@@ -98,6 +99,9 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
 }) => {
   const usesProfile = kind === 'ENABLE' || kind === 'PROFILE_CHANGE';
   const flow = usePlanFlow({ accountId, row, kind, usesProfile, policyEdit, retryDelayMs });
+  // Custom (AWS): picked here, reviewed as its own plan. Nothing is applied from the form.
+  const [customPicked, setCustomPicked] = useState(false);
+  const [customForm, setCustomForm] = useState<CustomFormValues>(DEFAULT_CUSTOM_FORM);
   const { plan, body } = flow;
   const remaining = useCountdown(plan?.expiresAt);
   const expired = remaining !== null && remaining <= 0;
@@ -108,7 +112,11 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
 
   // GR-09: when Conservative is blocked, nothing is preselected and Confirm waits for a pick.
   const conservativeBlocked = isProfileBlocked(estimates.find(e => e.profile.toLowerCase() === 'conservative'));
-  const selectedProfile = flow.profile && conservativeBlocked && flow.profile === 'conservative' ? null : flow.profile;
+  const namedProfile = flow.profile && conservativeBlocked && flow.profile === 'conservative' ? null : flow.profile;
+  const selectedProfile = customPicked ? 'custom' : namedProfile;
+  const offeredTypes = body?.options?.selectableTypes ?? [];
+  const custom = validateCustom(customForm, desired, offeredTypes, body?.options?.originalType);
+  const customReviewed = flow.profile === 'custom' && sameCustom(flow.customUsed, custom.settings);
   const selectedBlocked = selectedProfile
     ? isProfileBlocked(estimates.find(e => e.profile.toLowerCase() === selectedProfile))
     : false;
@@ -143,6 +151,7 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
   if (expired) reasons.push('This plan expired. Refresh the plan.');
   if (blockers.length > 0) reasons.push('This group has an eligibility blocker.');
   if (usesProfile && !selectedProfile) reasons.push('Choose a profile.');
+  if (customPicked && !customReviewed) reasons.push('Review the custom plan first.');
   if (selectedBlocked) reasons.push('The chosen profile is blocked at this size.');
   if (!allAcked) reasons.push('Tick every acknowledgment.');
   if (fullSpotNeeded && !flow.fullSpot) reasons.push('Opt in to 100% Spot.');
@@ -340,8 +349,28 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
                 selected={selectedProfile}
                 desired={desired}
                 disabled={flow.creating || flow.confirming}
-                onSelect={id => void flow.selectProfile(id)}
+                showCustom={adapter.provider === 'AWS'}
+                onSelect={id => {
+                  if (id === 'custom') {
+                    setCustomPicked(true);
+                    return;
+                  }
+                  setCustomPicked(false);
+                  void flow.selectProfile(id);
+                }}
               />
+              {customPicked && (
+                <CustomProfileForm
+                  values={customForm}
+                  onChange={setCustomForm}
+                  offeredTypes={offeredTypes}
+                  originalType={body?.options?.originalType}
+                  error={custom.error}
+                  reviewed={customReviewed}
+                  busy={flow.creating || flow.confirming}
+                  onReview={() => custom.settings && void flow.reviewCustom(custom.settings)}
+                />
+              )}
               {conservativeBlocked && !selectedProfile && (
                 <p className={`mt-2 ${MUTED}`}>{blockedReason(desired)}</p>
               )}

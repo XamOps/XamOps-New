@@ -19,6 +19,8 @@ import java.util.UUID;
  * @param groupRef  the provider group key for a group with no row ({@code region/asgName}, etc.)
  * @param profileId the chosen profile id (conservative preselected, PO-18)
  * @param options   optional customer choices, e.g. {@code {"allowBurstable":true}} (AWS)
+ * @param custom    AWS only: the parameters of the {@code custom} profile (On-Demand base, On-Demand percentage above
+ *                  base, instance types); present exactly when {@code profileId} is {@code custom}
  * @param policyEdit GCP only: the edited rolling-update fields of a MIG_POLICY_UPDATE or policy-only CONFIG_APPLY
  *                   ({@code {"updatePolicy":{...},"targetSize":n}}, edited fields only), else null
  */
@@ -28,7 +30,13 @@ public record PlanRequest(
         @AsgName String groupRef,
         @Size(max = 64) String profileId,
         java.util.Map<String, Object> policyEdit,
-        Options options) {
+        Options options,
+        @jakarta.validation.Valid Custom custom) {
+    /** The request without custom parameters. */
+    public PlanRequest(String kind, UUID groupId, String groupRef, String profileId,
+                       java.util.Map<String, Object> policyEdit, Options options) {
+        this(kind, groupId, groupRef, profileId, policyEdit, options, null);
+    }
 
     /** The request without a policy edit (every kind except a GCP update-policy change). */
     public PlanRequest(String kind, UUID groupId, String groupRef, String profileId) {
@@ -39,6 +47,16 @@ public record PlanRequest(
     public PlanRequest(String kind, UUID groupId, String groupRef, String profileId,
                        java.util.Map<String, Object> policyEdit) {
         this(kind, groupId, groupRef, profileId, policyEdit, null);
+    }
+
+    /**
+     * The {@code custom} profile (AWS): {@code onDemandBase} is {@code OnDemandBaseCapacity} (B),
+     * {@code onDemandPercentageAboveBase} is the On-Demand share above it (P), {@code instanceTypes} the override list
+     * the customer chose from the types the plan offers (null keeps the type selector's own choice).
+     */
+    public record Custom(@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(1000) Integer onDemandBase,
+                         @jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(100) Integer onDemandPercentageAboveBase,
+                         @Size(max = 40) java.util.List<@jakarta.validation.constraints.Pattern(regexp = "^[a-z0-9-]{1,20}\\.[a-z0-9]{1,20}$") String> instanceTypes) {
     }
 
     /**

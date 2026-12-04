@@ -4,6 +4,7 @@ import {
   newIdempotencyKey,
   parsePlanBody,
   parseWarningIds,
+  type CustomSettings,
   type GroupRow,
   type Plan,
   type PlanBodyDoc,
@@ -35,6 +36,8 @@ export function usePlanFlow({ accountId, row, kind, usesProfile, policyEdit, ret
   const [profile, setProfile] = useState<string | null>(usesProfile ? 'conservative' : null);
   /** The customer's burstable choice; null until they make one (the group's last confirmed choice then applies). */
   const [allowBurstable, setAllowBurstableState] = useState<boolean | null>(null);
+  /** The custom settings the current plan was made with (profile `custom`), else null. */
+  const [customUsed, setCustomUsed] = useState<CustomSettings | null>(null);
   const [createError, setCreateError] = useState<unknown>(null);
   const [creating, setCreating] = useState(false);
   const [acked, setAcked] = useState<string[]>([]);
@@ -50,7 +53,7 @@ export function usePlanFlow({ accountId, row, kind, usesProfile, policyEdit, ret
   const warningIds = useMemo(() => (plan ? parseWarningIds(plan) : []), [plan]);
 
   const startPlan = useCallback(
-    async (profileId: string | null, burstable: boolean | null = allowBurstable) => {
+    async (profileId: string | null, burstable: boolean | null = allowBurstable, custom: CustomSettings | null = null) => {
       setCreating(true);
       setCreateError(null);
       setOutcome(null);
@@ -62,6 +65,7 @@ export function usePlanFlow({ accountId, row, kind, usesProfile, policyEdit, ret
         ...(profileId ? { profileId } : {}),
         ...(policyEdit ? { policyEdit } : {}),
         ...(burstable !== null ? { options: { allowBurstable: burstable } } : {}),
+        ...(profileId === 'custom' && custom ? { custom } : {}),
       };
       const sig = JSON.stringify(request);
       if (!createKey.current || createKey.current.sig !== sig) {
@@ -72,6 +76,7 @@ export function usePlanFlow({ accountId, row, kind, usesProfile, policyEdit, ret
         setPlan(created);
         setProfile(profileId);
         setAllowBurstableState(burstable);
+        setCustomUsed(profileId === 'custom' ? custom : null);
       } catch (e) {
         setCreateError(e);
       } finally {
@@ -95,9 +100,17 @@ export function usePlanFlow({ accountId, row, kind, usesProfile, policyEdit, ret
    * Turning burstable alternatives on or off creates a superseding plan with the same profile; acknowledgments are
    * cleared, like for a profile change (design-ux-ops.md 3.5).
    */
-  const selectAllowBurstable = useCallback((value: boolean) => startPlan(profile, value), [startPlan, profile]);
+  const selectAllowBurstable = useCallback(
+    (value: boolean) => startPlan(profile, value, customUsed),
+    [startPlan, profile, customUsed],
+  );
   /** Re-plan after PLAN_STALE or expiry: keeps the chosen profile and clears acknowledgments. */
-  const refreshPlan = useCallback(() => startPlan(profile), [startPlan, profile]);
+  const refreshPlan = useCallback(() => startPlan(profile, allowBurstable, customUsed), [startPlan, profile, allowBurstable, customUsed]);
+  /** Review the Custom profile with these settings: a superseding plan, confirmed like any other. */
+  const reviewCustom = useCallback(
+    (settings: CustomSettings) => startPlan('custom', allowBurstable, settings),
+    [startPlan, allowBurstable],
+  );
 
   const toggleAck = useCallback((id: string) => {
     setAcked(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
@@ -155,6 +168,8 @@ export function usePlanFlow({ accountId, row, kind, usesProfile, policyEdit, ret
     confirming,
     startPlan,
     selectProfile,
+    reviewCustom,
+    customUsed,
     allowBurstable,
     selectAllowBurstable,
     refreshPlan,

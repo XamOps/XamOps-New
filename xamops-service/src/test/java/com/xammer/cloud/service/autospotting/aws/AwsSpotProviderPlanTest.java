@@ -108,6 +108,56 @@ class AwsSpotProviderPlanTest {
         return provider.createPlan(new PlanRequest(ref(), OperationKind.ENABLE, new Profile(profile, null)), aws.view());
     }
 
+    private PlanBody customPlan(String parametersJson) {
+        return provider.createPlan(new PlanRequest(ref(), OperationKind.ENABLE, new Profile("custom", parametersJson)),
+                aws.view());
+    }
+    @Test
+    void aCustomPlanUsesTheChosenBaseAndPercentageAndTheOfferedTypeList() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        JsonNode offered = JSON.readTree(plan("conservative").optionsJson());
+        assertThat(offered.path("originalType").asText()).isEqualTo("m5.large");
+        java.util.List<String> selectable = new java.util.ArrayList<>();
+        offered.path("selectableTypes").forEach(t -> selectable.add(t.asText()));
+        assertThat(selectable).hasSizeGreaterThanOrEqualTo(3).startsWith("m5.large");
+        String picked = "[\"" + selectable.get(2) + "\",\"m5.large\"]";
+        PlanBody body = customPlan("{\"base\":2,\"percentAboveBase\":25,\"instanceTypes\":" + picked + "}");
+        JsonNode target = JSON.readTree(body.targetJson());
+        JsonNode dist = target.path("instancesDistribution");
+        assertThat(dist.path("onDemandBaseCapacity").asInt()).isEqualTo(2);
+        assertThat(dist.path("onDemandPercentageAboveBaseCapacity").asInt()).isEqualTo(25);
+        assertThat(target.path("overrides")).extracting(JsonNode::asText).containsExactly("m5.large", selectable.get(2));
+        assertThat(body.snapshotToStore().exact()).isTrue(); // snapshot and revert path are the named profiles' own
+        assertThat(JSON.readTree(body.onDemandFloorJson()).path("fullSpot").asBoolean()).isFalse();
+        assertThat(body.eligibility().blockers()).isEmpty();
+    }
+    @Test
+    void aCustomPlanWithoutTypesKeepsTheSelectorsList() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        JsonNode named = JSON.readTree(plan("conservative").targetJson()).path("overrides");
+        JsonNode custom = JSON.readTree(customPlan("{\"base\":1,\"percentAboveBase\":50}").targetJson()).path("overrides");
+        assertThat(custom).isEqualTo(named);
+    }
+    @Test
+    void aCustomBaseThatLeavesNoSpotIsBlockedLikeANamedProfile() {
+        setUp(FakeAws.asg("web-asg").build()); // desired 4
+        PlanBody body = customPlan("{\"base\":4,\"percentAboveBase\":0}");
+        assertThat(body.eligibility().blockers()).extracting(c -> c.code()).contains("PROFILE_NO_SPOT");
+    }
+    @Test
+    void aCustomBaseOfZeroIsTheFullSpotShapeAndAsksForTheOptIn() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        PlanBody body = customPlan("{\"base\":0,\"percentAboveBase\":0}");
+        assertThat(JSON.readTree(body.onDemandFloorJson()).path("fullSpot").asBoolean()).isTrue();
+    }
+    @Test
+    void customTypesOutsideTheOfferedListOrWithoutTheOriginalOrTooFewAreRefused() {
+        setUp(FakeAws.asg("web-asg").build());
+        assertThatThrownBy(() -> customPlan("{\"base\":1,\"percentAboveBase\":50,\"instanceTypes\":[\"m5.large\",\"x1e.32xlarge\"]}"))
+                .hasMessageContaining("offered").extracting("code").isEqualTo("CUSTOM_TYPES_INVALID");
+        assertThatThrownBy(() -> customPlan("{\"base\":1,\"percentAboveBase\":50,\"instanceTypes\":[\"m5.large\"]}"))
+                .extracting("code").isEqualTo("CUSTOM_TYPES_INVALID");
+    }
     @Test
     void aPlanFillsEveryPlanBodyField() throws IOException {
         setUp(FakeAws.asg("web-asg").build());

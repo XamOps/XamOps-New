@@ -104,7 +104,14 @@ public class PlanService {
     /** The command a plan request carries (controller-resolved; the account is already authorized). */
     public record CreateCommand(OperationKind kind, UUID groupId, String groupRef, String profileId,
                                 boolean dryRunRequested, String idempotencyKey, String requestSha256,
-                                String createdBy, String policyEditJson, Boolean allowBurstable) {
+                                String createdBy, String policyEditJson, Boolean allowBurstable, String customJson) {
+        /** A command with plan options and no custom profile. */
+        public CreateCommand(OperationKind kind, UUID groupId, String groupRef, String profileId,
+                             boolean dryRunRequested, String idempotencyKey, String requestSha256,
+                             String createdBy, String policyEditJson, Boolean allowBurstable) {
+            this(kind, groupId, groupRef, profileId, dryRunRequested, idempotencyKey, requestSha256, createdBy,
+                    policyEditJson, allowBurstable, null);
+        }
         /** A command with a policy edit and no plan options. */
         public CreateCommand(OperationKind kind, UUID groupId, String groupRef, String profileId,
                              boolean dryRunRequested, String idempotencyKey, String requestSha256,
@@ -140,6 +147,11 @@ public class PlanService {
             throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "OPTION_NOT_APPLICABLE",
                     "This option does not apply to this cloud.");
         }
+        // 0c. The custom profile is AWS-only (GCP has no On-Demand base or instance-type list): refuse before any read.
+        if (provider == Provider.GCP && cmd.customJson() != null) {
+            throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "OPTION_NOT_APPLICABLE",
+                    "This option does not apply to this cloud.");
+        }
         // 1. Resolve the group and its state (null = no row yet).
         SpotGroup group = resolveGroup(account, provider, cmd);
         GroupState state = group == null ? null : group.getState();
@@ -170,7 +182,8 @@ public class PlanService {
         GroupRef ref = refFor(account, provider, group, cmd);
         ReadOnlyCloudView view = readOnlyView(spotProvider);
         Profile profile = new Profile(cmd.profileId() == null || cmd.profileId().isBlank()
-                ? "conservative" : cmd.profileId(), cmd.policyEditJson());
+                ? "conservative" : cmd.profileId(),
+                cmd.customJson() != null ? cmd.customJson() : cmd.policyEditJson());
         boolean policyChange = cmd.kind() == OperationKind.MIG_POLICY_UPDATE
                 || (cmd.kind() == OperationKind.CONFIG_APPLY && cmd.policyEditJson() != null);
 

@@ -84,12 +84,13 @@ public class PlanController {
         if (request.options() != null && !request.options().unknown().isEmpty()) {
             throw new AutoSpottingApiException(HttpStatus.BAD_REQUEST, "OPTION_UNKNOWN", "This option is not known.");
         }
+        checkCustom(kind, request);
         try (AutoSpottingMdc.Scope ignored = AutoSpottingMdc.builder()
                 .cloudAccountId(account.getId()).open()) {
             String canonical = canonicalPlanBody(kind, request);
             CreateCommand cmd = new CreateCommand(kind, request.groupId(), request.groupRef(),
                     request.profileId(), false, key, idempotency.hash(canonical), actorName(user),
-                    policyEditJson(request), allowBurstable(request));
+                    policyEditJson(request), allowBurstable(request), customJson(request));
             SpotPlan plan = planService.createPlan(account, user, cmd);
             return ResponseEntity.status(HttpStatus.CREATED).body(PlanDto.from(plan));
         }
@@ -160,7 +161,48 @@ public class PlanController {
         return "{\"kind\":\"" + kind.name() + "\",\"groupId\":" + json(r.groupId())
                 + ",\"groupRef\":" + json(r.groupRef()) + ",\"profileId\":" + json(r.profileId())
                 + (r.policyEdit() == null ? "" : ",\"policyEdit\":" + policyEditJson(r))
-                + (allowBurstable(r) == null ? "" : ",\"allowBurstable\":" + allowBurstable(r)) + "}";
+                + (allowBurstable(r) == null ? "" : ",\"allowBurstable\":" + allowBurstable(r))
+                + (r.custom() == null ? "" : ",\"custom\":" + customJson(r)) + "}";
+    }
+    /** The profile id that selects the custom profile. */
+    static final String CUSTOM_PROFILE = "custom";
+    /**
+     * The custom profile's parameters travel with {@code profileId=custom} and nowhere else. The On-Demand floor
+     * (AC-PLN-08) is kept here: a base of 0 is the explicit full-Spot shape (base 0 and no On-Demand share), which
+     * the confirm step still gates behind the 100% Spot opt-in. Cloud-specific checks (AWS only, desired size, the
+     * offered instance types) run in the plan service and the provider.
+     */
+    private static void checkCustom(OperationKind kind, PlanRequest r) {
+        boolean isCustom = r.profileId() != null && CUSTOM_PROFILE.equalsIgnoreCase(r.profileId().trim());
+        if (isCustom != (r.custom() != null)) {
+            throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CUSTOM_PROFILE_INVALID",
+                    isCustom ? "The custom profile needs its settings." : "Custom settings need the custom profile.");
+        }
+        if (r.custom() != null && kind != OperationKind.ENABLE && kind != OperationKind.PROFILE_CHANGE) {
+            throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CUSTOM_PROFILE_INVALID",
+                    "The custom profile applies to Enable and Change profile only.");
+        }
+        if (r.custom() != null && r.custom().onDemandBase() == 0 && r.custom().onDemandPercentageAboveBase() != 0) {
+            throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CUSTOM_FLOOR",
+                    "Keep at least 1 On-Demand instance as the base, or set base 0 and percentage 0 for 100% Spot.");
+        }
+    }
+    /** The custom parameters as the JSON the AWS provider reads ({@code base}, {@code percentAboveBase}, {@code instanceTypes}), or null. */
+    private static String customJson(PlanRequest r) {
+        if (r.custom() == null) {
+            return null;
+        }
+        java.util.Map<String, Object> m = new java.util.TreeMap<>();
+        m.put("base", r.custom().onDemandBase());
+        m.put("percentAboveBase", r.custom().onDemandPercentageAboveBase());
+        if (r.custom().instanceTypes() != null) {
+            m.put("instanceTypes", r.custom().instanceTypes());
+        }
+        try {
+            return POLICY_JSON.writeValueAsString(m);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new AutoSpottingApiException(HttpStatus.BAD_REQUEST, "CHECK_FAILED", "The custom settings are not valid JSON.");
+        }
     }
 
     private static Boolean allowBurstable(PlanRequest r) {

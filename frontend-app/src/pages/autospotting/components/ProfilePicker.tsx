@@ -28,10 +28,12 @@ interface ProfilePickerProps {
   selected: string | null;
   desired: number | null | undefined;
   disabled?: boolean;
+  /** AWS only: offer the Custom profile. */
+  showCustom?: boolean;
   onSelect: (profileId: string) => void;
 }
 
-export const ProfilePicker: React.FC<ProfilePickerProps> = ({ estimates, selected, desired, disabled, onSelect }) => (
+export const ProfilePicker: React.FC<ProfilePickerProps> = ({ estimates, selected, desired, disabled, showCustom, onSelect }) => (
   <fieldset className="space-y-2">
     <legend className="mb-1 text-[13px] font-medium text-[rgba(0,0,0,0.88)]">Profile</legend>
     {PROFILES.map(p => {
@@ -72,6 +74,30 @@ export const ProfilePicker: React.FC<ProfilePickerProps> = ({ estimates, selecte
         </div>
       );
     })}
+    {showCustom && (
+      <div
+        className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[13px] transition-colors ${
+          selected === 'custom' ? 'border-indigo-300 bg-indigo-50/60' : 'border-[rgba(0,0,0,0.1)]'
+        }`}
+      >
+        <input
+          id="as-profile-custom"
+          type="radio"
+          name="as-profile"
+          value="custom"
+          checked={selected === 'custom'}
+          disabled={disabled}
+          onChange={() => onSelect('custom')}
+          className="mt-0.5 h-4 w-4 shrink-0 accent-indigo-600"
+        />
+        <label htmlFor="as-profile-custom" className="flex-1 cursor-pointer text-[rgba(0,0,0,0.88)]">
+          <span className="font-semibold">Custom</span>
+          <span className="mt-0.5 block text-[11px] text-[rgba(0,0,0,0.6)]">
+            Set the On-Demand base, the On-Demand share above it and the instance types yourself.
+          </span>
+        </label>
+      </div>
+    )}
   </fieldset>
 );
 

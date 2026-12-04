@@ -269,6 +269,83 @@ describe('PlanDialog', () => {
       expect((calls.find(c => c.method === 'POST')!.body as Record<string, unknown>).options).toBeUndefined();
     });
   });
+  describe('Custom profile', () => {
+    const customOptions = {
+      allowBurstable: false,
+      burstableApplicable: false,
+      selectableTypes: ['m5.large', 'm5a.large', 'c5.large'],
+      originalType: 'm5.large',
+    };
+    const named = planDto({ body: bodyWith({ options: customOptions }) });
+    const customPlan = planDto({ planId: 'p-2', version: 2, body: bodyWith({ options: customOptions, estimates: [] }) });
+    const customSetup = (second: unknown = customPlan) => {
+      const fx = installFetch([
+        { method: 'POST', match: /\/plans$/, responses: [{ status: 201, body: named }, { status: 201, body: second }] },
+        { method: 'POST', match: /\/confirm/, responses: [{ status: 202, body: { operationId: 'op-9', status: 'QUEUED' } }] },
+      ]);
+      renderWithProviders(
+        <PlanDialog accountId={7} row={row()} kind="ENABLE" adapter={awsAdapter} onClose={vi.fn()}
+          onConfirmed={vi.fn()} retryDelayMs={0} />,
+      );
+      return fx;
+    };
+    it('offers Custom on AWS and keeps Confirm disabled until the custom plan is reviewed', async () => {
+      const user = userEvent.setup();
+      const fx = customSetup();
+      await user.click(await screen.findByRole('radio', { name: /Custom/ }));
+      expect(screen.getByLabelText('On-Demand base capacity')).toHaveValue('1');
+      expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+      expect(screen.getByText('Review the custom plan first.')).toBeInTheDocument();
+      expect(fx.calls.filter(c => c.url.endsWith('/plans'))).toHaveLength(1);
+    });
+    it('sends base, percentage and the chosen types with profileId custom, then Confirm works', async () => {
+      const user = userEvent.setup();
+      const fx = customSetup();
+      await user.click(await screen.findByRole('radio', { name: /Custom/ }));
+      const base = screen.getByLabelText('On-Demand base capacity');
+      await user.clear(base);
+      await user.type(base, '2');
+      const pct = screen.getByLabelText('On-Demand % above base');
+      await user.clear(pct);
+      await user.type(pct, '25');
+      await user.click(screen.getByRole('checkbox', { name: 'c5.large' }));
+      await user.click(screen.getByRole('button', { name: 'Review custom plan' }));
+      await waitFor(() => expect(fx.calls.filter(c => c.url.endsWith('/plans'))).toHaveLength(2));
+      const req = last(fx.calls.filter(c => c.url.endsWith('/plans'))).body as Record<string, unknown>;
+      expect(req.profileId).toBe('custom');
+      expect(req.custom).toEqual({ onDemandBase: 2, onDemandPercentageAboveBase: 25, instanceTypes: ['m5.large', 'm5a.large'] });
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled());
+      // Editing after the review goes back to needing a review.
+      await user.clear(pct);
+      await user.type(pct, '30');
+      expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Review custom plan' })).toBeEnabled();
+    });
+    it('refuses a base of 0 with a share, a base at the group size, and the current type unchecked', async () => {
+      const user = userEvent.setup();
+      customSetup();
+      await user.click(await screen.findByRole('radio', { name: /Custom/ }));
+      const base = screen.getByLabelText('On-Demand base capacity');
+      await user.clear(base);
+      await user.type(base, '0');
+      expect(screen.getByRole('alert')).toHaveTextContent(/at least 1 On-Demand/);
+      expect(screen.getByRole('button', { name: 'Review custom plan' })).toBeDisabled();
+      await user.clear(base);
+      await user.type(base, '4');
+      expect(screen.getByRole('alert')).toHaveTextContent(/every instance On-Demand/);
+      expect(screen.getByRole('checkbox', { name: /m5\.large \(current/ })).toBeDisabled();
+    });
+    it('is not offered on GCP', async () => {
+      installFetch([{ method: 'POST', match: /\/plans$/, responses: [{ status: 201, body: named }] }]);
+      const { gcpAdapter } = await import('../../adapters/gcpAdapter');
+      renderWithProviders(
+        <PlanDialog accountId={7} row={row({ provider: 'GCP' })} kind="ENABLE" adapter={gcpAdapter} onClose={vi.fn()}
+          onConfirmed={vi.fn()} retryDelayMs={0} />,
+      );
+      await screen.findByRole('radio', { name: /Conservative/ });
+      expect(screen.queryByRole('radio', { name: /Custom/ })).not.toBeInTheDocument();
+    });
+  });
   it('requires the 100% Spot opt-in before Confirm', async () => {
     setup(planDto({ body: bodyWith(), requiresFullSpotOptin: true }));
     const user = userEvent.setup();
