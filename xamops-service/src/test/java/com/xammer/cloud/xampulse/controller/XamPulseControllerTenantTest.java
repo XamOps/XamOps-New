@@ -197,6 +197,7 @@ class XamPulseControllerTenantTest {
         r.add(get(api + "/alerts/incidents").param("accountIds", String.valueOf(f)));
         r.add(get(api + "/alerts/incidents/5"));
         r.add(json(post(api + "/alerts/incidents/5/ack"), "{}"));
+        r.add(json(post(api + "/alerts/incidents/5/unack"), "{}"));
         r.add(get(api + "/audit").param("accountId", String.valueOf(f)));
         return r;
     }

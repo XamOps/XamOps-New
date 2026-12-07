@@ -120,6 +120,7 @@ class XamPulseWiringTest {
         @Bean XpAuditRepository r14() { return mock(XpAuditRepository.class); }
         @Bean XpMigrationLogRepository r15() { return mock(XpMigrationLogRepository.class); }
         @Bean com.xammer.cloud.xampulse.repository.XpReleaseHaltRepository r16() { return mock(com.xammer.cloud.xampulse.repository.XpReleaseHaltRepository.class); }
+        @Bean XpPredefinedAlertStateRepository r17() { return mock(XpPredefinedAlertStateRepository.class); }
         // slice B (onboarding / agent enrolment) collaborators from the rest of the application
         @Bean com.xammer.cloud.service.AwsClientProvider awsClientProvider() { return mock(com.xammer.cloud.service.AwsClientProvider.class); }
         @Bean com.xammer.cloud.service.inventory.InventoryProjectionService inventoryProjection() { return mock(com.xammer.cloud.service.inventory.InventoryProjectionService.class); }
@@ -140,6 +141,7 @@ class XamPulseWiringTest {
             assertEquals(0, ctx.getBeanNamesForType(com.xammer.cloud.xampulse.config.ClickHouseConnections.class).length);
             assertEquals(0, ctx.getBeanNamesForType(com.xammer.cloud.xampulse.controller.XamPulseLogsController.class).length);
             assertEquals(0, ctx.getBeanNamesForType(com.xammer.cloud.xampulse.service.alert.AlertEvaluator.class).length);
+            assertEquals(0, ctx.getBeanNamesForType(com.xammer.cloud.xampulse.service.alert.PredefinedAlertEvaluator.class).length);
             assertEquals(0, ctx.getBeanNamesForType(com.xammer.cloud.xampulse.websocket.XamPulseTailWebSocketHandler.class).length);
             var status = ctx.getBean(XamPulseStatusController.class).status();
             assertFalse(status.enabled());
@@ -155,6 +157,8 @@ class XamPulseWiringTest {
             assertNotNull(ctx.getBean(ClickHouseExecutor.class));
             assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.controller.XamPulseLogsController.class));
             assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.service.alert.AlertEvaluator.class));
+            assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.service.alert.PredefinedAlertEvaluator.class));
+            assertNotNull(ctx.getBean(XpPredefinedAlertStateRepository.class));
             assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.websocket.XamPulseTailWebSocketHandler.class));
             assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.config.XamPulseWebSocketConfig.class));
             assertTrue(ctx.getBean(XamPulseStatusController.class).status().enabled());

@@ -57,6 +57,23 @@ class ChangeIntelligenceServiceTest {
     }
 
     @Test
+    void predefinedContainerFactsKeepRestartCountsAndExcludeOtherChanges() {
+        Instant at = Instant.ofEpochSecond(T);
+        List<ChangeIntelligenceService.ContainerFact> facts = ChangeIntelligenceService.predefinedContainerFacts(List.of(
+                new Raw(at, "i-1", "RESTART", "Container api restarted", "restart count +4", "AGENT", "api", 4),
+                new Raw(at.plusSeconds(60), "i-1", "CONTAINER_STOP", "Container worker stopped", "no metrics", "AGENT", "worker"),
+                new Raw(at, "i-1", "DEPLOY", "deployed", "", "AGENT", "api"),
+                new Raw(at, "i-1", "CONTAINER_START", "started", "", "AGENT", "api"),
+                new Raw(at, "i-1", "RECREATE", "recreated", "", "AGENT", "api"),
+                new Raw(at, "i-1", "PACKAGE", "package", "", "LOGS", null),
+                new Raw(at, "i-1", "ERROR", "application error", "", "LOGS", null)));
+
+        assertEquals(List.of("RESTART", "CONTAINER_STOP"), facts.stream().map(ChangeIntelligenceService.ContainerFact::kind).toList());
+        assertEquals(4, facts.get(0).count(), "the actual counter increment reaches repeat qualification");
+        assertEquals("api", facts.get(0).container());
+    }
+
+    @Test
     void kernelCounterResetIsARebootAndASilenceWithoutResetIsADataGap() {
         List<Map<String, Object>> rows = new ArrayList<>();
         rows.add(Map.of("instance_id", "i-1", "t", T, "restarted", 1L, "gap_secs", 900L));

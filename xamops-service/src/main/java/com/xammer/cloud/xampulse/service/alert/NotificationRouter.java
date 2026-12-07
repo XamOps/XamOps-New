@@ -72,4 +72,27 @@ public class NotificationRouter {
         }
         return new Result(ok > 0 ? Status.SENT : Status.FAILED, ok, bad);
     }
+
+    /** Delivers a database-claimed predefined incident without the custom rule/time-window dedupe cache. */
+    public Result routePredefined(Long accountId, Long channelId, Notification n) {
+        if (n.instanceId() != null && n.instanceId().startsWith("i-demo")) {
+            return new Result(Status.SKIPPED_DEMO, 0, 0);
+        }
+        if (channelId == null) {
+            return new Result(Status.NO_CHANNELS, 0, 0);
+        }
+        try {
+            String kind = channels.kindOf(channelId, accountId);
+            ChannelConfig cfg = channels.load(channelId, accountId);
+            if (kind == null || cfg == null) {
+                return new Result(Status.FAILED, 0, 1);
+            }
+            channels.sender(kind).send(cfg, n);
+            return new Result(Status.SENT, 1, 0);
+        } catch (Exception e) {
+            log.warn("XamPulse predefined notification failed incident={} channel={} reason={}",
+                    n.incidentId(), channelId, e.getClass().getSimpleName());
+            return new Result(Status.FAILED, 0, 1);
+        }
+    }
 }

@@ -42,7 +42,7 @@ public class XamPulseIncidentsController {
         return incidents.get(user, id);
     }
 
-    @PostMapping("/{id}/{action:ack|snooze|resolve|comment}")
+    @PostMapping("/{id}/{action:ack|unack|snooze|resolve|comment}")
     @PreAuthorize(XamPulseRoles.VIEWER)
     public XpIncident act(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long id, @PathVariable String action,
                           @Valid @RequestBody(required = false) XpIncidentAction body, HttpServletRequest http) {

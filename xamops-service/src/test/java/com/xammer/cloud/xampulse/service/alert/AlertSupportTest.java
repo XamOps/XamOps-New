@@ -226,6 +226,38 @@ class AlertSupportTest {
         assertTrue(rec.sent.isEmpty());
     }
 
+    @Test
+    void predefinedDeliveryUsesTheClaimedChannelWithoutTheCustomRuleCache() {
+        Recorder rec = new Recorder();
+        NotificationRouter r = router(rec);
+        assertEquals(NotificationRouter.Status.SENT, r.routePredefined(7L, 1L, fired("i-1")).status());
+        assertEquals(NotificationRouter.Status.SENT, r.routePredefined(7L, 1L, fired("i-1")).status(),
+                "the persistent incident claim, not this router, owns predefined deduplication");
+        assertEquals(NotificationRouter.Status.SKIPPED_DEMO, r.routePredefined(7L, 1L, fired("i-demo-1")).status());
+        assertEquals(2, rec.sent.size());
+    }
+
+    @Test
+    void configuredEmailSelectionIsDeterministicAndDoesNotCreateARecipientSetting() {
+        com.xammer.cloud.xampulse.repository.XpChannelRepository repo = mock(com.xammer.cloud.xampulse.repository.XpChannelRepository.class);
+        com.xammer.cloud.xampulse.domain.XpChannel webhook = new com.xammer.cloud.xampulse.domain.XpChannel();
+        webhook.setId(1L);
+        webhook.setKind("WEBHOOK");
+        com.xammer.cloud.xampulse.domain.XpChannel later = new com.xammer.cloud.xampulse.domain.XpChannel();
+        later.setId(9L);
+        later.setKind("EMAIL");
+        com.xammer.cloud.xampulse.domain.XpChannel first = new com.xammer.cloud.xampulse.domain.XpChannel();
+        first.setId(4L);
+        first.setKind("EMAIL");
+        when(repo.findByCloudAccountId(7L)).thenReturn(List.of(later, webhook, first));
+        ChannelService service = new ChannelService(repo, mock(com.xammer.cloud.xampulse.service.query.XamPulseAccessGuard.class),
+                new com.fasterxml.jackson.databind.ObjectMapper(), mock(OutboundUrlGuard.class), List.of());
+
+        assertEquals(java.util.Optional.of(4L), service.firstEmailChannelId(7L));
+        org.mockito.Mockito.verify(repo).findByCloudAccountId(7L);
+        org.mockito.Mockito.verifyNoMoreInteractions(repo);
+    }
+
     // ---------------- incident correlation ----------------
 
     @Test

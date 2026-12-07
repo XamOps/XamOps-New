@@ -39,14 +39,14 @@ class XamPulseMigrationFilesTest {
     }
 
     /**
-     * Nine XamPulse migrations, and no version that two files share. Ordering against other teams' migrations is not
+     * Ten XamPulse migrations, and no version that two files share. Ordering against other teams' migrations is not
      * checked: they land later with later dates (V20261130_1 came after XamPulse's V20261124_*), production runs Flyway
      * out of order, and an applied migration is never re-ordered. Two files with one version are the real failure: a
      * merge shows no conflict and Flyway is off locally, so only start-up on UAT would find it.
      */
     @Test
-    void nineXamPulseMigrationsExistAndNoVersionIsUsedTwice() throws IOException {
-        assertEquals(9, xamPulse().size());
+    void tenXamPulseMigrationsExistAndNoVersionIsUsedTwice() throws IOException {
+        assertEquals(10, xamPulse().size());
         Pattern versioned = Pattern.compile("^V([0-9._]+)__.+\\.sql$");
         java.util.Map<String, List<String>> byVersion = new java.util.TreeMap<>();
         try (Stream<Path> all = Files.list(DIR)) {
@@ -84,7 +84,7 @@ class XamPulseMigrationFilesTest {
                 assertTrue(idx.contains("IF NOT EXISTS"), idx);
             }
         }
-        assertEquals(16, tables, "all XamPulse tables are covered");
+        assertEquals(17, tables, "all XamPulse tables are covered");
     }
 
     @Test
@@ -106,6 +106,12 @@ class XamPulseMigrationFilesTest {
     void alertStateKeyAndTabGrantGuard() throws IOException {
         String alerting = Files.readString(DIR.resolve("V20261124_2__xampulse_alerting.sql"));
         assertTrue(alerting.contains("PRIMARY KEY (rule_id, group_key)"));
+        String predefined = Files.readString(DIR.resolve("V20261205_1__xampulse_predefined_alerts.sql"));
+        assertTrue(predefined.contains("ADD COLUMN IF NOT EXISTS origin"));
+        assertTrue(predefined.contains("predefined_email_sent_at"));
+        assertTrue(predefined.contains("CREATE TABLE IF NOT EXISTS xp_predefined_alert_state"));
+        assertTrue(predefined.contains("cloud_account_id, condition_key, resource_key"));
+        assertTrue(predefined.contains("active_incident_id BIGINT REFERENCES xp_incident(id)"));
         String grants = Files.readString(DIR.resolve("V20261124_5__xampulse_tab_access_grants.sql"));
         assertTrue(grants.contains("to_regclass('user_tab_access')"));
         assertTrue(grants.contains("NOT EXISTS"));

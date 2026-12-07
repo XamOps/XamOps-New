@@ -56,6 +56,8 @@ public class AlertEvaluator {
     /** Optional: when present, alert/anomaly lifecycle transitions are mirrored into the xp_events timeline. */
     @Autowired(required = false)
     private EventWriter eventWriter;
+    /** Optional predefined infrastructure path, run by the same scheduler and leader lease. */
+    private PredefinedAlertEvaluator predefinedAlerts;
     private final ExecutorService pool = Executors.newFixedThreadPool(4, r -> {
         Thread t = new Thread(r, "xp-alert-eval");
         t.setDaemon(true);
@@ -74,6 +76,11 @@ public class AlertEvaluator {
         this.router = router;
         this.scheduling = scheduling;
         this.mapper = objectMapper;
+    }
+
+    @Autowired(required = false)
+    public void setPredefinedAlertEvaluator(PredefinedAlertEvaluator predefinedAlerts) {
+        this.predefinedAlerts = predefinedAlerts;
     }
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
@@ -99,6 +106,13 @@ public class AlertEvaluator {
             CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(50, TimeUnit.SECONDS);
         } catch (Exception e) {
             log.warn("XamPulse alert evaluation round did not finish in time: {}", e.getClass().getSimpleName());
+        }
+        if (predefinedAlerts != null) {
+            try {
+                predefinedAlerts.evaluateAll(now);
+            } catch (RuntimeException e) {
+                log.warn("XamPulse predefined alert evaluation failed: {}", e.getClass().getSimpleName());
+            }
         }
     }
 

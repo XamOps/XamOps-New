@@ -51,8 +51,16 @@ public class ChangeIntelligenceService {
     static final int MAX_CHANGES = 200;
     static final int MAX_WITH_EFFECTS = 40;
 
-    /** A change before its effects are known. */
-    record Raw(Instant ts, String instanceId, String kind, String title, String detail, String source, String subject) {}
+    /** A change before its effects are known. Counter facts keep their actual increment. */
+    record Raw(Instant ts, String instanceId, String kind, String title, String detail, String source, String subject, long count) {
+        Raw(Instant ts, String instanceId, String kind, String title, String detail, String source, String subject) {
+            this(ts, instanceId, kind, title, detail, source, subject, 1);
+        }
+    }
+
+    /** System-facing container lifecycle fact admitted to predefined infrastructure alerting. */
+    public record ContainerFact(Instant ts, String instanceId, String kind, String title, String detail,
+                                String container, long count) {}
 
     /** One signal's per-minute values (epoch second -> value) and how it is judged. */
     record Signal(String key, String label, String unit, double floor, TreeMap<Long, Double> points) {}
@@ -134,22 +142,7 @@ public class ChangeIntelligenceService {
     // ------------------------------------------------------------------ detection
 
     List<Raw> detect(Long accountId, QueryScope window, List<String> instances, String container) {
-        List<Raw> out = new ArrayList<>();
-        List<MetricSpec.LabelFilter> byName = container == null ? List.of() : List.of(new MetricSpec.LabelFilter("container.name", "=", container));
-        QueryScope withHistory = new QueryScope(window.accountIds(), window.from().minus(HISTORY), window.to(), List.of(), instances, List.of(), List.of());
-        out.addAll(containerSpans(executor.query(builder.seriesSpans(withHistory, "container.cpu.utilization", byName)),
-                window.from(), window.to(), withHistory.from()));
-        for (Map<String, Object> r : executor.query(builder.counterSteps(window, "container.restarts", byName, Long.MAX_VALUE / 4))) {
-            double inc = Rows.d(r, "inc");
-            if (inc > 0) {
-                Map<String, String> l = ThrottleRadarService.labels(Rows.s(r, "labels_key"));
-                String name = l.getOrDefault("container.name", "container");
-                long n = Math.round(inc);
-                out.add(new Raw(Instant.ofEpochSecond(Rows.l(r, "t")), Rows.s(r, "instance_id"), "RESTART",
-                        "Container " + name + (n > 1 ? " restarted " + n + " times" : " restarted"),
-                        "Docker restarted the container (restart count +" + n + ").", "AGENT", name));
-            }
-        }
+        List<Raw> out = new ArrayList<>(containerChanges(accountId, window, instances, container));
         if (container != null) {
             return out;
         }
@@ -165,6 +158,42 @@ public class ChangeIntelligenceService {
                     Rows.s(r, "kind"), Rows.s(r, "title"), Rows.s(r, "detail"), "PLATFORM", null));
         }
         return out;
+    }
+
+    /** Container stop/restart facts for automatic infrastructure alerting; no deploy, package, platform or error fact escapes. */
+    public List<ContainerFact> predefinedContainerFacts(Long accountId, Instant from, Instant to) {
+        QueryScope window = new QueryScope(List.of(accountId), from, to, List.of(), List.of(), List.of(), List.of());
+        return predefinedContainerFacts(containerChanges(accountId, window, List.of(), null));
+    }
+
+    private List<Raw> containerChanges(Long accountId, QueryScope window, List<String> instances, String container) {
+        List<Raw> out = new ArrayList<>();
+        List<MetricSpec.LabelFilter> byName = container == null ? List.of()
+                : List.of(new MetricSpec.LabelFilter("container.name", "=", container));
+        QueryScope withHistory = new QueryScope(window.accountIds(), window.from().minus(HISTORY), window.to(),
+                List.of(), instances, List.of(), List.of());
+        out.addAll(containerSpans(executor.query(builder.seriesSpans(withHistory, "container.cpu.utilization", byName)),
+                window.from(), window.to(), withHistory.from()));
+        for (Map<String, Object> r : executor.query(builder.counterSteps(window, "container.restarts", byName, Long.MAX_VALUE / 4))) {
+            double inc = Rows.d(r, "inc");
+            if (inc > 0) {
+                Map<String, String> labels = ThrottleRadarService.labels(Rows.s(r, "labels_key"));
+                String name = labels.getOrDefault("container.name", "container");
+                long count = Math.round(inc);
+                out.add(new Raw(Instant.ofEpochSecond(Rows.l(r, "t")), Rows.s(r, "instance_id"), "RESTART",
+                        "Container " + name + (count > 1 ? " restarted " + count + " times" : " restarted"),
+                        "Docker restarted the container (restart count +" + count + ").", "AGENT", name, count));
+            }
+        }
+        return out;
+    }
+
+    static List<ContainerFact> predefinedContainerFacts(List<Raw> raw) {
+        return raw.stream()
+                .filter(r -> "CONTAINER_STOP".equals(r.kind()) || "RESTART".equals(r.kind()))
+                .map(r -> new ContainerFact(r.ts(), r.instanceId(), r.kind(), r.title(), r.detail(), r.subject(), r.count()))
+                .sorted(Comparator.comparing(ContainerFact::ts))
+                .toList();
     }
 
     /** Container deploys, recreates, starts and stops from when each (id, image) of a container name was seen. */

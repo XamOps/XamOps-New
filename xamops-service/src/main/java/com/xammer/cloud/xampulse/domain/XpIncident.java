@@ -48,4 +48,10 @@ public class XpIncident {
     @Column(name = "summary_json", columnDefinition = "text")
     private String summaryJson;
 
+    @Column(name = "origin")
+    private String origin = "RULE";
+
+    @Column(name = "predefined_email_sent_at")
+    private Instant predefinedEmailSentAt;
+
 }

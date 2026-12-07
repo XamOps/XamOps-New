@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -100,6 +101,15 @@ public class ChannelService {
 
     public String kindOf(Long channelId, Long accountId) {
         return repo.findByIdAndCloudAccountId(channelId, accountId).map(XpChannel::getKind).orElse(null);
+    }
+
+    /** Internal: the deterministic existing email destination for predefined alerts. */
+    public Optional<Long> firstEmailChannelId(Long accountId) {
+        return repo.findByCloudAccountId(accountId).stream()
+                .filter(c -> "EMAIL".equals(c.getKind()))
+                .map(XpChannel::getId)
+                .filter(java.util.Objects::nonNull)
+                .min(Long::compareTo);
     }
 
     public NotificationChannel sender(String kind) {

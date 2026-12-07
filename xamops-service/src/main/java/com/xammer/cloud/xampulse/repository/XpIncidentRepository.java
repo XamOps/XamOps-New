@@ -7,13 +7,24 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /** Every finder on a tenant entity carries cloudAccountId (see XamPulseRepositoryScopingTest). */
 public interface XpIncidentRepository extends JpaRepository<XpIncident, Long> {
     Page<XpIncident> findByCloudAccountIdIn(Collection<Long> cloudAccountIds, Pageable pageable);
     Page<XpIncident> findByCloudAccountIdInAndStateIn(Collection<Long> cloudAccountIds, Collection<String> states, Pageable pageable);
     List<XpIncident> findByCloudAccountIdAndStateIn(Long cloudAccountId, Collection<String> states);
+    List<XpIncident> findByCloudAccountIdAndOriginAndStateIn(Long cloudAccountId, String origin, Collection<String> states);
     Optional<XpIncident> findByIdAndCloudAccountId(Long id, Long cloudAccountId);
     long countByCloudAccountIdAndStateIn(Long cloudAccountId, Collection<String> states);
     Optional<XpIncident> findByIdAndCloudAccountIdIn(Long id, Collection<Long> cloudAccountIds);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update XpIncident i set i.predefinedEmailSentAt = :sentAt "
+            + "where i.id = :id and i.cloudAccountId = :cloudAccountId and i.origin = 'PREDEFINED' "
+            + "and i.state = 'OPEN' and i.predefinedEmailSentAt is null")
+    int claimPredefinedEmail(@Param("cloudAccountId") Long cloudAccountId, @Param("id") Long id,
+                             @Param("sentAt") java.time.Instant sentAt);
 }

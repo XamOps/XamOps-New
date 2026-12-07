@@ -88,6 +88,15 @@ public class IncidentService {
                 i.setSnoozedUntil(null);
                 addEvent(i.getId(), "ACK", who + " acknowledged the incident");
             }
+            case "unack" -> {
+                if (!"ACKED".equals(i.getState())) {
+                    throw XamPulseException.conflict("Only an acknowledged incident can be unacknowledged.");
+                }
+                i.setState("OPEN");
+                i.setAckBy(null);
+                i.setPredefinedEmailSentAt(null);
+                addEvent(i.getId(), "UNACK", who + " unacknowledged the incident");
+            }
             case "snooze" -> {
                 requireNotResolved(i);
                 Instant until = body == null ? null : body.snoozeUntil();
@@ -146,7 +155,7 @@ public class IncidentService {
     @Transactional
     public XpIncident openOrJoin(Long accountId, String severity, String title, Long ruleId, String instanceId,
                                  String text, IncidentCorrelator correlator, Instant now) {
-        List<XpIncident> open = incidents.findByCloudAccountIdAndStateIn(accountId, OPEN_STATES);
+        List<XpIncident> open = incidents.findByCloudAccountIdAndOriginAndStateIn(accountId, "RULE", OPEN_STATES);
         List<IncidentCorrelator.OpenIncident> views = new ArrayList<>();
         for (XpIncident i : open) {
             Instant last = events.findByIncidentIdOrderByTsAsc(i.getId()).stream().map(XpIncidentEvent::getTs)
@@ -173,6 +182,7 @@ public class IncidentService {
         }
         XpIncident i = new XpIncident();
         i.setCloudAccountId(accountId);
+        i.setOrigin("RULE");
         i.setTitle(title);
         i.setSeverity(severity);
         i.setState("OPEN");
@@ -189,9 +199,56 @@ public class IncidentService {
         return i;
     }
 
+    /** Opens or joins only predefined infrastructure conditions on the same account and host. */
+    @Transactional
+    public XpIncident openOrJoinPredefined(Long accountId, String severity, String title, String conditionKey,
+                                           String resourceKey, String instanceId, String text, Instant now) {
+        List<XpIncident> open = incidents.findByCloudAccountIdAndOriginAndStateIn(accountId, "PREDEFINED", OPEN_STATES);
+        XpIncident joined = instanceId == null ? null : open.stream()
+                .filter(i -> summary(i).instanceIds.contains(instanceId))
+                .min(java.util.Comparator.comparing(XpIncident::getId))
+                .orElse(null);
+        if (joined != null) {
+            Summary s = summary(joined);
+            s.conditionKeys.add(conditionKey);
+            s.resourceKeys.add(resourceKey);
+            s.instanceIds.add(instanceId);
+            joined.setSummaryJson(write(s));
+            if (rank(severity) > rank(joined.getSeverity())) {
+                joined.setSeverity(severity);
+            }
+            addEvent(joined.getId(), "FIRING", text);
+            return incidents.save(joined);
+        }
+        XpIncident i = new XpIncident();
+        i.setCloudAccountId(accountId);
+        i.setOrigin("PREDEFINED");
+        i.setTitle(title);
+        i.setSeverity(severity);
+        i.setState("OPEN");
+        i.setOpenedAt(now);
+        Summary s = new Summary();
+        s.conditionKeys.add(conditionKey);
+        s.resourceKeys.add(resourceKey);
+        if (instanceId != null) {
+            s.instanceIds.add(instanceId);
+        }
+        s.text = text;
+        i.setSummaryJson(write(s));
+        i = incidents.save(i);
+        addEvent(i.getId(), "OPENED", text);
+        return i;
+    }
+
+    /** Claims the one configured-email attempt allowed in this OPEN predefined incident phase. */
+    @Transactional
+    public boolean claimPredefinedEmail(Long accountId, Long incidentId, Instant now) {
+        return incidents.claimPredefinedEmail(accountId, incidentId, now) == 1;
+    }
+
     @Transactional
     public void recordResolution(Long accountId, Long ruleId, String instanceId, String text) {
-        for (XpIncident i : incidents.findByCloudAccountIdAndStateIn(accountId, OPEN_STATES)) {
+        for (XpIncident i : incidents.findByCloudAccountIdAndOriginAndStateIn(accountId, "RULE", OPEN_STATES)) {
             Summary s = summary(i);
             if (s.ruleIds.contains(ruleId) && (instanceId == null || s.instanceIds.contains(instanceId))) {
                 addEvent(i.getId(), "RECOVERED", text);
@@ -231,12 +288,22 @@ public class IncidentService {
     static final class Summary {
         public Set<Long> ruleIds = new LinkedHashSet<>();
         public Set<String> instanceIds = new LinkedHashSet<>();
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public Set<String> conditionKeys = new LinkedHashSet<>();
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public Set<String> resourceKeys = new LinkedHashSet<>();
         public String text = "";
     }
 
     private Summary summary(XpIncident i) {
         try {
-            return i.getSummaryJson() == null ? new Summary() : mapper.readValue(i.getSummaryJson(), Summary.class);
+            Summary s = i.getSummaryJson() == null ? new Summary() : mapper.readValue(i.getSummaryJson(), Summary.class);
+            if (s.ruleIds == null) s.ruleIds = new LinkedHashSet<>();
+            if (s.instanceIds == null) s.instanceIds = new LinkedHashSet<>();
+            if (s.conditionKeys == null) s.conditionKeys = new LinkedHashSet<>();
+            if (s.resourceKeys == null) s.resourceKeys = new LinkedHashSet<>();
+            if (s.text == null) s.text = "";
+            return s;
         } catch (JsonProcessingException e) {
             return new Summary();
         }

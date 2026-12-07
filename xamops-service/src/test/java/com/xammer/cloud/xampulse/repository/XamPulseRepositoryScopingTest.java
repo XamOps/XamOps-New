@@ -24,7 +24,8 @@ class XamPulseRepositoryScopingTest {
     private static final Set<String> SYSTEM_SCANS = Set.of("findAllEnabledForScheduler", "findSeenSinceForReleaseRollout");
     private static final List<Class<?>> REPOS = List.of(XpAccountConfigRepository.class, XpAccountRegionRepository.class, XpAgentRepository.class,
             XpAgentCredentialRepository.class, XpLogSourceRepository.class, XpAlertRuleRepository.class, XpAlertStateRepository.class,
-            XpIncidentRepository.class, XpIncidentEventRepository.class, XpSilenceRepository.class, XpChannelRepository.class,
+            XpIncidentRepository.class, XpIncidentEventRepository.class, XpPredefinedAlertStateRepository.class,
+            XpSilenceRepository.class, XpChannelRepository.class,
             XpSavedViewRepository.class, XpUsageDailyRepository.class, XpAuditRepository.class, XpMigrationLogRepository.class);
 
     private static Class<?> entityOf(Class<?> repo) {
