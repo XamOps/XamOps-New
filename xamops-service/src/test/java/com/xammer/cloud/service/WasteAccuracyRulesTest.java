@@ -56,6 +56,18 @@ class WasteAccuracyRulesTest {
     }
 
     @Test
+    void newestSnapshotOfADeletedVolumeIsKeptButOlderOnesAreNot() {
+        Snapshot oldOfGone = Snapshot.builder().snapshotId("snap-1").volumeId("vol-gone").startTime(OLD).build();
+        Snapshot newOfGone = Snapshot.builder().snapshotId("snap-2").volumeId("vol-gone").startTime(RECENT).build();
+        Snapshot ofLive = Snapshot.builder().snapshotId("snap-3").volumeId("vol-live").startTime(OLD).build();
+        Snapshot copy = Snapshot.builder().snapshotId("snap-4").volumeId("vol-ffffffff").startTime(OLD).build();
+
+        assertThat(OptimizationService.newestSnapshotPerMissingVolume(
+                List.of(oldOfGone, newOfGone, ofLive, copy), java.util.Set.of("vol-live")))
+                .containsExactlyInAnyOrder("snap-2", "snap-4");
+    }
+
+    @Test
     void legacyEuBucketLocationMapsToItsRegion() {
         assertThat(OptimizationService.bucketRegionOf(null)).isEqualTo("us-east-1");
         assertThat(OptimizationService.bucketRegionOf("")).isEqualTo("us-east-1");

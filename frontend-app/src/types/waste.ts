@@ -22,6 +22,11 @@ export interface WastedResource {
    * for hygiene, but it frees no spend, so exclude it from reclaimable-spend counts.
    */
   noCostImpact?: boolean;
+  /**
+   * True when the fix is a configuration change (tiering, retention, downsizing) rather than
+   * removing the resource. Delete is not offered; the server refuses it too.
+   */
+  advisoryOnly?: boolean;
   detailsOpen?: boolean;
 }
 

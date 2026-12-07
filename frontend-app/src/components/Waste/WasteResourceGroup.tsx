@@ -222,8 +222,12 @@ const WasteResourceGroup: React.FC<WasteResourceGroupProps> = ({
                 <div className="col-span-3 flex justify-end gap-2" onClick={e => e.stopPropagation()}>
                   <button
                     onClick={() => onDelete(resource)}
-                    disabled={!canDelete}
-                    title={canDelete ? 'Delete resource' : 'Read-only access'}
+                    disabled={!canDelete || resource.advisoryOnly}
+                    title={
+                      resource.advisoryOnly
+                        ? 'Fix this with a configuration change described in the finding; deleting the resource is not the fix'
+                        : canDelete ? 'Delete resource' : 'Read-only access'
+                    }
                     className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-rose-600 border border-rose-200 hover:bg-rose-50"
                   >
                     <Icon icon="mdi:trash-can-outline" width={13} />

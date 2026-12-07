@@ -45,6 +45,7 @@ import software.amazon.awssdk.services.sqs.model.GetQueueUrlRequest;
 import software.amazon.awssdk.services.sqs.model.DeleteQueueRequest;
 
 import java.util.List;
+import com.xammer.cloud.dto.DashboardData;
 
 /**
  * Service responsible for actually deleting wasted resources from AWS.
@@ -118,6 +119,7 @@ public class WasteDeleteService {
                     "Account " + accountId + " does not have read-write access. Delete is not permitted.");
         }
 
+        guardAdvisoryFinding(accountId, resourceId, resourceType);
         guardManagedGroup(account, resourceId, resourceType, region, acknowledgeAutoSpotting, actor);
         logger.info("[WasteDelete] Deleting {} '{}' in region {} for account {}",
                 resourceType, resourceId, region, accountId);
@@ -134,6 +136,25 @@ public class WasteDeleteService {
         String cacheKey = "waste-" + accountId;
         dashboardDataService.removeFromWasteSnapshot(cacheKey, resourceId);
         logger.info("[WasteDelete] Removed {} from the saved waste result for account {}", resourceId, accountId);
+    }
+
+    /**
+     * Refuses a delete when the saved finding for this resource is fixed by a configuration
+     * change (see {@link DashboardData.WastedResource#isAdvisoryOnly()}). The request carries only
+     * the resource type, so the finding is looked up in the saved scan; a resource no longer in
+     * it is not blocked here.
+     */
+    private void guardAdvisoryFinding(String accountId, String resourceId, String resourceType) {
+        List<DashboardData.WastedResource> saved = dashboardDataService.getWasteSnapshot("waste-" + accountId);
+        if (saved == null) {
+            return;
+        }
+        boolean advisory = saved.stream().anyMatch(r -> resourceId.equals(r.getResourceId())
+                && resourceType.equals(r.getResourceType()) && r.isAdvisoryOnly());
+        if (advisory) {
+            throw new IllegalArgumentException(resourceType + " '" + resourceId + "' is flagged for a configuration "
+                    + "change, not for removal. Deleting it is not the fix; see the finding's description.");
+        }
     }
 
     /** The AutoSpotting managed-group check for an Auto Scaling Group delete (design-core.md section 7.6). */

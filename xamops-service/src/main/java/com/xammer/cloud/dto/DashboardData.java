@@ -692,6 +692,16 @@ public class DashboardData {
      */
     private boolean noCostImpact;
 
+    /**
+     * True when the fix is a configuration change, not removing the resource: move a bucket to
+     * Intelligent-Tiering, set a log group's retention, downsize an instance. The Waste page's
+     * Delete action is keyed on the resource type alone, so without this it offered to empty and
+     * delete a bucket because it held data in Standard, delete a log group because it kept logs
+     * forever, and terminate an instance because it was oversized. The delete endpoint refuses
+     * a finding marked this way.
+     */
+    private boolean advisoryOnly;
+
     public WastedResource(String resourceId, String resourceName, String resourceType,
                           String region, double monthlySavings, String reason) {
       this.resourceId = resourceId;
@@ -724,6 +734,12 @@ public class DashboardData {
       WastedResource r = new WastedResource(resourceId, resourceName, resourceType, region, 0.0, reason);
       r.setNoCostImpact(true);
       return r;
+    }
+
+    /** Marks this finding as fixed by a configuration change rather than deletion. */
+    public WastedResource advisory() {
+      this.advisoryOnly = true;
+      return this;
     }
 
     /** True when this finding should contribute to a reclaimable-spend total. */

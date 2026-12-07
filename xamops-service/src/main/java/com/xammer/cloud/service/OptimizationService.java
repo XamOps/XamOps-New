@@ -1080,7 +1080,12 @@ public class OptimizationService {
             Map<String, Long> snapshotsPerVolume = snapshots.stream()
                     .filter(s -> isRealSourceVolume(s.volumeId()))
                     .collect(Collectors.groupingBy(Snapshot::volumeId, Collectors.counting()));
+            // When the source volume has been deleted, its newest snapshot may be the only
+            // remaining copy of that data, so it is never proposed, whatever its age. The RDS,
+            // Azure and GCP snapshot checks keep the same copy.
+            java.util.Set<String> lastCopiesOfDeletedVolumes = lastCopiesOfDeletedVolumes(ec2, snapshots);
             return snapshots.stream()
+                    .filter(s -> !lastCopiesOfDeletedVolumes.contains(s.snapshotId()))
                     .filter(s -> s.startTime().isBefore(ninetyDaysAgo))
                     // A snapshot kept by a lifecycle policy, AWS Backup or an explicit retention
                     // tag is deliberately old — age alone is not evidence it is unwanted.
@@ -1930,6 +1935,43 @@ public class OptimizationService {
     }
 
     /**
+     * Ids of the newest snapshot of each volume that no longer exists. Returns an empty set when
+     * volumes cannot be listed, which keeps the previous behaviour rather than hiding every
+     * snapshot; copied snapshots ({@code vol-ffffffff}) have no recorded source and are kept too.
+     */
+    private java.util.Set<String> lastCopiesOfDeletedVolumes(Ec2Client ec2, List<Snapshot> snapshots) {
+        java.util.Set<String> existingVolumes;
+        try {
+            existingVolumes = ec2.describeVolumesPaginator(r -> { }).volumes().stream()
+                    .map(Volume::volumeId).collect(Collectors.toSet());
+        } catch (Exception e) {
+            logger.warn("[Waste] Could not list volumes to protect last snapshot copies: {}", e.getMessage());
+            return java.util.Set.of();
+        }
+        return newestSnapshotPerMissingVolume(snapshots, existingVolumes);
+    }
+
+    /** The newest snapshot per source volume not in {@code existingVolumes}; copies are always included. */
+    static java.util.Set<String> newestSnapshotPerMissingVolume(List<Snapshot> snapshots,
+                                                               java.util.Set<String> existingVolumes) {
+        java.util.Set<String> keep = new java.util.HashSet<>();
+        Map<String, Snapshot> newest = new HashMap<>();
+        for (Snapshot snap : snapshots) {
+            if (!isRealSourceVolume(snap.volumeId())) {
+                keep.add(snap.snapshotId());
+                continue;
+            }
+            if (existingVolumes.contains(snap.volumeId())) {
+                continue;
+            }
+            newest.merge(snap.volumeId(), snap, (a, b) ->
+                    b.startTime() != null && (a.startTime() == null || b.startTime().isAfter(a.startTime())) ? b : a);
+        }
+        newest.values().forEach(snap -> keep.add(snap.snapshotId()));
+        return keep;
+    }
+
+    /**
      * GB a snapshot that has no sibling stores. EC2 reports the data actually written as
      * {@code fullSnapshotSizeInBytes}; the volume's provisioned size is only an upper bound,
      * used when that field is absent.
@@ -2079,7 +2121,7 @@ public class OptimizationService {
                                         "S3 Bucket", region,
                                         String.format("%.1f GB in Standard storage - consider Intelligent-Tiering, "
                                                 + "which moves only objects that are not being read.%s",
-                                                gbInStandard, ceiling)));
+                                                gbInStandard, ceiling)).advisory());
                             }
                         }
                     } catch (Exception e) {
@@ -2257,7 +2299,9 @@ public class OptimizationService {
                         sizeGb = table.tableSizeBytes() == null ? 0.0
                                 : table.tableSizeBytes() / (1024.0 * 1024 * 1024);
                     } catch (Exception e) {
-                        sizeGb = 0.0;
+                        // Age unknown, so the empty series is not evidence of disuse.
+                        logger.debug("[Waste] Could not describe DynamoDB table {}: {}", tableName, e.getMessage());
+                        continue;
                     }
                     double ddbRate = pricingService.getDynamoDbGbMonthPrice(regionId);
                     findings.add(wasteWithRate(tableName, tableName, "DynamoDB Table",
@@ -2490,7 +2534,7 @@ public class OptimizationService {
                             String.format("Oversized: CPU averaged %.1f%% and never exceeded 10%% over "
                                     + "90 days (%s). Full compute cost is about $%.2f/month; the saving "
                                     + "depends on the target size.",
-                                    avgCpu, inst.instanceTypeAsString(), fullCost)));
+                                    avgCpu, inst.instanceTypeAsString(), fullCost)).advisory());
                 }
             }
             return findings;
@@ -2778,7 +2822,7 @@ public class OptimizationService {
                                 : String.format(" It stores %.2f GB.", storedGb);
                         return DashboardData.WastedResource.withUnknownSavings(lg.logGroupName(),
                                 lg.logGroupName(), "CloudWatch Log Group", regionId,
-                                "No retention policy — logs accumulate indefinitely." + ceiling);
+                                "No retention policy — logs accumulate indefinitely." + ceiling).advisory();
                     })
                     .collect(Collectors.toList());
         }, "Log Groups With No Retention");
