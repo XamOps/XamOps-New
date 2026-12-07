@@ -31,7 +31,7 @@ public class IncidentService {
 
     static final Set<String> OPEN_STATES = Set.of("OPEN", "ACKED", "SNOOZED");
     static final Duration MAX_SNOOZE = Duration.ofDays(7);
-    static final int PAGE_SIZE = 20;
+    static final int PAGE_SIZE = 10;
 
     private final XpIncidentRepository incidents;
     private final XpIncidentEventRepository events;

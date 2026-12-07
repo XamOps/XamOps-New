@@ -87,7 +87,7 @@ class IncidentServiceTest {
     }
 
     @Test
-    void listSlicesRequestedAccountsAtTwentyAndUsesStableNewestFirstOrdering() {
+    void listSlicesRequestedAccountsAtTenAndUsesStableNewestFirstOrdering() {
         List<XpIncident> ordered = new ArrayList<>();
         for (long id = 43; id >= 1; id--) {
             ordered.add(listedIncident(id, 7L, "OPEN", Instant.parse("2026-12-07T10:00:00Z")));
@@ -100,24 +100,23 @@ class IncidentServiceTest {
         });
 
         var first = service.list(user, List.of(7L), null, null, null, -4, 1_000);
-        var last = service.list(user, List.of(7L), null, null, null, 2, 20);
+        var last = service.list(user, List.of(7L), null, null, null, 4, 10);
 
         verify(guard, times(2)).requireAll(user, List.of(7L));
         ArgumentCaptor<Pageable> pages = ArgumentCaptor.forClass(Pageable.class);
         verify(incidents, times(2)).findByCloudAccountIdIn(eq(List.of(7L)), pages.capture());
         Pageable firstRequest = pages.getAllValues().get(0);
         assertEquals(0, firstRequest.getPageNumber());
-        assertEquals(20, firstRequest.getPageSize());
+        assertEquals(10, firstRequest.getPageSize());
         assertEquals(List.of("openedAt", "id"), firstRequest.getSort().stream().map(order -> order.getProperty()).toList());
         assertTrue(firstRequest.getSort().stream().allMatch(order -> order.isDescending()));
         assertEquals(0, first.page());
-        assertEquals(20, first.size());
+        assertEquals(10, first.size());
         assertEquals(43, first.total());
-        assertEquals(List.of(43L, 42L, 41L, 40L, 39L, 38L, 37L, 36L, 35L, 34L,
-                        33L, 32L, 31L, 30L, 29L, 28L, 27L, 26L, 25L, 24L),
+        assertEquals(List.of(43L, 42L, 41L, 40L, 39L, 38L, 37L, 36L, 35L, 34L),
                 first.items().stream().map(com.xammer.cloud.xampulse.dto.XpIncident::id).toList());
-        assertEquals(2, last.page());
-        assertEquals(20, last.size());
+        assertEquals(4, last.page());
+        assertEquals(10, last.size());
         assertEquals(43, last.total());
         assertEquals(List.of(3L, 2L, 1L),
                 last.items().stream().map(com.xammer.cloud.xampulse.dto.XpIncident::id).toList());
@@ -132,10 +131,10 @@ class IncidentServiceTest {
                 eq(List.of(7L)), eq(List.of("OPEN")), eq(from), eq(to), any(Pageable.class)))
                 .thenAnswer(invocation -> new PageImpl<>(List.of(incident), invocation.getArgument(4), 41));
 
-        var result = service.list(user, List.of(7L), "open", from, to, 2, 20);
+        var result = service.list(user, List.of(7L), "open", from, to, 2, 10);
 
         assertEquals(2, result.page());
-        assertEquals(20, result.size());
+        assertEquals(10, result.size());
         assertEquals(41, result.total());
         verify(incidents).findByCloudAccountIdInAndStateInAndOpenedAtGreaterThanEqualAndOpenedAtLessThan(
                 eq(List.of(7L)), eq(List.of("OPEN")), eq(from), eq(to), any(Pageable.class));

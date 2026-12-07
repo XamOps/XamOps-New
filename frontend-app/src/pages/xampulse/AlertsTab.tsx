@@ -38,7 +38,7 @@ const useRefresh = () => {
   return () => client.invalidateQueries({ queryKey: ['xp', isXpDemo() ? 'demo' : 'live'] });
 };
 
-export const INCIDENT_PAGE_SIZE = 20;
+export const INCIDENT_PAGE_SIZE = 10;
 
 export const IncidentsView: React.FC = () => {
   const ctx = useViewContext();

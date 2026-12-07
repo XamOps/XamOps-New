@@ -1052,7 +1052,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
   }
   if (scenario === 'empty') {
     if (key === 'GET /overview') return { demo: true, state: 'CONNECTED', lastDataAt: null, healthScore: null, kpis: { hostsReporting: 0, hostsTotal: 0, errorsPerMin: 0, ingestBytes24h: 0, openIncidents: 0, coveragePct: 0 }, narrative: [], attention: [], tiles: [] } as T;
-    if (key === 'GET /alerts/incidents') return { items: [], page: Math.max(0, Number(q.page ?? 0)), size: Math.max(1, Math.min(Number(q.size ?? 20), 20)), total: 0 } as T;
+    if (key === 'GET /alerts/incidents') return { items: [], page: Math.max(0, Number(q.page ?? 0)), size: Math.max(1, Math.min(Number(q.size ?? 10), 10)), total: 0 } as T;
     if (key === 'GET /hosts' || key === 'GET /containers' || key === 'GET /audit') return { items: [], page: Number(q.page ?? 0), size: Number(q.size ?? 50), total: 0 } as T;
     if (key === 'POST /logs/search') return { rows: [], scanned: { rows: 0, bytes: 0 }, tookMs: 1, truncated: false, parsed: { normalised: String(b.query ?? '') } } as T;
     if (key === 'POST /logs/histogram') return { bucketSec: 60, buckets: [] } as T;
@@ -1258,7 +1258,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     case 'POST /alerts/rules/preview': return backtest(b as unknown as XpAlertRule) as T;
     case 'GET /alerts/incidents': {
       const page = Math.max(0, Number(q.page ?? 0));
-      const size = Math.max(1, Math.min(Number(q.size ?? 20), 20));
+      const size = Math.max(1, Math.min(Number(q.size ?? 10), 10));
       const accountIds = (Array.isArray(q.accountIds) ? q.accountIds : String(q.accountIds ?? '').split(','))
         .map(Number).filter((id) => Number.isInteger(id) && id > 0);
       const state = String(q.state ?? '').toUpperCase();

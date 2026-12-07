@@ -75,35 +75,41 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Incidents pagination', () => {
-  it('shows twenty incidents and navigates with correct positions and boundaries', () => {
+  it('shows ten incidents and navigates with correct positions and boundaries', () => {
     render(view());
 
-    expect(document.querySelectorAll('.xp-grid > .xp-card')).toHaveLength(20);
+    expect(document.querySelectorAll('.xp-grid > .xp-card')).toHaveLength(10);
     expect(screen.getByText('Incident 1')).toBeInTheDocument();
-    expect(screen.queryByText('Incident 21')).not.toBeInTheDocument();
-    expect(screen.getByText('Showing 1–20 of 45 incidents')).toBeInTheDocument();
-    expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+    expect(screen.queryByText('Incident 11')).not.toBeInTheDocument();
+    expect(screen.getByText('Showing 1–10 of 45 incidents')).toBeInTheDocument();
+    expect(screen.getByText('Page 1 of 5')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByText('Incident 21')).toBeInTheDocument();
-    expect(screen.getByText('Showing 21–40 of 45 incidents')).toBeInTheDocument();
-    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Incident 11')).toBeInTheDocument();
+    expect(screen.getByText('Showing 11–20 of 45 incidents')).toBeInTheDocument();
+    expect(screen.getByText('Page 2 of 5')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
     expect(mocks.useIncidents).toHaveBeenLastCalledWith(
       { accountIds: [1], from: '2026-12-07T09:00:00.000Z', to: '2026-12-07T10:00:00.000Z' },
-      { page: 1, size: 20 },
+      { page: 1, size: 10 },
     );
 
+    fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+    expect(screen.getByText('Page 1 of 5')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(document.querySelectorAll('.xp-grid > .xp-card')).toHaveLength(5);
+    expect(screen.getByText('Incident 41')).toBeInTheDocument();
     expect(screen.getByText('Showing 41–45 of 45 incidents')).toBeInTheDocument();
-    expect(screen.getByText('Page 3 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Page 5 of 5')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
-    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
   });
 
   it('loads a linked incident outside the first page and selected time range', () => {
@@ -128,7 +134,7 @@ describe('Incidents pagination', () => {
     render(view('/xampulse/alerts?view=incidents&incident=99'));
 
     expect(mocks.useIncident).toHaveBeenLastCalledWith(99);
-    expect(mocks.useIncidents).toHaveBeenLastCalledWith(mocks.context.scope, { page: 0, size: 20 });
+    expect(mocks.useIncidents).toHaveBeenLastCalledWith(mocks.context.scope, { page: 0, size: 10 });
     expect(screen.getByText('Linked incident 99')).toBeInTheDocument();
     expect(screen.getByText('Linked incident 99 is outside the current page or selected time range.')).toBeInTheDocument();
     expect(screen.getByText('Linked incident fired again')).toBeInTheDocument();
@@ -136,27 +142,27 @@ describe('Incidents pagination', () => {
     expect(card).not.toBeNull();
     expect(within(card as HTMLElement).getByRole('button', { name: 'Timeline' })).toHaveAttribute('aria-expanded', 'true');
     expect(within(card as HTMLElement).getByRole('button', { name: 'Acknowledge' })).toBeEnabled();
-    expect(document.querySelectorAll('.xp-grid > .xp-card')).toHaveLength(20);
-    expect(screen.getByText('Showing 1–20 of 45 incidents')).toBeInTheDocument();
+    expect(document.querySelectorAll('.xp-grid > .xp-card')).toHaveLength(10);
+    expect(screen.getByText('Showing 1–10 of 45 incidents')).toBeInTheDocument();
   });
 
   it('returns to page one when the account filter or selected range changes', async () => {
     const rendered = render(view());
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Page 2 of 5')).toBeInTheDocument();
 
     mocks.context.effectiveAccountIds = [2];
     mocks.context.scope = { ...mocks.context.scope, accountIds: [2] };
     rendered.rerender(view());
-    await waitFor(() => expect(screen.getByText('Page 1 of 3')).toBeInTheDocument());
-    expect(mocks.useIncidents).toHaveBeenLastCalledWith(mocks.context.scope, { page: 0, size: 20 });
+    await waitFor(() => expect(screen.getByText('Page 1 of 5')).toBeInTheDocument());
+    expect(mocks.useIncidents).toHaveBeenLastCalledWith(mocks.context.scope, { page: 0, size: 10 });
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Page 2 of 5')).toBeInTheDocument();
     mocks.context.range = '6h';
     mocks.context.scope = { accountIds: [2], from: '2026-12-07T04:00:00.000Z', to: '2026-12-07T10:00:00.000Z' };
     rendered.rerender(view());
-    await waitFor(() => expect(screen.getByText('Page 1 of 3')).toBeInTheDocument());
-    expect(mocks.useIncidents).toHaveBeenLastCalledWith(mocks.context.scope, { page: 0, size: 20 });
+    await waitFor(() => expect(screen.getByText('Page 1 of 5')).toBeInTheDocument());
+    expect(mocks.useIncidents).toHaveBeenLastCalledWith(mocks.context.scope, { page: 0, size: 10 });
   });
 });
