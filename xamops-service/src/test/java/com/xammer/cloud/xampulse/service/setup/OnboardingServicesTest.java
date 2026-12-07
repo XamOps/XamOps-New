@@ -40,6 +40,7 @@ class OnboardingServicesTest {
     private final XpAgentCredentialRepository credentials = mock(XpAgentCredentialRepository.class);
     private final LogSourceService sources = mock(LogSourceService.class);
     private final InstanceCandidateService candidates = mock(InstanceCandidateService.class);
+    private final AuditService audit = mock(AuditService.class);
     private final StsClient sts = mock(StsClient.class);
     private final Map<String, XpAccountRegion> regionRows = new HashMap<>();
     private XpAccountConfig stored;
@@ -58,11 +59,12 @@ class OnboardingServicesTest {
         RetentionPolicyService retention = new RetentionPolicyService(validator);
         service = new XamPulseSetupService(configs, regions, agents, credentials, validator, retention, new BucketSnippetService(retention),
                 templates, new ExternalIdService(), new TrustPanelService(props), new CustomerCostEstimator(), candidates, sources, props, sts,
-                mock(AuditService.class));
+                audit);
         account = new CloudAccount();
         account.setId(7L);
         account.setAwsAccountId(AWS);
         when(configs.findByCloudAccountId(7L)).thenAnswer(i -> Optional.ofNullable(stored));
+        when(configs.findByCloudAccountIdForUpdate(7L)).thenAnswer(i -> Optional.ofNullable(stored));
         when(configs.save(any())).thenAnswer(i -> {
             stored = i.getArgument(0);
             return stored;
@@ -88,6 +90,16 @@ class OnboardingServicesTest {
 
     private static XpSetupPlanRequest.RegionSelection inst(String region, int n) {
         return new XpSetupPlanRequest.RegionSelection(region, "INSTANCES", ids(n), null, null, null);
+    }
+
+    private static XpInstanceCandidate candidate(String instanceId, String region, String state, Boolean ssmManaged,
+                                                 Map<String, String> tags) {
+        return new XpInstanceCandidate(instanceId, instanceId, region, "LINUX", state, tags, ssmManaged, false,
+                "T1", new XpAgentInfo(null, null, "NONE"));
+    }
+
+    private static XpAddInstancesResponse.RegionAction action(XpAddInstancesResponse response, String region) {
+        return response.actions().stream().filter(a -> region.equals(a.region())).findFirst().orElseThrow();
     }
 
     private static Map<String, String> params(String url) {
@@ -386,6 +398,233 @@ class OnboardingServicesTest {
         assertThrows(XamPulseException.class, () -> service.regionPlan(account, "us-west-2", new XpRegionPlanRequest("INSTANCES", ids(1), null, null, null), null, "ip"));
     }
 
+    // ------------------------------------------------------------------ additive instance targets
+
+    @Test
+    void additiveExplicitTargetsUnionSixPlusOneAndRepeatWithFullParameters() {
+        service.plan(account, planCreate(inst("ap-south-1", 6)), null, "ip");
+        stackIsLive("ap-south-1", "stack-id");
+        stored.setState("CONNECTED");
+        when(candidates.candidates(account)).thenReturn(ids(8).stream()
+                .map(id -> candidate(id, "ap-south-1", "running", true, Map.of()))
+                .toList());
+        clearInvocations(regions, agents, credentials, audit);
+
+        String added = ids(7).get(6);
+        XpAddInstancesResponse first = service.addInstances(account,
+                new XpAddInstancesRequest(List.of(added, added)), null, "ip");
+
+        assertEquals(6, first.retainedInScope());
+        assertEquals(1, first.selectedNew());
+        assertEquals(0, first.alreadyInScope());
+        assertEquals(7, first.inScopeAfterSave());
+        assertEquals("[\"" + String.join("\",\"", ids(7)) + "\"]",
+                regionRows.get("ap-south-1").getTargetInstanceIdsJson());
+        XpAddInstancesResponse.RegionAction firstAction = action(first, "ap-south-1");
+        assertEquals(XpAddInstancesResponse.ActionKind.APPROVE_STACK, firstAction.kind());
+        assertEquals(List.of(added), firstAction.instanceIds(), "the request is de-duplicated without changing order");
+        assertEquals("UPDATE", firstAction.stackLink().action());
+        assertEquals("InstanceIds", firstAction.stackLink().parameters().get("TargetMode"));
+        assertEquals(String.join(",", ids(7)), firstAction.stackLink().parameters().get("InstanceIds"));
+
+        String concurrentlyAdded = ids(8).get(7);
+        XpAddInstancesResponse serialized = service.addInstances(account,
+                new XpAddInstancesRequest(List.of(concurrentlyAdded)), null, "ip");
+        assertEquals(7, serialized.retainedInScope());
+        assertEquals(1, serialized.selectedNew());
+        assertEquals(8, serialized.inScopeAfterSave());
+        assertEquals("[\"" + String.join("\",\"", ids(8)) + "\"]",
+                regionRows.get("ap-south-1").getTargetInstanceIdsJson(),
+                "the next account-lock holder starts from the preceding union");
+
+        XpAddInstancesResponse repeated = service.addInstances(account,
+                new XpAddInstancesRequest(List.of(added)), null, "ip");
+        assertEquals(8, repeated.retainedInScope());
+        assertEquals(0, repeated.selectedNew());
+        assertEquals(1, repeated.alreadyInScope());
+        assertEquals(8, repeated.inScopeAfterSave());
+        assertEquals(Map.of("TargetMode", "InstanceIds", "InstanceIds", String.join(",", ids(8))),
+                action(repeated, "ap-south-1").stackLink().parameters(),
+                "a retry before AWS approval still carries the complete desired target set");
+
+        verify(regions, times(2)).save(regionRows.get("ap-south-1"));
+        verify(agents, never()).save(any());
+        verifyNoInteractions(credentials);
+        verify(audit, times(3)).record(isNull(), eq(7L), eq("setup.instances-add"),
+                argThat(detail -> detail.equals("count=1 regions=[ap-south-1]")
+                        && !detail.contains(added) && !detail.contains(concurrentlyAdded)), eq("ip"));
+    }
+
+    @Test
+    void additiveTagTargetsReturnExactManualActionWithoutChangingRuleTargetsOrTags() {
+        XpSetupPlanRequest.RegionSelection tag = new XpSetupPlanRequest.RegionSelection(
+                "ap-south-1", "TAG", null, "xamops:observe", "yes", null);
+        service.plan(account, planCreate(tag), null, "ip");
+        stackIsLive("ap-south-1", "stack-id");
+        stored.setState("CONNECTED");
+        XpAccountRegion row = regionRows.get("ap-south-1");
+        row.setTargetInstanceIdsJson("[\"i-0aaaaaaaaaaaaaaaa\"]");
+        Map<String, String> newTags = Map.of("Name", "seventh", "owner", "payments");
+        List<XpInstanceCandidate> seen = new ArrayList<>();
+        for (String id : ids(6)) {
+            seen.add(candidate(id, "ap-south-1", "running", true,
+                    Map.of("Name", id, "xamops:observe", "yes")));
+        }
+        seen.add(candidate(ids(7).get(6), "ap-south-1", "running", true, newTags));
+        when(candidates.candidates(account)).thenReturn(seen);
+        clearInvocations(regions, agents, credentials, audit);
+
+        XpAddInstancesResponse response = service.addInstances(account,
+                new XpAddInstancesRequest(List.of(ids(7).get(6))), null, "ip");
+
+        assertEquals(6, response.retainedInScope());
+        assertEquals(1, response.selectedNew());
+        assertEquals(7, response.inScopeAfterSave());
+        XpAddInstancesResponse.RegionAction manual = action(response, "ap-south-1");
+        assertEquals(XpAddInstancesResponse.ActionKind.APPLY_TAG, manual.kind());
+        assertEquals("xamops:observe", manual.tagKey());
+        assertEquals("yes", manual.tagValue());
+        assertNull(manual.stackLink());
+        assertEquals("TAG", row.getTargetMode());
+        assertEquals("[\"i-0aaaaaaaaaaaaaaaa\"]", row.getTargetInstanceIdsJson());
+        assertEquals("xamops:observe", row.getObserveTagKey());
+        assertEquals("yes", row.getObserveTagValue());
+        assertEquals(Map.of("Name", "seventh", "owner", "payments"), newTags,
+                "the API never edits the instance's existing tags");
+
+        row.setState("FAILED");
+        XpAddInstancesResponse retry = service.addInstances(account,
+                new XpAddInstancesRequest(List.of(ids(7).get(6))), null, "ip");
+        XpAddInstancesResponse.RegionAction both = action(retry, "ap-south-1");
+        assertEquals(XpAddInstancesResponse.ActionKind.APPLY_TAG_AND_APPROVE_STACK, both.kind());
+        assertEquals("CREATE", both.stackLink().action());
+        Map<String, String> create = params(both.stackLink().quickCreateUrl());
+        assertEquals("Tag", create.get("param_TargetMode"));
+        assertEquals("xamops:observe", create.get("param_ObserveTagKey"));
+        assertEquals("yes", create.get("param_ObserveTagValue"));
+
+        verify(regions, never()).save(any());
+        verify(agents, never()).save(any());
+        verifyNoInteractions(credentials);
+    }
+
+    @Test
+    void oneAddRequestBuildsIndependentExplicitTagAndNewRegionActions() {
+        XpSetupPlanRequest.RegionSelection tag = new XpSetupPlanRequest.RegionSelection(
+                "eu-west-1", "TAG", null, "team", "observe", null);
+        service.plan(account, planCreate(inst("ap-south-1", 1), tag), null, "ip");
+        regionRows.get("ap-south-1").setState("OK");
+        regionRows.get("ap-south-1").setStackId("home-stack");
+        regionRows.get("eu-west-1").setState("OK");
+        regionRows.get("eu-west-1").setStackId("tag-stack");
+        regionRows.get("eu-west-1").setTargetInstanceIdsJson("[\"i-0bbbbbbbbbbbbbbbb\"]");
+        stored.setState("CONNECTED");
+        when(candidates.candidates(account)).thenReturn(List.of(
+                candidate(ids(1).get(0), "ap-south-1", "running", true, Map.of()),
+                candidate(ids(2).get(1), "eu-west-1", "running", true, Map.of("team", "observe")),
+                candidate(ids(3).get(2), "ap-south-1", "running", true, Map.of()),
+                candidate(ids(4).get(3), "eu-west-1", "running", true, Map.of("owner", "ops")),
+                candidate(ids(5).get(4), "us-west-2", "running", true, Map.of())));
+        clearInvocations(regions, agents, credentials, audit);
+
+        XpAddInstancesResponse response = service.addInstances(account,
+                new XpAddInstancesRequest(List.of(ids(3).get(2), ids(4).get(3), ids(5).get(4))), null, "ip");
+
+        assertEquals(2, response.retainedInScope());
+        assertEquals(3, response.selectedNew());
+        assertEquals(5, response.inScopeAfterSave());
+        assertEquals(3, response.actions().size());
+        assertEquals(XpAddInstancesResponse.ActionKind.APPROVE_STACK, action(response, "ap-south-1").kind());
+        assertEquals("UPDATE", action(response, "ap-south-1").stackLink().action());
+        assertEquals(XpAddInstancesResponse.ActionKind.APPLY_TAG, action(response, "eu-west-1").kind());
+        assertEquals("team", action(response, "eu-west-1").tagKey());
+        assertEquals("observe", action(response, "eu-west-1").tagValue());
+        assertEquals(XpAddInstancesResponse.ActionKind.APPROVE_STACK, action(response, "us-west-2").kind());
+        assertEquals("CREATE", action(response, "us-west-2").stackLink().action());
+        assertEquals("[\"" + ids(1).get(0) + "\",\"" + ids(3).get(2) + "\"]",
+                regionRows.get("ap-south-1").getTargetInstanceIdsJson());
+        assertEquals("TAG", regionRows.get("eu-west-1").getTargetMode());
+        assertEquals("[\"i-0bbbbbbbbbbbbbbbb\"]", regionRows.get("eu-west-1").getTargetInstanceIdsJson());
+        assertEquals("INSTANCES", regionRows.get("us-west-2").getTargetMode());
+        verify(regions, times(2)).save(any());
+        verify(agents, never()).save(any());
+        verifyNoInteractions(credentials);
+    }
+
+    @Test
+    void allManagedTargetsRemainUnchangedAndNeedNoReselection() {
+        XpSetupPlanRequest.RegionSelection all = new XpSetupPlanRequest.RegionSelection(
+                "ap-south-1", "ALL_MANAGED", null, null, null, true);
+        service.plan(account, planCreate(all), null, "ip");
+        regionRows.get("ap-south-1").setState("OK");
+        stored.setState("CONNECTED");
+        when(candidates.candidates(account)).thenReturn(List.of(
+                candidate(ids(1).get(0), "ap-south-1", "running", true, Map.of())));
+        clearInvocations(regions, agents, credentials, audit);
+
+        XpAddInstancesResponse response = service.addInstances(account,
+                new XpAddInstancesRequest(ids(1)), null, "ip");
+
+        assertEquals(1, response.retainedInScope());
+        assertEquals(0, response.selectedNew());
+        assertEquals(1, response.alreadyInScope());
+        assertEquals(1, response.inScopeAfterSave());
+        assertTrue(response.actions().isEmpty());
+        assertEquals("ALL_MANAGED", regionRows.get("ap-south-1").getTargetMode());
+        verify(regions, never()).save(any());
+    }
+
+    @Test
+    void invalidUnknownStoppedAndSsmIneligibleSelectionsNeverPartiallyWrite() {
+        service.plan(account, planCreate(inst("ap-south-1", 1)), null, "ip");
+        stored.setState("CONNECTED");
+        String originalTargets = regionRows.get("ap-south-1").getTargetInstanceIdsJson();
+        XpInstanceCandidate existing = candidate(ids(1).get(0), "ap-south-1", "running", true, Map.of());
+        XpInstanceCandidate validNew = candidate(ids(2).get(1), "ap-south-1", "running", true, Map.of());
+        String invalidId = ids(3).get(2);
+        List<List<XpInstanceCandidate>> inventories = List.of(
+                List.of(existing, validNew),
+                List.of(existing, validNew, candidate(invalidId, "ap-south-1", "stopped", true, Map.of())),
+                List.of(existing, validNew, candidate(invalidId, "ap-south-1", "running", false, Map.of())),
+                List.of(existing, validNew, candidate(invalidId, "ap-south-1", "running", null, Map.of())));
+
+        for (List<XpInstanceCandidate> inventory : inventories) {
+            when(candidates.candidates(account)).thenReturn(inventory);
+            clearInvocations(regions, agents, credentials, audit);
+
+            XamPulseException error = assertThrows(XamPulseException.class, () -> service.addInstances(account,
+                    new XpAddInstancesRequest(List.of(validNew.instanceId(), invalidId)), null, "ip"));
+
+            assertEquals("XP_INVALID_REQUEST", error.getCode());
+            assertEquals(originalTargets, regionRows.get("ap-south-1").getTargetInstanceIdsJson());
+            verify(regions, never()).save(any());
+            verify(audit, never()).record(any(), any(), any(), any(), any());
+            verify(agents, never()).save(any());
+            verifyNoInteractions(credentials);
+        }
+    }
+
+    @Test
+    void additiveRequestsRequireASetUpAccountAndAreCappedBeforeDiscovery() {
+        XamPulseException missing = assertThrows(XamPulseException.class, () -> service.addInstances(account,
+                new XpAddInstancesRequest(ids(1)), null, "ip"));
+        assertEquals("XP_NOT_SET_UP", missing.getCode());
+
+        service.plan(account, planCreate(inst("ap-south-1", 1)), null, "ip");
+        stored.setState("CONNECTED");
+        clearInvocations(candidates, regions, audit);
+        XamPulseException tooMany = assertThrows(XamPulseException.class, () -> service.addInstances(account,
+                new XpAddInstancesRequest(ids(501)), null, "ip"));
+        assertEquals("XP_INVALID_REQUEST", tooMany.getCode());
+        verifyNoInteractions(candidates);
+        verify(regions, never()).save(any());
+
+        stored.setState("DISCONNECTED");
+        XamPulseException disconnected = assertThrows(XamPulseException.class, () -> service.addInstances(account,
+                new XpAddInstancesRequest(ids(1)), null, "ip"));
+        assertEquals("XP_NOT_SET_UP", disconnected.getCode());
+    }
+
     // ------------------------------------------------------------------ collection control
 
     private XpAgent liveAgent() {
@@ -461,7 +700,30 @@ class OnboardingServicesTest {
         assertEquals(33, o.coveragePct());
         assertEquals(now, o.lastDataAt());
         assertEquals(2, o.regions().size());
+        XpSetupRegion configured = o.regions().stream().filter(r -> r.region().equals("ap-south-1")).findFirst().orElseThrow();
+        assertEquals(Boolean.TRUE, configured.configured());
+        assertEquals(ids(1), configured.targetInstanceIds());
+        assertNull(configured.tagKey());
+        XpSetupRegion discoveredOnly = o.regions().stream().filter(r -> r.region().equals("eu-west-1")).findFirst().orElseThrow();
+        assertEquals(Boolean.FALSE, discoveredOnly.configured());
+        assertNull(discoveredOnly.targetInstanceIds());
         assertFalse(o.demo());
+    }
+
+    @Test
+    void overviewReportsTheExactPersistedTagRule() {
+        XpSetupPlanRequest.RegionSelection tag = new XpSetupPlanRequest.RegionSelection(
+                "ap-south-1", "TAG", null, "xamops:observe", "production", null);
+        service.plan(account, planCreate(tag), null, "ip");
+        when(candidates.candidates(account)).thenReturn(List.of());
+
+        XpSetupRegion region = service.overview(account).regions().get(0);
+
+        assertEquals(Boolean.TRUE, region.configured());
+        assertEquals("TAG", region.targetMode());
+        assertNull(region.targetInstanceIds());
+        assertEquals("xamops:observe", region.tagKey());
+        assertEquals("production", region.tagValue());
     }
 
     @Test

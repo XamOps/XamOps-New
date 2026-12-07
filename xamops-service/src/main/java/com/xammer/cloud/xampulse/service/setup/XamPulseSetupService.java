@@ -99,8 +99,12 @@ public class XamPulseSetupService {
             XpAccountRegion row = rows.get(e.getKey());
             int covered = (int) e.getValue().stream().filter(c -> c.inScope() && "running".equals(c.state())).count();
             int reporting = (int) e.getValue().stream().filter(c -> "ACTIVE".equals(c.agent().status())).count();
+            List<String> targetIds = row != null && (row.getTargetMode() == null || "INSTANCES".equals(row.getTargetMode()))
+                    ? targetIdsOf(row) : null;
             regionOut.add(new XpSetupRegion(e.getKey(), e.getValue().size(), row == null ? "NONE" : stackState(row.getState()),
-                    row == null ? "INSTANCES" : row.getTargetMode(), covered, reporting));
+                    row == null ? "INSTANCES" : row.getTargetMode(), covered, reporting, row != null, targetIds,
+                    row != null && "TAG".equals(row.getTargetMode()) ? row.getObserveTagKey() : null,
+                    row != null && "TAG".equals(row.getTargetMode()) ? row.getObserveTagValue() : null));
         }
         int total = all.size();
         int running = (int) all.stream().filter(c -> "running".equals(c.state())).count();
@@ -283,6 +287,160 @@ public class XamPulseSetupService {
         return link;
     }
 
+    /**
+     * Adds instances to the persisted target scope without invoking the replacement semantics of {@link #regionPlan}.
+     * The account row lock serialises additions across every region of one account, so each explicit target union starts
+     * from the result of the preceding committed addition.
+     */
+    @Transactional
+    public XpAddInstancesResponse addInstances(CloudAccount account, XpAddInstancesRequest req,
+                                               ClientUserDetails user, String ip) {
+        XpAccountConfig cfg = configs.findByCloudAccountIdForUpdate(account.getId())
+                .orElseThrow(XamPulseException::notSetUp);
+        XpAccountState state = SetupStateMachine.parse(cfg.getState());
+        if (state == XpAccountState.NOT_SET_UP || state == XpAccountState.DISCONNECTED) {
+            throw XamPulseException.notSetUp();
+        }
+        if (req == null || req.instanceIds() == null || req.instanceIds().isEmpty()) {
+            throw XamPulseException.invalid("Select at least one instance to add.");
+        }
+        if (req.instanceIds().size() > SetupPlanValidator.MAX_IDS_PER_REGION) {
+            throw XamPulseException.invalid("No more than " + SetupPlanValidator.MAX_IDS_PER_REGION
+                    + " instances can be added at once.");
+        }
+
+        List<String> requestedIds = new ArrayList<>(new LinkedHashSet<>(req.instanceIds()));
+        Map<String, XpInstanceCandidate> candidateById = new LinkedHashMap<>();
+        for (XpInstanceCandidate candidate : candidates.candidates(account)) {
+            if (candidate.instanceId() != null) {
+                candidateById.putIfAbsent(candidate.instanceId(), candidate);
+            }
+        }
+        Map<String, XpAccountRegion> rowByRegion = new LinkedHashMap<>();
+        for (XpAccountRegion row : regions.findByCloudAccountId(account.getId())) {
+            rowByRegion.putIfAbsent(row.getRegion(), row);
+        }
+
+        Map<String, Boolean> scopeBefore = new HashMap<>();
+        int retainedInScope = 0;
+        for (XpInstanceCandidate candidate : candidateById.values()) {
+            boolean covered = candidateInScope(rowByRegion.get(candidate.region()), candidate);
+            scopeBefore.put(candidate.instanceId(), covered);
+            if (covered) {
+                retainedInScope++;
+            }
+        }
+
+        List<String> errors = new ArrayList<>();
+        Map<String, List<String>> idsByRegion = new LinkedHashMap<>();
+        int alreadyInScope = 0;
+        int selectedNew = 0;
+        for (String instanceId : requestedIds) {
+            if (instanceId == null || !SetupPlanValidator.INSTANCE_ID.matcher(instanceId).matches()) {
+                errors.add(String.valueOf(instanceId) + " is not a valid EC2 instance id.");
+                continue;
+            }
+            XpInstanceCandidate candidate = candidateById.get(instanceId);
+            if (candidate == null) {
+                errors.add(instanceId + " is not a discovered instance in this account.");
+                continue;
+            }
+            if (candidate.region() == null || !SetupPlanValidator.REGION.matcher(candidate.region()).matches()) {
+                errors.add(instanceId + " does not have a valid AWS region.");
+                continue;
+            }
+            boolean covered = Boolean.TRUE.equals(scopeBefore.get(instanceId));
+            if (covered) {
+                alreadyInScope++;
+            } else {
+                selectedNew++;
+                if (!"running".equalsIgnoreCase(candidate.state())) {
+                    errors.add(instanceId + " must be running before it can be added.");
+                }
+                if (!Boolean.TRUE.equals(candidate.ssmManaged())) {
+                    errors.add(instanceId + " must be online in AWS Systems Manager before it can be added.");
+                }
+            }
+            idsByRegion.computeIfAbsent(candidate.region(), ignored -> new ArrayList<>()).add(instanceId);
+        }
+
+        Map<String, List<String>> mergedExplicitIds = new LinkedHashMap<>();
+        for (Map.Entry<String, List<String>> entry : idsByRegion.entrySet()) {
+            XpAccountRegion row = rowByRegion.get(entry.getKey());
+            String mode = row == null || row.getTargetMode() == null ? "INSTANCES" : row.getTargetMode();
+            if ("INSTANCES".equals(mode)) {
+                LinkedHashSet<String> merged = new LinkedHashSet<>(row == null ? List.of() : targetIdsOf(row));
+                merged.addAll(entry.getValue());
+                if (merged.size() > SetupPlanValidator.MAX_IDS_PER_REGION) {
+                    errors.add(entry.getKey() + " would have more than " + SetupPlanValidator.MAX_IDS_PER_REGION
+                            + " explicit instance targets. Use the existing tag or all-managed targeting options instead.");
+                }
+                mergedExplicitIds.put(entry.getKey(), List.copyOf(merged));
+            }
+        }
+        if (!errors.isEmpty()) {
+            throw new XamPulseException("XP_INVALID_REQUEST", 400, errors.get(0), Map.of("errors", List.copyOf(errors)));
+        }
+
+        List<XpAddInstancesResponse.RegionAction> actions = new ArrayList<>();
+        for (Map.Entry<String, List<String>> entry : idsByRegion.entrySet()) {
+            String region = entry.getKey();
+            List<String> selected = List.copyOf(entry.getValue());
+            XpAccountRegion row = rowByRegion.get(region);
+            String mode = row == null || row.getTargetMode() == null ? "INSTANCES" : row.getTargetMode();
+            switch (mode) {
+                case "TAG" -> {
+                    boolean needsTag = selected.stream().anyMatch(id -> !Boolean.TRUE.equals(scopeBefore.get(id)));
+                    boolean needsStackApproval = !"OK".equals(row.getState());
+                    if (needsTag || needsStackApproval) {
+                        XpSetupPlanRequest.RegionSelection selection = selectionOf(row);
+                        XpStackLink stackLink = needsStackApproval
+                                ? additiveStackLink(account, cfg, row, selection, List.of()) : null;
+                        XpAddInstancesResponse.ActionKind kind = needsTag && needsStackApproval
+                                ? XpAddInstancesResponse.ActionKind.APPLY_TAG_AND_APPROVE_STACK
+                                : needsTag ? XpAddInstancesResponse.ActionKind.APPLY_TAG
+                                : XpAddInstancesResponse.ActionKind.APPROVE_STACK;
+                        actions.add(new XpAddInstancesResponse.RegionAction(region, kind, selected,
+                                row.getObserveTagKey(), row.getObserveTagValue(), stackLink));
+                    }
+                }
+                case "ALL_MANAGED" -> {
+                    if (!"OK".equals(row.getState())) {
+                        XpSetupPlanRequest.RegionSelection selection = selectionOf(row);
+                        actions.add(new XpAddInstancesResponse.RegionAction(region,
+                                XpAddInstancesResponse.ActionKind.APPROVE_STACK, selected, null, null,
+                                additiveStackLink(account, cfg, row, selection, List.of())));
+                    }
+                }
+                default -> {
+                    List<String> merged = mergedExplicitIds.get(region);
+                    if (row == null) {
+                        row = newExplicitRegion(account, cfg, region, merged);
+                        regions.save(row);
+                        rowByRegion.put(region, row);
+                    } else {
+                        List<String> storedIds = targetIdsOf(row);
+                        if (!"INSTANCES".equals(row.getTargetMode()) || !storedIds.equals(merged)) {
+                            row.setTargetMode("INSTANCES");
+                            row.setTargetInstanceIdsJson(write(merged));
+                            regions.save(row);
+                        }
+                    }
+                    XpSetupPlanRequest.RegionSelection selection = new XpSetupPlanRequest.RegionSelection(
+                            region, "INSTANCES", merged, null, null, null);
+                    actions.add(new XpAddInstancesResponse.RegionAction(region,
+                            XpAddInstancesResponse.ActionKind.APPROVE_STACK, selected, null, null,
+                            additiveStackLink(account, cfg, row, selection, chunk(merged))));
+                }
+            }
+        }
+
+        audit.record(user, account.getId(), "setup.instances-add",
+                "count=" + requestedIds.size() + " regions=" + idsByRegion.keySet(), ip);
+        return new XpAddInstancesResponse(retainedInScope, selectedNew, alreadyInScope,
+                retainedInScope + selectedNew, actions);
+    }
+
     // ------------------------------------------------------------------ collection control
 
     @Transactional
@@ -341,6 +499,70 @@ public class XamPulseSetupService {
                 agents.save(a);
             }
         }
+    }
+
+    private static boolean candidateInScope(XpAccountRegion row, XpInstanceCandidate candidate) {
+        return InstanceCandidateService.inScope(row,
+                new InstanceCandidateService.Seen(candidate.instanceId(), candidate.name(), candidate.region(),
+                        candidate.state(), candidate.tags(), candidate.platform()),
+                Boolean.TRUE.equals(candidate.ssmManaged()));
+    }
+
+    private static List<String> targetIdsOf(XpAccountRegion row) {
+        if (row == null || row.getTargetInstanceIdsJson() == null || row.getTargetInstanceIdsJson().isBlank()) {
+            return List.of();
+        }
+        try {
+            return new ArrayList<>(JSON.readValue(row.getTargetInstanceIdsJson(), new TypeReference<List<String>>() {}));
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    private XpAccountRegion newExplicitRegion(CloudAccount account, XpAccountConfig cfg, String region, List<String> instanceIds) {
+        boolean home = Objects.equals(region, cfg.getHomeRegion());
+        XamPulseTemplateService.Template template = templates.template(!home);
+        XpAccountRegion row = new XpAccountRegion();
+        row.setCloudAccountId(account.getId());
+        row.setRegion(region);
+        row.setKind(home ? "GLOBAL" : "REGIONAL");
+        row.setStackName(home ? cfg.getStackName() : templates.regionalStackName(account.getAwsAccountId(), region));
+        row.setTemplateVersion(XamPulseTemplateService.TEMPLATE_VERSION);
+        row.setTemplateSha256(template.sha256());
+        row.setState("NONE");
+        row.setTargetMode("INSTANCES");
+        row.setTargetInstanceIdsJson(write(instanceIds));
+        return row;
+    }
+
+    /** Add always returns the complete target parameters; a repeated request can therefore resume an unapproved update. */
+    private XpStackLink additiveStackLink(CloudAccount account, XpAccountConfig cfg, XpAccountRegion row,
+                                          XpSetupPlanRequest.RegionSelection selection, List<List<String>> chunks) {
+        String region = row.getRegion();
+        boolean home = Objects.equals(region, cfg.getHomeRegion());
+        String kind = row.getKind() == null ? (home ? "GLOBAL" : "REGIONAL") : row.getKind();
+        String defaultName = home ? cfg.getStackName() : templates.regionalStackName(account.getAwsAccountId(), region);
+        String stackName = row.getStackName() == null || row.getStackName().isBlank() ? defaultName : row.getStackName();
+        if ("OK".equals(row.getState())) {
+            String stackId = row.getStackId() == null || row.getStackId().isBlank() ? stackName : row.getStackId();
+            return XpStackLink.update(region, kind, stackName, templates.updateStackUrl(region, stackId),
+                    targetParams(selection, chunks));
+        }
+
+        XamPulseTemplateService.Template template = templates.template(!home);
+        Map<String, String> parameters;
+        if (home) {
+            XpSetupPlanRequest asPlan = new XpSetupPlanRequest(
+                    new XpSetupPlanRequest.Bucket(cfg.getBucketMode(), cfg.getBucketName(), cfg.getBucketRegion()),
+                    new XpSetupPlanRequest.Kms(kmsModeOf(cfg), cfg.getKmsKeyArn()), cfg.getHomeRegion(),
+                    List.of(selection), retentionOf(cfg), null);
+            parameters = globalParams(account.getAwsAccountId(), cfg, asPlan, externalIds.getOrCreate(cfg),
+                    kmsParam(kmsModeOf(cfg)), cfg.getKmsKeyArn(), selection, chunks);
+        } else {
+            parameters = regionalParams(selection, chunks);
+        }
+        return XpStackLink.create(region, kind, stackName,
+                templates.quickCreateUrl(region, templates.templateUrl(template), stackName, parameters));
     }
 
     private void upsertRegion(Long accountId, String region, String kind, String stackName,

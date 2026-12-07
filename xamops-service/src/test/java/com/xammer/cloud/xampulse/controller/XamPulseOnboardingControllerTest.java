@@ -119,6 +119,7 @@ class XamPulseOnboardingControllerTest {
         r.add(get(base + "/instances"));
         r.add(get(base + "/buckets"));
         r.add(json(post(base + "/setup-plan"), "{}"));
+        r.add(json(post(base + "/instances/add"), "{\"instanceIds\":[\"i-0123456789abcdef0\"]}"));
         r.add(get(base + "/stack-status"));
         r.add(post(base + "/verify"));
         r.add(get(base + "/checklist/stream"));
@@ -175,7 +176,7 @@ class XamPulseOnboardingControllerTest {
         mvc.perform(get(base).param("page", "2")).andExpect(jsonPath("$.items.length()").value(20));
         mvc.perform(get(base).param("q", "WEB-1")).andExpect(jsonPath("$.items[0].name").value("web-10"));
         mvc.perform(get(base).param("state", "stopped")).andExpect(jsonPath("$.total").value(40));
-        mvc.perform(get(base).param("q", "eu-west").param("size", "1000")).andExpect(jsonPath("$.total").value(60)).andExpect(jsonPath("$.size").value(200));
+        mvc.perform(get(base).param("q", "eu-west").param("size", "1000")).andExpect(jsonPath("$.total").value(60)).andExpect(jsonPath("$.size").value(500));
         mvc.perform(get(base).param("page", "99")).andExpect(jsonPath("$.items.length()").value(0));
     }
 
@@ -191,6 +192,32 @@ class XamPulseOnboardingControllerTest {
         when(disconnect.disconnect(any(), any(), any(), any())).thenReturn(new XpDisconnectResponse("job", List.of(new XpStackDeletionLink("ap-south-1", "https://x"))));
         mvc.perform(json(post("/api/xamops/xampulse/accounts/" + MINE + "/disconnect"), "{\"purgeHotData\":false,\"confirm\":\"DISCONNECT\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.stackDeletionLinks[0].region").value("ap-south-1"));
+    }
+
+    @Test
+    void additiveInstanceRequestsAreForwardedWithTheCallerAddressAndResponseShape() throws Exception {
+        String instanceId = "i-0123456789abcdef0";
+        XpStackLink stack = XpStackLink.update("ap-south-1", "GLOBAL", "XamOpsXamPulse-123456789012",
+                "https://console.aws.amazon.com/cloudformation/home", Map.of(
+                        "TargetMode", "InstanceIds", "InstanceIds", instanceId));
+        when(setup.addInstances(any(), any(), any(), any())).thenReturn(new XpAddInstancesResponse(6, 1, 0, 7,
+                List.of(new XpAddInstancesResponse.RegionAction("ap-south-1",
+                        XpAddInstancesResponse.ActionKind.APPROVE_STACK, List.of(instanceId), null, null, stack))));
+
+        mvc.perform(json(post("/api/xamops/xampulse/accounts/" + MINE + "/instances/add")
+                        .header("X-Forwarded-For", "9.9.9.9, 10.0.0.1"),
+                        "{\"instanceIds\":[\"" + instanceId + "\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.retainedInScope").value(6))
+                .andExpect(jsonPath("$.selectedNew").value(1))
+                .andExpect(jsonPath("$.alreadyInScope").value(0))
+                .andExpect(jsonPath("$.inScopeAfterSave").value(7))
+                .andExpect(jsonPath("$.actions[0].kind").value("APPROVE_STACK"))
+                .andExpect(jsonPath("$.actions[0].instanceIds[0]").value(instanceId))
+                .andExpect(jsonPath("$.actions[0].stackLink.action").value("UPDATE"))
+                .andExpect(jsonPath("$.actions[0].stackLink.parameters.InstanceIds").value(instanceId));
+        verify(setup).addInstances(any(), argThat(body -> body.instanceIds().equals(List.of(instanceId))),
+                any(ClientUserDetails.class), eq("9.9.9.9"));
     }
 
     @Test

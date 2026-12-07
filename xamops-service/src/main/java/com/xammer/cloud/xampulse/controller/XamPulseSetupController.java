@@ -103,7 +103,7 @@ public class XamPulseSetupController {
                 .filter(c -> state == null || state.isBlank() || state.equalsIgnoreCase(c.state()))
                 .filter(c -> needle.isEmpty() || contains(c.instanceId(), needle) || contains(c.name(), needle) || contains(c.region(), needle))
                 .toList();
-        int s = Math.max(1, Math.min(size, 200));
+        int s = Math.max(1, Math.min(size, 500));
         int p = Math.max(0, page);
         int from = Math.min(filtered.size(), p * s);
         return new XpPage<>(filtered.subList(from, Math.min(filtered.size(), from + s)), p, s, filtered.size());
@@ -124,6 +124,13 @@ public class XamPulseSetupController {
     public XpSetupPlanResponse plan(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId,
                                     @RequestBody XpSetupPlanRequest body, HttpServletRequest request) {
         return setup.plan(account(user, accountId), body, user, XamPulseControllerSupport.ip(request));
+    }
+
+    @PostMapping("/instances/add")
+    @PreAuthorize(XamPulseRoles.ADMIN)
+    public XpAddInstancesResponse addInstances(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId,
+                                                @RequestBody XpAddInstancesRequest body, HttpServletRequest request) {
+        return setup.addInstances(account(user, accountId), body, user, XamPulseControllerSupport.ip(request));
     }
 
     @GetMapping("/stack-status")
