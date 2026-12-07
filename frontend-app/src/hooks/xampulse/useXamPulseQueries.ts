@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery as useTanstackQuery, type QueryKey, type Use
 import { keepWhileSliding } from '../../utils/xampulse/slidingWindow';
 import { xampulseApi, XpApiError, isXpDemo } from '../../api/xampulseApi';
 import { xampulseSetupApi } from '../../api/xampulseSetupApi';
-import { xampulseAlertsApi } from '../../api/xampulseAlertsApi';
+import { xampulseAlertsApi, type IncidentListParams } from '../../api/xampulseAlertsApi';
 import type {
   XpAccountRef, XpAlertRule, XpChange, XpChannel, XpContainerRow, XpContainerSummary, XpForecast, XpHostLimits, XpHostRow, XpHostSummary, XpIncident, XpInsight,
   XpLogFacetsResponse, XpLogHistogramResponse, XpLogNoise, XpExplain, XpLogPatternsResponse, XpLogSearchResponse, XpMetricCatalogEntry,
@@ -292,9 +292,10 @@ export function useTrust(accountId: number | undefined): UseQueryResult<XpTrustP
 export function useRules(accountIds: number[]): UseQueryResult<XpAlertRule[], XpApiError> {
   return useQuery<XpAlertRule[], XpApiError>({ ...base, queryKey: ['xp', demoKey(), 'rules', accountIds], enabled: accountIds.length > 0, queryFn: () => xampulseAlertsApi.rules(accountIds) });
 }
-export function useIncidents(accountIds: number[]): UseQueryResult<XpPage<XpIncident>, XpApiError> {
+export function useIncidents(scope: XpScope, params: IncidentListParams = {}): UseQueryResult<XpPage<XpIncident>, XpApiError> {
   return useQuery<XpPage<XpIncident>, XpApiError>({
-    ...base, queryKey: ['xp', demoKey(), 'incidents', accountIds], enabled: accountIds.length > 0, queryFn: () => xampulseAlertsApi.incidents(accountIds), refetchInterval: 30_000,
+    ...base, queryKey: ['xp', demoKey(), 'incidents', scope.accountIds, scope.from, scope.to, params], enabled: scope.accountIds.length > 0,
+    queryFn: () => xampulseAlertsApi.incidents(scope.accountIds, { ...params, from: scope.from, to: scope.to }), refetchInterval: 30_000,
   });
 }
 export function useSilences(accountIds: number[]): UseQueryResult<XpSilence[], XpApiError> {

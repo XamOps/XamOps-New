@@ -31,6 +31,7 @@ public class IncidentService {
 
     static final Set<String> OPEN_STATES = Set.of("OPEN", "ACKED", "SNOOZED");
     static final Duration MAX_SNOOZE = Duration.ofDays(7);
+    static final int PAGE_SIZE = 10;
 
     private final XpIncidentRepository incidents;
     private final XpIncidentEventRepository events;
@@ -53,19 +54,38 @@ public class IncidentService {
     }
 
     @Transactional(readOnly = true)
-    public XpPage<com.xammer.cloud.xampulse.dto.XpIncident> list(ClientUserDetails user, List<Long> accountIds, String state, int page, int size) {
+    public XpPage<com.xammer.cloud.xampulse.dto.XpIncident> list(ClientUserDetails user, List<Long> accountIds,
+                                                                  String state, int page, int size) {
+        return list(user, accountIds, state, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public XpPage<com.xammer.cloud.xampulse.dto.XpIncident> list(ClientUserDetails user, List<Long> accountIds,
+                                                                  String state, Instant from, Instant to,
+                                                                  int page, int size) {
         List<Long> ids = guard.requireAll(user, accountIds);
-        PageRequest pr = PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size <= 0 ? 50 : size, 200)),
-                Sort.by(Sort.Direction.DESC, "openedAt"));
-        org.springframework.data.domain.Page<XpIncident> res;
-        if (state == null || state.isBlank()) {
-            res = incidents.findByCloudAccountIdIn(ids, pr);
-        } else {
-            String s = state.toUpperCase(Locale.ROOT);
-            if (!Set.of("OPEN", "ACKED", "SNOOZED", "RESOLVED").contains(s)) {
+        if ((from == null) != (to == null) || (from != null && !to.isAfter(from))) {
+            throw XamPulseException.invalid("Choose a valid incident time range.");
+        }
+        String normalisedState = null;
+        if (state != null && !state.isBlank()) {
+            normalisedState = state.toUpperCase(Locale.ROOT);
+            if (!Set.of("OPEN", "ACKED", "SNOOZED", "RESOLVED").contains(normalisedState)) {
                 throw XamPulseException.invalid("Unknown state.");
             }
-            res = incidents.findByCloudAccountIdInAndStateIn(ids, List.of(s), pr);
+        }
+        PageRequest pr = PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size <= 0 ? PAGE_SIZE : size, PAGE_SIZE)),
+                Sort.by(Sort.Direction.DESC, "openedAt").and(Sort.by(Sort.Direction.DESC, "id")));
+        org.springframework.data.domain.Page<XpIncident> res;
+        if (from == null && normalisedState == null) {
+            res = incidents.findByCloudAccountIdIn(ids, pr);
+        } else if (from == null) {
+            res = incidents.findByCloudAccountIdInAndStateIn(ids, List.of(normalisedState), pr);
+        } else if (normalisedState == null) {
+            res = incidents.findByCloudAccountIdInAndOpenedAtGreaterThanEqualAndOpenedAtLessThan(ids, from, to, pr);
+        } else {
+            res = incidents.findByCloudAccountIdInAndStateInAndOpenedAtGreaterThanEqualAndOpenedAtLessThan(
+                    ids, List.of(normalisedState), from, to, pr);
         }
         return new XpPage<>(res.getContent().stream().map(i -> toDto(i, false)).toList(), res.getNumber(), res.getSize(), res.getTotalElements());
     }

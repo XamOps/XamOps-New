@@ -38,9 +38,20 @@ const useRefresh = () => {
   return () => client.invalidateQueries({ queryKey: ['xp', isXpDemo() ? 'demo' : 'live'] });
 };
 
-const IncidentsView: React.FC = () => {
+export const INCIDENT_PAGE_SIZE = 10;
+
+export const IncidentsView: React.FC = () => {
   const ctx = useViewContext();
-  const q = useIncidents(ctx.effectiveAccountIds);
+  const [pageNumber, setPageNumber] = useState(0);
+  const accountFilter = ctx.effectiveAccountIds.join(',');
+  const rangeFilter = ctx.range ?? `${ctx.absFrom ?? ''}/${ctx.absTo ?? ''}`;
+  useEffect(() => setPageNumber(0), [accountFilter, rangeFilter]);
+  const q = useIncidents(ctx.scope, { page: pageNumber, size: INCIDENT_PAGE_SIZE });
+  useEffect(() => {
+    if (!q.data || q.data.total === 0) return;
+    const lastPage = Math.max(0, Math.ceil(q.data.total / q.data.size) - 1);
+    if (pageNumber > lastPage) setPageNumber(lastPage);
+  }, [pageNumber, q.data]);
   const refresh = useRefresh();
   const [params] = useSearchParams();
   const [open, setOpen] = useState<number | null>(() => {
@@ -56,8 +67,14 @@ const IncidentsView: React.FC = () => {
   });
   return (
     <QueryBoundary query={q} skeleton={<SkeletonBlock height={200} />}>
-      {(page) => page.items.length === 0 ? <Card><EmptyState title="No incidents" body="Related alerts are grouped into incidents. Nothing is open right now." /></Card> : (
-        <div className="xp-grid">
+      {(page) => {
+        if (page.items.length === 0) return <Card><EmptyState title="No incidents" body="Related alerts are grouped into incidents. Nothing is open right now." /></Card>;
+        const start = page.page * page.size + 1;
+        const end = Math.min(page.total, (page.page + 1) * page.size);
+        const pages = Math.max(1, Math.ceil(page.total / page.size));
+        return (
+          <>
+            <div className="xp-grid">
           {act.error && <ErrorState error={act.error} compact />}
           {page.items.map((i) => (
             <Card key={i.id}>
@@ -93,9 +110,17 @@ const IncidentsView: React.FC = () => {
                 </div>
               )}
             </Card>
-          ))}
-        </div>
-      )}
+              ))}
+            </div>
+            <nav className="xp-pagination" aria-label="Incident pages">
+              <span className="xp-pagination__range" role="status">Showing {start}–{end} of {page.total.toLocaleString()} incidents</span>
+              <button type="button" className="xp-btn xp-btn--sm" disabled={page.page === 0} onClick={() => setPageNumber(page.page - 1)}>Previous</button>
+              <span>Page {page.page + 1} of {pages}</span>
+              <button type="button" className="xp-btn xp-btn--sm" disabled={end >= page.total} onClick={() => setPageNumber(page.page + 1)}>Next</button>
+            </nav>
+          </>
+        );
+      }}
     </QueryBoundary>
   );
 };

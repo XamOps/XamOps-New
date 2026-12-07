@@ -1,6 +1,7 @@
 package com.xammer.cloud.xampulse.repository;
 
 import com.xammer.cloud.xampulse.domain.XpIncident;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -15,6 +16,10 @@ import org.springframework.data.repository.query.Param;
 public interface XpIncidentRepository extends JpaRepository<XpIncident, Long> {
     Page<XpIncident> findByCloudAccountIdIn(Collection<Long> cloudAccountIds, Pageable pageable);
     Page<XpIncident> findByCloudAccountIdInAndStateIn(Collection<Long> cloudAccountIds, Collection<String> states, Pageable pageable);
+    Page<XpIncident> findByCloudAccountIdInAndOpenedAtGreaterThanEqualAndOpenedAtLessThan(
+            Collection<Long> cloudAccountIds, Instant from, Instant to, Pageable pageable);
+    Page<XpIncident> findByCloudAccountIdInAndStateInAndOpenedAtGreaterThanEqualAndOpenedAtLessThan(
+            Collection<Long> cloudAccountIds, Collection<String> states, Instant from, Instant to, Pageable pageable);
     List<XpIncident> findByCloudAccountIdAndStateIn(Long cloudAccountId, Collection<String> states);
     List<XpIncident> findByCloudAccountIdAndOriginAndStateIn(Long cloudAccountId, String origin, Collection<String> states);
     Optional<XpIncident> findByIdAndCloudAccountId(Long id, Long cloudAccountId);

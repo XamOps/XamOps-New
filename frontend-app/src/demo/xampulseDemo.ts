@@ -1052,7 +1052,8 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
   }
   if (scenario === 'empty') {
     if (key === 'GET /overview') return { demo: true, state: 'CONNECTED', lastDataAt: null, healthScore: null, kpis: { hostsReporting: 0, hostsTotal: 0, errorsPerMin: 0, ingestBytes24h: 0, openIncidents: 0, coveragePct: 0 }, narrative: [], attention: [], tiles: [] } as T;
-    if (key === 'GET /hosts' || key === 'GET /containers' || key === 'GET /alerts/incidents' || key === 'GET /audit') return { items: [], page: Number(q.page ?? 0), size: Number(q.size ?? 50), total: 0 } as T;
+    if (key === 'GET /alerts/incidents') return { items: [], page: Math.max(0, Number(q.page ?? 0)), size: Math.max(1, Math.min(Number(q.size ?? 10), 10)), total: 0 } as T;
+    if (key === 'GET /hosts' || key === 'GET /containers' || key === 'GET /audit') return { items: [], page: Number(q.page ?? 0), size: Number(q.size ?? 50), total: 0 } as T;
     if (key === 'POST /logs/search') return { rows: [], scanned: { rows: 0, bytes: 0 }, tookMs: 1, truncated: false, parsed: { normalised: String(b.query ?? '') } } as T;
     if (key === 'POST /logs/histogram') return { bucketSec: 60, buckets: [] } as T;
     if (key === 'POST /logs/facets') return { approx: false, facets: [] } as T;
@@ -1248,7 +1249,21 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     case 'GET /alerts/rules': return rules() as T;
     case 'POST /alerts/rules': { const created = { ...(b as unknown as XpAlertRule), id: 100 + rules().length, version: 1 }; rules().push(created); return created as T; }
     case 'POST /alerts/rules/preview': return backtest(b as unknown as XpAlertRule) as T;
-    case 'GET /alerts/incidents': return { items: incidents(), page: 0, size: 50, total: 1 } as T;
+    case 'GET /alerts/incidents': {
+      const page = Math.max(0, Number(q.page ?? 0));
+      const size = Math.max(1, Math.min(Number(q.size ?? 10), 10));
+      const accountIds = (Array.isArray(q.accountIds) ? q.accountIds : String(q.accountIds ?? '').split(','))
+        .map(Number).filter((id) => Number.isInteger(id) && id > 0);
+      const state = String(q.state ?? '').toUpperCase();
+      const from = q.from ? Date.parse(String(q.from)) : Number.NEGATIVE_INFINITY;
+      const to = q.to ? Date.parse(String(q.to)) : Number.POSITIVE_INFINITY;
+      const filtered = incidents()
+        .filter((incident) => (!accountIds.length || accountIds.includes(incident.accountId))
+          && (!state || incident.state === state)
+          && Date.parse(incident.openedAt) >= from && Date.parse(incident.openedAt) < to)
+        .sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt) || b.id - a.id);
+      return { items: filtered.slice(page * size, (page + 1) * size), page, size, total: filtered.length } as T;
+    }
     case 'GET /alerts/silences': return SILENCES as T;
     case 'POST /alerts/silences': return { ...b, id: 5 } as T;
     case 'GET /alerts/channels': return CHANNELS as T;

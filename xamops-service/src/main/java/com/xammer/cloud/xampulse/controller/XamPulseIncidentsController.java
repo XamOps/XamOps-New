@@ -9,10 +9,12 @@ import com.xammer.cloud.xampulse.service.platform.AuditService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.util.List;
 
 @RestController("xpIncidentsController")
@@ -32,8 +34,10 @@ public class XamPulseIncidentsController {
     @PreAuthorize(XamPulseRoles.VIEWER)
     public XpPage<XpIncident> list(@AuthenticationPrincipal ClientUserDetails user, @RequestParam List<Long> accountIds,
                                    @RequestParam(required = false) String state,
-                                   @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
-        return incidents.list(user, accountIds, state, page, size);
+                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+                                   @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
+        return incidents.list(user, accountIds, state, from, to, page, size);
     }
 
     @GetMapping("/{id}")

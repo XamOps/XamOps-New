@@ -5,6 +5,7 @@ import type {
 } from '../types/xampulse';
 
 export type IncidentVerb = 'ack' | 'unack' | 'snooze' | 'resolve' | 'comment';
+export interface IncidentListParams { state?: string; from?: string; to?: string; page?: number; size?: number }
 
 export const xampulseAlertsApi = {
   rules: (accountIds: number[]) => xpGet<XpAlertRule[]>('/alerts/rules', { accountIds }),
@@ -12,7 +13,7 @@ export const xampulseAlertsApi = {
   updateRule: (r: XpAlertRule) => xpRequest<XpAlertRule>('PUT', `/alerts/rules/${r.id}`, { body: r }),
   deleteRule: (id: number) => xpRequest<Record<string, never>>('DELETE', `/alerts/rules/${id}`),
   preview: (r: XpAlertRule) => xpPost<XpAlertPreview>('/alerts/rules/preview', r),
-  incidents: (accountIds: number[], state?: string) => xpGet<XpPage<XpIncident>>('/alerts/incidents', { accountIds, state }),
+  incidents: (accountIds: number[], params: IncidentListParams = {}) => xpGet<XpPage<XpIncident>>('/alerts/incidents', { accountIds, ...params }),
   incidentAction: (id: number, verb: IncidentVerb, a: XpIncidentAction) => xpPost<XpIncident>(`/alerts/incidents/${id}/${verb}`, a),
   silences: (accountIds: number[]) => xpGet<XpSilence[]>('/alerts/silences', { accountIds }),
   createSilence: (s: XpSilence) => xpPost<XpSilence>('/alerts/silences', s),

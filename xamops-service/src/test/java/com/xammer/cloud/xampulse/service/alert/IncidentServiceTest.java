@@ -18,6 +18,9 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -41,6 +44,7 @@ class IncidentServiceTest {
         CloudAccount account = new CloudAccount();
         account.setId(7L);
         when(guard.accessibleAwsAccounts(any())).thenReturn(List.of(account));
+        when(guard.requireAll(any(), anyList())).thenAnswer(invocation -> invocation.getArgument(1));
         user = new ClientUserDetails("alice", "x", List.of(), 1L, 2L, "tenant");
 
         when(incidents.save(any(XpIncident.class))).thenAnswer(invocation -> {
@@ -79,6 +83,68 @@ class IncidentServiceTest {
         when(events.findByIncidentIdOrderByTsAsc(anyLong())).thenAnswer(invocation -> timeline.stream()
                 .filter(e -> e.getIncidentId().equals(invocation.getArgument(0))).toList());
         service = new IncidentService(incidents, events, guard, mapper);
+    }
+
+    @Test
+    void listSlicesRequestedAccountsAtTenAndUsesStableNewestFirstOrdering() {
+        List<XpIncident> ordered = new ArrayList<>();
+        for (long id = 23; id >= 1; id--) {
+            ordered.add(listedIncident(id, 7L, "OPEN", Instant.parse("2026-12-07T10:00:00Z")));
+        }
+        when(incidents.findByCloudAccountIdIn(eq(List.of(7L)), any(Pageable.class))).thenAnswer(invocation -> {
+            Pageable pageable = invocation.getArgument(1);
+            int start = (int) pageable.getOffset();
+            int end = Math.min(ordered.size(), start + pageable.getPageSize());
+            return new PageImpl<>(ordered.subList(start, end), pageable, ordered.size());
+        });
+
+        var first = service.list(user, List.of(7L), null, null, null, -4, 1_000);
+        var last = service.list(user, List.of(7L), null, null, null, 2, 10);
+
+        ArgumentCaptor<Pageable> pages = ArgumentCaptor.forClass(Pageable.class);
+        verify(incidents, times(2)).findByCloudAccountIdIn(eq(List.of(7L)), pages.capture());
+        Pageable firstRequest = pages.getAllValues().get(0);
+        assertEquals(0, firstRequest.getPageNumber());
+        assertEquals(10, firstRequest.getPageSize());
+        assertEquals(List.of("openedAt", "id"), firstRequest.getSort().stream().map(order -> order.getProperty()).toList());
+        assertTrue(firstRequest.getSort().stream().allMatch(order -> order.isDescending()));
+        assertEquals(0, first.page());
+        assertEquals(10, first.size());
+        assertEquals(23, first.total());
+        assertEquals(List.of(23L, 22L, 21L, 20L, 19L, 18L, 17L, 16L, 15L, 14L),
+                first.items().stream().map(com.xammer.cloud.xampulse.dto.XpIncident::id).toList());
+        assertEquals(2, last.page());
+        assertEquals(23, last.total());
+        assertEquals(List.of(3L, 2L, 1L),
+                last.items().stream().map(com.xammer.cloud.xampulse.dto.XpIncident::id).toList());
+    }
+
+    @Test
+    void listCombinesNormalisedStateAccountScopeAndTimeRange() {
+        Instant from = Instant.parse("2026-12-07T09:00:00Z");
+        Instant to = Instant.parse("2026-12-07T10:00:00Z");
+        XpIncident incident = listedIncident(12L, 7L, "OPEN", from.plusSeconds(60));
+        when(incidents.findByCloudAccountIdInAndStateInAndOpenedAtGreaterThanEqualAndOpenedAtLessThan(
+                eq(List.of(7L)), eq(List.of("OPEN")), eq(from), eq(to), any(Pageable.class)))
+                .thenAnswer(invocation -> new PageImpl<>(List.of(incident), invocation.getArgument(4), 21));
+
+        var result = service.list(user, List.of(7L), "open", from, to, 2, 10);
+
+        assertEquals(2, result.page());
+        assertEquals(10, result.size());
+        assertEquals(21, result.total());
+        verify(incidents).findByCloudAccountIdInAndStateInAndOpenedAtGreaterThanEqualAndOpenedAtLessThan(
+                eq(List.of(7L)), eq(List.of("OPEN")), eq(from), eq(to), any(Pageable.class));
+    }
+
+    @Test
+    void listRejectsIncompleteOrReversedTimeBounds() {
+        Instant from = Instant.parse("2026-12-07T09:00:00Z");
+        Instant to = Instant.parse("2026-12-07T10:00:00Z");
+
+        assertThrows(XamPulseException.class, () -> service.list(user, List.of(7L), null, from, null, 0, 10));
+        assertThrows(XamPulseException.class, () -> service.list(user, List.of(7L), null, to, from, 0, 10));
+        verifyNoInteractions(incidents);
     }
 
     @Test
@@ -135,6 +201,19 @@ class IncidentServiceTest {
         assertEquals("UNACK", timeline.get(timeline.size() - 1).getKind());
         assertThrows(XamPulseException.class, () -> service.act(user, incident.getId(), "unack", null),
                 "unack itself is only a state transition and cannot be replayed");
+    }
+
+    private XpIncident listedIncident(Long id, Long accountId, String state, Instant openedAt) {
+        XpIncident incident = new XpIncident();
+        incident.setId(id);
+        incident.setCloudAccountId(accountId);
+        incident.setOrigin("RULE");
+        incident.setTitle("Incident " + id);
+        incident.setSeverity("HIGH");
+        incident.setState(state);
+        incident.setOpenedAt(openedAt);
+        incident.setSummaryJson("{}");
+        return incident;
     }
 
     private List<XpIncident> byOrigin(Long accountId, String origin, Collection<String> states) {
