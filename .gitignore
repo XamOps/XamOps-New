@@ -166,3 +166,7 @@ venv/
 
 # jqwik failure database (property tests)
 .jqwik-database
+
+# Private keys must never be committed
+*.key
+*.pem
