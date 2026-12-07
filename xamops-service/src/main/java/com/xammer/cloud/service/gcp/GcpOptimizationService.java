@@ -167,7 +167,6 @@ public class GcpOptimizationService {
     private static final int HOURS_PER_MONTH = 730; // Standard estimate; configurable if needed
     private static final double EST_IMAGE_STORAGE_COST_USD_PER_GB = 0.05; // Configurable
     private static final double EST_BACKUP_COST_USD = 0.01; // Nominal; configurable
-    private static final double EST_PD_COST_USD_PER_GB = 0.10; // Will query catalog below
     /**
      * Estimated monthly cost of an idle load-balancer forwarding rule, in USD.
      * GCP charges roughly $0.025/hour for the first five forwarding rules.
@@ -266,6 +265,13 @@ public class GcpOptimizationService {
 
     // Regex for custom tier: db-custom-<vCPU>-<RAM_MB>
     private static final Pattern CUSTOM_TIER_PATTERN = Pattern.compile("db-custom-(\\d+)-(\\d+)");
+
+    /**
+     * Catalog prices for persistent disks. Optional so a context without it still starts; disk
+     * findings are then reported with an unknown saving rather than a flat rate.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private GcpPricingService gcpPricingService;
 
     public GcpOptimizationService(
             GcpClientProvider gcpClientProvider,
@@ -573,12 +579,21 @@ public class GcpOptimizationService {
         }
 
         // Gap 2: Build instance name → numeric ID map for Compute Engine enrichment
-        Map<String, String> instanceNameToId = resources.stream()
+        // Instance names are unique per zone, not per project, so the map is keyed by
+        // "name|zone". A bare name is added only when it is unique in the project. Keying by name
+        // alone attached one zone's metrics to a same-named VM in another zone.
+        List<com.xammer.cloud.dto.gcp.GcpResourceDto> ceInstances = resources.stream()
                 .filter(r -> "Compute Engine".equals(r.getType()) && r.getName() != null && r.getId() != null)
-                .collect(Collectors.toMap(
-                        com.xammer.cloud.dto.gcp.GcpResourceDto::getName,
-                        com.xammer.cloud.dto.gcp.GcpResourceDto::getId,
-                        (a, b) -> a));
+                .collect(Collectors.toList());
+        Map<String, Long> ceNameCounts = ceInstances.stream()
+                .collect(Collectors.groupingBy(com.xammer.cloud.dto.gcp.GcpResourceDto::getName, Collectors.counting()));
+        Map<String, String> instanceNameToId = new HashMap<>();
+        for (var r : ceInstances) {
+            instanceNameToId.putIfAbsent(r.getName() + "|" + r.getLocation(), r.getId());
+            if (ceNameCounts.getOrDefault(r.getName(), 0L) == 1) {
+                instanceNameToId.put(r.getName(), r.getId());
+            }
+        }
         log.info("[GcpRightsizing] Built CE name→ID map with {} instances for project {}", instanceNameToId.size(), gcpProjectId);
 
         List<CompletableFuture<List<GcpOptimizationRecommendation>>> futures = new ArrayList<>();
@@ -625,9 +640,11 @@ public class GcpOptimizationService {
                 .collect(Collectors.toList());
 
         // Deduplication — keep highest savings for duplicate resource names
+        // Keyed by name and location: two VMs with the same name in different zones are
+        // different resources, and keying by name alone dropped one of them.
         List<GcpOptimizationRecommendation> uniqueRecommendations = results.stream()
                 .collect(Collectors.toMap(
-                        GcpOptimizationRecommendation::getResourceName,
+                        rec -> rec.getResourceName() + "|" + rec.getLocation(),
                         rec -> rec,
                         (existing, replacement) ->
                                 existing.getMonthlySavings() >= replacement.getMonthlySavings() ? existing : replacement))
@@ -992,9 +1009,15 @@ public class GcpOptimizationService {
 
         // Derive active locations
         List<String> locations;
+        Set<String> wasteZones = new LinkedHashSet<>();
         try {
             List<com.xammer.cloud.dto.gcp.GcpResourceDto> resources =
                     gcpDataService.getAllResources(gcpProjectId, false).join();
+            // Zones that hold any resource (VMs and disks both carry a zone as their location).
+            resources.stream()
+                    .map(com.xammer.cloud.dto.gcp.GcpResourceDto::getLocation)
+                    .filter(loc -> loc != null && loc.split("-").length > 2)
+                    .forEach(wasteZones::add);
             Set<String> regionSet = resources.stream()
                     .map(com.xammer.cloud.dto.gcp.GcpResourceDto::getLocation)
                     .filter(loc -> loc != null && !loc.isEmpty() && !"global".equals(loc))
@@ -1010,13 +1033,23 @@ public class GcpOptimizationService {
 
         // ── Fast group (existing detectors + Tier-1 compute) ──
         List<CompletableFuture<List<GcpWasteItem>>> fastFutures = new ArrayList<>();
-        for (String location : locations) {
+        // The idle-VM and idle-disk recommenders are zonal: their recommendations live under
+        // locations/{zone}. They were queried per region, where they return nothing, so idle
+        // running VMs were never reported on GCP. The address recommender is regional (plus
+        // global for global addresses) and the Cloud SQL one is regional.
+        for (String zone : wasteZones) {
             fastFutures.add(findIdleResources(gcpProjectId, "google.compute.disk.IdleResourceRecommender",
-                    "Idle Persistent Disk", location));
+                    "Idle Persistent Disk", zone));
+            fastFutures.add(findIdleResources(gcpProjectId, "google.compute.instance.IdleResourceRecommender",
+                    "Idle VM Instance", zone));
+        }
+        List<String> addressLocations = new ArrayList<>(locations);
+        addressLocations.add("global");
+        for (String location : addressLocations) {
             fastFutures.add(findIdleResources(gcpProjectId, "google.compute.address.IdleResourceRecommender",
                     "Unused IP Address", location));
-            fastFutures.add(findIdleResources(gcpProjectId, "google.compute.instance.IdleResourceRecommender",
-                    "Idle VM Instance", location));
+        }
+        for (String location : locations) {
             fastFutures.add(findIdleResources(gcpProjectId, "google.cloudsql.instance.IdleRecommender",
                     "Idle Cloud SQL Instance", location));
         }
@@ -1734,19 +1767,9 @@ public class GcpOptimizationService {
                         // long-lived disk detached a minute ago is still reported. The GKE and
                         // label guards above carry most of the protection.
                         .filter(disk -> !isWithinGracePeriod(disk.getCreationTimestamp()))
-                        .map(disk -> {
-                            String zoneUrl = disk.getZone();
-                            String zone = zoneUrl.substring(zoneUrl.lastIndexOf('/') + 1);
-                            return new GcpWasteItem(
-                                    disk.getName(),
-                                    disk.getName(),
-                                    "Unattached Persistent Disk",
-                                    zone,
-                                    calculateDiskCostUsd(disk.getSizeGb()),
-                                    String.format("Disk has no users attached and has existed for more than %d days",
-                                            UNUSED_RESOURCE_MIN_AGE_DAYS)
-                            );
-                        })
+                        .map(disk -> diskWasteItem(gcpProjectId, disk, "Unattached Persistent Disk",
+                                String.format("Disk has no users attached and has existed for more than %d days",
+                                        UNUSED_RESOURCE_MIN_AGE_DAYS)))
                         .collect(Collectors.toList());
             } catch (Exception e) {
                 log.error("Failed to list unattached disks for project {}:", gcpProjectId, e);
@@ -2055,7 +2078,7 @@ public class GcpOptimizationService {
             if (clientOpt.isEmpty()) return List.of();
             try (InstancesClient client = clientOpt.get()) {
                 Instant cutoff = Instant.now().minus(30, ChronoUnit.DAYS);
-                List<GcpWasteItem> items = new ArrayList<>();
+                List<com.google.cloud.compute.v1.Instance> stopped = new ArrayList<>();
                 for (var entry : client.aggregatedList(gcpProjectId).iterateAll()) {
                     for (com.google.cloud.compute.v1.Instance inst : entry.getValue().getInstancesList()) {
                         if (!"TERMINATED".equals(inst.getStatus())) continue;
@@ -2063,21 +2086,38 @@ public class GcpOptimizationService {
                             String lastStop = inst.getLastStopTimestamp();
                             if (lastStop == null || lastStop.isEmpty()) continue;
                             if (Instant.parse(lastStop).isBefore(cutoff)) {
-                                String zoneUrl = inst.getZone();
-                                String zone = zoneUrl.substring(zoneUrl.lastIndexOf('/') + 1);
-                                double diskCost = inst.getDisksList().size() * EST_PD_COST_USD_PER_GB * 50;
-                                items.add(new GcpWasteItem(
-                                        inst.getName(),
-                                        inst.getName(),
-                                        "Long-Stopped VM Instance",
-                                        zone,
-                                        diskCost,
-                                        "Instance has been stopped for more than 30 days"));
+                                stopped.add(inst);
                             }
                         } catch (Exception e) {
                             log.debug("[GcpWaste] Could not parse stop time for instance {}: {}", inst.getName(), e.getMessage());
                         }
                     }
+                }
+                if (stopped.isEmpty()) return List.of();
+
+                // A stopped VM still pays for its persistent disks, so those are the saving. They
+                // were priced as "50 GB at $0.10 per disk" whatever their real size and type; the
+                // disks are now read and priced from the catalog.
+                Map<String, com.google.cloud.compute.v1.Disk> disksBySelfLink = disksBySelfLink(gcpProjectId);
+                List<GcpWasteItem> items = new ArrayList<>();
+                for (com.google.cloud.compute.v1.Instance inst : stopped) {
+                    String zoneUrl = inst.getZone();
+                    String zone = zoneUrl.substring(zoneUrl.lastIndexOf('/') + 1);
+                    String reason = "Instance has been stopped for more than 30 days; its persistent disks are "
+                            + "still billed";
+                    Optional<Double> diskCost = Optional.of(0.0);
+                    for (com.google.cloud.compute.v1.AttachedDisk attached : inst.getDisksList()) {
+                        // Local SSDs are not kept while an instance is stopped.
+                        if ("SCRATCH".equals(attached.getType())) continue;
+                        com.google.cloud.compute.v1.Disk disk = disksBySelfLink.get(normaliseSelfLink(attached.getSource()));
+                        Optional<Double> cost = disk == null ? Optional.empty() : diskMonthlyCostUsd(gcpProjectId, disk);
+                        diskCost = diskCost.flatMap(sum -> cost.map(c -> sum + c));
+                    }
+                    items.add(diskCost
+                            .map(cost -> new GcpWasteItem(inst.getName(), inst.getName(),
+                                    "Long-Stopped VM Instance", zone, cost, reason))
+                            .orElseGet(() -> GcpWasteItem.withUnknownSavings(inst.getName(), inst.getName(),
+                                    "Long-Stopped VM Instance", zone, reason)));
                 }
                 return items;
             } catch (Exception e) {
@@ -2085,6 +2125,30 @@ public class GcpOptimizationService {
                 return List.of();
             }
         }, executor);
+    }
+
+    /** Every persistent disk in the project keyed by its self link, or empty when they cannot be listed. */
+    private Map<String, com.google.cloud.compute.v1.Disk> disksBySelfLink(String gcpProjectId) {
+        Map<String, com.google.cloud.compute.v1.Disk> disks = new HashMap<>();
+        Optional<DisksClient> clientOpt = gcpClientProvider.getDisksClient(gcpProjectId);
+        if (clientOpt.isEmpty()) return disks;
+        try (DisksClient client = clientOpt.get()) {
+            for (var entry : client.aggregatedList(gcpProjectId).iterateAll()) {
+                for (var disk : entry.getValue().getDisksList()) {
+                    disks.put(normaliseSelfLink(disk.getSelfLink()), disk);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[GcpWaste] Could not list disks for {}: {}", gcpProjectId, e.getMessage());
+        }
+        return disks;
+    }
+
+    /** Self links appear with both the compute/v1 and the www.googleapis.com prefix; compare by path. */
+    static String normaliseSelfLink(String selfLink) {
+        if (selfLink == null) return "";
+        int projects = selfLink.indexOf("/projects/");
+        return (projects >= 0 ? selfLink.substring(projects) : selfLink).toLowerCase(java.util.Locale.ROOT);
     }
 
     // Gap 3: Pub/Sub topics with no subscriptions
@@ -2141,6 +2205,13 @@ public class GcpOptimizationService {
                 return StreamSupport.stream(
                         client.listRecommendations(recommenderName).iterateAll().spliterator(),
                         false)
+                        // Only open recommendations. Dismissed ones, and ones already applied
+                        // (SUCCEEDED), were reported as current waste; the rightsizing path
+                        // already filtered the same way.
+                        .filter(rec -> {
+                            String state = rec.getStateInfo().getState().name();
+                            return "ACTIVE".equals(state) || "CLAIMED".equals(state);
+                        })
                         .map(rec -> mapToWasteDto(rec, wasteType))
                         .filter(Objects::nonNull) // Filter out nulls if mapping fails
                         .collect(Collectors.toList());
@@ -2619,7 +2690,8 @@ public class GcpOptimizationService {
 
             } else if ("Compute Engine".equals(service)) {
                 // Gap 2: Use name→ID map to resolve the numeric instance ID needed for Cloud Monitoring
-                String instanceId = instanceNameToId.get(resourceName);
+                String instanceId = instanceNameToId.getOrDefault(
+                        resourceName + "|" + recommendation.getLocation(), instanceNameToId.get(resourceName));
                 if (instanceId == null) {
                     log.debug("[GcpRightsizing] No numeric ID for CE instance '{}' in name→ID map — skipping enrichment", resourceName);
                     return;
@@ -2948,9 +3020,50 @@ public class GcpOptimizationService {
         return created.isAfter(Instant.now().minus(UNUSED_RESOURCE_MIN_AGE_DAYS, ChronoUnit.DAYS));
     }
 
-    /** Estimated monthly persistent-disk cost in USD. */
-    private double calculateDiskCostUsd(long sizeGb) {
-        return sizeGb * EST_PD_COST_USD_PER_GB;
+    /**
+     * Monthly list cost of a persistent disk, from the Cloud Billing Catalog rate for its own type
+     * and region, or empty when the catalog cannot price it.
+     *
+     * <p>This used to be a flat $0.10/GB for every disk: 2.5x the pd-standard rate, below the
+     * pd-ssd rate, and the same in every region.
+     */
+    private Optional<Double> diskMonthlyCostUsd(String gcpProjectId, com.google.cloud.compute.v1.Disk disk) {
+        if (gcpPricingService == null) {
+            return Optional.empty();
+        }
+        String typeUrl = disk.getType();
+        String diskType = typeUrl == null ? "" : typeUrl.substring(typeUrl.lastIndexOf('/') + 1);
+        boolean regional = disk.getZone() == null || disk.getZone().isBlank();
+        String location = regional ? disk.getRegion() : disk.getZone();
+        if (location == null || location.isBlank()) {
+            return Optional.empty();
+        }
+        location = location.substring(location.lastIndexOf('/') + 1);
+        String region = regional ? location : regionOfZone(location);
+        GcpPricingService.DiskPriceInfo price =
+                gcpPricingService.getPersistentDiskPricing(diskType, region, regional, gcpProjectId);
+        if (!price.isPriced()) {
+            log.debug("[GcpWaste] Disk {} ({}, {}) unpriced: {}", disk.getName(), diskType, region, price.getNote());
+            return Optional.empty();
+        }
+        return Optional.of(disk.getSizeGb() * price.getUsdPerGibMonth());
+    }
+
+    /** A disk finding, priced from the catalog or reported with an unknown saving. */
+    private GcpWasteItem diskWasteItem(String gcpProjectId, com.google.cloud.compute.v1.Disk disk,
+                                       String wasteType, String reason) {
+        String zoneUrl = disk.getZone() == null || disk.getZone().isBlank() ? disk.getRegion() : disk.getZone();
+        String location = zoneUrl == null ? "" : zoneUrl.substring(zoneUrl.lastIndexOf('/') + 1);
+        return diskMonthlyCostUsd(gcpProjectId, disk)
+                .map(cost -> new GcpWasteItem(disk.getName(), disk.getName(), wasteType, location, cost, reason))
+                .orElseGet(() -> GcpWasteItem.withUnknownSavings(disk.getName(), disk.getName(), wasteType,
+                        location, reason));
+    }
+
+    /** {@code us-central1-a} -> {@code us-central1}. */
+    static String regionOfZone(String zone) {
+        int dash = zone.lastIndexOf('-');
+        return dash > 0 ? zone.substring(0, dash) : zone;
     }
 
     /**
@@ -4051,10 +4164,7 @@ public class GcpOptimizationService {
                             double writeOps = writeSeries.stream()
                                     .mapToDouble(com.xammer.cloud.dto.gcp.GcpMetricDto::getValue).sum();
                             if (readOps == 0.0 && writeOps == 0.0) {
-                                items.add(new GcpWasteItem(
-                                        disk.getName(), disk.getName(),
-                                        "Idle Attached Disk", zone,
-                                        calculateDiskCostUsd(disk.getSizeGb()),
+                                items.add(diskWasteItem(gcpProjectId, disk, "Idle Attached Disk",
                                         "Disk has had zero read/write I/O over the last " + LOOKBACK_DAYS + " days"));
                             }
                         } catch (Exception e) {
@@ -4282,6 +4392,34 @@ public class GcpOptimizationService {
     }
 
     // HTTP(S) / proxy-based LB forwarding rules with zero requests — billed per-rule even when idle.
+    /**
+     * The request-count metric an application load balancer's forwarding rule publishes, or null
+     * when the rule is not an HTTP(S) load balancer this detector can read.
+     *
+     * <p>Each kind publishes under its own name. Every {@code *_MANAGED} rule used to be read
+     * through the global external metric, so internal and regional load balancers never showed a
+     * request and were all reported idle, as were proxy network load balancers (TCP/SSL proxies)
+     * that share the scheme but carry no HTTP requests at all.
+     */
+    static String applicationLbRequestMetric(String scheme, String regionUrl, String target) {
+        String t = target == null ? "" : target.toLowerCase(java.util.Locale.ROOT);
+        if (!t.contains("/targethttpproxies/") && !t.contains("/targethttpsproxies/")) {
+            return null;
+        }
+        boolean regional = regionUrl != null && !regionUrl.isBlank();
+        if ("INTERNAL_MANAGED".equals(scheme)) {
+            return "loadbalancing.googleapis.com/https/internal/request_count";
+        }
+        if ("EXTERNAL_MANAGED".equals(scheme) && regional) {
+            return "loadbalancing.googleapis.com/https/external/regional/request_count";
+        }
+        if ("EXTERNAL_MANAGED".equals(scheme) || ("EXTERNAL".equals(scheme) && !regional)) {
+            // Global external application LB, current and classic.
+            return "loadbalancing.googleapis.com/https/request_count";
+        }
+        return null;
+    }
+
     private CompletableFuture<List<GcpWasteItem>> findIdleHttpLoadBalancers(String gcpProjectId) {
         return CompletableFuture.supplyAsync(() -> {
             Optional<ForwardingRulesClient> frOpt = gcpClientProvider.getForwardingRulesClient(gcpProjectId);
@@ -4300,10 +4438,11 @@ public class GcpOptimizationService {
                 for (var entry : frClient.aggregatedList(gcpProjectId).iterateAll()) {
                     for (ForwardingRule rule : entry.getValue().getForwardingRulesList()) {
                         String scheme = rule.getLoadBalancingScheme();
-                        if (!scheme.endsWith("MANAGED")) continue;
+                        String metricType = applicationLbRequestMetric(scheme, rule.getRegion(), rule.getTarget());
+                        if (metricType == null) continue;
                         String filter = String.format(
-                                "metric.type=\"loadbalancing.googleapis.com/https/request_count\" AND resource.labels.forwarding_rule_name=\"%s\"",
-                                rule.getName());
+                                "metric.type=\"%s\" AND resource.labels.forwarding_rule_name=\"%s\"",
+                                metricType, rule.getName());
                         var req = com.google.monitoring.v3.ListTimeSeriesRequest.newBuilder()
                                 .setName("projects/" + gcpProjectId)
                                 .setFilter(filter)

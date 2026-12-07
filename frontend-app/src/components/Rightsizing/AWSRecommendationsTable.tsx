@@ -64,7 +64,9 @@ const AWSRecommendationsTable: React.FC<AWSRecommendationsTableProps> = ({
       {/* Rows */}
       {recommendations.map((rec, idx) => {
         const meta = SERVICE_ICONS[rec.service] ?? { icon: 'mdi:cloud-outline', color: '#6B7280', bg: '#6B728014' };
-        const savingsPct = rec.currentMonthlyCost > 0
+        // A current cost of 0 means AWS gave no figure to derive it from, not a free resource.
+        const costKnown = rec.currentMonthlyCost > 0;
+        const savingsPct = costKnown
           ? ((rec.estimatedMonthlySavings / rec.currentMonthlyCost) * 100).toFixed(1)
           : null;
 
@@ -92,14 +94,14 @@ const AWSRecommendationsTable: React.FC<AWSRecommendationsTableProps> = ({
             {/* Cost comparison */}
             <div className="col-span-3 flex items-center gap-2">
               <div>
-                <p className="font-semibold text-rose-600 text-[12px]">${rec.currentMonthlyCost.toFixed(2)}</p>
+                <p className="font-semibold text-rose-600 text-[12px]">{costKnown ? `$${rec.currentMonthlyCost.toFixed(2)}` : '—'}</p>
                 <p className="text-[11px] text-[rgba(0,0,0,0.4)]">{rec.currentType}</p>
               </div>
               <svg className="w-3 h-3 text-[rgba(0,0,0,0.25)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
               </svg>
               <div>
-                <p className="font-semibold text-emerald-600 text-[12px]">${rec.recommendedMonthlyCost.toFixed(2)}</p>
+                <p className="font-semibold text-emerald-600 text-[12px]">{costKnown ? `$${rec.recommendedMonthlyCost.toFixed(2)}` : '—'}</p>
                 <p className="text-[11px] text-[rgba(0,0,0,0.4)]">{rec.recommendedType}</p>
               </div>
             </div>

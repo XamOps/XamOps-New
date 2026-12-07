@@ -20,9 +20,11 @@ import software.amazon.awssdk.services.rds.model.DBInstance;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -199,18 +201,107 @@ public class PricingService {
         }
 
         logger.info("Fetching live EC2 price for region: {}, type: {}", region, instanceType);
+        return fetchEc2MonthlyPrice(instanceType, region, Ec2PriceProduct.LINUX);
+    }
+
+    /**
+     * The Price List attributes that select an instance's on-demand rate for its operating
+     * system and bundled software.
+     *
+     * @param operatingSystem Price List {@code operatingSystem} value, e.g. {@code Linux}, {@code RHEL}
+     * @param preInstalledSw  Price List {@code preInstalledSw} value, e.g. {@code NA}, {@code SQL Std}
+     * @param licenseModel    Price List {@code licenseModel}, or null to leave it unfiltered
+     */
+    public record Ec2PriceProduct(String operatingSystem, String preInstalledSw, String licenseModel) {
+        public static final Ec2PriceProduct LINUX = new Ec2PriceProduct("Linux", "NA", null);
+
+        /**
+         * Maps EC2's {@code PlatformDetails} (e.g. {@code "Windows with SQL Server Standard"}) to
+         * Price List attributes.
+         *
+         * @return the product, or empty for a platform this mapping does not know — pricing
+         *         such an instance at the Linux rate is what this exists to stop
+         */
+        public static Optional<Ec2PriceProduct> fromPlatformDetails(String platformDetails) {
+            if (platformDetails == null || platformDetails.isBlank()) {
+                return Optional.of(LINUX);
+            }
+            String p = platformDetails.trim().toLowerCase(Locale.ROOT);
+            String sql = p.contains("sql server enterprise") ? "SQL Ent"
+                    : p.contains("sql server standard") ? "SQL Std"
+                    : p.contains("sql server web") ? "SQL Web"
+                    : p.contains("sql server") ? null
+                    : "NA";
+            if (sql == null) {
+                return Optional.empty();
+            }
+            if (p.equals("linux/unix") || p.equals("red hat byol linux")) {
+                // A BYOL RHEL instance is billed at the Linux rate; the subscription is paid elsewhere.
+                return Optional.of(LINUX);
+            }
+            if (p.startsWith("windows")) {
+                String license = p.contains("byol") ? "Bring your own license" : "No License required";
+                return Optional.of(new Ec2PriceProduct("Windows", sql, license));
+            }
+            if (p.startsWith("red hat enterprise linux")
+                    && (p.contains("with ha") || p.endsWith(" and ha"))) {
+                return Optional.of(new Ec2PriceProduct("Red Hat Enterprise Linux with HA", sql, null));
+            }
+            if (p.startsWith("red hat enterprise linux")) {
+                return Optional.of(new Ec2PriceProduct("RHEL", sql, null));
+            }
+            if (p.startsWith("suse")) {
+                return Optional.of(new Ec2PriceProduct("SUSE", sql, null));
+            }
+            if (p.startsWith("ubuntu pro")) {
+                return Optional.of(new Ec2PriceProduct("Ubuntu Pro", sql, null));
+            }
+            if (p.startsWith("linux with sql server")) {
+                return Optional.of(new Ec2PriceProduct("Linux", sql, null));
+            }
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * On-demand monthly price for an instance running {@code platformDetails}.
+     *
+     * <p>{@link #getEc2InstanceMonthlyPrice(String, String)} is Linux-only, so a Windows instance
+     * was priced at a fraction of its real rate and its rightsizing saving understated. Returns
+     * {@link #PRICE_UNAVAILABLE} for a platform that cannot be mapped, so the caller reports the
+     * saving as unknown rather than at a Linux rate.
+     */
+    @Cacheable(value = "ec2PlatformPrice", key = "#region + '-' + #instanceType + '-' + #platformDetails")
+    public double getEc2InstanceMonthlyPrice(String instanceType, String region, String platformDetails) {
+        if (useMockData) {
+            return costMockService.getMockEc2InstanceMonthlyPrice(instanceType, region);
+        }
+        Optional<Ec2PriceProduct> product = Ec2PriceProduct.fromPlatformDetails(platformDetails);
+        if (product.isEmpty()) {
+            logger.warn("No Price List mapping for EC2 platform '{}'; {} in {} is reported unpriced",
+                    platformDetails, instanceType, region);
+            return PRICE_UNAVAILABLE;
+        }
+        return fetchEc2MonthlyPrice(instanceType, region, product.get());
+    }
+
+    private double fetchEc2MonthlyPrice(String instanceType, String region, Ec2PriceProduct product) {
         // Use regionCode (the raw region id) instead of location (human-readable description)
         // so that all regions — including newer ones not in any hardcoded map — work correctly.
-        Filter regionFilter = Filter.builder().field("regionCode").value(region).type("TERM_MATCH").build();
-        Filter instanceTypeFilter = Filter.builder().field("instanceType").value(instanceType).type("TERM_MATCH").build();
-        Filter tenancyFilter = Filter.builder().field("tenancy").value("Shared").type("TERM_MATCH").build();
-        Filter osFilter = Filter.builder().field("operatingSystem").value("Linux").type("TERM_MATCH").build();
-        Filter capacityFilter = Filter.builder().field("capacitystatus").value("Used").type("TERM_MATCH").build();
-        Filter preinstalledSwFilter = Filter.builder().field("preInstalledSw").value("NA").type("TERM_MATCH").build();
+        List<Filter> filters = new ArrayList<>(List.of(
+                Filter.builder().field("regionCode").value(region).type("TERM_MATCH").build(),
+                Filter.builder().field("instanceType").value(instanceType).type("TERM_MATCH").build(),
+                Filter.builder().field("tenancy").value("Shared").type("TERM_MATCH").build(),
+                Filter.builder().field("operatingSystem").value(product.operatingSystem()).type("TERM_MATCH").build(),
+                Filter.builder().field("capacitystatus").value("Used").type("TERM_MATCH").build(),
+                Filter.builder().field("preInstalledSw").value(product.preInstalledSw()).type("TERM_MATCH").build()));
+        if (product.licenseModel() != null) {
+            filters.add(Filter.builder().field("licenseModel").value(product.licenseModel()).type("TERM_MATCH").build());
+        }
 
         GetProductsRequest request = GetProductsRequest.builder()
                 .serviceCode("AmazonEC2")
-                .filters(regionFilter, instanceTypeFilter, tenancyFilter, osFilter, capacityFilter, preinstalledSwFilter)
+                .filters(filters)
                 .build();
 
         try {
@@ -224,8 +315,8 @@ public class PricingService {
             // valid on-demand rate, which is deterministic regardless of priceList ordering.
             if (priceList.isEmpty()) {
                 logger.warn("No on-demand price found for EC2 instance type {} in region {} "
-                                + "(tenancy=Shared, os=Linux, capacitystatus=Used, preInstalledSw=NA)",
-                        instanceType, region);
+                                + "(tenancy=Shared, os={}, capacitystatus=Used, preInstalledSw={})",
+                        instanceType, region, product.operatingSystem(), product.preInstalledSw());
                 return PRICE_UNAVAILABLE;
             }
 
@@ -451,6 +542,46 @@ public class PricingService {
             logger.warn("No NAT Gateway hourly price found for region {}; {}", region, UNPRICED_CONSEQUENCE);
         } catch (Exception e) {
             logger.error("Failed to fetch NAT Gateway price for region {}; {}", region, UNPRICED_CONSEQUENCE, e);
+        }
+        return PRICE_UNAVAILABLE;
+    }
+
+    /**
+     * Hourly Kinesis Data Streams charge that runs regardless of traffic: per shard for a
+     * provisioned stream, per stream for an on-demand one.
+     *
+     * <p>Attribute values are those in the AmazonKinesis offer file: provisioned shards are
+     * group {@code "Provisioned shard hour"}, on-demand streams are operation
+     * {@code "OnDemandStreamHr"}. The idle-stream detector used a flat $15.12 per shard, about
+     * 38% above the us-east-1 rate and wrong outright for on-demand streams.
+     *
+     * @param onDemand true for an ON_DEMAND stream's per-stream hour, false for a provisioned shard-hour
+     */
+    @Cacheable(value = "kinesisPrice", key = "#region + '-' + #onDemand")
+    public double getKinesisHourlyPrice(String region, boolean onDemand) {
+        if (useMockData) {
+            return onDemand ? 0.04 : 0.015;
+        }
+        Filter regionFilter = Filter.builder().field("regionCode").value(region).type("TERM_MATCH").build();
+        Filter kindFilter = onDemand
+                ? Filter.builder().field("operation").value("OnDemandStreamHr").type("TERM_MATCH").build()
+                : Filter.builder().field("group").value("Provisioned shard hour").type("TERM_MATCH").build();
+        GetProductsRequest request = GetProductsRequest.builder()
+                .serviceCode("AmazonKinesis")
+                .filters(regionFilter, kindFilter)
+                .build();
+        try {
+            GetProductsResponse response = pricingClient.getProducts(request);
+            for (String priceJson : response.priceList()) {
+                double price = extractOnDemandPrice(objectMapper.readTree(priceJson));
+                if (price > 0) {
+                    return price;
+                }
+            }
+            logger.warn("No Kinesis {} price found for region {}; {}", onDemand ? "stream-hour" : "shard-hour",
+                    region, UNPRICED_CONSEQUENCE);
+        } catch (Exception e) {
+            logger.error("Failed to fetch Kinesis price for region {}; {}", region, UNPRICED_CONSEQUENCE, e);
         }
         return PRICE_UNAVAILABLE;
     }

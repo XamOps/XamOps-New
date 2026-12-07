@@ -158,7 +158,12 @@ const XamOpsRecommendationsTable: React.FC<XamOpsRecommendationsTableProps> = ({
               {rec.savingsUnknown ? (
                 <span
                   className="text-[11px] font-medium text-[rgba(0,0,0,0.4)]"
-                  title="Could not price this option in the instance's region"
+                  title={
+                    // When no option is counted, the backend says why on the option itself
+                    // (e.g. memory not reported). Otherwise the price could not be found.
+                    (intelBlocked && rec.intelBlockedReason) || (amdBlocked && rec.amdBlockedReason)
+                      || "Could not price this option in the instance's region"
+                  }
                 >
                   Unknown
                 </span>

@@ -97,19 +97,29 @@ public class MetricsService {
                     .returnData(true)
                     .build();
 
+            // The daily average as well: a burstable target is limited by its sustained CPU
+            // against the credit baseline, which the peak alone cannot show.
+            MetricDataQuery avgQuery = MetricDataQuery.builder()
+                    .id("avgCpu")
+                    .metricStat(metricStat.toBuilder().stat("Average").build())
+                    .returnData(true)
+                    .build();
+
             GetMetricDataRequest request = GetMetricDataRequest.builder()
                     .startTime(Instant.now().minus(lookbackDays, ChronoUnit.DAYS))
                     .endTime(Instant.now())
-                    .metricDataQueries(metricDataQuery)
+                    .metricDataQueries(metricDataQuery, avgQuery)
                     .build();
 
             GetMetricDataResponse response = cwClient.getMetricData(request);
-            if (!response.metricDataResults().isEmpty() && !response.metricDataResults().get(0).values().isEmpty()) {
-                List<Double> values = response.metricDataResults().get(0).values();
-                Optional<Double> max = values.stream().max(Double::compare);
-                if (max.isPresent()) {
-                    return Optional.of(new CpuUtilizationSample(max.get(), values.size(), lookbackDays));
-                }
+            List<Double> values = valuesOf(response, "maxCpu");
+            Optional<Double> max = values.stream().max(Double::compare);
+            if (max.isPresent()) {
+                List<Double> averages = valuesOf(response, "avgCpu");
+                Double avg = averages.isEmpty() ? null
+                        : averages.stream().mapToDouble(Double::doubleValue).average().orElse(Double.NaN);
+                return Optional.of(new CpuUtilizationSample(max.get(), values.size(), lookbackDays,
+                        avg == null || avg.isNaN() ? null : avg));
             }
         } catch (Exception e) {
             logger.error("Failed to get max CPU utilization for instance {}", instanceId, e);
@@ -137,7 +147,13 @@ public class MetricsService {
      * @param dataPoints    number of daily datapoints returned
      * @param lookbackDays  window length requested
      */
-    public record CpuUtilizationSample(double maxCpuPercent, int dataPoints, int lookbackDays) {
+    public record CpuUtilizationSample(double maxCpuPercent, int dataPoints, int lookbackDays,
+                                       Double avgCpuPercent) {
+
+        /** A sample without an average, for callers that only measured the peak. */
+        public CpuUtilizationSample(double maxCpuPercent, int dataPoints, int lookbackDays) {
+            this(maxCpuPercent, dataPoints, lookbackDays, null);
+        }
 
         /**
          * True when enough of the window was observed for the peak to be meaningful.
@@ -152,6 +168,78 @@ public class MetricsService {
         public double coverage() {
             return lookbackDays <= 0 ? 0.0 : Math.min(1.0, (double) dataPoints / lookbackDays);
         }
+    }
+
+    private static List<Double> valuesOf(GetMetricDataResponse response, String id) {
+        return response.metricDataResults().stream()
+                .filter(r -> id.equals(r.id()))
+                .findFirst()
+                .map(MetricDataResult::values)
+                .orElse(List.of());
+    }
+
+    /**
+     * Peak memory use over the lookback window, from the CloudWatch agent.
+     *
+     * <p>EC2 publishes no memory metric of its own; only the CloudWatch agent does, as
+     * {@code CWAgent/mem_used_percent} on Linux and {@code CWAgent/Available MBytes} on Windows —
+     * the same two metrics AWS Compute Optimizer reads. The agent appends whatever dimensions
+     * its configuration names, and CloudWatch matches dimension sets exactly, so the metric is
+     * first listed by {@code InstanceId} to discover the dimension set actually published.
+     *
+     * @param totalMemoryMiB the instance's memory, used to turn available MB into a percentage
+     * @param minimumDays    daily datapoints required before the peak is trusted
+     * @return the peak percentage of memory in use, or empty when the agent is not reporting
+     */
+    public Optional<Double> getPeakMemoryUsedPercent(String accountId, String instanceId, String region,
+                                                     int lookbackDays, long totalMemoryMiB, int minimumDays) {
+        try {
+            CloudAccount account = getAccount(accountId);
+            CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, region);
+            Instant end = Instant.now();
+            Instant start = end.minus(lookbackDays, ChronoUnit.DAYS);
+
+            List<Double> usedPercent = agentSeries(cw, "mem_used_percent", instanceId, "Maximum", start, end);
+            if (usedPercent.size() >= minimumDays) {
+                return usedPercent.stream().max(Double::compare);
+            }
+            if (totalMemoryMiB > 0) {
+                List<Double> availableMb = agentSeries(cw, "Available MBytes", instanceId, "Minimum", start, end);
+                if (availableMb.size() >= minimumDays) {
+                    double minAvailable = availableMb.stream().mapToDouble(Double::doubleValue).min().orElse(0.0);
+                    double used = Math.max(0.0, totalMemoryMiB - minAvailable);
+                    return Optional.of(Math.min(100.0, 100.0 * used / totalMemoryMiB));
+                }
+            }
+        } catch (Exception e) {
+            logger.debug("Memory metrics unavailable for instance {}: {}", instanceId, e.getMessage());
+        }
+        return Optional.empty();
+    }
+
+    /** Daily values of a CloudWatch agent metric for one instance, across its published dimension sets. */
+    private List<Double> agentSeries(CloudWatchClient cw, String metricName, String instanceId, String stat,
+                                     Instant start, Instant end) {
+        List<Metric> metrics = cw.listMetrics(ListMetricsRequest.builder()
+                        .namespace("CWAgent")
+                        .metricName(metricName)
+                        .dimensions(DimensionFilter.builder().name("InstanceId").value(instanceId).build())
+                        .build())
+                .metrics();
+        if (metrics == null || metrics.isEmpty()) {
+            return List.of();
+        }
+        // One dimension set is enough; a second (e.g. per-ImageId) reports the same memory.
+        Metric metric = metrics.get(0);
+        GetMetricDataResponse response = cw.getMetricData(GetMetricDataRequest.builder()
+                .startTime(start).endTime(end)
+                .metricDataQueries(MetricDataQuery.builder()
+                        .id("mem")
+                        .metricStat(MetricStat.builder().metric(metric).period(86400).stat(stat).build())
+                        .returnData(true)
+                        .build())
+                .build());
+        return valuesOf(response, "mem");
     }
 
 

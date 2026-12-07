@@ -124,6 +124,13 @@ public class AzureRightsizingService {
         int vcpus = Integer.parseInt(m.group(2));
         String modifiers = m.group(3) == null ? "" : m.group(3);
         String version = m.group(4) == null ? "" : m.group(4);
+        // Everything below treats the number in the name as the vCPU count. That holds from the
+        // v3 generations on, but not for the older series, whose number is a position in the
+        // range: Standard_DS4_v2 has 8 vCPUs and Standard_DS2_v2 has 2, so "halving" DS4_v2
+        // proposed a quarter of the size, and DS5_v2 (16 vCPUs) became an eighth.
+        if (isLegacyNumbering(family, version)) {
+            return Optional.empty();
+        }
 
         // Azure sizes step in powers of two; 2 vCPUs is the smallest step that has a smaller
         // neighbour in the general-purpose families.
@@ -145,6 +152,30 @@ public class AzureRightsizingService {
             return Optional.empty();
         }
         return Optional.of("Standard_" + family + smaller + modifiers + version);
+    }
+
+    /**
+     * Series whose size number is not the vCPU count: Dv1/DSv1 and Dv2/DSv2 (D1–D5, D11–D15),
+     * the original A-series (A0–A11), and G/GS. Their halving cannot be derived from the name.
+     */
+    static boolean hasLegacySizeNumbering(String size) {
+        if (size == null) {
+            return false;
+        }
+        Matcher m = VM_SIZE_PATTERN.matcher(size);
+        return m.matches() && isLegacyNumbering(m.group(1), m.group(4) == null ? "" : m.group(4));
+    }
+
+    static boolean isLegacyNumbering(String family, String version) {
+        String f = family.toUpperCase(java.util.Locale.ROOT);
+        String v = version.toLowerCase(java.util.Locale.ROOT);
+        if ((f.equals("D") || f.equals("DS")) && (v.isEmpty() || v.equals("_v2"))) {
+            return true;
+        }
+        if (f.equals("A") && v.isEmpty()) {
+            return true;
+        }
+        return (f.equals("G") || f.equals("GS")) && v.isEmpty();
     }
 
     /**
@@ -384,9 +415,50 @@ public class AzureRightsizingService {
         }
 
         List<AzureRightsizingRecommendation> result = new ArrayList<>(passthrough);
-        result.addAll(bestByKey.values());
+        result.addAll(keepOneCommitmentFamily(new ArrayList<>(bestByKey.values())));
         result.sort(Comparator.comparingDouble(AzureRightsizingRecommendation::getMonthlySavings).reversed());
         return result;
+    }
+
+    /**
+     * Keeps either the reservation or the savings-plan recommendations, whichever saves more in
+     * total.
+     *
+     * <p>Advisor sizes each against today's usage as if nothing else were bought. A reservation
+     * and a savings plan discount the same compute hours, so buying both does not add the two
+     * savings: whichever applies first takes the usage and the other covers what is left. The
+     * page summed both, counting the same hours twice. The kept rows say what the alternative
+     * would have saved.
+     */
+    static List<AzureRightsizingRecommendation> keepOneCommitmentFamily(
+            List<AzureRightsizingRecommendation> commitments) {
+        double reservedTotal = 0;
+        double planTotal = 0;
+        for (AzureRightsizingRecommendation rec : commitments) {
+            if ("reserved".equals(commitmentFamily(rec.getTargetSku()))) {
+                reservedTotal += rec.getMonthlySavings();
+            } else {
+                planTotal += rec.getMonthlySavings();
+            }
+        }
+        if (reservedTotal == 0 || planTotal == 0) {
+            return commitments;
+        }
+        String keep = reservedTotal >= planTotal ? "reserved" : "savings-plan";
+        String note = String.format(java.util.Locale.ROOT,
+                " Advisor also suggests %s worth about $%.2f/month, but %s and %s discount the same usage, "
+                        + "so only this option's saving is counted.",
+                keep.equals("reserved") ? "a savings plan" : "reservations",
+                keep.equals("reserved") ? planTotal : reservedTotal,
+                "reservations", "savings plans");
+        List<AzureRightsizingRecommendation> kept = new ArrayList<>();
+        for (AzureRightsizingRecommendation rec : commitments) {
+            if (keep.equals(commitmentFamily(rec.getTargetSku()))) {
+                rec.setSolution((rec.getSolution() == null ? "" : rec.getSolution()) + note);
+                kept.add(rec);
+            }
+        }
+        return kept;
     }
 
     /** True when the recommendation is a reservation or savings-plan purchase rather than a resize. */
@@ -490,10 +562,39 @@ public class AzureRightsizingService {
                 }
 
                 rec.setTargetSku(target);
+
+                // The next size down in the same family has half the memory as well as half the
+                // vCPUs, and only CPU was checked. Azure Monitor publishes available memory for
+                // VMs at no cost, so the peak in use can be read and doubled for the target.
+                Double peakMemoryUsed = queryPeakMemoryUsedPercent(id, token);
+                boolean memoryUnverified = peakMemoryUsed == null;
+                if (peakMemoryUsed != null) {
+                    double projectedMemory = peakMemoryUsed * 2;
+                    if (projectedMemory > MAX_PROJECTED_MEMORY_PERCENT) {
+                        log.debug("Skipping VM {}: peak memory {}% would be {}% of {}", id,
+                                Math.round(peakMemoryUsed), Math.round(projectedMemory), target);
+                        continue;
+                    }
+                    rec.setMaxMemoryObserved(String.format("%.1f%%", peakMemoryUsed));
+                }
+
                 Optional<Double> currentPrice = retailPricingService.getVmMonthlyPriceUsd(size, location);
                 Optional<Double> targetPrice = retailPricingService.getVmMonthlyPriceUsd(target, location);
-
-                if (currentPrice.isPresent() && targetPrice.isPresent()) {
+                if (memoryUnverified) {
+                    // CPU says it is oversized, but nothing shows the workload fits in half the
+                    // memory. Shown so it can be checked, without counting a saving that rests
+                    // on an assumption.
+                    rec.setMonthlySavings(0.0);
+                    rec.setSavingsUnknown(true);
+                    String potential = currentPrice.isPresent() && targetPrice.isPresent()
+                            && currentPrice.get() > targetPrice.get()
+                            ? String.format(" It would save about $%.2f/month if memory allows.",
+                                    currentPrice.get() - targetPrice.get())
+                            : "";
+                    rec.setSolution(String.format(
+                            "Downsize from %s to %s only after confirming memory use: %s has half the memory, "
+                                    + "and this VM reports no memory metric.%s", size, target, target, potential));
+                } else if (currentPrice.isPresent() && targetPrice.isPresent()) {
                     double savings = Math.max(0.0, currentPrice.get() - targetPrice.get());
                     rec.setMonthlySavings(Math.round(savings * 100.0) / 100.0);
                     rec.setAnnualSavings(rec.getMonthlySavings() * 12);
@@ -515,6 +616,45 @@ public class AzureRightsizingService {
             } catch (Exception e) {
                 log.warn("Error building metric-based recommendation for VM: {}", e.getMessage());
             }
+        }
+    }
+
+    /** Highest share of the target's memory the measured peak may occupy after a downsize. */
+    static final double MAX_PROJECTED_MEMORY_PERCENT = 80.0;
+
+    /**
+     * Peak share of memory in use over the lookback window, from the platform metric
+     * {@code Available Memory Percentage} (its daily minimum), or null when the VM does not
+     * report it on at least {@link #MIN_METRIC_DAYS} days.
+     */
+    private Double queryPeakMemoryUsedPercent(String resourceId, String token) {
+        try {
+            String url = ARM_BASE + resourceId
+                    + "/providers/Microsoft.Insights/metrics"
+                    + "?metricnames=Available%20Memory%20Percentage"
+                    + "&timespan=P" + LOOKBACK_DAYS + "D"
+                    + "&interval=P1D"
+                    + "&aggregation=Minimum"
+                    + "&api-version=2018-01-01";
+            String body = armGet(url, token);
+            if (body == null) return null;
+            JsonNode dataArr = objectMapper.readTree(body).path("value").path(0)
+                    .path("timeseries").path(0).path("data");
+            if (!dataArr.isArray()) return null;
+            double minAvailable = Double.MAX_VALUE;
+            int days = 0;
+            for (JsonNode point : dataArr) {
+                JsonNode min = point.path("minimum");
+                if (!min.isMissingNode() && !min.isNull()) {
+                    minAvailable = Math.min(minAvailable, min.asDouble());
+                    days++;
+                }
+            }
+            if (days < MIN_METRIC_DAYS) return null;
+            return Math.max(0.0, Math.min(100.0, 100.0 - minAvailable));
+        } catch (Exception e) {
+            log.debug("VM memory metric query failed for {}: {}", resourceId, e.getMessage());
+            return null;
         }
     }
 

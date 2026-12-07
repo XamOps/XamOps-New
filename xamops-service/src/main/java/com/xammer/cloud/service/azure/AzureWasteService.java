@@ -55,11 +55,11 @@ import java.util.Optional;
  *  - Unused NSGs           (network security group not associated with any subnet or NIC)
  *  - Empty Availability Sets (availability set with no VMs)
  *  - Orphaned Route Tables (route table not associated with any subnet)
- *  - Idle Running VMs      (running VM with avg CPU below 5% over 7 days — Azure Monitor metric)
- *  - Idle SQL Databases    (SQL DB with avg CPU below 5% over 7 days — Azure Monitor metric)
+ *  - Idle Running VMs      (running VM with avg CPU below 5% over 30 days — Azure Monitor metric)
+ *  - Idle SQL Databases    (SQL DB with avg CPU below 5% over 30 days — Azure Monitor metric)
  *  - Empty App Service Plans (paid-tier plan hosting zero apps — ARM REST)
- *  - Idle Storage Accounts (zero transactions over 7 days — Azure Monitor metric)
- *  - Idle Cosmos DB        (zero requests over 7 days — Azure Monitor metric)
+ *  - Idle Storage Accounts (zero transactions over 30 days — Azure Monitor metric)
+ *  - Idle Cosmos DB        (zero requests over 30 days — Azure Monitor metric)
  *  - Empty Resource Groups (resource group with no resources — ARM REST)
  *
  * Results are cached in Redis (60-min TTL) + persisted to DB for cross-restart resilience.
@@ -73,19 +73,25 @@ public class AzureWasteService {
     private static final String DB_CACHE_PREFIX = "AZURE_WASTE::";
     private static final int CACHE_TTL_MINUTES = 60;
 
-    // Monthly savings are USD (AzureWasteItem.BASE_CURRENCY) and resolved from the Azure
-    // Retail Prices API where a SKU is known. The constants below are only used when a
-    // live lookup fails, and each is annotated with what it represents so a wrong figure
-    // is traceable. Resources whose cost genuinely cannot be derived are emitted via
-    // AzureWasteItem.withUnknownSavings so they are never counted as free.
+    /**
+     * Window for the idle checks (VM CPU, SQL utilisation, storage transactions, Cosmos requests).
+     * Seven days let a weekly or monthly workload read as idle; Azure Monitor keeps 93 days.
+     */
+    private static final int IDLE_WINDOW_DAYS = 30;
 
-    /** Standard HDD 128 GB (S10) list price, the smallest common unattached-disk case. */
-    private static final double FALLBACK_UNATTACHED_DISK_USD = 5.89;
-    /** Basic Standard_B1s compute rate, a deliberately conservative floor. */
-    private static final double FALLBACK_VM_COMPUTE_USD = 7.59;
-    /** Standard static public IPv4, billed whether associated or not since Feb 2024. */
-    private static final double FALLBACK_PUBLIC_IP_USD = 3.65;
-    /** Cosmos DB minimum provisioned throughput, 400 RU/s. */
+    /** Share of the window's hourly datapoints an average must be based on before it is trusted. */
+    private static final double MIN_HOURLY_COVERAGE = 0.7;
+
+    // Monthly savings are USD (AzureWasteItem.BASE_CURRENCY) and resolved from the Azure
+    // Retail Prices API where a SKU is known. When a lookup fails the finding is emitted via
+    // AzureWasteItem.withUnknownSavings, so it is neither counted as free nor given a stand-in
+    // figure. Flat fallbacks for disks, VMs, public IPs and snapshots used to fill that gap and
+    // were reported as if they were the resource's real cost.
+
+    /**
+     * Cosmos DB minimum provisioned throughput, 400 RU/s. Used only as an explicitly labelled
+     * floor for idle provisioned accounts, whose per-container RU/s the account API does not expose.
+     */
     private static final double FALLBACK_COSMOS_DB_USD = 23.36;
 
     /**
@@ -353,8 +359,9 @@ public class AzureWasteService {
 
                     result.add(price
                             .map(p -> new AzureWasteItem(disk.id(), disk.name(), "Unattached Disk", region, reason, p))
-                            .orElseGet(() -> new AzureWasteItem(disk.id(), disk.name(), "Unattached Disk",
-                                    region, reason, FALLBACK_UNATTACHED_DISK_USD)));
+                            // Unpriced rather than a flat 128 GB HDD rate presented as this disk's cost.
+                            .orElseGet(() -> AzureWasteItem.withUnknownSavings(disk.id(), disk.name(),
+                                    "Unattached Disk", region, reason)));
                 } catch (Exception e) {
                     log.warn("Error processing disk {}: {}", disk.name(), e.getMessage());
                 }
@@ -435,15 +442,15 @@ public class AzureWasteService {
      * Resolves a VM's monthly compute list price, falling back to a conservative floor when
      * the Retail Prices lookup fails.
      */
-    private double resolveVmMonthlyPrice(String size, String region) {
+    private Optional<Double> resolveVmMonthlyPrice(String size, String region) {
         if (size == null || "unknown".equals(size)) {
-            return FALLBACK_VM_COMPUTE_USD;
+            return Optional.empty();
         }
-        return retailPricingService.getVmMonthlyPriceUsd(size, region)
-                .orElseGet(() -> {
-                    log.debug("No retail price for VM size {} in {}; using conservative fallback", size, region);
-                    return FALLBACK_VM_COMPUTE_USD;
-                });
+        Optional<Double> price = retailPricingService.getVmMonthlyPriceUsd(size, region);
+        if (price.isEmpty()) {
+            log.debug("No retail price for VM size {} in {}; reporting the saving as unknown", size, region);
+        }
+        return price;
     }
 
     /** True when a SKU name denotes the free Basic tier. */
@@ -513,16 +520,15 @@ public class AzureWasteService {
                         // "Stopped" (not deallocated) still bills full compute. Price the actual
                         // SKU: a flat constant understated a Standard_E16s_v5 by roughly 50x.
                         String size = vmSize(vm);
-                        double savings = resolveVmMonthlyPrice(size, region);
-                        result.add(new AzureWasteItem(
-                                vm.id(),
-                                vm.name(),
-                                "Stopped VM",
-                                region,
-                                String.format("VM (%s) is stopped but not deallocated, so it still incurs full "
-                                        + "compute charges — deallocate to stop billing", size),
-                                savings
-                        ));
+                        String reason = String.format("VM (%s) is stopped but not deallocated, so it still incurs "
+                                + "full compute charges — deallocate to stop billing", size);
+                        // A failed price lookup is reported as unknown. A flat $7.59 floor used to
+                        // stand in for it, understating a large VM's compute many times over.
+                        result.add(resolveVmMonthlyPrice(size, region)
+                                .map(price -> new AzureWasteItem(vm.id(), vm.name(), "Stopped VM", region,
+                                        reason, price))
+                                .orElseGet(() -> AzureWasteItem.withUnknownSavings(vm.id(), vm.name(),
+                                        "Stopped VM", region, reason)));
                     } else if (PowerState.DEALLOCATED.equals(powerState)) {
                         // Compute has already stopped. The only remaining charge is the attached
                         // storage, and realizing it requires deleting the VM and its disks — so
@@ -564,16 +570,12 @@ public class AzureWasteService {
                     }
 
                     String region = pip.regionName() != null ? pip.regionName() : "";
-                    double savings = retailPricingService.getPublicIpMonthlyPriceUsd(region)
-                            .orElse(FALLBACK_PUBLIC_IP_USD);
-                    result.add(new AzureWasteItem(
-                            pip.id(),
-                            pip.name(),
-                            "Orphaned Public IP",
-                            region,
-                            "Public IP is not attached to any resource — incurring idle IP cost",
-                            savings
-                    ));
+                    String reason = "Public IP is not attached to any resource — incurring idle IP cost";
+                    result.add(retailPricingService.getPublicIpMonthlyPriceUsd(region)
+                            .map(price -> new AzureWasteItem(pip.id(), pip.name(), "Orphaned Public IP",
+                                    region, reason, price))
+                            .orElseGet(() -> AzureWasteItem.withUnknownSavings(pip.id(), pip.name(),
+                                    "Orphaned Public IP", region, reason)));
                 } catch (Exception e) {
                     log.warn("Error processing public IP {}: {}", pip.name(), e.getMessage());
                 }
@@ -612,9 +614,29 @@ public class AzureWasteService {
     private void detectOldSnapshots(AzureResourceManager azure, List<AzureWasteItem> result) {
         try {
             OffsetDateTime cutoff = OffsetDateTime.now().minus(SNAPSHOT_AGE_DAYS, ChronoUnit.DAYS);
+            List<Snapshot> snapshots = new ArrayList<>();
             for (Snapshot snapshot : azure.snapshots().list()) {
+                snapshots.add(snapshot);
+            }
+            // The newest snapshot of each source disk is never proposed, whatever its age. When
+            // the disk itself has been deleted it is the only remaining copy of that data, and
+            // when it still exists it is the latest restore point. Same rule as the AWS RDS and
+            // GCP snapshot detectors.
+            Map<String, List<Snapshot>> bySource = new java.util.HashMap<>();
+            for (Snapshot snapshot : snapshots) {
+                bySource.computeIfAbsent(snapshotSourceKey(snapshot), k -> new ArrayList<>()).add(snapshot);
+            }
+            java.util.Set<String> newestPerSource = new java.util.HashSet<>();
+            for (List<Snapshot> group : bySource.values()) {
+                group.stream()
+                        .max(Comparator.comparing(AzureWasteService::snapshotCreated,
+                                Comparator.nullsFirst(Comparator.naturalOrder())))
+                        .ifPresent(newest -> newestPerSource.add(newest.id()));
+            }
+
+            for (Snapshot snapshot : snapshots) {
                 try {
-                    OffsetDateTime created = snapshot.innerModel() != null ? snapshot.innerModel().timeCreated() : null;
+                    OffsetDateTime created = snapshotCreated(snapshot);
                     if (created != null && created.isBefore(cutoff)) {
                         // Guards the same way the unattached-disk detector does. Age alone is not
                         // evidence a snapshot is unwanted: a snapshot kept by a backup policy is
@@ -630,25 +652,38 @@ public class AzureWasteService {
                             log.debug("Skipping AKS-managed snapshot {}", snapshot.name());
                             continue;
                         }
+                        if (newestPerSource.contains(snapshot.id())) {
+                            log.debug("Skipping snapshot {} — newest copy of its source disk", snapshot.name());
+                            continue;
+                        }
 
                         long ageDays = ChronoUnit.DAYS.between(created, OffsetDateTime.now());
-                        // Priced from the snapshot's own size at its tier where possible. The flat
-                        // FALLBACK_UNATTACHED_DISK_USD is a 128 GB HDD rate and was applied to
-                        // every snapshot regardless of size or SKU.
+                        String region = snapshot.regionName() != null ? snapshot.regionName() : "";
+                        String reason = "Snapshot is " + ageDays + " days old and a newer snapshot of the same "
+                                + "disk exists — consider deleting stale backups to save storage cost";
+
+                        // An incremental snapshot stores only the blocks changed since the one
+                        // before it, so deleting it frees just the blocks no other snapshot of
+                        // the disk still references. Azure does not report that figure, and every
+                        // snapshot reaching this point has a newer sibling.
+                        boolean incremental = snapshot.innerModel() != null
+                                && Boolean.TRUE.equals(snapshot.innerModel().incremental());
+                        if (incremental) {
+                            result.add(AzureWasteItem.withUnknownSavings(snapshot.id(), snapshot.name(),
+                                    "Old Snapshot", region, reason + ". It is incremental, so the saving is only "
+                                            + "the data no other snapshot shares and cannot be measured."));
+                            continue;
+                        }
+
                         String sku = snapshot.innerModel() != null && snapshot.innerModel().sku() != null
                                 && snapshot.innerModel().sku().name() != null
                                 ? snapshot.innerModel().sku().name().toString() : null;
-                        String region = snapshot.regionName() != null ? snapshot.regionName() : "";
-                        double monthlyCost = snapshotMonthlyCost(sku, snapshot.sizeInGB(), region);
-
-                        result.add(new AzureWasteItem(
-                                snapshot.id(),
-                                snapshot.name(),
-                                "Old Snapshot",
-                                region,
-                                "Snapshot is " + ageDays + " days old — consider deleting stale backups to save storage cost",
-                                monthlyCost
-                        ));
+                        Optional<Double> monthlyCost = snapshotMonthlyCost(sku, snapshot.sizeInGB(), region);
+                        result.add(monthlyCost
+                                .map(cost -> new AzureWasteItem(snapshot.id(), snapshot.name(), "Old Snapshot",
+                                        region, reason, cost))
+                                .orElseGet(() -> AzureWasteItem.withUnknownSavings(snapshot.id(), snapshot.name(),
+                                        "Old Snapshot", region, reason)));
                     }
                 } catch (Exception e) {
                     log.warn("Error processing snapshot {}: {}", snapshot.name(), e.getMessage());
@@ -660,31 +695,48 @@ public class AzureWasteService {
         }
     }
 
+    private static OffsetDateTime snapshotCreated(Snapshot snapshot) {
+        return snapshot.innerModel() != null ? snapshot.innerModel().timeCreated() : null;
+    }
+
     /**
-     * Monthly cost of a snapshot, scaled by its actual size.
-     *
-     * <p>Snapshot storage is billed per GB of used capacity rather than at a disk tier, so this
-     * derives a per-GB rate from the tier price and applies it to the snapshot's size. Falls back
-     * to the flat constant only when nothing better is available.
+     * The disk a snapshot was taken from, lower-cased; a snapshot with no recorded source is its
+     * own group, so it is always the newest of its group and is never proposed.
      */
-    private double snapshotMonthlyCost(String skuName, int sizeGb, String region) {
-        if (sizeGb <= 0) {
-            return FALLBACK_UNATTACHED_DISK_USD;
-        }
-        if (skuName != null && region != null && !region.isBlank()) {
-            try {
-                // Standard HDD is the storage class Azure bills incremental snapshots against.
-                Optional<Double> tierPrice =
-                        retailPricingService.getManagedDiskMonthlyPriceUsd("Standard_LRS", sizeGb, region);
-                if (tierPrice.isPresent() && tierPrice.get() > 0) {
-                    return tierPrice.get();
-                }
-            } catch (Exception e) {
-                log.debug("Snapshot price lookup failed for {} {}GB in {}: {}",
-                        skuName, sizeGb, region, e.getMessage());
+    private static String snapshotSourceKey(Snapshot snapshot) {
+        try {
+            var creation = snapshot.innerModel() == null ? null : snapshot.innerModel().creationData();
+            String source = creation == null ? null : creation.sourceResourceId();
+            if (source != null && !source.isBlank()) {
+                return source.toLowerCase(java.util.Locale.ROOT);
             }
+        } catch (Exception ignored) {
+            // fall through
         }
-        return FALLBACK_UNATTACHED_DISK_USD;
+        return "(no source)" + snapshot.id();
+    }
+
+    /**
+     * Monthly cost of a full snapshot, from the Standard HDD rate for its size, or empty when
+     * no rate could be found. A flat fallback used to stand in for a failed lookup and was
+     * reported as if it were the real figure.
+     */
+    private Optional<Double> snapshotMonthlyCost(String skuName, int sizeGb, String region) {
+        if (sizeGb <= 0 || region == null || region.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            // Standard HDD is the storage class Azure bills snapshots against.
+            Optional<Double> tierPrice =
+                    retailPricingService.getManagedDiskMonthlyPriceUsd("Standard_LRS", sizeGb, region);
+            if (tierPrice.isPresent() && tierPrice.get() > 0) {
+                return tierPrice;
+            }
+        } catch (Exception e) {
+            log.debug("Snapshot price lookup failed for {} {}GB in {}: {}",
+                    skuName, sizeGb, region, e.getMessage());
+        }
+        return Optional.empty();
     }
 
     /** Load balancers with no backend pool members — paying for an idle LB. */
@@ -869,7 +921,7 @@ public class AzureWasteService {
     }
 
     /**
-     * Detects RUNNING VMs that are effectively idle (avg CPU below threshold over 7 days)
+     * Detects RUNNING VMs that are effectively idle (avg CPU below threshold over 30 days)
      * using the free Azure Monitor metrics API. These are the costliest kind of waste —
      * a VM that's powered on and billing full compute but doing almost nothing.
      */
@@ -897,7 +949,7 @@ public class AzureWasteService {
                         continue;
                     }
 
-                    Double avgCpu = queryAverageMetric(vm.id(), "Percentage%20CPU", token);
+                    Double avgCpu = queryAverageMetric(vm.id(), "Percentage%20CPU", token, MIN_HOURLY_COVERAGE);
                     if (avgCpu != null && avgCpu < IDLE_VM_CPU_THRESHOLD) {
                         String region = vm.regionName() != null ? vm.regionName() : "";
                         String size = vmSize(vm);
@@ -907,15 +959,18 @@ public class AzureWasteService {
                         // frees the whole compute charge, so that is the saving.
                         Optional<Double> listPrice = size == null || "unknown".equals(size)
                                 ? Optional.empty() : retailPricingService.getVmMonthlyPriceUsd(size, region);
+                        // Older series (Dv2, DSv2, A, G) do have smaller sizes, but their names
+                        // cannot be stepped down, so they are not "no smaller size" VMs.
                         boolean noDownsizeStep = size != null && (size.startsWith("Standard_B")
-                                || AzureRightsizingService.nextSmallerSku(size).isEmpty());
+                                || (AzureRightsizingService.nextSmallerSku(size).isEmpty()
+                                        && !AzureRightsizingService.hasLegacySizeNumbering(size)));
                         if (noDownsizeStep && listPrice.isPresent()) {
                             result.add(new AzureWasteItem(
                                     vm.id(),
                                     vm.name(),
                                     "Idle Running VM",
                                     region,
-                                    String.format("VM (%s) is running but averaged only %.1f%% CPU over the last 7 days. "
+                                    String.format("VM (%s) is running but averaged only %.1f%% CPU over the last 30 days. "
                                             + "There is no smaller size to move to, so deallocate it when it is not "
                                             + "needed (CloudSitter can schedule this) to save about $%.2f/month.",
                                             size, avgCpu, listPrice.get()),
@@ -934,11 +989,11 @@ public class AzureWasteService {
                                 vm.name(),
                                 "Idle Running VM",
                                 region,
-                                String.format("VM (%s) is running but averaged only %.1f%% CPU over the last 7 days "
+                                String.format("VM (%s) is running but averaged only %.1f%% CPU over the last 30 days "
                                         + "— consider downsizing or deallocating. Full compute cost is "
                                         + "about %s/month; the saving depends on which action you take.",
                                         size, avgCpu,
-                                        String.format("$%.2f", resolveVmMonthlyPrice(size, region)))
+                                        listPrice.map(p -> String.format("$%.2f", p)).orElse("unknown"))
                         ));
                     }
                 } catch (Exception e) {
@@ -952,16 +1007,16 @@ public class AzureWasteService {
     }
 
     /**
-     * Queries Azure Monitor for the average value of a metric over the last 7 days.
+     * Queries Azure Monitor for the average value of a metric over the last 30 days.
      * Returns null if no data is available. Uses the free Monitor metrics REST API.
      * @param metricName URL-encoded metric name (e.g. "Percentage%20CPU" for VMs, "cpu_percent" for SQL DBs)
      */
-    private Double queryAverageMetric(String resourceId, String metricName, String token) {
+    private Double queryAverageMetric(String resourceId, String metricName, String token, double minCoverage) {
         try {
             String url = ARM_BASE + resourceId
                     + "/providers/Microsoft.Insights/metrics"
                     + "?metricnames=" + metricName
-                    + "&timespan=P7D"
+                    + "&timespan=P" + IDLE_WINDOW_DAYS + "D"
                     + "&interval=PT1H"
                     + "&aggregation=Average"
                     + "&api-version=2018-01-01";
@@ -987,7 +1042,15 @@ public class AzureWasteService {
                     count++;
                 }
             }
-            return count > 0 ? sum / count : null;
+            if (count == 0) return null;
+            // An average over a few hours is not a month's behaviour. A VM created yesterday, or
+            // one switched on for a day, read as idle on whatever it did in that time.
+            if (count < minCoverage * IDLE_WINDOW_DAYS * 24) {
+                log.debug("Skipping {} for {}: {} of {} hourly datapoints", metricName, resourceId, count,
+                        IDLE_WINDOW_DAYS * 24);
+                return null;
+            }
+            return sum / count;
         } catch (Exception e) {
             log.debug("Azure Monitor metric query failed for {} ({}): {}", resourceId, metricName, e.getMessage());
             return null;
@@ -995,7 +1058,7 @@ public class AzureWasteService {
     }
 
     /**
-     * Detects Azure SQL databases that are effectively idle (avg CPU below threshold over 7 days)
+     * Detects Azure SQL databases that are effectively idle (avg CPU below threshold over 30 days)
      * using the free Azure Monitor metrics API. Skips system databases.
      */
     private void detectIdleSqlDatabases(AzureResourceManager azure, String subscriptionId, List<AzureWasteItem> result) {
@@ -1039,14 +1102,14 @@ public class AzureWasteService {
                             // report dtu_consumption_percent. Querying only cpu_percent left
                             // every DTU database (Basic/Standard/Premium) permanently invisible.
                             String metricName = isDtuModel(edition) ? "dtu_consumption_percent" : "cpu_percent";
-                            Double avgUtilisation = queryAverageMetric(db.id(), metricName, token);
+                            Double avgUtilisation = queryAverageMetric(db.id(), metricName, token, MIN_HOURLY_COVERAGE);
 
                             // Fall back to the other metric if the first returns nothing, since
                             // edition strings do not map perfectly onto the two billing models.
                             if (avgUtilisation == null) {
                                 String fallbackMetric = "cpu_percent".equals(metricName)
                                         ? "dtu_consumption_percent" : "cpu_percent";
-                                avgUtilisation = queryAverageMetric(db.id(), fallbackMetric, token);
+                                avgUtilisation = queryAverageMetric(db.id(), fallbackMetric, token, MIN_HOURLY_COVERAGE);
                                 if (avgUtilisation != null) {
                                     metricName = fallbackMetric;
                                 }
@@ -1062,7 +1125,7 @@ public class AzureWasteService {
                                         "Idle SQL Database",
                                         db.regionName() != null ? db.regionName() : "",
                                         String.format("SQL database (%s) averaged only %.1f%% %s over the last "
-                                                        + "7 days — consider scaling down the service tier",
+                                                        + "30 days — consider scaling down the service tier",
                                                 edition.isBlank() ? "unknown tier" : edition,
                                                 avgUtilisation, metricName)
                                 ));
@@ -1107,7 +1170,7 @@ public class AzureWasteService {
     }
 
     /**
-     * Queries Azure Monitor for the SUM of a metric over the last 7 days (free API).
+     * Queries Azure Monitor for the SUM of a metric over the last 30 days (free API).
      * Used for "is this resource being used at all" checks (Transactions, requests, etc.).
      * Returns null if no data is available.
      */
@@ -1116,7 +1179,7 @@ public class AzureWasteService {
             String url = ARM_BASE + resourceId
                     + "/providers/Microsoft.Insights/metrics"
                     + "?metricnames=" + metricName
-                    + "&timespan=P7D"
+                    + "&timespan=P" + IDLE_WINDOW_DAYS + "D"
                     + "&interval=P1D"
                     + "&aggregation=Total"
                     + "&api-version=2018-01-01";
@@ -1193,7 +1256,7 @@ public class AzureWasteService {
      *
      * <p>Used only to size the finding. A storage account has no per-instance charge at all — the
      * whole bill is capacity plus transactions — so the cost of an idle account is whatever it
-     * holds. It was previously priced at {@code FALLBACK_UNATTACHED_DISK_USD}, the list price of a
+     * holds. It was previously priced at a flat fallback, the list price of a
      * 128 GB Standard HDD managed disk: a different product, and a figure that had no relationship
      * to the account whether it held nothing or fifty terabytes.
      */
@@ -1209,7 +1272,7 @@ public class AzureWasteService {
         };
     }
 
-    /** Storage accounts with effectively zero transactions over 7 days — likely abandoned. */
+    /** Storage accounts with effectively zero transactions over 30 days — likely abandoned. */
     private void detectIdleStorageAccounts(String subscriptionId, String token, List<AzureWasteItem> result) {
         String url = ARM_BASE + "/subscriptions/" + subscriptionId
                 + "/providers/Microsoft.Storage/storageAccounts?api-version=2023-01-01";
@@ -1228,11 +1291,11 @@ public class AzureWasteService {
 
                 // UsedCapacity is emitted daily, so an average over the window is the account's
                 // stored volume.
-                Double usedBytes = queryAverageMetric(id, "UsedCapacity", token);
+                Double usedBytes = queryAverageMetric(id, "UsedCapacity", token, 0.0);
 
                 if (usedBytes == null) {
                     result.add(AzureWasteItem.withUnknownSavings(id, name, "Idle Storage Account", region,
-                            "No transactions over the last 7 days. Stored capacity could not be read, so "
+                            "No transactions over the last 30 days. Stored capacity could not be read, so "
                                     + "the saving is unknown — a storage account is billed on capacity and "
                                     + "transactions, with no charge for the account itself."));
                     continue;
@@ -1243,14 +1306,14 @@ public class AzureWasteService {
                     // An empty account is billed nothing. Still worth surfacing as clutter, but
                     // it must not inflate the savings total.
                     result.add(AzureWasteItem.withNoCostImpact(id, name, "Idle Storage Account", region,
-                            "No transactions over the last 7 days and effectively no data stored. Costs "
+                            "No transactions over the last 30 days and effectively no data stored. Costs "
                                     + "nothing to keep; delete only to reduce clutter."));
                     continue;
                 }
 
                 double monthlyUsd = usedGb * blobGbMonthUsd(accessTier);
                 result.add(new AzureWasteItem(id, name, "Idle Storage Account", region,
-                        String.format("No transactions over the last 7 days while storing %.2f GB in the %s "
+                        String.format("No transactions over the last 30 days while storing %.2f GB in the %s "
                                 + "tier. Review for deletion, or move to a cooler tier.",
                                 usedGb, accessTier == null ? "Hot" : accessTier),
                         monthlyUsd));
@@ -1276,7 +1339,7 @@ public class AzureWasteService {
         return false;
     }
 
-    /** Cosmos DB accounts with zero requests over 7 days — provisioned throughput billed with no usage. */
+    /** Cosmos DB accounts with zero requests over 30 days — provisioned throughput billed with no usage. */
     private void detectIdleCosmosDb(String subscriptionId, String token, List<AzureWasteItem> result) {
         String url = ARM_BASE + "/subscriptions/" + subscriptionId
                 + "/providers/Microsoft.DocumentDB/databaseAccounts?api-version=2023-11-15";
@@ -1298,7 +1361,7 @@ public class AzureWasteService {
                     // the 400 RU/s provisioned minimum against a serverless account invented a
                     // charge that does not exist on the invoice.
                     result.add(AzureWasteItem.withUnknownSavings(id, name, "Idle Cosmos DB", region,
-                            "Serverless account served no requests over the last 7 days. Serverless bills "
+                            "Serverless account served no requests over the last 30 days. Serverless bills "
                                     + "per request, so there is no idle throughput charge — the only cost is "
                                     + "stored data. Delete it to reclaim that."));
                     continue;
@@ -1311,7 +1374,7 @@ public class AzureWasteService {
                 // its own throughput.
                 double floorUsd = FALLBACK_COSMOS_DB_USD * replicaCount;
                 result.add(new AzureWasteItem(id, name, "Idle Cosmos DB", region,
-                        String.format("Served no requests over the last 7 days while provisioned across %d "
+                        String.format("Served no requests over the last 30 days while provisioned across %d "
                                 + "region(s). At least %.2f USD/month of throughput is billed regardless of "
                                 + "usage; the actual figure depends on the RU/s set per container. Scale "
                                 + "down, switch to serverless, or delete.", replicaCount, floorUsd),

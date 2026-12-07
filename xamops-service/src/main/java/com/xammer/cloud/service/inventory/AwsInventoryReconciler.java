@@ -1009,6 +1009,10 @@ public class AwsInventoryReconciler {
     static Map<String, String> instanceDetails(software.amazon.awssdk.services.ec2.model.Instance i) {
         Map<String, String> details = new HashMap<>();
         putIfPresent(details, "Type", i.instanceTypeAsString());
+        // Same key as the describe path. XamOpsRightsizingService prices the instance for its
+        // real operating system from this; without it a Windows or RHEL instance was priced at
+        // the Linux rate.
+        putIfPresent(details, "Platform", i.platformDetails());
         putIfPresent(details, "Image ID", i.imageId());
         putIfPresent(details, "VPC ID", i.vpcId());
         putIfPresent(details, "Subnet ID", i.subnetId());

@@ -5,6 +5,7 @@ import { useAccounts } from '../contexts/AccountContext';
 import { useRightsizingData } from '../hooks/useRightsizingData';
 import { AlertDialog } from '../components/ui/AlertDialog';
 import apiClient from '../utils/apiClient';
+import { isActionableAwsRecommendation } from '../utils/awsRightsizingFilter';
 
 import RightsizingHeader from '../components/Rightsizing/RightsizingHeader';
 import AWSRecommendationsTable from '../components/Rightsizing/AWSRecommendationsTable';
@@ -119,21 +120,7 @@ export const RightsizingPage: React.FC = () => {
     if (selectedAccountId) loadCoh(selectedAccountId, true);
   }, [refreshAll, selectedAccountId, loadCoh]);
 
-  const filteredAWSRecommendations = awsRecommendations.filter(rec => {
-    // Drop "no-change" rows: AWS sometimes returns the current type as the best
-    // option with $0 savings (e.g. "t4g.small -> t4g.small / $0.00").
-    if (!rec.recommendedType || !rec.currentType) return false;
-    if (rec.recommendedType.trim().toLowerCase() === rec.currentType.trim().toLowerCase()) return false;
-    if (!(rec.estimatedMonthlySavings > 0)) return false;
-
-    if (rec.recommendedType.toLowerCase().includes('optimized')) return false;
-
-    if (rec.recommendationReason) {
-      const reason = rec.recommendationReason.toLowerCase();
-      if (reason.includes('optimized') || reason.includes('no recommendation')) return false;
-    }
-    return true;
-  });
+  const filteredAWSRecommendations = awsRecommendations.filter(isActionableAwsRecommendation);
 
   const handleApplyRequest = useCallback((instanceId: string, targetType: string, region: string) => {
     const awsRec = awsRecommendations.find(r => r.resourceId === instanceId);

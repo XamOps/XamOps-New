@@ -233,6 +233,39 @@ public class OptimizationService {
         return Ec2InstanceTypes.architectureOf(instanceType);
     }
 
+    static ComputeOptimizerSelection.Saving instanceSaving(InstanceRecommendationOption opt) {
+        var after = opt.savingsOpportunityAfterDiscounts();
+        var onDemand = opt.savingsOpportunity();
+        return ComputeOptimizerSelection.saving(
+                after != null && after.estimatedMonthlySavings() != null ? after.estimatedMonthlySavings().value() : null,
+                after != null ? after.savingsOpportunityPercentage() : null,
+                onDemand != null && onDemand.estimatedMonthlySavings() != null
+                        ? onDemand.estimatedMonthlySavings().value() : null,
+                onDemand != null ? onDemand.savingsOpportunityPercentage() : null);
+    }
+
+    static ComputeOptimizerSelection.Saving volumeSaving(VolumeRecommendationOption opt) {
+        var after = opt.savingsOpportunityAfterDiscounts();
+        var onDemand = opt.savingsOpportunity();
+        return ComputeOptimizerSelection.saving(
+                after != null && after.estimatedMonthlySavings() != null ? after.estimatedMonthlySavings().value() : null,
+                after != null ? after.savingsOpportunityPercentage() : null,
+                onDemand != null && onDemand.estimatedMonthlySavings() != null
+                        ? onDemand.estimatedMonthlySavings().value() : null,
+                onDemand != null ? onDemand.savingsOpportunityPercentage() : null);
+    }
+
+    static ComputeOptimizerSelection.Saving lambdaSaving(LambdaFunctionMemoryRecommendationOption opt) {
+        var after = opt.savingsOpportunityAfterDiscounts();
+        var onDemand = opt.savingsOpportunity();
+        return ComputeOptimizerSelection.saving(
+                after != null && after.estimatedMonthlySavings() != null ? after.estimatedMonthlySavings().value() : null,
+                after != null ? after.savingsOpportunityPercentage() : null,
+                onDemand != null && onDemand.estimatedMonthlySavings() != null
+                        ? onDemand.estimatedMonthlySavings().value() : null,
+                onDemand != null ? onDemand.savingsOpportunityPercentage() : null);
+    }
+
     /**
      * Setter-injected so the existing constructor (and the tests that call it) stay unchanged.
      * Null in those tests, which disables the realized-savings check.
@@ -447,30 +480,37 @@ public class OptimizationService {
                         .filter(r -> r.finding() != null && r.finding() != Finding.OPTIMIZED
                                 && r.recommendationOptions() != null && !r.recommendationOptions().isEmpty())
                         .map(r -> {
-                            InstanceRecommendationOption bestOption = r.recommendationOptions().stream()
-                                    .max(Comparator.comparingDouble(opt -> opt.savingsOpportunity() != null
-                                            && opt.savingsOpportunity().estimatedMonthlySavings() != null
-                                            && opt.savingsOpportunity().estimatedMonthlySavings().value() != null
-                                                    ? opt.savingsOpportunity().estimatedMonthlySavings().value()
-                                                    : 0.0))
+                            // Compute Optimizer's own preference (rank 1), not the biggest saving,
+                            // which is usually the riskiest size. See ComputeOptimizerSelection.
+                            InstanceRecommendationOption bestOption = ComputeOptimizerSelection
+                                    .preferredOption(r.recommendationOptions(),
+                                            InstanceRecommendationOption::rank,
+                                            opt -> instanceSaving(opt).monthly())
                                     .orElse(r.recommendationOptions().get(0));
-                            double savings = bestOption.savingsOpportunity() != null
-                                    && bestOption.savingsOpportunity().estimatedMonthlySavings() != null
-                                    && bestOption.savingsOpportunity().estimatedMonthlySavings().value() != null
-                                            ? bestOption.savingsOpportunity().estimatedMonthlySavings().value()
-                                            : 0.0;
+                            ComputeOptimizerSelection.Saving saving = instanceSaving(bestOption);
+                            double savings = saving.monthly();
 
-                            double recommendedCost = pricingService
-                                    .getEc2InstanceMonthlyPrice(bestOption.instanceType(), regionId);
+                            // AWS's own cost figures, which reflect the instance's real platform
+                            // and, when enabled, its RI/Savings Plan coverage. The Price List
+                            // fallback is Linux on-demand and is used only when AWS gives no
+                            // savings percentage.
                             double currentCost;
-                            if (recommendedCost > 0) {
-                                currentCost = recommendedCost + savings;
+                            double recommendedCost;
+                            if (saving.currentMonthlyCost().isPresent()) {
+                                currentCost = saving.currentMonthlyCost().get();
+                                recommendedCost = saving.recommendedMonthlyCost().orElse(0.0);
                             } else {
-                                // Graviton/ARM instances often return 0 from the Pricing API.
-                                // Fall back: price the current (x86) instance and derive recommended cost.
-                                currentCost = pricingService.getEc2InstanceMonthlyPrice(r.currentInstanceType(),
-                                        regionId);
-                                recommendedCost = Math.max(0, currentCost - savings);
+                                recommendedCost = pricingService
+                                        .getEc2InstanceMonthlyPrice(bestOption.instanceType(), regionId);
+                                if (recommendedCost > 0) {
+                                    currentCost = recommendedCost + savings;
+                                } else {
+                                    // Graviton/ARM instances often return 0 from the Pricing API.
+                                    // Fall back: price the current (x86) instance and derive recommended cost.
+                                    currentCost = pricingService.getEc2InstanceMonthlyPrice(
+                                            r.currentInstanceType(), regionId);
+                                    recommendedCost = Math.max(0, currentCost - savings);
+                                }
                             }
 
                             // --- Reason derivation ---
@@ -566,21 +606,27 @@ public class OptimizationService {
                                 && r.volumeRecommendationOptions() != null
                                 && !r.volumeRecommendationOptions().isEmpty())
                         .map(r -> {
-                            VolumeRecommendationOption bestOption = r.volumeRecommendationOptions().stream()
-                                    .max(Comparator.comparingDouble(opt -> opt.savingsOpportunity() != null
-                                            && opt.savingsOpportunity().estimatedMonthlySavings() != null
-                                                    ? opt.savingsOpportunity().estimatedMonthlySavings().value()
-                                                    : 0.0))
+                            VolumeRecommendationOption bestOption = ComputeOptimizerSelection
+                                    .preferredOption(r.volumeRecommendationOptions(),
+                                            VolumeRecommendationOption::rank,
+                                            opt -> volumeSaving(opt).monthly())
                                     .orElse(r.volumeRecommendationOptions().get(0));
+                            ComputeOptimizerSelection.Saving saving = volumeSaving(bestOption);
+                            double savings = saving.monthly();
 
-                            double savings = bestOption.savingsOpportunity() != null
-                                    && bestOption.savingsOpportunity().estimatedMonthlySavings() != null
-                                            ? bestOption.savingsOpportunity().estimatedMonthlySavings().value()
-                                            : 0.0;
-
-                            double recommendedCost = pricingService.getEbsGbMonthPrice(regionId,
-                                    bestOption.configuration().volumeType()) * bestOption.configuration().volumeSize();
-                            double currentCost = savings + recommendedCost;
+                            // AWS's figures include provisioned IOPS and throughput; the GB-month
+                            // fallback does not, so it is used only when AWS gives no percentage.
+                            double currentCost;
+                            double recommendedCost;
+                            if (saving.currentMonthlyCost().isPresent()) {
+                                currentCost = saving.currentMonthlyCost().get();
+                                recommendedCost = saving.recommendedMonthlyCost().orElse(0.0);
+                            } else {
+                                recommendedCost = pricingService.getEbsGbMonthPrice(regionId,
+                                        bestOption.configuration().volumeType())
+                                        * bestOption.configuration().volumeSize();
+                                currentCost = savings + recommendedCost;
+                            }
 
                             return new DashboardData.OptimizationRecommendation(
                                     "EBS", r.volumeArn().split("/")[1],
@@ -640,20 +686,18 @@ public class OptimizationService {
                                     && r.memorySizeRecommendationOptions() != null
                                     && !r.memorySizeRecommendationOptions().isEmpty())
                             .map(r -> {
-                                LambdaFunctionMemoryRecommendationOption bestOption = r
-                                        .memorySizeRecommendationOptions().stream()
-                                        .max(Comparator.comparingDouble(opt -> opt.savingsOpportunity() != null
-                                                && opt.savingsOpportunity().estimatedMonthlySavings() != null
-                                                        ? opt.savingsOpportunity().estimatedMonthlySavings().value()
-                                                        : 0.0))
+                                LambdaFunctionMemoryRecommendationOption bestOption = ComputeOptimizerSelection
+                                        .preferredOption(r.memorySizeRecommendationOptions(),
+                                                LambdaFunctionMemoryRecommendationOption::rank,
+                                                opt -> lambdaSaving(opt).monthly())
                                         .orElse(r.memorySizeRecommendationOptions().get(0));
-
-                                double savings = bestOption.savingsOpportunity() != null
-                                        && bestOption.savingsOpportunity().estimatedMonthlySavings() != null
-                                                ? bestOption.savingsOpportunity().estimatedMonthlySavings().value()
-                                                : 0.0;
-                                double recommendedCost = savings > 0 ? savings * 1.5 : 0; // Simplified cost
-                                double currentCost = recommendedCost + savings;
+                                ComputeOptimizerSelection.Saving saving = lambdaSaving(bestOption);
+                                double savings = saving.monthly();
+                                // Derived from AWS's savings percentage. This used to be invented
+                                // as savings x 1.5. When AWS gives no percentage the costs are
+                                // reported as 0, which the table renders as unknown.
+                                double currentCost = saving.currentMonthlyCost().orElse(0.0);
+                                double recommendedCost = saving.recommendedMonthlyCost().orElse(0.0);
 
                                 return new DashboardData.OptimizationRecommendation(
                                         "Lambda", r.functionArn().substring(r.functionArn().lastIndexOf(':') + 1),
@@ -1005,16 +1049,34 @@ public class OptimizationService {
             java.util.Set<String> amiBackedSnapshotIds = snapshotIdsBackingImages(ec2, regionId);
             double snapshotRate = pricingService.getEbsSnapshotGbMonthPrice(regionId);
 
-            return ec2.describeSnapshots(r -> r.ownerIds("self")).snapshots().stream()
+            List<Snapshot> snapshots = ec2.describeSnapshotsPaginator(r -> r.ownerIds("self")).snapshots()
+                    .stream().collect(Collectors.toList());
+            Map<String, Long> snapshotsPerVolume = snapshots.stream()
+                    .filter(s -> isRealSourceVolume(s.volumeId()))
+                    .collect(Collectors.groupingBy(Snapshot::volumeId, Collectors.counting()));
+            return snapshots.stream()
                     .filter(s -> s.startTime().isBefore(ninetyDaysAgo))
                     // A snapshot kept by a lifecycle policy, AWS Backup or an explicit retention
                     // tag is deliberately old — age alone is not evidence it is unwanted.
                     .filter(s -> !isManagedOrRetained(s.tags()))
                     .filter(s -> !amiBackedSnapshotIds.contains(s.snapshotId()))
-                    .map(snapshot -> wasteWithRate(snapshot.snapshotId(),
-                            getTagName(snapshot.tags(), snapshot.snapshotId()), "Snapshot", regionId,
-                            snapshotRate, calculateSnapshotMonthlyCost(snapshot, regionId),
-                            "Older than 90 days"))
+                    .map(snapshot -> {
+                        String name = getTagName(snapshot.tags(), snapshot.snapshotId());
+                        // EBS snapshots are incremental. When other snapshots of the same volume
+                        // exist, deleting this one frees only the blocks no other snapshot still
+                        // references, and EC2 does not report that figure. Pricing it at the
+                        // volume's size overstated the saving, often many times over.
+                        if (isRealSourceVolume(snapshot.volumeId())
+                                && snapshotsPerVolume.getOrDefault(snapshot.volumeId(), 0L) > 1) {
+                            return DashboardData.WastedResource.withUnknownSavings(snapshot.snapshotId(), name,
+                                    "Snapshot", regionId,
+                                    "Older than 90 days. Other snapshots of the same volume exist, so deleting "
+                                            + "this one frees only the blocks they do not share — the saving "
+                                            + "cannot be measured");
+                        }
+                        return wasteWithRate(snapshot.snapshotId(), name, "Snapshot", regionId,
+                                snapshotRate, snapshotStoredGb(snapshot) * snapshotRate, "Older than 90 days");
+                    })
                     .collect(Collectors.toList());
         }, "Old Snapshots");
     }
@@ -1050,15 +1112,20 @@ public class OptimizationService {
         return fetchAllRegionalResources(account, activeRegions, regionId -> {
             RdsClient rds = awsClientProvider.getRdsClient(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
-            List<software.amazon.awssdk.services.rds.model.DBInstance> instances = rds.describeDBInstances()
+            Instant end = Instant.now();
+            Instant start = end.minus(30, ChronoUnit.DAYS);
+            // Paginated: DescribeDBInstances returns 100 per page, so larger accounts lost the rest.
+            List<software.amazon.awssdk.services.rds.model.DBInstance> instances = rds.describeDBInstancesPaginator()
                     .dbInstances().stream()
                     .filter(db -> "available".equalsIgnoreCase(db.dbInstanceStatus()))
+                    // A database younger than the window has not had the chance to take
+                    // connections. One created two days ago read as idle for the whole month
+                    // and was reported at its full instance price.
+                    .filter(db -> db.instanceCreateTime() != null && db.instanceCreateTime().isBefore(start))
                     .collect(Collectors.toList());
             if (instances.isEmpty())
                 return List.of();
 
-            Instant end = Instant.now();
-            Instant start = end.minus(30, ChronoUnit.DAYS);
             List<MetricDataQuery> queries = new ArrayList<>();
             for (int i = 0; i < instances.size(); i++) {
                 queries.add(MetricDataQuery.builder().id("rds" + i)
@@ -1149,7 +1216,8 @@ public class OptimizationService {
             List<DashboardData.RegionStatus> activeRegions) {
         return fetchAllRegionalResources(account, activeRegions, regionId -> {
             ElasticLoadBalancingV2Client elbv2 = awsClientProvider.getElbv2Client(account, regionId);
-            var loadBalancers = elbv2.describeLoadBalancers().loadBalancers();
+            var loadBalancers = elbv2.describeLoadBalancersPaginator().loadBalancers().stream()
+                    .collect(Collectors.toList());
             if (loadBalancers.isEmpty()) {
                 return List.of();
             }
@@ -1190,7 +1258,7 @@ public class OptimizationService {
         return fetchAllRegionalResources(account, activeRegions, regionId -> {
             EksClient eks = awsClientProvider.getEksClient(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
-            List<String> clusters = eks.listClusters().clusters();
+            List<String> clusters = eks.listClustersPaginator().clusters().stream().collect(Collectors.toList());
             if (clusters.isEmpty())
                 return List.of();
 
@@ -1233,7 +1301,7 @@ public class OptimizationService {
             List<DashboardData.RegionStatus> activeRegions) {
         return fetchAllRegionalResources(account, activeRegions, regionId -> {
             EcsClient ecs = awsClientProvider.getEcsClient(account, regionId);
-            return ecs.listClusters().clusterArns().stream()
+            return ecs.listClustersPaginator().clusterArns().stream()
                     .map(clusterArn -> ecs.describeClusters(r -> r.clusters(clusterArn)).clusters().get(0))
                     .filter(cluster -> cluster.runningTasksCount() == 0 && cluster.activeServicesCount() == 0)
                     // An ECS cluster with no tasks or services has no charge of its own — any
@@ -1249,8 +1317,9 @@ public class OptimizationService {
         return fetchAllRegionalResources(account, activeRegions, regionId -> {
             LambdaClient lambda = awsClientProvider.getLambdaClient(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
-            List<software.amazon.awssdk.services.lambda.model.FunctionConfiguration> functions = lambda.listFunctions()
-                    .functions();
+            // Paginated: ListFunctions returns 50 per page, so only the first 50 were ever checked.
+            List<software.amazon.awssdk.services.lambda.model.FunctionConfiguration> functions = lambda
+                    .listFunctionsPaginator().functions().stream().collect(Collectors.toList());
             if (functions.isEmpty())
                 return List.of();
 
@@ -1354,7 +1423,8 @@ public class OptimizationService {
             Instant ninetyDaysAgo = Instant.now().minus(90, ChronoUnit.DAYS);
 
             List<software.amazon.awssdk.services.rds.model.DBSnapshot> manual =
-                    rds.describeDBSnapshots(r -> r.snapshotType("manual")).dbSnapshots();
+                    rds.describeDBSnapshotsPaginator(r -> r.snapshotType("manual")).dbSnapshots().stream()
+                            .collect(Collectors.toList());
 
             return deletableManualDbSnapshots(manual, ninetyDaysAgo).stream()
                     .map(snap -> {
@@ -1448,7 +1518,9 @@ public class OptimizationService {
             CloudWatchLogsClient logs = awsClientProvider.getCloudWatchLogsClient(account, regionId);
             long sixtyDaysAgoMillis = Instant.now().minus(60, ChronoUnit.DAYS).toEpochMilli();
             List<DashboardData.WastedResource> findings = new ArrayList<>();
-            List<LogGroup> logGroups = logs.describeLogGroups().logGroups();
+            // Paginated: DescribeLogGroups returns 50 per page.
+            List<LogGroup> logGroups = logs.describeLogGroupsPaginator().logGroups().stream()
+                    .collect(Collectors.toList());
             // Resolved once per region rather than per log group; the price call is cached but
             // an account can have thousands of groups.
             final double logsGbMonthPrice = logsStorageGbMonthPrice(regionId);
@@ -1814,10 +1886,24 @@ public class OptimizationService {
         return volume.size() * gbMonthPrice;
     }
 
-    private double calculateSnapshotMonthlyCost(Snapshot snapshot, String region) {
-        if (snapshot.volumeSize() != null)
-            return snapshot.volumeSize() * pricingService.getEbsSnapshotGbMonthPrice(region);
-        return 0.0;
+    /**
+     * GB a snapshot that has no sibling stores. EC2 reports the data actually written as
+     * {@code fullSnapshotSizeInBytes}; the volume's provisioned size is only an upper bound,
+     * used when that field is absent.
+     */
+    static double snapshotStoredGb(Snapshot snapshot) {
+        if (snapshot.fullSnapshotSizeInBytes() != null && snapshot.fullSnapshotSizeInBytes() > 0) {
+            return snapshot.fullSnapshotSizeInBytes() / (1024.0 * 1024 * 1024);
+        }
+        return snapshot.volumeSize() != null ? snapshot.volumeSize() : 0.0;
+    }
+
+    /**
+     * False for the placeholder {@code vol-ffffffff} that EC2 reports for snapshots copied from
+     * another snapshot or created by an AMI copy, which share no blocks with each other.
+     */
+    static boolean isRealSourceVolume(String volumeId) {
+        return volumeId != null && !volumeId.isBlank() && !"vol-ffffffff".equalsIgnoreCase(volumeId);
     }
 
     /** Standard explanation appended to a finding whose cost could not be priced. */
@@ -1903,12 +1989,21 @@ public class OptimizationService {
                                 // The saving is a difference, so both rates have to be real. Gating on
                                 // the smaller of the two means either one missing marks the finding
                                 // unpriced rather than yielding a nonsense delta.
-                                double rateGate = Math.min(standardPrice, iaPrice);
-                                output.add(wasteWithRate(name, name, "S3 Bucket", region,
-                                        rateGate, gbInStandard * (standardPrice - iaPrice),
-                                        String.format(
-                                                "%.1f GB in Standard storage - consider Intelligent-Tiering or Standard-IA",
-                                                gbInStandard)));
+                                // Reported without a saving. Nothing here measures how often the
+                                // data is read, and Standard-IA charges per GB retrieved with a
+                                // 30-day minimum, so for frequently read data it costs more, not
+                                // less. Booking the full Standard-to-IA gap for every bucket over
+                                // 1 GB was the largest overstatement in the AWS waste total. The
+                                // ceiling is kept in the text for context.
+                                String ceiling = PricingService.isPriceAvailable(Math.min(standardPrice, iaPrice))
+                                        ? String.format(" At most about $%.2f/month if none of it is read often.",
+                                                gbInStandard * (standardPrice - iaPrice))
+                                        : "";
+                                output.add(DashboardData.WastedResource.withUnknownSavings(name, name,
+                                        "S3 Bucket", region,
+                                        String.format("%.1f GB in Standard storage - consider Intelligent-Tiering, "
+                                                + "which moves only objects that are not being read.%s",
+                                                gbInStandard, ceiling)));
                             }
                         }
                     } catch (Exception e) {
@@ -1929,8 +2024,7 @@ public class OptimizationService {
             EfsClient efs = awsClientProvider.getEfsClient(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
             List<software.amazon.awssdk.services.efs.model.FileSystemDescription> fileSystems = efs
-                    .describeFileSystems(r -> {
-                    }).fileSystems();
+                    .describeFileSystemsPaginator().fileSystems().stream().collect(Collectors.toList());
             if (fileSystems.isEmpty())
                 return List.of();
 
@@ -1980,7 +2074,7 @@ public class OptimizationService {
             ElastiCacheClient ec = awsClientProvider.getElastiCacheClient(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
             List<software.amazon.awssdk.services.elasticache.model.CacheCluster> clusters = ec
-                    .describeCacheClusters(r -> r.showCacheNodeInfo(true)).cacheClusters().stream()
+                    .describeCacheClustersPaginator(r -> r.showCacheNodeInfo(true)).cacheClusters().stream()
                     .filter(cluster -> "available".equals(cluster.cacheClusterStatus()))
                     .collect(Collectors.toList());
             if (clusters.isEmpty())
@@ -2032,7 +2126,8 @@ public class OptimizationService {
         return fetchAllRegionalResources(account, activeRegions, regionId -> {
             DynamoDbClient ddb = awsClientProvider.getDynamoDbClient(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
-            List<String> tableNames = ddb.listTables().tableNames();
+            // Paginated: ListTables returns 100 per page.
+            List<String> tableNames = ddb.listTablesPaginator().tableNames().stream().collect(Collectors.toList());
             if (tableNames.isEmpty())
                 return List.of();
 
@@ -2089,40 +2184,47 @@ public class OptimizationService {
         }, "Unused DynamoDB Tables");
     }
 
+    /**
+     * True when no image in the repository was pushed or pulled since {@code cutoff}.
+     *
+     * <p>Only push time was checked before, so a base image pushed a year ago and pulled by
+     * every deploy since read as stale. ECR records the last pull per image
+     * ({@code lastRecordedPullTime}), and a recent one means the repository is in use.
+     */
+    static boolean isStaleEcrRepository(List<software.amazon.awssdk.services.ecr.model.ImageDetail> images,
+                                        Instant cutoff) {
+        return images.stream().allMatch(img -> img.imagePushedAt() != null
+                && img.imagePushedAt().isBefore(cutoff)
+                && (img.lastRecordedPullTime() == null || img.lastRecordedPullTime().isBefore(cutoff)));
+    }
+
     private CompletableFuture<List<DashboardData.WastedResource>> findStaleEcrRepositories(CloudAccount account,
             List<DashboardData.RegionStatus> activeRegions) {
         return fetchAllRegionalResources(account, activeRegions, regionId -> {
             EcrClient ecr = awsClientProvider.getEcrClient(account, regionId);
             Instant ninetyDaysAgo = Instant.now().minus(90, ChronoUnit.DAYS);
-            return ecr.describeRepositories().repositories().stream()
-                    .filter(repo -> {
-                        try {
-                            var images = ecr.describeImages(r -> r.repositoryName(repo.repositoryName()))
-                                    .imageDetails();
-                            if (images.isEmpty())
-                                return true;
-                            return images.stream().allMatch(img -> img.imagePushedAt() != null
-                                    && img.imagePushedAt().isBefore(ninetyDaysAgo));
-                        } catch (Exception e) {
-                            return false;
-                        }
-                    })
-                    .map(repo -> {
-                        double sizeGb;
-                        try {
-                            sizeGb = ecr.describeImages(r -> r.repositoryName(repo.repositoryName()))
-                                    .imageDetails().stream()
-                                    .mapToLong(img -> img.imageSizeInBytes() != null ? img.imageSizeInBytes() : 0L)
-                                    .sum() / (1024.0 * 1024 * 1024);
-                        } catch (Exception e) {
-                            sizeGb = 0.0;
-                        }
-                        double ecrRate = pricingService.getEcrGbMonthPrice(regionId);
-                        return wasteWithRate(repo.repositoryArn(), repo.repositoryName(),
-                                "ECR Repository", regionId, ecrRate, sizeGb * ecrRate,
-                                "No image push or pull in 90 days");
-                    })
-                    .collect(Collectors.toList());
+            double ecrRate = pricingService.getEcrGbMonthPrice(regionId);
+            List<DashboardData.WastedResource> findings = new ArrayList<>();
+            // Both calls paginated: each returns 100 per page.
+            for (var repo : ecr.describeRepositoriesPaginator().repositories()) {
+                List<software.amazon.awssdk.services.ecr.model.ImageDetail> images;
+                try {
+                    images = ecr.describeImagesPaginator(r -> r.repositoryName(repo.repositoryName()))
+                            .imageDetails().stream().collect(Collectors.toList());
+                } catch (Exception e) {
+                    continue;
+                }
+                if (!isStaleEcrRepository(images, ninetyDaysAgo)) {
+                    continue;
+                }
+                double sizeGb = images.stream()
+                        .mapToLong(img -> img.imageSizeInBytes() != null ? img.imageSizeInBytes() : 0L)
+                        .sum() / (1024.0 * 1024 * 1024);
+                findings.add(wasteWithRate(repo.repositoryArn(), repo.repositoryName(),
+                        "ECR Repository", regionId, ecrRate, sizeGb * ecrRate,
+                        "No image push or pull in 90 days"));
+            }
+            return findings;
         }, "Stale ECR Repositories");
     }
 
@@ -2130,7 +2232,7 @@ public class OptimizationService {
             List<DashboardData.RegionStatus> activeRegions) {
         return fetchAllRegionalResources(account, activeRegions, regionId -> {
             AcmClient acm = awsClientProvider.getAcmClient(account, regionId);
-            return acm.listCertificates(r -> r.certificateStatuses(
+            return acm.listCertificatesPaginator(r -> r.certificateStatuses(
                     software.amazon.awssdk.services.acm.model.CertificateStatus.EXPIRED,
                     software.amazon.awssdk.services.acm.model.CertificateStatus.INACTIVE))
                     .certificateSummaryList().stream()
@@ -2149,7 +2251,8 @@ public class OptimizationService {
         return fetchAllRegionalResources(account, activeRegions, regionId -> {
             SnsClient sns = awsClientProvider.getSnsClient(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
-            List<software.amazon.awssdk.services.sns.model.Topic> topics = sns.listTopics().topics();
+            List<software.amazon.awssdk.services.sns.model.Topic> topics = sns.listTopicsPaginator().topics().stream()
+                    .collect(Collectors.toList());
             if (topics.isEmpty())
                 return List.of();
 
@@ -2190,7 +2293,7 @@ public class OptimizationService {
         return fetchAllRegionalResources(account, activeRegions, regionId -> {
             SqsClient sqs = awsClientProvider.getSqsClient(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
-            List<String> queueUrls = sqs.listQueues().queueUrls();
+            List<String> queueUrls = sqs.listQueuesPaginator().queueUrls().stream().collect(Collectors.toList());
             if (queueUrls.isEmpty())
                 return List.of();
 
@@ -2319,7 +2422,7 @@ public class OptimizationService {
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
 
             List<software.amazon.awssdk.services.autoscaling.model.AutoScalingGroup> groups = asg
-                    .describeAutoScalingGroups().autoScalingGroups().stream()
+                    .describeAutoScalingGroupsPaginator().autoScalingGroups().stream()
                     .filter(g -> g.minSize() > 0)
                     .collect(Collectors.toList());
 
@@ -2385,10 +2488,10 @@ public class OptimizationService {
             Ec2Client ec2 = awsClientProvider.getEc2Client(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
 
-            List<software.amazon.awssdk.services.ec2.model.NatGateway> gateways = ec2.describeNatGateways(r -> r.filter(
+            List<software.amazon.awssdk.services.ec2.model.NatGateway> gateways = ec2.describeNatGatewaysPaginator(r -> r.filter(
                     software.amazon.awssdk.services.ec2.model.Filter.builder()
                             .name("state").values("available").build()))
-                    .natGateways();
+                    .natGateways().stream().collect(Collectors.toList());
 
             if (gateways.isEmpty())
                 return List.of();
@@ -2568,7 +2671,7 @@ public class OptimizationService {
             // thousands of log groups.
             final double logsGbMonthPrice = logsStorageGbMonthPrice(regionId);
 
-            return logs.describeLogGroups().logGroups().stream()
+            return logs.describeLogGroupsPaginator().logGroups().stream()
                     .filter(lg -> lg.retentionInDays() == null && lg.storedBytes() != null && lg.storedBytes() > 0)
                     // findUnusedCloudWatchLogGroups already reports groups with no recent events,
                     // and priced the same stored gigabytes at a different rate. Reporting a group
@@ -2580,10 +2683,18 @@ public class OptimizationService {
                     .map(lg -> {
                         // Was hardcoded at $0.03/GB while the sibling detector used the live
                         // regional rate, so the two disagreed outside us-east-1.
-                        double monthlyCost = (lg.storedBytes() / 1_073_741_824.0) * logsGbMonthPrice;
-                        return new DashboardData.WastedResource(lg.logGroupName(), lg.logGroupName(),
-                                "CloudWatch Log Group", regionId, monthlyCost,
-                                "No retention policy — logs accumulate indefinitely");
+                        // Reported without a saving: a retention policy deletes only events older
+                        // than the period chosen, and the group's age profile is not known, so the
+                        // whole stored cost is a ceiling rather than what setting one would free.
+                        double storedGb = lg.storedBytes() / 1_073_741_824.0;
+                        String ceiling = logsGbMonthPrice > 0
+                                ? String.format(" It stores %.2f GB (about $%.2f/month); a retention policy "
+                                        + "frees only the part older than the period you set.",
+                                        storedGb, storedGb * logsGbMonthPrice)
+                                : String.format(" It stores %.2f GB.", storedGb);
+                        return DashboardData.WastedResource.withUnknownSavings(lg.logGroupName(),
+                                lg.logGroupName(), "CloudWatch Log Group", regionId,
+                                "No retention policy — logs accumulate indefinitely." + ceiling);
                     })
                     .collect(Collectors.toList());
         }, "Log Groups With No Retention");
@@ -2667,8 +2778,25 @@ public class OptimizationService {
                 CloudFrontClient cf = awsClientProvider.getCloudFrontClient(account);
                 CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, "us-east-1");
 
-                List<software.amazon.awssdk.services.cloudfront.model.DistributionSummary> distributions = cf
-                        .listDistributions().distributionList().items();
+                // ListDistributions pages by Marker (100 per page) and the SDK has no paginator.
+                List<software.amazon.awssdk.services.cloudfront.model.DistributionSummary> distributions =
+                        new ArrayList<>();
+                String marker = null;
+                do {
+                    final String pageMarker = marker;
+                    var page = cf.listDistributions(r -> {
+                        if (pageMarker != null) {
+                            r.marker(pageMarker);
+                        }
+                    }).distributionList();
+                    if (page == null) {
+                        break;
+                    }
+                    if (page.items() != null) {
+                        distributions.addAll(page.items());
+                    }
+                    marker = Boolean.TRUE.equals(page.isTruncated()) ? page.nextMarker() : null;
+                } while (marker != null && !marker.isBlank());
                 if (distributions.isEmpty())
                     return List.of();
 
@@ -2720,7 +2848,7 @@ public class OptimizationService {
                 Route53Client r53 = awsClientProvider.getRoute53Client(account);
                 CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, "us-east-1");
 
-                List<software.amazon.awssdk.services.route53.model.HostedZone> zones = r53.listHostedZones()
+                List<software.amazon.awssdk.services.route53.model.HostedZone> zones = r53.listHostedZonesPaginator()
                         .hostedZones().stream()
                         .filter(z -> !z.config().privateZone())
                         .collect(Collectors.toList());
@@ -2772,7 +2900,7 @@ public class OptimizationService {
             GlueClient glue = awsClientProvider.getGlueClient(account, regionId);
             List<DashboardData.WastedResource> findings = new ArrayList<>();
             try {
-                var jobs = glue.getJobs(r -> {}).jobs();
+                var jobs = glue.getJobsPaginator(r -> {}).jobs();
                 for (var job : jobs) {
                     try {
                         var runs = glue.getJobRuns(r -> r.jobName(job.name()).maxResults(1)).jobRuns();
@@ -2802,8 +2930,8 @@ public class OptimizationService {
             SfnClient sfn = awsClientProvider.getSfnClient(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
 
-            List<software.amazon.awssdk.services.sfn.model.StateMachineListItem> machines = sfn.listStateMachines()
-                    .stateMachines();
+            List<software.amazon.awssdk.services.sfn.model.StateMachineListItem> machines = sfn.listStateMachinesPaginator()
+                    .stateMachines().stream().collect(Collectors.toList());
             if (machines.isEmpty())
                 return List.of();
 
@@ -2850,7 +2978,8 @@ public class OptimizationService {
             ApiGatewayClient apigw = awsClientProvider.getApiGatewayClient(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
 
-            List<software.amazon.awssdk.services.apigateway.model.RestApi> apis = apigw.getRestApis().items();
+            List<software.amazon.awssdk.services.apigateway.model.RestApi> apis = apigw.getRestApisPaginator().items().stream()
+                    .collect(Collectors.toList());
             if (apis.isEmpty())
                 return List.of();
 
@@ -2904,7 +3033,7 @@ public class OptimizationService {
             CodeBuildClient cb = awsClientProvider.getCodeBuildClient(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
 
-            List<String> projectNames = cb.listProjects().projects();
+            List<String> projectNames = cb.listProjectsPaginator().projects().stream().collect(Collectors.toList());
             if (projectNames.isEmpty())
                 return List.of();
 
@@ -2948,7 +3077,7 @@ public class OptimizationService {
             KinesisClient kinesis = awsClientProvider.getKinesisClient(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
 
-            List<String> streamNames = kinesis.listStreams().streamNames();
+            List<String> streamNames = kinesis.listStreamsPaginator().streamNames().stream().collect(Collectors.toList());
             if (streamNames.isEmpty())
                 return List.of();
 
@@ -2958,8 +3087,11 @@ public class OptimizationService {
             for (int i = 0; i < streamNames.size(); i++) {
                 queries.add(MetricDataQuery.builder().id("kin" + i)
                         .metricStat(MetricStat.builder()
+                                // IncomingRecords counts records from both PutRecord and
+                                // PutRecords. PutRecords.Records counts only the batch API, so a
+                                // stream written one record at a time looked idle.
                                 .metric(Metric.builder().namespace("AWS/Kinesis")
-                                        .metricName("PutRecords.Records")
+                                        .metricName("IncomingRecords")
                                         .dimensions(Dimension.builder().name("StreamName")
                                                 .value(streamNames.get(i)).build())
                                         .build())
@@ -2977,13 +3109,20 @@ public class OptimizationService {
                         final String streamName = streamNames.get(i);
                         var desc = kinesis.describeStreamSummary(r -> r.streamName(streamName))
                                 .streamDescriptionSummary();
-                        int shardCount = desc.openShardCount();
-                        double monthlyCost = shardCount * 15.12;
-                        findings.add(new DashboardData.WastedResource(
-                                desc.streamARN(), streamName,
-                                "Kinesis Stream", regionId, monthlyCost,
-                                "No records in 30 days (" + shardCount + " provisioned shard"
-                                        + (shardCount != 1 ? "s" : "") + ")"));
+                        int shardCount = desc.openShardCount() == null ? 0 : desc.openShardCount();
+                        boolean onDemand = desc.streamModeDetails() != null
+                                && desc.streamModeDetails().streamMode()
+                                        == software.amazon.awssdk.services.kinesis.model.StreamMode.ON_DEMAND;
+                        // Priced from the Price List for the stream's own capacity mode rather
+                        // than a flat $15.12 per shard.
+                        double hourly = pricingService.getKinesisHourlyPrice(regionId, onDemand);
+                        double monthlyCost = (onDemand ? 1 : shardCount) * hourly * 730;
+                        String reason = onDemand
+                                ? "No records in 30 days (on-demand stream)"
+                                : "No records in 30 days (" + shardCount + " provisioned shard"
+                                        + (shardCount != 1 ? "s" : "") + ")";
+                        findings.add(wasteWithRate(desc.streamARN(), streamName,
+                                "Kinesis Stream", regionId, hourly, monthlyCost, reason));
                     } catch (Exception e) {
                         logger.warn("Could not describe Kinesis stream {}: {}", streamNames.get(i), e.getMessage());
                     }

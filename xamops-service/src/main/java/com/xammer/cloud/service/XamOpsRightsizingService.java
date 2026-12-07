@@ -7,6 +7,7 @@ import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.dto.XamOpsRightsizingRecommendation;
 import com.xammer.cloud.dto.ResourceDto;
 import com.xammer.cloud.repository.CachedDataRepository;
+import com.xammer.cloud.util.Ec2RightsizingSafety;
 import com.xammer.cloud.util.RightsizingOptionApplicability;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
@@ -56,6 +57,10 @@ public class XamOpsRightsizingService {
     // Local cache to store available instance types per region to avoid repeated
     // API calls
     private final Map<String, Set<String>> regionAvailabilityCache = new ConcurrentHashMap<>();
+
+    /** vCPU and memory per instance type; an empty value records a type EC2 does not know. */
+    private final Map<String, Optional<Ec2RightsizingSafety.InstanceSpec>> instanceSpecCache =
+            new ConcurrentHashMap<>();
 
     /**
      * Optional: absent when the inventory plane is disabled, in which case the candidate
@@ -183,6 +188,8 @@ public class XamOpsRightsizingService {
 
             // ✅ Find matching recommendation and VALIDATE AVAILABILITY
             String instanceName = instanceDto.getName();
+            String platform = instanceDto.getDetails().get("Platform");
+            MetricsService.CpuUtilizationSample cpu = sample.get();
             findMatchingRecommendation(instanceType, utilization, instanceId, region)
                     .ifPresent(rec -> {
                         // Set the human-readable instance name
@@ -192,13 +199,21 @@ public class XamOpsRightsizingService {
                         // Validate if the recommended types exist in this region
                         validateRecommendationAvailability(account, region, rec);
 
-                        // Replace the CSV's embedded prices with live regional ones and compute
-                        // a real dollar saving.
-                        repriceRecommendation(rec, instanceType, region);
+                        // Replace the CSV's embedded prices with live regional ones for the
+                        // instance's own operating system.
+                        OptionPrices prices = repriceRecommendation(rec, instanceType, region, platform);
 
                         // Decide which columns can actually be applied in place. Must run after
                         // the two steps above because both rewrite the column text.
                         markApplicability(rec, instanceType);
+
+                        // Check each target against what was measured, and count only the
+                        // savings of targets that fit.
+                        if (!applySafety(account, accountId, instanceId, region, instanceType, cpu, rec, prices)) {
+                            logger.info("Skipping instance {}: no proposed size fits the measured workload "
+                                    + "or saves money", instanceId);
+                            return;
+                        }
 
                         finalRecommendations.add(rec);
                         processedInstances.add(instanceId); // Mark as processed
@@ -307,50 +322,56 @@ public class XamOpsRightsizingService {
      * which CPU band is legitimate domain knowledge — but sources every number from the
      * Pricing API for the instance's actual region.
      */
-    private void repriceRecommendation(XamOpsRightsizingRecommendation rec, String currentInstanceType,
-                                        String region) {
+    private OptionPrices repriceRecommendation(XamOpsRightsizingRecommendation rec, String currentInstanceType,
+                                               String region, String platform) {
+        rec.setCurrency("USD");
         try {
-            double currentMonthly = pricingService.getEc2InstanceMonthlyPrice(currentInstanceType, region);
+            double currentMonthly = pricingService.getEc2InstanceMonthlyPrice(currentInstanceType, region, platform);
             rec.setCurrentMonthlyCost(PricingService.isPriceAvailable(currentMonthly) ? currentMonthly : null);
 
             // Intel and AMD columns are independent options; price whichever are actionable.
-            Double intelSaving = repriceOption(rec.getIntelRecommendation(), currentMonthly, region,
+            PricedOption intel = repriceOption(rec.getIntelRecommendation(), currentMonthly, region, platform,
                     rec::setIntelRecommendation, rec::setIntelMonthlyCost);
-            Double amdSaving = repriceOption(rec.getAmdRecommendation(), currentMonthly, region,
+            PricedOption amd = repriceOption(rec.getAmdRecommendation(), currentMonthly, region, platform,
                     rec::setAmdRecommendation, rec::setAmdMonthlyCost);
-
-            // Headline saving is the better of the two realizable options.
-            Double best = null;
-            if (intelSaving != null) best = intelSaving;
-            if (amdSaving != null && (best == null || amdSaving > best)) best = amdSaving;
-
-            if (best != null) {
-                rec.setEstimatedMonthlySavings(Math.round(best * 100.0) / 100.0);
-                rec.setSavingsUnknown(false);
-            } else {
-                rec.setEstimatedMonthlySavings(0.0);
-                rec.setSavingsUnknown(true);
-            }
-            rec.setCurrency("USD");
+            return new OptionPrices(currentMonthly, intel, amd);
         } catch (Exception e) {
             logger.warn("Could not reprice recommendation for {} in {}: {}",
                     currentInstanceType, region, e.getMessage());
-            rec.setSavingsUnknown(true);
+            PricedOption intel = PricedOption.resize(targetOf(rec.getIntelRecommendation()), null, null);
+            PricedOption amd = PricedOption.resize(targetOf(rec.getAmdRecommendation()), null, null);
+            return new OptionPrices(PricingService.PRICE_UNAVAILABLE, intel, amd);
         }
     }
 
+    /** Both columns' prices, and the current instance's monthly cost (or PRICE_UNAVAILABLE). */
+    record OptionPrices(double currentMonthly, PricedOption intel, PricedOption amd) {
+    }
+
     /**
-     * Rewrites one recommendation column with a live price and returns the monthly saving.
+     * One column after repricing.
      *
-     * @param optionText     the CSV cell, e.g. {@code "t3.medium ($0.0416/h)"} or {@code "Stay t3.large"}
-     * @param currentMonthly current instance monthly cost, or {@link PricingService#PRICE_UNAVAILABLE}
-     * @param setText        writes the rewritten display text back onto the recommendation
-     * @param setCost        writes the resolved monthly cost back onto the recommendation
-     * @return the monthly saving, or null when this option is not an actionable resize
+     * @param targetType    the size the column proposes, or null when it is not a resize
+     *                      ("Stay ...", "Not available in ...")
+     * @param targetMonthly the target's monthly price, or null when it could not be priced
+     * @param saving        the positive monthly saving, or null when it is unknown or not positive
      */
-    private Double repriceOption(String optionText, double currentMonthly, String region,
-                                  java.util.function.Consumer<String> setText,
-                                  java.util.function.Consumer<Double> setCost) {
+    record PricedOption(String targetType, Double targetMonthly, Double saving) {
+        static final PricedOption NOT_A_RESIZE = new PricedOption(null, null, null);
+
+        static PricedOption resize(String targetType, Double targetMonthly, Double saving) {
+            return targetType == null ? NOT_A_RESIZE : new PricedOption(targetType, targetMonthly, saving);
+        }
+
+        /** True when both prices are known and the target is no cheaper. */
+        boolean costsAtLeast(double currentMonthly) {
+            return targetMonthly != null && PricingService.isPriceAvailable(currentMonthly)
+                    && targetMonthly >= currentMonthly;
+        }
+    }
+
+    /** The instance type a column proposes, or null when it is not a resize. */
+    private String targetOf(String optionText) {
         if (optionText == null || optionText.isBlank()) {
             return null;
         }
@@ -359,17 +380,32 @@ public class XamOpsRightsizingService {
         if (lower.startsWith("stay") || lower.startsWith("not available")) {
             return null;
         }
-
         String targetType = extractInstanceType(optionText);
-        if (targetType == null || !targetType.matches("^[a-z0-9]+\\.[a-z0-9]+$")) {
-            return null;
+        return targetType != null && targetType.matches("^[a-z0-9]+\\.[a-z0-9]+$") ? targetType : null;
+    }
+
+    /**
+     * Rewrites one recommendation column with a live price.
+     *
+     * @param optionText     the CSV cell, e.g. {@code "t3.medium ($0.0416/h)"} or {@code "Stay t3.large"}
+     * @param currentMonthly current instance monthly cost, or {@link PricingService#PRICE_UNAVAILABLE}
+     * @param platform       the instance's EC2 PlatformDetails, so the target is priced for the same OS
+     * @param setText        writes the rewritten display text back onto the recommendation
+     * @param setCost        writes the resolved monthly cost back onto the recommendation
+     */
+    private PricedOption repriceOption(String optionText, double currentMonthly, String region, String platform,
+                                       java.util.function.Consumer<String> setText,
+                                       java.util.function.Consumer<Double> setCost) {
+        String targetType = targetOf(optionText);
+        if (targetType == null) {
+            return PricedOption.NOT_A_RESIZE;
         }
 
-        double targetMonthly = pricingService.getEc2InstanceMonthlyPrice(targetType, region);
+        double targetMonthly = pricingService.getEc2InstanceMonthlyPrice(targetType, region, platform);
         if (!PricingService.isPriceAvailable(targetMonthly)) {
             // Strip the stale embedded price rather than presenting it as current.
             setText.accept(targetType + " (price unavailable)");
-            return null;
+            return PricedOption.resize(targetType, null, null);
         }
 
         setCost.accept(targetMonthly);
@@ -377,10 +413,163 @@ public class XamOpsRightsizingService {
         setText.accept(String.format("%s ($%.2f/mo)", targetType, targetMonthly));
 
         if (!PricingService.isPriceAvailable(currentMonthly)) {
-            return null;
+            return PricedOption.resize(targetType, targetMonthly, null);
         }
         double saving = currentMonthly - targetMonthly;
-        return saving > 0 ? saving : null;
+        return PricedOption.resize(targetType, targetMonthly, saving > 0 ? saving : null);
+    }
+
+    /** How one column fares against the measurements. */
+    enum OptionVerdict {
+        /** Not a resize at all. */
+        NONE,
+        /** Fits the measured workload. */
+        SAFE,
+        /** May fit, but a metric needed to confirm it (usually memory) is missing. */
+        UNVERIFIED,
+        /** The measurements show it does not fit, or it costs more than the current size. */
+        UNSAFE
+    }
+
+    /**
+     * Checks each column's target against the measured workload, blocks the ones that do not
+     * fit, and sets the headline saving from the ones that do.
+     *
+     * <p>A target that fits but needs an AMI rebuild still counts: the saving is real once the
+     * image is rebuilt, and {@link #markApplicability} has already kept Apply off for it.
+     *
+     * @return false when neither column is a resize worth showing — both cost more, both are
+     *         ruled out by the measurements, or neither proposes a different size
+     */
+    private boolean applySafety(CloudAccount account, String accountId, String instanceId, String region,
+                                String currentType, MetricsService.CpuUtilizationSample cpu,
+                                XamOpsRightsizingRecommendation rec, OptionPrices prices) {
+        Ec2RightsizingSafety.InstanceSpec current = specOf(account, region, currentType);
+        java.util.function.Supplier<Double> peakMemory = memoize(() -> current == null ? null
+                : metricsService.getPeakMemoryUsedPercent(accountId, instanceId, region, LOOKBACK_DAYS,
+                        current.memoryMiB(), MIN_METRIC_DAYS).orElse(null));
+
+        OptionVerdict intel = assessOption(account, region, current, cpu, peakMemory, prices.intel(),
+                prices.currentMonthly(), rec::getIntelBlockedReason, rec::setIntelApplicable,
+                rec::setIntelBlockedReason);
+        OptionVerdict amd = assessOption(account, region, current, cpu, peakMemory, prices.amd(),
+                prices.currentMonthly(), rec::getAmdBlockedReason, rec::setAmdApplicable,
+                rec::setAmdBlockedReason);
+
+        // Headline saving: the better of the columns that fit.
+        PricedOption best = null;
+        if (intel == OptionVerdict.SAFE && prices.intel().saving() != null) best = prices.intel();
+        if (amd == OptionVerdict.SAFE && prices.amd().saving() != null
+                && (best == null || prices.amd().saving() > best.saving())) best = prices.amd();
+
+        if (best != null) {
+            rec.setEstimatedMonthlySavings(Math.round(best.saving() * 100.0) / 100.0);
+            rec.setSavingsUnknown(false);
+        } else {
+            // Nothing that fits could be priced, or the only candidates still need a metric.
+            rec.setEstimatedMonthlySavings(0.0);
+            rec.setSavingsUnknown(true);
+        }
+
+        // The sheet's projected utilization is a static guess per band. Replace it with the
+        // measured peak scaled to the headline target, when its size is known.
+        PricedOption shown = best != null ? best
+                : intel == OptionVerdict.SAFE || intel == OptionVerdict.UNVERIFIED ? prices.intel()
+                : amd == OptionVerdict.SAFE || amd == OptionVerdict.UNVERIFIED ? prices.amd() : null;
+        Ec2RightsizingSafety.InstanceSpec shownSpec = shown == null ? null
+                : specOf(account, region, shown.targetType());
+        if (current != null && shownSpec != null && shownSpec.vcpus() > 0) {
+            double projected = cpu.maxCpuPercent() * current.vcpus() / shownSpec.vcpus();
+            rec.setProjectedMaxUtil(String.format("~%.0f%%", projected));
+        }
+
+        return intel == OptionVerdict.SAFE || intel == OptionVerdict.UNVERIFIED
+                || amd == OptionVerdict.SAFE || amd == OptionVerdict.UNVERIFIED;
+    }
+
+    private OptionVerdict assessOption(CloudAccount account, String region,
+                                       Ec2RightsizingSafety.InstanceSpec current,
+                                       MetricsService.CpuUtilizationSample cpu,
+                                       java.util.function.Supplier<Double> peakMemory,
+                                       PricedOption option, double currentMonthly,
+                                       java.util.function.Supplier<String> existingReason,
+                                       java.util.function.Consumer<Boolean> setApplicable,
+                                       java.util.function.Consumer<String> setReason) {
+        if (option.targetType() == null) {
+            return OptionVerdict.NONE;
+        }
+        if (option.costsAtLeast(currentMonthly)) {
+            block(String.format("Costs more than the current instance ($%.2f vs $%.2f per month)",
+                    option.targetMonthly(), currentMonthly), existingReason, setApplicable, setReason);
+            return OptionVerdict.UNSAFE;
+        }
+
+        Ec2RightsizingSafety.InstanceSpec target = specOf(account, region, option.targetType());
+        // Memory is read only when the target actually has less of it.
+        Double memory = current != null && target != null && target.memoryMiB() < current.memoryMiB()
+                ? peakMemory.get() : null;
+        Optional<Ec2RightsizingSafety.Concern> concern = Ec2RightsizingSafety.concern(option.targetType(),
+                current, target, new Ec2RightsizingSafety.Measurements(cpu.maxCpuPercent(), cpu.avgCpuPercent(),
+                        memory));
+        if (concern.isEmpty()) {
+            return OptionVerdict.SAFE;
+        }
+        block(concern.get().reason(), existingReason, setApplicable, setReason);
+        return concern.get().missingEvidence() ? OptionVerdict.UNVERIFIED : OptionVerdict.UNSAFE;
+    }
+
+    private static void block(String reason, java.util.function.Supplier<String> existingReason,
+                              java.util.function.Consumer<Boolean> setApplicable,
+                              java.util.function.Consumer<String> setReason) {
+        String existing = existingReason.get();
+        setApplicable.accept(false);
+        setReason.accept(existing == null || existing.isBlank() ? reason : reason + ". " + existing);
+    }
+
+    private static <T> java.util.function.Supplier<T> memoize(java.util.function.Supplier<T> supplier) {
+        return new java.util.function.Supplier<>() {
+            private boolean done;
+            private T value;
+
+            @Override
+            public synchronized T get() {
+                if (!done) {
+                    value = supplier.get();
+                    done = true;
+                }
+                return value;
+            }
+        };
+    }
+
+    /**
+     * vCPUs and memory of an instance type, from EC2's own catalog. Specs do not vary by region,
+     * so one lookup serves every instance of that type. A failed lookup is not cached.
+     */
+    private Ec2RightsizingSafety.InstanceSpec specOf(CloudAccount account, String region, String instanceType) {
+        if (instanceType == null) {
+            return null;
+        }
+        Optional<Ec2RightsizingSafety.InstanceSpec> cached = instanceSpecCache.get(instanceType);
+        if (cached != null) {
+            return cached.orElse(null);
+        }
+        try {
+            Ec2Client ec2 = awsClientProvider.getEc2Client(account, region);
+            Optional<Ec2RightsizingSafety.InstanceSpec> spec = ec2
+                    .describeInstanceTypes(r -> r.instanceTypesWithStrings(instanceType))
+                    .instanceTypes().stream()
+                    .filter(t -> t.vCpuInfo() != null && t.memoryInfo() != null
+                            && t.vCpuInfo().defaultVCpus() != null && t.memoryInfo().sizeInMiB() != null)
+                    .findFirst()
+                    .map(t -> new Ec2RightsizingSafety.InstanceSpec(t.vCpuInfo().defaultVCpus(),
+                            t.memoryInfo().sizeInMiB()));
+            instanceSpecCache.put(instanceType, spec);
+            return spec.orElse(null);
+        } catch (Exception e) {
+            logger.warn("Could not read vCPU/memory for instance type {}: {}", instanceType, e.getMessage());
+            return null;
+        }
     }
 
     /**
