@@ -298,6 +298,12 @@ export function useIncidents(scope: XpScope, params: IncidentListParams = {}): U
     queryFn: () => xampulseAlertsApi.incidents(scope.accountIds, { ...params, from: scope.from, to: scope.to }), refetchInterval: 30_000,
   });
 }
+export function useIncident(id: number | null): UseQueryResult<XpIncident, XpApiError> {
+  return useQuery<XpIncident, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'incident', id], enabled: id !== null,
+    queryFn: () => xampulseAlertsApi.incident(id as number),
+  });
+}
 export function useSilences(accountIds: number[]): UseQueryResult<XpSilence[], XpApiError> {
   return useQuery<XpSilence[], XpApiError>({ ...base, queryKey: ['xp', demoKey(), 'silences', accountIds], enabled: accountIds.length > 0, queryFn: () => xampulseAlertsApi.silences(accountIds) });
 }

@@ -36,7 +36,7 @@ public class XamPulseIncidentsController {
                                    @RequestParam(required = false) String state,
                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
-                                   @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
+                                   @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         return incidents.list(user, accountIds, state, from, to, page, size);
     }
 

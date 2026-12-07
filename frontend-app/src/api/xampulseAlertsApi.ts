@@ -14,6 +14,7 @@ export const xampulseAlertsApi = {
   deleteRule: (id: number) => xpRequest<Record<string, never>>('DELETE', `/alerts/rules/${id}`),
   preview: (r: XpAlertRule) => xpPost<XpAlertPreview>('/alerts/rules/preview', r),
   incidents: (accountIds: number[], params: IncidentListParams = {}) => xpGet<XpPage<XpIncident>>('/alerts/incidents', { accountIds, ...params }),
+  incident: (id: number) => xpGet<XpIncident>(`/alerts/incidents/${id}`),
   incidentAction: (id: number, verb: IncidentVerb, a: XpIncidentAction) => xpPost<XpIncident>(`/alerts/incidents/${id}/${verb}`, a),
   silences: (accountIds: number[]) => xpGet<XpSilence[]>('/alerts/silences', { accountIds }),
   createSilence: (s: XpSilence) => xpPost<XpSilence>('/alerts/silences', s),

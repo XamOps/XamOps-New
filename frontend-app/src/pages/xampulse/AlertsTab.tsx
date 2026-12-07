@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { describeRule, xampulseAlertsApi, type IncidentVerb } from '../../api/xampulseAlertsApi';
 import { isXpDemo } from '../../api/xampulseApi';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
-import { useChannels, useIncidents, useRules, useSilences } from '../../hooks/xampulse/useXamPulseQueries';
+import { useChannels, useIncident, useIncidents, useRules, useSilences } from '../../hooks/xampulse/useXamPulseQueries';
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { Card, EmptyState, ErrorState, SkeletonBlock, friendlyError, TonePill, PageHead } from '../../components/XamPulse/ui/ui';
 import { RuleEditor, blankRule } from '../../components/XamPulse/alerts/RuleEditor';
@@ -38,7 +38,7 @@ const useRefresh = () => {
   return () => client.invalidateQueries({ queryKey: ['xp', isXpDemo() ? 'demo' : 'live'] });
 };
 
-export const INCIDENT_PAGE_SIZE = 10;
+export const INCIDENT_PAGE_SIZE = 20;
 
 export const IncidentsView: React.FC = () => {
   const ctx = useViewContext();
@@ -54,10 +54,11 @@ export const IncidentsView: React.FC = () => {
   }, [pageNumber, q.data]);
   const refresh = useRefresh();
   const [params] = useSearchParams();
-  const [open, setOpen] = useState<number | null>(() => {
-    const value = Number(params.get('incident'));
-    return Number.isInteger(value) && value > 0 ? value : null;
-  });
+  const requestedIncident = Number(params.get('incident'));
+  const linkedIncidentId = Number.isInteger(requestedIncident) && requestedIncident > 0 ? requestedIncident : null;
+  const linkedIncident = useIncident(linkedIncidentId);
+  const [open, setOpen] = useState<number | null>(linkedIncidentId);
+  useEffect(() => setOpen(linkedIncidentId), [linkedIncidentId]);
   const [comments, setComments] = useState<Record<number, string>>({});
   const comment = (id: number) => comments[id] ?? '';
   const act = useMutation({
@@ -65,59 +66,69 @@ export const IncidentsView: React.FC = () => {
       xampulseAlertsApi.incidentAction(id, verb, verb === 'snooze' ? { snoozeUntil: new Date(Date.now() + 3_600_000).toISOString() } : verb === 'comment' ? { comment: comment(id) } : {}),
     onSuccess: (_result, variables) => { setComments((current) => ({ ...current, [variables.id]: '' })); void refresh(); },
   });
+  const renderIncident = (i: XpIncident) => (
+    <Card key={i.id}>
+      <div className="xp-row">
+        <TonePill tone={SEV_PILL[i.severity] as 'crit' | 'warn' | 'info'} live={i.state === 'OPEN' && (i.severity === 'CRITICAL' || i.severity === 'HIGH')}>{i.severity}</TonePill>
+        <span className="xp-item__title">{i.title}</span>
+        <span className="xp-pill xp-pill--nodata">{i.state}</span>
+        <span className="xp-spacer" />
+        <span className="xp-item__meta">opened <span className="xp-mono">{formatAgo(i.openedAt)}</span></span>
+      </div>
+      <p className="xp-item__body">{i.summary}</p>
+      <div className="xp-location">Account {i.accountId} · {impacted(i.instanceIds)} · {i.ruleIds.length === 0 ? 'XamPulse predefined' : `${i.ruleIds.length} rule${i.ruleIds.length === 1 ? '' : 's'}`}{i.ackBy ? ` · acknowledged by ${i.ackBy}` : ''}{i.resolvedAt ? ` · resolved ${formatAgo(i.resolvedAt)}` : ''}</div>
+      {i.instanceIds.length > 0 && <div className="xp-item__actions">{i.instanceIds.map((id) => (
+        id.startsWith(SERVICE_GROUP) ? <Link key={id} className="xp-btn xp-btn--sm" to={ctx.link(xamPulseServicePath(id.slice(SERVICE_GROUP.length), i.accountId))}>{id.slice(SERVICE_GROUP.length)}</Link>
+          : id.startsWith(OUTSIDE_GROUP) ? <span key={id} className="xp-pill xp-pill--info" title="An outside service your apps call">{id.slice(OUTSIDE_GROUP.length)}</span>
+            : <Link key={id} className="xp-btn xp-btn--sm" to={ctx.link(xamPulseHostPath(id, i.accountId))}>{id}</Link>
+      ))}</div>}
+      <div className="xp-row">
+        {i.state === 'OPEN' && <button type="button" className="xp-btn" disabled={act.isPending} onClick={() => act.mutate({ id: i.id, verb: 'ack' })}>Acknowledge</button>}
+        {i.state === 'ACKED' && <button type="button" className="xp-btn" disabled={act.isPending} onClick={() => act.mutate({ id: i.id, verb: 'unack' })}>Unacknowledge</button>}
+        <button type="button" className="xp-btn" disabled={act.isPending || i.state === 'RESOLVED'} onClick={() => act.mutate({ id: i.id, verb: 'snooze' })}>Snooze 1h</button>
+        <button type="button" className="xp-btn" disabled={act.isPending || i.state === 'RESOLVED'} onClick={() => act.mutate({ id: i.id, verb: 'resolve' })}>Resolve</button>
+        <button type="button" className="xp-btn xp-btn--ghost" aria-expanded={open === i.id} onClick={() => setOpen(open === i.id ? null : i.id)}>Timeline</button>
+      </div>
+      {open === i.id && (
+        <div style={{ marginTop: 12 }}>
+          <ul className="xp-timeline">{i.timeline.map((t) => <li key={`${t.ts}-${t.text}`}><span className="xp-timeline__ic" aria-hidden="true"><span className="xp-dot" /></span><span><span className="xp-eyebrow">{t.kind}</span><br />{t.text}</span><span className="xp-timeline__meta">{formatDateTime(t.ts)}</span></li>)}</ul>
+          <div className="xp-row" style={{ marginTop: 8 }}>
+            <label className="xp-sr" htmlFor={`xp-cm-${i.id}`}>Comment</label>
+            <input id={`xp-cm-${i.id}`} className="xp-input" placeholder="Add a comment" value={comment(i.id)} onChange={(e) => setComments((current) => ({ ...current, [i.id]: e.target.value }))} style={{ flex: 1 }} />
+            <button type="button" className="xp-btn" disabled={!comment(i.id).trim() || act.isPending} onClick={() => act.mutate({ id: i.id, verb: 'comment' })}>Post</button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
   return (
     <QueryBoundary query={q} skeleton={<SkeletonBlock height={200} />}>
       {(page) => {
-        if (page.items.length === 0) return <Card><EmptyState title="No incidents" body="Related alerts are grouped into incidents. Nothing is open right now." /></Card>;
+        const pageItems = page.items.map((incident) => linkedIncident.data?.id === incident.id ? linkedIncident.data : incident);
+        const linkedOutsidePage = !!linkedIncident.data && !page.items.some((incident) => incident.id === linkedIncident.data?.id);
         const start = page.page * page.size + 1;
         const end = Math.min(page.total, (page.page + 1) * page.size);
         const pages = Math.max(1, Math.ceil(page.total / page.size));
         return (
           <>
-            <div className="xp-grid">
-          {act.error && <ErrorState error={act.error} compact />}
-          {page.items.map((i) => (
-            <Card key={i.id}>
-              <div className="xp-row">
-                <TonePill tone={SEV_PILL[i.severity] as 'crit' | 'warn' | 'info'} live={i.state === 'OPEN' && (i.severity === 'CRITICAL' || i.severity === 'HIGH')}>{i.severity}</TonePill>
-                <span className="xp-item__title">{i.title}</span>
-                <span className="xp-pill xp-pill--nodata">{i.state}</span>
-                <span className="xp-spacer" />
-                <span className="xp-item__meta">opened <span className="xp-mono">{formatAgo(i.openedAt)}</span></span>
-              </div>
-              <p className="xp-item__body">{i.summary}</p>
-              <div className="xp-location">Account {i.accountId} · {impacted(i.instanceIds)} · {i.ruleIds.length === 0 ? 'XamPulse predefined' : `${i.ruleIds.length} rule${i.ruleIds.length === 1 ? '' : 's'}`}{i.ackBy ? ` · acknowledged by ${i.ackBy}` : ''}{i.resolvedAt ? ` · resolved ${formatAgo(i.resolvedAt)}` : ''}</div>
-              {i.instanceIds.length > 0 && <div className="xp-item__actions">{i.instanceIds.map((id) => (
-                id.startsWith(SERVICE_GROUP) ? <Link key={id} className="xp-btn xp-btn--sm" to={ctx.link(xamPulseServicePath(id.slice(SERVICE_GROUP.length), i.accountId))}>{id.slice(SERVICE_GROUP.length)}</Link>
-                  : id.startsWith(OUTSIDE_GROUP) ? <span key={id} className="xp-pill xp-pill--info" title="An outside service your apps call">{id.slice(OUTSIDE_GROUP.length)}</span>
-                    : <Link key={id} className="xp-btn xp-btn--sm" to={ctx.link(xamPulseHostPath(id, i.accountId))}>{id}</Link>
-              ))}</div>}
-              <div className="xp-row">
-                {i.state === 'OPEN' && <button type="button" className="xp-btn" disabled={act.isPending} onClick={() => act.mutate({ id: i.id, verb: 'ack' })}>Acknowledge</button>}
-                {i.state === 'ACKED' && <button type="button" className="xp-btn" disabled={act.isPending} onClick={() => act.mutate({ id: i.id, verb: 'unack' })}>Unacknowledge</button>}
-                <button type="button" className="xp-btn" disabled={act.isPending || i.state === 'RESOLVED'} onClick={() => act.mutate({ id: i.id, verb: 'snooze' })}>Snooze 1h</button>
-                <button type="button" className="xp-btn" disabled={act.isPending || i.state === 'RESOLVED'} onClick={() => act.mutate({ id: i.id, verb: 'resolve' })}>Resolve</button>
-                <button type="button" className="xp-btn xp-btn--ghost" aria-expanded={open === i.id} onClick={() => setOpen(open === i.id ? null : i.id)}>Timeline</button>
-              </div>
-              {open === i.id && (
-                <div style={{ marginTop: 12 }}>
-                  <ul className="xp-timeline">{i.timeline.map((t) => <li key={`${t.ts}-${t.text}`}><span className="xp-timeline__ic" aria-hidden="true"><span className="xp-dot" /></span><span><span className="xp-eyebrow">{t.kind}</span><br />{t.text}</span><span className="xp-timeline__meta">{formatDateTime(t.ts)}</span></li>)}</ul>
-                  <div className="xp-row" style={{ marginTop: 8 }}>
-                    <label className="xp-sr" htmlFor={`xp-cm-${i.id}`}>Comment</label>
-                    <input id={`xp-cm-${i.id}`} className="xp-input" placeholder="Add a comment" value={comment(i.id)} onChange={(e) => setComments((current) => ({ ...current, [i.id]: e.target.value }))} style={{ flex: 1 }} />
-                    <button type="button" className="xp-btn" disabled={!comment(i.id).trim() || act.isPending} onClick={() => act.mutate({ id: i.id, verb: 'comment' })}>Post</button>
-                  </div>
-                </div>
-              )}
-            </Card>
-              ))}
-            </div>
-            <nav className="xp-pagination" aria-label="Incident pages">
+            {linkedIncident.isLoading && linkedIncidentId !== null && <SkeletonBlock height={120} label="Loading linked incident" />}
+            {linkedIncident.error && <ErrorState error={linkedIncident.error} compact />}
+            {linkedOutsidePage && (
+              <section aria-label="Linked incident">
+                <div className="xp-banner" role="status">Linked incident {linkedIncident.data!.id} is outside the current page or selected time range.</div>
+                {renderIncident(linkedIncident.data!)}
+              </section>
+            )}
+            {act.error && <ErrorState error={act.error} compact />}
+            {pageItems.length > 0
+              ? <div className="xp-grid">{pageItems.map(renderIncident)}</div>
+              : !linkedOutsidePage && <Card><EmptyState title="No incidents" body="Related alerts are grouped into incidents. Nothing is open right now." /></Card>}
+            {page.total > 0 && <nav className="xp-pagination" aria-label="Incident pages">
               <span className="xp-pagination__range" role="status">Showing {start}–{end} of {page.total.toLocaleString()} incidents</span>
               <button type="button" className="xp-btn xp-btn--sm" disabled={page.page === 0} onClick={() => setPageNumber(page.page - 1)}>Previous</button>
               <span>Page {page.page + 1} of {pages}</span>
               <button type="button" className="xp-btn xp-btn--sm" disabled={end >= page.total} onClick={() => setPageNumber(page.page + 1)}>Next</button>
-            </nav>
+            </nav>}
           </>
         );
       }}
