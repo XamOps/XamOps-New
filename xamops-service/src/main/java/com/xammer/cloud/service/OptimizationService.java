@@ -1179,7 +1179,7 @@ public class OptimizationService {
                     findings.add(wasteWithRate(db.dbInstanceIdentifier(),
                             db.dbInstanceIdentifier(), "RDS Instance", regionId,
                             rdsMonthly, rdsMonthly,
-                            "Idle RDS Instance (no connections)"));
+                            "Idle RDS Instance (no connections)").advisory());
                 }
             }
             return findings;
@@ -1319,7 +1319,7 @@ public class OptimizationService {
                         // rather than a flat us-east-1 $73/month.
                         double eksHourly = pricingService.getEksClusterHourlyPrice(regionId);
                         findings.add(wasteWithRate(clusters.get(i), clusters.get(i), "EKS Cluster",
-                                regionId, eksHourly, eksHourly * 730, "Idle Cluster (low CPU)"));
+                                regionId, eksHourly, eksHourly * 730, "Idle Cluster (low CPU)").advisory());
                     }
                 }
             }
@@ -1729,12 +1729,13 @@ public class OptimizationService {
                             .getEc2InstanceMonthlyPrice(inst.instanceTypeAsString(), regionId);
                     // A pricing lookup failure returns 0.0. Reporting that as the cost of an
                     // idle instance understates waste, so flag it as unpriced instead.
-                    findings.add(PricingService.isPriceAvailable(monthlyPrice)
+                    findings.add((PricingService.isPriceAvailable(monthlyPrice)
                             ? new DashboardData.WastedResource(inst.instanceId(), name, "EC2 Instance",
                                     regionId, monthlyPrice, "Idle EC2 Instance (low CPU)")
                             : DashboardData.WastedResource.withUnknownSavings(inst.instanceId(), name,
                                     "EC2 Instance", regionId,
-                                    "Idle EC2 Instance (low CPU) — monthly cost could not be determined"));
+                                    "Idle EC2 Instance (low CPU) — monthly cost could not be determined"))
+                            .advisory());
                 }
             }
             return findings;
@@ -1795,7 +1796,7 @@ public class OptimizationService {
                                 .sum();
                         return new DashboardData.WastedResource(instance.instanceId(),
                                 getTagName(instance.tags(), instance.instanceId()), "EC2 Instance", regionId,
-                                monthlyCost, "Stopped for >30 days");
+                                monthlyCost, "Stopped for >30 days").advisory();
                     })
                     .collect(Collectors.toList());
         }, "Stopped EC2 Instances");
@@ -2601,7 +2602,7 @@ public class OptimizationService {
                     findings.add(DashboardData.WastedResource.withNoCostImpact(
                             g.autoScalingGroupARN(), g.autoScalingGroupName(),
                             "Auto Scaling Group", regionId,
-                            "No scale-in/scale-out activity in 30 days"));
+                            "No scale-in/scale-out activity in 30 days").advisory());
                 }
             }
             return findings;

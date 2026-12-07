@@ -23,8 +23,9 @@ export interface WastedResource {
    */
   noCostImpact?: boolean;
   /**
-   * True when the fix is a configuration change (tiering, retention, downsizing) rather than
-   * removing the resource. Delete is not offered; the server refuses it too.
+   * True when XamOps shows this as a recommendation only and takes no action: a configuration
+   * change (tiering, retention, downsizing) or an irreversible removal it does not make for you.
+   * Delete is not offered; the server refuses it too.
    */
   advisoryOnly?: boolean;
   detailsOpen?: boolean;

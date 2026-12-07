@@ -145,6 +145,14 @@ public class WasteDeleteService {
      * it is not blocked here.
      */
     private void guardAdvisoryFinding(String accountId, String resourceId, String resourceType) {
+        // Every waste finding of these types is a recommendation only: idle or stopped EC2,
+        // idle RDS (deleted without a final snapshot), and an EKS cluster with low CPU. Refused
+        // by type as well, so a scan saved before the flag existed cannot reach them.
+        if (RECOMMENDATION_ONLY_TYPES.contains(resourceType)) {
+            throw new IllegalArgumentException(resourceType + " '" + resourceId + "' is shown as a "
+                    + "recommendation only; XamOps does not delete or terminate it. Review it and act in your "
+                    + "AWS console if you agree.");
+        }
         List<DashboardData.WastedResource> saved = dashboardDataService.getWasteSnapshot("waste-" + accountId);
         if (saved == null) {
             return;
@@ -152,10 +160,18 @@ public class WasteDeleteService {
         boolean advisory = saved.stream().anyMatch(r -> resourceId.equals(r.getResourceId())
                 && resourceType.equals(r.getResourceType()) && r.isAdvisoryOnly());
         if (advisory) {
-            throw new IllegalArgumentException(resourceType + " '" + resourceId + "' is flagged for a configuration "
-                    + "change, not for removal. Deleting it is not the fix; see the finding's description.");
+            throw new IllegalArgumentException(resourceType + " '" + resourceId + "' is shown as a "
+                    + "recommendation only; XamOps does not delete it. See the finding for what to change.");
         }
     }
+
+    /**
+     * Resource types whose waste findings are all recommendations only. Auto Scaling groups are
+     * held back through the saved finding instead, which leaves the AutoSpotting managed-group
+     * checks below in force for any other caller.
+     */
+    static final java.util.Set<String> RECOMMENDATION_ONLY_TYPES =
+            java.util.Set.of("EC2 Instance", "RDS Instance", "EKS Cluster");
 
     /** The AutoSpotting managed-group check for an Auto Scaling Group delete (design-core.md section 7.6). */
     private void guardManagedGroup(CloudAccount account, String asgName, String resourceType, String region,

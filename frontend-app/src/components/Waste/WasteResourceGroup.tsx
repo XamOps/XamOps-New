@@ -2,6 +2,14 @@ import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Icon } from '@iconify/react';
 import type { WastedResource } from '../../types/waste';
 
+// Types whose waste findings are all recommendations only (idle or stopped EC2, idle RDS, a
+// low-CPU EKS cluster, a static Auto Scaling group). Checked by type as well as by the
+// advisoryOnly flag so results saved before the flag existed are covered.
+const RECOMMENDATION_ONLY_TYPES = new Set(['EC2 Instance', 'RDS Instance', 'EKS Cluster', 'Auto Scaling Group']);
+
+const isRecommendationOnly = (resource: WastedResource): boolean =>
+  !!resource.advisoryOnly || RECOMMENDATION_ONLY_TYPES.has(resource.resourceType);
+
 interface WasteResourceGroupProps {
   serviceType: string;
   resources: WastedResource[];
@@ -222,10 +230,10 @@ const WasteResourceGroup: React.FC<WasteResourceGroupProps> = ({
                 <div className="col-span-3 flex justify-end gap-2" onClick={e => e.stopPropagation()}>
                   <button
                     onClick={() => onDelete(resource)}
-                    disabled={!canDelete || resource.advisoryOnly}
+                    disabled={!canDelete || isRecommendationOnly(resource)}
                     title={
-                      resource.advisoryOnly
-                        ? 'Fix this with a configuration change described in the finding; deleting the resource is not the fix'
+                      isRecommendationOnly(resource)
+                        ? 'Recommendation only: XamOps takes no action on this. Review it and act in your cloud console if you agree.'
                         : canDelete ? 'Delete resource' : 'Read-only access'
                     }
                     className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-rose-600 border border-rose-200 hover:bg-rose-50"

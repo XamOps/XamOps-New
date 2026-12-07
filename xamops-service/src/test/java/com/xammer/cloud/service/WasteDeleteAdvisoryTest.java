@@ -52,7 +52,26 @@ class WasteDeleteAdvisoryTest {
                         "us-east-1", "No retention policy").advisory()));
 
         assertThatThrownBy(() -> service.deleteResource(ACCOUNT, "/app/api", "CloudWatch Log Group", "us-east-1",
-                false, null)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("configuration");
+                false, null)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("recommendation only");
+        verifyNoInteractions(aws);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"EC2 Instance", "RDS Instance", "EKS Cluster"})
+    void recommendationOnlyTypesAreRefusedEvenWithoutASavedFinding(String type) {
+        assertThatThrownBy(() -> service.deleteResource(ACCOUNT, "res-1", type, "us-east-1", false, null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("recommendation only");
+        verifyNoInteractions(aws);
+    }
+
+    @Test
+    void flaggedAutoScalingGroupIsRefused() {
+        when(dashboard.getWasteSnapshot("waste-" + ACCOUNT)).thenReturn(List.of(
+                DashboardData.WastedResource.withNoCostImpact("web", "web", "Auto Scaling Group", "us-east-1",
+                        "No scale-in/scale-out activity in 30 days").advisory()));
+
+        assertThatThrownBy(() -> service.deleteResource(ACCOUNT, "web", "Auto Scaling Group", "us-east-1",
+                true, null)).isInstanceOf(IllegalArgumentException.class);
         verifyNoInteractions(aws);
     }
 

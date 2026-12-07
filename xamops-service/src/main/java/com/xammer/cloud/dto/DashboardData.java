@@ -693,12 +693,15 @@ public class DashboardData {
     private boolean noCostImpact;
 
     /**
-     * True when the fix is a configuration change, not removing the resource: move a bucket to
-     * Intelligent-Tiering, set a log group's retention, downsize an instance. The Waste page's
-     * Delete action is keyed on the resource type alone, so without this it offered to empty and
-     * delete a bucket because it held data in Standard, delete a log group because it kept logs
-     * forever, and terminate an instance because it was oversized. The delete endpoint refuses
-     * a finding marked this way.
+     * True when XamOps shows the finding as a recommendation only and takes no action on it.
+     *
+     * <p>Two kinds: findings fixed by a configuration change rather than removal (move a bucket
+     * to Intelligent-Tiering, set a log group's retention, downsize an instance), and findings
+     * where removal is irreversible and the evidence does not justify XamOps doing it (idle or
+     * stopped EC2, idle RDS, an EKS cluster with low CPU, an Auto Scaling group that did not
+     * scale). The Waste page's Delete action is keyed on the resource type alone, so without
+     * this it would empty and delete a bucket, terminate instances or delete a database without
+     * a final snapshot. The page disables Delete for these and the delete endpoint refuses them.
      */
     private boolean advisoryOnly;
 
@@ -736,7 +739,7 @@ public class DashboardData {
       return r;
     }
 
-    /** Marks this finding as fixed by a configuration change rather than deletion. */
+    /** Marks this finding as a recommendation only; see {@link #advisoryOnly}. */
     public WastedResource advisory() {
       this.advisoryOnly = true;
       return this;
