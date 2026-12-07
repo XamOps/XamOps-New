@@ -242,6 +242,25 @@ public class OptimizationService {
         return created != null && created.isBefore(windowStart);
     }
 
+    /**
+     * "type - sizeGiB", plus provisioned IOPS and throughput when they differ from the other
+     * configuration. A recommendation that only lowers IOPS (io1 10,000 -> 3,000 at the same size)
+     * otherwise read "io1 - 500GiB" on both sides, and the table dropped it as a no-change row.
+     */
+    static String volumeLabel(VolumeConfiguration config, VolumeConfiguration other) {
+        StringBuilder label = new StringBuilder()
+                .append(config.volumeType()).append(" - ").append(config.volumeSize()).append("GiB");
+        Integer iops = config.volumeBaselineIOPS();
+        if (iops != null && other != null && !iops.equals(other.volumeBaselineIOPS())) {
+            label.append(" / ").append(iops).append(" IOPS");
+        }
+        Integer throughput = config.volumeBaselineThroughput();
+        if (throughput != null && other != null && !throughput.equals(other.volumeBaselineThroughput())) {
+            label.append(" / ").append(throughput).append(" MiB/s");
+        }
+        return label.toString();
+    }
+
     static ComputeOptimizerSelection.Saving instanceSaving(InstanceRecommendationOption opt) {
         var after = opt.savingsOpportunityAfterDiscounts();
         var onDemand = opt.savingsOpportunity();
@@ -639,10 +658,8 @@ public class OptimizationService {
 
                             return new DashboardData.OptimizationRecommendation(
                                     "EBS", r.volumeArn().split("/")[1],
-                                    r.currentConfiguration().volumeType() + " - "
-                                            + r.currentConfiguration().volumeSize() + "GiB",
-                                    bestOption.configuration().volumeType() + " - "
-                                            + bestOption.configuration().volumeSize() + "GiB",
+                                    volumeLabel(r.currentConfiguration(), bestOption.configuration()),
+                                    volumeLabel(bestOption.configuration(), r.currentConfiguration()),
                                     savings, r.finding().toString(), currentCost, recommendedCost);
                         })
                         .forEach(recommendations::add);
@@ -1013,7 +1030,7 @@ public class OptimizationService {
         return fetchAllRegionalResources(account, activeRegions, regionId -> {
             Ec2Client ec2 = awsClientProvider.getEc2Client(account, regionId);
             return ec2
-                    .describeVolumes(req -> req.filters(List.of(software.amazon.awssdk.services.ec2.model.Filter
+                    .describeVolumesPaginator(req -> req.filters(List.of(software.amazon.awssdk.services.ec2.model.Filter
                             .builder().name("status").values("available").build())))
                     .volumes().stream()
                     .map(volume -> {
@@ -1096,7 +1113,7 @@ public class OptimizationService {
             Ec2Client ec2 = awsClientProvider.getEc2Client(account, regionId);
             double snapshotGbMonthPrice = pricingService.getEbsSnapshotGbMonthPrice(regionId);
             DescribeImagesRequest imagesRequest = DescribeImagesRequest.builder().owners("self").build();
-            return ec2.describeImages(imagesRequest).images().stream()
+            return ec2.describeImagesPaginator(imagesRequest).images().stream()
                     // Only terminal failure states. Filtering on "not AVAILABLE" also caught
                     // PENDING — an AMI mid-build — and reported it as "Deregistered or Failed",
                     // so an in-flight image bake appeared in the waste report.
@@ -1461,7 +1478,7 @@ public class OptimizationService {
     private java.util.Set<String> snapshotIdsBackingImages(Ec2Client ec2, String regionId) {
         try {
             java.util.Set<String> ids = new java.util.HashSet<>();
-            ec2.describeImages(DescribeImagesRequest.builder().owners("self").build())
+            ec2.describeImagesPaginator(DescribeImagesRequest.builder().owners("self").build())
                     .images()
                     .forEach(image -> image.blockDeviceMappings().stream()
                             .filter(bdm -> bdm.ebs() != null && bdm.ebs().snapshotId() != null)
@@ -1578,10 +1595,14 @@ public class OptimizationService {
             List<DashboardData.RegionStatus> activeRegions) {
         return fetchAllRegionalResources(account, activeRegions, regionId -> {
             Ec2Client ec2 = awsClientProvider.getEc2Client(account, regionId);
-            return ec2.describeSecurityGroups().securityGroups().stream()
+            // Listed once (paginated) and reused for the cross-reference check, which used to
+            // re-list every group for each group checked.
+            List<software.amazon.awssdk.services.ec2.model.SecurityGroup> groups =
+                    ec2.describeSecurityGroupsPaginator().securityGroups().stream().collect(Collectors.toList());
+            return groups.stream()
                     // A VPC's default group cannot be deleted, so reporting it is pure noise.
                     .filter(sg -> sg.vpcId() != null && !"default".equals(sg.groupName()))
-                    .filter(sg -> isSecurityGroupUnused(account, sg.groupId(), regionId))
+                    .filter(sg -> isSecurityGroupUnused(account, sg.groupId(), regionId, groups))
                     // Security groups are free; this is a blast-radius/hygiene finding only.
                     .map(sg -> DashboardData.WastedResource.withNoCostImpact(sg.groupId(), sg.groupName(),
                             "Security Group", regionId, "Unused Security Group"))
@@ -1597,7 +1618,8 @@ public class OptimizationService {
      * {@code DependencyViolation}; and a VPC's {@code default} group cannot be deleted at all.
      * Reporting either as removable produced advice that could not be carried out.
      */
-    private boolean isSecurityGroupUnused(CloudAccount account, String groupId, String regionId) {
+    private boolean isSecurityGroupUnused(CloudAccount account, String groupId, String regionId,
+                                          List<software.amazon.awssdk.services.ec2.model.SecurityGroup> allGroups) {
         try {
             Ec2Client ec2 = awsClientProvider.getEc2Client(account, regionId);
             DescribeNetworkInterfacesRequest request = DescribeNetworkInterfacesRequest.builder()
@@ -1609,7 +1631,7 @@ public class OptimizationService {
             }
 
             // Referenced by another group's rules — deletion would be rejected.
-            boolean referencedByAnotherGroup = ec2.describeSecurityGroups().securityGroups().stream()
+            boolean referencedByAnotherGroup = allGroups.stream()
                     .filter(other -> !groupId.equals(other.groupId()))
                     .anyMatch(other -> referencesGroup(other, groupId));
             if (referencedByAnotherGroup) {
@@ -1645,7 +1667,7 @@ public class OptimizationService {
             Ec2Client ec2 = awsClientProvider.getEc2Client(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
             List<Instance> instances = ec2
-                    .describeInstances(r -> r.filters(f -> f.name("instance-state-name").values("running")))
+                    .describeInstancesPaginator(r -> r.filters(f -> f.name("instance-state-name").values("running")))
                     .reservations().stream().flatMap(r -> r.instances().stream()).collect(Collectors.toList());
             if (instances.isEmpty())
                 return List.of();
@@ -1720,7 +1742,7 @@ public class OptimizationService {
             Ec2Client ec2 = awsClientProvider.getEc2Client(account, regionId);
             Instant thirtyDaysAgo = Instant.now().minus(30, ChronoUnit.DAYS);
             List<Instance> stoppedInstances = ec2
-                    .describeInstances(r -> r.filters(f -> f.name("instance-state-name").values("stopped")))
+                    .describeInstancesPaginator(r -> r.filters(f -> f.name("instance-state-name").values("stopped")))
                     .reservations().stream()
                     .flatMap(r -> r.instances().stream())
                     .filter(instance -> {
@@ -1779,7 +1801,7 @@ public class OptimizationService {
         return fetchAllRegionalResources(account, activeRegions, regionId -> {
             Ec2Client ec2 = awsClientProvider.getEc2Client(account, regionId);
             return ec2
-                    .describeNetworkInterfaces(
+                    .describeNetworkInterfacesPaginator(
                             req -> req.filters(List.of(software.amazon.awssdk.services.ec2.model.Filter.builder()
                                     .name("status").values("available").build())))
                     .networkInterfaces().stream()
@@ -1954,6 +1976,39 @@ public class OptimizationService {
                         region, reason + UNPRICED_SUFFIX);
     }
 
+    /**
+     * The region named by a GetBucketLocation constraint: empty means us-east-1, and buckets
+     * created long ago in Ireland report the legacy value {@code EU}, which is not a region id
+     * and made the bucket's CloudWatch lookup fail.
+     */
+    static String bucketRegionOf(String locationConstraint) {
+        if (locationConstraint == null || locationConstraint.isEmpty()) {
+            return "us-east-1";
+        }
+        return "EU".equals(locationConstraint) ? "eu-west-1" : locationConstraint;
+    }
+
+    /**
+     * True when an enabled lifecycle rule already moves objects to another storage class or
+     * expires them. Such a bucket keeps recent objects in Standard by design, so listing it as
+     * "consider tiering" told the customer to set up what they already have.
+     */
+    private boolean hasStorageLifecycle(CloudAccount account, String region, String bucket) {
+        try {
+            S3Client regional = awsClientProvider.getS3Client(account, region);
+            return regional.getBucketLifecycleConfiguration(r -> r.bucket(bucket)).rules().stream()
+                    .anyMatch(rule -> rule.status() == software.amazon.awssdk.services.s3.model.ExpirationStatus.ENABLED
+                            && ((rule.transitions() != null && !rule.transitions().isEmpty())
+                                    || (rule.noncurrentVersionTransitions() != null
+                                            && !rule.noncurrentVersionTransitions().isEmpty())
+                                    || rule.expiration() != null));
+        } catch (Exception e) {
+            // NoSuchLifecycleConfiguration means no rules. Any other failure leaves it unknown,
+            // and the bucket is still listed (its saving is reported as unknown either way).
+            return false;
+        }
+    }
+
     private CompletableFuture<List<DashboardData.WastedResource>> findS3StorageClassWaste(CloudAccount account) {
         WasteScanRun scan = CURRENT_WASTE_SCAN.get();
         return wasteCheckAsync(() -> {
@@ -1970,8 +2025,8 @@ public class OptimizationService {
                     try {
                         String loc = s3.getBucketLocation(req -> req.bucket(bucket.name()))
                                 .locationConstraintAsString();
-                        String region = (loc == null || loc.isEmpty()) ? "us-east-1" : loc;
-                        bucketsByRegion.computeIfAbsent(region, k -> new ArrayList<>()).add(bucket.name());
+                        bucketsByRegion.computeIfAbsent(bucketRegionOf(loc), k -> new ArrayList<>())
+                                .add(bucket.name());
                     } catch (Exception e) {
                         bucketsByRegion.computeIfAbsent("us-east-1", k -> new ArrayList<>()).add(bucket.name());
                     }
@@ -2003,7 +2058,7 @@ public class OptimizationService {
                             double bytesInStandard = results.getOrDefault("s3b" + i, List.of()).stream()
                                     .mapToDouble(Double::doubleValue).max().orElse(0.0);
                             double gbInStandard = bytesInStandard / (1024.0 * 1024 * 1024);
-                            if (gbInStandard >= 1.0) {
+                            if (gbInStandard >= 1.0 && !hasStorageLifecycle(account, region, regionBuckets.get(i))) {
                                 String name = regionBuckets.get(i);
                                 double standardPrice = pricingService.getS3StorageClassGbMonthPrice(region, "Standard");
                                 double iaPrice = pricingService.getS3StorageClassGbMonthPrice(region, "Standard-IA");
@@ -2384,7 +2439,7 @@ public class OptimizationService {
             Ec2Client ec2 = awsClientProvider.getEc2Client(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
 
-            List<software.amazon.awssdk.services.ec2.model.Instance> instances = ec2.describeInstances(
+            List<software.amazon.awssdk.services.ec2.model.Instance> instances = ec2.describeInstancesPaginator(
                     r -> r.filters(software.amazon.awssdk.services.ec2.model.Filter.builder()
                             .name("instance-state-name").values("running").build()))
                     .reservations().stream()
@@ -2578,9 +2633,7 @@ public class OptimizationService {
      */
     private String resolveBucketRegion(S3Client s3, String bucketName) {
         try {
-            String loc = s3.getBucketLocation(req -> req.bucket(bucketName)).locationConstraintAsString();
-            // An empty location constraint means us-east-1.
-            return (loc == null || loc.isEmpty()) ? "us-east-1" : loc;
+            return bucketRegionOf(s3.getBucketLocation(req -> req.bucket(bucketName)).locationConstraintAsString());
         } catch (Exception e) {
             logger.debug("[Waste] Could not resolve region for bucket {}: {}", bucketName, e.getMessage());
             return null;
@@ -2739,10 +2792,10 @@ public class OptimizationService {
             Ec2Client ec2 = awsClientProvider.getEc2Client(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
 
-            List<Volume> volumes = ec2.describeVolumes(r -> r.filters(
+            List<Volume> volumes = ec2.describeVolumesPaginator(r -> r.filters(
                     software.amazon.awssdk.services.ec2.model.Filter.builder()
                             .name("status").values("in-use").build()))
-                    .volumes();
+                    .volumes().stream().collect(Collectors.toList());
 
             if (volumes.isEmpty())
                 return List.of();

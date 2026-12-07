@@ -33,6 +33,17 @@ class GcpWasteAccuracyRulesTest {
     }
 
     @Test
+    void machineTypesAreReadFromTheDescriptionWithoutTrailingPunctuation() {
+        var m = GcpOptimizationService.DESCRIPTION_MACHINE_TYPES
+                .matcher("Save cost by changing machine type from e2-standard-4 to e2-standard-2.");
+        assertThat(m.find()).isTrue();
+        assertThat(m.group(1)).isEqualTo("e2-standard-4");
+        assertThat(m.group(2)).isEqualTo("e2-standard-2");
+        assertThat(GcpOptimizationService.MACHINE_TYPE_PATTERN.matcher("custom-2-5120").matches()).isTrue();
+        assertThat(GcpOptimizationService.MACHINE_TYPE_PATTERN.matcher("e2-standard-2.").matches()).isFalse();
+    }
+
+    @Test
     void zoneMapsToItsRegion() {
         assertThat(GcpOptimizationService.regionOfZone("us-central1-a")).isEqualTo("us-central1");
         assertThat(GcpOptimizationService.regionOfZone("asia-south1-c")).isEqualTo("asia-south1");

@@ -554,6 +554,13 @@ public class AzureRightsizingService {
                     log.debug("Skipping burstable VM {} ({}): low CPU is expected for B-series", id, size);
                     continue;
                 }
+                // An AKS node belongs to its node pool, which sets the size and replaces nodes; a
+                // resize of the VM itself is undone. Node pool sizing is a cluster question. The
+                // waste detector already skips these.
+                if (isAksNode(id, vm.path("tags"))) {
+                    log.debug("Skipping AKS node VM {}", id);
+                    continue;
+                }
 
                 AzureRightsizingRecommendation rec = new AzureRightsizingRecommendation();
                 rec.setRecommendationId("xamops-metric-" + vm.path("name").asText(""));
@@ -643,6 +650,23 @@ public class AzureRightsizingService {
                 log.warn("Error building metric-based recommendation for VM: {}", e.getMessage());
             }
         }
+    }
+
+    /** True for a VM in an AKS node resource group ({@code MC_...}) or carrying AKS/Kubernetes tags. */
+    static boolean isAksNode(String resourceId, JsonNode tags) {
+        if (resourceId != null && resourceId.toUpperCase(java.util.Locale.ROOT).contains("/RESOURCEGROUPS/MC_")) {
+            return true;
+        }
+        if (tags != null && tags.isObject()) {
+            var names = tags.fieldNames();
+            while (names.hasNext()) {
+                String key = names.next().toLowerCase(java.util.Locale.ROOT);
+                if (key.startsWith("aks-managed") || key.startsWith("kubernetes.io/") || key.startsWith("k8s.io/")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Highest share of the target's memory the measured peak may occupy after a downsize. */

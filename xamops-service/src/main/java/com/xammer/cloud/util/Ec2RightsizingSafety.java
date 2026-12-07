@@ -40,7 +40,10 @@ public final class Ec2RightsizingSafety {
         }
     }
 
-    /** What was measured on the current instance. Averages and memory may be unknown (null). */
+    /**
+     * What was measured on the current instance. {@code averageCpuPercent} is the busiest day's
+     * average CPU. Averages and memory may be unknown (null).
+     */
     public record Measurements(double peakCpuPercent, Double averageCpuPercent, Double peakMemoryUsedPercent) {
     }
 
@@ -135,8 +138,9 @@ public final class Ec2RightsizingSafety {
             double projectedAverage = measured.averageCpuPercent() * cpuRatio;
             if (projectedAverage > baseline.getAsDouble()) {
                 return Optional.of(new Concern(String.format(Locale.ROOT,
-                        "Average CPU would be about %.0f%% on %s, above its %.0f%% credit baseline — it would "
-                                + "run out of CPU credits (throttled in standard mode, extra charges in unlimited mode)",
+                        "On its busiest day CPU would average about %.0f%% on %s, above its %.0f%% credit "
+                                + "baseline — it would run out of CPU credits (throttled in standard mode, extra "
+                                + "charges in unlimited mode)",
                         projectedAverage, targetType, baseline.getAsDouble()), false));
             }
         }

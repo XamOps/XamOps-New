@@ -2266,22 +2266,42 @@ public class GcpOptimizationService {
         return new GcpWasteItem(resourceName, resourceName, wasteType, extractLocation(rec.getName()), monthlySavingsUsd, reason);
     }
 
+    /** A Compute Engine machine type such as {@code e2-standard-2} or {@code custom-4-16384}. */
+    static final Pattern MACHINE_TYPE_PATTERN = Pattern.compile("^[a-z0-9]+(-[a-z0-9]+)+$");
+
+    /** "from <type> to <type>" in a recommendation description, without trailing punctuation. */
+    static final Pattern DESCRIPTION_MACHINE_TYPES =
+            Pattern.compile("from\\s+([a-z0-9]+(?:-[a-z0-9]+)+)\\s+to\\s+([a-z0-9]+(?:-[a-z0-9]+)+)");
+
     private GcpOptimizationRecommendation mapToRightsizingDto(Recommendation rec) {
         String resourceName = extractResourceName(rec);
         String currentMachineType = "N/A";
         String recommendedMachineType = "N/A";
-
-        // Extract machine types from description
-        if (rec.getDescription().contains(" to ")) {
-            String[] parts = rec.getDescription().split(" to ");
-            // Example: "Change machine type from n1-standard-4 to n1-standard-2"
-            // More robust extraction
-            Pattern fromPattern = Pattern.compile("from\\s+([\\w-]+)");
-            Matcher fromMatcher = fromPattern.matcher(parts[0]);
-            if (fromMatcher.find()) {
-                currentMachineType = fromMatcher.group(1).trim();
+        // The machine types come from the recommendation's own operations: a "test" of
+        // /machineType holds the current type and a "replace" the recommended one, each as
+        // "zones/<zone>/machineTypes/<type>". The description is prose ("... from e2-standard-4
+        // to e2-standard-2."), and taking everything after " to " kept its trailing full stop,
+        // which the apply path then rejected as an invalid machine type.
+        for (var group : rec.getContent().getOperationGroupsList()) {
+            for (var op : group.getOperationsList()) {
+                if (!"/machineType".equals(op.getPath())) continue;
+                String value = op.hasValue() ? op.getValue().getStringValue()
+                        : op.hasValueMatcher() ? op.getValueMatcher().getMatchesPattern() : "";
+                String type = value.substring(value.lastIndexOf('/') + 1);
+                if (!MACHINE_TYPE_PATTERN.matcher(type).matches()) continue;
+                if ("replace".equals(op.getAction())) {
+                    recommendedMachineType = type;
+                } else if ("test".equals(op.getAction())) {
+                    currentMachineType = type;
+                }
             }
-            recommendedMachineType = parts[1].trim();
+        }
+        if ("N/A".equals(recommendedMachineType) || "N/A".equals(currentMachineType)) {
+            Matcher m = DESCRIPTION_MACHINE_TYPES.matcher(rec.getDescription());
+            if (m.find()) {
+                if ("N/A".equals(currentMachineType)) currentMachineType = m.group(1);
+                if ("N/A".equals(recommendedMachineType)) recommendedMachineType = m.group(2);
+            }
         }
 
         double monthlySavingsUsd = 0;

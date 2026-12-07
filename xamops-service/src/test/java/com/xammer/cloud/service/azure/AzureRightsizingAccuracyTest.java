@@ -33,6 +33,20 @@ class AzureRightsizingAccuracyTest {
         assertThat(AzureRightsizingService.hasLegacySizeNumbering("Standard_D4s_v5")).isFalse();
     }
 
+    @Test
+    void aksNodesAreRecognisedByResourceGroupOrTag() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        assertThat(AzureRightsizingService.isAksNode(
+                "/subscriptions/s/resourceGroups/MC_rg_cluster_eastus/providers/Microsoft.Compute/virtualMachines/n1",
+                mapper.readTree("{}"))).isTrue();
+        assertThat(AzureRightsizingService.isAksNode(
+                "/subscriptions/s/resourceGroups/app/providers/Microsoft.Compute/virtualMachines/vm1",
+                mapper.readTree("{\"aks-managed-poolName\":\"np1\"}"))).isTrue();
+        assertThat(AzureRightsizingService.isAksNode(
+                "/subscriptions/s/resourceGroups/app/providers/Microsoft.Compute/virtualMachines/vm1",
+                mapper.readTree("{\"env\":\"prod\"}"))).isFalse();
+    }
+
     private static AzureRightsizingRecommendation commitment(String target, double monthly) {
         AzureRightsizingRecommendation rec = new AzureRightsizingRecommendation();
         rec.setTargetSku(target);

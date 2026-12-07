@@ -1,6 +1,7 @@
 package com.xammer.cloud.service;
 
 import org.junit.jupiter.api.Test;
+import software.amazon.awssdk.services.computeoptimizer.model.VolumeConfiguration;
 import software.amazon.awssdk.services.ec2.model.Snapshot;
 import software.amazon.awssdk.services.ecr.model.ImageDetail;
 
@@ -52,6 +53,29 @@ class WasteAccuracyRulesTest {
         assertThat(OptimizationService.olderThan(OLD, CUTOFF)).isTrue();
         assertThat(OptimizationService.olderThan(RECENT, CUTOFF)).isFalse();
         assertThat(OptimizationService.olderThan(null, CUTOFF)).isFalse();
+    }
+
+    @Test
+    void legacyEuBucketLocationMapsToItsRegion() {
+        assertThat(OptimizationService.bucketRegionOf(null)).isEqualTo("us-east-1");
+        assertThat(OptimizationService.bucketRegionOf("")).isEqualTo("us-east-1");
+        assertThat(OptimizationService.bucketRegionOf("EU")).isEqualTo("eu-west-1");
+        assertThat(OptimizationService.bucketRegionOf("ap-south-1")).isEqualTo("ap-south-1");
+    }
+
+    @Test
+    void ebsLabelShowsIopsWhenOnlyIopsChange() {
+        VolumeConfiguration current = VolumeConfiguration.builder().volumeType("io1").volumeSize(500)
+                .volumeBaselineIOPS(10000).build();
+        VolumeConfiguration target = VolumeConfiguration.builder().volumeType("io1").volumeSize(500)
+                .volumeBaselineIOPS(3000).build();
+        assertThat(OptimizationService.volumeLabel(current, target)).isEqualTo("io1 - 500GiB / 10000 IOPS");
+        assertThat(OptimizationService.volumeLabel(target, current)).isEqualTo("io1 - 500GiB / 3000 IOPS");
+        // Unchanged IOPS are left out.
+        VolumeConfiguration gp3 = VolumeConfiguration.builder().volumeType("gp3").volumeSize(100)
+                .volumeBaselineIOPS(3000).build();
+        assertThat(OptimizationService.volumeLabel(gp3, gp3.toBuilder().volumeSize(50).build()))
+                .isEqualTo("gp3 - 100GiB");
     }
 
     @Test

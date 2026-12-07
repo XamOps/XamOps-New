@@ -98,7 +98,9 @@ public class MetricsService {
                     .build();
 
             // The daily average as well: a burstable target is limited by its sustained CPU
-            // against the credit baseline, which the peak alone cannot show.
+            // against the credit baseline, which the peak alone cannot show. The busiest day's
+            // average is kept rather than the fortnight's mean: unlimited mode bills surplus
+            // credits on a 24-hour average, and a weekly batch day disappears into a 14-day mean.
             MetricDataQuery avgQuery = MetricDataQuery.builder()
                     .id("avgCpu")
                     .metricStat(metricStat.toBuilder().stat("Average").build())
@@ -116,10 +118,9 @@ public class MetricsService {
             Optional<Double> max = values.stream().max(Double::compare);
             if (max.isPresent()) {
                 List<Double> averages = valuesOf(response, "avgCpu");
-                Double avg = averages.isEmpty() ? null
-                        : averages.stream().mapToDouble(Double::doubleValue).average().orElse(Double.NaN);
+                Double busiestDayAverage = averages.stream().max(Double::compare).orElse(null);
                 return Optional.of(new CpuUtilizationSample(max.get(), values.size(), lookbackDays,
-                        avg == null || avg.isNaN() ? null : avg));
+                        busiestDayAverage));
             }
         } catch (Exception e) {
             logger.error("Failed to get max CPU utilization for instance {}", instanceId, e);
@@ -146,6 +147,7 @@ public class MetricsService {
      * @param maxCpuPercent highest observed CPU percentage in the window
      * @param dataPoints    number of daily datapoints returned
      * @param lookbackDays  window length requested
+     * @param avgCpuPercent the highest daily average CPU in the window (the busiest day), or null
      */
     public record CpuUtilizationSample(double maxCpuPercent, int dataPoints, int lookbackDays,
                                        Double avgCpuPercent) {
