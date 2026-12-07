@@ -100,7 +100,7 @@ Standalone SQL scripts at the repo root capture larger schema changes applied op
 ## Caching
 
 - **Redis** (`spring-boot-starter-data-redis`, port 6379 —
-  `application.properties:242`) backs HTTP sessions (`spring-session-data-redis`; session
+  `application.properties:242`) backs HTTP sessions (``; session
   timeout `1d`, `application.properties:247`) and the shared permission-gap store
   (`permissions-common`). A Redis cache TTL of `14400000` ms (4h) is configured
   (`spring.cache.redis.time-to-live`, `application.properties:569`).

@@ -54,9 +54,22 @@ public class XpUsageRollupJob {
         this.props = props;
     }
 
+    /** Several backends run side by side in production: only the one holding the lease runs this job. */
+    private com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setJobLeader(com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader) {
+        this.jobLeader = jobLeader;
+    }
+
+    /** False on a backend that is not running XamPulse's jobs (another one is). */
+    private boolean leads() {
+        return jobLeader == null || jobLeader.isLeader();
+    }
+
     @Scheduled(cron = "${xampulse.usage.cron}")
     public void runAll() {
-        if (!scheduling.isSchedulingEnabled() || !props.getUsage().isEnabled()) {
+        if (!scheduling.isSchedulingEnabled() || !leads() || !props.getUsage().isEnabled()) {
             return;
         }
         Instant now = Instant.now();
