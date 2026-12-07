@@ -63,6 +63,14 @@ public class WasteDeleteService {
     private final AutoSpottingAuditWriter auditWriter;
     private final TransactionTemplate tx;
 
+    /**
+     * Off by default: waste findings are recommendations only, and XamOps does not delete or
+     * terminate resources from the Waste page. The delete paths and their guards are kept so the
+     * decision can be revisited deliberately, but nothing reaches AWS while this is false.
+     */
+    @org.springframework.beans.factory.annotation.Value("${xamops.waste.delete-enabled:false}")
+    private boolean deleteEnabled;
+
     public WasteDeleteService(AwsClientProvider awsClientProvider,
                                CloudAccountRepository cloudAccountRepository,
                                DashboardDataService dashboardDataService,
@@ -108,6 +116,11 @@ public class WasteDeleteService {
      */
     public void deleteResource(String accountId, String resourceId, String resourceType, String region,
                                boolean acknowledgeAutoSpotting, ClientUserDetails actor) {
+        if (!deleteEnabled) {
+            throw new IllegalArgumentException("Waste findings are recommendations only; XamOps does not delete "
+                    + "resources. Review " + resourceType + " '" + resourceId + "' and act in your AWS console "
+                    + "if you agree.");
+        }
         List<CloudAccount> accounts = cloudAccountRepository.findByAwsAccountId(accountId);
         if (accounts.isEmpty()) {
             throw new IllegalArgumentException("Account not found: " + accountId);

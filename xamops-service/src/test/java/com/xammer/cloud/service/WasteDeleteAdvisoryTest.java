@@ -43,6 +43,19 @@ class WasteDeleteAdvisoryTest {
         when(aws.getCloudWatchLogsClient(any(), anyString())).thenReturn(logs);
         service = new WasteDeleteService(aws, accounts, dashboard, mock(SpotGroupRepository.class),
                 mock(AutoSpottingAuditWriter.class), mock(PlatformTransactionManager.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "deleteEnabled", true);
+    }
+
+    @Test
+    void deleteIsOffByDefaultAndMakesNoAwsCall() {
+        WasteDeleteService off = new WasteDeleteService(aws, mock(CloudAccountRepository.class), dashboard,
+                mock(SpotGroupRepository.class), mock(AutoSpottingAuditWriter.class),
+                mock(PlatformTransactionManager.class));
+
+        assertThatThrownBy(() -> off.deleteResource(ACCOUNT, "eni-1", "ENI", "us-east-1", false, null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("recommendations only");
+        verifyNoInteractions(aws);
+        verifyNoInteractions(dashboard);
     }
 
     @Test

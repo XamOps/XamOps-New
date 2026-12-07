@@ -2,27 +2,11 @@ import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Icon } from '@iconify/react';
 import type { WastedResource } from '../../types/waste';
 
-// Types whose waste findings are all recommendations only: removing them is irreversible
-// (instances, databases, clusters, buckets, tables, images, caches, volumes, snapshots), so
-// XamOps shows them and leaves the action to the customer. Mirrors
-// DashboardData.WastedResource.RECOMMENDATION_ONLY_TYPES; checked by type as well as by the
-// advisoryOnly flag so results saved before the flag existed are covered.
-const RECOMMENDATION_ONLY_TYPES = new Set([
-  'EC2 Instance', 'RDS Instance', 'EKS Cluster', 'Auto Scaling Group',
-  'S3 Bucket', 'DynamoDB Table', 'ECR Repository', 'ElastiCache Cluster',
-  'EBS Volume', 'Snapshot', 'DB Snapshot',
-]);
-
-const isRecommendationOnly = (resource: WastedResource): boolean =>
-  !!resource.advisoryOnly || RECOMMENDATION_ONLY_TYPES.has(resource.resourceType);
-
 interface WasteResourceGroupProps {
   serviceType: string;
   resources: WastedResource[];
   isOpen: boolean;
   onToggle: () => void;
-  canDelete: boolean;
-  onDelete: (resource: WastedResource) => void;
 }
 
 const SERVICE_ICONS: Record<string, string> = {
@@ -61,8 +45,6 @@ const WasteResourceGroup: React.FC<WasteResourceGroupProps> = ({
   resources,
   isOpen,
   onToggle,
-  canDelete,
-  onDelete,
 }) => {
   const [expandedResources, setExpandedResources] = useState<Set<string>>(new Set());
   const panelRef = useRef<HTMLDivElement>(null);
@@ -234,19 +216,13 @@ const WasteResourceGroup: React.FC<WasteResourceGroupProps> = ({
                   )}
                 </div>
                 <div className="col-span-3 flex justify-end gap-2" onClick={e => e.stopPropagation()}>
-                  <button
-                    onClick={() => onDelete(resource)}
-                    disabled={!canDelete || isRecommendationOnly(resource)}
-                    title={
-                      isRecommendationOnly(resource)
-                        ? 'Recommendation only: XamOps takes no action on this. Review it and act in your cloud console if you agree.'
-                        : canDelete ? 'Delete resource' : 'Read-only access'
-                    }
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-rose-600 border border-rose-200 hover:bg-rose-50"
+                  <span
+                    className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium text-[rgba(0,0,0,0.45)]"
+                    title="Recommendation only: XamOps takes no action. Review it and act in your AWS console if you agree."
                   >
-                    <Icon icon="mdi:trash-can-outline" width={13} />
-                    Delete
-                  </button>
+                    <Icon icon="mdi:lightbulb-outline" width={13} />
+                    Recommendation
+                  </span>
                   <button
                     disabled
                     title="Archive (Coming Soon)"

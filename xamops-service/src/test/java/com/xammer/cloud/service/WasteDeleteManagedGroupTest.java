@@ -45,6 +45,9 @@ class WasteDeleteManagedGroupTest {
         when(aws.getAutoScalingClient(any(), anyString())).thenReturn(asgClient);
         service = new WasteDeleteService(aws, accounts, dashboard, spotGroups, audit,
                 mock(PlatformTransactionManager.class));
+        // Delete is off in the product (recommendations only); these tests cover the guarded
+        // path for when it is switched back on.
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "deleteEnabled", true);
     }
     private void groupInState(GroupState state) {
         SpotGroup g = new SpotGroup();
