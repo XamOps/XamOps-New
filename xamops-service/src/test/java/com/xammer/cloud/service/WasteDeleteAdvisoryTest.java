@@ -57,7 +57,9 @@ class WasteDeleteAdvisoryTest {
     }
 
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(strings = {"EC2 Instance", "RDS Instance", "EKS Cluster"})
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"EC2 Instance", "RDS Instance", "EKS Cluster",
+            "S3 Bucket", "DynamoDB Table", "ECR Repository", "ElastiCache Cluster", "EBS Volume", "Snapshot",
+            "DB Snapshot"})
     void recommendationOnlyTypesAreRefusedEvenWithoutASavedFinding(String type) {
         assertThatThrownBy(() -> service.deleteResource(ACCOUNT, "res-1", type, "us-east-1", false, null))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("recommendation only");

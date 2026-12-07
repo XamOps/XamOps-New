@@ -998,6 +998,11 @@ public class OptimizationService {
                     List<DashboardData.WastedResource> allWasted = results.stream()
                             .flatMap(List::stream)
                             .collect(Collectors.toList());
+                    // XamOps takes no action on these; the page shows them as recommendations.
+                    allWasted.stream()
+                            .filter(r -> DashboardData.WastedResource.RECOMMENDATION_ONLY_TYPES
+                                    .contains(r.getResourceType()))
+                            .forEach(DashboardData.WastedResource::advisory);
                     logger.debug("... found {} total wasted resources for account {}.", allWasted.size(),
                             account.getAwsAccountId());
                     return allWasted;

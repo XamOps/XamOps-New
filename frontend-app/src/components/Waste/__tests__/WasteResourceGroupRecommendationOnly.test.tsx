@@ -6,9 +6,9 @@ import type { WastedResource } from '../../../types/waste';
 const row = (overrides: Partial<WastedResource>): WastedResource => ({
   resourceId: 'r-1',
   resourceName: 'r-1',
-  resourceType: 'EBS Volume',
+  resourceType: 'Elastic IP',
   region: 'us-east-1',
-  reason: 'Unattached Volume',
+  reason: 'Unassociated EIP',
   monthlySavings: 10,
   ...overrides,
 });
@@ -33,7 +33,11 @@ describe('WasteResourceGroup recommendation-only findings', () => {
     expect(deleteButton()).toBeEnabled();
   });
 
-  it.each(['EC2 Instance', 'RDS Instance', 'EKS Cluster', 'Auto Scaling Group'])(
+  it.each([
+    'EC2 Instance', 'RDS Instance', 'EKS Cluster', 'Auto Scaling Group',
+    'S3 Bucket', 'DynamoDB Table', 'ECR Repository', 'ElastiCache Cluster',
+    'EBS Volume', 'Snapshot', 'DB Snapshot',
+  ])(
     'offers no Delete for %s, even without the flag',
     (resourceType) => {
       renderGroup(row({ resourceType }));
@@ -43,7 +47,7 @@ describe('WasteResourceGroup recommendation-only findings', () => {
   );
 
   it('offers no Delete for a flagged configuration finding', () => {
-    const { container } = renderGroup(row({ resourceType: 'S3 Bucket', advisoryOnly: true }));
+    const { container } = renderGroup(row({ resourceType: 'CloudWatch Log Group', advisoryOnly: true }));
     expect(within(container).getByRole('button', { name: /delete/i, hidden: true })).toBeDisabled();
   });
 });

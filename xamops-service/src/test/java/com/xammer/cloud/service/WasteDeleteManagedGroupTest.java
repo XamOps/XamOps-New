@@ -112,7 +112,7 @@ class WasteDeleteManagedGroupTest {
     @Test
     void otherResourceTypesAreNotChecked() {
         when(aws.getEc2Client(any(), anyString())).thenReturn(mock(software.amazon.awssdk.services.ec2.Ec2Client.class));
-        service.deleteResource("111122223333", "vol-1", "EBS Volume", "us-east-1", false, null);
+        service.deleteResource("111122223333", "eni-1", "ENI", "us-east-1", false, null);
         verifyNoInteractions(spotGroups);
         verify(audit, never()).write(any());
     }

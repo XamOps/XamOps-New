@@ -739,6 +739,18 @@ public class DashboardData {
       return r;
     }
 
+    /**
+     * Resource types whose waste findings are all recommendations only: XamOps shows them and
+     * never deletes or terminates them. Removing any of these is irreversible, either because
+     * it destroys data (buckets, tables, images, caches, volumes, snapshots, databases) or
+     * because the evidence (low CPU, no scaling) does not justify XamOps doing it. Shared by
+     * the waste scan, which flags the findings, and the delete endpoint, which refuses them.
+     */
+    public static final java.util.Set<String> RECOMMENDATION_ONLY_TYPES = java.util.Set.of(
+        "EC2 Instance", "RDS Instance", "EKS Cluster", "Auto Scaling Group",
+        "S3 Bucket", "DynamoDB Table", "ECR Repository", "ElastiCache Cluster",
+        "EBS Volume", "Snapshot", "DB Snapshot");
+
     /** Marks this finding as a recommendation only; see {@link #advisoryOnly}. */
     public WastedResource advisory() {
       this.advisoryOnly = true;

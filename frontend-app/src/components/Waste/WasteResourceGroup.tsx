@@ -2,10 +2,16 @@ import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Icon } from '@iconify/react';
 import type { WastedResource } from '../../types/waste';
 
-// Types whose waste findings are all recommendations only (idle or stopped EC2, idle RDS, a
-// low-CPU EKS cluster, a static Auto Scaling group). Checked by type as well as by the
+// Types whose waste findings are all recommendations only: removing them is irreversible
+// (instances, databases, clusters, buckets, tables, images, caches, volumes, snapshots), so
+// XamOps shows them and leaves the action to the customer. Mirrors
+// DashboardData.WastedResource.RECOMMENDATION_ONLY_TYPES; checked by type as well as by the
 // advisoryOnly flag so results saved before the flag existed are covered.
-const RECOMMENDATION_ONLY_TYPES = new Set(['EC2 Instance', 'RDS Instance', 'EKS Cluster', 'Auto Scaling Group']);
+const RECOMMENDATION_ONLY_TYPES = new Set([
+  'EC2 Instance', 'RDS Instance', 'EKS Cluster', 'Auto Scaling Group',
+  'S3 Bucket', 'DynamoDB Table', 'ECR Repository', 'ElastiCache Cluster',
+  'EBS Volume', 'Snapshot', 'DB Snapshot',
+]);
 
 const isRecommendationOnly = (resource: WastedResource): boolean =>
   !!resource.advisoryOnly || RECOMMENDATION_ONLY_TYPES.has(resource.resourceType);
