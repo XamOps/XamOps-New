@@ -33,7 +33,9 @@ public class XamOpsRightsizingService {
 
     private static final Logger logger = LoggerFactory.getLogger(XamOpsRightsizingService.class);
     private static final String CSV_FILE_PATH = "/RightSizing-XamOps - Instances.csv";
-    private static final String CACHE_KEY_PREFIX = "xamops-rightsizing-v2-";
+    // v3: results now carry the memory, credit-baseline and cost checks. Bumped so a cached v2
+    // list (Redis 60 min, DB snapshot up to 48 h) is not served after deploy.
+    private static final String CACHE_KEY_PREFIX = "xamops-rightsizing-v3-";
 
     /** CloudWatch lookback window for the peak-CPU signal. */
     private static final int LOOKBACK_DAYS = 14;
@@ -449,10 +451,10 @@ public class XamOpsRightsizingService {
                 : metricsService.getPeakMemoryUsedPercent(accountId, instanceId, region, LOOKBACK_DAYS,
                         current.memoryMiB(), MIN_METRIC_DAYS).orElse(null));
 
-        OptionVerdict intel = assessOption(account, region, current, cpu, peakMemory, prices.intel(),
+        OptionVerdict intel = assessOption(account, region, currentType, current, cpu, peakMemory, prices.intel(),
                 prices.currentMonthly(), rec::getIntelBlockedReason, rec::setIntelApplicable,
                 rec::setIntelBlockedReason);
-        OptionVerdict amd = assessOption(account, region, current, cpu, peakMemory, prices.amd(),
+        OptionVerdict amd = assessOption(account, region, currentType, current, cpu, peakMemory, prices.amd(),
                 prices.currentMonthly(), rec::getAmdBlockedReason, rec::setAmdApplicable,
                 rec::setAmdBlockedReason);
 
@@ -487,7 +489,7 @@ public class XamOpsRightsizingService {
                 || amd == OptionVerdict.SAFE || amd == OptionVerdict.UNVERIFIED;
     }
 
-    private OptionVerdict assessOption(CloudAccount account, String region,
+    private OptionVerdict assessOption(CloudAccount account, String region, String currentType,
                                        Ec2RightsizingSafety.InstanceSpec current,
                                        MetricsService.CpuUtilizationSample cpu,
                                        java.util.function.Supplier<Double> peakMemory,
@@ -508,9 +510,9 @@ public class XamOpsRightsizingService {
         // Memory is read only when the target actually has less of it.
         Double memory = current != null && target != null && target.memoryMiB() < current.memoryMiB()
                 ? peakMemory.get() : null;
-        Optional<Ec2RightsizingSafety.Concern> concern = Ec2RightsizingSafety.concern(option.targetType(),
-                current, target, new Ec2RightsizingSafety.Measurements(cpu.maxCpuPercent(), cpu.avgCpuPercent(),
-                        memory));
+        Optional<Ec2RightsizingSafety.Concern> concern = Ec2RightsizingSafety.concern(currentType,
+                option.targetType(), current, target,
+                new Ec2RightsizingSafety.Measurements(cpu.maxCpuPercent(), cpu.avgCpuPercent(), memory));
         if (concern.isEmpty()) {
             return OptionVerdict.SAFE;
         }

@@ -204,7 +204,14 @@ public class MetricsService {
                 return usedPercent.stream().max(Double::compare);
             }
             if (totalMemoryMiB > 0) {
-                List<Double> availableMb = agentSeries(cw, "Available MBytes", instanceId, "Minimum", start, end);
+                // The agent names Windows counters "<object> <counter>" by default, so the
+                // Memory object's Available MBytes arrives as "Memory Available MBytes" unless
+                // the configuration renames it.
+                List<Double> availableMb = agentSeries(cw, "Memory Available MBytes", instanceId, "Minimum",
+                        start, end);
+                if (availableMb.isEmpty()) {
+                    availableMb = agentSeries(cw, "Available MBytes", instanceId, "Minimum", start, end);
+                }
                 if (availableMb.size() >= minimumDays) {
                     double minAvailable = availableMb.stream().mapToDouble(Double::doubleValue).min().orElse(0.0);
                     double used = Math.max(0.0, totalMemoryMiB - minAvailable);

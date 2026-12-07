@@ -432,12 +432,17 @@ public class AzureRightsizingService {
      */
     static List<AzureRightsizingRecommendation> keepOneCommitmentFamily(
             List<AzureRightsizingRecommendation> commitments) {
+        // Only VM reservations and compute savings plans overlap. A reservation for something a
+        // compute savings plan does not cover (SQL, Cosmos DB, storage) is labelled "Savings Plan"
+        // by the parser when its SKU is not a VM size, so a row counts as a savings plan only when
+        // Advisor's own text says so; anything else is left out of this choice.
         double reservedTotal = 0;
         double planTotal = 0;
         for (AzureRightsizingRecommendation rec : commitments) {
-            if ("reserved".equals(commitmentFamily(rec.getTargetSku()))) {
+            String family = overlapFamily(rec);
+            if ("reserved".equals(family)) {
                 reservedTotal += rec.getMonthlySavings();
-            } else {
+            } else if ("savings-plan".equals(family)) {
                 planTotal += rec.getMonthlySavings();
             }
         }
@@ -453,12 +458,33 @@ public class AzureRightsizingService {
                 "reservations", "savings plans");
         List<AzureRightsizingRecommendation> kept = new ArrayList<>();
         for (AzureRightsizingRecommendation rec : commitments) {
-            if (keep.equals(commitmentFamily(rec.getTargetSku()))) {
+            String family = overlapFamily(rec);
+            if (family == null) {
+                kept.add(rec); // not part of the overlap, e.g. a SQL reservation
+            } else if (keep.equals(family)) {
                 rec.setSolution((rec.getSolution() == null ? "" : rec.getSolution()) + note);
                 kept.add(rec);
             }
         }
         return kept;
+    }
+
+    /**
+     * {@code "reserved"} for a VM reservation, {@code "savings-plan"} for a compute savings plan,
+     * or null for a commitment outside that overlap.
+     */
+    private static String overlapFamily(AzureRightsizingRecommendation rec) {
+        String family = commitmentFamily(rec.getTargetSku());
+        if ("reserved".equals(family)) {
+            // The parser builds a "Reserved ..." target only for a VM size.
+            return family;
+        }
+        if ("savings-plan".equals(family)) {
+            String text = ((rec.getProblem() == null ? "" : rec.getProblem()) + " "
+                    + (rec.getSolution() == null ? "" : rec.getSolution())).toLowerCase(java.util.Locale.ROOT);
+            return text.contains("savings plan") ? family : null;
+        }
+        return null;
     }
 
     /** True when the recommendation is a reservation or savings-plan purchase rather than a resize. */

@@ -2106,12 +2106,20 @@ public class GcpOptimizationService {
                     String reason = "Instance has been stopped for more than 30 days; its persistent disks are "
                             + "still billed";
                     Optional<Double> diskCost = Optional.of(0.0);
+                    int persistentDisks = 0;
                     for (com.google.cloud.compute.v1.AttachedDisk attached : inst.getDisksList()) {
                         // Local SSDs are not kept while an instance is stopped.
                         if ("SCRATCH".equals(attached.getType())) continue;
+                        persistentDisks++;
                         com.google.cloud.compute.v1.Disk disk = disksBySelfLink.get(normaliseSelfLink(attached.getSource()));
                         Optional<Double> cost = disk == null ? Optional.empty() : diskMonthlyCostUsd(gcpProjectId, disk);
                         diskCost = diskCost.flatMap(sum -> cost.map(c -> sum + c));
+                    }
+                    if (persistentDisks == 0) {
+                        items.add(GcpWasteItem.withNoCostImpact(inst.getName(), inst.getName(),
+                                "Long-Stopped VM Instance", zone,
+                                "Instance has been stopped for more than 30 days and has no persistent disks"));
+                        continue;
                     }
                     items.add(diskCost
                             .map(cost -> new GcpWasteItem(inst.getName(), inst.getName(),
@@ -3058,6 +3066,12 @@ public class GcpOptimizationService {
                 .map(cost -> new GcpWasteItem(disk.getName(), disk.getName(), wasteType, location, cost, reason))
                 .orElseGet(() -> GcpWasteItem.withUnknownSavings(disk.getName(), disk.getName(), wasteType,
                         location, reason));
+    }
+
+    /** True when the resource was created more than {@code days} ago; false when the time is unknown. */
+    private boolean existedSince(String creationTimestamp, int days) {
+        Instant created = safeParseInstant(creationTimestamp);
+        return created != null && created.isBefore(Instant.now().minus(days, ChronoUnit.DAYS));
     }
 
     /** {@code us-central1-a} -> {@code us-central1}. */
@@ -4141,6 +4155,9 @@ public class GcpOptimizationService {
                 for (var entry : client.aggregatedList(gcpProjectId).iterateAll()) {
                     for (var disk : entry.getValue().getDisksList()) {
                         if (disk.getUsersList().isEmpty()) continue;
+                        // Zero I/O over the window only means something for a disk that existed
+                        // for all of it; one attached yesterday and not yet mounted is not idle.
+                        if (!existedSince(disk.getCreationTimestamp(), LOOKBACK_DAYS)) continue;
                         String zoneUrl = disk.getZone();
                         if (zoneUrl == null || zoneUrl.isEmpty()) continue;
                         String zone = zoneUrl.substring(zoneUrl.lastIndexOf('/') + 1);
@@ -4440,6 +4457,8 @@ public class GcpOptimizationService {
                         String scheme = rule.getLoadBalancingScheme();
                         String metricType = applicationLbRequestMetric(scheme, rule.getRegion(), rule.getTarget());
                         if (metricType == null) continue;
+                        // A load balancer created during the window has not had all of it to see traffic.
+                        if (!existedSince(rule.getCreationTimestamp(), LOOKBACK_DAYS)) continue;
                         String filter = String.format(
                                 "metric.type=\"%s\" AND resource.labels.forwarding_rule_name=\"%s\"",
                                 metricType, rule.getName());

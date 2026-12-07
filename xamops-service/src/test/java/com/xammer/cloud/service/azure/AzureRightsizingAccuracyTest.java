@@ -37,7 +37,7 @@ class AzureRightsizingAccuracyTest {
         AzureRightsizingRecommendation rec = new AzureRightsizingRecommendation();
         rec.setTargetSku(target);
         rec.setMonthlySavings(monthly);
-        rec.setSolution("Buy it.");
+        rec.setSolution(target.startsWith("Savings Plan") ? "Consider a savings plan for compute." : "Buy it.");
         return rec;
     }
 
@@ -56,10 +56,21 @@ class AzureRightsizingAccuracyTest {
     }
 
     @Test
+    void aNonVmReservationLabelledSavingsPlanIsNotTreatedAsTheAlternative() {
+        // A SQL reservation's SKU is not a VM size, so the parser labels it "Savings Plan".
+        AzureRightsizingRecommendation sqlReservation = commitment("Savings Plan (3yr, Shared)", 90.0);
+        sqlReservation.setSolution("Buy reserved capacity for SQL Database.");
+        List<AzureRightsizingRecommendation> commitments = new ArrayList<>(List.of(
+                commitment("Reserved ×1 (3yr, Single)", 30.0), sqlReservation));
+
+        assertThat(AzureRightsizingService.keepOneCommitmentFamily(commitments)).hasSize(2);
+    }
+
+    @Test
     void aSingleCommitmentFamilyIsKeptWhole() {
         List<AzureRightsizingRecommendation> plansOnly = new ArrayList<>(List.of(
                 commitment("Savings Plan (1yr, Shared)", 10.0)));
         assertThat(AzureRightsizingService.keepOneCommitmentFamily(plansOnly)).hasSize(1);
-        assertThat(Optional.ofNullable(plansOnly.get(0).getSolution())).contains("Buy it.");
+        assertThat(Optional.ofNullable(plansOnly.get(0).getSolution())).contains("Consider a savings plan for compute.");
     }
 }

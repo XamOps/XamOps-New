@@ -83,6 +83,20 @@ class ComputeOptimizerSelectionTest {
     }
 
     @Test
+    void aDiscountedSavingWithoutItsPercentageFallsBackToOnDemandFigures() {
+        InstanceRecommendationOption partial = option("m5.large", 1, 50.0, 25.0).toBuilder()
+                .savingsOpportunityAfterDiscounts(InstanceSavingsOpportunityAfterDiscounts.builder()
+                        .estimatedMonthlySavings(InstanceEstimatedMonthlySavings.builder().value(12.0).build())
+                        .build())
+                .build();
+
+        ComputeOptimizerSelection.Saving saving = OptimizationService.instanceSaving(partial);
+
+        assertThat(saving.afterDiscounts()).isFalse();
+        assertThat(saving.monthly()).isEqualTo(50.0);
+    }
+
+    @Test
     void lambdaCostsAreUnknownWithoutAPercentageRatherThanInvented() {
         LambdaFunctionMemoryRecommendationOption noPercent = LambdaFunctionMemoryRecommendationOption.builder()
                 .memorySize(512).rank(1)

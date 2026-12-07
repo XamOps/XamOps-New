@@ -96,6 +96,18 @@ public final class Ec2RightsizingSafety {
      */
     public static Optional<Concern> concern(String targetType, InstanceSpec current, InstanceSpec target,
                                             Measurements measured) {
+        return concern(null, targetType, current, target, measured);
+    }
+
+    /**
+     * As {@link #concern(String, InstanceSpec, InstanceSpec, Measurements)}, also knowing the
+     * current type. A move between burstable types that earn at least as many credits per hour
+     * (e.g. {@code t3.medium -> t3a.medium}) is not held to the target's baseline: the workload
+     * meets the same credit budget today, so the move changes nothing about throttling or
+     * surplus charges.
+     */
+    public static Optional<Concern> concern(String currentType, String targetType, InstanceSpec current,
+                                            InstanceSpec target, Measurements measured) {
         if (current == null || target == null || current.vcpus() <= 0 || target.vcpus() <= 0) {
             return Optional.of(new Concern(
                     "vCPU and memory details for this size are unavailable, so headroom cannot be checked",
@@ -111,7 +123,10 @@ public final class Ec2RightsizingSafety {
         }
 
         OptionalDouble baseline = burstBaselinePercent(targetType);
-        if (baseline.isPresent()) {
+        OptionalDouble currentBaseline = burstBaselinePercent(currentType);
+        boolean noFewerCredits = baseline.isPresent() && currentBaseline.isPresent()
+                && baseline.getAsDouble() * target.vcpus() >= currentBaseline.getAsDouble() * current.vcpus();
+        if (baseline.isPresent() && !noFewerCredits) {
             if (measured.averageCpuPercent() == null) {
                 return Optional.of(new Concern(String.format(Locale.ROOT,
                         "Average CPU is unavailable, so %s's %.0f%% credit baseline cannot be checked",

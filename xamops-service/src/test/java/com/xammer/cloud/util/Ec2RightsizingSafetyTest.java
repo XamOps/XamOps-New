@@ -52,6 +52,18 @@ class Ec2RightsizingSafetyTest {
     }
 
     @Test
+    void switchBetweenBurstableTypesWithTheSameCreditsIsNotHeldToTheBaseline() {
+        InstanceSpec t3Medium = new InstanceSpec(2, 4096);
+        // t3.medium at 30% average already runs above its 20% baseline; t3a.medium earns the same
+        // credits, so the switch changes nothing about throttling and only lowers the price.
+        assertThat(Ec2RightsizingSafety.concern("t3.medium", "t3a.medium", t3Medium, t3Medium,
+                new Measurements(45.0, 30.0, null))).isEmpty();
+        // Downsizing within the family earns fewer credits, so the baseline applies.
+        assertThat(Ec2RightsizingSafety.concern("t3.large", "t3.medium", T3_LARGE, t3Medium,
+                new Measurements(30.0, 25.0, 20.0))).isPresent();
+    }
+
+    @Test
     void burstableTargetWithoutAnAverageIsUnverified() {
         var concern = Ec2RightsizingSafety.concern("t3.large", M5_LARGE, T3_LARGE,
                 new Measurements(10.0, null, null));

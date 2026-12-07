@@ -48,6 +48,13 @@ class WasteAccuracyRulesTest {
     }
 
     @Test
+    void idleWindowNeedsAResourceOlderThanTheWindow() {
+        assertThat(OptimizationService.olderThan(OLD, CUTOFF)).isTrue();
+        assertThat(OptimizationService.olderThan(RECENT, CUTOFF)).isFalse();
+        assertThat(OptimizationService.olderThan(null, CUTOFF)).isFalse();
+    }
+
+    @Test
     void ec2PlatformsMapToPriceListAttributes() {
         assertThat(PricingService.Ec2PriceProduct.fromPlatformDetails("Linux/UNIX"))
                 .contains(PricingService.Ec2PriceProduct.LINUX);

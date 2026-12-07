@@ -77,7 +77,9 @@ final class ComputeOptimizerSelection {
      */
     static Saving saving(Double discountedMonthly, Double discountedPercent,
                          Double onDemandMonthly, Double onDemandPercent) {
-        if (discountedMonthly != null) {
+        // Both halves are needed: without the percentage the costs fall back to on-demand list
+        // prices, and pairing those with a discounted saving would mix two bases.
+        if (discountedMonthly != null && discountedPercent != null) {
             return new Saving(discountedMonthly, discountedPercent, true);
         }
         return new Saving(onDemandMonthly == null ? 0.0 : onDemandMonthly, onDemandPercent, false);

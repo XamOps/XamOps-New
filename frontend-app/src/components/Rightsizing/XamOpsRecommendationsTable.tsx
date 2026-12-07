@@ -18,6 +18,21 @@ const extractUtilization = (recommendation: string): string => {
   return match ? match[0] : '';
 };
 
+// Reasons that describe a column that is not a resize at all ("Stay ...", unavailable). They do
+// not explain why the saving is unknown, so they are skipped when choosing the tooltip.
+const NOT_A_RESIZE_REASON = /^(Already correctly sized|No recommendation for this architecture|Not available in)/i;
+
+/** Why the saving shows as Unknown: the blocked reason of a column that is a resize, if any. */
+const unknownSavingsReason = (
+  rec: Pick<XamOpsRecommendation, 'intelBlockedReason' | 'amdBlockedReason'>,
+  intelBlocked: boolean,
+  amdBlocked: boolean,
+): string => {
+  const reasons = [intelBlocked ? rec.intelBlockedReason : undefined, amdBlocked ? rec.amdBlockedReason : undefined]
+    .filter((r): r is string => !!r && !NOT_A_RESIZE_REASON.test(r));
+  return reasons[0] ?? "Could not price this option in the instance's region";
+};
+
 const XamOpsRecommendationsTable: React.FC<XamOpsRecommendationsTableProps> = ({
   recommendations,
   isLoading,
@@ -158,12 +173,7 @@ const XamOpsRecommendationsTable: React.FC<XamOpsRecommendationsTableProps> = ({
               {rec.savingsUnknown ? (
                 <span
                   className="text-[11px] font-medium text-[rgba(0,0,0,0.4)]"
-                  title={
-                    // When no option is counted, the backend says why on the option itself
-                    // (e.g. memory not reported). Otherwise the price could not be found.
-                    (intelBlocked && rec.intelBlockedReason) || (amdBlocked && rec.amdBlockedReason)
-                      || "Could not price this option in the instance's region"
-                  }
+                  title={unknownSavingsReason(rec, intelBlocked, amdBlocked)}
                 >
                   Unknown
                 </span>

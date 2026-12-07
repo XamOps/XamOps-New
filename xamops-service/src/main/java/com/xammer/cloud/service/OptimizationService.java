@@ -233,6 +233,15 @@ public class OptimizationService {
         return Ec2InstanceTypes.architectureOf(instanceType);
     }
 
+    /**
+     * True when a resource existed for the whole idle window. A detector that reads "no activity
+     * in N days" from a resource created a few days ago reports its quiet first days as a month of
+     * idleness, at the full price. An unknown creation time is not evidence of age.
+     */
+    static boolean olderThan(Instant created, Instant windowStart) {
+        return created != null && created.isBefore(windowStart);
+    }
+
     static ComputeOptimizerSelection.Saving instanceSaving(InstanceRecommendationOption opt) {
         var after = opt.savingsOpportunityAfterDiscounts();
         var onDemand = opt.savingsOpportunity();
@@ -1426,16 +1435,18 @@ public class OptimizationService {
                     rds.describeDBSnapshotsPaginator(r -> r.snapshotType("manual")).dbSnapshots().stream()
                             .collect(Collectors.toList());
 
+            // Reported without a saving. Every snapshot returned here has a newer manual snapshot
+            // of the same instance (the newest is always retained), and RDS snapshots after the
+            // first are incremental, so deleting one frees only the data the others do not share.
+            // RDS also gives backup storage up to the size of the database at no charge. Pricing
+            // the full allocated storage overstated the saving, often by the whole figure.
             return deletableManualDbSnapshots(manual, ninetyDaysAgo).stream()
-                    .map(snap -> {
-                        double snapRate = pricingService.getRdsSnapshotGbMonthPrice(regionId, snap.engine());
-                        return wasteWithRate(
-                                snap.dbSnapshotIdentifier(),
-                                snap.dbSnapshotIdentifier(), "DB Snapshot", regionId,
-                                snapRate, snap.allocatedStorage() * snapRate,
-                                String.format("Older than 90 days. The %d most recent manual snapshot(s) of "
-                                        + "the same instance are retained.", MIN_RETAINED_DB_SNAPSHOTS));
-                    })
+                    .map(snap -> DashboardData.WastedResource.withUnknownSavings(
+                            snap.dbSnapshotIdentifier(),
+                            snap.dbSnapshotIdentifier(), "DB Snapshot", regionId,
+                            String.format("Older than 90 days. The %d most recent manual snapshot(s) of the same "
+                                    + "instance are retained; this one shares data with them, so the saving "
+                                    + "cannot be measured.", MIN_RETAINED_DB_SNAPSHOTS)))
                     .collect(Collectors.toList());
         }, "Old DB Snapshots");
     }
@@ -1526,9 +1537,14 @@ public class OptimizationService {
             final double logsGbMonthPrice = logsStorageGbMonthPrice(regionId);
 
             for (LogGroup lg : logGroups) {
+                // A group younger than the window cannot have gone 60 days without events; one
+                // created yesterday with no streams yet was reported as stale.
+                if (lg.creationTime() == null || lg.creationTime() >= sixtyDaysAgoMillis) {
+                    continue;
+                }
                 // storedBytes() == 0 means there is nothing to bill for; CloudWatch Logs
                 // charges on ingestion and stored volume, not on the group existing.
-                if (lg.creationTime() < sixtyDaysAgoMillis && lg.storedBytes() == 0) {
+                if (lg.storedBytes() == null || lg.storedBytes() == 0) {
                     findings.add(DashboardData.WastedResource.withNoCostImpact(lg.logGroupName(), lg.logGroupName(),
                             "Log Group", regionId, "Empty and created over 60 days ago"));
                     continue;
@@ -1666,8 +1682,13 @@ public class OptimizationService {
             double networkThreshold = 100.0 * 1024 * 1024;
             List<DashboardData.WastedResource> findings = new ArrayList<>();
             for (int i = 0; i < instances.size(); i++) {
-                double maxCpu = cpuResults.getOrDefault("cpu" + i, List.of()).stream()
-                        .mapToDouble(Double::doubleValue).max().orElse(100.0);
+                List<Double> cpuVals = cpuResults.getOrDefault("cpu" + i, List.of());
+                // At least 14 daily datapoints: launchTime resets on every stop/start, so the
+                // series itself is the evidence of how long the instance has been running.
+                if (cpuVals.size() < 14) {
+                    continue;
+                }
+                double maxCpu = cpuVals.stream().mapToDouble(Double::doubleValue).max().orElse(100.0);
                 List<Double> ninVals = netResults.getOrDefault("nin" + i, List.of());
                 List<Double> nouVals = netResults.getOrDefault("nou" + i, List.of());
                 double networkIn = ninVals.isEmpty() ? Double.MAX_VALUE
@@ -2024,7 +2045,9 @@ public class OptimizationService {
             EfsClient efs = awsClientProvider.getEfsClient(account, regionId);
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
             List<software.amazon.awssdk.services.efs.model.FileSystemDescription> fileSystems = efs
-                    .describeFileSystemsPaginator().fileSystems().stream().collect(Collectors.toList());
+                    .describeFileSystemsPaginator().fileSystems().stream()
+                    .filter(fs -> olderThan(fs.creationTime(), Instant.now().minus(90, ChronoUnit.DAYS)))
+                    .collect(Collectors.toList());
             if (fileSystems.isEmpty())
                 return List.of();
 
@@ -2076,6 +2099,8 @@ public class OptimizationService {
             List<software.amazon.awssdk.services.elasticache.model.CacheCluster> clusters = ec
                     .describeCacheClustersPaginator(r -> r.showCacheNodeInfo(true)).cacheClusters().stream()
                     .filter(cluster -> "available".equals(cluster.cacheClusterStatus()))
+                    .filter(cluster -> olderThan(cluster.cacheClusterCreateTime(),
+                            Instant.now().minus(90, ChronoUnit.DAYS)))
                     .collect(Collectors.toList());
             if (clusters.isEmpty())
                 return List.of();
@@ -2170,8 +2195,12 @@ public class OptimizationService {
                     String tableName = tableNames.get(i);
                     double sizeGb;
                     try {
-                        sizeGb = ddb.describeTable(r -> r.tableName(tableName)).table().tableSizeBytes()
-                                / (1024.0 * 1024 * 1024);
+                        var table = ddb.describeTable(r -> r.tableName(tableName)).table();
+                        if (!olderThan(table.creationDateTime(), start)) {
+                            continue; // too new to have had 90 days of traffic
+                        }
+                        sizeGb = table.tableSizeBytes() == null ? 0.0
+                                : table.tableSizeBytes() / (1024.0 * 1024 * 1024);
                     } catch (Exception e) {
                         sizeGb = 0.0;
                     }
@@ -2491,7 +2520,9 @@ public class OptimizationService {
             List<software.amazon.awssdk.services.ec2.model.NatGateway> gateways = ec2.describeNatGatewaysPaginator(r -> r.filter(
                     software.amazon.awssdk.services.ec2.model.Filter.builder()
                             .name("state").values("available").build()))
-                    .natGateways().stream().collect(Collectors.toList());
+                    .natGateways().stream()
+                    .filter(gw -> olderThan(gw.createTime(), Instant.now().minus(30, ChronoUnit.DAYS)))
+                    .collect(Collectors.toList());
 
             if (gateways.isEmpty())
                 return List.of();
@@ -3109,6 +3140,9 @@ public class OptimizationService {
                         final String streamName = streamNames.get(i);
                         var desc = kinesis.describeStreamSummary(r -> r.streamName(streamName))
                                 .streamDescriptionSummary();
+                        if (!olderThan(desc.streamCreationTimestamp(), start)) {
+                            continue; // too new to have had 30 days of records
+                        }
                         int shardCount = desc.openShardCount() == null ? 0 : desc.openShardCount();
                         boolean onDemand = desc.streamModeDetails() != null
                                 && desc.streamModeDetails().streamMode()
