@@ -69,14 +69,15 @@ const IncidentsView: React.FC = () => {
                 <span className="xp-item__meta">opened <span className="xp-mono">{formatAgo(i.openedAt)}</span></span>
               </div>
               <p className="xp-item__body">{i.summary}</p>
-              <div className="xp-location">Account {i.accountId} · {impacted(i.instanceIds)} · {i.ruleIds.length} rule{i.ruleIds.length === 1 ? '' : 's'}{i.ackBy ? ` · acknowledged by ${i.ackBy}` : ''}{i.resolvedAt ? ` · resolved ${formatAgo(i.resolvedAt)}` : ''}</div>
+              <div className="xp-location">Account {i.accountId} · {impacted(i.instanceIds)} · {i.ruleIds.length === 0 ? 'XamPulse predefined' : `${i.ruleIds.length} rule${i.ruleIds.length === 1 ? '' : 's'}`}{i.ackBy ? ` · acknowledged by ${i.ackBy}` : ''}{i.resolvedAt ? ` · resolved ${formatAgo(i.resolvedAt)}` : ''}</div>
               {i.instanceIds.length > 0 && <div className="xp-item__actions">{i.instanceIds.map((id) => (
                 id.startsWith(SERVICE_GROUP) ? <Link key={id} className="xp-btn xp-btn--sm" to={ctx.link(xamPulseServicePath(id.slice(SERVICE_GROUP.length), i.accountId))}>{id.slice(SERVICE_GROUP.length)}</Link>
                   : id.startsWith(OUTSIDE_GROUP) ? <span key={id} className="xp-pill xp-pill--info" title="An outside service your apps call">{id.slice(OUTSIDE_GROUP.length)}</span>
                     : <Link key={id} className="xp-btn xp-btn--sm" to={ctx.link(xamPulseHostPath(id, i.accountId))}>{id}</Link>
               ))}</div>}
               <div className="xp-row">
-                <button type="button" className="xp-btn" disabled={act.isPending || i.state !== 'OPEN'} onClick={() => act.mutate({ id: i.id, verb: 'ack' })}>Acknowledge</button>
+                {i.state === 'OPEN' && <button type="button" className="xp-btn" disabled={act.isPending} onClick={() => act.mutate({ id: i.id, verb: 'ack' })}>Acknowledge</button>}
+                {i.state === 'ACKED' && <button type="button" className="xp-btn" disabled={act.isPending} onClick={() => act.mutate({ id: i.id, verb: 'unack' })}>Unacknowledge</button>}
                 <button type="button" className="xp-btn" disabled={act.isPending || i.state === 'RESOLVED'} onClick={() => act.mutate({ id: i.id, verb: 'snooze' })}>Snooze 1h</button>
                 <button type="button" className="xp-btn" disabled={act.isPending || i.state === 'RESOLVED'} onClick={() => act.mutate({ id: i.id, verb: 'resolve' })}>Resolve</button>
                 <button type="button" className="xp-btn xp-btn--ghost" aria-expanded={open === i.id} onClick={() => setOpen(open === i.id ? null : i.id)}>Timeline</button>

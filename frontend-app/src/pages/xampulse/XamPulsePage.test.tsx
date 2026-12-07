@@ -338,6 +338,21 @@ describe('XamPulsePage in demo mode', () => {
     expect(screen.getByText(/demo-db-1 \(i-demo0006\): not supported, kernel 4\.14\.336 has no BTF/)).toBeInTheDocument();
   });
 
+  it('Alerts shows a predefined incident and can acknowledge then unacknowledge', async () => {
+    renderAt('/xampulse/alerts?view=incidents');
+    const title = await screen.findByText('Memory usage spike on demo-api-2', {}, { timeout: 5000 });
+    expect(title.closest('section')).toHaveTextContent('XamPulse predefined');
+    expect(screen.queryByText(/OutOfMemoryError|log error/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Acknowledge' }));
+    expect(await screen.findByRole('button', { name: 'Unacknowledge' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Acknowledge' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unacknowledge' }));
+    expect(await screen.findByRole('button', { name: 'Acknowledge' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Unacknowledge' })).not.toBeInTheDocument();
+  }, 15_000);
+
   it('Alerts turns email on and off for a rule from the list', async () => {
     renderAt('/xampulse/alerts?view=rules');
     const memory = await screen.findByRole('switch', { name: 'Email for Memory used above 90%' }, { timeout: 5000 });

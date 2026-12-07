@@ -4,7 +4,7 @@ import type {
   XpAlertPreview, XpAlertRule, XpChannel, XpChannelInput, XpIncident, XpIncidentAction, XpPage, XpSilence,
 } from '../types/xampulse';
 
-export type IncidentVerb = 'ack' | 'snooze' | 'resolve' | 'comment';
+export type IncidentVerb = 'ack' | 'unack' | 'snooze' | 'resolve' | 'comment';
 
 export const xampulseAlertsApi = {
   rules: (accountIds: number[]) => xpGet<XpAlertRule[]>('/alerts/rules', { accountIds }),

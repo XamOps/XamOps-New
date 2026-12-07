@@ -728,13 +728,17 @@ function eventsFor(from: number, to: number): XpEvent[] {
   return all.filter((e) => { const t = Date.parse(e.ts); return t >= from && t <= to; });
 }
 
+let DEMO_INCIDENT: XpIncident | null = null;
 function incidents(): XpIncident[] {
-  const now = nowMs();
-  return [{
-    id: 1, accountId: ACCOUNT_ID, title: 'Memory above 90% on demo-api-2', severity: 'HIGH', state: 'OPEN', openedAt: iso(now - 38 * MIN), ruleIds: [2], instanceIds: ['i-demo0005'],
-    summary: 'Memory has stayed above 90% since the api v2.14.0 deploy and the kernel started killing java.',
-    timeline: [{ ts: iso(now - 38 * MIN), kind: 'OPENED', text: 'Rule "Memory above 90%" fired' }, { ts: iso(now - 25 * MIN), kind: 'PATTERN', text: 'New log pattern: OutOfMemoryError' }],
-  }];
+  if (!DEMO_INCIDENT) {
+    const now = nowMs();
+    DEMO_INCIDENT = {
+      id: 1, accountId: ACCOUNT_ID, title: 'Memory usage spike on demo-api-2', severity: 'HIGH', state: 'OPEN', openedAt: iso(now - 38 * MIN), ruleIds: [], instanceIds: ['i-demo0005'],
+      summary: 'XamPulse detected repeated memory usage above 90% on demo-api-2.',
+      timeline: [{ ts: iso(now - 38 * MIN), kind: 'OPENED', text: 'Predefined memory usage condition triggered' }],
+    };
+  }
+  return [DEMO_INCIDENT];
 }
 
 // Built with the rule form's own mapping (watches.ts), so the demo rules are ones that would really fire.
@@ -1135,11 +1139,12 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     if (host[2] === 'changes') return changesFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     return (host[2] === 'summary' ? hostSummary(id, Date.parse(String(q.from)), Date.parse(String(q.to)), q.compareOffsetSec ? Number(q.compareOffsetSec) : undefined) : processes(id)) as T;
   }
-  const inc = /^POST \/alerts\/incidents\/(\d+)\/(ack|snooze|resolve|comment)$/.exec(key);
+  const inc = /^POST \/alerts\/incidents\/(\d+)\/(ack|unack|snooze|resolve|comment)$/.exec(key);
   if (inc) {
     const i = incidents()[0];
-    const state = inc[2] === 'ack' ? 'ACKED' : inc[2] === 'resolve' ? 'RESOLVED' : inc[2] === 'snooze' ? 'SNOOZED' : i.state;
-    return { ...i, state } as T;
+    const state = inc[2] === 'ack' ? 'ACKED' : inc[2] === 'unack' ? 'OPEN' : inc[2] === 'resolve' ? 'RESOLVED' : inc[2] === 'snooze' ? 'SNOOZED' : i.state;
+    DEMO_INCIDENT = { ...i, state };
+    return DEMO_INCIDENT as T;
   }
   if (/^(GET|PUT|POST|DELETE) \/accounts\/\d+\//.test(key)) {
     const sub = path.replace(/^\/accounts\/\d+/, '');
