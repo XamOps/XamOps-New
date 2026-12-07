@@ -468,6 +468,11 @@
 .xp-af--tall .xp-af__row { box-sizing: border-box; height: 30px; }
 .xp-af--tall .xp-af__list { max-height: calc(11 * 30px + 4px); }
 @media (max-width: 640px) { .xp-af__dims { width: 128px; } }
+.xp-af__date { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.xp-af__field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--xp-text2); }
+.xp-af__field .xp-input { height: 32px; font-size: 12.5px; }
+.xp-af__hint { margin: 0; font-size: 11.5px; color: var(--xp-muted); }
+.xp-af__date .xp-err { margin: 0; }
 .xp-menu { position: absolute; right: 0; top: 38px; z-index: 10; min-width: 180px; padding: 6px; background: var(--xp-surface2); border: 1px solid var(--xp-edge); border-radius: 9px; box-shadow: var(--xp-lift); }
 .xp-menu label { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 5px; font-size: 12.5px; cursor: pointer; color: var(--xp-text2); }
 .xp-menu label:hover { background: var(--xp-hover); color: var(--xp-text); }

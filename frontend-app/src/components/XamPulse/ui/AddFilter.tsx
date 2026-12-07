@@ -73,6 +73,16 @@ function chipText(dimension: FilterDimension, mode: FilterMode, values: readonly
   return { short: `${labels[0]}${labels.length > 1 ? ` +${labels.length - 1}` : ''}`, full: `${lead} ${labels.join(', ')}` };
 }
 
+/** An entry in the left list whose right pane the page draws itself (the Logs page's Date range). */
+export interface AddFilterPane {
+  key: string;
+  label: string;
+  /** Shown as the badge when above 0. */
+  count?: number;
+  /** Draws the pane; `close` shuts the popover. */
+  render: (close: () => void) => React.ReactNode;
+}
+
 /**
  * "+ Add filter": a two-pane popover, the XamPulse take on the XamLens "More filters" panel. The left list holds the
  * dimensions with a badge of selected values, the first one chosen on open; the right pane holds that dimension's
@@ -94,7 +104,9 @@ export const AddFilter: React.FC<{
   emptyText?: string;
   /** A value list sized to 10 values, then a scroll bar, for dimensions with many values (the Logs page lists every value in use). */
   tall?: boolean;
-}> = ({ dimensions, filters, onChange, disabled, chips: showChips = true, emptyText = 'Nothing on this page to filter by', tall }) => {
+  /** Extra entries after the dimensions, each with a pane the page draws. */
+  panes?: AddFilterPane[];
+}> = ({ dimensions, filters, onChange, disabled, chips: showChips = true, emptyText = 'Nothing on this page to filter by', tall, panes = [] }) => {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const [shift, setShift] = useState(0);
@@ -103,7 +115,10 @@ export const AddFilter: React.FC<{
   const panel = useRef<HTMLDivElement>(null);
   const scrollLeftAtOpen = useRef(0);
   const panelId = useId();
-  const current = dimensions.find((d) => d.key === active) ?? dimensions[0];
+  const currentPane = panes.find((p) => p.key === active);
+  const current = currentPane ? undefined : dimensions.find((d) => d.key === active) ?? dimensions[0];
+  const shownPane = currentPane ?? (current ? undefined : panes[0]);
+  const close = () => { setOpen(false); trigger.current?.focus(); };
 
   useEffect(() => {
     if (!open) return undefined;
@@ -168,8 +183,17 @@ export const AddFilter: React.FC<{
                 </li>
               );
             })}
+            {panes.map((p) => (
+              <li key={p.key}>
+                <button type="button" aria-pressed={p.key === shownPane?.key} onClick={() => setActive(p.key)}>
+                  <span className="xp-af__dim">{p.label}</span>
+                  {(p.count ?? 0) > 0 && <span className="xp-af__badge" aria-label={`${p.count} selected`}>{p.count}</span>}
+                </button>
+              </li>
+            ))}
           </ul>
           {current && <ValuePane key={current.key} dimension={current} filters={filters} onChange={onChange} emptyText={emptyText} />}
+          {shownPane && <div key={shownPane.key} className="xp-af__pane">{shownPane.render(close)}</div>}
         </div>
       )}
     </div>

@@ -14,6 +14,7 @@ import { LogRibbon } from '../../components/XamPulse/charts/Visuals';
 import { VirtualLogList } from '../../components/XamPulse/tables/VirtualLogList';
 import { FilterChips, QueryBar } from '../../components/XamPulse/logs/QueryBar';
 import { AddFilter } from '../../components/XamPulse/ui/AddFilter';
+import { DateRangePane } from '../../components/XamPulse/logs/DateRangePane';
 import { LogDetailDrawer } from '../../components/XamPulse/logs/LogDetailDrawer';
 import { PatternList, lineToPatternQuery, templateToQuery } from '../../components/XamPulse/logs/PatternList';
 import { ArchiveEstimatePanel } from '../../components/XamPulse/logs/ArchiveEstimatePanel';
@@ -132,7 +133,13 @@ const LogsTab: React.FC = () => {
         </>} />
       <QueryBar value={ctx.q} onSubmit={setQ} serverError={badFilter} onRange={(r) => ctx.update({ range: r, absFrom: null, absTo: null })}
         lead={<AddFilter dimensions={filterDimensions} filters={filters} onChange={(next) => setQ(applyLogFilters(ctx.q, next))}
-          disabled={!facets.data} chips={false} emptyText="No values in this range" tall />} />
+          disabled={!facets.data} chips={false} emptyText="No values in this range" tall
+          panes={[{
+            key: 'date', label: 'Date', count: ctx.absFrom ? 1 : 0,
+            render: (close) => <DateRangePane from={ctx.from} to={ctx.to} custom={!!ctx.absFrom}
+              onApply={(absFrom, absTo) => { ctx.update({ range: null, absFrom, absTo }); close(); }}
+              onReset={() => { ctx.update({ range: '1h', absFrom: null, absTo: null }); close(); }} />,
+          }]} />} />
       <FilterChips query={ctx.q} onChange={setQ} />
 
       {explorerKept && (

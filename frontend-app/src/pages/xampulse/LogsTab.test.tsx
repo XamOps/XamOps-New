@@ -56,6 +56,34 @@ describe('Logs (demo)', () => {
     expect(screen.getByRole('textbox', { name: 'Log query' })).toHaveValue('container:api');
   }, 20_000);
 
+  it('sets an absolute window from the Date pane of "Add filter", and resets it', async () => {
+    renderAt('/xampulse/logs');
+    const add = await screen.findByRole('button', { name: 'Add filter' }, WAIT);
+    await waitFor(() => expect(add).toBeEnabled(), WAIT);
+    fireEvent.click(add);
+    let panel = screen.getByRole('dialog', { name: 'Add filter' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Date' }));
+    fireEvent.change(within(panel).getByLabelText('From'), { target: { value: '2026-03-02T09:00' } });
+    fireEvent.change(within(panel).getByLabelText('To'), { target: { value: '2026-03-01T09:00' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    expect(within(panel).getByRole('alert')).toHaveTextContent('The end must be after the start.');
+    fireEvent.change(within(panel).getByLabelText('To'), { target: { value: '2026-03-02T17:30' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add filter' })).not.toBeInTheDocument(), WAIT);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add filter' })).toBeEnabled(), WAIT);
+    fireEvent.click(screen.getByRole('button', { name: 'Add filter' }));
+    panel = screen.getByRole('dialog', { name: 'Add filter' });
+    expect(within(panel).getByRole('button', { name: /Date/ })).toHaveTextContent('1');
+    fireEvent.click(within(panel).getByRole('button', { name: /Date/ }));
+    expect(within(panel).getByLabelText('From')).toHaveValue('2026-03-02T09:00');
+    expect(within(panel).getByLabelText('To')).toHaveValue('2026-03-02T17:30');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Reset to last 1h' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add filter' })).toBeEnabled(), WAIT);
+    fireEvent.click(screen.getByRole('button', { name: 'Add filter' }));
+    panel = screen.getByRole('dialog', { name: 'Add filter' });
+    expect(within(panel).getByRole('button', { name: 'Date' })).not.toHaveTextContent('1');
+  }, 20_000);
+
   it('asks for every value in use, and puts "Add filter" before the Fields helpers', async () => {
     const facets = vi.spyOn(xampulseApi, 'logFacets');
     renderAt('/xampulse/logs');
