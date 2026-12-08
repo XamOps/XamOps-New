@@ -1,6 +1,8 @@
 package com.xammer.billops.service;
 
 import com.xammer.billops.dto.InvoiceDto;
+import com.xammer.billops.repository.AccountDefaultDiscountRepository;
+import com.xammer.billops.repository.AccountPrivatePricingRuleRepository;
 import com.xammer.billops.repository.AppUserRepository;
 import com.xammer.billops.repository.CloudAccountRepository;
 import com.xammer.billops.repository.CloudFrontPrivateRateRepository;
@@ -68,7 +70,9 @@ class InvoiceHoldingCostTest {
                 mock(ClientRepository.class),
                 mock(RedisCacheService.class),
                 mock(AccountAccessHelper.class),
-                mock(CurInvoiceDataService.class));
+                mock(CurInvoiceDataService.class),
+                mock(AccountDefaultDiscountRepository.class),
+                mock(AccountPrivatePricingRuleRepository.class));
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 

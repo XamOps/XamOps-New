@@ -71,6 +71,44 @@ export interface ClientOption {
   name: string;
 }
 
+/** A private rate saved for an account, applied to each new draft for it. */
+export interface SavedAccountRate {
+  id: number;
+  serviceName: string;
+  regionName: string | null;
+  usageType: string | null;
+  /** Prices one charge line, found on each draft by service, region, usage type and description. */
+  lineScope: boolean;
+  lineDescription: string | null;
+  /** "Amazon CloudFront · us-east-1 · DataTransfer-Out-Bytes" */
+  scopeLabel: string;
+  unitRate: number;
+  rateUnit: string | null;
+  /** Shielded from the invoice's overall discount, as on the draft it was saved from. */
+  excludeFromOverallDiscount: boolean;
+  sourceInvoiceId: number | null;
+  savedAt: string | null;
+}
+
+/**
+ * One cloud account in "Manage accounts": the defaults every new draft for it starts with.
+ * Drafts that already exist are never changed by these.
+ */
+export interface AccountBillingDefaults {
+  /** BillOps' own account id. */
+  cloudAccountId: number;
+  accountName: string;
+  /** The provider's id: AWS account, GCP project or Azure subscription. */
+  accountId: string | null;
+  provider: string;
+  clientName: string | null;
+  invoiceOnly: boolean;
+  /** The "Entire invoice" discount new drafts get; null for none. */
+  discountPercent: number | null;
+  discountUpdatedAt: string | null;
+  rates: SavedAccountRate[];
+}
+
 /** A call that either succeeded or carries a message to show as-is. */
 export type UploadResult<T> = { ok: true; value: T } | { ok: false; message: string };
 
@@ -163,6 +201,12 @@ export interface UseBillOpsAdminInvoicesReturn {
   createDraftFromUpload: (file: File, params: UploadDraftParams) => Promise<UploadResult<number>>;
   /** Clients a new account from an uploaded bill can be added under. */
   fetchClients: () => Promise<ClientOption[]>;
+  /** Every account the admin may bill, with its default discount and saved rates. */
+  fetchAccountDefaults: () => Promise<UploadResult<AccountBillingDefaults[]>>;
+  /** Sets an account's default discount; null clears it. Resolves to the updated account. */
+  setAccountDiscount: (cloudAccountId: number, percentage: number | null) => Promise<UploadResult<AccountBillingDefaults>>;
+  /** Removes one saved rate from an account. Resolves to the updated account. */
+  removeAccountRate: (cloudAccountId: number, rateId: number) => Promise<UploadResult<AccountBillingDefaults>>;
   setSelectedIds: React.Dispatch<React.SetStateAction<string[]>>;
   setFilterIds: React.Dispatch<React.SetStateAction<string[]>>;
   setGeneration: React.Dispatch<React.SetStateAction<GenerationParams>>;

@@ -12,6 +12,7 @@ import com.xammer.cloud.domain.Discount;
 import com.xammer.cloud.domain.Invoice;
 import com.xammer.cloud.domain.InvoiceLineItem;
 import com.xammer.cloud.domain.InvoicePrivatePricing;
+import com.xammer.cloud.domain.InvoiceSkippedDefaultRate;
 
 public class InvoiceDto {
 
@@ -58,6 +59,8 @@ public class InvoiceDto {
     private List<DiscountDto> discounts;
     /** Rates an admin applied by hand to parts of this invoice. */
     private List<PrivatePricingDto> privatePricing;
+    /** Saved account rates that could not be applied when the draft was created. */
+    private List<SkippedDefaultRateDto> skippedDefaultRates;
 
     // Static factory method
     public static InvoiceDto fromEntity(Invoice invoice) {
@@ -128,6 +131,12 @@ public class InvoiceDto {
                 .orElse(Collections.emptyList());
         dto.setPrivatePricing(pricings.stream()
                 .map(PrivatePricingDto::fromEntity)
+                .collect(Collectors.toList()));
+
+        // Saved account rates this draft was created without, for the draft page's notice.
+        dto.setSkippedDefaultRates(Optional.ofNullable(invoice.getSkippedDefaultRates())
+                .orElse(Collections.emptyList()).stream()
+                .map(SkippedDefaultRateDto::fromEntity)
                 .collect(Collectors.toList()));
 
         // Which lines an overall discount must skip, resolved here so the invoice PDF and
@@ -320,6 +329,14 @@ public class InvoiceDto {
 
     public List<PrivatePricingDto> getPrivatePricing() {
         return privatePricing;
+    }
+
+    public List<SkippedDefaultRateDto> getSkippedDefaultRates() {
+        return skippedDefaultRates;
+    }
+
+    public void setSkippedDefaultRates(List<SkippedDefaultRateDto> skippedDefaultRates) {
+        this.skippedDefaultRates = skippedDefaultRates;
     }
 
     public void setPrivatePricing(List<PrivatePricingDto> privatePricing) {
@@ -630,6 +647,8 @@ public class InvoiceDto {
         /** What those lines bill at this rate. */
         private BigDecimal pricedAmount;
         private String description;
+        /** Applied from the account's saved rates when the draft was created. */
+        private boolean fromAccountDefault;
 
         public static PrivatePricingDto fromEntity(InvoicePrivatePricing pricing) {
             PrivatePricingDto dto = new PrivatePricingDto();
@@ -647,6 +666,7 @@ public class InvoiceDto {
             dto.setOriginalAmount(pricing.getOriginalAmount());
             dto.setPricedAmount(pricing.getPricedAmount());
             dto.setDescription(pricing.getDescription());
+            dto.setFromAccountDefault(pricing.isFromAccountDefault());
             return dto;
         }
 
@@ -695,6 +715,45 @@ public class InvoiceDto {
         public void setPricedAmount(BigDecimal pricedAmount) { this.pricedAmount = pricedAmount; }
         public String getDescription() { return description; }
         public void setDescription(String description) { this.description = description; }
+        public boolean isFromAccountDefault() { return fromAccountDefault; }
+        public void setFromAccountDefault(boolean fromAccountDefault) { this.fromAccountDefault = fromAccountDefault; }
+    }
+
+    /**
+     * A saved account rate the draft was created without, and why. Has setters, like the
+     * rest of this DTO, because the detail bill posts the whole DTO back to the server.
+     */
+    public static class SkippedDefaultRateDto {
+        private Long id;
+        private String scopeLabel;
+        private boolean lineScope;
+        private BigDecimal unitRate;
+        private String rateUnit;
+        private String reason;
+
+        public static SkippedDefaultRateDto fromEntity(InvoiceSkippedDefaultRate skipped) {
+            SkippedDefaultRateDto dto = new SkippedDefaultRateDto();
+            dto.setId(skipped.getId());
+            dto.setScopeLabel(skipped.getScopeLabel());
+            dto.setLineScope(skipped.isLineScope());
+            dto.setUnitRate(skipped.getUnitRate());
+            dto.setRateUnit(skipped.getRateUnit());
+            dto.setReason(skipped.getReason());
+            return dto;
+        }
+
+        public Long getId() { return id; }
+        public void setId(Long id) { this.id = id; }
+        public String getScopeLabel() { return scopeLabel; }
+        public void setScopeLabel(String scopeLabel) { this.scopeLabel = scopeLabel; }
+        public boolean isLineScope() { return lineScope; }
+        public void setLineScope(boolean lineScope) { this.lineScope = lineScope; }
+        public BigDecimal getUnitRate() { return unitRate; }
+        public void setUnitRate(BigDecimal unitRate) { this.unitRate = unitRate; }
+        public String getRateUnit() { return rateUnit; }
+        public void setRateUnit(String rateUnit) { this.rateUnit = rateUnit; }
+        public String getReason() { return reason; }
+        public void setReason(String reason) { this.reason = reason; }
     }
 
     // Inner class for Discounts

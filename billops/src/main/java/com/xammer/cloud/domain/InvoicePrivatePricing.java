@@ -149,6 +149,14 @@ public class InvoicePrivatePricing {
     private Instant appliedAt;
 
     /**
+     * Applied from the account's saved rates when the draft was created, rather than by an
+     * admin on this invoice. Only labels the rate on the draft page; it prices, shields and
+     * is removed exactly like any other.
+     */
+    @Column(name = "from_account_default", columnDefinition = "boolean default false")
+    private Boolean fromAccountDefault = Boolean.FALSE;
+
+    /**
      * Whether a charge line falls inside this rate's scope.
      *
      * <p>Case-insensitive on every level, like the discount scope rules, because service
@@ -263,4 +271,6 @@ public class InvoicePrivatePricing {
     public void setDescription(String description) { this.description = description; }
     public Instant getAppliedAt() { return appliedAt; }
     public void setAppliedAt(Instant appliedAt) { this.appliedAt = appliedAt; }
+    public boolean isFromAccountDefault() { return Boolean.TRUE.equals(fromAccountDefault); }
+    public void setFromAccountDefault(boolean fromAccountDefault) { this.fromAccountDefault = fromAccountDefault; }
 }

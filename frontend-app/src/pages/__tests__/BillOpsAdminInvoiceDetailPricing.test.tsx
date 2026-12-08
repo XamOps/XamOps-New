@@ -255,3 +255,190 @@ describe('BillOps admin invoice detail — private pricing in the charges tree',
     expect(screen.getByRole('tab', { name: /Discounts/i })).toBeInTheDocument();
   });
 });
+
+describe('BillOps admin invoice detail — save rates as the account default', () => {
+  const SAVE_URL = `${INVOICE_URL}/private-pricing/save-as-account-default`;
+  const DEFAULTS_URL = '/api/admin/invoices/account-defaults/9';
+
+  /** The draft has a level rate (42) and a single-charge rate (43); the account has one other saved rate. */
+  const preview = {
+    invoiceId: 166,
+    cloudAccountId: 9,
+    accountName: 'example-account',
+    savedRateCount: 2,
+    draftRates: [
+      {
+        pricingId: 42, scopeLabel: 'Amazon Elastic Compute Cloud · ap-south-1 · APS3-NatGateway-Hours',
+        lineScope: false, unitRate: 0.076, rateUnit: 'Hrs', excludeFromOverallDiscount: true,
+        fromAccountDefault: false, saveable: true, reason: null, replacesSaved: true,
+      },
+      {
+        pricingId: 43, scopeLabel: 'Amazon Simple Storage Service · ap-south-1 · APS3-TimedStorage-ByteHrs · $0.025 per GB - first 50 TB',
+        lineScope: true, unitRate: 0.01, rateUnit: 'GB-Mo', excludeFromOverallDiscount: true,
+        fromAccountDefault: false, saveable: true, reason: null, replacesSaved: false,
+      },
+      {
+        pricingId: 44, scopeLabel: 'Amazon Simple Storage Service · charge #7',
+        lineScope: true, unitRate: 0.02, rateUnit: 'GB-Mo', excludeFromOverallDiscount: true,
+        fromAccountDefault: false, saveable: false, reason: 'its charge is no longer on this draft.', replacesSaved: false,
+      },
+    ],
+    otherSavedRates: [{
+      id: 50, scopeLabel: 'Amazon Relational Database Service', lineScope: false,
+      unitRate: 0.5, rateUnit: 'Hrs', excludeFromOverallDiscount: false,
+      serviceName: 'Amazon Relational Database Service', regionName: null, usageType: null,
+      lineDescription: null, sourceInvoiceId: 100, savedAt: null,
+    }],
+  };
+
+  beforeEach(() => {
+    apiFetch.mockReset();
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503, json: async () => null })));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const openDialog = async () => {
+    renderPage();
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledWith(DEFAULTS_URL, expect.anything()));
+    await userEvent.click(await screen.findByRole('button', { name: /Save as account default/i }));
+    const dialog = await screen.findByRole('dialog', { name: /Save rates for example-account/i });
+    await within(dialog).findByText('Rates on this draft');
+    return dialog;
+  };
+
+  it('lists the draft rates ticked, the unsaveable ones greyed out, and other saved rates unticked', async () => {
+    apiFetch.mockImplementation(async (url: string) => {
+      if (url === INVOICE_URL) return ok({ ...pricedInvoice, cloudAccountId: 9 });
+      if (url === DEFAULTS_URL) return ok({ cloudAccountId: 9, rates: [{ id: 1 }, { id: 50 }] });
+      if (url === SAVE_URL) return ok(preview);
+      return { ok: false, status: 404, json: async () => null };
+    });
+    const dialog = await openDialog();
+
+    expect(within(dialog).getByRole('checkbox', { name: /Save Amazon Elastic Compute Cloud/ })).toBeChecked();
+    const tier = within(dialog).getByRole('checkbox', { name: /Save Amazon Simple Storage Service · ap-south-1/ });
+    expect(tier).toBeChecked();
+    expect(within(dialog).getAllByText('Single charge').length).toBeGreaterThanOrEqual(1);
+
+    const gone = within(dialog).getByRole('checkbox', { name: /charge #7 can't be saved/ });
+    expect(gone).toBeDisabled();
+    expect(gone).not.toBeChecked();
+    expect(within(dialog).getByText(/Not saved: its charge is no longer on this draft/)).toBeInTheDocument();
+
+    expect(within(dialog).getByRole('checkbox', { name: /Keep Amazon Relational Database Service/ })).not.toBeChecked();
+    expect(within(dialog).getByText('2 rates will be saved · 1 saved rate removed')).toBeInTheDocument();
+  });
+
+  it('saves only what is ticked, keeps what the admin chose to keep, and reports it', async () => {
+    apiFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === INVOICE_URL) return ok({ ...pricedInvoice, cloudAccountId: 9 });
+      if (url === DEFAULTS_URL) return ok({ cloudAccountId: 9, rates: [{ id: 1 }, { id: 50 }] });
+      if (url === SAVE_URL && init?.method === 'POST') return ok({ saved: 1, kept: 1, removed: 1 });
+      if (url === SAVE_URL) return ok(preview);
+      return { ok: false, status: 404, json: async () => null };
+    });
+    const dialog = await openDialog();
+
+    // Untick the level rate; keep the RDS rate the draft doesn't have.
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /Save Amazon Elastic Compute Cloud/ }));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /Keep Amazon Relational Database Service/ }));
+    expect(within(dialog).getByText('The rate saved for these charges now will be removed.')).toBeInTheDocument();
+    expect(within(dialog).getByText('2 rates will be saved · 1 saved rate removed')).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(apiFetch).toHaveBeenCalledWith(SAVE_URL, expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ pricingIds: [43], keepRuleIds: [50] }),
+      }));
+    });
+    expect(await screen.findByText(
+      '2 rates saved for example-account (1 kept from before). New drafts for this account start with them. 1 previously saved rate was removed.',
+    )).toBeInTheDocument();
+  });
+
+  it('shows the server’s refusal in the dialog', async () => {
+    apiFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === INVOICE_URL) return ok({ ...pricedInvoice, cloudAccountId: 9 });
+      if (url === DEFAULTS_URL) return ok({ cloudAccountId: 9, rates: [] });
+      if (url === SAVE_URL && init?.method === 'POST') {
+        return { ok: false, status: 409, json: async () => ({ message: '"A" and "B" cover the same charges, so only one of them can be saved. Untick one.' }) };
+      }
+      if (url === SAVE_URL) return ok(preview);
+      return { ok: false, status: 404, json: async () => null };
+    });
+    const dialog = await openDialog();
+
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /Keep Amazon Relational Database Service/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('cover the same charges');
+  });
+
+  it('is not offered when neither the invoice nor the account has rates', async () => {
+    apiFetch.mockImplementation(async (url: string) => {
+      if (url === INVOICE_URL) return ok({ ...plainInvoice, cloudAccountId: 9 });
+      if (url === DEFAULTS_URL) return ok({ cloudAccountId: 9, rates: [] });
+      return { ok: false, status: 404, json: async () => null };
+    });
+    renderPage();
+
+    await screen.findByRole('tab', { name: /Charges by service/i });
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledWith(DEFAULTS_URL, expect.anything()));
+    expect(screen.queryByRole('button', { name: /Save as account default/i })).toBeNull();
+  });
+});
+
+describe('BillOps admin invoice detail — rates from the account’s saved ones', () => {
+  const skipped = [{
+    id: 7,
+    scopeLabel: 'Amazon Simple Storage Service · ap-south-1 · APS3-TimedStorage-ByteHrs · $0.025 per GB - first 50 TB',
+    lineScope: true, unitRate: 0.01, rateUnit: 'GB-Mo', reason: 'No charge on this draft matches it.',
+  }];
+
+  beforeEach(() => {
+    apiFetch.mockReset();
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503, json: async () => null })));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const serve = (invoice: unknown) => apiFetch.mockImplementation(async (url: string) => {
+    if (url === INVOICE_URL) return ok(invoice);
+    return { ok: false, status: 404, json: async () => null };
+  });
+
+  it('lists the saved rates the draft was created without, with why', async () => {
+    serve({ ...pricedInvoice, skippedDefaultRates: skipped });
+    renderPage();
+
+    const notice = await screen.findByText(/1 saved rate for this account wasn.t applied to this draft/);
+    const alert = notice.closest('[role="status"]') as HTMLElement;
+    expect(within(alert).getByText(skipped[0].scopeLabel)).toBeInTheDocument();
+    expect(within(alert).getByText('Single charge')).toBeInTheDocument();
+    expect(within(alert).getByText('No charge on this draft matches it.')).toBeInTheDocument();
+  });
+
+  it('no longer shows them once the invoice is finalized', async () => {
+    serve({ ...pricedInvoice, status: 'FINALIZED', skippedDefaultRates: skipped });
+    renderPage();
+
+    await screen.findByRole('tab', { name: /Charges by service/i });
+    expect(screen.queryByText(/saved rate for this account/)).toBeNull();
+  });
+
+  it('tags a rate that came from the saved ones', async () => {
+    serve({ ...pricedInvoice, privatePricing: [{ ...pricedInvoice.privatePricing[0], fromAccountDefault: true }] });
+    await expandToUsageType();
+
+    expect(within(rowOf('APS3-NatGateway-Hours')).getByText('Saved')).toBeInTheDocument();
+  });
+});

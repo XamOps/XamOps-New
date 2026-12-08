@@ -2,6 +2,8 @@ package com.xammer.billops.service;
 
 import com.xammer.billops.dto.InvoiceDto;
 import com.xammer.billops.dto.PrivatePricingRequestDto;
+import com.xammer.billops.repository.AccountDefaultDiscountRepository;
+import com.xammer.billops.repository.AccountPrivatePricingRuleRepository;
 import com.xammer.billops.repository.AppUserRepository;
 import com.xammer.billops.repository.ClientRepository;
 import com.xammer.billops.repository.CloudAccountRepository;
@@ -69,7 +71,9 @@ class InvoicePrivatePricingTest {
                 mock(ClientRepository.class),
                 mock(RedisCacheService.class),
                 mock(AccountAccessHelper.class),
-                mock(CurInvoiceDataService.class));
+                mock(CurInvoiceDataService.class),
+                mock(AccountDefaultDiscountRepository.class),
+                mock(AccountPrivatePricingRuleRepository.class));
 
         // $100 of EC2 and $50 of CloudFront, at provider cost.
         invoice = new Invoice();

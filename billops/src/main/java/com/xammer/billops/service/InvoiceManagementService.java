@@ -23,6 +23,8 @@ import com.itextpdf.layout.properties.TextAlignment;
 import com.itextpdf.layout.properties.UnitValue;
 import com.itextpdf.layout.properties.VerticalAlignment;
 import com.xammer.billops.controller.AdminCloudFrontController;
+import com.xammer.billops.domain.AccountDefaultDiscount;
+import com.xammer.billops.domain.AccountPrivatePricingRule;
 import com.xammer.billops.domain.Client;
 import com.xammer.billops.domain.CloudAccount;
 import com.xammer.billops.dto.*;
@@ -103,6 +105,8 @@ public class InvoiceManagementService {
     private final RedisCacheService redisCache;
     private AccountAccessHelper accountAccessHelper;
     private final CurInvoiceDataService curInvoiceDataService;
+    private final AccountDefaultDiscountRepository accountDefaultDiscountRepository;
+    private final AccountPrivatePricingRuleRepository accountPrivatePricingRuleRepository;
 
     private static final String INVOICE_LIST_CACHE_KEY = "billops:invoices:list:admin";
     private static final long CACHE_TTL_MINUTES = 60;
@@ -153,7 +157,9 @@ public class InvoiceManagementService {
             ClientRepository clientRepository,
             RedisCacheService redisCache,
             AccountAccessHelper accountAccessHelper,
-            CurInvoiceDataService curInvoiceDataService) {
+            CurInvoiceDataService curInvoiceDataService,
+            AccountDefaultDiscountRepository accountDefaultDiscountRepository,
+            AccountPrivatePricingRuleRepository accountPrivatePricingRuleRepository) {
         this.invoiceRepository = invoiceRepository;
         this.cloudAccountRepository = cloudAccountRepository;
         this.discountRepository = discountRepository;
@@ -170,6 +176,8 @@ public class InvoiceManagementService {
         this.redisCache = redisCache;
         this.accountAccessHelper = accountAccessHelper;
         this.curInvoiceDataService = curInvoiceDataService;
+        this.accountDefaultDiscountRepository = accountDefaultDiscountRepository;
+        this.accountPrivatePricingRuleRepository = accountPrivatePricingRuleRepository;
     }
 
     @PostConstruct
@@ -1996,9 +2004,16 @@ public class InvoiceManagementService {
         repriceCloudFrontAtPrivateRates(lineItems, invoice, cloudAccount, year, month, fromCur);
 
         recalculateTotals(invoice);
-        logger.info("[InvoiceGen] Draft invoice computed for account='{}' {}/{}: {} line items, total={}, includeIrn={}",
-                accountId, year, month, lineItems.size(), invoice.getAmount(), includeIrn);
         Invoice saved = invoiceRepository.save(invoice);
+
+        // The account's saved private rates and default discount, set in "Manage accounts".
+        // After CloudFront's automatic repricing, so a saved rate sees the lines an admin
+        // would see on the draft, and after the first save, so a single-charge rate has line
+        // ids to point at. Re-totalled inside, so the shield applies as usual.
+        saved = applyAccountDefaults(saved, cloudAccount);
+
+        logger.info("[InvoiceGen] Draft invoice computed for account='{}' {}/{}: {} line items, total={}, includeIrn={}",
+                accountId, year, month, lineItems.size(), saved.getAmount(), includeIrn);
         evictInvoiceListCache();
         return saved;
     }
@@ -2009,8 +2024,9 @@ public class InvoiceManagementService {
      * <p>Built and totalled exactly like a generated draft -- same invoice number scheme,
      * same {@link #recalculateTotals}, Marketplace held apart from discounts -- so it is
      * edited, discounted, priced and finalized like any other. Nothing is read from CUR or
-     * Cost Explorer, and CloudFront is not repriced: the bill's figures are the draft's
-     * figures until the admin changes them.
+     * Cost Explorer, and CloudFront is not repriced at the client's CloudFront rates: the
+     * bill's figures are the draft's figures until the admin changes them. The account's
+     * saved private rates and default discount, if any, are applied as on a generated draft.
      *
      * <p>AWS's own tax lines were already left out by the parser; GST is added here, as
      * on every invoice.
@@ -2054,9 +2070,11 @@ public class InvoiceManagementService {
         }
 
         recalculateTotals(invoice);
-        logger.info("[BillUpload] Draft created from '{}' for account='{}' {}: {} line items, total={}",
-                fileName, cloudAccount.getAwsAccountId(), period, lineItems.size(), invoice.getAmount());
         Invoice saved = invoiceRepository.save(invoice);
+        saved = applyAccountDefaults(saved, cloudAccount);
+
+        logger.info("[BillUpload] Draft created from '{}' for account='{}' {}: {} line items, total={}",
+                fileName, cloudAccount.getAwsAccountId(), period, lineItems.size(), saved.getAmount());
         evictInvoiceListCache();
         return saved;
     }
@@ -2351,6 +2369,32 @@ public class InvoiceManagementService {
             throw new IllegalStateException("Cannot apply discount to finalized invoice.");
         }
 
+        Discount discount = newDiscount(invoice, serviceName, percentage);
+
+        if (invoice.getDiscounts() == null) {
+            invoice.setDiscounts(new ArrayList<>());
+        }
+        boolean exists = false;
+        for (Discount d : invoice.getDiscounts()) {
+            if (d == discount) {
+                exists = true;
+            }
+        }
+        if (!exists) {
+            invoice.getDiscounts().add(discount);
+        }
+
+        recalculateTotals(invoice);
+        Invoice saved = invoiceRepository.save(invoice);
+        evictInvoiceListCache();
+        return saved;
+    }
+
+    /**
+     * A discount for an invoice, described the way the Discounts tab and the PDF expect.
+     * Not yet added to the invoice.
+     */
+    private Discount newDiscount(Invoice invoice, String serviceName, BigDecimal percentage) {
         Discount discount = new Discount();
         discount.setInvoice(invoice);
         if (invoice.getClient() != null) {
@@ -2374,24 +2418,134 @@ public class InvoiceManagementService {
             desc = serviceName + " Discount";
         }
         discount.setDescription(String.format("%.2f%% %s", percentage, desc));
+        return discount;
+    }
 
-        if (invoice.getDiscounts() == null) {
-            invoice.setDiscounts(new ArrayList<>());
+    // ─── Account defaults ────────────────────────────────────────────────────────
+    //
+    // What the invoices page's "Manage accounts" dialog saves per cloud account: private
+    // rates, and an "Entire invoice" discount. A new draft gets both copied onto it as
+    // ordinary invoice rates and discounts, so everything after this point -- the totals,
+    // the shield, the PDFs, removing one from a single draft -- works as it does for ones
+    // the admin applied by hand.
+
+    /**
+     * Applies the account's saved private rates, then its default discount, to a draft that
+     * has just been saved, and returns it re-totalled and saved again. An account with
+     * nothing saved gets the draft back untouched.
+     *
+     * <p>Must run after the draft's first save: a single-charge rate is recorded against the
+     * line's id, which a line only has once saved.
+     *
+     * <p>Rates go through {@link #addPrivatePricing}, the same code the manual "apply rate"
+     * runs, so a saved rate prices a draft exactly as an admin pricing it by hand would. A
+     * single-charge rate first finds its line: the one visible line whose service, region,
+     * usage type and description all match.
+     *
+     * <p>A rate that can't be applied -- no matching charge, several, overlap with another
+     * rate, no usable usage -- is skipped rather than failing the draft, and recorded on the
+     * invoice so the draft page says so. The draft is still correct at provider cost for
+     * those charges. Every refusal happens before any line is changed, so a skipped rate
+     * leaves nothing half-applied.
+     */
+    private Invoice applyAccountDefaults(Invoice invoice, CloudAccount cloudAccount) {
+        if (cloudAccount == null || cloudAccount.getId() == null) {
+            return invoice;
         }
-        boolean exists = false;
-        for (Discount d : invoice.getDiscounts()) {
-            if (d == discount) {
-                exists = true;
+        Long accountId = cloudAccount.getId();
+        List<AccountPrivatePricingRule> rules = accountPrivatePricingRuleRepository.findByCloudAccountIdOrderByIdAsc(accountId);
+        Optional<BigDecimal> discountPct = accountDefaultDiscountRepository.findByCloudAccountId(accountId)
+                .map(AccountDefaultDiscount::getPercentage)
+                .filter(pct -> pct != null && pct.signum() > 0);
+        if (rules.isEmpty() && discountPct.isEmpty()) {
+            return invoice;
+        }
+
+        int applied = 0;
+        Instant now = Instant.now();
+        for (AccountPrivatePricingRule rule : rules) {
+            try {
+                PrivatePricingRequestDto request = new PrivatePricingRequestDto();
+                request.setServiceName(rule.getServiceName());
+                request.setUnitRate(rule.getUnitRate());
+                request.setRateUnit(rule.getRateUnit());
+                request.setExcludeFromOverallDiscount(rule.isExcludeFromOverallDiscount());
+                if (rule.isLineScope()) {
+                    request.setLineItemId(lineFor(invoice, rule).getId());
+                } else {
+                    request.setRegionName(rule.getRegionName());
+                    request.setUsageType(rule.getUsageType());
+                }
+                addPrivatePricing(invoice, request).setFromAccountDefault(true);
+                applied++;
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                InvoiceSkippedDefaultRate skipped = new InvoiceSkippedDefaultRate();
+                skipped.setInvoice(invoice);
+                skipped.setRuleId(rule.getId());
+                skipped.setScopeLabel(clip(rule.scopeLabel(), 1000));
+                skipped.setLineScope(rule.isLineScope());
+                skipped.setUnitRate(rule.getUnitRate());
+                skipped.setRateUnit(rule.getRateUnit());
+                skipped.setReason(clip(e.getMessage(), 1000));
+                skipped.setRecordedAt(now);
+                if (invoice.getSkippedDefaultRates() == null) {
+                    invoice.setSkippedDefaultRates(new ArrayList<>());
+                }
+                invoice.getSkippedDefaultRates().add(skipped);
             }
         }
-        if (!exists) {
-            invoice.getDiscounts().add(discount);
+        if (!rules.isEmpty()) {
+            int skippedCount = rules.size() - applied;
+            logger.info("[InvoiceGen] Saved private rates for account {} on draft {}: {} applied, {} skipped{}",
+                    accountId, invoice.getInvoiceNumber(), applied, skippedCount,
+                    skippedCount == 0 ? "" : ": " + Optional.ofNullable(invoice.getSkippedDefaultRates())
+                            .orElse(Collections.emptyList()).stream()
+                            .map(s -> s.getScopeLabel() + " (" + s.getReason() + ")")
+                            .collect(Collectors.joining("; ")));
         }
 
+        discountPct.ifPresent(pct -> {
+            if (invoice.getDiscounts() == null) {
+                invoice.setDiscounts(new ArrayList<>());
+            }
+            invoice.getDiscounts().add(newDiscount(invoice, "ALL", pct));
+            logger.info("[InvoiceGen] Default discount of {}% applied to draft {} for account {}",
+                    pct, invoice.getInvoiceNumber(), accountId);
+        });
+
         recalculateTotals(invoice);
-        Invoice saved = invoiceRepository.save(invoice);
-        evictInvoiceListCache();
-        return saved;
+        return invoiceRepository.save(invoice);
+    }
+
+    /**
+     * The one visible line a saved single-charge rate was saved from. Refuses, with a reason
+     * the draft page shows as-is, when no line matches or several do: guessing would bill
+     * the rate against a charge the admin never priced.
+     */
+    private static InvoiceLineItem lineFor(Invoice invoice, AccountPrivatePricingRule rule) {
+        List<InvoiceLineItem> matches = Optional.ofNullable(invoice.getLineItems())
+                .orElse(Collections.emptyList()).stream()
+                .filter(item -> !item.isHidden())
+                .filter(item -> rule.matchesLine(item.getServiceName(), item.getRegionName(),
+                        item.getUsageType(), item.getResourceName()))
+                .collect(Collectors.toList());
+        if (matches.isEmpty()) {
+            throw new IllegalStateException("No charge on this draft matches it.");
+        }
+        if (matches.size() > 1) {
+            throw new IllegalStateException(matches.size()
+                    + " charges on this draft match it, so it wasn't applied to any of them.");
+        }
+        InvoiceLineItem line = matches.get(0);
+        if (line.getId() == null) {
+            // Only reachable if this runs before the draft's first save.
+            throw new IllegalStateException("Its charge wasn't saved yet, so the rate couldn't be attached to it.");
+        }
+        return line;
+    }
+
+    private static String clip(String value, int max) {
+        return value == null || value.length() <= max ? value : value.substring(0, max - 1) + "…";
     }
 
     // ─── Manual private pricing ──────────────────────────────────────────────────
@@ -2437,6 +2591,31 @@ public class InvoiceManagementService {
                     + String.valueOf(invoice.getStatus()).toLowerCase() + " invoice.");
         }
 
+        InvoicePrivatePricing pricing = addPrivatePricing(invoice, request);
+
+        recalculateTotals(invoice);
+        Invoice saved = invoiceRepository.save(invoice);
+        evictInvoiceListCache();
+        logger.info("[InvoiceMgmt] Private pricing applied to invoice {}: scope='{}', rate={} {}, "
+                        + "{} line(s) repriced ({} skipped), providerCost=${} -> billed=${}, shielded={}",
+                invoiceId, pricing.scopeLabel(), pricing.getUnitRate(),
+                Optional.ofNullable(pricing.getRateUnit()).orElse("per unit"),
+                pricing.getLineCount(), pricing.getSkippedLineCount(),
+                pricing.getOriginalAmount(), pricing.getPricedAmount(),
+                pricing.isExcludeFromOverallDiscount());
+        return saved;
+    }
+
+    /**
+     * Reprices the lines in a scope and records the rate on the invoice, without totalling
+     * or saving it. Shared by {@link #applyPrivatePricing} and by a new draft's saved
+     * account rates, so both price lines identically.
+     *
+     * <p>Every refusal is thrown before any line is changed. Level scopes match lines by
+     * service, region and usage type, so this also works on a draft whose lines have no
+     * ids yet.
+     */
+    private InvoicePrivatePricing addPrivatePricing(Invoice invoice, PrivatePricingRequestDto request) {
         String serviceName = blankToNull(request.getServiceName());
         if (serviceName == null) {
             throw new IllegalArgumentException("Choose the service to price.");
@@ -2592,17 +2771,7 @@ public class InvoiceManagementService {
         pricing.setAppliedAt(Instant.now());
         pricing.setDescription(describePricing(pricing));
         invoice.getPrivatePricings().add(pricing);
-
-        recalculateTotals(invoice);
-        Invoice saved = invoiceRepository.save(invoice);
-        evictInvoiceListCache();
-        logger.info("[InvoiceMgmt] Private pricing applied to invoice {}: scope='{}', rate={} {}, "
-                        + "{} line(s) repriced ({} skipped), providerCost=${} -> billed=${}, shielded={}",
-                invoiceId, pricing.scopeLabel(), pricing.getUnitRate(),
-                Optional.ofNullable(pricing.getRateUnit()).orElse("per unit"),
-                priced, skippedCount, pricing.getOriginalAmount(), pricing.getPricedAmount(),
-                pricing.isExcludeFromOverallDiscount());
-        return saved;
+        return pricing;
     }
 
     /**

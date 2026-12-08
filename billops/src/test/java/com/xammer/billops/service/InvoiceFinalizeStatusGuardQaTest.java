@@ -1,5 +1,7 @@
 package com.xammer.billops.service;
 
+import com.xammer.billops.repository.AccountDefaultDiscountRepository;
+import com.xammer.billops.repository.AccountPrivatePricingRuleRepository;
 import com.xammer.billops.repository.AppUserRepository;
 import com.xammer.billops.repository.ClientRepository;
 import com.xammer.billops.repository.CloudAccountRepository;
@@ -56,7 +58,9 @@ class InvoiceFinalizeStatusGuardQaTest {
                 mock(ClientRepository.class),
                 mock(RedisCacheService.class),
                 mock(AccountAccessHelper.class),
-                mock(CurInvoiceDataService.class));
+                mock(CurInvoiceDataService.class),
+                mock(AccountDefaultDiscountRepository.class),
+                mock(AccountPrivatePricingRuleRepository.class));
         invoice = new Invoice();
         invoice.setId(ID);
         invoice.setLineItems(new ArrayList<>());
