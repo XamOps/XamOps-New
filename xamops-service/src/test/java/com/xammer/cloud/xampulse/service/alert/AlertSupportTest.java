@@ -80,7 +80,10 @@ class AlertSupportTest {
                 new XpCondition("LOG_COUNT", null, null, "severity:error service:api", null, "10m", ">", 50.0, "0m", "OK", null),
                 new XpCondition("HEARTBEAT_MISSING", null, null, null, null, "5m", null, null, "0m", "ALERT", null),
                 new XpCondition("METRIC_ANOMALY", "system.cpu.load_average.1m", null, null, null, "15m", null, null, "5m", "KEEP", null),
-                new XpCondition("FORECAST", "system.filesystem.utilization", null, null, null, "1h", null, null, "0m", "KEEP", 14));
+                new XpCondition("FORECAST", "system.filesystem.utilization", null, null, null, "1h", null, null, "0m", "KEEP", 14),
+                // Memory trends on its "used" state only: the forecast keeps the condition's filters.
+                new XpCondition("FORECAST", "system.memory.utilization", List.of(new com.xammer.cloud.xampulse.dto.XpMetricFilter("state", "=", "used")),
+                        null, null, "1h", null, null, "0m", "KEEP", 7));
         for (XpCondition c : all) {
             XpAlertRule r = rule(c);
             compiler.validate(r);

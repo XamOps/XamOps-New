@@ -194,7 +194,8 @@ public class RuleCompiler {
             case "FORECAST" -> {
                 scope = new QueryScope(List.of(accountId), now.minus(Duration.ofDays(14)), now, List.of(), instances, List.of(), List.of());
                 String metric = c.metric() == null ? DEFAULT_FORECAST_METRIC : c.metric();
-                MetricSpec spec = new MetricSpec(metric, "avg", List.of("instance_id", "mountpoint"), List.of());
+                // The condition's filters pick the series that trend (memory: state=used; disk has none and stays per mount).
+                MetricSpec spec = new MetricSpec(metric, "avg", List.of("instance_id", "mountpoint"), spec(c, metric).filters());
                 sql = builder.metricSeries(scope, spec, TenantScopedQueryBuilder.planMetric(scope, 86_400));
             }
             default -> throw XamPulseException.invalid("Unknown condition type.");

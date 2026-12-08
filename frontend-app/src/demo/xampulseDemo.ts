@@ -14,7 +14,7 @@ import type {
   XpProcessRow, XpSeverity, XpSetupOverview, XpSilence, XpTrustPanel, XpUsage, XpScope, XpLogSearchRequest,
   XpLogFacetsRequest, XpLogHistogramRequest, XpLogPatternsRequest, XpLogPattern,
   XpAlertPreview, XpFiring, XpPeers, XpPeerMetric, XpInvestigation, XpHypothesis, XpExposure, XpCostPerf, XpRunbook, XpExplain, XpExplainContributor,
-  XpChannelInput, XpDisk,
+  XpChannelInput, XpDisk, XpPredefinedAlert,
 } from '../types/xampulse';
 import { toCondition, type Simple } from '../components/XamPulse/alerts/watches';
 import { diskFleet, diskStatusOf, hostDiskStatus } from '../utils/xampulse/disk';
@@ -80,6 +80,42 @@ function demoDisks(h: DemoHost): XpDisk[] {
     return { mountpoint, device, type: 'xfs', sizeBytes: size, usedBytes: used, freeBytes: size - used, usedPct: pct, status: diskStatusOf(pct, size) };
   };
   return [one('/', '/dev/nvme0n1p1', 30, ROOT_PCT), one('/var', '/dev/nvme1n1', DATA_GB[h.name.split('-')[1]] ?? 100, h.disk)];
+}
+
+// ---- built-in (predefined) alerts: the backend's catalog (PredefinedAlertCatalog), with the demo account's settings ----
+type PredefinedDef = [key: string, title: string, severity: string, threshold: [unit: string, dflt: number, min: number, max: number] | null, immediate: boolean, words: (v: number) => string];
+const PREDEFINED: PredefinedDef[] = [
+  ['cpu_usage', 'High CPU usage', 'HIGH', ['%', 90, 50, 99], false, (v) => `CPU busy above ${v}% (5-minute average)`],
+  ['cpu_spike', 'Unusual CPU spike', 'MEDIUM', null, false, () => 'CPU far outside its learned normal range'],
+  ['memory_usage', 'High memory usage', 'HIGH', ['%', 90, 50, 99], false, (v) => `Memory used above ${v}% (5-minute average)`],
+  ['memory_spike', 'Unusual memory spike', 'MEDIUM', null, false, () => 'Memory far outside its learned normal range'],
+  ['disk_pressure', 'Disk storage pressure', 'HIGH', ['%', 85, 50, 99], false, (v) => `A filesystem more than ${v}% full`],
+  ['disk_forecast', 'Disk forecast to fill', 'MEDIUM', ['days', 7, 1, 90], false, (v) => `A filesystem forecast to fill within ${v} days`],
+  ['host_unreachable', 'Host down or unreachable', 'CRITICAL', ['minutes', 5, 2, 60], true, (v) => `No data from a host for ${v} minutes`],
+  ['container_down', 'Container down', 'CRITICAL', null, true, () => 'A container stopped'],
+  ['container_restarting', 'Container repeatedly restarting', 'HIGH', null, false, () => 'A container restarting again and again'],
+  ['cpu_steal', 'High CPU steal', 'MEDIUM', ['%', 10, 2, 50], false, (v) => `CPU steal above ${v}% for 10 minutes (the hypervisor gave this server's CPU time to others)`],
+  ['io_wait', 'High I/O wait', 'MEDIUM', ['%', 30, 5, 90], false, (v) => `CPU waiting on disk I/O above ${v}% for 10 minutes`],
+  ['memory_forecast', 'Memory forecast to run out', 'MEDIUM', ['days', 7, 1, 90], false, (v) => `Memory use forecast to reach 100% within ${v} days (a steady rise, as from a leak)`],
+  ['network_allowance', 'Network allowance exceeded', 'HIGH', null, false, () => "EC2 dropped or queued packets over the instance's network allowance (bandwidth, packets per second, connections or link-local) in the last 5 minutes"],
+  ['conntrack_full', 'Connection tracking nearly full', 'HIGH', ['%', 90, 50, 99], false, (v) => `The connection tracking table more than ${v}% full (new connections start failing when it is full)`],
+  ['resource_pressure', 'Sustained resource pressure', 'MEDIUM', null, false, () => 'Tasks stalled for 10 minutes: memory (all tasks) 10% or more, I/O (all tasks) 30% or more, or CPU (some tasks) 50% or more of the time'],
+  ['file_handles', 'File handles near limit', 'MEDIUM', ['%', 90, 50, 99], false, (v) => `Open file handles above ${v}% of the system limit`],
+  ['ec2_event', 'Spot interruption or scheduled maintenance', 'HIGH', null, true, () => 'A Spot interruption notice, a rebalance recommendation or scheduled maintenance for the instance'],
+  ['load_per_core', 'Load above core count', 'MEDIUM', ['x cores', 1.5, 1, 10], false, (v) => `1-minute load above ${v} times the CPU cores for 10 minutes`],
+];
+const predefinedSettings: Record<string, { enabled?: boolean; email?: boolean; threshold?: number }> = {};
+function demoPredefined(): XpPredefinedAlert[] {
+  return PREDEFINED.map(([key, title, severity, t, immediate, words]) => {
+    const mine = predefinedSettings[key] ?? {};
+    const threshold = t ? (mine.threshold ?? t[1]) : null;
+    return {
+      accountId: ACCOUNT_ID, key, title, severity, enabled: mine.enabled ?? true, email: mine.email ?? true, threshold,
+      defaultThreshold: t ? t[1] : null, unit: t ? t[0] : null, min: t ? t[2] : null, max: t ? t[3] : null,
+      customized: mine.enabled === false || mine.email === false || mine.threshold != null,
+      description: `${words(threshold ?? 0)}${immediate ? '; opens an incident at once.' : '; opens an incident when seen 3 times in 15 minutes.'}`,
+    };
+  });
 }
 
 function hostRow(h: DemoHost, i: number): XpHostRow {
@@ -1097,6 +1133,26 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     return containerSummary(decodeURIComponent(container[1]), decodeURIComponent(container[2]), Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
   }
   if (key === 'GET /runbooks') return { enabled: true, runbooks: DEMO_RUNBOOKS } as T;
+  if (key === 'GET /alerts/predefined') return demoPredefined() as T;
+  const predefinedKey = /^(PUT|DELETE) \/alerts\/predefined\/([^/]+)$/.exec(key);
+  if (predefinedKey) {
+    const k = decodeURIComponent(predefinedKey[2]);
+    const def = PREDEFINED.find((d) => d[0] === k);
+    if (!def) throw notFound();
+    if (predefinedKey[1] === 'DELETE') {
+      delete predefinedSettings[k];
+    } else {
+      const change = b as { enabled?: boolean; email?: boolean; threshold?: number };
+      const t = def[3];
+      if (change.threshold != null && (!t || change.threshold < t[2] || change.threshold > t[3])) {
+        throw new XpApiError('XP_INVALID_REQUEST', t ? `${def[1]}: the threshold must be between ${t[2]} and ${t[3]} ${t[0]}.` : `${def[1]} has no threshold to set.`, 400, 'demo');
+      }
+      const cur = predefinedSettings[k] ?? {};
+      predefinedSettings[k] = { ...cur, ...(change.enabled != null ? { enabled: change.enabled } : {}), ...(change.email != null ? { email: change.email } : {}),
+        ...(change.threshold != null ? { threshold: change.threshold === t?.[1] ? undefined : change.threshold } : {}) };
+    }
+    return demoPredefined().find((a) => a.key === k) as T;
+  }
   if (key === 'GET /apm/services') return apmOverview(Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
   if (key === 'GET /apm/peer-calls') {
     return apmPeerCalls(String(q.peer ?? '').split(',').filter(Boolean), Date.parse(String(q.from)), Date.parse(String(q.to)), q.caller ? String(q.caller) : undefined) as T;

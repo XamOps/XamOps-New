@@ -4,7 +4,7 @@ import { xampulseApi, XpApiError, isXpDemo } from '../../api/xampulseApi';
 import { xampulseSetupApi } from '../../api/xampulseSetupApi';
 import { xampulseAlertsApi, type IncidentListParams } from '../../api/xampulseAlertsApi';
 import type {
-  XpAccountRef, XpAlertRule, XpChange, XpDiskFleet, XpChannel, XpContainerRow, XpContainerSummary, XpForecast, XpHostLimits, XpHostRow, XpHostSummary, XpIncident, XpInsight,
+  XpAccountRef, XpAlertRule, XpChange, XpDiskFleet, XpPredefinedAlert, XpChannel, XpContainerRow, XpContainerSummary, XpForecast, XpHostLimits, XpHostRow, XpHostSummary, XpIncident, XpInsight,
   XpLogFacetsResponse, XpLogHistogramResponse, XpLogNoise, XpExplain, XpLogPatternsResponse, XpLogSearchResponse, XpMetricCatalogEntry,
   XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow, XpScope, XpSilence, XpStatus,
   XpTrustPanel, XpUsage, XpSetupOverview, XpInstanceCandidate, XpBucketCandidate, XpLogSource, XpAuditEntry, XpEvent, XpInvestigation, XpExposure, XpCostPerf, XpInfrastructure,
@@ -298,6 +298,10 @@ export function useTrust(accountId: number | undefined): UseQueryResult<XpTrustP
 // ---- alerts ----
 export function useRules(accountIds: number[]): UseQueryResult<XpAlertRule[], XpApiError> {
   return useQuery<XpAlertRule[], XpApiError>({ ...base, queryKey: ['xp', demoKey(), 'rules', accountIds], enabled: accountIds.length > 0, queryFn: () => xampulseAlertsApi.rules(accountIds) });
+}
+export function usePredefinedAlerts(accountIds: number[]): UseQueryResult<XpPredefinedAlert[], XpApiError> {
+  return useQuery<XpPredefinedAlert[], XpApiError>({ ...base, queryKey: ['xp', demoKey(), 'predefined-alerts', accountIds], enabled: accountIds.length > 0,
+    queryFn: () => xampulseAlertsApi.predefined(accountIds) });
 }
 export function useIncidents(scope: XpScope, params: IncidentListParams = {}): UseQueryResult<XpPage<XpIncident>, XpApiError> {
   return useQuery<XpPage<XpIncident>, XpApiError>({

@@ -387,6 +387,42 @@ describe('XamPulsePage in demo mode', () => {
     expect(screen.queryByRole('button', { name: 'Unacknowledge' })).not.toBeInTheDocument();
   }, 15_000);
 
+  it('Alerts lists the built-in alerts in Rules, where a threshold, on/off and email can be changed and reset', async () => {
+    renderAt('/xampulse/alerts?view=rules');
+    const builtIn = await screen.findByRole('table', { name: /Built-in alerts/ }, { timeout: 5000 });
+    const row = (title: string) => within(builtIn).getAllByRole('row').find((r) => r.textContent?.includes(title))!;
+    expect(within(builtIn).getAllByRole('row')).toHaveLength(19); // header + 18
+    expect(row('Spot interruption or scheduled maintenance')).toHaveTextContent('opens an incident at once');
+    expect(row('Load above core count')).toHaveTextContent('1-minute load above 1.5 times the CPU cores');
+    expect(within(row('Sustained resource pressure')).queryByRole('spinbutton')).toBeNull(); // no threshold to set
+    expect(row('High CPU usage')).toHaveTextContent('CPU busy above 90% (5-minute average)');
+    expect(row('Container down')).toHaveTextContent('opens an incident at once');
+
+    const cpu = within(row('High CPU usage')).getByRole('spinbutton', { name: 'High CPU usage threshold in %' });
+    fireEvent.change(cpu, { target: { value: '100' } });
+    expect(within(row('High CPU usage')).getByRole('alert')).toHaveTextContent('50–99 %'); // out of range: no Save
+    expect(within(row('High CPU usage')).queryByRole('button', { name: 'Save' })).toBeNull();
+    fireEvent.change(cpu, { target: { value: '80' } });
+    fireEvent.click(within(row('High CPU usage')).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(row('High CPU usage')).toHaveTextContent('CPU busy above 80%'), { timeout: 5000 });
+    expect(row('High CPU usage')).toHaveTextContent('changed');
+
+    const email = within(row('Disk storage pressure')).getByRole('switch', { name: 'Email for Disk storage pressure' });
+    expect(email).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(email);
+    await waitFor(() => expect(within(row('Disk storage pressure')).getByRole('switch', { name: 'Email for Disk storage pressure' })).toHaveAttribute('aria-checked', 'false'), { timeout: 5000 });
+    fireEvent.click(within(row('Unusual CPU spike')).getByRole('switch', { name: 'Unusual CPU spike on' }));
+    await waitFor(() => expect(within(row('Unusual CPU spike')).getByRole('switch', { name: 'Unusual CPU spike on' })).toHaveAttribute('aria-checked', 'false'), { timeout: 5000 });
+
+    // Back to the defaults, for the tests that follow.
+    for (const title of ['High CPU usage', 'Disk storage pressure', 'Unusual CPU spike']) {
+      fireEvent.click(within(row(title)).getByRole('button', { name: 'Reset' }));
+      await waitFor(() => expect(within(row(title)).queryByRole('button', { name: 'Reset' })).toBeNull(), { timeout: 5000 });
+    }
+    expect(row('High CPU usage')).toHaveTextContent('CPU busy above 90%');
+    expect(screen.getByRole('heading', { name: 'Your rules' })).toBeInTheDocument();
+  }, 20_000);
+
   it('Alerts turns email on and off for a rule from the list', async () => {
     renderAt('/xampulse/alerts?view=rules');
     const memory = await screen.findByRole('switch', { name: 'Email for Memory used above 90%' }, { timeout: 5000 });

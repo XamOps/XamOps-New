@@ -92,6 +92,50 @@ public class XamPulseAlertsController {
         return preview.preview(user, body);
     }
 
+    // ---- predefined alerts (built in: on or off, threshold, email) ----
+
+    private com.xammer.cloud.xampulse.service.alert.PredefinedAlertSettingsService predefined;
+
+    @Autowired(required = false)
+    public void setPredefined(com.xammer.cloud.xampulse.service.alert.PredefinedAlertSettingsService predefined) {
+        this.predefined = predefined;
+    }
+
+    private com.xammer.cloud.xampulse.service.alert.PredefinedAlertSettingsService predefined() {
+        if (predefined == null) {
+            throw com.xammer.cloud.xampulse.exception.XamPulseException.notFound();
+        }
+        return predefined;
+    }
+
+    /** The predefined alerts each account runs, with its own settings. */
+    @GetMapping("/predefined")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public List<com.xammer.cloud.xampulse.dto.XpPredefinedAlert> listPredefined(@AuthenticationPrincipal ClientUserDetails user, @RequestParam List<Long> accountIds) {
+        return predefined().list(user, accountIds);
+    }
+
+    /** Turns one predefined alert on or off, sets its threshold, or its email. */
+    @PutMapping("/predefined/{key}")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public com.xammer.cloud.xampulse.dto.XpPredefinedAlert updatePredefined(@AuthenticationPrincipal ClientUserDetails user, @PathVariable String key,
+                                                                          @RequestParam Long accountId, @RequestBody com.xammer.cloud.xampulse.dto.XpPredefinedAlert.Update body,
+                                                                          HttpServletRequest http) {
+        com.xammer.cloud.xampulse.dto.XpPredefinedAlert saved = predefined().update(user, accountId, key, body);
+        audit.record(user, accountId, "alerts.predefined.update", "predefined:" + key, XamPulseControllerSupport.ip(http));
+        return saved;
+    }
+
+    /** Puts one predefined alert back to its defaults. */
+    @DeleteMapping("/predefined/{key}")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public com.xammer.cloud.xampulse.dto.XpPredefinedAlert resetPredefined(@AuthenticationPrincipal ClientUserDetails user, @PathVariable String key,
+                                                                         @RequestParam Long accountId, HttpServletRequest http) {
+        com.xammer.cloud.xampulse.dto.XpPredefinedAlert reset = predefined().reset(user, accountId, key);
+        audit.record(user, accountId, "alerts.predefined.reset", "predefined:" + key, XamPulseControllerSupport.ip(http));
+        return reset;
+    }
+
     // ---- silences ----
 
     @GetMapping("/silences")

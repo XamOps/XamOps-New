@@ -91,7 +91,11 @@ class XamPulseWiringTest {
     // ---------------- context wiring ----------------
 
     @Configuration
-    @ComponentScan("com.xammer.cloud.xampulse")
+    // A test's own Spring Boot application (XpAccountConfigLockingTest's @SpringBootConfiguration +
+    // @EnableAutoConfiguration for its JPA slice) sits under this package too: scanned, it would switch on every
+    // auto-configuration, JPA and Flyway included, and run the whole app's migrations here. Only module beans count.
+    @ComponentScan(value = "com.xammer.cloud.xampulse", excludeFilters = @ComponentScan.Filter(
+            type = org.springframework.context.annotation.FilterType.ANNOTATION, classes = org.springframework.boot.SpringBootConfiguration.class))
     static class ScanConfig {
         @Bean ObjectMapper objectMapper() { return new ObjectMapper().findAndRegisterModules(); }
         /** The app also defines this one (CacheConfig): a constructor that cannot choose between the two fails here, as at start-up. */
@@ -121,6 +125,9 @@ class XamPulseWiringTest {
         @Bean XpMigrationLogRepository r15() { return mock(XpMigrationLogRepository.class); }
         @Bean com.xammer.cloud.xampulse.repository.XpReleaseHaltRepository r16() { return mock(com.xammer.cloud.xampulse.repository.XpReleaseHaltRepository.class); }
         @Bean XpPredefinedAlertStateRepository r17() { return mock(XpPredefinedAlertStateRepository.class); }
+        @Bean com.xammer.cloud.xampulse.repository.XpPredefinedAlertSettingRepository r18() { return mock(com.xammer.cloud.xampulse.repository.XpPredefinedAlertSettingRepository.class); }
+        // The application's JPA transaction manager (the stack watcher runs its target updates in a transaction).
+        @Bean org.springframework.transaction.PlatformTransactionManager transactionManager() { return mock(org.springframework.transaction.PlatformTransactionManager.class); }
         // slice B (onboarding / agent enrolment) collaborators from the rest of the application
         @Bean com.xammer.cloud.service.AwsClientProvider awsClientProvider() { return mock(com.xammer.cloud.service.AwsClientProvider.class); }
         @Bean com.xammer.cloud.service.inventory.InventoryProjectionService inventoryProjection() { return mock(com.xammer.cloud.service.inventory.InventoryProjectionService.class); }

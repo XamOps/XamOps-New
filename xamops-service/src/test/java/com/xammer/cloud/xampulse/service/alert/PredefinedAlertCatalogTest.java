@@ -15,10 +15,12 @@ class PredefinedAlertCatalogTest {
     @Test
     void catalogIsExactlyTheInfrastructureAndResourceAllowlist() {
         assertEquals(Set.of("cpu_usage", "cpu_spike", "memory_usage", "memory_spike", "disk_pressure",
-                        "disk_forecast", "host_unreachable", "container_down", "container_restarting"),
+                        "disk_forecast", "host_unreachable", "container_down", "container_restarting",
+                        "cpu_steal", "io_wait", "memory_forecast", "network_allowance", "conntrack_full", "resource_pressure",
+                        "file_handles", "ec2_event", "load_per_core"),
                 catalog.definitions().stream().map(PredefinedAlertCatalog.Definition::key).collect(Collectors.toSet()));
-        assertEquals(9, catalog.definitions().size());
-        assertEquals(7, catalog.metricDefinitions().size());
+        assertEquals(18, catalog.definitions().size());
+        assertEquals(10, catalog.metricDefinitions().size(), "the others are read by PredefinedHostSignals or from container facts");
     }
 
     @Test
@@ -64,5 +66,42 @@ class PredefinedAlertCatalogTest {
                 new ConditionEvaluator.Observation("i-1", value, true, null));
         assertEquals("CRITICAL", classification.severity());
         assertTrue(classification.immediate());
+    }
+
+    @Test
+    void anAccountsThresholdBecomesTheCondition() {
+        PredefinedAlertCatalog c = new PredefinedAlertCatalog(new com.xammer.cloud.xampulse.service.insight.HealthScoreService());
+        assertEquals(0.2, c.condition(c.definition(PredefinedAlertCatalog.CPU_USAGE), 80.0).value(), 1e-9);
+        assertEquals(0.95, c.condition(c.definition(PredefinedAlertCatalog.MEMORY_USAGE), 95.0).value(), 1e-9);
+        assertEquals(0.7, c.condition(c.definition(PredefinedAlertCatalog.DISK_PRESSURE), 70.0).value(), 1e-9);
+        assertEquals(14, c.condition(c.definition(PredefinedAlertCatalog.DISK_FORECAST), 14.0).forecastDays());
+        assertEquals("10m", c.condition(c.definition(PredefinedAlertCatalog.HOST_UNREACHABLE), 10.0).window());
+        assertEquals(0.85, c.condition(c.definition(PredefinedAlertCatalog.DISK_PRESSURE), 100.0).value(), 1e-9, "out of range: the default");
+        assertEquals(c.definition(PredefinedAlertCatalog.CPU_SPIKE).condition(), c.condition(c.definition(PredefinedAlertCatalog.CPU_SPIKE), 80.0));
+    }
+
+    @Test
+    void phaseOneHostSignalsReadTheRightSeriesWithTheirDefaults() {
+        PredefinedAlertCatalog c = new PredefinedAlertCatalog(new com.xammer.cloud.xampulse.service.insight.HealthScoreService());
+        var steal = c.definition(PredefinedAlertCatalog.CPU_STEAL).condition();
+        assertEquals("10m", steal.window());
+        assertEquals(0.10, steal.value(), 1e-9);
+        assertEquals("steal", steal.filters().get(0).v());
+        assertEquals(0.2, c.condition(c.definition(PredefinedAlertCatalog.CPU_STEAL), 20.0).value(), 1e-9);
+        var wait = c.definition(PredefinedAlertCatalog.IO_WAIT).condition();
+        assertEquals("wait", wait.filters().get(0).v(), "hostmetrics names I/O wait 'wait', not 'iowait'");
+        assertEquals(0.30, wait.value(), 1e-9);
+        var memory = c.definition(PredefinedAlertCatalog.MEMORY_FORECAST).condition();
+        assertEquals("FORECAST", memory.type());
+        assertEquals("system.memory.utilization", memory.metric());
+        assertEquals("used", memory.filters().get(0).v());
+        assertEquals(14, c.condition(c.definition(PredefinedAlertCatalog.MEMORY_FORECAST), 14.0).forecastDays());
+        assertEquals(1.5, c.thresholdValue(PredefinedAlertCatalog.LOAD_PER_CORE, null));
+        assertEquals(2.0, c.thresholdValue(PredefinedAlertCatalog.LOAD_PER_CORE, 2.0));
+        assertEquals(1.5, c.thresholdValue(PredefinedAlertCatalog.LOAD_PER_CORE, 50.0), "out of range: the default");
+        assertTrue(Double.isNaN(c.thresholdValue(PredefinedAlertCatalog.EC2_EVENT, null)), "an EC2 notice has no threshold");
+        assertTrue(c.definition(PredefinedAlertCatalog.EC2_EVENT).immediate());
+        assertEquals("1-minute load above 1.5 times the CPU cores for 10 minutes; opens an incident when seen 3 times in 15 minutes.",
+                c.description(c.definition(PredefinedAlertCatalog.LOAD_PER_CORE), null));
     }
 }

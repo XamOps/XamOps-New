@@ -26,7 +26,7 @@ public class PredefinedAlertEvaluator {
     private static final Logger log = LoggerFactory.getLogger(PredefinedAlertEvaluator.class);
 
     private record Signal(String conditionKey, String resourceKey, String instanceId, String title, String text,
-                          String severity, Instant sourceAt, int occurrences, boolean immediate) {}
+                          String severity, Instant sourceAt, int occurrences, boolean immediate, boolean email) {}
 
     private final XpAccountConfigRepository configs;
     private final PredefinedAlertCatalog catalog;
@@ -53,6 +53,22 @@ public class PredefinedAlertEvaluator {
         this.router = router;
     }
 
+    /** The predefined alerts a threshold rule cannot express (counters, ratios, EC2 notices); absent in some tests. */
+    private PredefinedHostSignals hostSignals;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setHostSignals(PredefinedHostSignals hostSignals) {
+        this.hostSignals = hostSignals;
+    }
+
+    /** Each account's own settings (on/off, threshold, email); the catalog's defaults without it. */
+    private PredefinedAlertSettingsService settings;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSettings(PredefinedAlertSettingsService settings) {
+        this.settings = settings;
+    }
+
     public void evaluateAll(Instant now) {
         for (XpAccountConfig config : configs.findAll()) {
             if (config.getCloudAccountId() == null || !active(config)) {
@@ -68,9 +84,14 @@ public class PredefinedAlertEvaluator {
     }
 
     void evaluateAccount(Long accountId, Instant now) {
+        java.util.Map<String, PredefinedAlertSettingsService.Effective> effective = settings == null ? java.util.Map.of() : settings.effective(accountId);
         for (PredefinedAlertCatalog.Definition definition : catalog.metricDefinitions()) {
+            PredefinedAlertSettingsService.Effective mine = PredefinedAlertSettingsService.of(effective, definition.key());
+            if (!mine.enabled()) {
+                continue; // switched off in the account's Rules
+            }
             try {
-                for (ConditionEvaluator.Observation observation : conditions.observe(accountId, catalog.rule(accountId, definition), now)) {
+                for (ConditionEvaluator.Observation observation : conditions.observe(accountId, catalog.rule(accountId, definition, mine.threshold()), now)) {
                     if (!observation.breaching() || (observation.value() == null
                             && !PredefinedAlertCatalog.HOST_UNREACHABLE.equals(definition.key()))) {
                         continue;
@@ -80,7 +101,7 @@ public class PredefinedAlertEvaluator {
                         String instanceId = AlertEvaluator.instanceOf(observation.group());
                         process(accountId, new Signal(definition.key(), observation.group(), instanceId,
                                 definition.title(), catalog.describe(definition, observation), classification.severity(),
-                                now, 1, classification.immediate()), now);
+                                now, 1, classification.immediate(), mine.email()), now);
                     } catch (RuntimeException e) {
                         log.warn("XamPulse predefined condition {} failed for account {}: {}", definition.key(), accountId,
                                 e.getClass().getSimpleName());
@@ -104,10 +125,14 @@ public class PredefinedAlertEvaluator {
                         continue;
                     }
                     PredefinedAlertCatalog.Definition definition = catalog.definition(key);
+                    PredefinedAlertSettingsService.Effective mine = PredefinedAlertSettingsService.of(effective, key);
+                    if (!mine.enabled()) {
+                        continue;
+                    }
                     String resource = fact.instanceId() + "|" + fact.container();
                     process(accountId, new Signal(key, resource, fact.instanceId(), definition.title(),
                             fact.title() + ". " + fact.detail(), definition.severity(), fact.ts(),
-                            (int) Math.max(1, fact.count()), definition.immediate()), now);
+                            (int) Math.max(1, fact.count()), definition.immediate(), mine.email()), now);
                 } catch (RuntimeException e) {
                     log.warn("XamPulse predefined container fact failed for account {}: {}", accountId,
                             e.getClass().getSimpleName());
@@ -115,6 +140,26 @@ public class PredefinedAlertEvaluator {
             }
         } catch (RuntimeException e) {
             log.warn("XamPulse predefined container scan failed for account {}: {}", accountId, e.getClass().getSimpleName());
+        }
+        if (hostSignals == null) {
+            return;
+        }
+        List<PredefinedHostSignals.Hit> hits;
+        try {
+            hits = hostSignals.read(accountId, now, key -> PredefinedAlertSettingsService.of(effective, key).enabled(),
+                    key -> catalog.thresholdValue(key, PredefinedAlertSettingsService.of(effective, key).threshold()));
+        } catch (RuntimeException e) {
+            log.warn("XamPulse predefined host signals failed for account {}: {}", accountId, e.getClass().getSimpleName());
+            return;
+        }
+        for (PredefinedHostSignals.Hit hit : hits) {
+            try {
+                PredefinedAlertCatalog.Definition definition = catalog.definition(hit.key());
+                process(accountId, new Signal(hit.key(), hit.instanceId(), hit.instanceId(), definition.title(), hit.text(),
+                        definition.severity(), now, 1, definition.immediate(), PredefinedAlertSettingsService.of(effective, hit.key()).email()), now);
+            } catch (RuntimeException e) {
+                log.warn("XamPulse predefined {} failed for account {}: {}", hit.key(), accountId, e.getClass().getSimpleName());
+            }
         }
     }
 
@@ -139,6 +184,9 @@ public class PredefinedAlertEvaluator {
         state.setActiveIncidentId(incident.getId());
         state.setUpdatedAt(now);
         states.save(state);
+        if (!signal.email()) {
+            return; // email switched off for this predefined alert: the incident is still opened and shown
+        }
         channels.firstEmailChannelId(accountId).ifPresent(channelId -> {
             if (incidents.claimPredefinedEmail(accountId, incident.getId(), now)) {
                 router.routePredefined(accountId, channelId,

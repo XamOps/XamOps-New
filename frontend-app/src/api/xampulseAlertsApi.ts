@@ -1,7 +1,7 @@
 import { fromCondition, simpleSentence } from '../components/XamPulse/alerts/watches';
 import { xpGet, xpPost, xpRequest } from './xampulseApi';
 import type {
-  XpAlertPreview, XpAlertRule, XpChannel, XpChannelInput, XpIncident, XpIncidentAction, XpPage, XpSilence,
+  XpAlertPreview, XpAlertRule, XpChannel, XpChannelInput, XpIncident, XpIncidentAction, XpPage, XpPredefinedAlert, XpPredefinedAlertUpdate, XpSilence,
 } from '../types/xampulse';
 
 export type IncidentVerb = 'ack' | 'unack' | 'snooze' | 'resolve' | 'comment';
@@ -13,6 +13,12 @@ export const xampulseAlertsApi = {
   updateRule: (r: XpAlertRule) => xpRequest<XpAlertRule>('PUT', `/alerts/rules/${r.id}`, { body: r }),
   deleteRule: (id: number) => xpRequest<Record<string, never>>('DELETE', `/alerts/rules/${id}`),
   preview: (r: XpAlertRule) => xpPost<XpAlertPreview>('/alerts/rules/preview', r),
+  /** The built-in alerts each account runs, with its own on/off, threshold and email. */
+  predefined: (accountIds: number[]) => xpGet<XpPredefinedAlert[]>('/alerts/predefined', { accountIds }),
+  updatePredefined: (accountId: number, key: string, change: XpPredefinedAlertUpdate) =>
+    xpRequest<XpPredefinedAlert>('PUT', `/alerts/predefined/${encodeURIComponent(key)}`, { query: { accountId }, body: change }),
+  resetPredefined: (accountId: number, key: string) =>
+    xpRequest<XpPredefinedAlert>('DELETE', `/alerts/predefined/${encodeURIComponent(key)}`, { query: { accountId } }),
   incidents: (accountIds: number[], params: IncidentListParams = {}) => xpGet<XpPage<XpIncident>>('/alerts/incidents', { accountIds, ...params }),
   incident: (id: number) => xpGet<XpIncident>(`/alerts/incidents/${id}`),
   incidentAction: (id: number, verb: IncidentVerb, a: XpIncidentAction) => xpPost<XpIncident>(`/alerts/incidents/${id}/${verb}`, a),

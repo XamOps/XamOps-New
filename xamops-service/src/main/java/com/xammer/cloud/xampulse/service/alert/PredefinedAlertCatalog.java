@@ -23,6 +23,16 @@ public class PredefinedAlertCatalog {
     public static final String HOST_UNREACHABLE = "host_unreachable";
     public static final String CONTAINER_DOWN = "container_down";
     public static final String CONTAINER_RESTARTING = "container_restarting";
+    // Phase 1: more host signals the agent already sends (no agent release).
+    public static final String CPU_STEAL = "cpu_steal";
+    public static final String IO_WAIT = "io_wait";
+    public static final String MEMORY_FORECAST = "memory_forecast";
+    public static final String NETWORK_ALLOWANCE = "network_allowance";
+    public static final String CONNTRACK_FULL = "conntrack_full";
+    public static final String RESOURCE_PRESSURE = "resource_pressure";
+    public static final String FILE_HANDLES = "file_handles";
+    public static final String EC2_EVENT = "ec2_event";
+    public static final String LOAD_PER_CORE = "load_per_core";
 
     public record Definition(String key, String title, String severity, XpCondition condition, boolean immediate) {}
     public record Classification(String severity, boolean immediate) {}
@@ -43,7 +53,23 @@ public class PredefinedAlertCatalog {
                     new XpCondition("HEARTBEAT_MISSING", null, null, null, null, "5m", null, null,
                             "0m", "ALERT", null), true),
             new Definition(CONTAINER_DOWN, "Container down", "CRITICAL", null, true),
-            new Definition(CONTAINER_RESTARTING, "Container repeatedly restarting", "HIGH", null, false));
+            new Definition(CONTAINER_RESTARTING, "Container repeatedly restarting", "HIGH", null, false),
+            // The hypervisor giving this server's CPU time to others (hostmetrics state "steal").
+            new Definition(CPU_STEAL, "High CPU steal", "MEDIUM", threshold(BaselineSignal.CPU, "avg", ">", 0.10,
+                    List.of(new XpMetricFilter("state", "=", "steal")), "10m"), false),
+            // hostmetrics names I/O wait "wait" (states user, system, idle, interrupt, nice, softirq, steal, wait).
+            new Definition(IO_WAIT, "High I/O wait", "MEDIUM", threshold(BaselineSignal.CPU, "avg", ">", 0.30,
+                    List.of(new XpMetricFilter("state", "=", "wait")), "10m"), false),
+            new Definition(MEMORY_FORECAST, "Memory forecast to run out", "MEDIUM",
+                    new XpCondition("FORECAST", BaselineSignal.MEMORY.metric(), List.of(new XpMetricFilter("state", "=", "used")), null, null, "1h",
+                            null, null, "0m", "KEEP", 7), false),
+            // Read by PredefinedHostSignals: counters, ratios of two values and EC2 notices, which a threshold rule cannot express.
+            new Definition(NETWORK_ALLOWANCE, "Network allowance exceeded", "HIGH", null, false),
+            new Definition(CONNTRACK_FULL, "Connection tracking nearly full", "HIGH", null, false),
+            new Definition(RESOURCE_PRESSURE, "Sustained resource pressure", "MEDIUM", null, false),
+            new Definition(FILE_HANDLES, "File handles near limit", "MEDIUM", null, false),
+            new Definition(EC2_EVENT, "Spot interruption or scheduled maintenance", "HIGH", null, true),
+            new Definition(LOAD_PER_CORE, "Load above core count", "MEDIUM", null, false));
 
     private final HealthScoreService health;
 
@@ -65,8 +91,99 @@ public class PredefinedAlertCatalog {
 
     /** A transient rule-shaped value lets the established ConditionEvaluator execute the catalog definition. */
     public XpAlertRule rule(Long accountId, Definition definition) {
+        return rule(accountId, definition, null);
+    }
+
+    /** As {@link #rule(Long, Definition)}, with the account's own threshold (null: the default). */
+    public XpAlertRule rule(Long accountId, Definition definition, Double threshold) {
         return new XpAlertRule(null, null, definition.title(), true, definition.severity(),
-                new XpAlertScope(List.of(accountId), null, null), definition.condition(), null, null);
+                new XpAlertScope(List.of(accountId), null, null), condition(definition, threshold), null, null);
+    }
+
+    /**
+     * What an account can change in a predefined alert besides on/off and email: its threshold, in the unit a person
+     * reads (percent, days, minutes), with the catalog's default and the range allowed. Absent for an alert without
+     * one (a spike from the learned normal range, a container stopping or restarting).
+     */
+    public record Threshold(String unit, double defaultValue, double min, double max) {}
+
+    private static final java.util.Map<String, Threshold> THRESHOLDS = java.util.Map.ofEntries(
+            java.util.Map.entry(CPU_USAGE, new Threshold("%", 90, 50, 99)),
+            java.util.Map.entry(MEMORY_USAGE, new Threshold("%", 90, 50, 99)),
+            java.util.Map.entry(DISK_PRESSURE, new Threshold("%", 85, 50, 99)),
+            java.util.Map.entry(DISK_FORECAST, new Threshold("days", 7, 1, 90)),
+            java.util.Map.entry(HOST_UNREACHABLE, new Threshold("minutes", 5, 2, 60)),
+            java.util.Map.entry(CPU_STEAL, new Threshold("%", 10, 2, 50)),
+            java.util.Map.entry(IO_WAIT, new Threshold("%", 30, 5, 90)),
+            java.util.Map.entry(MEMORY_FORECAST, new Threshold("days", 7, 1, 90)),
+            java.util.Map.entry(CONNTRACK_FULL, new Threshold("%", 90, 50, 99)),
+            java.util.Map.entry(FILE_HANDLES, new Threshold("%", 90, 50, 99)),
+            java.util.Map.entry(LOAD_PER_CORE, new Threshold("x cores", 1.5, 1, 10)));
+
+    public java.util.Optional<Threshold> threshold(String key) {
+        return java.util.Optional.ofNullable(THRESHOLDS.get(key));
+    }
+
+    /** The definition's condition with a threshold in force; the catalog's own when the value is null or not allowed. */
+    public XpCondition condition(Definition definition, Double value) {
+        Threshold t = THRESHOLDS.get(definition.key());
+        XpCondition c = definition.condition();
+        if (c == null || t == null || value == null || value < t.min() || value > t.max()) {
+            return c;
+        }
+        return switch (definition.key()) {
+            // CPU busy is read as idle (BaselineSignal.CPU): busy above 90% is idle below 0.10.
+            case CPU_USAGE -> withValue(c, round4(1.0 - value / 100.0));
+            case MEMORY_USAGE, DISK_PRESSURE, CPU_STEAL, IO_WAIT -> withValue(c, round4(value / 100.0));
+            case DISK_FORECAST, MEMORY_FORECAST -> new XpCondition(c.type(), c.metric(), c.filters(), c.query(), c.agg(), c.window(), c.op(), c.value(),
+                    c.forDuration(), c.noData(), (int) Math.round(value));
+            case HOST_UNREACHABLE -> new XpCondition(c.type(), c.metric(), c.filters(), c.query(), c.agg(), Math.round(value) + "m", c.op(), c.value(),
+                    c.forDuration(), c.noData(), c.forecastDays());
+            default -> c;
+        };
+    }
+
+    /** What the predefined alert watches, in words, with the threshold in force. */
+    public String description(Definition definition, Double value) {
+        Threshold t = THRESHOLDS.get(definition.key());
+        String v = t == null ? "" : fmt(value == null || value < t.min() || value > t.max() ? t.defaultValue() : value);
+        String when = switch (definition.key()) {
+            case CPU_USAGE -> "CPU busy above " + v + "% (5-minute average)";
+            case CPU_SPIKE -> "CPU far outside its learned normal range";
+            case MEMORY_USAGE -> "Memory used above " + v + "% (5-minute average)";
+            case MEMORY_SPIKE -> "Memory far outside its learned normal range";
+            case DISK_PRESSURE -> "A filesystem more than " + v + "% full";
+            case DISK_FORECAST -> "A filesystem forecast to fill within " + v + " days";
+            case HOST_UNREACHABLE -> "No data from a host for " + v + " minutes";
+            case CONTAINER_DOWN -> "A container stopped";
+            case CONTAINER_RESTARTING -> "A container restarting again and again";
+            case CPU_STEAL -> "CPU steal above " + v + "% for 10 minutes (the hypervisor gave this server's CPU time to others)";
+            case IO_WAIT -> "CPU waiting on disk I/O above " + v + "% for 10 minutes";
+            case MEMORY_FORECAST -> "Memory use forecast to reach 100% within " + v + " days (a steady rise, as from a leak)";
+            case NETWORK_ALLOWANCE -> "EC2 dropped or queued packets over the instance's network allowance (bandwidth, packets per second, "
+                    + "connections or link-local) in the last 5 minutes";
+            case CONNTRACK_FULL -> "The connection tracking table more than " + v + "% full (new connections start failing when it is full)";
+            case RESOURCE_PRESSURE -> "Tasks stalled for 10 minutes: memory (all tasks) 10% or more, I/O (all tasks) 30% or more, "
+                    + "or CPU (some tasks) 50% or more of the time";
+            case FILE_HANDLES -> "Open file handles above " + v + "% of the system limit";
+            case EC2_EVENT -> "A Spot interruption notice, a rebalance recommendation or scheduled maintenance for the instance";
+            case LOAD_PER_CORE -> "1-minute load above " + v + " times the CPU cores for 10 minutes";
+            default -> definition.title();
+        };
+        return when + (definition.immediate() ? "; opens an incident at once." : "; opens an incident when seen 3 times in 15 minutes.");
+    }
+
+    private static XpCondition withValue(XpCondition c, double v) {
+        return new XpCondition(c.type(), c.metric(), c.filters(), c.query(), c.agg(), c.window(), c.op(), v,
+                c.forDuration(), c.noData(), c.forecastDays());
+    }
+
+    private static double round4(double v) {
+        return Math.round(v * 10_000.0) / 10_000.0;
+    }
+
+    private static String fmt(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
     }
 
     /** Existing health-lane cutoffs make CPU/memory at 95% and disk at 90% immediately critical. */
@@ -95,8 +212,21 @@ public class PredefinedAlertCatalog {
     }
 
     private static XpCondition threshold(BaselineSignal signal, String agg, String op, double value, List<XpMetricFilter> filters) {
-        return new XpCondition("METRIC_THRESHOLD", signal.metric(), filters, null, agg, "5m", op, value,
+        return threshold(signal, agg, op, value, filters, "5m");
+    }
+
+    private static XpCondition threshold(BaselineSignal signal, String agg, String op, double value, List<XpMetricFilter> filters, String window) {
+        return new XpCondition("METRIC_THRESHOLD", signal.metric(), filters, null, agg, window, op, value,
                 "0m", "KEEP", null);
+    }
+
+    /** The threshold in force for an alert without a condition (read by PredefinedHostSignals): the account's, else the default. */
+    public double thresholdValue(String key, Double accountValue) {
+        Threshold t = THRESHOLDS.get(key);
+        if (t == null) {
+            return Double.NaN;
+        }
+        return accountValue == null || accountValue < t.min() || accountValue > t.max() ? t.defaultValue() : accountValue;
     }
 
     private static XpCondition anomaly(BaselineSignal signal) {

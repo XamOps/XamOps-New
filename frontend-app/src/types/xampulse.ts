@@ -548,3 +548,14 @@ export interface XpInfraProcess {
   container?: string; unit?: string;
 }
 export interface XpInfraProblem { resourceKey: string; incidentId: number; title: string; severity: string; state: string; openedAt: string }
+
+/**
+ * A built-in (predefined) alert as one account runs it: what it watches with the threshold in force, its severity,
+ * on or off, email on or off, and its threshold with the default and the range allowed (null for an alert without
+ * one). customized: the account changed it from the defaults.
+ */
+export interface XpPredefinedAlert {
+  accountId: number; key: string; title: string; description: string; severity: string; enabled: boolean; email: boolean;
+  threshold: number | null; defaultThreshold: number | null; unit: string | null; min: number | null; max: number | null; customized: boolean;
+}
+export interface XpPredefinedAlertUpdate { enabled?: boolean; email?: boolean; threshold?: number }

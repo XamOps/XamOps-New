@@ -182,6 +182,76 @@ class PredefinedAlertEvaluatorTest {
         scheduler.shutdown();
     }
 
+    /** An evaluator reading the account's own predefined-alert settings (rows as the Rules tab saves them). */
+    private PredefinedAlertEvaluator evaluator(com.xammer.cloud.xampulse.domain.XpPredefinedAlertSetting... rows) {
+        com.xammer.cloud.xampulse.repository.XpPredefinedAlertSettingRepository repo = mock(com.xammer.cloud.xampulse.repository.XpPredefinedAlertSettingRepository.class);
+        when(repo.findByCloudAccountId(7L)).thenReturn(List.of(rows));
+        PredefinedAlertEvaluator e = evaluator();
+        e.setSettings(new PredefinedAlertSettingsService(repo, catalog, mock(com.xammer.cloud.xampulse.service.query.XamPulseAccessGuard.class)));
+        return e;
+    }
+
+    private static com.xammer.cloud.xampulse.domain.XpPredefinedAlertSetting setting(String key, boolean enabled, Double threshold, boolean email) {
+        com.xammer.cloud.xampulse.domain.XpPredefinedAlertSetting s = new com.xammer.cloud.xampulse.domain.XpPredefinedAlertSetting();
+        s.setCloudAccountId(7L);
+        s.setConditionKey(key);
+        s.setEnabled(enabled);
+        s.setThreshold(threshold);
+        s.setEmail(email);
+        return s;
+    }
+
+    @Test
+    void anAccountsThresholdIsTheOneEvaluated() {
+        evaluator(setting(PredefinedAlertCatalog.CPU_USAGE, true, 80.0, true)).evaluateAll(start);
+        org.mockito.ArgumentCaptor<com.xammer.cloud.xampulse.dto.XpAlertRule> rule = org.mockito.ArgumentCaptor.forClass(com.xammer.cloud.xampulse.dto.XpAlertRule.class);
+        verify(conditions, atLeastOnce()).observe(eq(7L), rule.capture(), any());
+        com.xammer.cloud.xampulse.dto.XpAlertRule cpu = rule.getAllValues().stream().filter(r -> "High CPU usage".equals(r.name())).findFirst().orElseThrow();
+        assertEquals(0.2, cpu.condition().value(), 1e-9, "busy above 80% is idle below 0.20");
+        com.xammer.cloud.xampulse.dto.XpAlertRule memory = rule.getAllValues().stream().filter(r -> "High memory usage".equals(r.name())).findFirst().orElseThrow();
+        assertEquals(0.9, memory.condition().value(), 1e-9, "an alert the account did not change keeps its default");
+    }
+
+    @Test
+    void aSwitchedOffPredefinedAlertIsNotEvaluatedAndEmailOffOpensTheIncidentWithoutMail() {
+        PredefinedAlertEvaluator off = evaluator(setting(PredefinedAlertCatalog.CPU_USAGE, false, null, true));
+        off.evaluateAll(start);
+        off.evaluateAll(start.plusSeconds(5 * 60));
+        off.evaluateAll(start.plusSeconds(10 * 60));
+        verify(conditions, never()).observe(eq(7L), argThat(r -> r != null && "High CPU usage".equals(r.name())), any());
+        verify(incidents, never()).openOrJoinPredefined(anyLong(), anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), any());
+
+        PredefinedAlertEvaluator quiet = evaluator(setting(PredefinedAlertCatalog.CPU_USAGE, true, null, false));
+        quiet.evaluateAll(start);
+        quiet.evaluateAll(start.plusSeconds(5 * 60));
+        quiet.evaluateAll(start.plusSeconds(10 * 60));
+        verify(incidents, atLeastOnce()).openOrJoinPredefined(eq(7L), anyString(), anyString(), eq(PredefinedAlertCatalog.CPU_USAGE), anyString(), anyString(), anyString(), any());
+        verifyNoInteractions(router);
+    }
+
+    @Test
+    void hostSignalHitsOpenIncidentsAndFollowTheAccountsSwitches() {
+        PredefinedHostSignals signals = mock(PredefinedHostSignals.class);
+        when(signals.read(eq(7L), any(), any(), any())).thenAnswer(inv -> {
+            java.util.function.Function<String, Boolean> on = inv.getArgument(2);
+            return Boolean.TRUE.equals(on.apply(PredefinedAlertCatalog.EC2_EVENT))
+                    ? List.of(new PredefinedHostSignals.Hit(PredefinedAlertCatalog.EC2_EVENT, "i-9", "EC2 notice: Spot interruption notice."))
+                    : List.of();
+        });
+        PredefinedAlertEvaluator e = evaluator();
+        e.setHostSignals(signals);
+        e.evaluateAll(start);
+        verify(incidents).openOrJoinPredefined(eq(7L), eq("HIGH"), eq("Spot interruption or scheduled maintenance"), eq(PredefinedAlertCatalog.EC2_EVENT),
+                eq("i-9"), eq("i-9"), eq("EC2 notice: Spot interruption notice."), any());
+        verify(router, times(1)).routePredefined(eq(7L), eq(5L), any()); // a Spot notice opens at once, with its email
+
+        clearInvocations(incidents);
+        PredefinedAlertEvaluator off = evaluator(setting(PredefinedAlertCatalog.EC2_EVENT, false, null, true));
+        off.setHostSignals(signals);
+        off.evaluateAll(start.plusSeconds(60));
+        verify(incidents, never()).openOrJoinPredefined(anyLong(), anyString(), anyString(), eq(PredefinedAlertCatalog.EC2_EVENT), anyString(), anyString(), anyString(), any());
+    }
+
     private PredefinedAlertEvaluator evaluator() {
         return new PredefinedAlertEvaluator(configs, catalog, conditions, changes, states,
                 new PredefinedAlertStateMachine(), incidents, channels, router);
