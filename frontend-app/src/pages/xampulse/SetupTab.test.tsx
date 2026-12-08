@@ -1,0 +1,106 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import SetupTab from './SetupTab';
+import type { XpSetupOverview } from '../../types/xampulse';
+
+const mocks = vi.hoisted(() => ({
+  admin: vi.fn(),
+  setup: vi.fn(),
+}));
+
+vi.mock('../../api/xampulseApi', () => ({ isXpDemo: () => false }));
+vi.mock('../../api/xampulseSetupApi', () => ({
+  xampulseSetupApi: {
+    seedDemo: vi.fn(), setAppTracing: vi.fn(), setTraceHeaders: vi.fn(), saveSources: vi.fn(), setCollection: vi.fn(),
+  },
+}));
+vi.mock('../../hooks/xampulse/useViewContext', () => ({ useViewContext: () => ({ effectiveAccountIds: [42] }) }));
+vi.mock('../../components/XamPulse/shell/useXamTabAccess', () => ({ useIsXpAdmin: () => mocks.admin() }));
+vi.mock('../../hooks/xampulse/useXamPulseQueries', () => ({
+  useXpAccounts: () => ({ data: [{ cloudAccountId: 42, awsAccountId: '111122223333', name: 'Production', state: 'CONNECTED', demo: false }] }),
+  useSetupOverview: () => mocks.setup(),
+  useXpStatus: () => ({ data: { enabled: true, demoAvailable: false } }),
+  useUsage: () => ({ data: undefined, isLoading: false, error: null }),
+  useAudit: () => ({ data: undefined, isLoading: false, error: null }),
+  useInstanceCandidates: () => ({ data: undefined, isLoading: false, error: null }),
+  useSources: () => ({ data: undefined, isLoading: false, error: null }),
+}));
+vi.mock('../../components/XamPulse/setup/AddEc2Flow', () => ({
+  AddEc2Flow: ({ overview, preselect, onClose }: { overview: XpSetupOverview; preselect: string[]; onClose: () => void }) => <section aria-label="Add EC2 flow"><span>{overview.instances.inScope} retained</span><span data-testid="add-preselect">{preselect.join(',')}</span><button type="button" onClick={onClose}>Close add</button></section>,
+}));
+vi.mock('../../components/XamPulse/setup/ManageExistingEc2', () => ({
+  ManageExistingEc2: ({ onClose }: { onClose: () => void }) => <section aria-label="Manage existing flow"><button type="button" onClick={onClose}>Close manage</button></section>,
+}));
+vi.mock('../../components/XamPulse/setup/OnboardingWizard', () => ({
+  OnboardingWizard: ({ preselect }: { preselect: string[] }) => <section aria-label="First-time onboarding"><span data-testid="wizard-preselect">{preselect.join(',')}</span></section>,
+  SnippetBlock: () => null,
+}));
+
+function overview(state: XpSetupOverview['state'] = 'CONNECTED'): XpSetupOverview {
+  return {
+    state, demo: false, homeRegion: 'us-east-1',
+    regions: [{ region: 'us-east-1', candidateInstances: 7, stackState: 'OK', targetMode: 'TAG', covered: 6, reporting: 6, configured: true, targetInstanceIds: [], tagKey: 'XamPulse', tagValue: 'enabled' }],
+    instances: { total: 7, ssmManaged: 7, inScope: 6, enrolled: 6, reporting: 6, notCovered: 1 }, coveragePct: 100, lastDataAt: null,
+  };
+}
+
+function draw(path = '/xampulse/setup?view=connect') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><Routes><Route path="/xampulse/setup" element={<SetupTab />} /></Routes></MemoryRouter></QueryClientProvider>);
+}
+
+beforeEach(() => {
+  mocks.admin.mockReturnValue(true);
+  mocks.setup.mockReturnValue({ data: overview(), isLoading: false, error: null, refetch: vi.fn() });
+});
+afterEach(() => cleanup());
+
+describe('SetupTab EC2 target actions', () => {
+  it('separates additive, replacement, and disconnect controls', async () => {
+    draw();
+    expect(await screen.findByRole('button', { name: 'Add EC2' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Manage existing' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeEnabled();
+    expect(screen.queryByText('Change what is monitored')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add EC2' }));
+    expect(screen.getByRole('region', { name: 'Add EC2 flow' })).toHaveTextContent('6 retained');
+    fireEvent.click(screen.getByRole('button', { name: 'Close add' }));
+    expect(await screen.findByRole('button', { name: 'Manage existing' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Manage existing' }));
+    expect(screen.getByRole('region', { name: 'Manage existing flow' })).toBeInTheDocument();
+  });
+
+  it('routes connected Infrastructure selections into Add EC2 without opening replacement management', async () => {
+    const first = 'i-00000000000000007';
+    const second = 'i-00000000000000008';
+    draw(`/xampulse/setup?view=connect&enable=${first},${second}`);
+
+    expect(await screen.findByRole('region', { name: 'Add EC2 flow' })).toBeInTheDocument();
+    expect(screen.getByTestId('add-preselect')).toHaveTextContent(`${first},${second}`);
+    expect(screen.queryByRole('region', { name: 'Manage existing flow' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'First-time onboarding' })).toBeNull();
+  });
+
+  it('keeps Infrastructure preselection in the full wizard for first-time setup', async () => {
+    const selected = 'i-00000000000000007';
+    mocks.setup.mockReturnValue({ data: overview('PLANNED'), isLoading: false, error: null, refetch: vi.fn() });
+    draw(`/xampulse/setup?view=connect&enable=${selected}`);
+
+    expect(await screen.findByRole('region', { name: 'First-time onboarding' })).toBeInTheDocument();
+    expect(screen.getByTestId('wizard-preselect')).toHaveTextContent(selected);
+    expect(screen.queryByRole('region', { name: 'Add EC2 flow' })).toBeNull();
+  });
+
+  it('does not let a non-admin deep link bypass the gated controls', async () => {
+    mocks.admin.mockReturnValue(false);
+    draw('/xampulse/setup?view=connect&enable=i-00000000000000007');
+
+    expect(await screen.findByRole('button', { name: 'Add EC2' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Manage existing' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeDisabled();
+    expect(screen.queryByRole('region', { name: 'Add EC2 flow' })).toBeNull();
+  });
+});

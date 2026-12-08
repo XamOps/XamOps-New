@@ -359,10 +359,21 @@ export interface XpSavedView { id?: number; name: string; kind: 'LOGS' | 'METRIC
 export interface XpAuditEntry { ts: string; userId: number; accountId: number | null; action: string; target?: string; ip?: string }
 
 // ---- setup ----
+export interface XpSetupRegion {
+  region: string; candidateInstances: number; stackState: 'NONE' | 'DEPLOYING' | 'OK' | 'FAILED'; targetMode: XpTargetMode;
+  covered: number; reporting: number;
+  /** True when this region has a persisted target rule. Absent only on older API responses. */
+  configured?: boolean;
+  /** The complete persisted target set for INSTANCES mode, including IDs not in the current inventory. */
+  targetInstanceIds?: string[];
+  /** The exact persisted target rule for TAG mode. */
+  tagKey?: string;
+  tagValue?: string;
+}
 export interface XpSetupOverview {
   state: XpAccountState; demo: boolean; homeRegion?: string; bucket?: { name: string; region: string; mode: 'CREATE' | 'EXISTING' };
   archive?: { state: 'OFF' | 'OK' | 'FAILING'; failures: number; lastError?: string; watermark?: string };
-  regions: { region: string; candidateInstances: number; stackState: 'NONE' | 'DEPLOYING' | 'OK' | 'FAILED'; targetMode: 'INSTANCES' | 'ALL_MANAGED' | 'TAG'; covered: number; reporting: number }[];
+  regions: XpSetupRegion[];
   instances: { total: number; ssmManaged: number; inScope: number; enrolled: number; reporting: number; notCovered: number };
   coveragePct: number; lastDataAt: string | null;
   /** Application tracing (eBPF) on covered Linux servers; absent from older backends, which means on. */
@@ -413,7 +424,18 @@ export interface XpDisconnectResponse { jobId: string; stackDeletionLinks: { reg
 export interface XpLogSource { id?: number; kind: 'SYSTEM' | 'DOCKER' | 'CUSTOM'; paths: string[]; parser?: string; enabled: boolean; redaction?: { rule: string; pattern: string }[] }
 export interface XpDemoStatus { demo: boolean; seededAt?: string; hosts: number; message: string }
 export interface XpCollectionUpdate { enabled: boolean; level: XpCollectionLevel; sources?: string[] }
+/** Replacement-only target request used by Manage existing. */
 export interface XpRegionPlanRequest { targetMode: XpTargetMode; instanceIds?: string[]; tagKey?: string; tagValue?: string; confirmAllManaged?: boolean }
+export interface XpAddInstancesRequest { instanceIds: string[] }
+export type XpAddInstancesActionKind = 'APPROVE_STACK' | 'APPLY_TAG' | 'APPLY_TAG_AND_APPROVE_STACK';
+export interface XpAddInstancesAction {
+  region: string; kind: XpAddInstancesActionKind; instanceIds: string[];
+  tagKey?: string; tagValue?: string; stackLink?: XpStackLink;
+}
+export interface XpAddInstancesResponse {
+  retainedInScope: number; selectedNew: number; alreadyInScope: number; inScopeAfterSave: number;
+  actions: XpAddInstancesAction[];
+}
 export interface XpStackLink {
   region: string; kind: 'GLOBAL' | 'REGIONAL'; stackName: string;
   /** Set when the stack does not exist yet (action CREATE). */

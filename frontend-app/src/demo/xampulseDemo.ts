@@ -985,7 +985,7 @@ function setupOverview(): XpSetupOverview {
   return {
     state: 'CONNECTED', demo: true, homeRegion: 'us-east-1', bucket: { name: 'demo-xampulse-archive', region: 'us-east-1', mode: 'CREATE' },
     archive: { state: 'OK', failures: 0, watermark: iso(nowMs() - 5 * MIN) },
-    regions: [{ region: 'us-east-1', candidateInstances: HOSTS.length, stackState: 'OK', targetMode: 'ALL_MANAGED', covered: HOSTS.length, reporting: HOSTS.length }],
+    regions: [{ region: 'us-east-1', candidateInstances: HOSTS.length, stackState: 'OK', targetMode: 'ALL_MANAGED', covered: HOSTS.length, reporting: HOSTS.length, configured: true, targetInstanceIds: [] }],
     instances: { total: HOSTS.length, ssmManaged: HOSTS.length, inScope: HOSTS.length, enrolled: HOSTS.length, reporting: HOSTS.length, notCovered: 0 }, coveragePct: 100, lastDataAt: iso(nowMs() - 20_000),
     appTracing: demoAppTracing,
     traceHeaders: demoTraceHeaders,
@@ -1157,6 +1157,14 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
   if (/^(GET|PUT|POST|DELETE) \/accounts\/\d+\//.test(key)) {
     const sub = path.replace(/^\/accounts\/\d+/, '');
     if (sub === '/setup') return setupOverview() as T;
+    if (method === 'POST' && sub === '/instances/add') {
+      const requested = Array.isArray(b.instanceIds) ? [...new Set(b.instanceIds.filter((id): id is string => typeof id === 'string'))] : [];
+      const retained = CANDIDATES.filter((candidate) => candidate.inScope).length;
+      const already = requested.filter((id) => CANDIDATES.some((candidate) => candidate.instanceId === id && candidate.inScope)).length;
+      const selectedNew = requested.length - already;
+      // Demo transport is deliberately non-mutating: it reports the additive outcome without changing target or agent fixtures.
+      return { retainedInScope: retained, selectedNew, alreadyInScope: already, inScopeAfterSave: retained + selectedNew, actions: [] } as T;
+    }
     if (sub === '/instances') return { items: CANDIDATES, page: 0, size: 50, total: CANDIDATES.length } as T;
     if (sub === '/buckets') return BUCKETS as T;
     if (sub === '/sources') return SOURCES as T;

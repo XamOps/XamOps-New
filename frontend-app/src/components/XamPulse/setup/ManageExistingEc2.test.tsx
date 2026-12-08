@@ -1,0 +1,110 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ManageExistingEc2 } from './ManageExistingEc2';
+import type { XpInstanceCandidate, XpSetupOverview } from '../../../types/xampulse';
+
+const mocks = vi.hoisted(() => ({
+  regionPlan: vi.fn(),
+  addInstances: vi.fn(),
+  useCandidates: vi.fn(),
+}));
+
+vi.mock('../../../api/xampulseSetupApi', () => ({
+  xampulseSetupApi: { regionPlan: mocks.regionPlan, addInstances: mocks.addInstances },
+}));
+vi.mock('../../../hooks/xampulse/useXamPulseQueries', () => ({ useInstanceCandidates: mocks.useCandidates }));
+
+const instanceId = (number: number): string => `i-${number.toString(16).padStart(17, '0')}`;
+const candidate = (number: number): XpInstanceCandidate => ({
+  instanceId: instanceId(number), name: `server-${number}`, region: 'us-east-1', platform: 'LINUX', state: 'running', tags: {},
+  ssmManaged: true, inScope: true, collectionLevel: 'T1', agent: { status: 'ACTIVE' },
+});
+
+function baseOverview(): XpSetupOverview {
+  return {
+    state: 'CONNECTED', demo: false, homeRegion: 'us-east-1', regions: [],
+    instances: { total: 4, ssmManaged: 4, inScope: 3, enrolled: 3, reporting: 3, notCovered: 1 }, coveragePct: 100, lastDataAt: null,
+  };
+}
+
+function draw(overview: XpSetupOverview, items: XpInstanceCandidate[]) {
+  mocks.useCandidates.mockReturnValue({ data: { items, page: 0, size: 500, total: items.length }, isLoading: false, error: null, refetch: vi.fn() });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(<QueryClientProvider client={client}><ManageExistingEc2 accountId={42} overview={overview} onClose={() => undefined} /></QueryClientProvider>);
+}
+
+beforeEach(() => {
+  mocks.regionPlan.mockReset();
+  mocks.addInstances.mockReset();
+  mocks.useCandidates.mockReset();
+});
+afterEach(() => cleanup());
+
+describe('ManageExistingEc2', () => {
+  it('preserves an undiscovered explicit ID and waits for the second confirmation before replacing targets', async () => {
+    const first = candidate(1);
+    const removed = candidate(2);
+    const undiscovered = instanceId(3);
+    const added = candidate(4);
+    const overview = baseOverview();
+    overview.regions = [{
+      region: 'us-east-1', candidateInstances: 3, stackState: 'OK', targetMode: 'INSTANCES', covered: 3, reporting: 2,
+      configured: true, targetInstanceIds: [first.instanceId, removed.instanceId, undiscovered],
+    }];
+    mocks.regionPlan.mockResolvedValue({
+      region: 'us-east-1', kind: 'GLOBAL', stackName: 'xp-main', action: 'UPDATE',
+      updateUrl: 'https://console.aws.amazon.com/cloudformation/update',
+      parameters: { TargetMode: 'INSTANCES', InstanceIds1: `${first.instanceId},${undiscovered},${added.instanceId}` },
+    });
+    draw(overview, [first, removed, added]);
+
+    expect(screen.getByText('Configured, not currently discovered')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: `Keep configured ${undiscovered}` })).toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox', { name: `Target ${removed.instanceId}` }));
+    fireEvent.click(screen.getByRole('checkbox', { name: `Target ${added.instanceId}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review replacement' }));
+
+    expect(mocks.regionPlan).not.toHaveBeenCalled();
+    expect(screen.getByText(/This replaces the complete target rule for us-east-1/)).toBeInTheDocument();
+    expect(screen.getByText(/Removed IDs:/).parentElement).toHaveTextContent(removed.instanceId);
+    expect(screen.getByText(/Added IDs:/).parentElement).toHaveTextContent(added.instanceId);
+    expect(screen.getByText(/Retained IDs:/).parentElement).toHaveTextContent(undiscovered);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm replacement for us-east-1' }));
+    expect(await screen.findByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toBeInTheDocument();
+    expect(mocks.regionPlan).toHaveBeenCalledWith(42, 'us-east-1', {
+      targetMode: 'INSTANCES', instanceIds: [first.instanceId, undiscovered, added.instanceId],
+    });
+    expect(mocks.addInstances).not.toHaveBeenCalled();
+  });
+
+  it('shows the old and new tag rules before sending an exact replacement payload', async () => {
+    const overview = baseOverview();
+    overview.regions = [{
+      region: 'us-east-1', candidateInstances: 2, stackState: 'OK', targetMode: 'TAG', covered: 2, reporting: 2,
+      configured: true, targetInstanceIds: [], tagKey: 'Monitor', tagValue: 'true',
+    }];
+    mocks.regionPlan.mockResolvedValue({
+      region: 'us-east-1', kind: 'GLOBAL', stackName: 'xp-main', action: 'UPDATE', updateUrl: 'https://console.aws.amazon.com/cloudformation/update',
+      parameters: { TargetMode: 'TAG', ObserveTagKey: 'XamPulse', ObserveTagValue: 'enabled' },
+    });
+    draw(overview, [candidate(1), candidate(2)]);
+
+    expect(screen.getByText('Tag Monitor=true')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Tag key'), { target: { value: 'XamPulse' } });
+    fireEvent.change(screen.getByLabelText('Tag value (optional)'), { target: { value: 'enabled' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review replacement' }));
+
+    expect(mocks.regionPlan).not.toHaveBeenCalled();
+    expect(screen.getByText(/Old target rule:/).parentElement).toHaveTextContent('Tag Monitor=true');
+    expect(screen.getByText(/New target rule:/).parentElement).toHaveTextContent('Tag XamPulse=enabled');
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm replacement for us-east-1' }));
+
+    expect(await screen.findByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toBeInTheDocument();
+    expect(mocks.regionPlan).toHaveBeenCalledWith(42, 'us-east-1', {
+      targetMode: 'TAG', tagKey: 'XamPulse', tagValue: 'enabled',
+    });
+    expect(mocks.addInstances).not.toHaveBeenCalled();
+  });
+});

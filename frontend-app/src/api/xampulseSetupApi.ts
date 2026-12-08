@@ -3,6 +3,7 @@ import type {
   XpAuditEntry, XpBucketCandidate, XpChecklistCheck, XpDemoStatus, XpDisconnectRequest, XpDisconnectResponse,
   XpInstanceCandidate, XpLogSource, XpPage, XpSetupOverview, XpSetupPlanRequest, XpSetupPlanResponse,
   XpStackLink, XpStackStatus, XpVerifyResponse, XpCollectionUpdate, XpRegionPlanRequest,
+  XpAddInstancesRequest, XpAddInstancesResponse,
 } from '../types/xampulse';
 
 /** Setup, onboarding and storage endpoints (contract 2.9). Admin-only calls are enforced server-side. */
@@ -14,6 +15,9 @@ export const xampulseSetupApi = {
   plan: (accountId: number, req: XpSetupPlanRequest) => xpPost<XpSetupPlanResponse>(`/accounts/${accountId}/setup-plan`, req),
   stackStatus: (accountId: number, region?: string) => xpGet<XpStackStatus[]>(`/accounts/${accountId}/stack-status`, { region }),
   verify: (accountId: number) => xpPost<XpVerifyResponse>(`/accounts/${accountId}/verify`, {}),
+  addInstances: (accountId: number, req: XpAddInstancesRequest) =>
+    xpPost<XpAddInstancesResponse>(`/accounts/${accountId}/instances/add`, req),
+  /** Replaces one region's complete target rule. Add EC2 must use addInstances instead. */
   regionPlan: (accountId: number, region: string, req: XpRegionPlanRequest) =>
     xpPost<XpStackLink>(`/accounts/${accountId}/regions/${encodeURIComponent(region)}/plan`, req),
   setCollection: (accountId: number, instanceId: string, u: XpCollectionUpdate) =>

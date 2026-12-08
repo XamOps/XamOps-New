@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { inPageState } from '../../utils/inPageNavigation';
@@ -9,6 +9,8 @@ import { useAudit, useInstanceCandidates, useSetupOverview, useSources, useUsage
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { Card, EmptyState, ErrorState, KpiTile, SkeletonBlock, StatusPill, friendlyError, PageHead } from '../../components/XamPulse/ui/ui';
 import { OnboardingWizard, SnippetBlock } from '../../components/XamPulse/setup/OnboardingWizard';
+import { AddEc2Flow } from '../../components/XamPulse/setup/AddEc2Flow';
+import { ManageExistingEc2 } from '../../components/XamPulse/setup/ManageExistingEc2';
 import { TrustPanel } from '../../components/XamPulse/setup/TrustPanel';
 import { DisconnectDialog } from '../../components/XamPulse/setup/DisconnectDialog';
 import { useIsXpAdmin } from '../../components/XamPulse/shell/useXamTabAccess';
@@ -19,10 +21,11 @@ import type { XpCollectionLevel, XpInstanceCandidate, XpLogSource, XpSetupOvervi
 import { TraceSetupHelp } from '../../components/XamPulse/apm/TraceSetupHelp';
 
 type Sub = 'connect' | 'sources' | 'agents' | 'storage' | 'trust' | 'usage' | 'audit';
+type ConnectAction = 'summary' | 'add' | 'manage';
 const SUBS: [Sub, string][] = [['connect', 'Connect'], ['sources', 'Sources'], ['agents', 'Agents'], ['storage', 'Storage'], ['trust', 'Trust'], ['usage', 'Usage'], ['audit', 'Audit']];
 const AGENT_PILL = { ACTIVE: 'ok', PENDING: 'info', STALE: 'warn', REVOKED: 'crit', NONE: 'nodata' } as const;
 
-const ConnectSummary: React.FC<{ o: XpSetupOverview; onChange: () => void; onDisconnect: () => void; admin: boolean }> = ({ o, onChange, onDisconnect, admin }) => (
+const ConnectSummary: React.FC<{ o: XpSetupOverview; onAdd: () => void; onManage: () => void; onDisconnect: () => void; admin: boolean }> = ({ o, onAdd, onManage, onDisconnect, admin }) => (
   <>
     <div className="xp-grid xp-grid--kpi">
       <KpiTile label="Account state" value={<StatusPill health={o.state === 'CONNECTED' ? 'OK' : o.state === 'DEGRADED' ? 'WARN' : 'NO_DATA'} label={o.state.replaceAll('_', ' ').toLowerCase()} />} hint={`${o.homeRegion ? `Home ${o.homeRegion} · ` : ''}last data ${formatAgo(o.lastDataAt)}`} />
@@ -39,7 +42,8 @@ const ConnectSummary: React.FC<{ o: XpSetupOverview; onChange: () => void; onDis
       </table></div>
     </Card>
     <div className="xp-row">
-      <button type="button" className="xp-btn" onClick={onChange}>Change what is monitored</button>
+      <button type="button" className="xp-btn xp-btn--primary" disabled={!admin} onClick={onAdd} title={admin ? undefined : 'Only administrators can add EC2 instances'}>Add EC2</button>
+      <button type="button" className="xp-btn" disabled={!admin} onClick={onManage} title={admin ? undefined : 'Only administrators can manage existing targets'}>Manage existing</button>
       <button type="button" className="xp-btn xp-btn--danger" disabled={!admin} onClick={onDisconnect} title={admin ? undefined : 'Only administrators can disconnect'}>Disconnect</button>
     </div>
   </>
@@ -306,32 +310,51 @@ const SetupTab: React.FC = () => {
     copy.set('view', next);
     return copy;
   }, { replace: true, state: inPageState(location) }); // stays mounted: see utils/inPageNavigation
-  // Infrastructure "Enable deep monitoring" links here with ?enable=i-1,i-2: open the wizard with them ticked.
-  const enableIds = useMemo(() => (params.get('enable') ?? '').split(',').map((v) => v.trim()).filter((v) => /^i-[0-9a-f]{8,17}$/.test(v)), [params]);
-  const [editing, setEditing] = useState(enableIds.length > 0);
+  // Infrastructure "Enable deep monitoring" links here with ?enable=i-1,i-2. Existing setups use the additive flow;
+  // first-time setup still passes the same IDs into the full onboarding wizard.
+  const enableParam = params.get('enable') ?? '';
+  const enableIds = useMemo(() => Array.from(new Set(enableParam.split(',').map((v) => v.trim()).filter((v) => /^i-[0-9a-f]{8,17}$/.test(v)))), [enableParam]);
+  const enableKey = enableIds.join(',');
+  const [connectAction, setConnectAction] = useState<ConnectAction>(enableIds.length > 0 ? 'add' : 'summary');
+  useEffect(() => { if (enableKey) setConnectAction('add'); }, [enableKey]);
   const [disconnecting, setDisconnecting] = useState(false);
   const [plan, setPlan] = useState<XpSetupPlanResponse | null>(null);
   const status = useXpStatus();
   const seed = useMutation({ mutationFn: (id: number) => xampulseSetupApi.seedDemo(id), onSuccess: () => { void client.invalidateQueries({ queryKey: ['xp'] }); } });
   const usage = useUsage(sub === 'usage' ? account?.cloudAccountId : undefined);
   if (!account) return <EmptyState title="Pick an account" body="Choose an AWS account in the bar above." />;
-  const needsWizard = editing || (setup.data !== undefined && (setup.data.state === 'NOT_SET_UP' || setup.data.state === 'PLANNED'));
+  const firstTimeSetup = setup.data !== undefined && (setup.data.state === 'NOT_SET_UP' || setup.data.state === 'PLANNED');
+  const additiveState = setup.data !== undefined && (setup.data.state === 'CONNECTED' || setup.data.state === 'DEGRADED' || setup.data.state === 'VERIFYING');
+  const visibleAction: ConnectAction = admin && additiveState ? connectAction : 'summary';
+  const closeTargetFlow = () => {
+    setConnectAction('summary');
+    setParams((current) => {
+      const copy = new URLSearchParams(current);
+      copy.delete('enable');
+      return copy;
+    }, { replace: true, state: inPageState(location) });
+    void client.invalidateQueries({ queryKey: ['xp'] });
+  };
 
   return (
     <>
       <PageHead sub="Connect AWS accounts, choose what is collected, and decide where logs live and for how long."
         extra={<div className="xp-seg" role="group" aria-label="Setup sections">{SUBS.map(([id, label]) => <button key={id} type="button" aria-pressed={sub === id} onClick={() => selectSub(id)}>{label}</button>)}</div>} />
       {isXpDemo() && <div className="xp-banner" role="note">DEMO: this account shows generated sample data. Deploy links do not create anything.</div>}
-      {sub === 'connect' && needsWizard && admin && status.data?.demoAvailable && !isXpDemo() && (
+      {sub === 'connect' && firstTimeSetup && admin && status.data?.demoAvailable && !isXpDemo() && (
         <div className="xp-banner" role="note">
           <strong>Just exploring?</strong> Load clearly labelled sample data into this account to see XamPulse with six demo hosts. Remove it any time.{' '}
           <button type="button" className="xp-btn" disabled={seed.isPending} onClick={() => seed.mutate(account.cloudAccountId)}>{seed.isPending ? 'Loading' : 'Load demo data'}</button>
           {seed.error && <span className="xp-err" role="alert"> {friendlyError(seed.error)}</span>}
         </div>
       )}
-      {sub === 'connect' && (setup.isLoading ? <SkeletonBlock height={300} /> : setup.error ? <ErrorState error={setup.error} onRetry={() => { void setup.refetch(); }} /> : needsWizard
+      {sub === 'connect' && (setup.isLoading ? <SkeletonBlock height={300} /> : setup.error ? <ErrorState error={setup.error} onRetry={() => { void setup.refetch(); }} /> : firstTimeSetup
         ? <OnboardingWizard account={account} onPlanned={setPlan} preselect={enableIds} onConnected={() => { void client.invalidateQueries({ queryKey: ['xp'] }); }} />
-        : setup.data && <ConnectSummary o={setup.data} admin={admin} onChange={() => setEditing(true)} onDisconnect={() => setDisconnecting(true)} />)}
+        : setup.data && visibleAction === 'add'
+          ? <AddEc2Flow accountId={account.cloudAccountId} overview={setup.data} preselect={enableIds} onClose={closeTargetFlow} />
+          : setup.data && visibleAction === 'manage'
+            ? <ManageExistingEc2 accountId={account.cloudAccountId} overview={setup.data} onClose={closeTargetFlow} />
+            : setup.data && <ConnectSummary o={setup.data} admin={admin} onAdd={() => setConnectAction('add')} onManage={() => setConnectAction('manage')} onDisconnect={() => setDisconnecting(true)} />)}
       {sub === 'sources' && (
         <>
           <SourcesView accountId={account.cloudAccountId} admin={admin} />

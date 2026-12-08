@@ -1,0 +1,309 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { xampulseSetupApi } from '../../../api/xampulseSetupApi';
+import { useInstanceCandidates, useSetupOverview } from '../../../hooks/xampulse/useXamPulseQueries';
+import type {
+  XpAddInstancesAction, XpInstanceCandidate, XpSetupOverview, XpSetupRegion, XpStackLink,
+} from '../../../types/xampulse';
+import PermissionGapNotice from '../../Shared/PermissionGapNotice';
+import { Card, ErrorState, SkeletonBlock } from '../ui/ui';
+import { INSTANCE_RE, REGION_RE } from './setupLogic';
+
+interface AddEc2FlowProps {
+  accountId: number;
+  overview: XpSetupOverview;
+  preselect?: string[];
+  onClose: () => void;
+}
+
+const plural = (count: number, one: string, many = `${one}s`): string => count === 1 ? one : many;
+
+function eligibilityBlock(candidate: XpInstanceCandidate): string | null {
+  if (candidate.inScope) return null;
+  if (candidate.state.toLowerCase() !== 'running') {
+    if (candidate.state.toLowerCase() === 'stopped') return 'Stopped. Start this instance before adding it.';
+    return `Instance state is ${candidate.state || 'unknown'}. It must be running before it can be added.`;
+  }
+  if (candidate.ssmManaged === false) {
+    return 'Not online in AWS Systems Manager. Bring the managed node online before adding it.';
+  }
+  if (candidate.ssmManaged === null) {
+    return 'Systems Manager status is unknown. Check Systems Manager inventory and any recorded permission gap.';
+  }
+  return null;
+}
+
+const isEligible = (candidate: XpInstanceCandidate): boolean => !candidate.inScope && eligibilityBlock(candidate) === null;
+
+function safeHttpsUrl(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' ? parsed.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function ec2ConsoleUrl(region: string, instanceId: string): string | undefined {
+  if (!REGION_RE.test(region) || !INSTANCE_RE.test(instanceId)) return undefined;
+  return `https://${region}.console.aws.amazon.com/ec2/home?region=${encodeURIComponent(region)}#InstanceDetails:instanceId=${encodeURIComponent(instanceId)}`;
+}
+
+const CopyButton: React.FC<{ label: string; value: string }> = ({ label, value }) => {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard?.writeText(value).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    }).catch(() => setCopied(false));
+  };
+  return <button type="button" className="xp-btn xp-btn--ghost xp-btn--sm" aria-label={label} onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>;
+};
+
+const StackApproval: React.FC<{ link: XpStackLink; region: string }> = ({ link, region }) => {
+  const update = link.action === 'UPDATE';
+  const url = safeHttpsUrl(update ? link.updateUrl : link.quickCreateUrl);
+  const parameters = Object.entries(link.parameters ?? {});
+  return (
+    <div className="xp-banner" style={{ marginTop: 10 }}>
+      <strong>{update ? 'Approve the stack update' : 'Approve the regional stack'} in AWS</strong>
+      <p style={{ margin: '6px 0' }}>
+        {update
+          ? 'The existing target rule is preserved. AWS applies the additive target parameters shown below only after you approve the update.'
+          : 'No live regional stack is available. Approve this stack before an agent can enroll from the selected instance.'}
+      </p>
+      {url
+        ? <a className="xp-btn xp-btn--primary" href={url} target="_blank" rel="noopener noreferrer">Open AWS {update ? 'Update stack' : 'Create stack'} for {region}</a>
+        : <p className="xp-err" role="alert">The backend did not return a valid HTTPS AWS approval link. Refresh and try again.</p>}
+      {parameters.length > 0 && (
+        <div className="xp-table-wrap" style={{ marginTop: 10 }}><table className="xp-table"><caption className="xp-sr">Stack parameters for {region}</caption>
+          <thead><tr><th scope="col">Parameter</th><th scope="col">Full value</th></tr></thead>
+          <tbody>{parameters.map(([key, value]) => <tr key={key}>
+            <td className="xp-mono">{key}</td>
+            <td className="xp-mono" style={{ wordBreak: 'break-all' }}>{value === '' ? '(empty)' : value} <CopyButton label={`Copy ${key}`} value={value} /></td>
+          </tr>)}</tbody>
+        </table></div>
+      )}
+      {update && <p className="xp-muted" style={{ marginBottom: 0 }}>Keep every AWS parameter not listed here unchanged, then submit the update.</p>}
+    </div>
+  );
+};
+
+const TagAction: React.FC<{ action: XpAddInstancesAction }> = ({ action }) => {
+  const tag = `${action.tagKey ?? ''}=${action.tagValue ?? ''}`;
+  return (
+    <div className="xp-banner xp-banner--warn" style={{ marginTop: 10 }}>
+      <strong>Add only this existing target tag in AWS</strong>
+      <div className="xp-row" style={{ margin: '8px 0' }}>
+        <code className="xp-mono">{tag}</code>
+        <CopyButton label={`Copy target tag ${tag}`} value={tag} />
+      </div>
+      <p style={{ margin: '6px 0' }}>Add this key and value to each selected instance. Keep every other instance tag unchanged. The existing XamPulse tag target rule also remains unchanged.</p>
+      <p className="xp-muted">XamOps does not write the tag and does not need additional EC2 tag-write permission.</p>
+      <ul>
+        {action.instanceIds.map((instanceId) => {
+          const url = ec2ConsoleUrl(action.region, instanceId);
+          return <li key={instanceId}>{url
+            ? <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${instanceId} in the EC2 console`}>{instanceId}</a>
+            : <span className="xp-mono">{instanceId}</span>}</li>;
+        })}
+      </ul>
+    </div>
+  );
+};
+
+function PreviewRegion({ region, target, instanceIds }: { region: string; target: XpSetupRegion | undefined; instanceIds: string[] }) {
+  const noLiveStack = !target || target.stackState === 'NONE' || target.stackState === 'FAILED';
+  return (
+    <li className="xp-lane">
+      <strong>{region}</strong> <span className="xp-muted">{instanceIds.join(', ')}</span>
+      {!target || target.configured === false ? (
+        <p style={{ marginBottom: 0 }}>No target rule is configured for this region. The backend will create an explicit additive target, and you must approve the new regional AWS stack.</p>
+      ) : target.targetMode === 'TAG' ? (
+        <>
+          <p style={{ marginBottom: 4 }}>Existing target rule: <code className="xp-mono">{target.tagKey ?? '(key unavailable)'}={target.tagValue ?? ''}</code>.</p>
+          <p style={{ margin: 0 }}>Only this tag is added to the selected instances in AWS. Every other tag and the existing target rule remain unchanged.</p>
+          {noLiveStack && <p className="xp-err">The regional stack is {target.stackState.toLowerCase()}; stack approval is also required.</p>}
+        </>
+      ) : target.targetMode === 'ALL_MANAGED' ? (
+        <p style={{ marginBottom: 0 }}>The existing all-managed rule remains unchanged.{noLiveStack ? ' The regional stack is not live, so AWS stack approval is required.' : ''}</p>
+      ) : (
+        <p style={{ marginBottom: 0 }}>The selected IDs are merged with every existing explicit ID. {noLiveStack ? 'A regional stack is not live, so AWS stack approval is required.' : 'Approve the returned AWS stack update to apply the full merged target set.'}</p>
+      )}
+    </li>
+  );
+}
+
+export const AddEc2Flow: React.FC<AddEc2FlowProps> = ({ accountId, overview, preselect = [], onClose }) => {
+  const candidates = useInstanceCandidates(accountId);
+  const setup = useSetupOverview(accountId);
+  const client = useQueryClient();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [initialised, setInitialised] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [confirmedCandidates, setConfirmedCandidates] = useState<XpInstanceCandidate[] | null>(null);
+  const [confirmedOverview, setConfirmedOverview] = useState<XpSetupOverview | null>(null);
+  const [refreshError, setRefreshError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (!candidates.data || initialised) return;
+    const wanted = new Set(preselect);
+    setSelected(candidates.data.items.filter((candidate) => wanted.has(candidate.instanceId) && isEligible(candidate)).map((candidate) => candidate.instanceId));
+    setInitialised(true);
+  }, [candidates.data, initialised, preselect]);
+
+  const refreshStatus = useCallback(async () => {
+    setRefreshing(true);
+    setRefreshError(false);
+    try {
+      await client.invalidateQueries({ queryKey: ['xp'], refetchType: 'none' });
+      const [setupResult, candidateResult] = await Promise.all([setup.refetch(), candidates.refetch()]);
+      setConfirmedOverview(!setupResult.error && setupResult.data ? setupResult.data : null);
+      setConfirmedCandidates(!candidateResult.error && candidateResult.data ? candidateResult.data.items : null);
+      if (setupResult.error || candidateResult.error) setRefreshError(true);
+    } catch {
+      setConfirmedOverview(null);
+      setConfirmedCandidates(null);
+      setRefreshError(true);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [candidates, client, setup]);
+
+  const add = useMutation({
+    mutationFn: (instanceIds: string[]) => xampulseSetupApi.addInstances(accountId, { instanceIds }),
+    onSuccess: async () => { await refreshStatus(); },
+  });
+
+  const items = candidates.data?.items ?? [];
+  const uniquePreselect = useMemo(() => Array.from(new Set(preselect)), [preselect]);
+  const omitted = useMemo(() => uniquePreselect.flatMap((instanceId) => {
+    const candidate = items.find((item) => item.instanceId === instanceId);
+    if (!candidate) return [{ instanceId, reason: 'Not found in this account’s discovered EC2 inventory.' }];
+    if (candidate.inScope) return [{ instanceId, reason: 'Already monitored; no reselection is needed.' }];
+    const reason = eligibilityBlock(candidate);
+    return reason ? [{ instanceId, reason }] : [];
+  }), [items, uniquePreselect]);
+
+  const selectedCandidates = selected.map((id) => items.find((item) => item.instanceId === id)).filter((item): item is XpInstanceCandidate => item !== undefined);
+  const selectedByRegion = useMemo(() => {
+    const grouped = new Map<string, string[]>();
+    selectedCandidates.forEach((candidate) => grouped.set(candidate.region, [...(grouped.get(candidate.region) ?? []), candidate.instanceId]));
+    return grouped;
+  }, [selectedCandidates]);
+
+  if (candidates.isLoading && !candidates.data) return <SkeletonBlock height={320} label="Finding EC2 instances to add" />;
+  if (candidates.error) return <ErrorState error={candidates.error} onRetry={() => { void candidates.refetch(); }} />;
+
+  if (add.data) {
+    const result = add.data;
+    const actionByInstance = new Map<string, XpAddInstancesAction>();
+    result.actions.forEach((action) => action.instanceIds.forEach((id) => actionByInstance.set(id, action)));
+    const confirmed = (id: string) => confirmedCandidates?.find((candidate) => candidate.instanceId === id);
+    const statusFor = (id: string): string => {
+      const candidate = confirmed(id);
+      const action = actionByInstance.get(id);
+      if (!confirmedCandidates) return 'Waiting for refreshed backend status; enrollment and reporting are not yet confirmed.';
+      if (!candidate) return 'Not present in the refreshed inventory; enrollment and reporting are not confirmed.';
+      if (candidate.inScope && candidate.agent.status === 'ACTIVE') return 'Enrolled and reporting (confirmed by the backend).';
+      if (!candidate.inScope && action?.kind === 'APPLY_TAG_AND_APPROVE_STACK') return 'Pending the target tag and AWS stack approval.';
+      if (!candidate.inScope && action?.kind === 'APPLY_TAG') return 'Pending the target tag in AWS.';
+      if (action?.stackLink) return candidate.inScope
+        ? 'In desired scope; AWS stack approval and agent confirmation are still pending.'
+        : 'Pending AWS stack approval.';
+      if (candidate.inScope) return 'In desired scope; waiting for agent enrollment and reporting.';
+      return 'Not yet confirmed in monitoring scope.';
+    };
+    return (
+      <div className="xp-grid">
+        <Card title="EC2 add request saved" id="xp-add-result">
+          <div className="xp-grid xp-grid--kpi">
+            <div className="xp-lane"><strong>{result.retainedInScope}</strong><span className="xp-cell-sub">existing retained</span></div>
+            <div className="xp-lane"><strong>{result.selectedNew}</strong><span className="xp-cell-sub">new selected</span></div>
+            <div className="xp-lane"><strong>{result.inScopeAfterSave}</strong><span className="xp-cell-sub">target scope after required AWS actions</span></div>
+          </div>
+          {result.alreadyInScope > 0 && <p>{result.alreadyInScope} selected {plural(result.alreadyInScope, 'instance was', 'instances were')} already in scope. The backend kept the target once and created no duplicate enrollment.</p>}
+          {confirmedOverview ? (
+            <p className="xp-banner" role="status">Backend-confirmed now: <strong>{confirmedOverview.instances.inScope} desired in scope</strong>, <strong>{confirmedOverview.instances.enrolled} enrolled</strong>, and <strong>{confirmedOverview.instances.reporting} reporting</strong>.</p>
+          ) : <p className="xp-muted">Current desired, enrolled, and reporting counts could not yet be refreshed.</p>}
+          {refreshError && <p className="xp-err" role="alert">Status refresh was incomplete. The add response is saved, but no new enrollment or reporting claim is shown.</p>}
+        </Card>
+
+        {result.actions.map((action) => <Card key={`${action.region}-${action.kind}`} title={`${action.region} · action required`}>
+          {(action.kind === 'APPLY_TAG' || action.kind === 'APPLY_TAG_AND_APPROVE_STACK') && <TagAction action={action} />}
+          {(action.kind === 'APPROVE_STACK' || action.kind === 'APPLY_TAG_AND_APPROVE_STACK') && (action.stackLink
+            ? <StackApproval link={action.stackLink} region={action.region} />
+            : <p className="xp-err" role="alert">AWS stack approval is required, but no approval link was returned. Refresh and retry the add request.</p>)}
+        </Card>)}
+        {result.actions.length === 0 && <Card><p style={{ margin: 0 }}>The backend returned no AWS action for this request. Refresh status to confirm the current desired scope and agent state.</p></Card>}
+
+        <Card title="Selected instance status" id="xp-add-status">
+          <ul style={{ margin: 0 }}>{selected.map((id) => <li key={id}><code className="xp-mono">{id}</code>: {statusFor(id)}</li>)}</ul>
+          <p className="xp-muted" style={{ marginBottom: 0 }}>XamPulse labels an added instance enrolled and reporting only after refreshed backend data shows it in scope with an active agent.</p>
+        </Card>
+        <div className="xp-row">
+          <button type="button" className="xp-btn" disabled={refreshing} onClick={() => { void refreshStatus(); }}>{refreshing ? 'Refreshing status' : 'Refresh status'}</button>
+          <button type="button" className="xp-btn xp-btn--primary" onClick={onClose}>Done</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (reviewing) {
+    return (
+      <div className="xp-grid">
+        <Card title="Review additive EC2 change" id="xp-add-review">
+          <div className="xp-banner xp-banner--ok" role="status">
+            <strong>{overview.instances.inScope} existing monitored {plural(overview.instances.inScope, 'instance remains', 'instances remain')} monitored. {selected.length} new {plural(selected.length, 'instance will', 'instances will')} be added.</strong>
+          </div>
+          <p>Nothing already monitored will be removed, retagged, unenrolled, or stopped. This operation does not replace a region’s complete target set.</p>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
+            {Array.from(selectedByRegion.entries()).map(([region, ids]) => <PreviewRegion key={region} region={region} instanceIds={ids} target={overview.regions.find((item) => item.region === region)} />)}
+          </ul>
+          {add.error && <div style={{ marginTop: 10 }}><ErrorState error={add.error} compact /></div>}
+          <div className="xp-row" style={{ marginTop: 14 }}>
+            <button type="button" className="xp-btn xp-btn--primary" disabled={add.isPending} onClick={() => add.mutate(selected)}>{add.isPending ? 'Adding EC2 instances' : `Confirm add ${selected.length} ${plural(selected.length, 'instance')}`}</button>
+            <button type="button" className="xp-btn" disabled={add.isPending} onClick={() => setReviewing(false)}>Back</button>
+            <button type="button" className="xp-btn xp-btn--ghost" disabled={add.isPending} onClick={onClose}>Cancel</button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="xp-grid">
+      <Card title="Add EC2 instances" id="xp-add-ec2">
+        <p style={{ marginTop: 0 }}><strong>{overview.instances.inScope} existing monitored {plural(overview.instances.inScope, 'instance remains', 'instances remain')} monitored.</strong> They stay selected by the current target rules and do not need reselection here.</p>
+        <p className="xp-muted">Only discovered instances that are running, online in AWS Systems Manager, and outside the current monitoring scope can be added.</p>
+        {uniquePreselect.length > 0 && <div className="xp-banner" role="note" style={{ marginBottom: 10 }}>
+          <strong>{selected.length} eligible {plural(selected.length, 'instance')} preselected from Infrastructure.</strong>
+          {omitted.length > 0 && <ul>{omitted.map(({ instanceId, reason }) => <li key={instanceId}><code className="xp-mono">{instanceId}</code>: {reason}</li>)}</ul>}
+        </div>}
+        <PermissionGapNotice services={['ec2', 'ssm']} />
+        <div className="xp-table-wrap" style={{ marginTop: 10 }}><table className="xp-table"><caption className="xp-sr">Discovered EC2 instances and add eligibility</caption>
+          <thead><tr><th scope="col">Instance</th><th scope="col">Region</th><th scope="col">EC2 state</th><th scope="col">Monitoring</th></tr></thead>
+          <tbody>{items.map((candidate) => {
+            const eligible = isEligible(candidate);
+            const blocked = eligibilityBlock(candidate);
+            return <tr key={candidate.instanceId}>
+              <td><span className="xp-cell-name">{candidate.name || candidate.instanceId}</span><span className="xp-cell-sub xp-mono">{candidate.instanceId}</span></td>
+              <td>{candidate.region}</td>
+              <td>{candidate.state}<span className="xp-cell-sub">{candidate.ssmManaged === true ? 'SSM online' : candidate.ssmManaged === false ? 'Not SSM online' : 'SSM status unknown'}</span></td>
+              <td>{candidate.inScope ? <strong>Already monitored</strong> : eligible ? (
+                <label className="xp-row"><input type="checkbox" aria-label={`Add ${candidate.instanceId}`} checked={selected.includes(candidate.instanceId)} onChange={(event) => setSelected(event.target.checked ? [...selected, candidate.instanceId] : selected.filter((id) => id !== candidate.instanceId))} /> Add this instance</label>
+              ) : <span className="xp-muted">{blocked}</span>}</td>
+            </tr>;
+          })}</tbody>
+        </table></div>
+        {items.length === 0 && <p className="xp-muted">No EC2 instances were discovered for this account.</p>}
+        <div className="xp-row" style={{ marginTop: 14 }}>
+          <button type="button" className="xp-btn xp-btn--primary" disabled={selected.length === 0} onClick={() => setReviewing(true)}>Review {selected.length} {plural(selected.length, 'addition')}</button>
+          <button type="button" className="xp-btn" onClick={onClose}>Cancel</button>
+        </div>
+      </Card>
+    </div>
+  );
+};
