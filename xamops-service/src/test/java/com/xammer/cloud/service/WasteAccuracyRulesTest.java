@@ -76,6 +76,19 @@ class WasteAccuracyRulesTest {
     }
 
     @Test
+    void ebsReasonSaysWhatChanges() {
+        VolumeConfiguration current = VolumeConfiguration.builder().volumeType("gp3").volumeSize(300)
+                .volumeBaselineIOPS(6000).volumeBaselineThroughput(250).build();
+        VolumeConfiguration target = current.toBuilder().volumeBaselineIOPS(3000).volumeBaselineThroughput(253).build();
+        assertThat(OptimizationService.volumeChangeReason(current, target, "NotOptimized"))
+                .isEqualTo("Lower IOPS 6000 -> 3000; Raise throughput 250 -> 253 MiB/s");
+        VolumeConfiguration gp2 = VolumeConfiguration.builder().volumeType("gp2").volumeSize(100).build();
+        assertThat(OptimizationService.volumeChangeReason(gp2, gp2.toBuilder().volumeType("gp3").build(), "NotOptimized"))
+                .isEqualTo("Change type gp2 -> gp3");
+        assertThat(OptimizationService.volumeChangeReason(gp2, gp2, "NotOptimized")).isEqualTo("NotOptimized");
+    }
+
+    @Test
     void ebsLabelShowsIopsWhenOnlyIopsChange() {
         VolumeConfiguration current = VolumeConfiguration.builder().volumeType("io1").volumeSize(500)
                 .volumeBaselineIOPS(10000).build();

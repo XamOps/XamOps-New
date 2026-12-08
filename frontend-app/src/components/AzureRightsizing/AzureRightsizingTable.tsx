@@ -233,6 +233,12 @@ const AzureRightsizingTable: React.FC<AzureRightsizingTableProps> = ({
                       <p className="font-semibold text-emerald-600">{currencyMeta('Azure', rec.currency).symbol}{rec.monthlySavings.toLocaleString(currencyMeta('Azure', rec.currency).locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                       <p className="text-[11px] text-[rgba(0,0,0,0.35)]">/month</p>
                     </>
+                  ) : rec.savingsUnknown ? (
+                    // Not counted: the price could not be found, or (for a downsize) memory use is
+                    // not reported, so the saving is not established. The solution text says which.
+                    <span className="text-[11px] font-medium text-[rgba(0,0,0,0.4)]" title={rec.solution || undefined}>
+                      Unknown
+                    </span>
                   ) : (
                     <span className="text-[rgba(0,0,0,0.3)]">—</span>
                   )}
@@ -241,6 +247,13 @@ const AzureRightsizingTable: React.FC<AzureRightsizingTableProps> = ({
                 {/* Recommendation */}
                 <div className="col-span-2 text-[12px] text-[rgba(0,0,0,0.55)] leading-relaxed">
                   {rec.problem || '—'}
+                  {/* The solution carries the caveats: confirm memory before a downsize, or that a
+                      reservation and a savings plan cover the same usage. */}
+                  {rec.solution && rec.solution !== rec.problem && (
+                    <p className="mt-0.5 text-[11px] text-[rgba(0,0,0,0.4)] line-clamp-2" title={rec.solution}>
+                      {rec.solution}
+                    </p>
+                  )}
                 </div>
               </div>
             );

@@ -3414,7 +3414,11 @@ public class DashboardDataService {
                     // applied to unattached EBS volumes, which also appear in ebsDiskSavings
                     // below. Deleting and resizing are mutually exclusive, so the full-cost
                     // waste figure wins.
+                    // Only findings that carry a saving. An unpriced one (the oversized-EC2
+                    // finding defers its figure to rightsizing) would otherwise drop the
+                    // resource's rightsizing saving while adding nothing itself.
                     Set<String> wastedResourceIds = wasted.stream()
+                            .filter(DashboardData.WastedResource::isBillableWaste)
                             .map(DashboardData.WastedResource::getResourceId)
                             .filter(id -> id != null && !id.isBlank())
                             .collect(Collectors.toSet());

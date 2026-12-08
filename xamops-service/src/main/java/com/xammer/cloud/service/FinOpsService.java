@@ -496,7 +496,16 @@ public class FinOpsService {
                         double currentDayOfMonth = LocalDate.now().getDayOfMonth();
                         double forecastedSpend = (currentDayOfMonth > 0) ? (mtdSpend / currentDayOfMonth) * daysInMonth
                                 : 0;
+                        // A resource booked at full cost as waste (an idle EC2 instance) is not
+                        // also counted for its downsize saving: removing and resizing it are
+                        // alternatives. Same rule as the dashboard's optimization summary.
+                        java.util.Set<String> wastedIds = wastedResourcesFuture.join().stream()
+                                .filter(DashboardData.WastedResource::isBillableWaste)
+                                .map(DashboardData.WastedResource::getResourceId)
+                                .filter(id -> id != null && !id.isBlank())
+                                .collect(java.util.stream.Collectors.toSet());
                         double rightsizingSavings = rightsizingFuture.join().stream()
+                                .filter(r -> r.getResourceId() == null || !wastedIds.contains(r.getResourceId()))
                                 .mapToDouble(DashboardData.OptimizationRecommendation::getEstimatedMonthlySavings)
                                 .sum();
                         double wasteSavings = wastedResourcesFuture.join().stream()

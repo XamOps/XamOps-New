@@ -1230,6 +1230,9 @@ public class GcpOptimizationService {
                                           List<GcpWasteItem> waste) {
         Set<String> wasteResourceKeys = new HashSet<>();
         for (GcpWasteItem item : waste) {
+            // Only findings that carry a saving: an unpriced or free one adds nothing to the
+            // waste total, so it must not remove the resource's rightsizing saving either.
+            if (!item.isBillableWaste()) continue;
             for (String candidate : new String[] { item.getResourceId(), item.getResourceName() }) {
                 if (candidate != null && !candidate.isBlank()) {
                     wasteResourceKeys.add(shortResourceKey(candidate));
