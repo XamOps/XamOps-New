@@ -110,7 +110,8 @@ describe('Infrastructure (demo)', () => {
     expect(hostsTier).toHaveTextContent('1 of 10 with open incidents');
     fireEvent.click(within(screen.getByRole('region', { name: 'Hosts' })).getByRole('button', { name: /demo-api-2/ }));
     const stack = screen.getByRole('complementary', { name: 'Selected item' });
-    expect(within(stack).getByRole('link', { name: 'Memory above 90% on demo-api-2' })).toBeInTheDocument();
+    // The demo incident is the predefined memory incident (renamed in "expose predefined incidents").
+    expect(within(stack).getByRole('link', { name: 'Memory usage spike on demo-api-2' })).toBeInTheDocument();
     expect(within(within(stack).getByRole('region', { name: 'Runs on' })).getByRole('button', { name: 'us-east-1b' })).toBeInTheDocument();
     const runsHere = within(stack).getByRole('region', { name: 'Runs here' });
     expect(within(runsHere).getByRole('list', { name: 'Processes on demo-api-2' })).toBeInTheDocument();
