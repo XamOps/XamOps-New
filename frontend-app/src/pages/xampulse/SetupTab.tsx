@@ -21,12 +21,27 @@ import type { XpCollectionLevel, XpInstanceCandidate, XpLogSource, XpSetupOvervi
 import { TraceSetupHelp } from '../../components/XamPulse/apm/TraceSetupHelp';
 
 type Sub = 'connect' | 'sources' | 'agents' | 'storage' | 'trust' | 'usage' | 'audit';
-type ConnectAction = 'summary' | 'add' | 'manage';
+type ConnectAction = 'summary' | 'add' | 'manage' | 'reconnect';
 const SUBS: [Sub, string][] = [['connect', 'Connect'], ['sources', 'Sources'], ['agents', 'Agents'], ['storage', 'Storage'], ['trust', 'Trust'], ['usage', 'Usage'], ['audit', 'Audit']];
 const AGENT_PILL = { ACTIVE: 'ok', PENDING: 'info', STALE: 'warn', REVOKED: 'crit', NONE: 'nodata' } as const;
+const cloudFormationConsoleUrl = (region: string): string | undefined => /^[a-z]{2}(?:-gov)?-[a-z]+-\d$/.test(region)
+  ? `https://${region}.console.aws.amazon.com/cloudformation/home?region=${encodeURIComponent(region)}#/stacks` : undefined;
 
-const ConnectSummary: React.FC<{ o: XpSetupOverview; onAdd: () => void; onManage: () => void; onDisconnect: () => void; admin: boolean }> = ({ o, onAdd, onManage, onDisconnect, admin }) => (
-  <>
+const ConnectSummary: React.FC<{
+  o: XpSetupOverview; onAdd: () => void; onManage: () => void; onReconnect: () => void; onDisconnect: () => void; admin: boolean;
+}> = ({ o, onAdd, onManage, onReconnect, onDisconnect, admin }) => {
+  const disconnected = o.state === 'DISCONNECTED';
+  const blockedRegion = o.regions.find((region) => region.pendingTargetChange)
+    ?? o.regions.find((region) => region.stackState === 'DEPLOYING')
+    ?? o.regions.find((region) => region.stackState === 'FAILED');
+  const addReason = disconnected ? 'Reconnect the account before adding EC2 instances.'
+    : o.state === 'DEPLOYING' ? 'Wait for the account stack deployment to finish before adding EC2 instances.'
+      : blockedRegion?.pendingTargetChange ? `Apply or restore the pending Manage change in ${blockedRegion.region} before adding EC2 instances.`
+        : blockedRegion?.stackState === 'DEPLOYING' ? `Wait for the stack deployment in ${blockedRegion.region} to finish before adding EC2 instances.`
+          : blockedRegion?.stackState === 'FAILED' ? `Repair or delete the failed existing stack in ${blockedRegion.region} before adding EC2 instances.` : undefined;
+  const manageReason = disconnected ? 'Reconnect the account before managing targets.'
+    : o.state === 'DEPLOYING' ? 'Wait for the account stack deployment to finish before managing targets.' : undefined;
+  return <>
     <div className="xp-grid xp-grid--kpi">
       <KpiTile label="Account state" value={<StatusPill health={o.state === 'CONNECTED' ? 'OK' : o.state === 'DEGRADED' ? 'WARN' : 'NO_DATA'} label={o.state.replaceAll('_', ' ').toLowerCase()} />} hint={`${o.homeRegion ? `Home ${o.homeRegion} · ` : ''}last data ${formatAgo(o.lastDataAt)}`} />
       <KpiTile label="Discovered" value={o.instances.total} hint="EC2 instances" />
@@ -38,16 +53,19 @@ const ConnectSummary: React.FC<{ o: XpSetupOverview; onAdd: () => void; onManage
     <Card title="Regions" id="xp-regions">
       <div className="xp-table-wrap"><table className="xp-table"><caption className="xp-sr">Regions</caption>
         <thead><tr><th scope="col">Region</th><th scope="col">Stack</th><th scope="col">Targeting</th><th scope="col" className="xp-num">Covered</th><th scope="col" className="xp-num">Reporting</th></tr></thead>
-        <tbody>{o.regions.map((r) => <tr key={r.region}><td>{r.region}</td><td><StatusPill health={r.stackState === 'OK' ? 'OK' : r.stackState === 'FAILED' ? 'CRIT' : r.stackState === 'DEPLOYING' ? 'WARN' : 'NO_DATA'} label={r.stackState.toLowerCase()} /></td><td>{r.targetMode.replace('_', ' ').toLowerCase()}</td><td className="xp-num">{r.covered} / {r.candidateInstances}</td><td className="xp-num">{r.reporting}</td></tr>)}</tbody>
+        <tbody>{o.regions.map((r) => <tr key={r.region}><td>{r.region}</td><td><StatusPill health={r.stackState === 'OK' ? 'OK' : r.stackState === 'FAILED' ? 'CRIT' : r.stackState === 'DEPLOYING' ? 'WARN' : 'NO_DATA'} label={r.stackState.toLowerCase()} />{r.pendingTargetChange && <span className="xp-cell-sub">Manage change pending</span>}</td><td>{r.targetMode.replace('_', ' ').toLowerCase()}</td><td className="xp-num">{r.covered} / {r.candidateInstances}</td><td className="xp-num">{r.reporting}</td></tr>)}</tbody>
       </table></div>
     </Card>
     <div className="xp-row">
-      <button type="button" className="xp-btn xp-btn--primary" disabled={!admin} onClick={onAdd} title={admin ? undefined : 'Only administrators can add EC2 instances'}>Add EC2</button>
-      <button type="button" className="xp-btn" disabled={!admin} onClick={onManage} title={admin ? undefined : 'Only administrators can manage existing targets'}>Manage existing</button>
+      {disconnected ? <button type="button" className="xp-btn xp-btn--primary" disabled={!admin} onClick={onReconnect} title={admin ? undefined : 'Only administrators can reconnect'}>Reconnect</button> : <>
+        <button type="button" className="xp-btn xp-btn--primary" disabled={!admin || !!addReason} onClick={onAdd} title={!admin ? 'Only administrators can add EC2 instances' : addReason}>Add EC2</button>
+        <button type="button" className="xp-btn" disabled={!admin || !!manageReason} onClick={onManage} title={!admin ? 'Only administrators can manage existing targets' : manageReason}>Manage existing</button>
+      </>}
       <button type="button" className="xp-btn xp-btn--danger" disabled={!admin} onClick={onDisconnect} title={admin ? undefined : 'Only administrators can disconnect'}>Disconnect</button>
     </div>
-  </>
-);
+    {addReason && <p className="xp-muted" role="note">{addReason}{blockedRegion?.stackState === 'FAILED' && cloudFormationConsoleUrl(blockedRegion.region) && <> <a href={cloudFormationConsoleUrl(blockedRegion.region)} target="_blank" rel="noopener noreferrer">Open the existing stack list.</a></>}</p>}
+  </>;
+};
 
 /** Account switch for the eBPF tracer the install document adds to each covered Linux server. */
 const AppTracingSwitch: React.FC<{ accountId: number; o: XpSetupOverview | undefined; admin: boolean }> = ({ accountId, o, admin }) => {
@@ -324,8 +342,15 @@ const SetupTab: React.FC = () => {
   const usage = useUsage(sub === 'usage' ? account?.cloudAccountId : undefined);
   if (!account) return <EmptyState title="Pick an account" body="Choose an AWS account in the bar above." />;
   const firstTimeSetup = setup.data !== undefined && (setup.data.state === 'NOT_SET_UP' || setup.data.state === 'PLANNED');
+  const disconnected = setup.data?.state === 'DISCONNECTED';
   const additiveState = setup.data !== undefined && (setup.data.state === 'CONNECTED' || setup.data.state === 'DEGRADED' || setup.data.state === 'VERIFYING');
-  const visibleAction: ConnectAction = admin && additiveState ? connectAction : 'summary';
+  const addBlockedByRegion = setup.data?.regions.some((region) => region.pendingTargetChange
+    || region.stackState === 'DEPLOYING' || region.stackState === 'FAILED') === true;
+  const addAllowed = additiveState && !addBlockedByRegion;
+  const visibleAction: ConnectAction = !admin ? 'summary'
+    : connectAction === 'add' && addAllowed ? 'add'
+      : connectAction === 'manage' && additiveState ? 'manage'
+        : connectAction === 'reconnect' && disconnected ? 'reconnect' : 'summary';
   const closeTargetFlow = () => {
     setConnectAction('summary');
     setParams((current) => {
@@ -348,13 +373,13 @@ const SetupTab: React.FC = () => {
           {seed.error && <span className="xp-err" role="alert"> {friendlyError(seed.error)}</span>}
         </div>
       )}
-      {sub === 'connect' && (setup.isLoading ? <SkeletonBlock height={300} /> : setup.error ? <ErrorState error={setup.error} onRetry={() => { void setup.refetch(); }} /> : firstTimeSetup
+      {sub === 'connect' && (setup.isLoading ? <SkeletonBlock height={300} /> : setup.error ? <ErrorState error={setup.error} onRetry={() => { void setup.refetch(); }} /> : firstTimeSetup || visibleAction === 'reconnect'
         ? <OnboardingWizard account={account} onPlanned={setPlan} preselect={enableIds} onConnected={() => { void client.invalidateQueries({ queryKey: ['xp'] }); }} />
         : setup.data && visibleAction === 'add'
           ? <AddEc2Flow key={account.cloudAccountId} accountId={account.cloudAccountId} overview={setup.data} preselect={enableIds} onClose={closeTargetFlow} />
           : setup.data && visibleAction === 'manage'
             ? <ManageExistingEc2 key={account.cloudAccountId} accountId={account.cloudAccountId} overview={setup.data} onClose={closeTargetFlow} />
-            : setup.data && <ConnectSummary o={setup.data} admin={admin} onAdd={() => setConnectAction('add')} onManage={() => setConnectAction('manage')} onDisconnect={() => setDisconnecting(true)} />)}
+            : setup.data && <ConnectSummary o={setup.data} admin={admin} onAdd={() => setConnectAction('add')} onManage={() => setConnectAction('manage')} onReconnect={() => setConnectAction('reconnect')} onDisconnect={() => setDisconnecting(true)} />)}
       {sub === 'sources' && (
         <>
           <SourcesView accountId={account.cloudAccountId} admin={admin} />

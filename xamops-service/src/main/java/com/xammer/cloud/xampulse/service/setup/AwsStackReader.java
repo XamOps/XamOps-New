@@ -41,6 +41,8 @@ public class AwsStackReader implements StackReader {
             for (Output o : s.outputs()) {
                 outputs.put(o.outputKey(), o.outputValue());
             }
+            Map<String, String> parameters = new LinkedHashMap<>();
+            s.parameters().forEach(parameter -> parameters.put(parameter.parameterKey(), parameter.parameterValue()));
             List<String> events = new ArrayList<>();
             String status = s.stackStatusAsString();
             if (!"CREATE_COMPLETE".equals(status) && !"UPDATE_COMPLETE".equals(status)) {
@@ -54,7 +56,7 @@ public class AwsStackReader implements StackReader {
                     }
                 }
             }
-            return Optional.of(new Stack(status, s.stackStatusReason(), s.stackId(), outputs, events));
+            return Optional.of(new Stack(status, s.stackStatusReason(), s.stackId(), outputs, events, parameters));
         } catch (CloudFormationException e) {
             String msg = e.getMessage() == null ? "" : e.getMessage();
             if (e.statusCode() == 400 && msg.contains("does not exist")) {

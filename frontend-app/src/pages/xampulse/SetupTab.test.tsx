@@ -119,6 +119,45 @@ describe('SetupTab EC2 target actions', () => {
     expect(screen.getByRole('textbox', { name: 'Manage account draft' })).toHaveValue('42');
   });
 
+  it('offers Reconnect for a disconnected account and keeps Add and Manage unavailable', async () => {
+    mocks.setup.mockReturnValue({ data: overview('DISCONNECTED'), isLoading: false, error: null, refetch: vi.fn() });
+    draw('/xampulse/setup?view=connect&enable=i-00000000000000007');
+
+    expect(await screen.findByRole('button', { name: 'Reconnect' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Add EC2' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Manage existing' })).toBeNull();
+    expect(screen.getByRole('note')).toHaveTextContent(/Reconnect the account before adding EC2 instances/);
+    expect(screen.queryByRole('region', { name: 'Add EC2 flow' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+    expect(await screen.findByRole('region', { name: 'First-time onboarding' })).toBeInTheDocument();
+  });
+
+  it('disables target changes while the account is deploying, including deep links', async () => {
+    const deploying = overview('DEPLOYING');
+    deploying.regions[0].stackState = 'DEPLOYING';
+    mocks.setup.mockReturnValue({ data: deploying, isLoading: false, error: null, refetch: vi.fn() });
+    draw('/xampulse/setup?view=connect&enable=i-00000000000000007');
+
+    expect(await screen.findByRole('button', { name: 'Add EC2' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Manage existing' })).toBeDisabled();
+    expect(screen.getByRole('note')).toHaveTextContent(/Wait for the account stack deployment to finish/);
+    expect(screen.queryByRole('region', { name: 'Add EC2 flow' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Manage existing flow' })).toBeNull();
+  });
+
+  it('blocks Add for an existing failed stack and links to repair it instead of creating another', async () => {
+    const failed = overview('CONNECTED');
+    failed.regions[0].stackState = 'FAILED';
+    mocks.setup.mockReturnValue({ data: failed, isLoading: false, error: null, refetch: vi.fn() });
+    draw();
+
+    expect(await screen.findByRole('button', { name: 'Add EC2' })).toBeDisabled();
+    expect(screen.getByRole('note')).toHaveTextContent(/Repair or delete the failed existing stack/);
+    expect(screen.getByRole('link', { name: 'Open the existing stack list.' })).toHaveAttribute('href', expect.stringContaining('cloudformation'));
+    expect(screen.queryByRole('region', { name: 'Add EC2 flow' })).toBeNull();
+  });
+
   it('does not let a non-admin deep link bypass the gated controls', async () => {
     mocks.admin.mockReturnValue(false);
     draw('/xampulse/setup?view=connect&enable=i-00000000000000007');

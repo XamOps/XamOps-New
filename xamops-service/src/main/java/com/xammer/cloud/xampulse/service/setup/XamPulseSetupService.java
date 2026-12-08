@@ -101,10 +101,11 @@ public class XamPulseSetupService {
             int reporting = (int) e.getValue().stream().filter(c -> "ACTIVE".equals(c.agent().status())).count();
             List<String> targetIds = row != null && (row.getTargetMode() == null || "INSTANCES".equals(row.getTargetMode()))
                     ? targetIdsOf(row) : null;
-            regionOut.add(new XpSetupRegion(e.getKey(), e.getValue().size(), row == null ? "NONE" : stackState(row.getState()),
+            regionOut.add(new XpSetupRegion(e.getKey(), e.getValue().size(), row == null ? "NONE" : XpTargetState.stackState(row.getState()),
                     row == null ? "INSTANCES" : row.getTargetMode(), covered, reporting, row != null, targetIds,
                     row != null && "TAG".equals(row.getTargetMode()) ? row.getObserveTagKey() : null,
-                    row != null && "TAG".equals(row.getTargetMode()) ? row.getObserveTagValue() : null));
+                    row != null && "TAG".equals(row.getTargetMode()) ? row.getObserveTagValue() : null,
+                    row != null && XpTargetState.pending(row), XpTargetState.revision(row)));
         }
         int total = all.size();
         int running = (int) all.stream().filter(c -> "running".equals(c.state())).count();
@@ -134,13 +135,6 @@ public class XamPulseSetupService {
                 c == null ? null : c.getArchiveLastError(), c == null ? null : c.getArchiveWatermark());
     }
 
-    private static String stackState(String s) {
-        return s == null ? "NONE" : switch (s) {
-            case "OK", "DEPLOYING", "FAILED" -> s;
-            default -> "NONE";
-        };
-    }
-
     // ------------------------------------------------------------------ plan
 
     @Transactional
@@ -154,7 +148,7 @@ public class XamPulseSetupService {
         templates.desiredStateUrl();
         xamopsAccountId();
 
-        XpAccountConfig cfg = configs.findByCloudAccountId(account.getId()).orElseGet(() -> {
+        XpAccountConfig cfg = configs.findByCloudAccountIdForUpdate(account.getId()).orElseGet(() -> {
             XpAccountConfig c = new XpAccountConfig();
             c.setCloudAccountId(account.getId());
             c.setState(XpAccountState.NOT_SET_UP.name());
@@ -204,22 +198,30 @@ public class XamPulseSetupService {
         Map<String, XpSetupPlanRequest.RegionSelection> byRegion = new LinkedHashMap<>();
         req.regions().forEach(r -> byRegion.put(r.region(), r));
         XpSetupPlanRequest.RegionSelection home = byRegion.get(req.homeRegion());
-        Optional<XpAccountRegion> homeLive = live ? liveStack(account.getId(), req.homeRegion()) : Optional.empty();
+        XpSetupPlanRequest.RegionSelection persistedHome = home == null
+                ? new XpSetupPlanRequest.RegionSelection(req.homeRegion(), "INSTANCES", List.of(), null, null, null)
+                : home;
+        Optional<XpAccountRegion> homeCurrent = live ? regions.findByCloudAccountIdAndRegion(account.getId(), req.homeRegion()) : Optional.empty();
+        Optional<XpAccountRegion> homeLive = homeCurrent.filter(r -> "OK".equals(XpTargetState.stackState(r.getState())));
+        boolean homeTargetChanged = homeCurrent.map(r -> !sameTarget(r, persistedHome)).orElse(true);
         Map<String, String> homeBefore = homeLive.map(r -> mutableParams(selectionOf(r), previousRetention, stackOwnsBucket)).orElse(Map.of());
         stacks.add(stackLink(req.homeRegion(), "GLOBAL", cfg.getStackName(), homeLive, templates.templateUrl(globalTpl),
                 globalParams(aws, cfg, req, externalId, kmsMode, keyArn, home, v.chunks().getOrDefault(req.homeRegion(), List.of())),
                 homeBefore, mutableParams(home, req.retention(), stackOwnsBucket)));
-        upsertRegion(account.getId(), req.homeRegion(), "GLOBAL", cfg.getStackName(), globalTpl, home);
+        upsertRegion(account.getId(), req.homeRegion(), "GLOBAL", cfg.getStackName(), globalTpl, persistedHome,
+                live && homeTargetChanged);
         for (XpSetupPlanRequest.RegionSelection r : req.regions()) {
             if (r.region().equals(req.homeRegion())) {
                 continue;
             }
             String name = templates.regionalStackName(aws, r.region());
-            Optional<XpAccountRegion> regLive = live ? liveStack(account.getId(), r.region()) : Optional.empty();
+            Optional<XpAccountRegion> current = live ? regions.findByCloudAccountIdAndRegion(account.getId(), r.region()) : Optional.empty();
+            Optional<XpAccountRegion> regLive = current.filter(row -> "OK".equals(XpTargetState.stackState(row.getState())));
+            boolean targetChanged = current.map(row -> !sameTarget(row, r)).orElse(true);
             Map<String, String> regBefore = regLive.map(row -> mutableParams(selectionOf(row), null, false)).orElse(Map.of());
             stacks.add(stackLink(r.region(), "REGIONAL", name, regLive, templates.templateUrl(regionalTpl),
                     regionalParams(r, v.chunks().getOrDefault(r.region(), List.of())), regBefore, mutableParams(r, null, false)));
-            upsertRegion(account.getId(), r.region(), "REGIONAL", name, regionalTpl, r);
+            upsertRegion(account.getId(), r.region(), "REGIONAL", name, regionalTpl, r, live && targetChanged);
         }
         if (req.sources() != null) {
             sources.replace(account.getId(), sourceViews(req.sources()));
@@ -249,9 +251,12 @@ public class XamPulseSetupService {
         if (region == null || !SetupPlanValidator.REGION.matcher(region).matches()) {
             throw XamPulseException.invalid("That is not a valid AWS region.");
         }
-        XpAccountConfig cfg = configs.findByCloudAccountId(account.getId()).orElseThrow(XamPulseException::notSetUp);
+        XpAccountConfig cfg = configs.findByCloudAccountIdForUpdate(account.getId()).orElseThrow(XamPulseException::notSetUp);
         if (SetupStateMachine.parse(cfg.getState()) == XpAccountState.NOT_SET_UP || SetupStateMachine.parse(cfg.getState()) == XpAccountState.DISCONNECTED) {
             throw XamPulseException.notSetUp();
+        }
+        if (req == null) {
+            throw XamPulseException.invalid("Choose a target rule.");
         }
         List<String> errors = new ArrayList<>();
         List<List<String>> chunks = validator.target(region, req.targetMode(), req.instanceIds(), req.tagKey(), req.tagValue(),
@@ -259,30 +264,52 @@ public class XamPulseSetupService {
         if (!errors.isEmpty()) {
             throw new XamPulseException("XP_INVALID_REQUEST", 400, errors.get(0), Map.of("errors", errors));
         }
-        String aws = account.getAwsAccountId();
         XpSetupPlanRequest.RegionSelection sel = new XpSetupPlanRequest.RegionSelection(region, req.targetMode(), req.instanceIds(),
                 req.tagKey(), req.tagValue(), req.confirmAllManaged());
+        Optional<XpAccountRegion> current = regions.findByCloudAccountIdAndRegion(account.getId(), region);
+        if (current.isPresent() && (req.expectedTargetRevision() == null
+                || !req.expectedTargetRevision().equals(XpTargetState.revision(current.get())))) {
+            throw XamPulseException.conflict("The target changed after this Manage draft was opened. Refresh Setup and review the current target before replacing it.");
+        }
+        if (current.isPresent()) {
+            XpAccountRegion row = current.get();
+            String stackState = XpTargetState.stackState(row.getState());
+            if ("DEPLOYING".equals(stackState)) {
+                throw XamPulseException.conflict("The AWS stack is still deploying. Wait for it to finish, refresh Setup, and then manage the target.");
+            }
+            if ("FAILED".equals(stackState)) {
+                throw XamPulseException.conflict("The existing AWS stack failed. Repair or delete that stack in AWS, refresh Setup, and then manage the target.");
+            }
+            if (XpTargetState.pending(row)) {
+                if (!sameTarget(row, sel)) {
+                    throw XamPulseException.conflict("A Manage target replacement is already pending. Apply it in AWS or restore the deployed target before starting another replacement.");
+                }
+                XpStackLink link = pendingStackLink(account, cfg, row, sel, chunks);
+                audit.record(user, account.getId(), "setup.region-plan", "region=" + region + " mode=" + req.targetMode(), ip);
+                return link;
+            }
+        }
+
+        String aws = account.getAwsAccountId();
+        Optional<XpAccountRegion> live = current.filter(r -> "OK".equals(XpTargetState.stackState(r.getState())));
+        Map<String, String> before = live.map(r -> mutableParams(selectionOf(r), null, false)).orElse(Map.of());
+        boolean home = region.equals(cfg.getHomeRegion());
+        XamPulseTemplateService.Template tpl = templates.template(!home);
+        String kind = home ? "GLOBAL" : "REGIONAL";
+        String name = home ? cfg.getStackName() : templates.regionalStackName(aws, region);
+        Map<String, String> after = mutableParams(sel, null, false);
         XpStackLink link;
-        Optional<XpAccountRegion> live = liveStack(account.getId(), region);
-        if (region.equals(cfg.getHomeRegion())) {
-            // The home region's targets live in the global stack: update that stack with the new targets.
-            XamPulseTemplateService.Template tpl = templates.template(false);
-            Map<String, String> before = live.map(r -> mutableParams(selectionOf(r), null, false)).orElse(Map.of());
-            upsertRegion(account.getId(), region, "GLOBAL", cfg.getStackName(), tpl, sel);
+        if (home) {
             XpSetupPlanRequest asPlan = new XpSetupPlanRequest(
                     new XpSetupPlanRequest.Bucket(cfg.getBucketMode(), cfg.getBucketName(), cfg.getBucketRegion()),
                     new XpSetupPlanRequest.Kms(kmsModeOf(cfg), cfg.getKmsKeyArn()), cfg.getHomeRegion(), List.of(sel), retentionOf(cfg), null);
-            link = stackLink(region, "GLOBAL", cfg.getStackName(), live, templates.templateUrl(tpl),
+            link = stackLink(region, kind, name, live, templates.templateUrl(tpl),
                     globalParams(aws, cfg, asPlan, externalIds.getOrCreate(cfg), kmsParam(kmsModeOf(cfg)), cfg.getKmsKeyArn(), sel, chunks),
-                    before, mutableParams(sel, null, false));
+                    before, after);
         } else {
-            XamPulseTemplateService.Template tpl = templates.template(true);
-            String name = templates.regionalStackName(aws, region);
-            Map<String, String> before = live.map(r -> mutableParams(selectionOf(r), null, false)).orElse(Map.of());
-            upsertRegion(account.getId(), region, "REGIONAL", name, tpl, sel);
-            link = stackLink(region, "REGIONAL", name, live, templates.templateUrl(tpl), regionalParams(sel, chunks),
-                    before, mutableParams(sel, null, false));
+            link = stackLink(region, kind, name, live, templates.templateUrl(tpl), regionalParams(sel, chunks), before, after);
         }
+        upsertRegion(account.getId(), region, kind, name, tpl, sel, true);
         audit.record(user, account.getId(), "setup.region-plan", "region=" + region + " mode=" + req.targetMode(), ip);
         return link;
     }
@@ -357,8 +384,10 @@ public class XamPulseSetupService {
                 if (!"running".equalsIgnoreCase(candidate.state())) {
                     errors.add(instanceId + " must be running before it can be added.");
                 }
-                if (!Boolean.TRUE.equals(candidate.ssmManaged())) {
+                if (Boolean.FALSE.equals(candidate.ssmManaged())) {
                     errors.add(instanceId + " must be online in AWS Systems Manager before it can be added.");
+                } else if (candidate.ssmManaged() == null) {
+                    errors.add(instanceId + " cannot be added because Systems Manager eligibility could not be confirmed. Check the recorded SSM permission gap and retry discovery.");
                 }
             }
             idsByRegion.computeIfAbsent(candidate.region(), ignored -> new ArrayList<>()).add(instanceId);
@@ -369,17 +398,32 @@ public class XamPulseSetupService {
             XpAccountRegion row = rowByRegion.get(entry.getKey());
             String mode = row == null || row.getTargetMode() == null ? "INSTANCES" : row.getTargetMode();
             if ("INSTANCES".equals(mode)) {
-                LinkedHashSet<String> merged = new LinkedHashSet<>(row == null ? List.of() : targetIdsOf(row));
-                merged.addAll(entry.getValue());
+                List<String> merged = XpTargetState.unionTargetIds(row, entry.getValue());
                 if (merged.size() > SetupPlanValidator.MAX_IDS_PER_REGION) {
                     errors.add(entry.getKey() + " would have more than " + SetupPlanValidator.MAX_IDS_PER_REGION
                             + " explicit instance targets. Use the existing tag or all-managed targeting options instead.");
                 }
-                mergedExplicitIds.put(entry.getKey(), List.copyOf(merged));
+                mergedExplicitIds.put(entry.getKey(), merged);
             }
         }
         if (!errors.isEmpty()) {
             throw new XamPulseException("XP_INVALID_REQUEST", 400, errors.get(0), Map.of("errors", List.copyOf(errors)));
+        }
+        for (String region : idsByRegion.keySet()) {
+            XpAccountRegion row = rowByRegion.get(region);
+            if (XpTargetState.pending(row)) {
+                throw XamPulseException.conflict("A Manage target replacement is pending in " + region
+                        + ". Apply it in AWS or restore the deployed target before adding EC2 instances.");
+            }
+            String stackState = row == null ? "NONE" : XpTargetState.stackState(row.getState());
+            if ("DEPLOYING".equals(stackState)) {
+                throw XamPulseException.conflict("The AWS stack in " + region
+                        + " is still deploying. Wait for it to finish, refresh Setup, and then add the instance.");
+            }
+            if ("FAILED".equals(stackState)) {
+                throw XamPulseException.conflict("The existing AWS stack in " + region
+                        + " failed. Repair or delete that stack in AWS, refresh Setup, and then add the instance.");
+            }
         }
 
         List<XpAddInstancesResponse.RegionAction> actions = new ArrayList<>();
@@ -391,7 +435,7 @@ public class XamPulseSetupService {
             switch (mode) {
                 case "TAG" -> {
                     boolean needsTag = selected.stream().anyMatch(id -> !Boolean.TRUE.equals(scopeBefore.get(id)));
-                    boolean needsStackApproval = !"OK".equals(row.getState());
+                    boolean needsStackApproval = "NONE".equals(XpTargetState.stackState(row.getState()));
                     if (needsTag || needsStackApproval) {
                         XpSetupPlanRequest.RegionSelection selection = selectionOf(row);
                         XpStackLink stackLink = needsStackApproval
@@ -405,7 +449,7 @@ public class XamPulseSetupService {
                     }
                 }
                 case "ALL_MANAGED" -> {
-                    if (!"OK".equals(row.getState())) {
+                    if ("NONE".equals(XpTargetState.stackState(row.getState()))) {
                         XpSetupPlanRequest.RegionSelection selection = selectionOf(row);
                         actions.add(new XpAddInstancesResponse.RegionAction(region,
                                 XpAddInstancesResponse.ActionKind.APPROVE_STACK, selected, null, null,
@@ -508,15 +552,13 @@ public class XamPulseSetupService {
                 Boolean.TRUE.equals(candidate.ssmManaged()));
     }
 
+    private static boolean sameTarget(XpAccountRegion row, XpSetupPlanRequest.RegionSelection selection) {
+        return selection == null || XpTargetState.sameTarget(row, selection.targetMode(), selection.instanceIds(),
+                selection.tagKey(), selection.tagValue());
+    }
+
     private static List<String> targetIdsOf(XpAccountRegion row) {
-        if (row == null || row.getTargetInstanceIdsJson() == null || row.getTargetInstanceIdsJson().isBlank()) {
-            return List.of();
-        }
-        try {
-            return new ArrayList<>(JSON.readValue(row.getTargetInstanceIdsJson(), new TypeReference<List<String>>() {}));
-        } catch (Exception e) {
-            return List.of();
-        }
+        return XpTargetState.targetIds(row);
     }
 
     private XpAccountRegion newExplicitRegion(CloudAccount account, XpAccountConfig cfg, String region, List<String> instanceIds) {
@@ -535,6 +577,34 @@ public class XamPulseSetupService {
         return row;
     }
 
+    private XpStackLink pendingStackLink(CloudAccount account, XpAccountConfig cfg, XpAccountRegion row,
+                                         XpSetupPlanRequest.RegionSelection selection, List<List<String>> chunks) {
+        if (!"OK".equals(XpTargetState.stackState(row.getState()))) {
+            return additiveStackLink(account, cfg, row, selection, chunks);
+        }
+        String region = row.getRegion();
+        boolean home = Objects.equals(region, cfg.getHomeRegion());
+        String kind = row.getKind() == null ? (home ? "GLOBAL" : "REGIONAL") : row.getKind();
+        String defaultName = home ? cfg.getStackName() : templates.regionalStackName(account.getAwsAccountId(), region);
+        String stackName = row.getStackName() == null || row.getStackName().isBlank() ? defaultName : row.getStackName();
+        String stackId = row.getStackId() == null || row.getStackId().isBlank() ? stackName : row.getStackId();
+        return XpStackLink.update(region, kind, stackName, templates.updateStackUrl(region, stackId),
+                completeTargetParams(selection, chunks));
+    }
+
+    private static Map<String, String> completeTargetParams(XpSetupPlanRequest.RegionSelection selection,
+                                                             List<List<String>> chunks) {
+        Map<String, String> parameters = new LinkedHashMap<>(targetParams(selection, chunks));
+        for (int index = 0; index < 10; index++) {
+            parameters.putIfAbsent(index == 0 ? "InstanceIds" : "InstanceIds" + (index + 1), "");
+        }
+        if (selection == null || !"TAG".equals(selection.targetMode())) {
+            parameters.putIfAbsent("ObserveTagKey", "");
+            parameters.putIfAbsent("ObserveTagValue", "");
+        }
+        return parameters;
+    }
+
     /** Add always returns the complete target parameters; a repeated request can therefore resume an unapproved update. */
     private XpStackLink additiveStackLink(CloudAccount account, XpAccountConfig cfg, XpAccountRegion row,
                                           XpSetupPlanRequest.RegionSelection selection, List<List<String>> chunks) {
@@ -543,10 +613,17 @@ public class XamPulseSetupService {
         String kind = row.getKind() == null ? (home ? "GLOBAL" : "REGIONAL") : row.getKind();
         String defaultName = home ? cfg.getStackName() : templates.regionalStackName(account.getAwsAccountId(), region);
         String stackName = row.getStackName() == null || row.getStackName().isBlank() ? defaultName : row.getStackName();
-        if ("OK".equals(row.getState())) {
+        String stackState = XpTargetState.stackState(row.getState());
+        if ("OK".equals(stackState)) {
             String stackId = row.getStackId() == null || row.getStackId().isBlank() ? stackName : row.getStackId();
             return XpStackLink.update(region, kind, stackName, templates.updateStackUrl(region, stackId),
                     targetParams(selection, chunks));
+        }
+        if ("DEPLOYING".equals(stackState)) {
+            throw XamPulseException.conflict("The AWS stack in " + region + " is still deploying. Wait for it to finish and retry.");
+        }
+        if ("FAILED".equals(stackState)) {
+            throw XamPulseException.conflict("The existing AWS stack in " + region + " failed. Repair or delete it in AWS before retrying.");
         }
 
         XamPulseTemplateService.Template template = templates.template(!home);
@@ -565,8 +642,9 @@ public class XamPulseSetupService {
                 templates.quickCreateUrl(region, templates.templateUrl(template), stackName, parameters));
     }
 
-    private void upsertRegion(Long accountId, String region, String kind, String stackName,
-                              XamPulseTemplateService.Template tpl, XpSetupPlanRequest.RegionSelection sel) {
+    private XpAccountRegion upsertRegion(Long accountId, String region, String kind, String stackName,
+                                                XamPulseTemplateService.Template tpl, XpSetupPlanRequest.RegionSelection sel,
+                                                boolean pendingTargetChange) {
         XpAccountRegion row = regions.findByCloudAccountIdAndRegion(accountId, region).orElseGet(() -> {
             XpAccountRegion r = new XpAccountRegion();
             r.setCloudAccountId(accountId);
@@ -586,7 +664,10 @@ public class XamPulseSetupService {
         } else if (row.getTargetMode() == null) {
             row.setTargetMode("INSTANCES");
         }
-        regions.save(row);
+        if (pendingTargetChange) {
+            row.setState(XpTargetState.markPending(row.getState()));
+        }
+        return regions.save(row);
     }
 
     Map<String, String> globalParams(String awsAccountId, XpAccountConfig cfg, XpSetupPlanRequest req, String externalId, String kmsMode,
@@ -722,11 +803,6 @@ public class XamPulseSetupService {
     }
 
     // ------------------------------------------------------------------ create vs update links
-
-    /** The region's stack exists and can be updated (the watcher last saw CREATE/UPDATE_COMPLETE), or empty. */
-    private Optional<XpAccountRegion> liveStack(Long accountId, String region) {
-        return regions.findByCloudAccountIdAndRegion(accountId, region).filter(r -> "OK".equals(r.getState()));
-    }
 
     /**
      * The parameters that change between deployments: targeting, plus lifecycle days when the stack owns the bucket.

@@ -985,7 +985,7 @@ function setupOverview(): XpSetupOverview {
   return {
     state: 'CONNECTED', demo: true, homeRegion: 'us-east-1', bucket: { name: 'demo-xampulse-archive', region: 'us-east-1', mode: 'CREATE' },
     archive: { state: 'OK', failures: 0, watermark: iso(nowMs() - 5 * MIN) },
-    regions: [{ region: 'us-east-1', candidateInstances: HOSTS.length, stackState: 'OK', targetMode: 'ALL_MANAGED', covered: HOSTS.length, reporting: HOSTS.length, configured: true, targetInstanceIds: [] }],
+    regions: [{ region: 'us-east-1', candidateInstances: HOSTS.length, stackState: 'OK', targetMode: 'ALL_MANAGED', covered: HOSTS.length, reporting: HOSTS.length, configured: true, targetInstanceIds: [], pendingTargetChange: false, targetRevision: 'demo-target-revision' }],
     instances: { total: HOSTS.length, ssmManaged: HOSTS.length, inScope: HOSTS.length, enrolled: HOSTS.length, reporting: HOSTS.length, notCovered: 0 }, coveragePct: 100, lastDataAt: iso(nowMs() - 20_000),
     appTracing: demoAppTracing,
     traceHeaders: demoTraceHeaders,

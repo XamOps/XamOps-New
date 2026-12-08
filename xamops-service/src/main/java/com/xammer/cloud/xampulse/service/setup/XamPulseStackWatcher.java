@@ -17,7 +17,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -54,6 +56,7 @@ public class XamPulseStackWatcher {
     private final SchedulingEnvironmentConfig scheduling;
     private final TelemetryProbe probe;
     private final Clock clock;
+    private TransactionTemplate transactions;
 
     @org.springframework.beans.factory.annotation.Autowired
     public XamPulseStackWatcher(XpAccountConfigRepository configs, XpAccountRegionRepository regions, XpAgentRepository agents,
@@ -73,6 +76,11 @@ public class XamPulseStackWatcher {
         this.scheduling = scheduling;
         this.probe = probe;
         this.clock = clock;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setTransactionManager(PlatformTransactionManager transactionManager) {
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
     /** Several backends run side by side in production: only the one holding the lease runs this job. */
@@ -98,7 +106,13 @@ public class XamPulseStackWatcher {
                 continue;
             }
             try {
-                accounts.findById(cfg.getCloudAccountId()).ifPresent(a -> refresh(a, cfg.getCloudAccountId()));
+                accounts.findById(cfg.getCloudAccountId()).ifPresent(a -> {
+                    if (transactions == null) {
+                        refresh(a, cfg.getCloudAccountId());
+                    } else {
+                        transactions.executeWithoutResult(status -> refresh(a, cfg.getCloudAccountId()));
+                    }
+                });
             } catch (RuntimeException e) {
                 log.warn("XamPulse watcher failed for account {}: {}", cfg.getCloudAccountId(), e.toString());
             }
@@ -108,7 +122,7 @@ public class XamPulseStackWatcher {
     /** Re-reads every region's stack for one account and advances the account state. Returns the statuses. */
     @Transactional
     public List<XpStackStatus> refresh(CloudAccount account, Long accountId) {
-        XpAccountConfig cfg = configs.findByCloudAccountId(accountId).orElse(null);
+        XpAccountConfig cfg = configs.findByCloudAccountIdForUpdate(accountId).orElse(null);
         if (cfg == null) {
             return List.of();
         }
@@ -127,10 +141,10 @@ public class XamPulseStackWatcher {
                 st = new XpStackStatus(row.getRegion(), row.getKind(), row.getStackName(), "UNKNOWN", e.getMessage(), List.of(), Map.of());
             }
             out.add(st);
-            if ("GLOBAL".equals(row.getKind()) && "OK".equals(row.getState())) {
+            if ("GLOBAL".equals(row.getKind()) && "OK".equals(XpTargetState.stackState(row.getState()))) {
                 globalOk = true;
             }
-            anyDeploying |= "DEPLOYING".equals(row.getState());
+            anyDeploying |= "DEPLOYING".equals(XpTargetState.stackState(row.getState()));
         }
 
         List<XpAgent> agentRows = agents.findByCloudAccountId(accountId);
@@ -179,24 +193,27 @@ public class XamPulseStackWatcher {
     }
 
     private XpStackStatus apply(CloudAccount account, XpAccountConfig cfg, XpAccountRegion row) {
+        boolean pendingTarget = XpTargetState.pending(row);
         Optional<StackReader.Stack> found = stacks.describe(account, row.getRegion(), row.getStackName());
         row.setLastCheckedAt(clock.instant());
         if (found.isEmpty()) {
-            row.setState("NONE");
+            row.setState(pendingTarget ? XpTargetState.markPending("NONE") : "NONE");
             row.setLastError(null);
             regions.save(row);
             return new XpStackStatus(row.getRegion(), row.getKind(), row.getStackName(), "NOT_CREATED", null, List.of(), Map.of());
         }
         StackReader.Stack s = found.get();
-        row.setState(StackReader.rowState(s.status()));
+        String observedState = StackReader.rowState(s.status());
+        boolean targetApplied = "OK".equals(observedState) && XpTargetState.deployedTargetMatches(row, s.parameters());
+        row.setState(pendingTarget && !targetApplied ? XpTargetState.markPending(observedState) : observedState);
         row.setStackId(s.stackId());
-        row.setLastError("FAILED".equals(row.getState()) ? (s.reason() == null ? s.status() : s.reason()) : null);
+        row.setLastError("FAILED".equals(observedState) ? (s.reason() == null ? s.status() : s.reason()) : null);
         String version = s.outputs().get("TemplateVersion");
         if (version != null) {
             row.setTemplateVersion(version);
         }
         regions.save(row);
-        if ("GLOBAL".equals(row.getKind()) && "OK".equals(row.getState())) {
+        if ("GLOBAL".equals(row.getKind()) && "OK".equals(observedState)) {
             cfg.setStackId(s.stackId());
             cfg.setArchiveRoleArn(s.outputs().get("ArchiveRoleArn"));
             String bucketRegion = s.outputs().get("BucketRegion");

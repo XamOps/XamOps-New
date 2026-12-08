@@ -18,7 +18,23 @@ interface AddEc2FlowProps {
 
 const plural = (count: number, one: string, many = `${one}s`): string => count === 1 ? one : many;
 
-function eligibilityBlock(candidate: XpInstanceCandidate): string | null {
+type RegionBlock = { kind: 'PENDING' | 'DEPLOYING' | 'FAILED'; message: string };
+
+function regionBlock(target: XpSetupRegion | undefined): RegionBlock | null {
+  if (!target) return null;
+  if (target.pendingTargetChange) {
+    return { kind: 'PENDING', message: `A Manage existing target change is pending in ${target.region}. Apply it in AWS or restore the deployed target, then refresh Setup before adding EC2.` };
+  }
+  if (target.stackState === 'DEPLOYING') {
+    return { kind: 'DEPLOYING', message: `The AWS stack in ${target.region} is deploying. Wait for it to finish and refresh Setup before adding EC2.` };
+  }
+  if (target.stackState === 'FAILED') {
+    return { kind: 'FAILED', message: `The existing AWS stack in ${target.region} failed. Repair or delete that stack in AWS, then refresh Setup before adding EC2.` };
+  }
+  return null;
+}
+
+function eligibilityBlock(candidate: XpInstanceCandidate, target?: XpSetupRegion): string | null {
   if (candidate.inScope) return null;
   if (candidate.state.toLowerCase() !== 'running') {
     if (candidate.state.toLowerCase() === 'stopped') return 'Stopped. Start this instance before adding it.';
@@ -28,12 +44,13 @@ function eligibilityBlock(candidate: XpInstanceCandidate): string | null {
     return 'Not online in AWS Systems Manager. Bring the managed node online before adding it.';
   }
   if (candidate.ssmManaged === null) {
-    return 'Systems Manager status is unknown. Check Systems Manager inventory and any recorded permission gap.';
+    return 'Systems Manager eligibility is unknown because the inventory lookup was incomplete. Check the recorded SSM permission gap and retry discovery.';
   }
-  return null;
+  return regionBlock(target)?.message ?? null;
 }
 
-const isEligible = (candidate: XpInstanceCandidate): boolean => !candidate.inScope && eligibilityBlock(candidate) === null;
+const isEligible = (candidate: XpInstanceCandidate, target?: XpSetupRegion): boolean =>
+  !candidate.inScope && eligibilityBlock(candidate, target) === null;
 
 function safeHttpsUrl(value: string | undefined): string | undefined {
   if (!value) return undefined;
@@ -43,6 +60,11 @@ function safeHttpsUrl(value: string | undefined): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+function cloudFormationConsoleUrl(region: string): string | undefined {
+  if (!REGION_RE.test(region)) return undefined;
+  return `https://${region}.console.aws.amazon.com/cloudformation/home?region=${encodeURIComponent(region)}#/stacks`;
 }
 
 function ec2ConsoleUrl(region: string, instanceId: string): string | undefined {
@@ -114,7 +136,7 @@ const TagAction: React.FC<{ action: XpAddInstancesAction }> = ({ action }) => {
 };
 
 function PreviewRegion({ region, target, instanceIds }: { region: string; target: XpSetupRegion | undefined; instanceIds: string[] }) {
-  const noLiveStack = !target || target.stackState === 'NONE' || target.stackState === 'FAILED';
+  const noStack = !target || target.stackState === 'NONE';
   return (
     <li className="xp-lane">
       <strong>{region}</strong> <span className="xp-muted">{instanceIds.join(', ')}</span>
@@ -124,12 +146,12 @@ function PreviewRegion({ region, target, instanceIds }: { region: string; target
         <>
           <p style={{ marginBottom: 4 }}>Existing target rule: <code className="xp-mono">{target.tagKey ?? '(key unavailable)'}={target.tagValue ?? ''}</code>.</p>
           <p style={{ margin: 0 }}>Only this tag is added to the selected instances in AWS. Every other tag and the existing target rule remain unchanged.</p>
-          {noLiveStack && <p className="xp-err">The regional stack is {target.stackState.toLowerCase()}; stack approval is also required.</p>}
+          {noStack && <p className="xp-err">No regional stack exists yet; stack creation approval is also required.</p>}
         </>
       ) : target.targetMode === 'ALL_MANAGED' ? (
-        <p style={{ marginBottom: 0 }}>The existing all-managed rule remains unchanged.{noLiveStack ? ' The regional stack is not live, so AWS stack approval is required.' : ''}</p>
+        <p style={{ marginBottom: 0 }}>The existing all-managed rule remains unchanged.{noStack ? ' No regional stack exists yet, so AWS stack creation approval is required.' : ''}</p>
       ) : (
-        <p style={{ marginBottom: 0 }}>The selected IDs are merged with every existing explicit ID. {noLiveStack ? 'A regional stack is not live, so AWS stack approval is required.' : 'Approve the returned AWS stack update to apply the full merged target set.'}</p>
+        <p style={{ marginBottom: 0 }}>The selected IDs are merged with every existing explicit ID. {noStack ? 'No regional stack exists yet, so AWS stack creation approval is required.' : 'Approve the returned AWS stack update to apply the full merged target set.'}</p>
       )}
     </li>
   );
@@ -150,9 +172,11 @@ export const AddEc2Flow: React.FC<AddEc2FlowProps> = ({ accountId, overview, pre
   useEffect(() => {
     if (!candidates.data || initialised) return;
     const wanted = new Set(preselect);
-    setSelected(candidates.data.items.filter((candidate) => wanted.has(candidate.instanceId) && isEligible(candidate)).map((candidate) => candidate.instanceId));
+    setSelected(candidates.data.items.filter((candidate) => wanted.has(candidate.instanceId)
+      && isEligible(candidate, overview.regions.find((region) => region.region === candidate.region)))
+      .map((candidate) => candidate.instanceId));
     setInitialised(true);
-  }, [candidates.data, initialised, preselect]);
+  }, [candidates.data, initialised, overview.regions, preselect]);
 
   const refreshStatus = useCallback(async () => {
     setRefreshing(true);
@@ -183,9 +207,9 @@ export const AddEc2Flow: React.FC<AddEc2FlowProps> = ({ accountId, overview, pre
     const candidate = items.find((item) => item.instanceId === instanceId);
     if (!candidate) return [{ instanceId, reason: 'Not found in this account’s discovered EC2 inventory.' }];
     if (candidate.inScope) return [{ instanceId, reason: 'Already monitored; no reselection is needed.' }];
-    const reason = eligibilityBlock(candidate);
+    const reason = eligibilityBlock(candidate, overview.regions.find((region) => region.region === candidate.region));
     return reason ? [{ instanceId, reason }] : [];
-  }), [items, uniquePreselect]);
+  }), [items, overview.regions, uniquePreselect]);
 
   const selectedCandidates = selected.map((id) => items.find((item) => item.instanceId === id)).filter((item): item is XpInstanceCandidate => item !== undefined);
   const selectedByRegion = useMemo(() => {
@@ -193,6 +217,10 @@ export const AddEc2Flow: React.FC<AddEc2FlowProps> = ({ accountId, overview, pre
     selectedCandidates.forEach((candidate) => grouped.set(candidate.region, [...(grouped.get(candidate.region) ?? []), candidate.instanceId]));
     return grouped;
   }, [selectedCandidates]);
+  const blockedRegions = useMemo(() => overview.regions.flatMap((target) => {
+    const blocked = regionBlock(target);
+    return blocked ? [{ target, blocked }] : [];
+  }), [overview.regions]);
 
   if (candidates.isLoading && !candidates.data) return <SkeletonBlock height={320} label="Finding EC2 instances to add" />;
   if (candidates.error) return <ErrorState error={candidates.error} onRetry={() => { void candidates.refetch(); }} />;
@@ -283,11 +311,20 @@ export const AddEc2Flow: React.FC<AddEc2FlowProps> = ({ accountId, overview, pre
           {omitted.length > 0 && <ul>{omitted.map(({ instanceId, reason }) => <li key={instanceId}><code className="xp-mono">{instanceId}</code>: {reason}</li>)}</ul>}
         </div>}
         <PermissionGapNotice services={['ec2', 'ssm']} />
+        {blockedRegions.map(({ target, blocked }) => {
+          const stackUrl = blocked.kind === 'FAILED' ? cloudFormationConsoleUrl(target.region) : undefined;
+          return <div key={`${target.region}-${blocked.kind}`} className="xp-banner xp-banner--warn" role="alert" style={{ marginTop: 10 }}>
+            <strong>{blocked.kind === 'PENDING' ? 'Pending Manage change' : blocked.kind === 'DEPLOYING' ? 'Stack deployment in progress' : 'Existing stack needs repair'}</strong>
+            <p style={{ margin: '6px 0' }}>{blocked.message}</p>
+            {stackUrl && <a className="xp-btn" href={stackUrl} target="_blank" rel="noopener noreferrer">Open existing stack list for {target.region}</a>}
+          </div>;
+        })}
         <div className="xp-table-wrap" style={{ marginTop: 10 }}><table className="xp-table"><caption className="xp-sr">Discovered EC2 instances and add eligibility</caption>
           <thead><tr><th scope="col">Instance</th><th scope="col">Region</th><th scope="col">EC2 state</th><th scope="col">Monitoring</th></tr></thead>
           <tbody>{items.map((candidate) => {
-            const eligible = isEligible(candidate);
-            const blocked = eligibilityBlock(candidate);
+            const target = overview.regions.find((region) => region.region === candidate.region);
+            const eligible = isEligible(candidate, target);
+            const blocked = eligibilityBlock(candidate, target);
             return <tr key={candidate.instanceId}>
               <td><span className="xp-cell-name">{candidate.name || candidate.instanceId}</span><span className="xp-cell-sub xp-mono">{candidate.instanceId}</span></td>
               <td>{candidate.region}</td>

@@ -1,0 +1,144 @@
+package com.xammer.cloud.xampulse.service.setup;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xammer.cloud.xampulse.domain.XpAccountRegion;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/** Shared persisted target-state rules used by every serialized target writer. */
+public final class XpTargetState {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final int IDS_PER_CHUNK = 50;
+    private static final String PENDING_NONE = "PENDING_NONE";
+    private static final String PENDING_OK = "PENDING_OK";
+    private static final String PENDING_DEPLOY = "PENDING_DEPLOY";
+    private static final String PENDING_FAILED = "PENDING_FAILED";
+
+    private XpTargetState() {
+    }
+
+    public static boolean pending(XpAccountRegion row) {
+        return row != null && row.getState() != null && row.getState().startsWith("PENDING_");
+    }
+
+    public static String stackState(String persistedState) {
+        if (persistedState == null) {
+            return "NONE";
+        }
+        return switch (persistedState) {
+            case "OK", PENDING_OK -> "OK";
+            case "DEPLOYING", PENDING_DEPLOY -> "DEPLOYING";
+            case "FAILED", PENDING_FAILED -> "FAILED";
+            case "NONE", PENDING_NONE -> "NONE";
+            default -> "NONE";
+        };
+    }
+
+    public static String markPending(String persistedState) {
+        return switch (stackState(persistedState)) {
+            case "OK" -> PENDING_OK;
+            case "DEPLOYING" -> PENDING_DEPLOY;
+            case "FAILED" -> PENDING_FAILED;
+            default -> PENDING_NONE;
+        };
+    }
+
+    /** Opaque compare-and-set token for one region's target and stack state. */
+    public static String revision(XpAccountRegion row) {
+        if (row == null) {
+            return null;
+        }
+        String canonical = String.join("\u0000",
+                value(row.getRegion()), value(row.getTargetMode()), value(row.getTargetInstanceIdsJson()),
+                value(row.getObserveTagKey()), value(row.getObserveTagValue()), value(row.getState()),
+                value(row.getStackId()), value(row.getStackName()));
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(canonical.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public static boolean sameTarget(XpAccountRegion row, String mode, List<String> ids, String tagKey, String tagValue) {
+        String targetMode = mode == null ? "INSTANCES" : mode;
+        if (!Objects.equals(row.getTargetMode() == null ? "INSTANCES" : row.getTargetMode(), targetMode)) {
+            return false;
+        }
+        return switch (targetMode) {
+            case "TAG" -> Objects.equals(row.getObserveTagKey(), tagKey)
+                    && Objects.equals(normalizeTagValue(row.getObserveTagValue()), normalizeTagValue(tagValue));
+            case "ALL_MANAGED" -> true;
+            default -> targetIds(row).equals(ids == null ? List.of() : new ArrayList<>(new java.util.LinkedHashSet<>(ids)));
+        };
+    }
+
+    /** True only when DescribeStacks confirms the persisted target is the deployed target. */
+    public static boolean deployedTargetMatches(XpAccountRegion row, Map<String, String> parameters) {
+        if (parameters == null || parameters.isEmpty()) {
+            return false;
+        }
+        String mode = row.getTargetMode() == null ? "INSTANCES" : row.getTargetMode();
+        String expectedMode = switch (mode) {
+            case "TAG" -> "Tag";
+            case "ALL_MANAGED" -> "AllManaged";
+            default -> "InstanceIds";
+        };
+        if (!Objects.equals(expectedMode, parameters.get("TargetMode"))) {
+            return false;
+        }
+        if ("TAG".equals(mode)) {
+            return Objects.equals(value(row.getObserveTagKey()), value(parameters.get("ObserveTagKey")))
+                    && Objects.equals(normalizeTagValue(row.getObserveTagValue()), normalizeTagValue(parameters.get("ObserveTagValue")));
+        }
+        if ("ALL_MANAGED".equals(mode)) {
+            return true;
+        }
+        List<String> ids = targetIds(row);
+        for (int index = 0; index < 10; index++) {
+            int from = index * IDS_PER_CHUNK;
+            String expected = from >= ids.size() ? "" : String.join(",", ids.subList(from,
+                    Math.min(ids.size(), from + IDS_PER_CHUNK)));
+            String key = index == 0 ? "InstanceIds" : "InstanceIds" + (index + 1);
+            if (!Objects.equals(expected, value(parameters.get(key)))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static List<String> unionTargetIds(XpAccountRegion row, List<String> additions) {
+        java.util.LinkedHashSet<String> merged = new java.util.LinkedHashSet<>(targetIds(row));
+        if (additions != null) {
+            merged.addAll(additions);
+        }
+        return List.copyOf(merged);
+    }
+
+    public static List<String> targetIds(XpAccountRegion row) {
+        if (row == null || row.getTargetInstanceIdsJson() == null || row.getTargetInstanceIdsJson().isBlank()) {
+            return List.of();
+        }
+        try {
+            return new ArrayList<>(JSON.readValue(row.getTargetInstanceIdsJson(), new TypeReference<List<String>>() {}));
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    private static String normalizeTagValue(String value) {
+        return value == null || value.isEmpty() ? "true" : value;
+    }
+
+    private static String value(String value) {
+        return value == null ? "" : value;
+    }
+}

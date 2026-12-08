@@ -319,7 +319,8 @@ class OnboardingServicesTest {
     @Test
     void changingTheHomeRegionTargetsRegeneratesTheGlobalStackLink() {
         service.plan(account, planCreate(inst("ap-south-1", 1)), null, "ip");
-        XpStackLink link = service.regionPlan(account, "ap-south-1", new XpRegionPlanRequest("ALL_MANAGED", null, null, null, true), null, "ip");
+        XpStackLink link = service.regionPlan(account, "ap-south-1", new XpRegionPlanRequest("ALL_MANAGED", null, null, null, true,
+                XpTargetState.revision(regionRows.get("ap-south-1"))), null, "ip");
         assertEquals("GLOBAL", link.kind());
         Map<String, String> p = params(link.quickCreateUrl());
         assertEquals("AllManaged", p.get("param_TargetMode"));
@@ -369,7 +370,9 @@ class OnboardingServicesTest {
         assertEquals("", p.get("InstanceIds2"), "the second chunk must be cleared");
         assertEquals(3, p.get("InstanceIds").split(",").length);
 
-        XpStackLink tag = service.regionPlan(account, "ap-south-1", new XpRegionPlanRequest("TAG", null, "team", "obs", null), null, "ip");
+        regionRows.get("ap-south-1").setState("OK"); // the shrink was approved before drafting another replacement
+        XpStackLink tag = service.regionPlan(account, "ap-south-1", new XpRegionPlanRequest("TAG", null, "team", "obs", null,
+                XpTargetState.revision(regionRows.get("ap-south-1"))), null, "ip");
         assertEquals("UPDATE", tag.action());
         assertEquals("Tag", tag.parameters().get("TargetMode"));
         assertEquals("team", tag.parameters().get("ObserveTagKey"));
@@ -492,7 +495,7 @@ class OnboardingServicesTest {
         assertEquals(Map.of("Name", "seventh", "owner", "payments"), newTags,
                 "the API never edits the instance's existing tags");
 
-        row.setState("FAILED");
+        row.setState("NONE");
         XpAddInstancesResponse retry = service.addInstances(account,
                 new XpAddInstancesRequest(List.of(ids(7).get(6))), null, "ip");
         XpAddInstancesResponse.RegionAction both = action(retry, "ap-south-1");
@@ -502,6 +505,15 @@ class OnboardingServicesTest {
         assertEquals("Tag", create.get("param_TargetMode"));
         assertEquals("xamops:observe", create.get("param_ObserveTagKey"));
         assertEquals("yes", create.get("param_ObserveTagValue"));
+
+        row.setState("DEPLOYING");
+        XamPulseException deploying = assertThrows(XamPulseException.class, () -> service.addInstances(account,
+                new XpAddInstancesRequest(List.of(ids(7).get(6))), null, "ip"));
+        assertTrue(deploying.getMessage().contains("still deploying"));
+        row.setState("FAILED");
+        XamPulseException failed = assertThrows(XamPulseException.class, () -> service.addInstances(account,
+                new XpAddInstancesRequest(List.of(ids(7).get(6))), null, "ip"));
+        assertTrue(failed.getMessage().contains("existing AWS stack"));
 
         verify(regions, never()).save(any());
         verify(agents, never()).save(any());
@@ -572,6 +584,54 @@ class OnboardingServicesTest {
         assertTrue(response.actions().isEmpty());
         assertEquals("ALL_MANAGED", regionRows.get("ap-south-1").getTargetMode());
         verify(regions, never()).save(any());
+    }
+
+    @Test
+    void aPendingManageReplacementBlocksAddAndCannotCrossTheAddBoundary() {
+        service.plan(account, planCreate(inst("ap-south-1", 6)), null, "ip");
+        stackIsLive("ap-south-1", "stack-id");
+        stored.setState("CONNECTED");
+        XpAccountRegion row = regionRows.get("ap-south-1");
+        String revision = XpTargetState.revision(row);
+        service.regionPlan(account, "ap-south-1", new XpRegionPlanRequest(
+                "TAG", null, "XamPulse", "enabled", null, revision), null, "ip");
+        assertTrue(XpTargetState.pending(row));
+        assertEquals("TAG", row.getTargetMode());
+        when(candidates.candidates(account)).thenReturn(IntStream.range(0, 7)
+                .mapToObj(index -> candidate(ids(7).get(index), "ap-south-1", "running", true, Map.of()))
+                .toList());
+        clearInvocations(regions, audit);
+
+        XamPulseException blocked = assertThrows(XamPulseException.class, () -> service.addInstances(account,
+                new XpAddInstancesRequest(List.of(ids(7).get(6))), null, "ip"));
+
+        assertEquals("XP_STATE_CONFLICT", blocked.getCode());
+        assertTrue(blocked.getMessage().contains("Manage target replacement is pending"));
+        assertEquals("TAG", row.getTargetMode());
+        assertNull(row.getTargetInstanceIdsJson());
+        verify(regions, never()).save(any());
+        verify(audit, never()).record(any(), any(), eq("setup.instances-add"), any(), any());
+    }
+
+    @Test
+    void aManageDraftOpenedBeforeAddIsRejectedWithoutLosingTheUnion() {
+        service.plan(account, planCreate(inst("ap-south-1", 6)), null, "ip");
+        stackIsLive("ap-south-1", "stack-id");
+        stored.setState("CONNECTED");
+        XpAccountRegion row = regionRows.get("ap-south-1");
+        String staleRevision = XpTargetState.revision(row);
+        when(candidates.candidates(account)).thenReturn(IntStream.range(0, 7)
+                .mapToObj(index -> candidate(ids(7).get(index), "ap-south-1", "running", true, Map.of()))
+                .toList());
+        service.addInstances(account, new XpAddInstancesRequest(List.of(ids(7).get(6))), null, "ip");
+
+        XamPulseException stale = assertThrows(XamPulseException.class, () -> service.regionPlan(account, "ap-south-1",
+                new XpRegionPlanRequest("TAG", null, "XamPulse", "enabled", null, staleRevision), null, "ip"));
+
+        assertEquals("XP_STATE_CONFLICT", stale.getCode());
+        assertTrue(stale.getMessage().contains("changed after this Manage draft"));
+        assertEquals("INSTANCES", row.getTargetMode());
+        assertEquals(ids(7), XpTargetState.targetIds(row));
     }
 
     @Test
@@ -704,6 +764,8 @@ class OnboardingServicesTest {
         assertEquals(Boolean.TRUE, configured.configured());
         assertEquals(ids(1), configured.targetInstanceIds());
         assertNull(configured.tagKey());
+        assertEquals(Boolean.FALSE, configured.pendingTargetChange());
+        assertEquals(XpTargetState.revision(regionRows.get("ap-south-1")), configured.targetRevision());
         XpSetupRegion discoveredOnly = o.regions().stream().filter(r -> r.region().equals("eu-west-1")).findFirst().orElseThrow();
         assertEquals(Boolean.FALSE, discoveredOnly.configured());
         assertNull(discoveredOnly.targetInstanceIds());
@@ -760,6 +822,7 @@ class OnboardingServicesTest {
                 "boom", "sid2", Map.of(), List.of("Association CREATE_FAILED: no such instance"))));
         when(agents.findByCloudAccountId(7L)).thenReturn(List.of());
         XamPulseStackWatcher watcher = new XamPulseStackWatcher(configs, regions, agents, mock(CloudAccountRepository.class), reader, mock(SchedulingEnvironmentConfig.class), t -> TelemetryProbe.Landed.unavailable());
+        clearInvocations(configs);
 
         List<XpStackStatus> out = watcher.refresh(account, 7L);
 
@@ -772,6 +835,37 @@ class OnboardingServicesTest {
         assertEquals("sid", stored.getStackId());
         assertEquals("VERIFYING", stored.getState(), "global stack is healthy; waiting for the first heartbeat");
         assertEquals(List.of("Association CREATE_FAILED: no such instance"), out.stream().filter(s -> s.region().equals("eu-west-1")).findFirst().get().events());
+        verify(configs).findByCloudAccountIdForUpdate(7L);
+    }
+
+    @Test
+    void watcherKeepsManagePendingUntilAwsReportsTheExactReplacementTarget() {
+        service.plan(account, planCreate(inst("ap-south-1", 1)), null, "ip");
+        stackIsLive("ap-south-1", "sid");
+        stored.setState("CONNECTED");
+        XpAccountRegion row = regionRows.get("ap-south-1");
+        service.regionPlan(account, "ap-south-1", new XpRegionPlanRequest(
+                "TAG", null, "XamPulse", "enabled", null, XpTargetState.revision(row)), null, "ip");
+        assertTrue(XpTargetState.pending(row));
+
+        StackReader reader = mock(StackReader.class);
+        Map<String, String> outputs = Map.of("TemplateVersion", "1.0.0");
+        when(reader.describe(account, "ap-south-1", "XamOpsXamPulse-" + AWS)).thenReturn(
+                Optional.of(new StackReader.Stack("UPDATE_COMPLETE", null, "sid", outputs, List.of(),
+                        Map.of("TargetMode", "InstanceIds", "InstanceIds", ids(1).get(0)))),
+                Optional.of(new StackReader.Stack("UPDATE_COMPLETE", null, "sid", outputs, List.of(),
+                        Map.of("TargetMode", "Tag", "ObserveTagKey", "XamPulse", "ObserveTagValue", "enabled"))));
+        when(agents.findByCloudAccountId(7L)).thenReturn(List.of());
+        XamPulseStackWatcher watcher = new XamPulseStackWatcher(configs, regions, agents, mock(CloudAccountRepository.class),
+                reader, mock(SchedulingEnvironmentConfig.class), t -> TelemetryProbe.Landed.unavailable());
+
+        watcher.refresh(account, 7L);
+        assertTrue(XpTargetState.pending(row), "an unapproved replacement must remain pending while AWS has the old target");
+        assertEquals("OK", XpTargetState.stackState(row.getState()));
+        watcher.refresh(account, 7L);
+        assertFalse(XpTargetState.pending(row));
+        assertEquals("OK", row.getState());
+        assertEquals("TAG", row.getTargetMode());
     }
 
     @Test

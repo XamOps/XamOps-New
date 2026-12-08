@@ -50,7 +50,7 @@ describe('ManageExistingEc2', () => {
     const overview = baseOverview();
     overview.regions = [{
       region: 'us-east-1', candidateInstances: 3, stackState: 'OK', targetMode: 'INSTANCES', covered: 3, reporting: 2,
-      configured: true, targetInstanceIds: [first.instanceId, removed.instanceId, undiscovered],
+      configured: true, targetInstanceIds: [first.instanceId, removed.instanceId, undiscovered], targetRevision: 'revision-1',
     }];
     mocks.regionPlan.mockResolvedValue({
       region: 'us-east-1', kind: 'GLOBAL', stackName: 'xp-main', action: 'UPDATE',
@@ -74,7 +74,7 @@ describe('ManageExistingEc2', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm replacement for us-east-1' }));
     expect(await screen.findByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toBeInTheDocument();
     expect(mocks.regionPlan).toHaveBeenCalledWith(42, 'us-east-1', {
-      targetMode: 'INSTANCES', instanceIds: [first.instanceId, undiscovered, added.instanceId],
+      targetMode: 'INSTANCES', instanceIds: [first.instanceId, undiscovered, added.instanceId], expectedTargetRevision: 'revision-1',
     });
     expect(mocks.addInstances).not.toHaveBeenCalled();
   });
@@ -83,7 +83,7 @@ describe('ManageExistingEc2', () => {
     const overview = baseOverview();
     overview.regions = [{
       region: 'us-east-1', candidateInstances: 2, stackState: 'OK', targetMode: 'TAG', covered: 2, reporting: 2,
-      configured: true, targetInstanceIds: [], tagKey: 'Monitor', tagValue: 'true',
+      configured: true, targetInstanceIds: [], tagKey: 'Monitor', tagValue: 'true', targetRevision: 'revision-2',
     }];
     mocks.regionPlan.mockResolvedValue({
       region: 'us-east-1', kind: 'GLOBAL', stackName: 'xp-main', action: 'UPDATE', updateUrl: 'https://console.aws.amazon.com/cloudformation/update',
@@ -103,7 +103,37 @@ describe('ManageExistingEc2', () => {
 
     expect(await screen.findByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toBeInTheDocument();
     expect(mocks.regionPlan).toHaveBeenCalledWith(42, 'us-east-1', {
-      targetMode: 'TAG', tagKey: 'XamPulse', tagValue: 'enabled',
+      targetMode: 'TAG', tagKey: 'XamPulse', tagValue: 'enabled', expectedTargetRevision: 'revision-2',
+    });
+    expect(mocks.addInstances).not.toHaveBeenCalled();
+  });
+
+  it('reopens an unchanged pending replacement but blocks layering another draft on it', async () => {
+    const first = candidate(1);
+    const second = candidate(2);
+    const overview = baseOverview();
+    overview.regions = [{
+      region: 'us-east-1', candidateInstances: 2, stackState: 'OK', targetMode: 'INSTANCES', covered: 1, reporting: 1,
+      configured: true, targetInstanceIds: [first.instanceId], pendingTargetChange: true, targetRevision: 'pending-revision',
+    }];
+    mocks.regionPlan.mockResolvedValue({
+      region: 'us-east-1', kind: 'GLOBAL', stackName: 'xp-main', action: 'UPDATE',
+      updateUrl: 'https://console.aws.amazon.com/cloudformation/update', parameters: { TargetMode: 'InstanceIds', InstanceIds: first.instanceId },
+    });
+    draw(overview, [first, second]);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/A replacement is pending/);
+    expect(screen.getByRole('button', { name: 'Review pending replacement' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: `Target ${second.instanceId}` }));
+    expect(screen.getAllByRole('alert').some((alert) => /Apply the pending Manage change in AWS or restore the deployed target/.test(alert.textContent ?? ''))).toBe(true);
+    expect(screen.getByRole('button', { name: 'Review pending replacement' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: `Target ${second.instanceId}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review pending replacement' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm replacement for us-east-1' }));
+
+    expect(await screen.findByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toBeInTheDocument();
+    expect(mocks.regionPlan).toHaveBeenCalledWith(42, 'us-east-1', {
+      targetMode: 'INSTANCES', instanceIds: [first.instanceId], expectedTargetRevision: 'pending-revision',
     });
     expect(mocks.addInstances).not.toHaveBeenCalled();
   });

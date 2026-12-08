@@ -9,7 +9,12 @@ import java.util.Optional;
 /** Read-only view of a customer's CloudFormation stack, read under the XamOps connection role. */
 public interface StackReader {
 
-    record Stack(String status, String reason, String stackId, Map<String, String> outputs, List<String> events) {}
+    record Stack(String status, String reason, String stackId, Map<String, String> outputs,
+                 List<String> events, Map<String, String> parameters) {
+        public Stack(String status, String reason, String stackId, Map<String, String> outputs, List<String> events) {
+            this(status, reason, stackId, outputs, events, Map.of());
+        }
+    }
 
     /** Empty when the stack does not exist. Throws XamPulseException (XP_AWS_UNAVAILABLE) when AWS cannot be asked. */
     Optional<Stack> describe(CloudAccount account, String region, String stackName);

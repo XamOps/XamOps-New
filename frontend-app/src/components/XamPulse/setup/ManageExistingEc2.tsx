@@ -4,7 +4,7 @@ import { xampulseSetupApi } from '../../../api/xampulseSetupApi';
 import { useInstanceCandidates } from '../../../hooks/xampulse/useXamPulseQueries';
 import type { XpInstanceCandidate, XpRegionPlanRequest, XpSetupOverview, XpSetupRegion, XpStackLink, XpTargetMode } from '../../../types/xampulse';
 import { Card, ErrorState, SkeletonBlock } from '../ui/ui';
-import { INSTANCE_RE, MAX_INSTANCES_PER_REGION } from './setupLogic';
+import { INSTANCE_RE, MAX_INSTANCES_PER_REGION, REGION_RE } from './setupLogic';
 
 interface ManageExistingEc2Props {
   accountId: number;
@@ -28,6 +28,11 @@ function safeHttpsUrl(value: string | undefined): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+function cloudFormationConsoleUrl(region: string): string | undefined {
+  if (!REGION_RE.test(region)) return undefined;
+  return `https://${region}.console.aws.amazon.com/cloudformation/home?region=${encodeURIComponent(region)}#/stacks`;
 }
 
 const StackResult: React.FC<{ link: XpStackLink }> = ({ link }) => {
@@ -89,19 +94,25 @@ const RegionEditor: React.FC<{
   const changed = draft.mode !== region.targetMode
     || (draft.mode === 'INSTANCES' && region.targetMode === 'INSTANCES' && !sameIds(originalIds, draft.ids))
     || (draft.mode === 'TAG' && region.targetMode === 'TAG' && (draft.tagKey.trim() !== oldTagKey || draft.tagValue.trim() !== oldTagValue));
-  const canRepairStack = region.stackState !== 'OK';
-  const validation = draft.mode === 'INSTANCES'
+  const pending = region.pendingTargetChange === true;
+  const canCreateStack = region.stackState === 'NONE';
+  const targetValidation = draft.mode === 'INSTANCES'
     ? draft.ids.length === 0 ? 'Select at least one instance, or choose tag or all-managed targeting.'
       : draft.ids.length > MAX_INSTANCES_PER_REGION ? `No more than ${MAX_INSTANCES_PER_REGION} explicit instances are allowed.`
         : draft.ids.some((id) => !INSTANCE_RE.test(id)) ? 'One or more configured instance IDs are invalid.' : null
     : draft.mode === 'TAG' ? (!draft.tagKey.trim() ? 'Enter the existing or replacement tag key.' : null)
       : (!draft.confirmAll ? 'Confirm that every SSM-managed instance, including future instances, may be monitored.' : null);
+  const validation = !region.targetRevision ? 'Refresh Setup before managing this target; its concurrency token is unavailable.'
+    : region.stackState === 'DEPLOYING' ? 'Wait for the AWS stack deployment to finish, then refresh Setup before replacing this target.'
+      : region.stackState === 'FAILED' ? 'Repair or delete the existing failed AWS stack, then refresh Setup before replacing this target.'
+        : pending && changed ? 'Apply the pending Manage change in AWS or restore the deployed target before drafting another replacement.'
+          : targetValidation;
 
   const request = (): XpRegionPlanRequest => draft.mode === 'INSTANCES'
-    ? { targetMode: 'INSTANCES', instanceIds: draft.ids }
+    ? { targetMode: 'INSTANCES', instanceIds: draft.ids, expectedTargetRevision: region.targetRevision }
     : draft.mode === 'TAG'
-      ? { targetMode: 'TAG', tagKey: draft.tagKey.trim(), tagValue: draft.tagValue.trim() }
-      : { targetMode: 'ALL_MANAGED', confirmAllManaged: true };
+      ? { targetMode: 'TAG', tagKey: draft.tagKey.trim(), tagValue: draft.tagValue.trim(), expectedTargetRevision: region.targetRevision }
+      : { targetMode: 'ALL_MANAGED', confirmAllManaged: true, expectedTargetRevision: region.targetRevision };
 
   const save = useMutation({
     mutationFn: () => xampulseSetupApi.regionPlan(accountId, region.region, request()),
@@ -123,6 +134,9 @@ const RegionEditor: React.FC<{
       <Card title={`Current target · ${region.region}`} id="xp-manage-current">
         <p style={{ marginTop: 0 }}><strong>{oldRule}</strong></p>
         <p className="xp-muted" style={{ marginBottom: 0 }}>Stack state: {region.stackState.toLowerCase()}. This Manage action replaces the complete target rule for this region.</p>
+        {pending && <div className="xp-banner xp-banner--warn" role="alert" style={{ marginTop: 10 }}><strong>A replacement is pending.</strong> Apply this target in AWS or restore the deployed target before using Add EC2 or drafting another replacement. You can review the unchanged rule below to reopen its AWS approval link.</div>}
+        {region.stackState === 'DEPLOYING' && <p className="xp-err" role="alert">Wait for the current AWS deployment to finish, then refresh Setup.</p>}
+        {region.stackState === 'FAILED' && <p className="xp-err" role="alert">Repair or delete the existing failed stack in AWS before replacing its target. {cloudFormationConsoleUrl(region.region) && <a href={cloudFormationConsoleUrl(region.region)} target="_blank" rel="noopener noreferrer">Open the existing stack list.</a>}</p>}
       </Card>
 
       <Card title="Replacement target" id="xp-manage-draft">
@@ -155,10 +169,11 @@ const RegionEditor: React.FC<{
           I understand every SSM-managed instance in {region.region}, including instances launched later, will be targeted.</label>}
 
         {validation && <p className="xp-err" role="alert">{validation}</p>}
-        {!changed && !canRepairStack && <p className="xp-muted">Change the target before reviewing a replacement.</p>}
-        {!changed && canRepairStack && <p className="xp-muted">The target is unchanged, but you can review it to repair or create the non-live regional stack.</p>}
+        {pending && !changed && <p className="xp-muted">Review the pending replacement again to reopen its AWS approval link.</p>}
+        {!pending && !changed && !canCreateStack && <p className="xp-muted">Change the target before reviewing a replacement.</p>}
+        {!pending && !changed && canCreateStack && <p className="xp-muted">The target is unchanged, but you can review it to create the missing regional stack.</p>}
         <div className="xp-row" style={{ marginTop: 14 }}>
-          <button type="button" className="xp-btn xp-btn--danger" disabled={!!validation || (!changed && !canRepairStack)} onClick={() => setConfirming(true)}>Review replacement</button>
+          <button type="button" className="xp-btn xp-btn--danger" disabled={!!validation || (!changed && !canCreateStack && !pending)} onClick={() => setConfirming(true)}>{pending ? 'Review pending replacement' : 'Review replacement'}</button>
           <button type="button" className="xp-btn" onClick={onClose}>Cancel</button>
         </div>
       </Card>

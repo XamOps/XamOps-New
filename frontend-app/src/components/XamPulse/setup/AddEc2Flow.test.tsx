@@ -106,7 +106,7 @@ describe('AddEc2Flow', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(1);
     expect(screen.getAllByText(/Stopped\. Start this instance/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Not online in AWS Systems Manager/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Systems Manager status is unknown/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Systems Manager eligibility is unknown because the inventory lookup was incomplete/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Not found in this account’s discovered EC2 inventory/)).toBeInTheDocument();
     expect(screen.getByText(/Already monitored; no reselection is needed/)).toBeInTheDocument();
     expect(screen.getByText('ssm:DescribeInstanceInformation')).toBeInTheDocument();
@@ -168,6 +168,34 @@ describe('AddEc2Flow', () => {
     expect(screen.getByRole('link', { name: 'Open AWS Create stack for eu-west-1' })).toHaveAttribute('href', expect.stringContaining('cloudformation/create'));
     expect(screen.getByText(`${existing.instanceId},${explicitNew.instanceId}`)).toBeInTheDocument();
     expect(mocks.regionPlan).not.toHaveBeenCalled();
+  });
+
+  it('blocks pending, deploying, and failed regions with state-specific guidance', () => {
+    items = [
+      candidate(7, { region: 'us-east-1' }),
+      candidate(8, { region: 'eu-west-1' }),
+      candidate(9, { region: 'ap-south-1' }),
+    ];
+    overview = {
+      ...tagOverview(),
+      regions: [
+        { region: 'us-east-1', candidateInstances: 1, stackState: 'OK', targetMode: 'TAG', covered: 0, reporting: 0, configured: true, tagKey: 'XamPulse', tagValue: 'enabled', pendingTargetChange: true },
+        { region: 'eu-west-1', candidateInstances: 1, stackState: 'DEPLOYING', targetMode: 'INSTANCES', covered: 0, reporting: 0, configured: true, targetInstanceIds: [] },
+        { region: 'ap-south-1', candidateInstances: 1, stackState: 'FAILED', targetMode: 'INSTANCES', covered: 0, reporting: 0, configured: true, targetInstanceIds: [] },
+      ],
+      instances: { total: 3, ssmManaged: 3, inScope: 0, enrolled: 0, reporting: 0, notCovered: 3 },
+    };
+    installQueries();
+
+    draw();
+
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.getAllByText(/Apply it in AWS or restore the deployed target/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/is deploying\. Wait for it to finish/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/failed\. Repair or delete that stack/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'Open existing stack list for ap-south-1' })).toHaveAttribute('href', expect.stringContaining('cloudformation'));
+    expect(screen.getByRole('button', { name: 'Review 0 additions' })).toBeDisabled();
+    expect(mocks.addInstances).not.toHaveBeenCalled();
   });
 
   it('reports an idempotent concurrent result honestly and claims reporting only after refreshed ACTIVE state', async () => {

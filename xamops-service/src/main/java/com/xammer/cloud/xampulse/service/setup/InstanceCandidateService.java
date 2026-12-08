@@ -52,7 +52,8 @@ public class InstanceCandidateService {
     /** Raw instance as seen by inventory or a live describe. */
     public record Seen(String instanceId, String name, String region, String state, Map<String, String> tags, String platform) {}
 
-    public record Snapshot(List<Seen> instances, Set<String> ssmManaged, boolean live) {}
+    public record Snapshot(List<Seen> instances, Set<String> ssmManaged,
+                           Set<String> ssmCompleteRegions, boolean live) {}
 
     private final InventoryProjectionService inventory;
     private final AwsClientProvider aws;
@@ -86,7 +87,7 @@ public class InstanceCandidateService {
             for (ResourceDto r : inventory.byType(id, SSM)) {
                 ssm.add(r.getId());
             }
-            return new Snapshot(seen, ssm, false);
+            return new Snapshot(seen, ssm, completeRegions(seen), false);
         });
         return s.instances().stream().filter(i -> i.instanceId().equals(instanceId)).findFirst()
                 .map(i -> new Lookup(i, s.ssmManaged().contains(instanceId)));
@@ -157,7 +158,7 @@ public class InstanceCandidateService {
             for (ResourceDto r : inventory.byType(id, SSM)) {
                 ssm.add(r.getId());
             }
-            return new Snapshot(seen, ssm, false);
+            return new Snapshot(seen, ssm, completeRegions(seen), false);
         }
         return live(account);
     }
@@ -165,6 +166,7 @@ public class InstanceCandidateService {
     private Snapshot live(CloudAccount account) {
         List<Seen> seen = new ArrayList<>();
         Set<String> ssm = new HashSet<>();
+        Set<String> ssmCompleteRegions = new HashSet<>();
         List<String> regionNames = new ArrayList<>();
         try {
             Ec2Client ec2 = aws.getEc2Client(account, "us-east-1");
@@ -184,6 +186,12 @@ public class InstanceCandidateService {
                                 i.platformAsString() != null && i.platformAsString().equalsIgnoreCase("windows") ? "WINDOWS" : "LINUX"));
                     }
                 }
+            } catch (RuntimeException e) {
+                // A region that is disabled or denied must not hide the others.
+                log.debug("XamPulse live EC2 listing skipped region {} for account {}: {}", region, account.getId(), e.toString());
+                continue;
+            }
+            try {
                 SsmClient s = aws.getSsmClient(account, region);
                 for (InstanceInformation info : s.describeInstanceInformationPaginator().instanceInformationList()) {
                     // Registered is not enough: a node in ConnectionLost/Inactive never runs the association, so it
@@ -192,12 +200,19 @@ public class InstanceCandidateService {
                         ssm.add(info.instanceId());
                     }
                 }
+                ssmCompleteRegions.add(region);
             } catch (RuntimeException e) {
-                // A region that is disabled or denied must not hide the others.
-                log.debug("XamPulse live instance listing skipped region {} for account {}: {}", region, account.getId(), e.toString());
+                // EC2 discovery succeeded, but SSM eligibility is unknown. The SDK interceptor records permission gaps.
+                log.debug("XamPulse live SSM listing incomplete in region {} for account {}: {}", region, account.getId(), e.toString());
             }
         }
-        return new Snapshot(seen, ssm, true);
+        return new Snapshot(seen, ssm, ssmCompleteRegions, true);
+    }
+
+    private static Set<String> completeRegions(List<Seen> seen) {
+        Set<String> regions = new HashSet<>();
+        seen.stream().map(Seen::region).filter(java.util.Objects::nonNull).forEach(regions::add);
+        return regions;
     }
 
     public List<String> activeRegions(Snapshot s) {
@@ -220,9 +235,10 @@ public class InstanceCandidateService {
         List<XpInstanceCandidate> out = new ArrayList<>();
         for (Seen i : s.instances()) {
             XpAgent a = agentById.get(i.instanceId());
-            boolean managed = s.ssmManaged().contains(i.instanceId());
+            Boolean managed = s.ssmCompleteRegions().contains(i.region())
+                    ? s.ssmManaged().contains(i.instanceId()) : null;
             out.add(new XpInstanceCandidate(i.instanceId(), i.name(), i.region(), i.platform(), i.state(), i.tags(),
-                    managed, inScope(regionRows.get(i.region()), i, managed), a == null || a.getCollectionLevel() == null ? "T1" : a.getCollectionLevel(),
+                    managed, inScope(regionRows.get(i.region()), i, Boolean.TRUE.equals(managed)), a == null || a.getCollectionLevel() == null ? "T1" : a.getCollectionLevel(),
                     agentInfo(a, Instant.now())));
         }
         out.sort(Comparator.comparing(XpInstanceCandidate::region, Comparator.nullsLast(Comparator.naturalOrder()))

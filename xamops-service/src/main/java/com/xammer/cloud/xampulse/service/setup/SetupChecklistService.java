@@ -165,7 +165,11 @@ public class SetupChecklistService {
         if (row == null) {
             return new XpChecklistCheck(id, region, label, "WAIT", "Deploy the stack from the setup screen.", null);
         }
-        return switch (String.valueOf(row.getState())) {
+        if (XpTargetState.pending(row)) {
+            return new XpChecklistCheck(id, region, label, "WAIT",
+                    "Approve the pending target change in AWS, then wait for CloudFormation to finish.", null);
+        }
+        return switch (XpTargetState.stackState(row.getState())) {
             case "OK" -> new XpChecklistCheck(id, region, label, "OK", null, null);
             case "FAILED" -> new XpChecklistCheck(id, region, label, "FAIL",
                     "The stack did not finish" + (row.getLastError() == null ? "" : " (" + row.getLastError() + ")")
@@ -177,7 +181,11 @@ public class SetupChecklistService {
 
     private static XpChecklistCheck associationCheck(String region, XpAccountRegion row, List<XpStackStatus> live) {
         String label = "Install association created in " + region;
-        if (!"OK".equals(row.getState())) {
+        if (XpTargetState.pending(row)) {
+            return new XpChecklistCheck("association:" + region, region, label, "WAIT",
+                    "Waiting for the pending target change to be applied in AWS.", null);
+        }
+        if (!"OK".equals(XpTargetState.stackState(row.getState()))) {
             return new XpChecklistCheck("association:" + region, region, label, "WAIT", "Waiting for the stack.", null);
         }
         if (live != null) {

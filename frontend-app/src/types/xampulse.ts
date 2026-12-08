@@ -366,6 +366,10 @@ export interface XpSetupRegion {
   configured?: boolean;
   /** The complete persisted target set for INSTANCES mode, including IDs not in the current inventory. */
   targetInstanceIds?: string[];
+  /** True while a replacement saved by Manage has not been confirmed as applied by AWS. */
+  pendingTargetChange?: boolean;
+  /** Opaque compare-and-set token. Manage sends it back so stale drafts cannot replace newer targets. */
+  targetRevision?: string;
   /** The exact persisted target rule for TAG mode. */
   tagKey?: string;
   tagValue?: string;
@@ -425,7 +429,10 @@ export interface XpLogSource { id?: number; kind: 'SYSTEM' | 'DOCKER' | 'CUSTOM'
 export interface XpDemoStatus { demo: boolean; seededAt?: string; hosts: number; message: string }
 export interface XpCollectionUpdate { enabled: boolean; level: XpCollectionLevel; sources?: string[] }
 /** Replacement-only target request used by Manage existing. */
-export interface XpRegionPlanRequest { targetMode: XpTargetMode; instanceIds?: string[]; tagKey?: string; tagValue?: string; confirmAllManaged?: boolean }
+export interface XpRegionPlanRequest {
+  targetMode: XpTargetMode; instanceIds?: string[]; tagKey?: string; tagValue?: string; confirmAllManaged?: boolean;
+  expectedTargetRevision?: string;
+}
 export interface XpAddInstancesRequest { instanceIds: string[] }
 export type XpAddInstancesActionKind = 'APPROVE_STACK' | 'APPLY_TAG' | 'APPLY_TAG_AND_APPROVE_STACK';
 export interface XpAddInstancesAction {
