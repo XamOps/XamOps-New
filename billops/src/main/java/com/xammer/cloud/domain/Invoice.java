@@ -182,6 +182,13 @@ public class Invoice {
     @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<InvoicePrivatePricing> privatePricings = new ArrayList<>();
 
+    /**
+     * The account's saved rates that could not be applied when this draft was created,
+     * shown on the draft page until it is finalized. Deleted with the invoice.
+     */
+    @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<InvoiceSkippedDefaultRate> skippedDefaultRates = new ArrayList<>();
+
     public enum InvoiceStatus {
         DRAFT,
         FINALIZED,
@@ -247,6 +254,8 @@ public class Invoice {
     public void setDiscounts(List<Discount> discounts) { this.discounts = discounts; }
     public List<InvoicePrivatePricing> getPrivatePricings() { return privatePricings; }
     public void setPrivatePricings(List<InvoicePrivatePricing> privatePricings) { this.privatePricings = privatePricings; }
+    public List<InvoiceSkippedDefaultRate> getSkippedDefaultRates() { return skippedDefaultRates; }
+    public void setSkippedDefaultRates(List<InvoiceSkippedDefaultRate> skippedDefaultRates) { this.skippedDefaultRates = skippedDefaultRates; }
     public Client getClient() { return client; }
     public void setClient(Client client) { this.client = client; }
 }

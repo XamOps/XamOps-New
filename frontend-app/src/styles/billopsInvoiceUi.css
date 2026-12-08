@@ -488,6 +488,8 @@ button.inv-kpi[aria-pressed='true'] { background: var(--inv-row-selected); }
 /* A charge billed at a rate an admin set, rather than at the provider's cost. Violet,
    because indigo already means "built from the Cost and Usage Report" two pills over. */
 .inv-pill--priced      { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+/* A rate applied from the account's saved rates when the draft was created. */
+.inv-pill--saved       { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
 
 /* The provider's own figure, carried alongside the rate so the two can be compared. */
 .inv-pill__was { font-weight: 500; opacity: 0.75; }
@@ -500,6 +502,7 @@ html.dark .inv-pill--ce          { background: rgba(148, 163, 184, 0.1); color: 
 html.dark .inv-pill--provisional { background: rgba(245, 158, 11, 0.12); color: #fcd34d; border-color: rgba(245, 158, 11, 0.3); }
 html.dark .inv-pill--upload      { background: rgba(34, 211, 238, 0.12); color: #67e8f9; border-color: rgba(34, 211, 238, 0.3); }
 html.dark .inv-pill--priced      { background: rgba(139, 92, 246, 0.14); color: #c4b5fd; border-color: rgba(139, 92, 246, 0.3); }
+html.dark .inv-pill--saved       { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.3); }
 
 /* ── Alerts ─────────────────────────────────────────────────────────────── */
 
@@ -1020,6 +1023,7 @@ html.dark .inv-pill--provisional:not(#inv-dark) { color: #fcd34d !important; }
 html.dark .inv-pill--upload:not(#inv-dark)      { color: #67e8f9 !important; }
 html.dark .inv-pill--type:not(#inv-dark)        { color: var(--inv-ink-3) !important; }
 html.dark .inv-pill--priced:not(#inv-dark)      { color: #c4b5fd !important; }
+html.dark .inv-pill--saved:not(#inv-dark)       { color: #6ee7b7 !important; }
 html.dark .inv-pill--priced span:not(#inv-dark) { color: #c4b5fd !important; }
 html.dark .inv-type-tag:not(#inv-dark)          { color: var(--inv-ink-3) !important; }
 html.dark .inv-type-tag--cf:not(#inv-dark)      { color: #fdba74 !important; }

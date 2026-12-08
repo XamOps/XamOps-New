@@ -143,4 +143,30 @@ class DetailBillDtoRoundTripTest {
         assertThat(InvoiceManagementService.detailLineDescription(back))
                 .isEqualTo("$0.056 per NAT Gateway Hour");
     }
+
+    @Test
+    @DisplayName("the saved-rate label and skipped saved rates survive the round trip")
+    void accountDefaultFieldsSurviveTheRoundTrip() throws Exception {
+        InvoiceDto.PrivatePricingDto pricing = new InvoiceDto.PrivatePricingDto();
+        pricing.setId(42L);
+        pricing.setFromAccountDefault(true);
+        InvoiceDto.SkippedDefaultRateDto skipped = new InvoiceDto.SkippedDefaultRateDto();
+        skipped.setId(7L);
+        skipped.setScopeLabel("Amazon Simple Storage Service · ap-south-1 · APS3-TimedStorage-ByteHrs · tier");
+        skipped.setLineScope(true);
+        skipped.setUnitRate(new BigDecimal("0.02"));
+        skipped.setRateUnit("GB-Mo");
+        skipped.setReason("No charge on this draft matches it.");
+
+        InvoiceDto dto = pricedInvoice();
+        dto.setPrivatePricing(java.util.List.of(pricing));
+        dto.setSkippedDefaultRates(java.util.List.of(skipped));
+
+        InvoiceDto back = roundTrip(dto);
+
+        assertThat(back.getPrivatePricing().get(0).isFromAccountDefault()).isTrue();
+        assertThat(back.getSkippedDefaultRates()).hasSize(1);
+        assertThat(back.getSkippedDefaultRates().get(0).isLineScope()).isTrue();
+        assertThat(back.getSkippedDefaultRates().get(0).getReason()).isEqualTo("No charge on this draft matches it.");
+    }
 }

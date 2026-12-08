@@ -10,6 +10,8 @@
  *   when it cannot cover the month the dialog says why, and Cost Explorer is only
  *   reached if the admin chooses it there.
  * - Two compatible drafts (same account and period) can be merged from the selection bar.
+ * - "Manage accounts" sets, per account, the default discount and saved private rates
+ *   each new draft starts with.
  *
  * For: ROLE_BILLOPS_ADMIN
  */
@@ -19,6 +21,7 @@ import { useNavigate } from 'react-router-dom';
 import useBillOpsAdminInvoices from '../hooks/useBillOpsAdminInvoices';
 import { useTopbar } from '../contexts/TopbarContext';
 import type {
+  AccountBillingDefaults,
   AdminInvoiceItem,
   CloudAccount,
   CurUnavailableNotice,
@@ -670,6 +673,329 @@ const UploadDraftDialog: React.FC<UploadDraftDialogProps> = ({
   );
 };
 
+// ─── Manage accounts dialog ──────────────────────────────────────────────────
+
+/** "$0.15", "$0.0000123": a rate keeps its own precision, like the detail page shows it. */
+const rateText = (value: number): string =>
+  '$' + value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 10 });
+
+interface ManageAccountsDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  fetchAccountDefaults: () => Promise<UploadResult<AccountBillingDefaults[]>>;
+  setAccountDiscount: (cloudAccountId: number, percentage: number | null) => Promise<UploadResult<AccountBillingDefaults>>;
+  removeAccountRate: (cloudAccountId: number, rateId: number) => Promise<UploadResult<AccountBillingDefaults>>;
+}
+
+/**
+ * Every cloud account, with the defaults each new draft for it starts with: an
+ * "Entire invoice" discount set here, and the private rates saved from a draft with
+ * "Save as account default". Drafts that already exist are never changed.
+ */
+const ManageAccountsDialog: React.FC<ManageAccountsDialogProps> = ({
+  isOpen, onClose, fetchAccountDefaults, setAccountDiscount, removeAccountRate,
+}) => {
+  const [rows, setRows] = useState<AccountBillingDefaults[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  /** Discount inputs the admin has edited, by account. Absent means "shows the saved value". */
+  const [inputs, setInputs] = useState<Record<number, string>>({});
+  const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
+  /** "42" while account 42's discount saves, "42:7" while its saved rate 7 is removed. */
+  const [busy, setBusy] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    setInputs({});
+    setRowErrors({});
+    setExpanded(new Set());
+    setSearch('');
+    void fetchAccountDefaults().then(result => {
+      if (cancelled) return;
+      setLoading(false);
+      if (result.ok) setRows(result.value);
+      else setLoadError(result.message);
+    });
+    return () => { cancelled = true; };
+  }, [isOpen, fetchAccountDefaults]);
+
+  const replaceRow = (updated: AccountBillingDefaults) =>
+    setRows(prev => prev.map(r => (r.cloudAccountId === updated.cloudAccountId ? updated : r)));
+
+  const setRowError = (id: number, message: string | null) =>
+    setRowErrors(prev => {
+      const next = { ...prev };
+      if (message) next[id] = message; else delete next[id];
+      return next;
+    });
+
+  const forgetInput = (id: number) =>
+    setInputs(prev => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+
+  const inputFor = (row: AccountBillingDefaults): string =>
+    inputs[row.cloudAccountId] ?? (row.discountPercent != null ? String(row.discountPercent) : '');
+
+  const isDirty = (row: AccountBillingDefaults): boolean => {
+    const typed = inputs[row.cloudAccountId];
+    if (typed === undefined) return false;
+    const trimmed = typed.trim();
+    if (trimmed === '') return row.discountPercent != null;
+    return Number(trimmed) !== (row.discountPercent ?? null);
+  };
+
+  const saveDiscount = async (row: AccountBillingDefaults, clear = false) => {
+    const id = row.cloudAccountId;
+    const raw = clear ? '' : (inputs[id] ?? '').trim();
+    const pct = raw === '' ? null : Number(raw);
+    if (pct !== null && (!Number.isFinite(pct) || pct < 0 || pct > 100)) {
+      setRowError(id, 'Enter a discount between 0 and 100.');
+      return;
+    }
+    setBusy(String(id));
+    setRowError(id, null);
+    const result = await setAccountDiscount(id, pct === 0 ? null : pct);
+    setBusy(null);
+    if (result.ok) {
+      replaceRow(result.value);
+      forgetInput(id);
+    } else {
+      setRowError(id, result.message);
+    }
+  };
+
+  const removeRate = async (row: AccountBillingDefaults, rateId: number) => {
+    const id = row.cloudAccountId;
+    setBusy(`${id}:${rateId}`);
+    setRowError(id, null);
+    const result = await removeAccountRate(id, rateId);
+    setBusy(null);
+    if (result.ok) replaceRow(result.value);
+    else setRowError(id, result.message);
+  };
+
+  const toggleExpanded = (id: number) =>
+    setExpanded(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter(r => [r.accountName, r.accountId, r.clientName, r.provider]
+      .some(v => (v || '').toLowerCase().includes(q)));
+  }, [rows, search]);
+
+  const withDefaults = rows.filter(r => r.discountPercent != null || r.rates.length > 0).length;
+
+  return (
+    <DialogRoot isOpen={isOpen} onClose={onClose} maxWidth="max-w-4xl">
+      <DialogPanel
+        title="Manage accounts"
+        onClose={onClose}
+        footer={
+          <button type="button" className="inv-btn inv-btn--ghost" onClick={onClose}>
+            Done
+          </button>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-[12.5px] inv-muted leading-relaxed">
+            Each new draft for an account, created or uploaded, starts with its default discount as an
+            &ldquo;Entire invoice&rdquo; discount, and with its saved private rates. Private rates that are
+            shielded from the overall discount stay outside it, as they do today. Drafts that already exist
+            don&rsquo;t change. To save private rates, price a draft and click &ldquo;Save as account
+            default&rdquo; on its Charges by service.
+          </p>
+
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="inv-search flex-1 max-w-sm">
+              <i className="fas fa-search" aria-hidden="true" />
+              <input
+                type="search"
+                className="inv-input"
+                placeholder="Find by account, ID or client"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                aria-label="Search accounts"
+              />
+            </div>
+            {!loading && !loadError && (
+              <span className="text-[12.5px] inv-muted">
+                {rows.length} account{rows.length === 1 ? '' : 's'} · {withDefaults} with defaults
+              </span>
+            )}
+          </div>
+
+          {loadError && (
+            <div className="inv-alert inv-alert--error" role="alert">
+              <i className="fas fa-exclamation-circle" aria-hidden="true" />
+              <p className="flex-1">{loadError}</p>
+            </div>
+          )}
+
+          {loading ? (
+            <div className="space-y-2" aria-busy="true">
+              <div className="inv-shimmer" style={{ width: '100%', height: 36 }} />
+              <div className="inv-shimmer" style={{ width: '100%', height: 36 }} />
+              <div className="inv-shimmer" style={{ width: '100%', height: 36 }} />
+            </div>
+          ) : !loadError && (
+            <div className="inv-table-wrap">
+              <table className="inv-table">
+                <thead>
+                  <tr>
+                    <th>Account</th>
+                    <th style={{ width: 260 }}>Default discount</th>
+                    <th style={{ width: 170 }}>Saved private rates</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.length === 0 && (
+                    <tr>
+                      <td colSpan={3} className="inv-muted text-center">
+                        {rows.length === 0 ? 'No accounts to show.' : 'No accounts match that search.'}
+                      </td>
+                    </tr>
+                  )}
+                  {visible.map(row => {
+                    const id = row.cloudAccountId;
+                    const open = expanded.has(id);
+                    const savingDiscount = busy === String(id);
+                    return (
+                      <React.Fragment key={id}>
+                        <tr>
+                          <td>
+                            <div className="font-semibold" style={{ color: 'var(--inv-ink)' }}>
+                              {row.accountName || 'Unnamed account'}
+                              {row.invoiceOnly && <span className="inv-pill inv-pill--upload ml-2">Invoice only</span>}
+                            </div>
+                            <div className="text-[12px] inv-muted">
+                              <span className="inv-num">{row.accountId ?? '—'}</span>
+                              {row.provider && <> · {row.provider}</>}
+                              {row.clientName && <> · {row.clientName}</>}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="number"
+                                min={0}
+                                max={100}
+                                step={0.01}
+                                className="inv-input inv-num"
+                                style={{ width: 80 }}
+                                placeholder="e.g. 10"
+                                aria-label={`Default discount for ${row.accountName}`}
+                                value={inputFor(row)}
+                                disabled={savingDiscount}
+                                onChange={e => setInputs(prev => ({ ...prev, [id]: e.target.value }))}
+                                onKeyDown={e => { if (e.key === 'Enter' && isDirty(row)) void saveDiscount(row); }}
+                              />
+                              <span>%</span>
+                              <button
+                                type="button"
+                                className="inv-btn inv-btn--primary inv-btn--sm"
+                                disabled={!isDirty(row) || savingDiscount}
+                                onClick={() => saveDiscount(row)}
+                              >
+                                {savingDiscount
+                                  ? <i className="fas fa-spinner fa-spin" aria-hidden="true" />
+                                  : 'Save'}
+                              </button>
+                              {row.discountPercent != null && (
+                                <button
+                                  type="button"
+                                  className="inv-btn inv-btn--ghost inv-btn--sm"
+                                  disabled={savingDiscount}
+                                  onClick={() => saveDiscount(row, true)}
+                                  title="New drafts for this account start with no discount"
+                                >
+                                  Remove
+                                </button>
+                              )}
+                            </div>
+                            {rowErrors[id] && (
+                              <p className="mt-1 text-[12px]" style={{ color: '#b91c1c' }} role="alert">{rowErrors[id]}</p>
+                            )}
+                          </td>
+                          <td>
+                            {row.rates.length === 0 ? (
+                              <span className="text-[12.5px] inv-muted">None</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="inv-btn inv-btn--ghost inv-btn--sm"
+                                aria-expanded={open}
+                                onClick={() => toggleExpanded(id)}
+                              >
+                                <i className={`fas fa-chevron-${open ? 'down' : 'right'}`} aria-hidden="true" />
+                                {row.rates.length} rate{row.rates.length === 1 ? '' : 's'}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                        {open && row.rates.length > 0 && (
+                          <tr>
+                            <td colSpan={3} style={{ background: 'var(--inv-surface-sunken)' }}>
+                              <ul className="space-y-2">
+                                {row.rates.map(saved => {
+                                  const removing = busy === `${id}:${saved.id}`;
+                                  return (
+                                    <li key={saved.id} className="flex items-center justify-between gap-3">
+                                      <span className="min-w-0">
+                                        <span className="block text-[13px] break-words" style={{ color: 'var(--inv-ink)' }} title={saved.scopeLabel}>
+                                          {saved.scopeLabel}
+                                          {saved.lineScope && <span className="inv-pill inv-pill--type ml-2">Single charge</span>}
+                                        </span>
+                                        <span className="text-[12px] inv-muted">
+                                          <span className="inv-num">{rateText(saved.unitRate)}</span>
+                                          {saved.rateUnit ? ` / ${saved.rateUnit}` : ' per unit'}
+                                          {saved.excludeFromOverallDiscount
+                                            ? ' · shielded from the overall discount'
+                                            : ' · overall discount applies'}
+                                        </span>
+                                      </span>
+                                      <button
+                                        type="button"
+                                        className="inv-icon-btn inv-icon-btn--danger inv-icon-btn--sm"
+                                        onClick={() => removeRate(row, saved.id)}
+                                        disabled={removing}
+                                        aria-label={`Remove the saved rate on ${saved.scopeLabel}`}
+                                        title="Stop applying this rate to new drafts. Drafts that have it keep it."
+                                      >
+                                        <i className={`fas ${removing ? 'fa-spinner fa-spin' : 'fa-times'}`} aria-hidden="true" />
+                                      </button>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </DialogPanel>
+    </DialogRoot>
+  );
+};
+
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 const BillOpsAdminInvoicesPage: React.FC = () => {
@@ -697,6 +1023,9 @@ const BillOpsAdminInvoicesPage: React.FC = () => {
     previewUploadedDraft,
     createDraftFromUpload,
     fetchClients,
+    fetchAccountDefaults,
+    setAccountDiscount,
+    removeAccountRate,
     setSelectedIds,
     setFilterIds,
     setGeneration,
@@ -723,6 +1052,7 @@ const BillOpsAdminInvoicesPage: React.FC = () => {
   const [page, setPage] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
 
   // ── Topbar: freshness and refresh, as on the other BillOps pages ──────────
   useEffect(() => {
@@ -881,6 +1211,13 @@ const BillOpsAdminInvoicesPage: React.FC = () => {
         onCreate={createDraftFromUpload}
         onCreated={id => { setUploadOpen(false); openDetail(id); }}
       />
+      <ManageAccountsDialog
+        isOpen={manageOpen}
+        onClose={() => setManageOpen(false)}
+        fetchAccountDefaults={fetchAccountDefaults}
+        setAccountDiscount={setAccountDiscount}
+        removeAccountRate={removeAccountRate}
+      />
 
       <main className="inv-page">
         {/* Page header */}
@@ -892,6 +1229,10 @@ const BillOpsAdminInvoicesPage: React.FC = () => {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <button type="button" className="inv-btn" onClick={() => setManageOpen(true)}>
+              <i className="fas fa-sliders-h" aria-hidden="true" />
+              Manage accounts
+            </button>
             <button type="button" className="inv-btn" onClick={() => setUploadOpen(true)}>
               <i className="fas fa-file-upload" aria-hidden="true" />
               Upload draft

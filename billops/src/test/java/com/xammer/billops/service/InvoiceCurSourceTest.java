@@ -6,6 +6,8 @@ import com.xammer.billops.dto.RegionCostDto;
 import com.xammer.billops.dto.ResourceCostDto;
 import com.xammer.billops.dto.ServiceCostDetailDto;
 import com.xammer.billops.dto.cur.CurAggregates;
+import com.xammer.billops.repository.AccountDefaultDiscountRepository;
+import com.xammer.billops.repository.AccountPrivatePricingRuleRepository;
 import com.xammer.billops.repository.AppUserRepository;
 import com.xammer.billops.repository.CloudAccountRepository;
 import com.xammer.billops.repository.CloudFrontPrivateRateRepository;
@@ -86,7 +88,9 @@ class InvoiceCurSourceTest {
                 mock(ClientRepository.class),
                 mock(RedisCacheService.class),
                 mock(AccountAccessHelper.class),
-                curInvoiceDataService);
+                curInvoiceDataService,
+                mock(AccountDefaultDiscountRepository.class),
+                mock(AccountPrivatePricingRuleRepository.class));
 
         account = new CloudAccount();
         account.setAwsAccountId(ACCOUNT_ID);

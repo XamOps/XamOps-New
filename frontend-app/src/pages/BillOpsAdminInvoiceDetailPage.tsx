@@ -16,6 +16,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../utils/apiClient';
 import { awsRegionName } from '../utils/awsRegionNames';
 import { AlertDialog, AriaTabGroup } from '../components/ui';
+import SaveRatesAsDefaultDialog, { type SaveResult } from '../components/BillOps/SaveRatesAsDefaultDialog';
 import '../styles/billopsInvoiceUi.css';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -69,6 +70,18 @@ interface PrivatePricingDto {
   originalAmount?: number | null;
   pricedAmount?: number | null;
   description?: string | null;
+  /** Applied from the account's saved rates when the draft was created. */
+  fromAccountDefault?: boolean;
+}
+
+/** A saved account rate this draft was created without, and why. */
+interface SkippedDefaultRateDto {
+  id: number;
+  scopeLabel: string;
+  lineScope: boolean;
+  unitRate: number | null;
+  rateUnit: string | null;
+  reason: string;
 }
 
 interface InvoiceDetail {
@@ -83,6 +96,8 @@ interface InvoiceDetail {
   awsAccountId: string;
   gcpProjectId: string;
   azureSubscriptionId: string;
+  /** BillOps' own id for the invoice's account, which its saved defaults are keyed by. */
+  cloudAccountId?: number | null;
   preDiscountTotal: number;
   discountAmount: number;
   taxAmount: number;
@@ -98,6 +113,8 @@ interface InvoiceDetail {
   lineItems: LineItemDto[];
   discounts: DiscountDto[];
   privatePricing?: PrivatePricingDto[];
+  /** Saved account rates that couldn't be applied when this draft was created. */
+  skippedDefaultRates?: SkippedDefaultRateDto[];
   dataSource?: 'CUR' | 'COST_EXPLORER' | null;
   provisional?: boolean;
   /** File name of the AWS bill PDF the draft was created from; null when generated. */
@@ -393,6 +410,12 @@ const BillOpsAdminInvoiceDetailPage: React.FC = () => {
   const [pricingError, setPricingError] = useState<string | null>(null);
   const [pricingBusyId, setPricingBusyId] = useState<number | null>(null);
 
+  // "Save as account default": the rates ticked in its dialog become the ones every new
+  // draft for this account starts with. Null count = not known (not loaded, or no access).
+  const [savedRateCount, setSavedRateCount] = useState<number | null>(null);
+  const [saveDefaultsOpen, setSaveDefaultsOpen] = useState(false);
+  const [saveDefaultsNotice, setSaveDefaultsNotice] = useState<string | null>(null);
+
   const [finalizing, setFinalizing] = useState(false);
   const [confirmFinalize, setConfirmFinalize] = useState(false);
   const [downloading, setDownloading] = useState<'pdf' | 'detail' | null>(null);
@@ -430,6 +453,25 @@ const BillOpsAdminInvoiceDetailPage: React.FC = () => {
   }, [invoiceId, navigate]);
 
   useEffect(() => { fetchInvoice(); }, [fetchInvoice]);
+
+  // How many rates are saved for this invoice's account, so saving can say what it replaces.
+  // Best effort: an admin without access to account defaults just doesn't see the count.
+  const cloudAccountId = invoice?.cloudAccountId ?? null;
+  useEffect(() => {
+    if (cloudAccountId == null) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiFetch(`/api/admin/invoices/account-defaults/${cloudAccountId}`, { credentials: 'include' });
+        if (!res.ok) return;
+        const body = await res.json();
+        if (!cancelled && Array.isArray(body?.rates)) setSavedRateCount(body.rates.length);
+      } catch {
+        // Leave the count unknown.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [cloudAccountId]);
 
   // Live USD→INR, for the equivalent shown under the total (fawazahmed0/exchange-api).
   useEffect(() => {
@@ -815,6 +857,23 @@ const BillOpsAdminInvoiceDetailPage: React.FC = () => {
     }
   }, [invoice]);
 
+  /** After the save dialog saved: what the account now has, for the notice. */
+  const onRatesSaved = useCallback((result: SaveResult) => {
+    if (!invoice) return;
+    setSaveDefaultsOpen(false);
+    const total = result.saved + result.kept;
+    setSavedRateCount(total);
+    setSaveDefaultsNotice(
+      (total === 0
+        ? `No rates are saved for ${invoice.accountName} now. New drafts start at provider cost.`
+        : `${total} rate${total === 1 ? '' : 's'} saved for ${invoice.accountName}`
+          + (result.kept > 0 ? ` (${result.kept} kept from before)` : '')
+          + `. New drafts for this account start with ${total === 1 ? 'it' : 'them'}.`)
+      + (result.removed > 0
+        ? ` ${result.removed} previously saved rate${result.removed === 1 ? ' was' : 's were'} removed.`
+        : ''));
+  }, [invoice]);
+
   const finalizeInvoice = useCallback(async () => {
     if (!invoice) return;
     // The rate is reviewed before anything is locked in: a NaN or <= 1 value is a mistake,
@@ -989,6 +1048,14 @@ const BillOpsAdminInvoiceDetailPage: React.FC = () => {
               {rate(applied.unitRate)}
               {applied.rateUnit && <span className="inv-pill__unit">/ {applied.rateUnit}</span>}
             </span>
+            {applied.fromAccountDefault && (
+              <span
+                className="inv-pill inv-pill--saved"
+                title="Applied from this account's saved rates when the draft was created"
+              >
+                Saved
+              </span>
+            )}
             {isDraft && (
               <button
                 type="button"
@@ -1223,6 +1290,13 @@ const BillOpsAdminInvoiceDetailPage: React.FC = () => {
         variant="warning"
         onConfirm={finalizeInvoice}
         onCancel={() => setConfirmFinalize(false)}
+      />
+      <SaveRatesAsDefaultDialog
+        isOpen={saveDefaultsOpen}
+        invoiceId={invoice.id}
+        accountName={invoice.accountName}
+        onClose={() => setSaveDefaultsOpen(false)}
+        onSaved={onRatesSaved}
       />
 
       <main className="inv-page">
@@ -1488,6 +1562,32 @@ const BillOpsAdminInvoiceDetailPage: React.FC = () => {
           </div>
         </section>
 
+        {/* Saved account rates this draft was created without. Stays until finalized. */}
+        {isDraft && (invoice.skippedDefaultRates?.length ?? 0) > 0 && (
+          <div className="inv-alert inv-alert--warning" role="status">
+            <i className="fas fa-exclamation-triangle" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="inv-alert__title">
+                {invoice.skippedDefaultRates!.length} saved rate{invoice.skippedDefaultRates!.length === 1 ? '' : 's'} for
+                this account {invoice.skippedDefaultRates!.length === 1 ? 'wasn’t' : 'weren’t'} applied to this draft
+              </p>
+              <p className="mt-0.5">These charges are at provider cost. Set a rate on them below if they should be priced.</p>
+              <ul className="mt-2 space-y-1.5">
+                {invoice.skippedDefaultRates!.map(s => (
+                  <li key={s.id}>
+                    <span className="font-semibold break-words">{s.scopeLabel}</span>
+                    {s.lineScope && <span className="inv-pill inv-pill--type ml-2">Single charge</span>}
+                    {s.unitRate != null && (
+                      <span className="inv-num">{' · '}{rate(s.unitRate)}{s.rateUnit ? ` / ${s.rateUnit}` : ''}</span>
+                    )}
+                    <span className="block text-[12px] opacity-80">{s.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+
         {/* Charges & discounts */}
         <section className="inv-card">
           <div className="px-5 pt-2">
@@ -1526,8 +1626,31 @@ const BillOpsAdminInvoiceDetailPage: React.FC = () => {
                       <button type="button" className="inv-btn inv-btn--ghost inv-btn--sm" onClick={collapseAll}>Collapse all</button>
                     </>
                   )}
+                  {(privatePricing.length > 0 || (savedRateCount ?? 0) > 0) && (
+                    <button
+                      type="button"
+                      className="inv-btn inv-btn--sm"
+                      onClick={() => { setSaveDefaultsNotice(null); setSaveDefaultsOpen(true); }}
+                      title="Choose which private rates on this invoice new drafts for this account start with"
+                    >
+                      <i className="fas fa-save" aria-hidden="true" />
+                      Save as account default
+                    </button>
+                  )}
                 </div>
               </div>
+
+              {saveDefaultsNotice && (
+                <div className="px-5 pb-3">
+                  <div className="inv-alert inv-alert--success" role="status">
+                    <i className="fas fa-check-circle" aria-hidden="true" />
+                    <p className="flex-1">{saveDefaultsNotice}</p>
+                    <button type="button" className="inv-icon-btn" onClick={() => setSaveDefaultsNotice(null)} aria-label="Dismiss">
+                      <i className="fas fa-times" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {allLines.length === 0 ? (
                 <div className="inv-empty">

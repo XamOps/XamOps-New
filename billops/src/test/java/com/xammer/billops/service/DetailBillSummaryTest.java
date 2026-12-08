@@ -6,6 +6,8 @@ import com.itextpdf.kernel.pdf.PdfReader;
 import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor;
 import com.xammer.billops.dto.InvoiceDto;
 import com.xammer.billops.dto.PrivatePricingRequestDto;
+import com.xammer.billops.repository.AccountDefaultDiscountRepository;
+import com.xammer.billops.repository.AccountPrivatePricingRuleRepository;
 import com.xammer.billops.repository.AppUserRepository;
 import com.xammer.billops.repository.ClientRepository;
 import com.xammer.billops.repository.CloudAccountRepository;
@@ -77,7 +79,9 @@ class DetailBillSummaryTest {
                 mock(ClientRepository.class),
                 mock(RedisCacheService.class),
                 mock(AccountAccessHelper.class),
-                mock(CurInvoiceDataService.class));
+                mock(CurInvoiceDataService.class),
+                mock(AccountDefaultDiscountRepository.class),
+                mock(AccountPrivatePricingRuleRepository.class));
 
         invoice = new Invoice();
         invoice.setId(INVOICE_ID);

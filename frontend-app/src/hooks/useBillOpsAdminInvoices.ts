@@ -21,6 +21,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { apiFetch } from '../utils/apiClient';
 import type {
+  AccountBillingDefaults,
   AdminInvoiceItem,
   ClientOption,
   CloudAccount,
@@ -394,6 +395,67 @@ export const useBillOpsAdminInvoices = (): UseBillOpsAdminInvoicesReturn => {
     }
   }, []);
 
+  // ── Manage accounts: per-account defaults for new drafts ──────────────────
+
+  /** The server's own message for a refused account-defaults call, or a fallback. */
+  const defaultsError = async (response: Response, fallback: string): Promise<string> => {
+    const body = await response.json().catch(() => null);
+    if (typeof body?.message === 'string' && body.message) return body.message;
+    if (response.status === 403) return 'You don’t have permission to change account defaults.';
+    return `${fallback} (server responded ${response.status})`;
+  };
+
+  const fetchAccountDefaults = useCallback(async (): Promise<UploadResult<AccountBillingDefaults[]>> => {
+    try {
+      const response = await apiFetch('/api/admin/invoices/account-defaults', { credentials: 'include' });
+      if (!response.ok) {
+        return { ok: false, message: await defaultsError(response, 'The accounts couldn’t be loaded.') };
+      }
+      const data = await response.json();
+      return { ok: true, value: Array.isArray(data) ? data : [] };
+    } catch (err) {
+      return { ok: false, message: err instanceof Error ? err.message : 'The accounts couldn’t be loaded.' };
+    }
+  }, []);
+
+  const setAccountDiscount = useCallback(async (
+    cloudAccountId: number,
+    percentage: number | null,
+  ): Promise<UploadResult<AccountBillingDefaults>> => {
+    try {
+      const response = await apiFetch(`/api/admin/invoices/account-defaults/${cloudAccountId}/discount`, {
+        method: percentage == null ? 'DELETE' : 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        ...(percentage == null ? {} : { body: JSON.stringify({ percentage }) }),
+      });
+      if (!response.ok) {
+        return { ok: false, message: await defaultsError(response, 'The discount couldn’t be saved.') };
+      }
+      return { ok: true, value: await response.json() };
+    } catch (err) {
+      return { ok: false, message: err instanceof Error ? err.message : 'The discount couldn’t be saved.' };
+    }
+  }, []);
+
+  const removeAccountRate = useCallback(async (
+    cloudAccountId: number,
+    rateId: number,
+  ): Promise<UploadResult<AccountBillingDefaults>> => {
+    try {
+      const response = await apiFetch(
+        `/api/admin/invoices/account-defaults/${cloudAccountId}/private-pricing/${rateId}`,
+        { method: 'DELETE', credentials: 'include' },
+      );
+      if (!response.ok) {
+        return { ok: false, message: await defaultsError(response, 'The rate couldn’t be removed.') };
+      }
+      return { ok: true, value: await response.json() };
+    } catch (err) {
+      return { ok: false, message: err instanceof Error ? err.message : 'The rate couldn’t be removed.' };
+    }
+  }, []);
+
   /**
    * Check if invoice is CloudFront type
    */
@@ -731,6 +793,9 @@ export const useBillOpsAdminInvoices = (): UseBillOpsAdminInvoicesReturn => {
     previewUploadedDraft,
     createDraftFromUpload,
     fetchClients,
+    fetchAccountDefaults,
+    setAccountDiscount,
+    removeAccountRate,
     setSelectedIds,
     setFilterIds,
     setGeneration,
