@@ -521,6 +521,138 @@ class OnboardingServicesTest {
     }
 
     @Test
+    void aTagRuleWithoutAKeyIsAClearConflictNotAnEmptyTagOrAServerError() {
+        XpSetupPlanRequest.RegionSelection tag = new XpSetupPlanRequest.RegionSelection(
+                "ap-south-1", "TAG", null, "xamops:observe", "yes", null);
+        service.plan(account, planCreate(tag), null, "ip");
+        stored.setState("CONNECTED");
+        XpAccountRegion row = regionRows.get("ap-south-1");
+        row.setObserveTagKey(null);
+        when(candidates.candidates(account)).thenReturn(List.of(
+                candidate(ids(1).get(0), "ap-south-1", "running", true, Map.of())));
+        clearInvocations(regions, agents, credentials, audit);
+
+        for (String state : List.of("OK", "NONE")) {
+            row.setState(state);
+            XamPulseException conflict = assertThrows(XamPulseException.class, () -> service.addInstances(account,
+                    new XpAddInstancesRequest(List.of(ids(1).get(0))), null, "ip"));
+            assertEquals("XP_STATE_CONFLICT", conflict.getCode(), state);
+            assertTrue(conflict.getMessage().contains("has no tag key"), state);
+        }
+        verify(regions, never()).save(any());
+        verify(audit, never()).record(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void untaggedInstancesAreAddedByIdNextToTheTagRuleWithoutTouchingTheRuleOrConnectedInstances() {
+        XpSetupPlanRequest.RegionSelection tag = new XpSetupPlanRequest.RegionSelection(
+                "ap-south-1", "TAG", null, "xamops:observe", "true", null);
+        service.plan(account, planCreate(tag), null, "ip");
+        stackIsLive("ap-south-1", "stack-id");
+        stored.setState("CONNECTED");
+        XpAccountRegion row = regionRows.get("ap-south-1");
+        List<XpInstanceCandidate> seen = new ArrayList<>();
+        for (String id : ids(6)) {
+            seen.add(candidate(id, "ap-south-1", "running", true, Map.of("xamops:observe", "true")));
+        }
+        String redis = ids(7).get(6);
+        String cache = ids(8).get(7);
+        String tagged = ids(9).get(8);
+        for (String id : List.of(redis, cache, tagged)) {
+            seen.add(candidate(id, "ap-south-1", "running", true, Map.of("Name", id)));
+        }
+        when(candidates.candidates(account)).thenReturn(seen);
+        clearInvocations(regions, agents, credentials, audit);
+
+        XpAddInstancesResponse first = service.addInstances(account,
+                new XpAddInstancesRequest(List.of(redis), List.of(redis)), null, "ip");
+
+        assertEquals(6, first.retainedInScope(), "the six tagged instances stay in scope");
+        assertEquals(1, first.selectedNew());
+        assertEquals(7, first.inScopeAfterSave());
+        XpAddInstancesResponse.RegionAction byId = action(first, "ap-south-1");
+        assertEquals(XpAddInstancesResponse.ActionKind.APPROVE_STACK, byId.kind());
+        assertEquals(List.of(redis), byId.instanceIds());
+        assertNull(byId.tagKey(), "nothing to tag");
+        assertEquals("UPDATE", byId.stackLink().action());
+        assertEquals(Map.of("TargetMode", "Tag", "ObserveTagKey", "xamops:observe", "ObserveTagValue", "true", "InstanceIds", redis),
+                byId.stackLink().parameters(), "the tag rule is restated unchanged; only the id list is new");
+        assertEquals("https://templates.example.com/xampulse/xamops-xampulse.yml", byId.stackLink().templateUrl(),
+                "an older stack template ignores ids next to a tag, so the link names the current one");
+        assertEquals("TAG", row.getTargetMode());
+        assertEquals("xamops:observe", row.getObserveTagKey());
+        assertEquals("true", row.getObserveTagValue());
+        assertEquals(List.of(redis), XpTargetState.targetIds(row));
+        for (XpInstanceCandidate c : seen) {
+            boolean expected = !List.of(cache, tagged).contains(c.instanceId());
+            assertEquals(expected, InstanceCandidateService.inScope(row,
+                    new InstanceCandidateService.Seen(c.instanceId(), c.name(), c.region(), c.state(), c.tags(), c.platform()), true),
+                    c.instanceId() + ": tagged or added by id");
+        }
+
+        XpAddInstancesResponse mixed = service.addInstances(account,
+                new XpAddInstancesRequest(List.of(tagged, cache), List.of(cache)), null, "ip");
+        XpAddInstancesResponse.RegionAction tagAction = mixed.actions().stream()
+                .filter(a -> a.kind() == XpAddInstancesResponse.ActionKind.APPLY_TAG).findFirst().orElseThrow();
+        assertEquals(List.of(tagged), tagAction.instanceIds(), "only the instance chosen for the tag is asked to be tagged");
+        assertEquals("xamops:observe", tagAction.tagKey());
+        assertNull(tagAction.stackLink());
+        XpAddInstancesResponse.RegionAction idAction = mixed.actions().stream()
+                .filter(a -> a.kind() == XpAddInstancesResponse.ActionKind.APPROVE_STACK).findFirst().orElseThrow();
+        assertEquals(List.of(cache), idAction.instanceIds());
+        assertEquals(redis + "," + cache, idAction.stackLink().parameters().get("InstanceIds"), "new ids go last");
+        assertEquals(List.of(redis, cache), XpTargetState.targetIds(row));
+
+        XpAddInstancesResponse repeated = service.addInstances(account,
+                new XpAddInstancesRequest(List.of(redis), List.of(redis)), null, "ip");
+        assertEquals(1, repeated.alreadyInScope());
+        assertEquals(redis + "," + cache, action(repeated, "ap-south-1").stackLink().parameters().get("InstanceIds"),
+                "a retry before AWS approval still gets the complete link");
+
+        XamPulseException stray = assertThrows(XamPulseException.class, () -> service.addInstances(account,
+                new XpAddInstancesRequest(List.of(tagged), List.of(cache)), null, "ip"));
+        assertEquals("XP_INVALID_REQUEST", stray.getCode());
+
+        verify(regions, times(2)).save(row);
+        verify(agents, never()).save(any());
+        verifyNoInteractions(credentials);
+    }
+
+    @Test
+    void aTagRuleWithIdsIsAppliedOnlyWhenAwsRunsBothTheTagAndTheIds() {
+        XpAccountRegion row = new XpAccountRegion();
+        row.setTargetMode("TAG");
+        row.setObserveTagKey("xamops:observe");
+        row.setObserveTagValue("true");
+        row.setTargetInstanceIdsJson("[\"" + ids(1).get(0) + "\"]");
+        Map<String, String> tagOnly = Map.of("TargetMode", "Tag", "ObserveTagKey", "xamops:observe", "ObserveTagValue", "true");
+        assertFalse(XpTargetState.deployedTargetMatches(row, tagOnly), "the ids are not in AWS yet");
+        Map<String, String> both = new HashMap<>(tagOnly);
+        both.put("InstanceIds", ids(1).get(0));
+        assertTrue(XpTargetState.deployedTargetMatches(row, both));
+        assertTrue(XpTargetState.sameTarget(row, "TAG", ids(1), "xamops:observe", "true"));
+        assertFalse(XpTargetState.sameTarget(row, "TAG", List.of(), "xamops:observe", "true"), "dropping the ids changes the target");
+    }
+
+    @Test
+    void manageKeepsOrClearsTheIdsNextToATagRule() {
+        XpSetupPlanRequest.RegionSelection tag = new XpSetupPlanRequest.RegionSelection(
+                "ap-south-1", "TAG", ids(2), "xamops:observe", "true", null);
+        service.plan(account, planCreate(tag), null, "ip");
+        XpAccountRegion row = regionRows.get("ap-south-1");
+        assertEquals(ids(2), XpTargetState.targetIds(row), "a plan may start with ids next to the tag");
+        stackIsLive("ap-south-1", "stack-id");
+        stored.setState("CONNECTED");
+
+        XpStackLink link = service.regionPlan(account, "ap-south-1", new XpRegionPlanRequest(
+                "TAG", null, "xamops:observe", "true", null, XpTargetState.revision(row)), null, "ip");
+
+        assertEquals("", link.parameters().get("InstanceIds"), "removing the ids clears them in AWS");
+        assertEquals(List.of(), XpTargetState.targetIds(row));
+        assertEquals("TAG", row.getTargetMode());
+    }
+
+    @Test
     void oneAddRequestBuildsIndependentExplicitTagAndNewRegionActions() {
         XpSetupPlanRequest.RegionSelection tag = new XpSetupPlanRequest.RegionSelection(
                 "eu-west-1", "TAG", null, "team", "observe", null);
@@ -783,7 +915,7 @@ class OnboardingServicesTest {
 
         assertEquals(Boolean.TRUE, region.configured());
         assertEquals("TAG", region.targetMode());
-        assertNull(region.targetInstanceIds());
+        assertEquals(List.of(), region.targetInstanceIds(), "no instances added by id next to the tag rule");
         assertEquals("xamops:observe", region.tagKey());
         assertEquals("production", region.tagValue());
     }

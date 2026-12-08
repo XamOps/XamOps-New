@@ -61,6 +61,23 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * A path no controller maps (an API the running build does not have yet, or a typo) is a 404, not a server
+     * error. Without this it reached {@link #globalExceptionHandler} and came back as a 500, which made a frontend
+     * deployed ahead of its backend look like a backend crash.
+     */
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<?> handleNoResource(org.springframework.web.servlet.resource.NoResourceFoundException ex,
+            HttpServletRequest request) {
+        log.warn("No handler for {} {}", request.getMethod(), request.getRequestURI());
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", new Date());
+        body.put("message", "Not found");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .body(body);
+    }
+
+    /**
      * Handles general, unexpected exceptions throughout the application.
      */
     @ExceptionHandler(Exception.class)

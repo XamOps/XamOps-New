@@ -255,6 +255,10 @@ public class InstanceCandidateService {
             case "ALL_MANAGED":
                 return ssmManaged;
             case "TAG":
+                // Tagged, or added by id next to the tag rule.
+                if (targetIds(row).contains(i.instanceId())) {
+                    return true;
+                }
                 return row.getObserveTagKey() != null && i.tags() != null
                         && i.tags().containsKey(row.getObserveTagKey())
                         && (row.getObserveTagValue() == null || row.getObserveTagValue().isEmpty()

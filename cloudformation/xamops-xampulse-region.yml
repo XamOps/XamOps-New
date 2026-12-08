@@ -22,43 +22,43 @@ Parameters:
   InstanceIds:
     Type: CommaDelimitedList
     Default: ''
-    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds). Filled in by the XamOps setup screen.
+    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds, or added by id next to TargetMode=Tag). Filled in by the XamOps setup screen.
   InstanceIds2:
     Type: CommaDelimitedList
     Default: ''
-    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds). Filled in by the XamOps setup screen.
+    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds, or added by id next to TargetMode=Tag). Filled in by the XamOps setup screen.
   InstanceIds3:
     Type: CommaDelimitedList
     Default: ''
-    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds). Filled in by the XamOps setup screen.
+    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds, or added by id next to TargetMode=Tag). Filled in by the XamOps setup screen.
   InstanceIds4:
     Type: CommaDelimitedList
     Default: ''
-    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds). Filled in by the XamOps setup screen.
+    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds, or added by id next to TargetMode=Tag). Filled in by the XamOps setup screen.
   InstanceIds5:
     Type: CommaDelimitedList
     Default: ''
-    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds). Filled in by the XamOps setup screen.
+    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds, or added by id next to TargetMode=Tag). Filled in by the XamOps setup screen.
   InstanceIds6:
     Type: CommaDelimitedList
     Default: ''
-    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds). Filled in by the XamOps setup screen.
+    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds, or added by id next to TargetMode=Tag). Filled in by the XamOps setup screen.
   InstanceIds7:
     Type: CommaDelimitedList
     Default: ''
-    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds). Filled in by the XamOps setup screen.
+    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds, or added by id next to TargetMode=Tag). Filled in by the XamOps setup screen.
   InstanceIds8:
     Type: CommaDelimitedList
     Default: ''
-    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds). Filled in by the XamOps setup screen.
+    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds, or added by id next to TargetMode=Tag). Filled in by the XamOps setup screen.
   InstanceIds9:
     Type: CommaDelimitedList
     Default: ''
-    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds). Filled in by the XamOps setup screen.
+    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds, or added by id next to TargetMode=Tag). Filled in by the XamOps setup screen.
   InstanceIds10:
     Type: CommaDelimitedList
     Default: ''
-    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds). Filled in by the XamOps setup screen.
+    Description: Up to 50 EC2 instance ids (TargetMode=InstanceIds, or added by id next to TargetMode=Tag). Filled in by the XamOps setup screen.
   ObserveTagKey:
     Type: String
     Default: 'xamops:observe'
@@ -88,6 +88,8 @@ Conditions:
   CreateWindowsDocument: !Equals [!Ref IncludeWindowsDocument, 'true']
   TargetIsInstanceIds: !Equals [!Ref TargetMode, InstanceIds]
   TargetIsTag: !Equals [!Ref TargetMode, Tag]
+  # Explicit instance ids: the whole target with InstanceIds, or instances added by id alongside a tag rule.
+  TargetHasIdList: !Or [!Condition TargetIsInstanceIds, !Condition TargetIsTag]
   TargetIsAllManaged: !Equals [!Ref TargetMode, AllManaged]
   HasIds1: !Not [!Equals [!Join ['', !Ref InstanceIds], '']]
   HasIds2: !Not [!Equals [!Join ['', !Ref InstanceIds2], '']]
@@ -99,16 +101,16 @@ Conditions:
   HasIds8: !Not [!Equals [!Join ['', !Ref InstanceIds8], '']]
   HasIds9: !Not [!Equals [!Join ['', !Ref InstanceIds9], '']]
   HasIds10: !Not [!Equals [!Join ['', !Ref InstanceIds10], '']]
-  AssocIds1: !And [!Condition TargetIsInstanceIds, !Condition HasIds1]
-  AssocIds2: !And [!Condition TargetIsInstanceIds, !Condition HasIds2]
-  AssocIds3: !And [!Condition TargetIsInstanceIds, !Condition HasIds3]
-  AssocIds4: !And [!Condition TargetIsInstanceIds, !Condition HasIds4]
-  AssocIds5: !And [!Condition TargetIsInstanceIds, !Condition HasIds5]
-  AssocIds6: !And [!Condition TargetIsInstanceIds, !Condition HasIds6]
-  AssocIds7: !And [!Condition TargetIsInstanceIds, !Condition HasIds7]
-  AssocIds8: !And [!Condition TargetIsInstanceIds, !Condition HasIds8]
-  AssocIds9: !And [!Condition TargetIsInstanceIds, !Condition HasIds9]
-  AssocIds10: !And [!Condition TargetIsInstanceIds, !Condition HasIds10]
+  AssocIds1: !And [!Condition TargetHasIdList, !Condition HasIds1]
+  AssocIds2: !And [!Condition TargetHasIdList, !Condition HasIds2]
+  AssocIds3: !And [!Condition TargetHasIdList, !Condition HasIds3]
+  AssocIds4: !And [!Condition TargetHasIdList, !Condition HasIds4]
+  AssocIds5: !And [!Condition TargetHasIdList, !Condition HasIds5]
+  AssocIds6: !And [!Condition TargetHasIdList, !Condition HasIds6]
+  AssocIds7: !And [!Condition TargetHasIdList, !Condition HasIds7]
+  AssocIds8: !And [!Condition TargetHasIdList, !Condition HasIds8]
+  AssocIds9: !And [!Condition TargetHasIdList, !Condition HasIds9]
+  AssocIds10: !And [!Condition TargetHasIdList, !Condition HasIds10]
   AssocTag: !Condition TargetIsTag
   AssocAll: !Condition TargetIsAllManaged
 Resources:

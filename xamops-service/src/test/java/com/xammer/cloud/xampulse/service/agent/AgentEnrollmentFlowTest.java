@@ -231,6 +231,7 @@ class AgentEnrollmentFlowTest {
     @Test
     void tagModeReturnsPendingUntilInventoryHasSeenTheTag() {
         region.setTargetMode("TAG");
+        region.setTargetInstanceIdsJson(null); // a tag rule with no instances added by id
         region.setObserveTagKey("xamops:observe");
         region.setObserveTagValue("true");
         when(candidates.inventoryLookup(7L, INST)).thenReturn(Optional.empty());
@@ -246,8 +247,26 @@ class AgentEnrollmentFlowTest {
     }
 
     @Test
+    void anInstanceAddedByIdNextToTheTagRuleEnrolsWithoutTheTag() {
+        region.setTargetMode("TAG");
+        region.setObserveTagKey("xamops:observe");
+        region.setObserveTagValue("true");
+        region.setTargetInstanceIdsJson("[\"" + INST + "\"]");
+        when(candidates.inventoryLookup(7L, INST)).thenReturn(Optional.empty());
+
+        assertInstanceOf(AgentEnrollmentService.Success.class, enrollment.enroll(request(nonces.issue(REGION)), "ip"));
+
+        region.setTargetInstanceIdsJson("[\"i-0fffffffffffffff0\"]");
+        var untagged = new InstanceCandidateService.Seen(INST, "web", REGION, "running", Map.of("Name", "web"), "LINUX");
+        when(candidates.liveLookup(any(), eq(INST), eq(REGION), eq(false))).thenReturn(Optional.of(new InstanceCandidateService.Lookup(untagged, true)));
+        assertInstanceOf(AgentEnrollmentService.Pending.class, enrollment.enroll(request(nonces.issue(REGION)), "ip"),
+                "neither tagged nor listed: still waiting for the tag");
+    }
+
+    @Test
     void aNewAutoScalingServerTheInventoryHasNotSeenRegistersWhenAwsConfirmsItsTag() {
         region.setTargetMode("TAG");
+        region.setTargetInstanceIdsJson(null); // a tag rule with no instances added by id
         region.setObserveTagKey("xamops:observe");
         region.setObserveTagValue("true");
         when(candidates.inventoryLookup(7L, INST)).thenReturn(Optional.empty());

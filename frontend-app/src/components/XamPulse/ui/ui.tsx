@@ -190,7 +190,11 @@ export function friendlyError(e: unknown): string {
     switch (e.code) {
       case 'XP_QUERY_TOO_BROAD': return 'That time range is too wide for an interactive search. Pick 30 days or less.';
       case 'XP_QUERY_TIMEOUT': return 'The query took too long. Try a shorter range or a narrower filter.';
-      case 'XP_STORE_UNAVAILABLE': return 'The XamPulse data store is not reachable right now.';
+      // The backend's catch-all for an unexpected error also carries this code, but with 500: that is a server
+      // bug, not the store being down, and saying "not reachable" sends people looking in the wrong place.
+      case 'XP_STORE_UNAVAILABLE': return e.status === 500
+        ? 'Something went wrong on the server. Quote the request id when you report it.'
+        : 'The XamPulse data store is not reachable right now.';
       case 'XP_FORBIDDEN': return 'You do not have permission to do this.';
       case 'XP_RATE_LIMITED': return 'Too many requests. Wait a moment and retry.';
       default: return e.message;
@@ -199,11 +203,11 @@ export function friendlyError(e: unknown): string {
   return e instanceof Error ? e.message : 'Something went wrong.';
 }
 
-export const ErrorState: React.FC<{ error: unknown; onRetry?: () => void; compact?: boolean }> = ({ error, onRetry, compact }) => {
+export const ErrorState: React.FC<{ error: unknown; onRetry?: () => void; compact?: boolean; title?: string }> = ({ error, onRetry, compact, title = 'Could not load this.' }) => {
   const requestId = error instanceof XpApiError ? error.requestId : '';
   return (
     <div className={`xp-banner xp-banner--crit${compact ? '' : ' xp-empty'}`} role="alert">
-      <strong style={{ fontWeight: 500, color: 'var(--xp-text)' }}>Could not load this.</strong>{' '}
+      <strong style={{ fontWeight: 500, color: 'var(--xp-text)' }}>{title}</strong>{' '}
       <span>{friendlyError(error)}</span>
       {requestId && <div className="xp-muted xp-mono" style={{ fontSize: 11, marginTop: 4 }}>Request id: {requestId}</div>}
       {onRetry && <div style={{ marginTop: 10 }}><button type="button" className="xp-btn xp-btn--sm" onClick={onRetry}>Retry</button></div>}

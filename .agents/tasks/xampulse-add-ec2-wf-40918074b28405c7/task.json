@@ -1,0 +1,10 @@
+{
+  "task_id": "task-xampulse-add-ec2",
+  "task_description": "Implement a tenant-safe additive Add EC2 flow for XamPulse Setup that preserves existing explicit and tag-based monitoring targets, keeps replacement/removal in a separate confirmed Manage existing flow, and proves behavior with backend and frontend tests.",
+  "status": "pending",
+  "feature_order": [
+    "FEAT-001",
+    "FEAT-002"
+  ],
+  "blocked_reason": null
+}

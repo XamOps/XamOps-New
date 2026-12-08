@@ -108,6 +108,41 @@ describe('ManageExistingEc2', () => {
     expect(mocks.addInstances).not.toHaveBeenCalled();
   });
 
+  it('shows the instances a tag rule holds by ID, prefills a switch to picked instances with everything covered, and names a removal', async () => {
+    const tagged = { ...candidate(1), inScope: true };
+    const listed = { ...candidate(2), inScope: true, name: 'redis' };
+    const outside = { ...candidate(3), inScope: false };
+    const overview = baseOverview();
+    overview.regions = [{
+      region: 'us-east-1', candidateInstances: 3, stackState: 'OK', targetMode: 'TAG', covered: 2, reporting: 2,
+      configured: true, targetInstanceIds: [listed.instanceId], tagKey: 'xamops:observe', tagValue: 'true', targetRevision: 'revision-3',
+    }];
+    mocks.regionPlan.mockResolvedValue({
+      region: 'us-east-1', kind: 'GLOBAL', stackName: 'xp-main', action: 'UPDATE', updateUrl: 'https://console.aws.amazon.com/cloudformation/update',
+      templateUrl: 'https://templates.example.com/xamops-xampulse.yml', parameters: { InstanceIds: '' },
+    });
+    draw(overview, [tagged, listed, outside]);
+
+    expect(screen.getByText(`Tag xamops:observe=true, plus 1 by instance ID: ${listed.instanceId}`)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pick instances' }));
+    expect(screen.getByRole('checkbox', { name: `Target ${tagged.instanceId}` })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: `Target ${listed.instanceId}` })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: `Target ${outside.instanceId}` })).not.toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: 'By tag' }));
+    const keep = screen.getByRole('checkbox', { name: `Keep ${listed.instanceId} by instance ID` });
+    expect(keep).toBeChecked();
+    fireEvent.click(keep);
+    fireEvent.click(screen.getByRole('button', { name: 'Review replacement' }));
+    expect(screen.getByText(/Stop monitoring \(no longer listed by ID\):/).parentElement).toHaveTextContent(listed.instanceId);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm replacement for us-east-1' }));
+
+    expect(await screen.findByText(/Replace existing template/)).toBeInTheDocument();
+    expect(mocks.regionPlan).toHaveBeenCalledWith(42, 'us-east-1', {
+      targetMode: 'TAG', tagKey: 'xamops:observe', tagValue: 'true', expectedTargetRevision: 'revision-3',
+    });
+  });
+
   it('reopens an unchanged pending replacement but blocks layering another draft on it', async () => {
     const first = candidate(1);
     const second = candidate(2);

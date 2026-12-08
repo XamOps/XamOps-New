@@ -1,0 +1,29 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "summary": "The additive API now serializes target writers, preserves account and region boundaries, keeps tag updates manual and least-privileged, and separates confirmed Manage replacement from Add. Two confirmed gaps remain: an explicit addition loses its recoverable CloudFormation approval state after navigation, and one blocked region disables Add for unrelated healthy regions.",
+  "findings": [
+    {
+      "severity": "major",
+      "file": "xamops-service/src/main/java/com/xammer/cloud/xampulse/service/setup/XamPulseSetupService.java",
+      "line": 466,
+      "issue": "Confirmed: Add persists the merged explicit IDs without recording that CloudFormation still has the old target. Candidate discovery immediately treats the new ID as in scope, the watcher ignores the parameter mismatch for a non-pending row, and after reload Add renders the ID as Already monitored with no checkbox while Manage cannot reopen an unchanged OK update. The user can be left with seven desired IDs, six deployed targets, and no UI action to finish the addition.",
+      "required_change": "Persist or derive additive desired-versus-deployed state and expose a repeat-safe approval action after reload, while keeping the original monitored IDs non-selectable. Add backend/frontend coverage that saves a 6+1 explicit union, remounts before AWS approval, recovers the full update, and clears pending state only after observed stack parameters match."
+    },
+    {
+      "severity": "major",
+      "file": "frontend-app/src/pages/xampulse/SetupTab.tsx",
+      "line": 347,
+      "issue": "Confirmed: SetupTab uses regions.some(...) to block the whole Add flow when any region is pending, deploying, or failed. This prevents adding an eligible instance in a healthy or stackless region and defeats the backend and Add table's request-region-scoped blockers, including for Infrastructure deep links.",
+      "required_change": "Keep only disconnected and account-level deployment states as global gates. Open Add for connected, degraded, and verifying accounts, disable only candidates in affected regions with the existing guidance, and add a mixed healthy/blocked-region test."
+    }
+  ],
+  "verification": [
+    "Recorded focused backend command `mvn -q -B -pl xamops-service -am test -Dtest=OnboardingServicesTest,XamPulseOnboardingControllerTest,XamPulseRepositoryScopingTest,XpAccountConfigLockingTest,InstanceCandidateSsmCompletenessTest -Dsurefire.failIfNoSpecifiedTests=false` passed 71 tests with zero failures, errors, or skips after test-fixture corrections.",
+    "Recorded focused frontend command `cd frontend-app && npm test -- --run src/pages/xampulse/SetupTab.test.tsx src/components/XamPulse/setup/AddEc2Flow.test.tsx src/components/XamPulse/setup/ManageExistingEc2.test.tsx src/components/XamPulse/setup/setupLogic.test.ts` passed 4 files and 22 tests.",
+    "Recorded production frontend command `cd frontend-app && npm run build` passed icon generation, TypeScript, and Vite; recorded `git diff --check` passed twice.",
+    "Recorded full Maven runs each executed 7,690 tests with 97 skipped and retained six documented unrelated baseline failures in NoCommittedSharedAgentKeyTest and XamPulseWiringTest; all task-focused backend tests passed.",
+    "Recorded full frontend run passed 365 of 389 files and 4,481 of 4,801 tests; 24 unrelated files failed 320 tests with five worker errors under local Node 25 behavior, while all task-focused files passed separately.",
+    "Static inspection confirmed ADMIN authorization plus the authorized AWS-account guard, cloudAccountId-scoped candidate and repository access, lock-serialized target writers, no Add removal/agent/credential/disconnect path, and no EC2 tag write, broader IAM or CloudFormation template change, migration, push, or deployment.",
+    "No test suite or build was rerun during this review, as requested. Full review: .agents/tasks/xampulse-add-ec2-wf-40918074b28405c7/2026-12-08-131036-review.md"
+  ]
+}

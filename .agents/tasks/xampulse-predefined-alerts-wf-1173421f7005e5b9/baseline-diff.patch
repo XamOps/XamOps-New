@@ -1,0 +1,239 @@
+diff --git a/docs/architecture/04-data-architecture.md b/docs/architecture/04-data-architecture.md
+index 4e8ec93bd..16fc2c358 100644
+--- a/docs/architecture/04-data-architecture.md
++++ b/docs/architecture/04-data-architecture.md
+@@ -100,7 +100,7 @@ Standalone SQL scripts at the repo root capture larger schema changes applied op
+ ## Caching
+ 
+ - **Redis** (`spring-boot-starter-data-redis`, port 6379 —
+-  `application.properties:242`) backs HTTP sessions (`spring-session-data-redis`; session
++  `application.properties:242`) backs HTTP sessions (``; session
+   timeout `1d`, `application.properties:247`) and the shared permission-gap store
+   (`permissions-common`). A Redis cache TTL of `14400000` ms (4h) is configured
+   (`spring.cache.redis.time-to-live`, `application.properties:569`).
+diff --git a/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/alert/AlertEvaluator.java b/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/alert/AlertEvaluator.java
+index 665d316f2..0f760569f 100644
+--- a/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/alert/AlertEvaluator.java
++++ b/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/alert/AlertEvaluator.java
+@@ -76,9 +76,22 @@ public class AlertEvaluator {
+         this.mapper = objectMapper;
+     }
+ 
++    /** Several backends run side by side in production: only the one holding the lease runs this job. */
++    private com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader;
++
++    @org.springframework.beans.factory.annotation.Autowired(required = false)
++    public void setJobLeader(com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader) {
++        this.jobLeader = jobLeader;
++    }
++
++    /** False on a backend that is not running XamPulse's jobs (another one is). */
++    private boolean leads() {
++        return jobLeader == null || jobLeader.isLeader();
++    }
++
+     @Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
+     public void tick() {
+-        if (!scheduling.isSchedulingEnabled()) {
++        if (!scheduling.isSchedulingEnabled() || !leads()) {
+             return;
+         }
+         evaluateAll(Instant.now());
+diff --git a/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/archive/ArchiveWriterJob.java b/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/archive/ArchiveWriterJob.java
+index 7e4966b90..005628ef4 100644
+--- a/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/archive/ArchiveWriterJob.java
++++ b/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/archive/ArchiveWriterJob.java
+@@ -81,9 +81,22 @@ public class ArchiveWriterJob {
+         this.alerter = alerter;
+     }
+ 
++    /** Several backends run side by side in production: only the one holding the lease runs this job. */
++    private com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader;
++
++    @org.springframework.beans.factory.annotation.Autowired(required = false)
++    public void setJobLeader(com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader) {
++        this.jobLeader = jobLeader;
++    }
++
++    /** False on a backend that is not running XamPulse's jobs (another one is). */
++    private boolean leads() {
++        return jobLeader == null || jobLeader.isLeader();
++    }
++
+     @Scheduled(cron = "0 5 * * * *")
+     public void runAll() {
+-        if (!scheduling.isSchedulingEnabled()) {
++        if (!scheduling.isSchedulingEnabled() || !leads()) {
+             return;
+         }
+         for (XpAccountConfig cfg : configs.findAll()) {
+diff --git a/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/insight/BaselineJob.java b/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/insight/BaselineJob.java
+index 758c62d84..de4773e90 100644
+--- a/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/insight/BaselineJob.java
++++ b/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/insight/BaselineJob.java
+@@ -54,9 +54,22 @@ public class BaselineJob {
+         this.props = props;
+     }
+ 
++    /** Several backends run side by side in production: only the one holding the lease runs this job. */
++    private com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader;
++
++    @org.springframework.beans.factory.annotation.Autowired(required = false)
++    public void setJobLeader(com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader) {
++        this.jobLeader = jobLeader;
++    }
++
++    /** False on a backend that is not running XamPulse's jobs (another one is). */
++    private boolean leads() {
++        return jobLeader == null || jobLeader.isLeader();
++    }
++
+     @Scheduled(cron = "${xampulse.baseline.cron}")
+     public void runAll() {
+-        if (!scheduling.isSchedulingEnabled() || !props.getBaseline().isEnabled()) {
++        if (!scheduling.isSchedulingEnabled() || !leads() || !props.getBaseline().isEnabled()) {
+             return;
+         }
+         Instant now = Instant.now();
+diff --git a/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/insight/Ec2StateEventProjection.java b/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/insight/Ec2StateEventProjection.java
+index 550d84653..ecca643ee 100644
+--- a/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/insight/Ec2StateEventProjection.java
++++ b/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/insight/Ec2StateEventProjection.java
+@@ -80,9 +80,22 @@ public class Ec2StateEventProjection {
+         }
+     }
+ 
++    /** Several backends run side by side in production: only the one holding the lease runs this job. */
++    private com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader;
++
++    @org.springframework.beans.factory.annotation.Autowired(required = false)
++    public void setJobLeader(com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader) {
++        this.jobLeader = jobLeader;
++    }
++
++    /** False on a backend that is not running XamPulse's jobs (another one is). */
++    private boolean leads() {
++        return jobLeader == null || jobLeader.isLeader();
++    }
++
+     @Scheduled(cron = "${xampulse.baseline.cron}")
+     public void runAll() {
+-        if (!scheduling.isSchedulingEnabled()) {
++        if (!scheduling.isSchedulingEnabled() || !leads()) {
+             return;
+         }
+         Instant now = Instant.now();
+diff --git a/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/query/XpUsageRollupJob.java b/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/query/XpUsageRollupJob.java
+index b412bcc7a..c14c26c31 100644
+--- a/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/query/XpUsageRollupJob.java
++++ b/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/query/XpUsageRollupJob.java
+@@ -54,9 +54,22 @@ public class XpUsageRollupJob {
+         this.props = props;
+     }
+ 
++    /** Several backends run side by side in production: only the one holding the lease runs this job. */
++    private com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader;
++
++    @org.springframework.beans.factory.annotation.Autowired(required = false)
++    public void setJobLeader(com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader) {
++        this.jobLeader = jobLeader;
++    }
++
++    /** False on a backend that is not running XamPulse's jobs (another one is). */
++    private boolean leads() {
++        return jobLeader == null || jobLeader.isLeader();
++    }
++
+     @Scheduled(cron = "${xampulse.usage.cron}")
+     public void runAll() {
+-        if (!scheduling.isSchedulingEnabled() || !props.getUsage().isEnabled()) {
++        if (!scheduling.isSchedulingEnabled() || !leads() || !props.getUsage().isEnabled()) {
+             return;
+         }
+         Instant now = Instant.now();
+diff --git a/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/setup/ReleaseRolloutService.java b/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/setup/ReleaseRolloutService.java
+index 1ce18dc7b..453de091f 100644
+--- a/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/setup/ReleaseRolloutService.java
++++ b/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/setup/ReleaseRolloutService.java
+@@ -152,8 +152,24 @@ public class ReleaseRolloutService {
+         return lhs >= rhs ? new Verdict(cohort, cohortSilent, rest, restSilent) : null;
+     }
+ 
++    /** Several backends run side by side in production: only the one holding the lease runs this job. */
++    private com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader;
++
++    @org.springframework.beans.factory.annotation.Autowired(required = false)
++    public void setJobLeader(com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader) {
++        this.jobLeader = jobLeader;
++    }
++
++    /** False on a backend that is not running XamPulse's jobs (another one is). */
++    private boolean leads() {
++        return jobLeader == null || jobLeader.isLeader();
++    }
++
+     @Scheduled(fixedDelay = 60_000, initialDelay = 120_000)
+     public void checkCandidate() {
++        if (!leads()) {
++            return;
++        }
+         String stable = validVersion(cfg.getStableVersion());
+         String candidate = validVersion(cfg.getCandidateVersion());
+         if (!cfg.isAutoHalt() || stable == null || candidate == null || candidate.equals(stable) || cfg.getCandidatePercent() == 0
+diff --git a/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/setup/XamPulseStackWatcher.java b/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/setup/XamPulseStackWatcher.java
+index c5ea8bbd5..fa22d6d44 100644
+--- a/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/setup/XamPulseStackWatcher.java
++++ b/xamops-service/src/main/java/com/xammer/cloud/xampulse/service/setup/XamPulseStackWatcher.java
+@@ -75,9 +75,22 @@ public class XamPulseStackWatcher {
+         this.clock = clock;
+     }
+ 
++    /** Several backends run side by side in production: only the one holding the lease runs this job. */
++    private com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader;
++
++    @org.springframework.beans.factory.annotation.Autowired(required = false)
++    public void setJobLeader(com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader) {
++        this.jobLeader = jobLeader;
++    }
++
++    /** False on a backend that is not running XamPulse's jobs (another one is). */
++    private boolean leads() {
++        return jobLeader == null || jobLeader.isLeader();
++    }
++
+     @Scheduled(fixedDelayString = "${xampulse.setup.watcher-interval-ms:30000}", initialDelayString = "${xampulse.setup.watcher-interval-ms:30000}")
+     public void tick() {
+-        if (!scheduling.isSchedulingEnabled()) {
++        if (!scheduling.isSchedulingEnabled() || !leads()) {
+             return;
+         }
+         for (XpAccountConfig cfg : configs.findAll()) {
+diff --git a/xamops-service/src/main/resources/application-prod.properties b/xamops-service/src/main/resources/application-prod.properties
+index 1f19d771d..ef578f8fc 100644
+--- a/xamops-service/src/main/resources/application-prod.properties
++++ b/xamops-service/src/main/resources/application-prod.properties
+@@ -525,3 +525,24 @@ xamops.cur.auto-register.enabled=true
+ management.cloudwatch.metrics.export.enabled=true
+ management.cloudwatch.metrics.export.namespace=XamOps/AutoSpotting/prod
+ management.cloudwatch.metrics.export.step=60s
++
++# ===================================================================
++# XAMPULSE (observability)
++# ===================================================================
++# Off unless the server has /etc/xamops-xampulse/backend.env (XAMPULSE_ENABLED=true, the ClickHouse passwords, the
++# nginx-to-backend secret and the agent token keys), written by deploy/xampulse/uat/setup-app-host.sh and passed to the
++# xamops-service container with --env-file. Production runs on every server of an Auto Scaling group, so that file and
++# the nginx routes are baked into the image: every server answers agents the same way. Only non-secret settings here.
++# ClickHouse and the OTel gateway run on their own box (XamOps-Prod-OpenObserve, i-008a7bafc0d8cb464, 10.1.11.163).
++xampulse.clickhouse.url=${XAMPULSE_CLICKHOUSE_URL:jdbc:clickhouse://10.1.11.163:8123/xampulse}
++xampulse.clickhouse.reader-user=${XAMPULSE_CLICKHOUSE_READER_USER:xp_reader}
++xampulse.clickhouse.writer-user=${XAMPULSE_CLICKHOUSE_WRITER_USER:xp_writer}
++# Agents reach production through the ALB and nginx: desired state, enrolment and heartbeats under /api/v1/agent/,
++# telemetry under /xampulse-ingest/ (the ingest URL defaults to this host).
++xampulse.setup.api-base-url=${XAMPULSE_API_BASE_URL:https://live.xamops.com}
++# The signed agent releases and the CloudFormation templates customers deploy (production's: no "-uat" suffix).
++xampulse.setup.release-base-url=${XAMPULSE_RELEASE_BASE_URL:https://xamopscftemplate.s3.ap-south-1.amazonaws.com/xampulse/releases}
++xampulse.setup.template-base-url=${XAMPULSE_TEMPLATE_BASE_URL:https://xamopscftemplate.s3.ap-south-1.amazonaws.com}
++# Staged rollout (deploy/xampulse/release/README.md): production servers install this signed release. A new release
++# runs on UAT first; then a candidate with a small percentage here, and stable once it has run cleanly.
++xampulse.release.stable-version=${XAMPULSE_RELEASE_STABLE_VERSION:1.6.0}

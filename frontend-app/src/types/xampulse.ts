@@ -453,7 +453,11 @@ export interface XpRegionPlanRequest {
   targetMode: XpTargetMode; instanceIds?: string[]; tagKey?: string; tagValue?: string; confirmAllManaged?: boolean;
   expectedTargetRevision?: string;
 }
-export interface XpAddInstancesRequest { instanceIds: string[] }
+export interface XpAddInstancesRequest {
+  instanceIds: string[];
+  /** Selected instances in a tag-targeted region to add by instance ID next to the tag rule, instead of by adding the tag. */
+  byInstanceId?: string[];
+}
 export type XpAddInstancesActionKind = 'APPROVE_STACK' | 'APPLY_TAG' | 'APPLY_TAG_AND_APPROVE_STACK';
 export interface XpAddInstancesAction {
   region: string; kind: XpAddInstancesActionKind; instanceIds: string[];
@@ -472,6 +476,8 @@ export interface XpStackLink {
   updateUrl?: string;
   /** UPDATE only: the parameters to change; '' means clear. Others keep their previous value. */
   parameters?: Record<string, string>;
+  /** UPDATE only: the template to replace the stack's template with (an older one can ignore new parameters). */
+  templateUrl?: string;
 }
 
 // ---------------------------------------------------------------- EC2 (AWS view, no agent)
