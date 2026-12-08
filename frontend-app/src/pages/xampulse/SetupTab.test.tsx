@@ -6,6 +6,7 @@ import SetupTab from './SetupTab';
 import type { XpSetupOverview } from '../../types/xampulse';
 
 const mocks = vi.hoisted(() => ({
+  accountId: vi.fn(),
   admin: vi.fn(),
   setup: vi.fn(),
 }));
@@ -16,10 +17,13 @@ vi.mock('../../api/xampulseSetupApi', () => ({
     seedDemo: vi.fn(), setAppTracing: vi.fn(), setTraceHeaders: vi.fn(), saveSources: vi.fn(), setCollection: vi.fn(),
   },
 }));
-vi.mock('../../hooks/xampulse/useViewContext', () => ({ useViewContext: () => ({ effectiveAccountIds: [42] }) }));
+vi.mock('../../hooks/xampulse/useViewContext', () => ({ useViewContext: () => ({ effectiveAccountIds: [mocks.accountId()] }) }));
 vi.mock('../../components/XamPulse/shell/useXamTabAccess', () => ({ useIsXpAdmin: () => mocks.admin() }));
 vi.mock('../../hooks/xampulse/useXamPulseQueries', () => ({
-  useXpAccounts: () => ({ data: [{ cloudAccountId: 42, awsAccountId: '111122223333', name: 'Production', state: 'CONNECTED', demo: false }] }),
+  useXpAccounts: () => ({ data: [
+    { cloudAccountId: 42, awsAccountId: '111122223333', name: 'Production', state: 'CONNECTED', demo: false },
+    { cloudAccountId: 43, awsAccountId: '444455556666', name: 'Development', state: 'CONNECTED', demo: false },
+  ] }),
   useSetupOverview: () => mocks.setup(),
   useXpStatus: () => ({ data: { enabled: true, demoAvailable: false } }),
   useUsage: () => ({ data: undefined, isLoading: false, error: null }),
@@ -28,10 +32,10 @@ vi.mock('../../hooks/xampulse/useXamPulseQueries', () => ({
   useSources: () => ({ data: undefined, isLoading: false, error: null }),
 }));
 vi.mock('../../components/XamPulse/setup/AddEc2Flow', () => ({
-  AddEc2Flow: ({ overview, preselect, onClose }: { overview: XpSetupOverview; preselect: string[]; onClose: () => void }) => <section aria-label="Add EC2 flow"><span>{overview.instances.inScope} retained</span><span data-testid="add-preselect">{preselect.join(',')}</span><button type="button" onClick={onClose}>Close add</button></section>,
+  AddEc2Flow: ({ accountId, overview, preselect, onClose }: { accountId: number; overview: XpSetupOverview; preselect: string[]; onClose: () => void }) => <section aria-label="Add EC2 flow"><span>{overview.instances.inScope} retained</span><span data-testid="add-preselect">{preselect.join(',')}</span><label>Account draft<input aria-label="Add account draft" defaultValue={accountId} /></label><button type="button" onClick={onClose}>Close add</button></section>,
 }));
 vi.mock('../../components/XamPulse/setup/ManageExistingEc2', () => ({
-  ManageExistingEc2: ({ onClose }: { onClose: () => void }) => <section aria-label="Manage existing flow"><button type="button" onClick={onClose}>Close manage</button></section>,
+  ManageExistingEc2: ({ accountId, onClose }: { accountId: number; onClose: () => void }) => <section aria-label="Manage existing flow"><label>Account draft<input aria-label="Manage account draft" defaultValue={accountId} /></label><button type="button" onClick={onClose}>Close manage</button></section>,
 }));
 vi.mock('../../components/XamPulse/setup/OnboardingWizard', () => ({
   OnboardingWizard: ({ preselect }: { preselect: string[] }) => <section aria-label="First-time onboarding"><span data-testid="wizard-preselect">{preselect.join(',')}</span></section>,
@@ -48,10 +52,13 @@ function overview(state: XpSetupOverview['state'] = 'CONNECTED'): XpSetupOvervie
 
 function draw(path = '/xampulse/setup?view=connect') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><Routes><Route path="/xampulse/setup" element={<SetupTab />} /></Routes></MemoryRouter></QueryClientProvider>);
+  const tree = () => <QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><Routes><Route path="/xampulse/setup" element={<SetupTab />} /></Routes></MemoryRouter></QueryClientProvider>;
+  const rendered = render(tree());
+  return () => rendered.rerender(tree());
 }
 
 beforeEach(() => {
+  mocks.accountId.mockReturnValue(42);
   mocks.admin.mockReturnValue(true);
   mocks.setup.mockReturnValue({ data: overview(), isLoading: false, error: null, refetch: vi.fn() });
 });
@@ -92,6 +99,24 @@ describe('SetupTab EC2 target actions', () => {
     expect(await screen.findByRole('region', { name: 'First-time onboarding' })).toBeInTheDocument();
     expect(screen.getByTestId('wizard-preselect')).toHaveTextContent(selected);
     expect(screen.queryByRole('region', { name: 'Add EC2 flow' })).toBeNull();
+  });
+
+  it('remounts additive and replacement drafts when the selected account changes', async () => {
+    const rerenderSetup = draw();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add EC2' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Add account draft' }), { target: { value: 'stale account 42 selection' } });
+
+    mocks.accountId.mockReturnValue(43);
+    rerenderSetup();
+    expect(screen.getByRole('textbox', { name: 'Add account draft' })).toHaveValue('43');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close add' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage existing' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Manage account draft' }), { target: { value: 'stale account 43 replacement' } });
+
+    mocks.accountId.mockReturnValue(42);
+    rerenderSetup();
+    expect(screen.getByRole('textbox', { name: 'Manage account draft' })).toHaveValue('42');
   });
 
   it('does not let a non-admin deep link bypass the gated controls', async () => {

@@ -351,9 +351,9 @@ const SetupTab: React.FC = () => {
       {sub === 'connect' && (setup.isLoading ? <SkeletonBlock height={300} /> : setup.error ? <ErrorState error={setup.error} onRetry={() => { void setup.refetch(); }} /> : firstTimeSetup
         ? <OnboardingWizard account={account} onPlanned={setPlan} preselect={enableIds} onConnected={() => { void client.invalidateQueries({ queryKey: ['xp'] }); }} />
         : setup.data && visibleAction === 'add'
-          ? <AddEc2Flow accountId={account.cloudAccountId} overview={setup.data} preselect={enableIds} onClose={closeTargetFlow} />
+          ? <AddEc2Flow key={account.cloudAccountId} accountId={account.cloudAccountId} overview={setup.data} preselect={enableIds} onClose={closeTargetFlow} />
           : setup.data && visibleAction === 'manage'
-            ? <ManageExistingEc2 accountId={account.cloudAccountId} overview={setup.data} onClose={closeTargetFlow} />
+            ? <ManageExistingEc2 key={account.cloudAccountId} accountId={account.cloudAccountId} overview={setup.data} onClose={closeTargetFlow} />
             : setup.data && <ConnectSummary o={setup.data} admin={admin} onAdd={() => setConnectAction('add')} onManage={() => setConnectAction('manage')} onDisconnect={() => setDisconnecting(true)} />)}
       {sub === 'sources' && (
         <>
