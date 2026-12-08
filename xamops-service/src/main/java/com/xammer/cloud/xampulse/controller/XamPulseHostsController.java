@@ -51,6 +51,14 @@ public class XamPulseHostsController {
         return hosts.list(user, accountIds, q, state, page, size, sort);
     }
 
+    /** Disk space across every host of the accounts: sizes, used and unused, hosts per status, fullest and least used. */
+    @GetMapping("/hosts/disk-space")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public com.xammer.cloud.xampulse.dto.XpDiskFleet diskSpace(@AuthenticationPrincipal ClientUserDetails user,
+                                                              @RequestParam List<Long> accountIds) {
+        return hosts.diskSpace(user, accountIds);
+    }
+
     @GetMapping("/hosts/{instanceId}/summary")
     @PreAuthorize(XamPulseRoles.VIEWER)
     public XpHostSummary summary(@AuthenticationPrincipal ClientUserDetails user,

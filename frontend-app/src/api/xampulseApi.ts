@@ -10,7 +10,7 @@ import { XpApiError } from './xampulseErrors';
 
 export { XpApiError };
 import type {
-  XpAccountRef, XpChange, XpCloudWatchView, XpContainerSummary, XpEc2Facts, XpErrorEnvelope, XpEvent, XpForecast, XpHealthScore, XpHostLimits, XpHostRow, XpHostSummary,
+  XpAccountRef, XpChange, XpDiskFleet, XpCloudWatchView, XpContainerSummary, XpEc2Facts, XpErrorEnvelope, XpEvent, XpForecast, XpHealthScore, XpHostLimits, XpHostRow, XpHostSummary,
   XpInsight, XpLogContextResponse, XpLogFacetsRequest, XpLogFacetsResponse, XpLogHistogramRequest,
   XpLogHistogramResponse, XpLogNoise, XpScope, XpExplain, XpApmOverview, XpApmServiceDetail, XpApmTraceRow, XpApmTrace, XpApmTraceQuery, XpApmPeerCalls, XpApmServiceCalls, XpLogPatternsRequest, XpLogPatternsResponse, XpLogSearchRequest, XpLogSearchResponse,
   XpMetricCatalogEntry, XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow,
@@ -121,6 +121,8 @@ export const xampulseApi = {
     xpGet<XpHostLimits>(`/hosts/${encodeURIComponent(instanceId)}/limits`, { accountId, from, to }),
   containerSummary: (accountId: number, instanceId: string, name: string, from: string, to: string) =>
     xpGet<XpContainerSummary>(`/containers/${encodeURIComponent(instanceId)}/${encodeURIComponent(name)}/summary`, { accountId, from, to }),
+  /** Disk space across every host of the accounts: sizes, used and unused, hosts per status, fullest and least used. */
+  hostsDiskSpace: (accountIds: number[]) => xpGet<XpDiskFleet>('/hosts/disk-space', { accountIds }),
   hostChanges: (accountId: number, instanceId: string, from: string, to: string) =>
     xpGet<XpChange[]>(`/hosts/${encodeURIComponent(instanceId)}/changes`, { accountId, from, to }),
   // Investigate: every usual explanation checked against measurements (no billed call).

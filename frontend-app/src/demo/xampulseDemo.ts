@@ -14,9 +14,10 @@ import type {
   XpProcessRow, XpSeverity, XpSetupOverview, XpSilence, XpTrustPanel, XpUsage, XpScope, XpLogSearchRequest,
   XpLogFacetsRequest, XpLogHistogramRequest, XpLogPatternsRequest, XpLogPattern,
   XpAlertPreview, XpFiring, XpPeers, XpPeerMetric, XpInvestigation, XpHypothesis, XpExposure, XpCostPerf, XpRunbook, XpExplain, XpExplainContributor,
-  XpChannelInput,
+  XpChannelInput, XpDisk,
 } from '../types/xampulse';
 import { toCondition, type Simple } from '../components/XamPulse/alerts/watches';
+import { diskFleet, diskStatusOf, hostDiskStatus } from '../utils/xampulse/disk';
 
 const ACCOUNT_ID = 1;
 const MIN = 60_000;
@@ -43,9 +44,9 @@ const HOSTS: DemoHost[] = [
   { id: 'i-demo0011', name: 'demo-web-4', type: 't3.large', cpu: 36, mem: 49, disk: 40, health: 'OK' },
   { id: 'i-demo0012', name: 'demo-worker-1', type: 'm5.large', cpu: 58, mem: 66, disk: 47, health: 'OK' },
   { id: 'i-demo0013', name: 'demo-worker-2', type: 'm5.large', cpu: 54, mem: 62, disk: 45, health: 'OK' },
-  { id: 'i-demo0014', name: 'demo-cache-1', type: 'r5.large', cpu: 22, mem: 71, disk: 33, health: 'OK' },
-  { id: 'i-demo0015', name: 'demo-queue-1', type: 'm5.large', cpu: 31, mem: 57, disk: 52, health: 'OK' },
-  { id: 'i-demo0016', name: 'demo-search-1', type: 'r5.xlarge', cpu: 49, mem: 84, disk: 63, health: 'WARN', reason: 'Memory is 84% and the JVM heap is nearly full' },
+  { id: 'i-demo0014', name: 'demo-cache-1', type: 'r5.large', cpu: 22, mem: 71, disk: 12, health: 'OK' },
+  { id: 'i-demo0015', name: 'demo-queue-1', type: 'm5.large', cpu: 31, mem: 57, disk: 9, health: 'OK' },
+  { id: 'i-demo0016', name: 'demo-search-1', type: 'r5.xlarge', cpu: 49, mem: 84, disk: 93, health: 'WARN', reason: 'Memory is 84% and the JVM heap is nearly full' },
 ];
 
 /** The Infrastructure map models the first six hosts only; the Hosts and Overview pages show the whole fleet. */
@@ -68,14 +69,29 @@ function series(seed: number, base: number, amp: number, from: number, to: numbe
 
 const hostIndex = (id: string): number => Math.max(0, HOSTS.findIndex((h) => h.id === id));
 
+/** Demo filesystems: a 30 GB root at 41% (as the summary's / series) and a data volume sized by the host's role at its disk %. */
+const ROOT_PCT = 41;
+const DATA_GB: Record<string, number> = { web: 50, api: 100, db: 500, worker: 200, cache: 400, queue: 300, search: 300 };
+function demoDisks(h: DemoHost): XpDisk[] {
+  const gb = 1024 ** 3;
+  const one = (mountpoint: string, device: string, sizeGb: number, pct: number): XpDisk => {
+    const size = sizeGb * gb;
+    const used = Math.round((size * pct) / 100);
+    return { mountpoint, device, type: 'xfs', sizeBytes: size, usedBytes: used, freeBytes: size - used, usedPct: pct, status: diskStatusOf(pct, size) };
+  };
+  return [one('/', '/dev/nvme0n1p1', 30, ROOT_PCT), one('/var', '/dev/nvme1n1', DATA_GB[h.name.split('-')[1]] ?? 100, h.disk)];
+}
+
 function hostRow(h: DemoHost, i: number): XpHostRow {
   const to = nowMs();
+  const disks = demoDisks(h);
   return {
     accountId: ACCOUNT_ID, instanceId: h.id, name: h.name, region: 'us-east-1', platform: 'Linux', instanceType: h.type, state: 'running',
     health: h.health, score: h.health === 'OK' ? 92 - i : h.health === 'WARN' ? 68 : 41, reason: h.reason,
-    cpuPct: h.cpu, memPct: h.mem, diskPct: h.disk, netInBps: 120_000 * (i + 1), netOutBps: 80_000 * (i + 1), load1: Number((h.cpu / 40).toFixed(2)),
+    cpuPct: h.cpu, memPct: h.mem, diskPct: Math.max(...disks.map((d) => d.usedPct)), netInBps: 120_000 * (i + 1), netOutBps: 80_000 * (i + 1), load1: Number((h.cpu / 40).toFixed(2)),
     cpuSpark: series(100 + i, h.cpu, 8, to - 60 * MIN, to, 5 * MIN).map((p) => p[1]), lastSeenAt: iso(to - 20_000), agentStatus: 'ACTIVE',
     collectionLevel: 'T1', tags: { env: 'demo', role: h.name.split('-')[1] },
+    diskSizeBytes: disks.reduce((t, d) => t + d.sizeBytes, 0), diskUsedBytes: disks.reduce((t, d) => t + d.usedBytes, 0), diskStatus: hostDiskStatus(disks),
   };
 }
 
@@ -254,7 +270,7 @@ function lanesFor(h: DemoHost): XpLane[] {
   return [
     lane('CPU', h.name === 'demo-web-3' ? 'WARN' : 'OK', h.name === 'demo-web-3' ? 'Steal 14% for 40 minutes (baseline 2%)' : `Average ${h.cpu}% over the range`),
     lane('MEMORY', h.mem > 85 ? 'CRIT' : 'OK', h.mem > 85 ? `Memory ${h.mem}%, swapping` : `Memory ${h.mem}%, no swapping`),
-    lane('DISK', h.disk > 80 ? 'WARN' : 'OK', h.disk > 80 ? '/var 86% full, about 6 days left' : `Disks under ${h.disk + 5}%`),
+    lane('DISK', h.disk >= 90 ? 'CRIT' : h.disk > 80 ? 'WARN' : 'OK', h.name === 'demo-db-1' ? '/var 86% full, about 6 days left' : h.disk > 80 ? `/var ${h.disk}% full` : `Disks under ${Math.max(h.disk, ROOT_PCT) + 5}%`),
     lane('NETWORK', 'OK', 'No errors or drops'),
     lane('ERRORS', h.name === 'demo-api-2' ? 'CRIT' : 'OK', h.name === 'demo-api-2' ? '38 errors in 30 minutes, mostly OOM kills' : 'Error rate normal'),
     lane('FRESHNESS', 'OK', 'Last data 20 seconds ago'),
@@ -286,6 +302,10 @@ function hostSummary(id: string, from: number, to: number, compareOffsetSec?: nu
     'system.paging.utilization': series(240 + i, h.name === 'demo-api-2' ? 40 : 2, 3, from, to, step),
     'system.filesystem.utilization{mountpoint=/}': series(250 + i, 41, 0.5, from, to, step, 1),
     'system.filesystem.utilization{mountpoint=/var}': series(260 + i, h.disk, 0.5, from, to, step, h.name === 'demo-db-1' ? 4 : 1),
+    // Bytes in use on each filesystem: the same curves times each one's size (demoDisks).
+    'system.filesystem.usage{mountpoint=/}': series(250 + i, ROOT_PCT, 0.5, from, to, step, 1).map(([t, v]) => [t, (v / 100) * 30 * 1024 ** 3] as [number, number]),
+    'system.filesystem.usage{mountpoint=/var}': series(260 + i, h.disk, 0.5, from, to, step, h.name === 'demo-db-1' ? 4 : 1)
+      .map(([t, v]) => [t, (v / 100) * (DATA_GB[h.name.split('-')[1]] ?? 100) * 1024 ** 3] as [number, number]),
     // Disk and network are bytes per second, like the real API (the generator works in 0..100, so scale to MB/s).
     'system.disk.io{direction=read}': mb(series(270 + i, 20, 15, from, to, step)),
     'system.disk.io{direction=write}': mb(series(280 + i, 35, 20, from, to, step)),
@@ -316,7 +336,7 @@ function hostSummary(id: string, from: number, to: number, compareOffsetSec?: nu
     recentErrors: pool().filter((r) => r.instanceId === id && (r.severity === 'ERROR' || r.severity === 'WARN')).slice(0, 6),
     events: eventsFor(from, to).filter((e) => e.resource === id || e.resource === ''),
     openIncidents: h.health === 'CRIT' ? [incidents()[0]] : [],
-    bands, ...(compare ? { compare, compareOffsetSec } : {}),
+    bands, ...(compare ? { compare, compareOffsetSec } : {}), disks: demoDisks(h),
   };
 }
 
@@ -1054,6 +1074,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     if (key === 'GET /overview') return { demo: true, state: 'CONNECTED', lastDataAt: null, healthScore: null, kpis: { hostsReporting: 0, hostsTotal: 0, errorsPerMin: 0, ingestBytes24h: 0, openIncidents: 0, coveragePct: 0 }, narrative: [], attention: [], tiles: [] } as T;
     if (key === 'GET /alerts/incidents') return { items: [], page: Math.max(0, Number(q.page ?? 0)), size: Math.max(1, Math.min(Number(q.size ?? 10), 10)), total: 0 } as T;
     if (key === 'GET /hosts' || key === 'GET /containers' || key === 'GET /audit') return { items: [], page: Number(q.page ?? 0), size: Number(q.size ?? 50), total: 0 } as T;
+    if (key === 'GET /hosts/disk-space') return diskFleet([]) as T;
     if (key === 'POST /logs/search') return { rows: [], scanned: { rows: 0, bytes: 0 }, tookMs: 1, truncated: false, parsed: { normalised: String(b.query ?? '') } } as T;
     if (key === 'POST /logs/histogram') return { bucketSec: 60, buckets: [] } as T;
     if (key === 'POST /logs/facets') return { approx: false, facets: [] } as T;
@@ -1201,6 +1222,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     case 'GET /status': return { enabled: true, demoAvailable: true } as T;
     case 'GET /accounts': return [{ cloudAccountId: ACCOUNT_ID, awsAccountId: '111122223333', name: 'DEMO Production', state: 'CONNECTED', demo: true }] as XpAccountRef[] as T;
     case 'GET /overview': return overview() as T;
+    case 'GET /hosts/disk-space': return diskFleet(HOSTS.map(hostRow)) as T;
     case 'GET /hosts': {
       const term = String(q.q ?? '').toLowerCase();
       const all = HOSTS.map(hostRow).filter((r) => !term || r.name.toLowerCase().includes(term) || r.instanceId.includes(term));

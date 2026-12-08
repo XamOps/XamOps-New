@@ -9,10 +9,12 @@ import { FleetHoneycomb, Sparkline } from '../../components/XamPulse/charts/Visu
 import { xamPulseHostPath } from '../../constants/xampulseTabs';
 import { formatAgo, formatRate } from '../../utils/xampulse/format';
 import type { XpHealth, XpHostRow } from '../../types/xampulse';
+import { DISK_STATUS, diskLine } from '../../utils/xampulse/disk';
+import { DiskFleetCard } from '../../components/XamPulse/hosts/DiskFleetCard';
 
-type SortKey = 'name' | 'health' | 'cpuPct' | 'memPct' | 'lastSeenAt';
+type SortKey = 'name' | 'health' | 'cpuPct' | 'memPct' | 'diskPct' | 'lastSeenAt';
 type ColKey = 'disk' | 'net' | 'load' | 'type';
-const SORT_API: Record<SortKey, string> = { name: 'name', health: 'health', cpuPct: 'cpu', memPct: 'mem', lastSeenAt: 'lastSeen' };
+const SORT_API: Record<SortKey, string> = { name: 'name', health: 'health', cpuPct: 'cpu', memPct: 'mem', diskPct: 'disk', lastSeenAt: 'lastSeen' };
 const HEALTH_RANK = { CRIT: 0, WARN: 1, NO_DATA: 2, OK: 3 } as const;
 const PAGE_SIZE = 10;
 
@@ -35,8 +37,10 @@ export function sortHosts(rows: XpHostRow[], key: SortKey, dir: 1 | -1): XpHostR
 
 export function hostsToCsv(rows: XpHostRow[]): string {
   const esc = (value: unknown): string => `"${String(value ?? '').replace(/"/g, '""')}"`;
-  const head = ['account_id', 'name', 'instance_id', 'region', 'platform', 'health', 'cpu_pct', 'mem_pct', 'disk_pct', 'agent', 'collection', 'last_seen', 'demo'];
-  return [head.join(','), ...rows.map((row) => [row.accountId, row.name, row.instanceId, row.region, row.platform, row.health, row.cpuPct, row.memPct, row.diskPct, row.agentStatus, row.collectionLevel, row.lastSeenAt, row.instanceId.startsWith('i-demo') ? 'DEMO' : ''].map(esc).join(','))].join('\n');
+  const gb = (b: number | null | undefined) => (b == null ? '' : (b / 1024 ** 3).toFixed(1));
+  const head = ['account_id', 'name', 'instance_id', 'region', 'platform', 'health', 'cpu_pct', 'mem_pct', 'disk_pct', 'disk_size_gb', 'disk_used_gb', 'disk_status', 'agent', 'collection', 'last_seen', 'demo'];
+  return [head.join(','), ...rows.map((row) => [row.accountId, row.name, row.instanceId, row.region, row.platform, row.health, row.cpuPct, row.memPct, row.diskPct,
+    gb(row.diskSizeBytes), gb(row.diskUsedBytes), row.diskStatus ? DISK_STATUS[row.diskStatus].label : '', row.agentStatus, row.collectionLevel, row.lastSeenAt, row.instanceId.startsWith('i-demo') ? 'DEMO' : ''].map(esc).join(','))].join('\n');
 }
 
 const HostsTab: React.FC = () => {
@@ -87,6 +91,7 @@ const HostsTab: React.FC = () => {
       </div>
       {query.data && <button type="button" className="xp-btn" onClick={() => exportCsv(query.data!.items)}><Download size={14} aria-hidden="true" />Export page</button>}
     </>} />
+    <DiskFleetCard />
     <QueryBoundary query={query} skeleton={<SkeletonBlock height={360} label="Loading hosts" />}>
       {(result) => {
         const start = result.total === 0 ? 0 : result.page * result.size + 1;
@@ -97,12 +102,12 @@ const HostsTab: React.FC = () => {
           {view === 'map' ? <Card title="Fleet map" id="xp-hmap" actions={<span className="xp-hint">Current result page</span>}><FleetHoneycomb tiles={result.items.map((row) => ({ accountId: row.accountId, instanceId: row.instanceId, name: row.name, health: row.health, score: row.score, cpuPct: row.cpuPct, memPct: row.memPct }))} hrefFor={(tile) => ctx.link(xamPulseHostPath(tile.instanceId, tile.accountId))} /></Card> :
             <div className="xp-table-wrap"><table className="xp-table">
               <caption className="xp-sr">Hosts, with account, location, health, live utilization and collection freshness</caption>
-              <thead><tr>{header('name', 'Host')}{header('health', 'Health')}<th scope="col">Location</th>{header('cpuPct', 'CPU', true)}{header('memPct', 'Memory', true)}{cols.disk && <th scope="col" className="xp-num">Disk</th>}{cols.net && <th scope="col" className="xp-num">Network in / out</th>}{cols.load && <th scope="col" className="xp-num">Load 1m</th>}<th scope="col">CPU 1h</th><th scope="col">Agent</th>{header('lastSeenAt', 'Last seen')}{cols.type && <th scope="col">Type</th>}</tr></thead>
+              <thead><tr>{header('name', 'Host')}{header('health', 'Health')}<th scope="col">Location</th>{header('cpuPct', 'CPU', true)}{header('memPct', 'Memory', true)}{cols.disk && header('diskPct', 'Disk', true)}{cols.net && <th scope="col" className="xp-num">Network in / out</th>}{cols.load && <th scope="col" className="xp-num">Load 1m</th>}<th scope="col">CPU 1h</th><th scope="col">Agent</th>{header('lastSeenAt', 'Last seen')}{cols.type && <th scope="col">Type</th>}</tr></thead>
               <tbody>{result.items.map((row) => <tr key={`${row.accountId}-${row.instanceId}`}>
                 <td><Link className="xp-cell-name" to={ctx.link(xamPulseHostPath(row.instanceId, row.accountId))}>{row.name}</Link>{row.instanceId.startsWith('i-demo') && <> <DemoPill /></>}{row.state && row.state !== 'running' && <> <TonePill tone={row.state === 'stopped' || row.state === 'terminated' ? 'crit' : 'warn'}>{row.state}</TonePill></>}<span className="xp-cell-sub">{row.instanceId}</span>{tagLine(row.tags)}</td>
                 <td><StatusPill health={row.health} />{row.reason && <span className="xp-cell-sub xp-cell-sub--wrap">{row.reason}</span>}</td>
                 <td>{row.region}<span className="xp-cell-sub">{accountName(row.accountId)} · {row.platform}</span></td>
-                <td className="xp-num"><BarMeter pct={row.cpuPct} label="CPU" /></td><td className="xp-num"><BarMeter pct={row.memPct} label="Memory" /></td>{cols.disk && <td className="xp-num"><BarMeter pct={row.diskPct} label="Disk" /></td>}
+                <td className="xp-num"><BarMeter pct={row.cpuPct} label="CPU" /></td><td className="xp-num"><BarMeter pct={row.memPct} label="Memory" /></td>{cols.disk && <td className="xp-num"><BarMeter pct={row.diskPct} label="Disk" />{diskLine(row.diskUsedBytes, row.diskSizeBytes) && <span className="xp-cell-sub">{diskLine(row.diskUsedBytes, row.diskSizeBytes)}</span>}{row.diskStatus && row.diskStatus !== 'OK' && <span className="xp-cell-sub" title={DISK_STATUS[row.diskStatus].hint}><TonePill tone={DISK_STATUS[row.diskStatus].tone}>{DISK_STATUS[row.diskStatus].label}</TonePill></span>}</td>}
                 {cols.net && <td className="xp-num xp-mono">{formatRate(row.netInBps)} / {formatRate(row.netOutBps)}</td>}{cols.load && <td className="xp-num xp-mono">{row.load1 ?? '—'}</td>}
                 <td><Sparkline values={row.cpuSpark} label={`${row.name} CPU last hour`} /></td>
                 <td><StatusPill health={row.agentStatus === 'ACTIVE' ? 'OK' : row.agentStatus === 'STALE' ? 'WARN' : row.agentStatus === 'REVOKED' ? 'CRIT' : 'NO_DATA'} label={row.agentStatus.toLowerCase()} /><span className="xp-cell-sub">Collection {row.collectionLevel}</span></td>

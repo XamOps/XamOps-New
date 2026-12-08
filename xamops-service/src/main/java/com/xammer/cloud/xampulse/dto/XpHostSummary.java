@@ -16,10 +16,16 @@ import java.util.Map;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record XpHostSummary(XpHostRow host, List<XpLane> lanes, Map<String, List<double[]>> series, List<XpLogRow> recentErrors,
                             List<XpEvent> events, List<XpIncident> openIncidents, Map<String, List<double[]>> bands,
-                            Map<String, List<double[]>> compare, Long compareOffsetSec) {
+                            Map<String, List<double[]>> compare, Long compareOffsetSec, List<XpDisk> disks) {
+
+    public XpHostSummary(XpHostRow host, List<XpLane> lanes, Map<String, List<double[]>> series, List<XpLogRow> recentErrors,
+                         List<XpEvent> events, List<XpIncident> openIncidents, Map<String, List<double[]>> bands,
+                         Map<String, List<double[]>> compare, Long compareOffsetSec) {
+        this(host, lanes, series, recentErrors, events, openIncidents, bands, compare, compareOffsetSec, null);
+    }
 
     public XpHostSummary(XpHostRow host, List<XpLane> lanes, Map<String, List<double[]>> series, List<XpLogRow> recentErrors,
                          List<XpEvent> events, List<XpIncident> openIncidents) {
-        this(host, lanes, series, recentErrors, events, openIncidents, null, null, null);
+        this(host, lanes, series, recentErrors, events, openIncidents, null, null, null, null);
     }
 }

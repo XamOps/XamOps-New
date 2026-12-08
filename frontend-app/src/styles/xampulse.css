@@ -892,3 +892,28 @@
 .xp-pattern-cell__row > .xp-pill, .xp-pattern-cell__row > span:first-child { flex: none; }
 .xp-pattern-cell__tpl { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; word-break: break-word;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.45; }
+
+/* Disk space: the fleet card on Hosts (totals, one bar for space used, one bar per status) and a host's filesystems. */
+.xp-disk-fleet { display: grid; gap: 10px; }
+.xp-disk-fleet__totals { display: flex; flex-wrap: wrap; gap: 28px; }
+.xp-disk-fleet__totals > div { display: flex; flex-direction: column; gap: 2px; }
+.xp-disk-fleet__n { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--xp-text); }
+.xp-disk-fleet__h { margin: 6px 0 4px; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--xp-text2); }
+.xp-disk-fleet__lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.xp-disk-fleet__lists ul { margin: 0; padding-left: 16px; font-size: 13px; display: grid; gap: 4px; }
+.xp-disk-bar { position: relative; height: 10px; border-radius: 5px; background: var(--xp-surface2); overflow: hidden; }
+.xp-disk-bar__used { display: block; height: 100%; border-radius: 5px; background: var(--xp-ok); }
+.xp-disk-bar__used[data-level="warn"] { background: var(--xp-warn); }
+.xp-disk-bar__used[data-level="crit"] { background: var(--xp-crit); }
+.xp-disk-status { display: grid; gap: 6px; }
+.xp-disk-status__row { display: grid; grid-template-columns: minmax(130px, 160px) 1fr 36px; align-items: center; gap: 10px; }
+.xp-disk-status__track { height: 8px; border-radius: 4px; background: var(--xp-surface2); overflow: hidden; }
+.xp-disk-status__fill { display: block; height: 100%; border-radius: 4px; background: var(--xp-ok); }
+.xp-disk-status__fill[data-tone="crit"] { background: var(--xp-crit); }
+.xp-disk-status__fill[data-tone="warn"] { background: var(--xp-warn); }
+.xp-disk-status__fill[data-tone="info"] { background: var(--xp-info); }
+.xp-disk-status__n { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.xp-disks { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.xp-disks__head { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; flex-wrap: wrap; }
+.xp-disks__nums { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 5px; font-size: 12.5px; color: var(--xp-text2); }
+.xp-disks__nums strong { color: var(--xp-text); font-variant-numeric: tabular-nums; }

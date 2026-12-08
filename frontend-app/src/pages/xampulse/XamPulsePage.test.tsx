@@ -118,6 +118,40 @@ describe('XamPulsePage in demo mode', () => {
     expect(screen.getByRole('link', { name: 'All hosts' })).toBeInTheDocument();
   });
 
+  it('shows disk space: the fleet in numbers and bars, each host\'s size and status, and a host\'s filesystems', async () => {
+    renderAt('/xampulse/hosts');
+    const fleet = await screen.findByRole('region', { name: /Disk space/ }, { timeout: 5000 }).catch(() => null)
+      ?? (await screen.findByText('Servers by disk status', {}, { timeout: 5000 })).closest('section') as HTMLElement;
+    const byStatus = within(fleet).getByRole('list', { name: 'Servers by disk status' });
+    const count = (label: string) => within(byStatus).getAllByRole('listitem').find((li) => li.textContent?.includes(label))?.textContent?.match(/(\d+)$/)?.[1];
+    expect(count('Fully utilized')).toBe('1');
+    expect(count('Filling up')).toBe('1');
+    expect(count('Under-utilized')).toBe('2');
+    expect(count('Healthy')).toBe('8');
+    expect(within(fleet).getByText('total size')).toBeInTheDocument();
+    expect(within(fleet).getByRole('img', { name: /^Fleet disk space: .+ used of .+$/ })).toBeInTheDocument();
+    expect(within(fleet).getByRole('link', { name: 'demo-search-1' })).toBeInTheDocument(); // fullest
+    expect(within(fleet).getByText('Most space unused')).toBeInTheDocument();
+
+    const table = screen.getByRole('table', { name: /Hosts, with account/ });
+    const rowOf = (name: string) => within(table).getAllByRole('row').find((r) => r.textContent?.includes(name))!;
+    expect(rowOf('demo-db-1')).toHaveTextContent('Filling up');
+    expect(rowOf('demo-db-1')).toHaveTextContent(/\d+(\.\d+)? GB of \d+(\.\d+)? GB/);
+    expect(rowOf('demo-cache-1')).toHaveTextContent('Under-utilized');
+    expect(rowOf('demo-web-1')).not.toHaveTextContent(/Fully utilized|Filling up|Under-utilized/); // healthy: size, no label
+
+    cleanup();
+    renderAt('/xampulse/hosts/i-demo0016#storage');
+    const disks = await screen.findByRole('list', { name: 'Filesystems, with their size and use' }, { timeout: 5000 });
+    const rows = within(disks).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('/');
+    expect(rows[1]).toHaveTextContent('/var');
+    expect(rows[1]).toHaveTextContent('Fully utilized');
+    expect(rows[1]).toHaveTextContent(/93% in use/);
+    expect(within(rows[1]).getByRole('img', { name: /\/var: .+ used of .+, 93% in use/ })).toBeInTheDocument();
+    expect(screen.getByText('Space used')).toBeInTheDocument();
+  }, 20_000);
+
   it('opens Host 360 from the deep link, switches sections by click and arrow keys, and labels every control', async () => {
     renderAt('/xampulse/hosts/i-demo0006');
     expect(await screen.findByRole('heading', { level: 1, name: 'demo-db-1' })).toBeInTheDocument();

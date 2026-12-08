@@ -47,6 +47,24 @@ export interface XpHostRow {
   cpuPct: number | null; memPct: number | null; diskPct: number | null; netInBps: number | null; netOutBps: number | null; load1: number | null;
   cpuSpark: number[]; lastSeenAt: string | null; agentStatus: XpAgentStatus;
   collectionLevel: XpCollectionLevel; tags: Record<string, string>;
+  /** Its filesystems added up (each device once) and their status; absent when the host sent no sizes. diskPct is
+   *  the fullest filesystem's share in use. */
+  diskSizeBytes?: number | null; diskUsedBytes?: number | null; diskStatus?: XpDiskStatus | null;
+}
+/** FULL: 90%+ in use ("fully utilized"); HIGH: 75%+; OK; UNDER: under 20% of 10 GB or more ("under-utilized"). */
+export type XpDiskStatus = 'FULL' | 'HIGH' | 'OK' | 'UNDER';
+/** One filesystem as df reads it: size (incl. root-reserved), used, available, Use%. */
+export interface XpDisk {
+  mountpoint: string; device?: string | null; type?: string | null; sizeBytes: number; usedBytes: number; freeBytes: number;
+  usedPct: number; status: XpDiskStatus;
+}
+/** Disk space across every host of the accounts (not one page of the list). */
+export interface XpDiskFleet {
+  servers: number; sizeBytes: number; usedBytes: number; unusedBytes: number; byStatus: Record<XpDiskStatus, number>;
+  fullest: XpDiskFleetHost[]; underUsed: XpDiskFleetHost[];
+}
+export interface XpDiskFleetHost {
+  accountId: number; instanceId: string; name: string; sizeBytes: number; usedBytes: number; fullestPct: number | null; status: XpDiskStatus | null;
 }
 export interface XpLane { lane: 'CPU' | 'MEMORY' | 'DISK' | 'NETWORK' | 'ERRORS' | 'FRESHNESS'; health: XpHealth; reason: string }
 export interface XpEvent { ts: string; kind: 'DEPLOY' | 'EC2_STATE' | 'ALERT' | 'ANOMALY' | 'AGENT' | 'CONFIG'; accountId: number; resource: string; title: string; detail?: string }
@@ -59,6 +77,8 @@ export interface XpHostSummary {
   bands?: Record<string, [number, number, number][]>;
   /** The main series compareOffsetSec earlier, already moved onto today's time axis. */
   compare?: Record<string, [number, number][]>;
+  /** Its filesystems now (the data-holding ones, each device once), "/" first. */
+  disks?: XpDisk[];
   compareOffsetSec?: number;
 }
 /**

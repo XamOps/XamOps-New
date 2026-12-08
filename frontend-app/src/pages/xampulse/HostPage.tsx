@@ -14,6 +14,7 @@ import { Card, DemoPill, EmptyState, ErrorState, SkeletonBlock, StatusPill, Verd
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { AwsPanel } from '../../components/XamPulse/hosts/AwsPanel';
 import { ThrottleRadar } from '../../components/XamPulse/hosts/ThrottleRadar';
+import { DiskMounts } from '../../components/XamPulse/hosts/DiskMounts';
 import { ChangeList, changeMarkers } from '../../components/XamPulse/hosts/ChangeList';
 import { SERIES_COLORS, TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/charts/TimeSeriesChart';
 import { ChartControls } from '../../components/XamPulse/charts/ChartControls';
@@ -274,6 +275,8 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
   const mem = pickSeries(m, [['system.memory.utilization', 'Memory'], ['system.paging.utilization', 'Swap']]);
   const fs = Object.keys(m).filter((k) => k.startsWith('system.filesystem.utilization') && m[k].length > 0)
     .map((k) => ({ key: k, name: /mountpoint=([^}]+)/.exec(k)?.[1] ?? 'All mounts (max)', points: m[k] }));
+  const used = Object.keys(m).filter((k) => k.startsWith('system.filesystem.usage{mountpoint=') && m[k].length > 0)
+    .map((k) => ({ key: k, name: /mountpoint=([^}]+)/.exec(k)?.[1] ?? k, points: m[k] }));
   const io = pickSeries(m, [['system.disk.io{direction=read}', 'Read'], ['system.disk.io{direction=write}', 'Write']]);
   const net = pickSeries(m, [['system.network.io{direction=receive}', 'In'], ['system.network.io{direction=transmit}', 'Out']]);
   const psiAll = pickSeries(m, [['xp.pressure{resource=cpu,level=some}', 'CPU'], ['xp.pressure{resource=memory,level=some}', 'Memory'], ['xp.pressure{resource=io,level=some}', 'I/O']]);
@@ -330,8 +333,10 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
     case 'storage':
       return (
         <>
+          {s.disks && s.disks.length > 0 && <DiskMounts disks={s.disks} />}
           <div className="xp-grid xp-grid--2">
-            <ChartCard title="Filesystems" series={fs} format={pct} max={100} />
+            {used.length > 0 && <ChartCard title="Space used" series={used} format={formatBytes} hint="Bytes in use on each filesystem over the range; Disk space above shows each one's size." />}
+            <ChartCard title="Filesystems (% in use)" series={fs} format={pct} max={100} />
             <ChartCard title="Disk I/O" series={io} format={bytesPerSec} hint="Whole disks only; partitions are not counted twice." />
             <ChartCard title="I/O pressure" series={psiIo} format={pct} max={100} missing={PSI_MISSING}
               hint="All tasks stalled on I/O is the clearest sign that storage is the bottleneck." />

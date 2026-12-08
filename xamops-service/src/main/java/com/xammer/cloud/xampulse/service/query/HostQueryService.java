@@ -32,8 +32,8 @@ import java.util.Set;
 public class HostQueryService {
 
     static final List<String> HOST_METRICS = List.of("system.cpu.utilization", "system.memory.utilization",
-            "system.cpu.load_average.1m", "system.filesystem.utilization");
-    private static final Set<String> SORTS = Set.of("name", "cpu", "mem", "health", "lastSeen");
+            "system.cpu.load_average.1m", "system.filesystem.utilization", "system.filesystem.usage");
+    private static final Set<String> SORTS = Set.of("name", "cpu", "mem", "disk", "health", "lastSeen");
     private static final Duration LIVE_WINDOW = Duration.ofMinutes(15);
 
     /**
@@ -102,6 +102,37 @@ public class HostQueryService {
         return new XpPage<>(new ArrayList<>(rows.subList(fromIdx, toIdx)), p, sz, rows.size());
     }
 
+    /** Hosts listed by name in each of the fleet's disk lists. */
+    static final int DISK_LIST = 5;
+
+    /**
+     * Disk space across every host of the accounts (not one page of the list), in the list's live window: sizes, used
+     * and unused bytes added up, hosts per status, the fullest hosts and those leaving the most space unused.
+     */
+    public com.xammer.cloud.xampulse.dto.XpDiskFleet diskSpace(ClientUserDetails user, List<Long> accountIds) {
+        Instant now = Instant.now();
+        QueryScope scope = scopes.build(user, accountIds, now.minus(LIVE_WINDOW), now);
+        return diskFleet(hosts(scope, now));
+    }
+
+    static com.xammer.cloud.xampulse.dto.XpDiskFleet diskFleet(List<XpHostRow> rows) {
+        List<XpHostRow> sized = rows.stream().filter(h -> h.diskSizeBytes() != null && h.diskSizeBytes() > 0).toList();
+        Map<String, Integer> byStatus = new java.util.LinkedHashMap<>();
+        for (String st : List.of("FULL", "HIGH", "OK", "UNDER")) {
+            byStatus.put(st, (int) sized.stream().filter(h -> st.equals(h.diskStatus())).count());
+        }
+        long size = sized.stream().mapToLong(XpHostRow::diskSizeBytes).sum();
+        long used = sized.stream().mapToLong(h -> h.diskUsedBytes() == null ? 0 : h.diskUsedBytes()).sum();
+        java.util.function.Function<XpHostRow, com.xammer.cloud.xampulse.dto.XpDiskFleet.Host> host = h -> new com.xammer.cloud.xampulse.dto.XpDiskFleet.Host(
+                h.accountId(), h.instanceId(), h.name(), h.diskSizeBytes(), h.diskUsedBytes() == null ? 0 : h.diskUsedBytes(), h.diskPct(), h.diskStatus());
+        List<com.xammer.cloud.xampulse.dto.XpDiskFleet.Host> fullest = sized.stream().filter(h -> h.diskPct() != null)
+                .sorted(Comparator.comparing(XpHostRow::diskPct).reversed()).limit(DISK_LIST).map(host).toList();
+        List<com.xammer.cloud.xampulse.dto.XpDiskFleet.Host> underUsed = sized.stream().filter(h -> "UNDER".equals(h.diskStatus()))
+                .sorted(Comparator.comparingLong((XpHostRow h) -> h.diskSizeBytes() - (h.diskUsedBytes() == null ? 0 : h.diskUsedBytes())).reversed())
+                .limit(DISK_LIST).map(host).toList();
+        return new com.xammer.cloud.xampulse.dto.XpDiskFleet(sized.size(), size, used, Math.max(0, size - used), byStatus, fullest, underUsed);
+    }
+
     private static Comparator<XpHostRow> comparator(String sort) {
         String s = sort == null || sort.isBlank() ? "health" : sort;
         boolean desc = s.startsWith("-");
@@ -115,6 +146,7 @@ public class HostQueryService {
                     : Comparator.comparing(XpHostRow::name, String.CASE_INSENSITIVE_ORDER);
             case "cpu" -> Comparator.comparing(XpHostRow::cpuPct, valueOrder(desc));
             case "mem" -> Comparator.comparing(XpHostRow::memPct, valueOrder(desc));
+            case "disk" -> Comparator.comparing(XpHostRow::diskPct, valueOrder(desc));
             case "lastSeen" -> Comparator.comparing(XpHostRow::lastSeenAt, valueOrder(desc));
             // Health order is operational severity, not the nullable score: CRIT, WARN, NO_DATA, OK.
             default -> {
@@ -190,7 +222,8 @@ public class HostQueryService {
                         l == null ? null : l.load1,
                         sparks.getOrDefault(tenant, Map.of()).getOrDefault(a.getInstanceId(), List.of()),
                         lastSeen, agentStatus(a, now), a.getCollectionLevel(),
-                        key == null || key.tags() == null ? Map.of() : key.tags()));
+                        key == null || key.tags() == null ? Map.of() : key.tags(),
+                        l == null ? null : l.diskSizeBytes(), l == null ? null : l.diskUsedBytes(), l == null ? null : l.diskStatus()));
             }
         }
         return out;
@@ -358,8 +391,36 @@ public class HostQueryService {
         List<XpEvent> evs = events.events(range, List.of()).stream()
                 .filter(e -> instanceId.equals(e.resource()) || e.resource() == null || e.resource().isEmpty()).toList();
         Map<String, List<double[]>> compare = compareOffsetSec == null ? null : compareSeries(hostScope, compareOffsetSec);
+        // Its filesystems now, and the space used on each over the range (the data-holding ones, as DiskSpace reads them).
+        List<com.xammer.cloud.xampulse.dto.XpDisk> disks = disks(narrowLive);
+        if (!disks.isEmpty()) {
+            Map<String, List<double[]>> used = new LinkedHashMap<>();
+            fanRawByLabel(used, hostScope, plan, "mountpoint", new MetricSpec("system.filesystem.usage", "max", List.of("mountpoint"),
+                    List.of(new MetricSpec.LabelFilter("state", "=", "used"), new MetricSpec.LabelFilter("type", "!=", "squashfs"))),
+                    v -> "system.filesystem.usage{mountpoint=" + v + "}");
+            Set<String> real = new java.util.HashSet<>();
+            disks.forEach(d -> real.add("system.filesystem.usage{mountpoint=" + d.mountpoint() + "}"));
+            used.forEach((k, v) -> {
+                if (real.contains(k)) {
+                    series.put(k, v);
+                }
+            });
+        }
         return new XpHostSummary(host, res.lanes(), series, recentErrors, evs, incidents.openForInstance(accountId, instanceId),
-                bands(hostScope, instanceId, series), compare, compare == null ? null : compareOffsetSec);
+                bands(hostScope, instanceId, series), compare, compare == null ? null : compareOffsetSec, disks);
+    }
+
+    /** One host's filesystems from their latest sizes in the scope (its instance), as DiskSpace reads them. */
+    List<com.xammer.cloud.xampulse.dto.XpDisk> disks(QueryScope hostLive) {
+        DiskSpace d = new DiskSpace();
+        try {
+            for (Map<String, Object> r : executor.query(builder.latestMetrics(hostLive, hostLive.from().getEpochSecond(), List.of("system.filesystem.usage")))) {
+                d.add(Rows.s(r, "labels_key"), Rows.dOrNull(r, "v"));
+            }
+        } catch (RuntimeException e) {
+            return List.of();
+        }
+        return d.mounts();
     }
 
     private static final MetricSpec CPU_BUSY = new MetricSpec(BaselineSignal.CPU.metric(), "avg", List.of(), BaselineSignal.CPU.filters());
@@ -505,6 +566,9 @@ public class HostQueryService {
     static final class Live {
         Double idle, memUsed, load1, diskMax;
         long lastTs;
+        /** Filesystem sizes, when the host sends them (system.filesystem.usage). */
+        final DiskSpace disk = new DiskSpace();
+        private List<com.xammer.cloud.xampulse.dto.XpDisk> mounts;
 
         void accept(Map<String, Object> r) {
             String metric = Rows.s(r, "metric");
@@ -526,13 +590,49 @@ public class HostQueryService {
                     }
                 }
                 case "system.cpu.load_average.1m" -> load1 = v;
-                case "system.filesystem.utilization" -> diskMax = diskMax == null ? v : Math.max(diskMax, v);
+                // Only filesystems that hold data: a snap package (squashfs) always reads 100% full.
+                case "system.filesystem.utilization" -> {
+                    if (DiskSpace.counts(ContainerQueryService.labels(Rows.s(r, "labels_key")))) {
+                        diskMax = diskMax == null ? v : Math.max(diskMax, v);
+                    }
+                }
+                case "system.filesystem.usage" -> {
+                    disk.add(Rows.s(r, "labels_key"), v);
+                    mounts = null;
+                }
                 default -> { }
             }
         }
 
         Double cpuPct() { return idle == null ? null : clampPct((1 - idle) * 100); }
         Double memPct() { return memUsed == null ? null : clampPct(memUsed * 100); }
-        Double diskPct() { return diskMax == null ? null : clampPct(diskMax * 100); }
+
+        /** The fullest filesystem's share in use: from the sizes (as df), else from the utilization metric. */
+        Double diskPct() {
+            List<com.xammer.cloud.xampulse.dto.XpDisk> m = mounts();
+            if (!m.isEmpty()) {
+                return clampPct(m.stream().mapToDouble(com.xammer.cloud.xampulse.dto.XpDisk::usedPct).max().orElse(0));
+            }
+            return diskMax == null ? null : clampPct(diskMax * 100);
+        }
+
+        List<com.xammer.cloud.xampulse.dto.XpDisk> mounts() {
+            if (mounts == null) {
+                mounts = disk.mounts();
+            }
+            return mounts;
+        }
+
+        Long diskSizeBytes() {
+            return mounts().isEmpty() ? null : mounts().stream().mapToLong(com.xammer.cloud.xampulse.dto.XpDisk::sizeBytes).sum();
+        }
+
+        Long diskUsedBytes() {
+            return mounts().isEmpty() ? null : mounts().stream().mapToLong(com.xammer.cloud.xampulse.dto.XpDisk::usedBytes).sum();
+        }
+
+        String diskStatus() {
+            return DiskSpace.hostStatus(mounts());
+        }
     }
 }
