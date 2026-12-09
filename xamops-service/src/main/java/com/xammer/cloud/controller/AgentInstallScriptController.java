@@ -75,7 +75,7 @@ public class AgentInstallScriptController {
      * image is pushed. The installer refuses {@code :latest}.
      */
     public static final String DEFAULT_AUTOMATION_IMAGE =
-            "ghcr.io/xamops/xamops-autoscaler:sha-9e8c963d43e481e4f1e62b031c5f4bee29b8f15c";
+            "ghcr.io/xamops/xamops-autoscaler:sha-7eb4ff0726964550d0ceca98ac829e85f352e59e";
 
     /** Pinned automation (consolidation) agent image, substituted into the installer. */
     @Value("${xamops.k8s.onboarding.automation-image:" + DEFAULT_AUTOMATION_IMAGE + "}")
