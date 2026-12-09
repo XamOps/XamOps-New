@@ -27,8 +27,17 @@
 # WHAT IT WILL NOT DO
 #   It creates and updates its own objects only. It never deletes a namespace, never touches a
 #   workload it did not install, and in `default` it addresses exactly three objects by name.
-#   On EKS it never modifies IAM unless --setup-ebs-csi is passed. On GKE it never touches IAM
-#   at all — the Persistent Disk CSI driver is already there.
+#   On EKS it never modifies IAM unless --setup-ebs-csi is passed, or XamOps issued the connect
+#   token with "create the read-only IAM role" ticked (then one CloudFormation stack, below).
+#   On GKE it never touches IAM at all — the Persistent Disk CSI driver is already there.
+#
+# CONNECT TOKENS (EKS)
+#   The CloudK8s Connect drawer renders
+#     curl … /eks.sh | bash -s -- --phase read-only --cluster C --region R --connect-token xct_… [--create-iam]
+#   The token is short-lived and single-use. After the cluster checks pass it is exchanged at
+#   POST /api/v1/agent/connect/exchange for this cluster's data-agent key, so no long-lived key is
+#   ever pasted. With the read role, the stack comes from the served eks-cluster-roles.yml, checked
+#   against the SHA-256 the exchange returned, with parameters XamOps derived from the token.
 #
 # Usage:
 #   ./install-k8s.sh --provider aks --cluster NAME --resource-group RG
@@ -42,7 +51,7 @@ set -uo pipefail
 # Bump STACK_VERSION on any change to what gets installed. It is stamped onto every namespace
 # this script creates, so `kubectl get ns xamops-system -o jsonpath='{.metadata.labels}'`
 # answers "which version of the setup is this cluster on?" without asking the customer.
-STACK_VERSION="1.0.0"
+STACK_VERSION="1.1.0"
 
 AGENT_IMAGE="docker.io/xamops/agent:v2.1.0"
 
@@ -122,8 +131,27 @@ SETUP_EBS_CSI=false
 # deployed from the served CloudFormation template, and the automation agent is installed INERT
 # (DRY_RUN=true, ENABLE_CONSOLIDATION=false). It NEVER restarts or touches the phase-1 data agent.
 CONNECT_TOKEN=""
+# read-only | automation. With a token it picks the flow; without one only read-only is valid.
+PHASE=""
+# --create-iam / --no-iam as typed. XamOps decides from the token whether the read role is made;
+# the flag only moves the identity check ahead of the exchange so a failure leaves the token unused.
+CREATE_IAM=""
 ROTATE_KEY=false
+# data | automation, from --rotate-key KIND. A bare --rotate-key (older commands) means automation.
+ROTATE_KIND=""
 UNINSTALL_AUTOMATION=false
+# Set when --api-key is typed, so it can be refused alongside a token (an XAMOPS_API_KEY in the
+# environment is simply ignored when a token is used).
+API_KEY_FLAG=false
+# Read-only connect: what the cluster can use for pod AWS credentials (PodIdentity, IRSA, NONE),
+# and for IRSA the OIDC provider the read role's trust policy names.
+DETECTED_IDENTITY_MODE="NONE"
+OIDC_PROVIDER_ARN=""
+OIDC_ISSUER_HOST_PATH=""
+IAM_REQUIRED=false
+# --phase read-only with neither a token nor --api-key: the Disable automation command. It only
+# removes the automation agent and its write role.
+DISABLE_MODE=false
 # Resolved from the exchange response. PodIdentity on EKS unless the exchange says IRSA. Folded
 # into the data agent's config-revision so a mode change rolls the pod.
 IDENTITY_MODE=""
@@ -155,16 +183,26 @@ XamOps Kubernetes onboarding (AKS / EKS / GKE)
   --location LOC            Cluster zone (us-central1-a) or region (us-central1). Resolved from
                             the cluster name when omitted.
 
-  Phase 2 (automation, EKS only; opt-in):
-  --connect-token TOKEN     One-time token from XamOps "Enable automation". Runs the phase-2 flow
-                            instead of a phase-1 install: exchange the token, deploy the per-cluster
-                            IAM roles, and install the automation agent INERT (DRY_RUN, consolidation
-                            off). Never restarts the data agent.
-  --rotate-key              With --connect-token: rotate the automation key only (no IAM change).
-  --uninstall               With --connect-token: remove the automation agent and its IAM stack.
+  Connect tokens (EKS only; the command is rendered by XamOps CloudK8s):
+  --connect-token TOKEN     One-time token from XamOps. Exchanged for the agent key, so --api-key
+                            is not used with it. One cluster per token (no --all).
+  --phase read-only|automation
+                            read-only (default): install the data agent stack, as without a token.
+                            automation: install the automation agent INERT (DRY_RUN, consolidation
+                            off) and its IAM roles. Never restarts the data agent.
+  --create-iam / --no-iam   read-only: whether you ticked "create the read-only IAM role". XamOps
+                            decides from the token; --create-iam checks the cluster can use the role
+                            (EKS Pod Identity agent or an IAM OIDC provider) before the token is used.
+  --rotate-key data|automation
+                            Replace that agent's key with the one the rotate token issues.
+  --uninstall               With an automation token: remove the automation agent and its write role.
 
-  --server-url URL          XamOps backend base URL
-  --api-key KEY             XamOps agent API key
+  Disable automation (EKS; the command XamOps shows after you disable it):
+  --phase read-only         With no --connect-token and no --api-key: remove the automation agent
+                            and its write role. The data agent and the read role stay. Removes only.
+
+  --server-url URL          XamOps backend base URL (default: the server this script came from)
+  --api-key KEY             XamOps agent API key (installs without a connect token)
   --storage-class NAME      StorageClass for the Prometheus PVC
   --timeout DURATION        Helm timeout per release (default: 10m)
   --dry-run                 Print every command without changing anything
@@ -190,12 +228,21 @@ while [ $# -gt 0 ]; do
     --region)         REGION="${2:-}"; shift 2 ;;
     --setup-ebs-csi)  SETUP_EBS_CSI=true; shift ;;
     --connect-token)  CONNECT_TOKEN="${2:-}"; shift 2 ;;
-    --rotate-key)     ROTATE_KEY=true; shift ;;
+    --phase)          PHASE="${2:-}"; shift 2 ;;
+    --create-iam)     CREATE_IAM=true; shift ;;
+    --no-iam)         CREATE_IAM=false; shift ;;
+    --rotate-key)
+      ROTATE_KEY=true
+      # The kind is optional so the bare flag from older commands keeps working.
+      case "${2:-}" in
+        data|automation) ROTATE_KIND="$2"; shift 2 ;;
+        *)               shift ;;
+      esac ;;
     --uninstall)      UNINSTALL_AUTOMATION=true; shift ;;
     --project)        PROJECT_ID="${2:-}"; shift 2 ;;
     --location)       LOCATION="${2:-}"; shift 2 ;;
     --server-url)     XAMOPS_SERVER_URL="${2:-}"; shift 2 ;;
-    --api-key)        XAMOPS_API_KEY="${2:-}"; shift 2 ;;
+    --api-key)        XAMOPS_API_KEY="${2:-}"; API_KEY_FLAG=true; shift 2 ;;
     --storage-class)  STORAGE_CLASS="${2:-}"; shift 2 ;;
     --timeout)        HELM_TIMEOUT="${2:-}"; shift 2 ;;
     --all)            ALL_CLUSTERS=true; shift ;;
@@ -236,14 +283,63 @@ warn()  { printf '   %s!%s %s\n' "$C_YELLOW" "$C_RESET" "$*"; printf '%s%s\n' "$
 fail()  { printf '   %s✘%s %s\n' "$C_RED" "$C_RESET" "$*"; printf '%s%s\n' "$(note_prefix)" "$*" >> "$FAIL_FILE"; }
 die()   { printf '\n%s✘ %s%s\n\n' "$C_RED$C_BOLD" "$*" "$C_RESET" >&2; printf '%s%s\n' "$(note_prefix)" "$*" >> "$FAIL_FILE"; exit 1; }
 
-# Phase-2 failures carry a machine-readable exit code so the XamOps UI can map a Cloud Shell run
-# to a specific remediation (die itself keeps exiting 1 for every phase-1 path). Codes:
-#   2 token/exchange refused   3 IAM template or deploy failed   4 identity not verified in-cluster
+# Connect-token failures carry a machine-readable exit code so the XamOps UI can map a Cloud Shell
+# run to a specific remediation (die itself keeps exiting 1 for every --api-key path). Codes:
+#   2 flag conflict, or token/exchange refused   3 IAM template or deploy failed
+#   4 the cluster can't give the agent AWS credentials (identity)
 die_code() {
   local code="$1"; shift
   printf '\n%s✘ %s%s\n\n' "$C_RED$C_BOLD" "$*" "$C_RESET" >&2
   printf '%s%s\n' "$(note_prefix)" "$*" >> "$FAIL_FILE"
   exit "$code"
+}
+
+# Flag combinations, checked before anything touches a cloud or a cluster. A rotate token names
+# its key, so the phase follows from it when --phase is absent.
+validate_flags() {
+  case "$PHASE" in
+    ""|read-only|automation) : ;;
+    *) die_code 2 "Unknown --phase '$PHASE' (expected read-only or automation)" ;;
+  esac
+
+  if [ -z "$CONNECT_TOKEN" ]; then
+    [ "$PHASE" = automation ] && die_code 2 "--phase automation needs the --connect-token from XamOps \"Enable automation\""
+    [ "$ROTATE_KEY" = true ] && die_code 2 "--rotate-key needs the --connect-token from XamOps"
+    if [ "$PHASE" = read-only ] && [ "$API_KEY_FLAG" != true ] && [ "$UNINSTALL_AUTOMATION" != true ]; then
+      [ "$ALL_CLUSTERS" = true ] && die_code 2 "Disable automation runs per cluster; use --cluster instead of --all"
+      DISABLE_MODE=true
+    fi
+    return 0
+  fi
+
+  [ "$API_KEY_FLAG" = true ] && die_code 2 "--connect-token and --api-key can't be used together: the token is exchanged for the agent key"
+  [ "$ALL_CLUSTERS" = true ] && die_code 2 "Connect tokens are per cluster. Run Connect in XamOps for each cluster instead of using --all"
+
+  if [ -z "$PHASE" ]; then
+    case "$ROTATE_KIND" in
+      data)       PHASE="read-only" ;;
+      automation) PHASE="automation" ;;
+      *)
+        # Before --phase existed, a token always meant the automation flow, and so did a bare
+        # --rotate-key or --uninstall with one.
+        if [ "$ROTATE_KEY" = true ] || [ "$UNINSTALL_AUTOMATION" = true ]; then
+          PHASE="automation"
+        else
+          PHASE="read-only"
+        fi ;;
+    esac
+  fi
+  if [ "$ROTATE_KEY" = true ] && [ -z "$ROTATE_KIND" ]; then
+    if [ "$PHASE" = read-only ]; then ROTATE_KIND="data"; else ROTATE_KIND="automation"; fi
+  fi
+  case "$PHASE:$ROTATE_KIND" in
+    read-only:automation|automation:data)
+      die_code 2 "--rotate-key $ROTATE_KIND doesn't go with --phase $PHASE" ;;
+  esac
+  if [ "$UNINSTALL_AUTOMATION" = true ] && [ "$PHASE" = read-only ]; then
+    die_code 2 "--uninstall with a connect token removes automation; it doesn't go with --phase read-only"
+  fi
+  return 0
 }
 
 # Runs a command, or prints it under --dry-run. Never used for anything reading stdin.
@@ -397,7 +493,12 @@ preflight() {
   for t in "$cloud_cli" kubectl; do have "$t" || missing+=("$t"); done
   [ ${#missing[@]} -eq 0 ] || die "Missing required tool(s): ${missing[*]}"
 
-  ensure_helm
+  # The automation flow and Disable automation run no Helm, so they don't install it.
+  if [ "$DISABLE_MODE" = true ] || { [ -n "$CONNECT_TOKEN" ] && [ "$PHASE" = automation ]; }; then
+    dim "helm not needed for this step"
+  else
+    ensure_helm
+  fi
 
   have jq || warn "jq not found — Kubescape result verification will be approximate"
 
@@ -475,7 +576,20 @@ preflight() {
     __XAMOPS_API_KEY__|"")
       XAMOPS_API_KEY="$DEFAULT_API_KEY" ;;
   esac
-  [ -z "$XAMOPS_API_KEY" ] && die "No agent key. Paste the account- or cluster-scoped key from XamOps and re-run with --api-key <key> (or set XAMOPS_API_KEY). The shared default key has been removed."
+  if [ -n "$CONNECT_TOKEN" ]; then
+    # The key comes from the exchange. curl and jq are needed to do it and read the answer.
+    [ "$PROVIDER" = "eks" ] || die_code 2 "Connect tokens are for EKS clusters (this is --provider $PROVIDER)"
+    have curl || die_code 2 "curl is required with --connect-token but is not installed"
+    have jq   || die_code 2 "jq is required with --connect-token but is not installed"
+    XAMOPS_API_KEY=""
+    # The 12-character prefix is what XamOps shows in the token list, so it is safe to print.
+    ok "connect token ${CONNECT_TOKEN:0:12}… ($PHASE; exchanged for the agent key after the cluster checks)"
+  elif [ "$DISABLE_MODE" = true ]; then
+    [ "$PROVIDER" = "eks" ] || die_code 2 "Disable automation is for EKS clusters (this is --provider $PROVIDER)"
+    ok "disable automation: removes the automation agent and its write role only (no key needed)"
+  else
+    [ -z "$XAMOPS_API_KEY" ] && die "No agent key. Paste the account- or cluster-scoped key from XamOps and re-run with --api-key <key> (or set XAMOPS_API_KEY). The shared default key has been removed."
+  fi
   XAMOPS_SERVER_URL="${XAMOPS_SERVER_URL%/}"
 
   # A loopback or private server URL cannot be reached from inside a cluster. Worse, the agent
@@ -1080,6 +1194,13 @@ install_kubescape() {
 # ─── Part 3.1: RBAC ───────────────────────────────────────────────────────────────────────
 install_agent_rbac() {
   step "Part 3.1 — Agent RBAC (read-only)"
+  # IRSA hands a pod credentials only when its service account names the role. Pod Identity needs
+  # nothing here: the association made by the stack is keyed on this service account's name.
+  local sa_annotations=""
+  if [ "$IDENTITY_MODE" = "IRSA" ] && [ -n "$READ_ROLE_ARN" ]; then
+    sa_annotations="  annotations:
+    eks.amazonaws.com/role-arn: \"$READ_ROLE_ARN\""
+  fi
   if ! apply_manifest "xamops-agent-rbac" <<EOF
 apiVersion: v1
 kind: Namespace
@@ -1094,6 +1215,7 @@ kind: ServiceAccount
 metadata:
   name: xamops-agent-sa
   namespace: xamops-system
+$sa_annotations
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -1179,6 +1301,10 @@ install_agent_config() {
     gke) cloud_provider="GCP";   collect_karpenter="false" ;;
     *)   cloud_provider="AZURE"; collect_karpenter="false" ;;
   esac
+  # The nodegroup collector builds its EKS client from AWS_REGION; neither Pod Identity nor the
+  # SDK's defaults supply a region inside the pod.
+  local region_line=""
+  [ "$PROVIDER" = "eks" ] && [ -n "$REGION" ] && region_line="  AWS_REGION: \"$REGION\""
 
   # CLUSTER_NAME must match the Kubescape --set clusterName exactly; both come from the same
   # variable here, which is the main reason this script exists.
@@ -1204,6 +1330,7 @@ data:
   COLLECTOR_OPENCOST: "true"
   COLLECTOR_KARPENTER: "$collect_karpenter"
   COLLECTOR_CLOUD_NODEGROUPS: "$COLLECTOR_CLOUD_NODEGROUPS"
+$region_line
 EOF
   then
     fail "agent ConfigMap could not be applied"
@@ -1371,9 +1498,10 @@ verify() {
 }
 
 # ─── Phase 2: automation (connect-token) ────────────────────────────────────────────────────
-# A single HTTP helper for the connect protocol. Prints the response body on stdout and the HTTP
-# code on stderr's last line so callers can branch on it without a second request. curl is a hard
-# requirement here (it is in every Cloud Shell), unlike the phase-1 flow which avoids it.
+# Enable automation installs the automation agent INERT (DRY_RUN=true, ENABLE_CONSOLIDATION=false)
+# next to a running data agent, with its own key and an AWS write role from the per-cluster stack.
+# It never runs Helm and never changes the data agent (verify_automation checks that). Everything
+# that can fail without changing anything runs before the single-use token is exchanged.
 EXCHANGE_FILE=""
 IAM_TEMPLATE_FILE=""
 AUTOMATION_KEY=""
@@ -1381,6 +1509,14 @@ READ_ROLE_ARN=""
 WRITE_ROLE_ARN=""
 TEMPLATE_SHA256=""
 IAM_STACK_NAME=""
+# check_stack: the stack's status (NONE when there is no stack) and its IdentityMode parameter.
+STACK_STATUS="NONE"
+STACK_MODE=""
+# Same vocabulary as the server's NodeScalerDetector (NONE, KARPENTER, CLUSTER_AUTOSCALER, BOTH).
+DETECTED_NODE_SCALER="UNKNOWN"
+# The data agent's Deployment generation before phase 2; phase 2 must leave it unchanged.
+DATA_AGENT_GENERATION=""
+AUTOMATION_STATE_CM="xamops-onboarding-automation"
 
 phase2_http_code() {
   # $1 method, $2 path, $3 bearer, $4 body-file (may be empty), $5 out-file
@@ -1393,68 +1529,133 @@ phase2_http_code() {
   curl "${args[@]}" "$XAMOPS_SERVER_URL$path" 2>/dev/null
 }
 
-# Exchange the connect token for the automation key and IAM instructions (design §4.3). The agent
-# key is written to a file, never echoed, so it stays out of terminal scrollback and CI logs.
-exchange_connect_token() {
-  step "Exchanging connect token"
-  have curl || die_code 2 "curl is required for the automation flow but is not installed"
-  have jq   || die_code 2 "jq is required for the automation flow but is not installed"
+# One message per exchange refusal the two token flows share. TOKEN_USED is handled by the caller.
+exchange_refused() {
+  local code="$1" err="$2" msg="$3"
+  case "$code:$err" in
+    409:CLUSTER_MISMATCH)
+      die_code 2 "This token is for a different cluster than '$CLUSTER_NAME'. Run the command XamOps gave for this cluster." ;;
+    409:ACCOUNT_MISMATCH)
+      die_code 2 "This token is for a different AWS account than $CLOUD_ACCOUNT_ID (the account your AWS credentials are for). Sign in to the cluster's account and re-run." ;;
+    409:PHASE_MISMATCH)
+      die_code 2 "This token is for a different step than this command runs. Run the command exactly as XamOps rendered it." ;;
+    409:TOKEN_USED)
+      die_code 2 "This connect token was already used. Get a new command from XamOps." ;;
+    409:PERMISSIONS_CHANGED)
+      die_code 2 "The permissions changed since this command was made. Open Enable automation in XamOps again for a new command." ;;
+    409:NODE_SCALER_CHANGED)
+      die_code 2 "This cluster's node scaler (now $DETECTED_NODE_SCALER) changed since you reviewed Enable automation. Open it again in XamOps for a new command." ;;
+    409:PHASE1_NOT_HEALTHY)
+      die_code 2 "XamOps doesn't see the read-only data agent reporting from this cluster yet. Wait a few minutes after connecting, then get a new command." ;;
+    401:*) die_code 2 "XamOps didn't recognise the connect token. Get a new command from XamOps." ;;
+    410:*) die_code 2 "The connect token has expired or was replaced (tokens last 10 minutes). Get a new command from XamOps." ;;
+    429:*) die_code 2 "XamOps is rate-limiting connect requests from this address. Wait a minute and re-run; the token was not used." ;;
+    000:*) die_code 2 "Could not reach $XAMOPS_SERVER_URL. The token was not used; check the network and re-run." ;;
+    *)     die_code 2 "Token exchange failed (HTTP $code${err:+, $err}${msg:+: $msg}). The token was not used unless XamOps says otherwise; re-run, or get a new command." ;;
+  esac
+}
 
-  local phase="AUTOMATION" detected_scaler
-  # The node scaler the backend compares against its consent snapshot (NODE_SCALER_CHANGED guard).
-  detected_scaler="$(detect_node_scaler)"
-
-  local req; req="$(mktemp)"
-  EXCHANGE_FILE="$(mktemp)"
-  jq -n --arg c "$CLUSTER_NAME" --arg a "$CLOUD_ACCOUNT_ID" --arg p "$phase" --arg ns "$detected_scaler" \
-    '{clusterName:$c, cloudAccountId:$a, phase:$p, detected:{nodeScaler:$ns}}' > "$req"
-
-  if [ "$DRY_RUN" = true ]; then
-    dim "dry-run: would POST /api/v1/agent/connect/exchange for $CLUSTER_NAME"
-    rm -f "$req"
-    # Seed the values the rest of the dry-run flow prints, without contacting the backend.
-    AUTOMATION_KEY="(dry-run)"
-    IDENTITY_MODE="PodIdentity"
-    IAM_STACK_NAME="xamops-cluster-$CLUSTER_NAME"
+# Mirrors the server's NodeScalerDetector over the live Deployments, because XamOps compares the
+# answer with the node scaler the user saw when consenting (NODE_SCALER_CHANGED).
+detect_node_scaler() {
+  DETECTED_NODE_SCALER="UNKNOWN"
+  if [ "$DRY_RUN" = true ]; then DETECTED_NODE_SCALER="NONE"; dim "dry-run: assuming no node scaler"; return 0; fi
+  local json
+  if ! json="$(kubectl get deploy -A -o json 2>/dev/null)"; then
+    warn "could not list Deployments, so the node scaler is unknown"
     return 0
   fi
+  DETECTED_NODE_SCALER="$(printf '%s' "$json" | jq -r '
+    [ .items[] | select((.spec.replicas // 1) >= 1)
+      | { name: (.metadata.name | ascii_downcase),
+          images: ([.spec.template.spec.containers[]?.image] | join(" ") | ascii_downcase) } ]
+    | (map(select((.images | contains("/karpenter/controller")) or (.images | contains("public.ecr.aws/karpenter/"))
+                  or .name == "karpenter")) | length > 0) as $k
+    | (map(select(.images | contains("cluster-autoscaler"))) | length > 0) as $ca
+    | if $k and $ca then "BOTH" elif $k then "KARPENTER" elif $ca then "CLUSTER_AUTOSCALER" else "NONE" end' 2>/dev/null)"
+  [ -n "$DETECTED_NODE_SCALER" ] || DETECTED_NODE_SCALER="UNKNOWN"
+  ok "node scaler: $DETECTED_NODE_SCALER"
+}
 
-  local code
-  code="$(phase2_http_code POST /api/v1/agent/connect/exchange "$CONNECT_TOKEN" "$req" "$EXCHANGE_FILE")"
-  rm -f "$req"
-  case "$code" in
-    200) : ;;
-    401) die_code 2 "Connect token rejected (TOKEN_INVALID). Issue a fresh token from XamOps and re-run." ;;
-    409) die_code 2 "Connect token refused ($(jq -r '.error // "CONFLICT"' "$EXCHANGE_FILE")): $(jq -r '.message // ""' "$EXCHANGE_FILE")" ;;
-    410) die_code 2 "Connect token is expired or revoked. Issue a fresh token and re-run." ;;
-    *)   die_code 2 "Exchange failed (HTTP $code). The token was NOT consumed if this was a transport error; retry or issue a new token." ;;
+# Phase 2 adds to a connected cluster; without a running data agent there is nothing to add to.
+require_data_agent() {
+  if [ "$DRY_RUN" = true ]; then dim "dry-run: assuming the data agent is running"; return 0; fi
+  local ready
+  ready="$(kubectl -n xamops-system get deploy xamops-agent -o jsonpath='{.status.readyReplicas}' 2>/dev/null)"
+  if ! [ "${ready:-0}" -ge 1 ] 2>/dev/null; then
+    die_code 4 "The XamOps data agent isn't running in xamops-system. Connect the cluster (read-only) first; the token was not used."
+  fi
+  DATA_AGENT_GENERATION="$(kubectl -n xamops-system get deploy xamops-agent -o jsonpath='{.metadata.generation}' 2>/dev/null)"
+  ok "data agent running"
+}
+
+# Sets STACK_STATUS and STACK_MODE for stack $1 and stops on states CloudFormation won't update.
+check_stack() {
+  local name="$1"
+  STACK_STATUS="NONE"
+  STACK_MODE=""
+  [ "$DRY_RUN" = true ] && return 0
+  STACK_STATUS="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$name" \
+                  --query 'Stacks[0].StackStatus' --output text 2>/dev/null)"
+  [ -n "$STACK_STATUS" ] && [ "$STACK_STATUS" != "None" ] || STACK_STATUS="NONE"
+  case "$STACK_STATUS" in
+    NONE) return 0 ;;
+    ROLLBACK_COMPLETE)
+      printf '\n   An earlier attempt to create %s failed and left an empty stack that\n' "$name"
+      printf '   CloudFormation will not update. Delete it, then re-run the same command:\n\n'
+      printf '     aws cloudformation delete-stack --region %s --stack-name %s\n' "$REGION" "$name"
+      printf '     aws cloudformation wait stack-delete-complete --region %s --stack-name %s\n\n' "$REGION" "$name"
+      die_code 3 "Stack $name is in ROLLBACK_COMPLETE" ;;
+    *_IN_PROGRESS)
+      die_code 3 "Stack $name is busy ($STACK_STATUS). Wait for it to finish, then re-run." ;;
   esac
-
-  AUTOMATION_KEY="$(jq -r '.agentKey // empty' "$EXCHANGE_FILE")"
-  [ -n "$AUTOMATION_KEY" ] || die_code 2 "Exchange succeeded but returned no automation key"
-  IDENTITY_MODE="$(jq -r '.iam.parameters.IdentityMode // "PodIdentity"' "$EXCHANGE_FILE")"
-  TEMPLATE_SHA256="$(jq -r '.iam.templateSha256 // empty' "$EXCHANGE_FILE")"
-  IAM_STACK_NAME="$(jq -r '.iam.stackName // empty' "$EXCHANGE_FILE")"
-  [ -n "$IAM_STACK_NAME" ] || IAM_STACK_NAME="xamops-cluster-$CLUSTER_NAME"
-  ok "token exchanged — automation key issued (kept out of logs)"
+  STACK_MODE="$(stack_parameter "$name" IdentityMode)"
 }
 
-# Best-effort read-only detection of the node scaler installed in the cluster, mirroring the
-# backend's NodeScalerDetector categories. Never fatal.
-detect_node_scaler() {
-  if [ "$DRY_RUN" = true ]; then printf 'UNKNOWN'; return 0; fi
-  if kubectl get deploy -n karpenter -l app.kubernetes.io/name=karpenter >/dev/null 2>&1 \
-     && [ "$(kubectl get deploy -n karpenter --no-headers 2>/dev/null | wc -l | tr -d ' ')" != "0" ]; then
-    printf 'KARPENTER'; return 0
-  fi
-  if kubectl get deploy -n kube-system cluster-autoscaler >/dev/null 2>&1; then
-    printf 'CLUSTER_AUTOSCALER'; return 0
-  fi
-  printf 'MANAGED_NODEGROUP'
+stack_parameter() {
+  local v
+  v="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$1" \
+       --query "Stacks[0].Parameters[?ParameterKey=='$2'].ParameterValue | [0]" --output text 2>/dev/null)"
+  [ "$v" = "None" ] && v=""
+  printf '%s' "$v"
 }
 
-# Fetch the served CFN template and verify its SHA-256 against the value the exchange stamped, so a
-# tampered template can never reach CloudFormation (design §4.3, §5.2).
+stack_output() {
+  local v
+  v="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$1" \
+       --query "Stacks[0].Outputs[?OutputKey=='$2'].OutputValue | [0]" --output text 2>/dev/null)"
+  [ "$v" = "None" ] && v=""
+  printf '%s' "$v"
+}
+
+# aws cloudformation deploy with the given --parameter-overrides; prints the failed events on error.
+cfn_deploy() {
+  local stack="$1"; shift
+  if [ "$DRY_RUN" = true ]; then
+    printf '   %s$ aws cloudformation deploy --stack-name %s --capabilities CAPABILITY_IAM --parameter-overrides%s' "$C_DIM" "$stack" "$C_RESET"
+    printf ' %q' "$@"
+    printf '\n'
+    return 0
+  fi
+  : > "$RUN_LOG"
+  if aws cloudformation deploy \
+      --region "$REGION" \
+      --stack-name "$stack" \
+      --template-file "$IAM_TEMPLATE_FILE" \
+      --capabilities CAPABILITY_IAM \
+      --no-fail-on-empty-changeset \
+      --parameter-overrides "$@" \
+      --tags "xamops:cluster=$CLUSTER_NAME" "xamops:managed-by=xamops-onboarding" \
+      >"$RUN_LOG" 2>&1; then
+    return 0
+  fi
+  run_tail
+  aws cloudformation describe-stack-events --region "$REGION" --stack-name "$stack" \
+    --query "StackEvents[?ends_with(ResourceStatus, '_FAILED')] | [0:10].[LogicalResourceId,ResourceStatusReason]" \
+    --output text 2>/dev/null | sed 's/^/       /'
+  die_code 3 "CloudFormation could not deploy $stack. Re-running is safe once the cause above is fixed."
+}
+
 fetch_iam_template() {
   step "Fetching IAM template"
   IAM_TEMPLATE_FILE="$(mktemp)"
@@ -1487,218 +1688,86 @@ fetch_iam_template() {
   fi
   ok "IAM template verified${local_sha:+ (sha256 ${local_sha%"${local_sha#??????????}"}…)}"
 }
-
 sha256_of() {
   if have sha256sum; then sha256sum "$1" | cut -d' ' -f1
   elif have shasum; then shasum -a 256 "$1" | cut -d' ' -f1
   else printf ''; fi
 }
 
-# Deploy (create or update) the per-cluster IAM roles with CloudFormation. Idempotent: an
-# unchanged stack is "No updates are to be performed" and treated as success.
-deploy_iam() {
-  step "Deploying per-cluster IAM roles"
+# POST /connect/exchange with phase AUTOMATION. $1=resume: on TOKEN_USED carry on with the key and
+# instructions this cluster already holds (a run that failed after the exchange); anything else stops.
+exchange_automation_token() {
+  local on_used="$1"
+  step "Exchanging the connect token"
+  EXCHANGE_FILE="$NOTES_DIR/exchange.json"
+
   if [ "$DRY_RUN" = true ]; then
-    dim "dry-run: would aws cloudformation deploy --stack-name $IAM_STACK_NAME (IdentityMode=$IDENTITY_MODE)"
+    dim "dry-run: would POST /api/v1/agent/connect/exchange with token ${CONNECT_TOKEN:0:12}… (phase AUTOMATION)"
+    AUTOMATION_KEY="<exchanged-key>"
+    jq -n --arg c "$CLUSTER_NAME" --arg im "$DETECTED_IDENTITY_MODE" --arg r "$REGION" '{
+      iam: {required: true, stackName: ("xamops-cluster-" + $c), parameters: {ClusterName: $c, IdentityMode: $im,
+            CreateReadRole: "false", EnableAutomation: "true", NodeRemoval: "false", PermissionManifestHash: "<from-exchange>"}},
+      agentEnv: {DRY_RUN: "true", AWS_REGION: $r}, images: {}}' > "$EXCHANGE_FILE"
     return 0
   fi
-  local removal="false"
-  [ "$UNINSTALL_AUTOMATION" = true ] && removal="false"
 
-  : > "$RUN_LOG"
-  if aws cloudformation deploy \
-      --region "$REGION" \
-      --stack-name "$IAM_STACK_NAME" \
-      --template-file "$IAM_TEMPLATE_FILE" \
-      --capabilities CAPABILITY_NAMED_IAM CAPABILITY_IAM \
-      --no-fail-on-empty-changeset \
-      --parameter-overrides \
-        "ClusterName=$CLUSTER_NAME" \
-        "IdentityMode=${IDENTITY_MODE:-PodIdentity}" \
-        "CreateReadRole=true" \
-        "EnableAutomation=true" \
-        "NodeRemoval=$removal" \
-        "PermissionManifestHash=$(jq -r '.iam.parameters.PermissionManifestHash // empty' "$EXCHANGE_FILE" 2>/dev/null)" \
-      >"$RUN_LOG" 2>&1; then
-    READ_ROLE_ARN="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$IAM_STACK_NAME" \
-      --query "Stacks[0].Outputs[?OutputKey=='ReadRoleArn'].OutputValue" --output text 2>/dev/null)"
-    WRITE_ROLE_ARN="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$IAM_STACK_NAME" \
-      --query "Stacks[0].Outputs[?OutputKey=='WriteRoleArn'].OutputValue" --output text 2>/dev/null)"
-    ok "IAM stack $IAM_STACK_NAME deployed"
-  else
-    run_tail
-    die_code 3 "CloudFormation deploy of $IAM_STACK_NAME failed"
+  local req="$NOTES_DIR/exchange-request.json" code err msg
+  jq -n --arg c "$CLUSTER_NAME" --arg a "$CLOUD_ACCOUNT_ID" --arg r "$REGION" --arg v "$STACK_VERSION" \
+        --arg ns "$DETECTED_NODE_SCALER" --arg im "$DETECTED_IDENTITY_MODE" \
+    '{clusterName:$c, cloudAccountId:$a, region:$r, phase:"AUTOMATION", installerVersion:$v,
+      detected:{nodeScaler:(if $ns == "UNKNOWN" then null else $ns end),
+                identityMode:(if $im == "NONE" then null else $im end)}}' > "$req"
+  code="$(phase2_http_code POST /api/v1/agent/connect/exchange "$CONNECT_TOKEN" "$req" "$EXCHANGE_FILE")"
+  err="$(jq -r '.error // empty' "$EXCHANGE_FILE" 2>/dev/null)"
+  msg="$(jq -r '.message // empty' "$EXCHANGE_FILE" 2>/dev/null)"
+
+  if [ "$code" = "200" ]; then
+    AUTOMATION_KEY="$(jq -r '.agentKey // empty' "$EXCHANGE_FILE")"
+    [ -n "$AUTOMATION_KEY" ] || die_code 2 "The exchange succeeded but returned no automation key. Get a new command from XamOps."
+    ok "token exchanged for this cluster's automation key (kept out of the output)"
+    return 0
   fi
-}
-
-# Persist the onboarding facts locally so a re-run (or --uninstall) can find the stack without a
-# fresh token. No secrets: the automation key is never written here.
-save_onboarding_state() {
-  local dir="$HOME/.xamops"
-  [ "$DRY_RUN" = true ] && { dim "dry-run: would save onboarding state under $dir"; return 0; }
-  mkdir -p "$dir"
-  local state="$dir/onboarding-$CLUSTER_NAME.env"
-  {
-    printf 'CLUSTER_NAME=%s\n' "$CLUSTER_NAME"
-    printf 'CLOUD_ACCOUNT_ID=%s\n' "$CLOUD_ACCOUNT_ID"
-    printf 'REGION=%s\n' "$REGION"
-    printf 'IDENTITY_MODE=%s\n' "$IDENTITY_MODE"
-    printf 'IAM_STACK_NAME=%s\n' "$IAM_STACK_NAME"
-  } > "$state"
-  chmod 600 "$state" 2>/dev/null || true
-  ok "onboarding state saved"
-}
-
-# Install the automation agent INERT: the generated RBAC marker, the Pod Identity NetworkPolicy
-# marker, the pinned automation image, DRY_RUN=true and ENABLE_CONSOLIDATION=false. The data agent
-# is NOT touched.
-install_automation() {
-  step "Installing automation agent (inert: DRY_RUN=true, consolidation off)"
-  # The sentinels are assembled from pieces so the server's literal marker substitution never
-  # rewrites these guards — only the heredoc bodies above carry the bare marker.
-  local rbac_marker netpol_marker image_marker
-  rbac_marker="__AUTOMATION""_RBAC__"
-  netpol_marker="__AUTOMATION""_NETPOL__"
-  image_marker="__AUTOMATION""_IMAGE__"
-  case "$AUTOMATION_RBAC_MANIFEST" in
-    *"$rbac_marker"*) die_code 3 "Automation RBAC was not substituted — run the script served from XamOps, not a bare copy" ;;
-  esac
-  case "$AUTOMATION_NETPOL_MANIFEST" in
-    *"$netpol_marker"*) die_code 3 "Automation NetworkPolicy was not substituted — run the script served from XamOps" ;;
-  esac
-  local image="$AUTOMATION_IMAGE"
-  case "$image" in
-    *"$image_marker"*) image="$DEFAULT_AUTOMATION_IMAGE" ;;
-  esac
-
-  apply_manifest "xamops-automation-rbac" <<EOF
-$AUTOMATION_RBAC_MANIFEST
-EOF
-  apply_manifest "xamops-automation-netpol" <<EOF
-$AUTOMATION_NETPOL_MANIFEST
-EOF
-
-  apply_manifest "xamops-automation-config" <<EOF
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: xamops-automation-config
-  namespace: xamops-system
-data:
-  CLUSTER_NAME: "$CLUSTER_NAME"
-  CLOUD_ACCOUNT_ID: "$CLOUD_ACCOUNT_ID"
-  XAMOPS_SERVER_URL: "$XAMOPS_SERVER_URL"
-  DRY_RUN: "true"
-  ENABLE_CONSOLIDATION: "false"
-  IDENTITY_MODE: "${IDENTITY_MODE:-PodIdentity}"
-EOF
-
-  if [ "$DRY_RUN" != true ]; then
-    printf '%s\n' "apiVersion: v1
-kind: Secret
-metadata:
-  name: xamops-automation-secret
-  namespace: xamops-system
-type: Opaque
-stringData:
-  XAMOPS_API_KEY: \"$AUTOMATION_KEY\"" | kubectl apply -f - >/dev/null
-  else
-    printf '   %s$ kubectl apply -f -   # xamops-automation-secret (automation key redacted)%s\n' "$C_DIM" "$C_RESET"
+  if [ "$code:$err" = "409:TOKEN_USED" ] && [ "$on_used" = resume ]; then
+    resume_automation
+    return 0
   fi
-
-  apply_manifest "xamops-automation-deployment" <<EOF
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: xamops-automation
-  namespace: xamops-system
-  labels:
-    app: xamops-automation
-    xamops.io/stack-version: "$STACK_VERSION"
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: xamops-automation
-  template:
-    metadata:
-      labels:
-        app: xamops-automation
-    spec:
-      serviceAccountName: xamops-automation
-      containers:
-        - name: xamops-automation
-          image: $image
-          imagePullPolicy: Always
-          envFrom:
-            - configMapRef:
-                name: xamops-automation-config
-            - secretRef:
-                name: xamops-automation-secret
-EOF
-  ok "automation agent applied (image $image)"
+  exchange_refused "$code" "$err" "$msg"
 }
 
-# Verify the automation agent proved its cloud identity. The data agent is NOT restarted and is not
-# consulted here. A missing 'aws identity:' log line within 60s is die_code 4 with credentials
-# remediation.
-verify_automation() {
-  step "Verifying automation identity"
-  if [ "$DRY_RUN" = true ]; then dim "skipped under --dry-run"; return 0; fi
-  if [ "$SKIP_VERIFY" = true ]; then dim "skipped (--skip-verify)"; return 0; fi
-
-  kubectl -n xamops-system rollout status deploy/xamops-automation --timeout=120s >/dev/null 2>&1 || true
-
-  local waited=0 line=""
-  while [ "$waited" -lt 60 ]; do
-    line="$(kubectl -n xamops-system logs -l app=xamops-automation --tail=200 2>/dev/null \
-            | grep -m1 'aws identity:')"
-    [ -n "$line" ] && break
-    sleep 5
-    waited=$((waited + 5))
-  done
-
-  if [ -z "$line" ]; then
-    printf '\n   %sThe automation pod never logged a verified cloud identity.%s\n' "$C_BOLD" "$C_RESET"
-    printf '   Check that the Pod Identity association (or IRSA role) is attached and that the\n'
-    printf '   stack %s finished creating, then re-run. Common cause: the EKS Pod Identity Agent\n' "$IAM_STACK_NAME"
-    printf '   addon is not installed on this cluster.\n'
-    die_code 4 "Automation identity not verified within 60s"
+# Re-run after the token was spent: the key and the non-secret instructions were saved in the
+# cluster right after the exchange (save_automation_state).
+resume_automation() {
+  local key saved
+  key="$(kubectl -n xamops-system get secret xamops-automation-secret \
+         -o jsonpath='{.data.XAMOPS_API_KEY}' 2>/dev/null | base64 -d 2>/dev/null)"
+  saved="$(kubectl -n xamops-system get configmap "$AUTOMATION_STATE_CM" \
+           -o jsonpath='{.data.exchange\.json}' 2>/dev/null)"
+  if [ -z "$key" ] || [ -z "$saved" ] \
+     || [ "$(printf '%s' "$saved" | jq -r '.clusterName // empty' 2>/dev/null)" != "$CLUSTER_NAME" ]; then
+    die_code 2 "This connect token was already used. In XamOps, open Enable automation again for a new command and run that."
   fi
-  ok "automation identity verified"
+  warn "connect token already used; continuing with the automation key already in this cluster"
+  AUTOMATION_KEY="$key"
+  printf '%s' "$saved" > "$EXCHANGE_FILE"
 }
 
-# Report the IAM/identity outcome to XamOps using the freshly issued automation key, then mark the
-# token consumed-and-used on our side. report is best-effort for a transient failure (the key works
-# regardless); a 2xx is logged.
-resume_used_token() {
-  step "Reporting onboarding result"
-  if [ "$DRY_RUN" = true ]; then dim "dry-run: would POST /api/v1/agent/connect/report"; return 0; fi
-
-  local body; body="$(mktemp)"
-  jq -n --arg c "$CLUSTER_NAME" --arg a "$CLOUD_ACCOUNT_ID" \
-        --arg rr "$READ_ROLE_ARN" --arg wr "$WRITE_ROLE_ARN" \
-        --arg sn "$IAM_STACK_NAME" --arg im "${IDENTITY_MODE:-PodIdentity}" \
-    '{clusterName:$c, cloudAccountId:$a, result:"SUCCEEDED",
-      iam:{stackName:$sn, identityMode:$im,
-           readRoleArn:(if $rr=="" then null else $rr end),
-           writeRoleArn:(if $wr=="" then null else $wr end)}}' > "$body"
-
-  local code
-  code="$(phase2_http_code POST /api/v1/agent/connect/report "$AUTOMATION_KEY" "$body" /dev/null)"
-  rm -f "$body"
-  case "$code" in
-    200) ok "reported to XamOps" ;;
-    *)   warn "Could not report the result to XamOps (HTTP $code); the automation agent is installed and will heartbeat regardless." ;;
-  esac
+# Reads the non-secret half of the exchange.
+apply_automation_instructions() {
+  TEMPLATE_SHA256="$(jq -r '.iam.templateSha256 // empty' "$EXCHANGE_FILE" 2>/dev/null)"
+  IAM_STACK_NAME="$(jq -r '.iam.stackName // empty' "$EXCHANGE_FILE" 2>/dev/null)"
+  [ -n "$IAM_STACK_NAME" ] || IAM_STACK_NAME="xamops-cluster-$CLUSTER_NAME"
+  [ "$(jq -r '.iam.required // false' "$EXCHANGE_FILE" 2>/dev/null)" = true ] \
+    || die_code 3 "XamOps didn't return the IAM instructions for automation. Get a new command and re-run."
 }
 
-# Rotate the automation key only — no IAM change, no new agent install. The exchange with a
-# rotate-purpose token returns a fresh key; swap it into the Secret and roll the pod.
-rotate_automation_key() {
-  step "Rotating automation key"
-  exchange_connect_token
-  if [ "$DRY_RUN" = true ]; then dim "dry-run: would patch xamops-automation-secret and roll the pod"; return 0; fi
+# The key goes to its Secret and the instructions to a ConfigMap before any IAM change, so a
+# CloudFormation failure doesn't lose the spent token's key. The key is never printed.
+save_automation_state() {
+  if [ "$DRY_RUN" = true ]; then
+    printf '   %s$ kubectl apply -f -   # xamops-automation-secret (exchanged key redacted)%s\n' "$C_DIM" "$C_RESET"
+    dim "dry-run: would save the connect details in configmap/$AUTOMATION_STATE_CM"
+    return 0
+  fi
   printf '%s\n' "apiVersion: v1
 kind: Secret
 metadata:
@@ -1706,65 +1775,839 @@ metadata:
   namespace: xamops-system
 type: Opaque
 stringData:
-  XAMOPS_API_KEY: \"$AUTOMATION_KEY\"" | kubectl apply -f - >/dev/null
-  kubectl -n xamops-system rollout restart deploy/xamops-automation >/dev/null 2>&1 || true
-  resume_used_token
-  ok "automation key rotated"
+  XAMOPS_API_KEY: \"$AUTOMATION_KEY\"
+  XAMOPS_SERVER_URL: \"$XAMOPS_SERVER_URL\"" | kubectl apply -f - >/dev/null 2>&1 \
+    || die_code 4 "Could not store the automation key in xamops-system. Check that you can create Secrets there, then re-run."
+  local plain="$NOTES_DIR/automation-plain.json"
+  jq --arg c "$CLUSTER_NAME" 'del(.agentKey) | .clusterName = (.clusterName // $c)' "$EXCHANGE_FILE" > "$plain" 2>/dev/null \
+    || printf '{"clusterName":"%s"}' "$CLUSTER_NAME" > "$plain"
+  kubectl -n xamops-system create configmap "$AUTOMATION_STATE_CM" --from-file=exchange.json="$plain" \
+      --dry-run=client -o yaml 2>/dev/null | kubectl apply -f - >/dev/null 2>&1 \
+    || warn "Could not save the connect details in configmap/$AUTOMATION_STATE_CM; a failed run will need a new command"
+  # Local record used by --uninstall to find the stack; no secrets.
+  local dir="$HOME/.xamops"
+  mkdir -p "$dir" 2>/dev/null && {
+    printf 'CLUSTER_NAME=%s\nREGION=%s\nIAM_STACK_NAME=%s\n' "$CLUSTER_NAME" "$REGION" "$IAM_STACK_NAME" \
+      > "$dir/onboarding-$CLUSTER_NAME.env"
+    chmod 600 "$dir/onboarding-$CLUSTER_NAME.env" 2>/dev/null
+  }
+  ok "automation key stored in secret/xamops-automation-secret (never printed)"
 }
 
-# Remove the automation agent and its IAM stack (the read-only disable/removal path). Only touches
-# automation objects; the data agent and its RBAC are untouched.
-disable_automation_cluster() {
-  step "Removing automation agent and IAM stack"
+# Creates the stack with the write role, or adds it to the stack the read-only connect made. A new
+# stack gets every parameter; an existing one keeps its identity mode, OIDC settings and read role,
+# and only gains EnableAutomation, NodeRemoval and the manifest hash the user consented to.
+deploy_write_role() {
+  step "Automation IAM role (CloudFormation stack $IAM_STACK_NAME)"
+  local want_cluster want_hash want_removal want_read
+  want_cluster="$(jq -r '.iam.parameters.ClusterName // empty' "$EXCHANGE_FILE")"
+  want_hash="$(jq -r '.iam.parameters.PermissionManifestHash // empty' "$EXCHANGE_FILE")"
+  want_removal="$(jq -r '.iam.parameters.NodeRemoval // "false"' "$EXCHANGE_FILE")"
+  want_read="$(jq -r '.iam.parameters.CreateReadRole // "false"' "$EXCHANGE_FILE")"
+  if [ -n "$want_cluster" ] && [ "$want_cluster" != "$CLUSTER_NAME" ]; then
+    die_code 3 "XamOps returned IAM parameters for '$want_cluster', not '$CLUSTER_NAME'. Nothing was deployed."
+  fi
+  [ "$want_removal" = true ] || want_removal=false
+  [ "$want_read" = true ] || want_read=false
+  if [ "$DRY_RUN" != true ]; then
+    printf '%s' "$want_hash" | grep -Eq '^[0-9a-f]{64}$' \
+      || die_code 3 "XamOps didn't return a valid permission manifest hash. Get a new command and re-run."
+  fi
+
+  check_stack "$IAM_STACK_NAME"
+  local -a params=("EnableAutomation=true" "NodeRemoval=$want_removal" "PermissionManifestHash=$want_hash")
+  if [ "$STACK_STATUS" = "NONE" ]; then
+    IDENTITY_MODE="$DETECTED_IDENTITY_MODE"
+    params+=("ClusterName=$CLUSTER_NAME" "IdentityMode=$IDENTITY_MODE" "CreateReadRole=$want_read")
+    if [ "$IDENTITY_MODE" = "IRSA" ]; then
+      params+=("OidcProviderArn=$OIDC_PROVIDER_ARN" "OidcIssuerHostPath=$OIDC_ISSUER_HOST_PATH")
+    fi
+  else
+    IDENTITY_MODE="$STACK_MODE"
+    info "stack exists ($STACK_STATUS, $IDENTITY_MODE); adding the automation role and keeping its other settings"
+  fi
+  if [ "$want_removal" = true ]; then
+    info "node removal ON in the role: it may terminate instances in this cluster's managed nodegroups (the agent still starts in simulate mode)"
+  else
+    info "node removal off: the automation role gets no AWS permissions; it only identifies the agent"
+  fi
+
+  fetch_iam_template
+  cfn_deploy "$IAM_STACK_NAME" "${params[@]}"
   if [ "$DRY_RUN" = true ]; then
-    dim "dry-run: would delete the xamops-automation Deployment/Secret/ConfigMap and stack $IAM_STACK_NAME"
+    WRITE_ROLE_ARN="arn:aws:iam::${CLOUD_ACCOUNT_ID}:role/xamops/<write-role>"
     return 0
   fi
-  run kubectl -n xamops-system delete deployment/xamops-automation \
-    configmap/xamops-automation-config secret/xamops-automation-secret \
-    networkpolicy/xamops-automation-netpol --ignore-not-found || true
-  run kubectl delete clusterrole/xamops-automation clusterrolebinding/xamops-automation \
-    --ignore-not-found || true
-  run kubectl -n xamops-system delete serviceaccount/xamops-automation --ignore-not-found || true
-  if [ -n "$IAM_STACK_NAME" ]; then
-    run aws cloudformation delete-stack --region "$REGION" --stack-name "$IAM_STACK_NAME" || true
-  fi
-  ok "automation removed"
+  WRITE_ROLE_ARN="$(stack_output "$IAM_STACK_NAME" WriteRoleArn)"
+  READ_ROLE_ARN="$(stack_output "$IAM_STACK_NAME" ReadRoleArn)"
+  [ -n "$WRITE_ROLE_ARN" ] || die_code 3 "Stack $IAM_STACK_NAME deployed but has no WriteRoleArn output"
+  ok "automation role ${WRITE_ROLE_ARN##*/} ($IDENTITY_MODE)"
 }
 
-# The phase-2 entry point, run instead of onboard_cluster when --connect-token is given.
-run_phase2() {
-  [ "$PROVIDER" = "eks" ] || die "The automation flow is EKS-only (--provider eks)"
-  [ -n "$CLUSTER_NAME" ] || die "--cluster is required with --connect-token"
-  [ -n "$CONNECT_TOKEN" ] || die "--connect-token is required for the automation flow"
-  COLLECTOR_CLOUD_NODEGROUPS="true"
+# The automation agent's image: what XamOps pinned in the exchange, else the one baked into this
+# script when it was served. A moving tag (:latest, or none) is refused.
+automation_image() {
+  local image image_marker
+  image="$(jq -r '.images.automation // empty' "$EXCHANGE_FILE" 2>/dev/null)"
+  image_marker="__AUTOMATION""_IMAGE__"
+  if [ -z "$image" ]; then
+    image="$AUTOMATION_IMAGE"
+    case "$image" in *"$image_marker"*) image="$DEFAULT_AUTOMATION_IMAGE" ;; esac
+  fi
+  case "$image" in
+    *@sha256:*) : ;;
+    *:latest|"") die_code 4 "Refusing automation image '$image': pin a version, not :latest" ;;
+    */*:*) : ;;
+    *) die_code 4 "Refusing automation image '$image': it has no tag" ;;
+  esac
+  printf '%s' "$image"
+}
 
+# Install the automation agent INERT: the served RBAC and NetworkPolicy, then a ConfigMap built from
+# the exchange's agentEnv with DRY_RUN=true and ENABLE_CONSOLIDATION=false forced, then the
+# Deployment. The data agent is not touched.
+install_automation() {
+  step "Installing the automation agent (simulate mode: DRY_RUN=true, consolidation off)"
+  # The sentinels are assembled from pieces so the server's literal marker substitution never
+  # rewrites these guards — only the heredoc bodies above carry the bare marker.
+  local rbac_marker netpol_marker image
+  rbac_marker="__AUTOMATION""_RBAC__"
+  netpol_marker="__AUTOMATION""_NETPOL__"
+  case "$AUTOMATION_RBAC_MANIFEST" in
+    *"$rbac_marker"*) die_code 3 "Automation RBAC was not substituted — run the script served from XamOps, not a bare copy" ;;
+  esac
+  case "$AUTOMATION_NETPOL_MANIFEST" in
+    *"$netpol_marker"*) die_code 3 "Automation NetworkPolicy was not substituted — run the script served from XamOps" ;;
+  esac
+  image="$(automation_image)" || exit $?
+
+  apply_manifest "xamops-automation-rbac" <<EOF || { run_tail; die_code 4 "Could not apply the automation RBAC"; }
+$AUTOMATION_RBAC_MANIFEST
+EOF
+  apply_manifest "xamops-automation-netpol" <<EOF || { run_tail; die_code 4 "Could not apply the automation NetworkPolicy"; }
+$AUTOMATION_NETPOL_MANIFEST
+EOF
+  if [ "$IDENTITY_MODE" = "IRSA" ]; then
+    run kubectl -n xamops-system annotate serviceaccount xamops-automation \
+      "eks.amazonaws.com/role-arn=$WRITE_ROLE_ARN" --overwrite \
+      || { run_tail; die_code 4 "Could not annotate serviceaccount/xamops-automation for IRSA"; }
+  fi
+
+  # agentEnv first, then the cluster facts, then the two values onboarding never lets go.
+  local data
+  data="$(jq -r --arg c "$CLUSTER_NAME" --arg a "$CLOUD_ACCOUNT_ID" --arg s "$XAMOPS_SERVER_URL" \
+                --arg r "$REGION" --arg im "${IDENTITY_MODE:-PodIdentity}" '
+    (.agentEnv // {}) + {
+      CLUSTER_NAME: $c, CLOUD_ACCOUNT_ID: $a, XAMOPS_SERVER_URL: $s, AWS_REGION: $r, IDENTITY_MODE: $im,
+      PROMETHEUS_URL: "http://prometheus-server.monitoring.svc.cluster.local:80",
+      ENABLE_LEADER_ELECTION: "true" }
+    + { DRY_RUN: "true", ENABLE_CONSOLIDATION: "false" }
+    | to_entries[] | select(.key | test("^[A-Z][A-Z0-9_]*$"))
+    | "  \(.key): \(.value | tostring | tojson)"' "$EXCHANGE_FILE")" \
+    || die_code 4 "Could not read the automation settings from the exchange"
+  local revision
+  revision="$(printf '%s|%s|%s' "$data" "$image" "$STACK_VERSION" | cksum | cut -d' ' -f1)"
+
+  apply_manifest "xamops-automation-config" <<EOF || { run_tail; die_code 4 "Could not apply the automation ConfigMap"; }
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: xamops-automation-config
+  namespace: xamops-system
+  labels:
+    app: xamops-automation
+data:
+$data
+EOF
+
+  # One replica: leader election still runs, and a small cluster can't strand a second pod that the
+  # canonical manifest's required anti-affinity would leave Pending.
+  apply_manifest "xamops-automation-deployment" <<EOF || { run_tail; die_code 4 "Could not apply the automation Deployment"; }
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: xamops-automation
+  namespace: xamops-system
+  labels:
+    app: xamops-automation
+    app.kubernetes.io/component: automation
+    xamops.io/stack-version: "$STACK_VERSION"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: xamops-automation
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: xamops-automation
+        app.kubernetes.io/component: automation
+      annotations:
+        xamops.io/config-revision: "$revision"
+    spec:
+      serviceAccountName: xamops-automation
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+      containers:
+        - name: automation
+          image: $image
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: health
+              containerPort: 8081
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          envFrom:
+            - configMapRef:
+                name: xamops-automation-config
+            - secretRef:
+                name: xamops-automation-secret
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          resources:
+            requests:
+              cpu: 50m
+              memory: 512Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: xamops.io/capacity
+                    operator: NotIn
+                    values: ["spot"]
+      tolerations:
+        - key: CriticalAddonsOnly
+          operator: Exists
+        - key: node.kubernetes.io/unschedulable
+          operator: Exists
+          effect: NoSchedule
+EOF
+  ok "automation agent applied (image $image)"
+}
+
+# Tell XamOps the write role, with the automation key. XamOps needs it to check the agent's
+# reported identity, so this runs before verify_automation. Best effort.
+report_automation() {
+  step "Reporting the automation setup to XamOps"
+  if [ "$DRY_RUN" = true ]; then dim "dry-run: would POST /api/v1/agent/connect/report"; return 0; fi
+  local body="$NOTES_DIR/report.json" code hash
+  hash="$(jq -r '.iam.parameters.PermissionManifestHash // empty' "$EXCHANGE_FILE" 2>/dev/null)"
+  jq -n --arg c "$CLUSTER_NAME" --arg a "$CLOUD_ACCOUNT_ID" --arg sn "$IAM_STACK_NAME" \
+        --arg im "${IDENTITY_MODE:-PodIdentity}" --arg wr "$WRITE_ROLE_ARN" --arg h "$hash" \
+    '{clusterName:$c, cloudAccountId:$a, phase:"AUTOMATION", result:"SUCCEEDED", failures:[],
+      iam:{stackName:$sn, identityMode:$im, writeRoleArn:$wr, permissionManifestHash:$h}}' > "$body"
+  code="$(phase2_http_code POST /api/v1/agent/connect/report "$AUTOMATION_KEY" "$body" /dev/null)"
+  case "$code" in
+    200) ok "XamOps has the automation role" ;;
+    *)   warn "Could not report the automation role to XamOps (HTTP $code). Re-run the same command to retry; until then XamOps can't verify the agent's identity." ;;
+  esac
+}
+
+# The pod is Ready, still in simulate mode, runs as the write role (not the node role or nothing),
+# and the data agent was not changed.
+verify_automation() {
+  step "Verifying the automation agent"
+  if [ "$DRY_RUN" = true ]; then dim "skipped under --dry-run"; return 0; fi
+  if [ "$SKIP_VERIFY" = true ]; then dim "skipped (--skip-verify)"; return 0; fi
+
+  if kubectl -n xamops-system rollout status deploy/xamops-automation --timeout=180s >/dev/null 2>&1; then
+    ok "automation pod ready"
+  else
+    fail "automation pod did not become ready — kubectl -n xamops-system describe pod -l app=xamops-automation"
+  fi
+
+  local dry
+  dry="$(kubectl -n xamops-system get configmap xamops-automation-config -o jsonpath='{.data.DRY_RUN}' 2>/dev/null)"
+  if [ "$dry" = "true" ]; then ok "simulate mode (DRY_RUN=true)"; else fail "DRY_RUN is '$dry', expected true"; fi
+
+  local gen
+  gen="$(kubectl -n xamops-system get deploy xamops-agent -o jsonpath='{.metadata.generation}' 2>/dev/null)"
+  if [ -n "$DATA_AGENT_GENERATION" ] && [ "$gen" != "$DATA_AGENT_GENERATION" ]; then
+    fail "the data agent's Deployment changed during this run (generation $DATA_AGENT_GENERATION → $gen)"
+  fi
+
+  local waited=0 line="" arn want
+  while [ "$waited" -lt 90 ]; do
+    line="$(kubectl -n xamops-system logs deploy/xamops-automation --tail=400 2>/dev/null | grep -m1 'aws identity: ')"
+    [ -n "$line" ] && break
+    sleep 5
+    waited=$((waited + 5))
+  done
+  arn="${line##*aws identity: }"
+  want="${WRITE_ROLE_ARN##*/}"
+  if [ -z "$line" ]; then
+    printf '\n   %sThe automation agent never logged its AWS identity.%s\n' "$C_BOLD" "$C_RESET"
+    if [ "$IDENTITY_MODE" = "IRSA" ]; then
+      printf '   Check the eks.amazonaws.com/role-arn annotation on serviceaccount/xamops-automation and\n'
+      printf '   the cluster'"'"'s IAM OIDC provider, then re-run the same command.\n'
+    else
+      printf '   Check that the eks-pod-identity-agent add-on is ACTIVE and that NetworkPolicy allows egress\n'
+      printf '   to 169.254.170.23:80 (xamops-automation-netpol, or any default-deny policy), then re-run.\n'
+    fi
+    printf '   Nothing is switched on: without a verified identity XamOps keeps automation closed.\n'
+    die_code 4 "Automation identity not seen within 90s"
+  fi
+  case "$arn" in
+    *":assumed-role/$want/"*) ok "automation runs as ${want} ($IDENTITY_MODE)" ;;
+    *)
+      printf '\n   The agent runs as %s, not the role %s.\n' "$arn" "$want"
+      printf '   That usually means the pod fell back to the node role: the association or annotation is\n'
+      printf '   missing. XamOps keeps automation closed until they match. Fix it and re-run the same command.\n'
+      die_code 4 "Automation identity mismatch" ;;
+  esac
+}
+
+# --phase automation --rotate-key automation: swap the automation key and restart the agent.
+rotate_automation_key() {
+  step "Rotating the automation key"
+  if [ "$DRY_RUN" != true ] && ! kubectl -n xamops-system get deploy xamops-automation >/dev/null 2>&1; then
+    die_code 2 "No XamOps automation agent in this cluster; the rotate token was not used."
+  fi
+  exchange_automation_token stop
+  if [ "$DRY_RUN" = true ]; then dim "dry-run: would replace secret/xamops-automation-secret and restart deploy/xamops-automation"; return 0; fi
+  printf '%s\n' "apiVersion: v1
+kind: Secret
+metadata:
+  name: xamops-automation-secret
+  namespace: xamops-system
+type: Opaque
+stringData:
+  XAMOPS_API_KEY: \"$AUTOMATION_KEY\"
+  XAMOPS_SERVER_URL: \"$XAMOPS_SERVER_URL\"" | kubectl apply -f - >/dev/null 2>&1 \
+    || die_code 4 "Could not write the new key to secret/xamops-automation-secret. The old key keeps working until you revoke it in XamOps."
+  kubectl -n xamops-system rollout restart deploy/xamops-automation >/dev/null 2>&1 || true
+  if kubectl -n xamops-system rollout status deploy/xamops-automation --timeout=180s >/dev/null 2>&1; then
+    ok "automation agent restarted with the new key"
+  else
+    fail "automation agent did not become ready after the key change"
+  fi
+}
+
+# Disable automation: remove the automation agent's objects and take the write role out of the
+# stack. The read role and the data agent stay. Also the token --uninstall path. Only removes.
+disable_automation_cluster() {
+  step "Removing the automation agent"
+  if [ -z "$IAM_STACK_NAME" ]; then
+    local state="$HOME/.xamops/onboarding-$CLUSTER_NAME.env" saved=""
+    [ -f "$state" ] && saved="$(sed -n 's/^IAM_STACK_NAME=//p' "$state" | head -1)"
+    IAM_STACK_NAME="${saved:-xamops-cluster-$CLUSTER_NAME}"
+  fi
+  if [ "$DRY_RUN" = true ]; then
+    dim "dry-run: would delete the xamops-automation objects (keeping configmap/xamops-automation-state)"
+    dim "dry-run: would remove the write role from stack $IAM_STACK_NAME, or delete the stack if it has no read role"
+    return 0
+  fi
+  run kubectl -n xamops-system delete \
+    deployment/xamops-automation configmap/xamops-automation-config secret/xamops-automation-secret \
+    networkpolicy/xamops-automation-netpol poddisruptionbudget/xamops-automation-pdb \
+    role/xamops-automation-state rolebinding/xamops-automation-state serviceaccount/xamops-automation \
+    "configmap/$AUTOMATION_STATE_CM" --ignore-not-found \
+    || { run_tail; fail "could not delete every automation object in xamops-system"; }
+  run kubectl delete clusterrole/xamops-automation clusterrolebinding/xamops-automation --ignore-not-found \
+    || { run_tail; fail "could not delete the automation ClusterRole/ClusterRoleBinding"; }
+  if kubectl -n xamops-system get configmap xamops-automation-state >/dev/null 2>&1; then
+    info "kept configmap/xamops-automation-state (the automation ledger, a record of what it did)"
+  fi
+  ok "automation agent removed; the data agent was not touched"
+
+  check_stack "$IAM_STACK_NAME"
+  if [ "$STACK_STATUS" = "NONE" ]; then
+    info "no IAM stack $IAM_STACK_NAME to change"
+    return 0
+  fi
+  if [ "$(stack_parameter "$IAM_STACK_NAME" CreateReadRole)" = "true" ]; then
+    # Keep everything else, including the read role the data agent uses.
+    local -a args=()
+    local key
+    while IFS= read -r key; do
+      [ -n "$key" ] || continue
+      case "$key" in
+        EnableAutomation|NodeRemoval) args+=("ParameterKey=$key,ParameterValue=false") ;;
+        *) args+=("ParameterKey=$key,UsePreviousValue=true") ;;
+      esac
+    done < <(aws cloudformation describe-stacks --region "$REGION" --stack-name "$IAM_STACK_NAME" \
+             --query 'Stacks[0].Parameters[].ParameterKey' --output text 2>/dev/null | tr '\t' '\n')
+    [ ${#args[@]} -gt 0 ] || die_code 3 "Could not read the parameters of stack $IAM_STACK_NAME"
+    : > "$RUN_LOG"
+    if aws cloudformation update-stack --region "$REGION" --stack-name "$IAM_STACK_NAME" \
+         --use-previous-template --capabilities CAPABILITY_IAM --parameters "${args[@]}" >"$RUN_LOG" 2>&1; then
+      aws cloudformation wait stack-update-complete --region "$REGION" --stack-name "$IAM_STACK_NAME" \
+        || die_code 3 "Stack $IAM_STACK_NAME did not finish updating; check its events in CloudFormation"
+      ok "write role removed from $IAM_STACK_NAME; the read role stays"
+    elif grep -q 'No updates are to be performed' "$RUN_LOG"; then
+      ok "stack $IAM_STACK_NAME already has no write role"
+    else
+      run_tail
+      die_code 3 "Could not update stack $IAM_STACK_NAME"
+    fi
+  else
+    # Without the read role the stack would have no resources, which CloudFormation rejects.
+    : > "$RUN_LOG"
+    aws cloudformation delete-stack --region "$REGION" --stack-name "$IAM_STACK_NAME" >"$RUN_LOG" 2>&1 \
+      || { run_tail; die_code 3 "Could not delete stack $IAM_STACK_NAME"; }
+    aws cloudformation wait stack-delete-complete --region "$REGION" --stack-name "$IAM_STACK_NAME" \
+      || die_code 3 "Stack $IAM_STACK_NAME did not finish deleting; check its events in CloudFormation"
+    ok "stack $IAM_STACK_NAME deleted (it held only the write role)"
+  fi
+}
+
+# The phase-2 entry point, run instead of onboard_cluster for --phase automation.
+run_phase2() {
+  [ "$PROVIDER" = "eks" ] || die_code 2 "The automation flow is EKS-only (--provider eks)"
+  [ -n "$CLUSTER_NAME" ] || die_code 2 "--cluster is required with --connect-token"
+  CURRENT_CLUSTER="$CLUSTER_NAME"
   connect_cluster "$CLUSTER_NAME" ""
 
   if [ "$UNINSTALL_AUTOMATION" = true ]; then
-    # Learn the stack name from saved state when present, else derive it.
-    local state="$HOME/.xamops/onboarding-$CLUSTER_NAME.env"
-    # shellcheck disable=SC1090
-    [ -f "$state" ] && . "$state"
-    [ -n "$IAM_STACK_NAME" ] || IAM_STACK_NAME="xamops-cluster-$CLUSTER_NAME"
     disable_automation_cluster
     return 0
   fi
-
   if [ "$ROTATE_KEY" = true ]; then
     rotate_automation_key
     return 0
   fi
 
-  # §7.2 happy-path sequence.
-  exchange_connect_token
-  fetch_iam_template
-  deploy_iam
-  save_onboarding_state
+  # Checks that change nothing, so a failure leaves the token unused.
+  step "Enable automation — checks"
+  require_data_agent
+  detect_node_scaler
+  detect_identity_mode
+  IAM_STACK_NAME="xamops-cluster-$CLUSTER_NAME"
+  check_stack "$IAM_STACK_NAME"
+  if [ "$STACK_STATUS" = "NONE" ]; then
+    [ "$DETECTED_IDENTITY_MODE" != "NONE" ] \
+      || identity_unavailable "the token wasn't used; it lasts 10 minutes, so get a new command if it has expired" \
+           "The automation agent's IAM role"
+  elif [ "$STACK_MODE" = "PodIdentity" ] && [ "$DETECTED_IDENTITY_MODE" != "PodIdentity" ]; then
+    identity_unavailable "the token wasn't used" "This cluster's XamOps stack uses Pod Identity, and the agent"
+  fi
+
+  exchange_automation_token resume
+  apply_automation_instructions
+  save_automation_state
+  deploy_write_role
   install_automation
+  report_automation
   verify_automation
-  resume_used_token
-  ok "automation onboarding complete for $CLUSTER_NAME (inert — consolidation stays off until enabled in XamOps)"
+  ok "automation installed for $CLUSTER_NAME in simulate mode; nothing acts until you switch features on in XamOps"
+}
+
+# --phase read-only with no token and no --api-key: the command Disable automation shows.
+run_disable_automation() {
+  [ "$PROVIDER" = "eks" ] || die_code 2 "Disable automation is for EKS clusters (--provider eks)"
+  [ -n "$CLUSTER_NAME" ] || die_code 2 "--cluster is required"
+  CURRENT_CLUSTER="$CLUSTER_NAME"
+  connect_cluster "$CLUSTER_NAME" ""
+  if [ "$DRY_RUN" != true ] && ! kubectl -n xamops-system get deploy xamops-automation >/dev/null 2>&1 \
+     && [ "$(aws cloudformation describe-stacks --region "$REGION" --stack-name "xamops-cluster-$CLUSTER_NAME" \
+             --query 'Stacks[0].StackStatus' --output text 2>/dev/null)" = "" ]; then
+    ok "nothing to remove: no automation agent and no automation stack on $CLUSTER_NAME"
+    return 0
+  fi
+  disable_automation_cluster
+}
+
+# ─── Read-only connect (connect token) ──────────────────────────────────────────────────────
+# The same install as --api-key, with the key obtained by exchanging the token and, when the user
+# asked for it, a read-only IAM role (eks:ListNodegroups + eks:DescribeNodegroup on this cluster
+# only) bound to xamops-agent-sa. Everything that can fail without changing anything runs before
+# the exchange, because a token is single-use and lives ten minutes.
+
+# How pods in this cluster can get AWS credentials. Pod Identity when its agent runs, else IRSA
+# when the cluster's OIDC issuer is registered in IAM, else NONE. Read-only calls only.
+detect_identity_mode() {
+  DETECTED_IDENTITY_MODE="NONE"
+  OIDC_PROVIDER_ARN=""
+  OIDC_ISSUER_HOST_PATH=""
+  if [ "$DRY_RUN" = true ]; then
+    DETECTED_IDENTITY_MODE="PodIdentity"
+    dim "dry-run: assuming the EKS Pod Identity agent is running"
+    return 0
+  fi
+
+  local addon ready
+  addon="$(aws eks describe-addon --region "$REGION" --cluster-name "$CLUSTER_NAME" \
+           --addon-name eks-pod-identity-agent --query 'addon.status' --output text 2>/dev/null)"
+  ready="$(kubectl -n kube-system get daemonset eks-pod-identity-agent \
+           -o jsonpath='{.status.numberReady}' 2>/dev/null)"
+  if [ "$addon" = "ACTIVE" ] || [ "${ready:-0}" -gt 0 ] 2>/dev/null; then
+    DETECTED_IDENTITY_MODE="PodIdentity"
+    ok "pod credentials: EKS Pod Identity agent is running"
+    return 0
+  fi
+
+  local issuer host arn
+  issuer="$(aws eks describe-cluster --region "$REGION" --name "$CLUSTER_NAME" \
+            --query 'cluster.identity.oidc.issuer' --output text 2>/dev/null)"
+  host="${issuer#https://}"
+  if [ -n "$host" ] && [ "$host" != "None" ]; then
+    arn="$(aws iam list-open-id-connect-providers \
+           --query "OpenIDConnectProviderList[?ends_with(Arn, '/${host}')].Arn | [0]" \
+           --output text 2>/dev/null)"
+    if [ -n "$arn" ] && [ "$arn" != "None" ]; then
+      DETECTED_IDENTITY_MODE="IRSA"
+      OIDC_PROVIDER_ARN="$arn"
+      OIDC_ISSUER_HOST_PATH="$host"
+      ok "pod credentials: IRSA through the cluster's IAM OIDC provider (no Pod Identity agent)"
+      return 0
+    fi
+  fi
+  info "pod credentials: neither the EKS Pod Identity agent nor an IAM OIDC provider is set up"
+}
+
+# Stops before the read role is attempted on a cluster that couldn't use it.
+identity_unavailable() {
+  local token_state="$1" what="${2:-The read-only IAM role}"
+  printf '\n   %s%s needs a way for the agent pod to get AWS credentials.%s\n' "$C_BOLD" "$what" "$C_RESET"
+  printf '   Set up one of these, then re-run the same command (%s):\n\n' "$token_state"
+  cat <<EOF
+     # EKS Pod Identity agent (an AWS-managed add-on, a DaemonSet in kube-system)
+     aws eks create-addon --region $REGION --cluster-name $CLUSTER_NAME --addon-name eks-pod-identity-agent
+     aws eks wait addon-active --region $REGION --cluster-name $CLUSTER_NAME --addon-name eks-pod-identity-agent
+
+     # or register the cluster's OIDC issuer in IAM, for IRSA
+     eksctl utils associate-iam-oidc-provider --region $REGION --cluster $CLUSTER_NAME --approve
+
+EOF
+  if [ -z "${2:-}" ]; then
+    printf '   Or connect without the role: in XamOps, open Connect again with "Create the read-only IAM\n'
+    printf '   role" unticked. Cost and workload data do not need it; node group details do.\n'
+  fi
+  die_code 4 "No pod identity mechanism on $CLUSTER_NAME (needed by: $what)"
+}
+
+# Keeps the exchanged key and the non-secret instructions in the cluster straight away, so a run
+# that fails later (a Helm timeout, CloudFormation) can be finished by re-running the same command:
+# the token is spent by then, and this is where the re-run picks the key up.
+save_connect_state() {
+  if ! apply_manifest "namespace/xamops-system" <<EOF
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: xamops-system
+  labels:
+    app.kubernetes.io/managed-by: xamops-installer
+    xamops.io/stack-version: "$STACK_VERSION"
+EOF
+  then
+    run_tail
+    die_code 4 "Could not create namespace xamops-system"
+  fi
+  if [ "$DRY_RUN" = true ]; then
+    printf '   %s$ kubectl apply -f -   # xamops-agent-secret (exchanged key redacted)%s\n' "$C_DIM" "$C_RESET"
+    return 0
+  fi
+  printf '%s\n' "apiVersion: v1
+kind: Secret
+metadata:
+  name: xamops-agent-secret
+  namespace: xamops-system
+type: Opaque
+stringData:
+  XAMOPS_API_KEY: \"$XAMOPS_API_KEY\"" | kubectl apply -f - >/dev/null 2>&1 \
+    || die_code 4 "Could not store the agent key in xamops-system. Check that you can create Secrets there, then re-run."
+  local plain="$NOTES_DIR/connect-plain.json"
+  jq 'del(.agentKey)' "$EXCHANGE_FILE" > "$plain" 2>/dev/null || printf '{}' > "$plain"
+  kubectl -n xamops-system create configmap xamops-onboarding --from-file=exchange.json="$plain" \
+      --dry-run=client -o yaml 2>/dev/null | kubectl apply -f - >/dev/null 2>&1 \
+    || warn "Could not save the connect details in configmap/xamops-onboarding; a failed run will need a new command"
+  ok "agent key stored in secret/xamops-agent-secret (never printed)"
+}
+
+# Re-run after the token was spent: carry on with the key this cluster already holds.
+resume_read_only() {
+  local key cm_cluster
+  key="$(kubectl -n xamops-system get secret xamops-agent-secret \
+         -o jsonpath='{.data.XAMOPS_API_KEY}' 2>/dev/null | base64 -d 2>/dev/null)"
+  cm_cluster="$(kubectl -n xamops-system get configmap xamops-agent-config \
+                -o jsonpath='{.data.CLUSTER_NAME}' 2>/dev/null)"
+  if [ -z "$key" ] || { [ -n "$cm_cluster" ] && [ "$cm_cluster" != "$CLUSTER_NAME" ]; }; then
+    die_code 2 "This connect token was already used. In XamOps, open CloudK8s → Connect cluster for a new command and run that."
+  fi
+  warn "connect token already used; continuing with the agent key already in this cluster"
+  XAMOPS_API_KEY="$key"
+  kubectl -n xamops-system get configmap xamops-onboarding \
+    -o jsonpath='{.data.exchange\.json}' > "$EXCHANGE_FILE" 2>/dev/null || true
+  [ -s "$EXCHANGE_FILE" ] || printf '{}' > "$EXCHANGE_FILE"
+}
+
+# POST /connect/exchange with phase READ_ONLY. $1=resume: on TOKEN_USED, continue with the key
+# already in the cluster (connect); anything else stops (rotation must not reuse the old key).
+exchange_read_only_token() {
+  local on_used="$1"
+  step "Exchanging the connect token"
+  EXCHANGE_FILE="$NOTES_DIR/exchange.json"
+
+  if [ "$DRY_RUN" = true ]; then
+    dim "dry-run: would POST /api/v1/agent/connect/exchange with token ${CONNECT_TOKEN:0:12}… (phase READ_ONLY)"
+    XAMOPS_API_KEY="<exchanged-key>"
+    if [ "$CREATE_IAM" = true ]; then
+      printf '{"iam":{"required":true,"stackName":"xamops-cluster-%s","parameters":{"ClusterName":"%s","IdentityMode":"%s","CreateReadRole":"true","PermissionManifestHash":"%s"}},"agentEnv":{"COLLECTOR_CLOUD_NODEGROUPS":"true"}}' \
+        "$CLUSTER_NAME" "$CLUSTER_NAME" "$DETECTED_IDENTITY_MODE" "<from-exchange>" > "$EXCHANGE_FILE"
+    else
+      printf '{"iam":{"required":false},"agentEnv":{"COLLECTOR_CLOUD_NODEGROUPS":"false"}}' > "$EXCHANGE_FILE"
+    fi
+    return 0
+  fi
+
+  local req="$NOTES_DIR/exchange-request.json" code
+  jq -n --arg c "$CLUSTER_NAME" --arg a "$CLOUD_ACCOUNT_ID" --arg r "$REGION" \
+        --arg v "$STACK_VERSION" --arg im "$DETECTED_IDENTITY_MODE" \
+    '{clusterName:$c, cloudAccountId:$a, region:$r, phase:"READ_ONLY", installerVersion:$v,
+      detected:{identityMode:(if $im == "NONE" then null else $im end)}}' > "$req"
+  code="$(phase2_http_code POST /api/v1/agent/connect/exchange "$CONNECT_TOKEN" "$req" "$EXCHANGE_FILE")"
+
+  local err msg
+  err="$(jq -r '.error // empty' "$EXCHANGE_FILE" 2>/dev/null)"
+  msg="$(jq -r '.message // empty' "$EXCHANGE_FILE" 2>/dev/null)"
+  case "$code:$err" in
+    200:*) : ;;
+    409:TOKEN_USED)
+      if [ "$on_used" = resume ]; then resume_read_only; return 0; fi
+      die_code 2 "This connect token was already used. Get a new command from XamOps." ;;
+    409:CLUSTER_MISMATCH)
+      die_code 2 "This token is for a different cluster than '$CLUSTER_NAME'. Run the command XamOps gave for this cluster." ;;
+    409:ACCOUNT_MISMATCH)
+      die_code 2 "This token is for a different AWS account than $CLOUD_ACCOUNT_ID (the account your AWS credentials are for). Sign in to the cluster's account and re-run." ;;
+    409:PHASE_MISMATCH)
+      die_code 2 "This token isn't a read-only connect token. Run the command exactly as XamOps rendered it." ;;
+    401:*) die_code 2 "XamOps didn't recognise the connect token. Get a new command from XamOps." ;;
+    410:*) die_code 2 "The connect token has expired or was replaced (tokens last 10 minutes). Get a new command from XamOps." ;;
+    429:*) die_code 2 "XamOps is rate-limiting connect requests from this address. Wait a minute and re-run; the token was not used." ;;
+    000:*) die_code 2 "Could not reach $XAMOPS_SERVER_URL. The token was not used; check the network and re-run." ;;
+    *)     die_code 2 "Token exchange failed (HTTP $code${err:+, $err}${msg:+: $msg}). The token was not used unless XamOps says otherwise; re-run, or get a new command." ;;
+  esac
+
+  # Not a resume: the answer holds the key.
+  if [ "$err" != "TOKEN_USED" ]; then
+    XAMOPS_API_KEY="$(jq -r '.agentKey // empty' "$EXCHANGE_FILE")"
+    [ -n "$XAMOPS_API_KEY" ] || die_code 2 "The exchange succeeded but returned no agent key. Get a new command from XamOps."
+    ok "token exchanged for this cluster's data-agent key (kept out of the output)"
+  fi
+}
+
+# Reads the non-secret half of the exchange into the variables the install steps use.
+apply_connect_instructions() {
+  IAM_REQUIRED="$(jq -r '.iam.required // false' "$EXCHANGE_FILE" 2>/dev/null)"
+  [ "$IAM_REQUIRED" = true ] || IAM_REQUIRED=false
+  COLLECTOR_CLOUD_NODEGROUPS="$(jq -r '.agentEnv.COLLECTOR_CLOUD_NODEGROUPS // "false"' "$EXCHANGE_FILE" 2>/dev/null)"
+  [ "$COLLECTOR_CLOUD_NODEGROUPS" = true ] || COLLECTOR_CLOUD_NODEGROUPS=false
+  TEMPLATE_SHA256="$(jq -r '.iam.templateSha256 // empty' "$EXCHANGE_FILE" 2>/dev/null)"
+  IAM_STACK_NAME="$(jq -r '.iam.stackName // empty' "$EXCHANGE_FILE" 2>/dev/null)"
+  [ -n "$IAM_STACK_NAME" ] || IAM_STACK_NAME="xamops-cluster-$CLUSTER_NAME"
+  if [ "$IAM_REQUIRED" = true ]; then
+    info "XamOps asked for the read-only IAM role (stack $IAM_STACK_NAME)"
+  elif [ "$CREATE_IAM" = true ]; then
+    warn "The command asked for the IAM role but XamOps issued this token without it; continuing without the role"
+  fi
+}
+
+# Create the stack with the read role, or add the role to the stack automation already made.
+# Only the read role is ever requested here: a new stack takes the template's defaults for
+# EnableAutomation/NodeRemoval (false), and an existing one keeps every value it already has
+# except CreateReadRole, so re-connecting never changes automation's identity or permissions.
+deploy_read_role() {
+  step "Read-only IAM role (CloudFormation stack $IAM_STACK_NAME)"
+  local want_cluster want_hash want_mode
+  want_cluster="$(jq -r '.iam.parameters.ClusterName // empty' "$EXCHANGE_FILE")"
+  want_hash="$(jq -r '.iam.parameters.PermissionManifestHash // empty' "$EXCHANGE_FILE")"
+  want_mode="$(jq -r '.iam.parameters.IdentityMode // empty' "$EXCHANGE_FILE")"
+  if [ -n "$want_cluster" ] && [ "$want_cluster" != "$CLUSTER_NAME" ]; then
+    die_code 3 "XamOps returned IAM parameters for '$want_cluster', not '$CLUSTER_NAME'. Nothing was deployed."
+  fi
+
+  local status existing_mode
+  if [ "$DRY_RUN" = true ]; then
+    status="NONE"
+  else
+    status="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$IAM_STACK_NAME" \
+              --query 'Stacks[0].StackStatus' --output text 2>/dev/null)"
+    [ -n "$status" ] && [ "$status" != "None" ] || status="NONE"
+  fi
+  case "$status" in
+    ROLLBACK_COMPLETE)
+      printf '\n   An earlier attempt to create %s failed and left an empty stack that\n' "$IAM_STACK_NAME"
+      printf '   CloudFormation will not update. Delete it, then re-run the same command:\n\n'
+      printf '     aws cloudformation delete-stack --region %s --stack-name %s\n' "$REGION" "$IAM_STACK_NAME"
+      printf '     aws cloudformation wait stack-delete-complete --region %s --stack-name %s\n\n' "$REGION" "$IAM_STACK_NAME"
+      die_code 3 "Stack $IAM_STACK_NAME is in ROLLBACK_COMPLETE" ;;
+    *_IN_PROGRESS)
+      die_code 3 "Stack $IAM_STACK_NAME is busy ($status). Wait for it to finish, then re-run." ;;
+  esac
+
+  local -a params=("CreateReadRole=true")
+  if [ "$status" = "NONE" ]; then
+    # What this cluster actually has decides the mode; XamOps only echoes the detection back.
+    [ "$DETECTED_IDENTITY_MODE" != "NONE" ] \
+      || identity_unavailable "the token is already used, so after the fix get a new command from XamOps"
+    IDENTITY_MODE="$DETECTED_IDENTITY_MODE"
+    if [ -n "$want_mode" ] && [ "$want_mode" != "$IDENTITY_MODE" ]; then
+      warn "XamOps suggested IdentityMode=$want_mode; using $IDENTITY_MODE, which is what this cluster has"
+    fi
+    [ -n "$want_hash" ] || die_code 3 "XamOps didn't return the permission manifest hash for the IAM stack. Get a new command and re-run."
+    params+=("ClusterName=$CLUSTER_NAME" "IdentityMode=$IDENTITY_MODE" "PermissionManifestHash=$want_hash")
+    if [ "$IDENTITY_MODE" = "IRSA" ]; then
+      [ -n "$OIDC_PROVIDER_ARN" ] || die_code 4 "IRSA was chosen but the cluster's IAM OIDC provider wasn't found"
+      params+=("OidcProviderArn=$OIDC_PROVIDER_ARN" "OidcIssuerHostPath=$OIDC_ISSUER_HOST_PATH")
+    fi
+  else
+    # The stack's identity mode wins: switching it would replace automation's role too.
+    existing_mode="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$IAM_STACK_NAME" \
+      --query "Stacks[0].Parameters[?ParameterKey=='IdentityMode'].ParameterValue | [0]" --output text 2>/dev/null)"
+    IDENTITY_MODE="$existing_mode"
+    info "stack exists ($status, $IDENTITY_MODE); adding the read role and keeping its other settings"
+  fi
+
+  fetch_iam_template
+
+  if [ "$DRY_RUN" = true ]; then
+    printf '   %s$ aws cloudformation deploy --stack-name %s --capabilities CAPABILITY_IAM --parameter-overrides%s' "$C_DIM" "$IAM_STACK_NAME" "$C_RESET"
+    printf ' %q' "${params[@]}"
+    printf '\n'
+    return 0
+  fi
+
+  : > "$RUN_LOG"
+  if ! aws cloudformation deploy \
+      --region "$REGION" \
+      --stack-name "$IAM_STACK_NAME" \
+      --template-file "$IAM_TEMPLATE_FILE" \
+      --capabilities CAPABILITY_IAM \
+      --no-fail-on-empty-changeset \
+      --parameter-overrides "${params[@]}" \
+      --tags "xamops:cluster=$CLUSTER_NAME" "xamops:managed-by=xamops-onboarding" \
+      >"$RUN_LOG" 2>&1; then
+    run_tail
+    aws cloudformation describe-stack-events --region "$REGION" --stack-name "$IAM_STACK_NAME" \
+      --query "StackEvents[?ends_with(ResourceStatus, '_FAILED')] | [0:10].[LogicalResourceId,ResourceStatusReason]" \
+      --output text 2>/dev/null | sed 's/^/       /'
+    die_code 3 "CloudFormation could not deploy $IAM_STACK_NAME. Re-running is safe once the cause above is fixed."
+  fi
+  READ_ROLE_ARN="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$IAM_STACK_NAME" \
+    --query "Stacks[0].Outputs[?OutputKey=='ReadRoleArn'].OutputValue | [0]" --output text 2>/dev/null)"
+  [ "$READ_ROLE_ARN" = "None" ] && READ_ROLE_ARN=""
+  [ -n "$READ_ROLE_ARN" ] || die_code 3 "Stack $IAM_STACK_NAME deployed but has no ReadRoleArn output"
+  ok "read role ${READ_ROLE_ARN##*/} ($IDENTITY_MODE)"
+}
+
+# Everything between the cluster checks and the Helm installs.
+connect_read_only() {
+  step "Connect token — read-only"
+  # Always detected (read-only calls) so XamOps gets it in the exchange. With --create-iam, a
+  # cluster that can't use the role stops here, while the token is still unused.
+  detect_identity_mode
+  if [ "$CREATE_IAM" = true ] && [ "$DETECTED_IDENTITY_MODE" = "NONE" ]; then
+    identity_unavailable "the token wasn't used; it lasts 10 minutes, so get a new command if it has expired"
+  fi
+
+  exchange_read_only_token resume
+  apply_connect_instructions
+  save_connect_state
+
+  if [ "$IAM_REQUIRED" = true ]; then
+    deploy_read_role
+  fi
+}
+
+# Tell XamOps how the connect went, with the key the agent will use. Best effort: the agent
+# reports in by itself either way.
+report_read_only() {
+  step "Reporting the connection to XamOps"
+  if [ "$DRY_RUN" = true ]; then dim "dry-run: would POST /api/v1/agent/connect/report"; return 0; fi
+  local result="SUCCEEDED" failures="[]"
+  if [ -s "$FAIL_FILE" ]; then
+    result="FAILED"
+    failures="$(head -c 2000 "$FAIL_FILE" | jq -Rs '[{step:"install", message:.}]' 2>/dev/null || printf '[]')"
+  fi
+  local body="$NOTES_DIR/report.json" code
+  jq -n --arg c "$CLUSTER_NAME" --arg a "$CLOUD_ACCOUNT_ID" --arg res "$result" \
+        --arg sn "$IAM_STACK_NAME" --arg im "$IDENTITY_MODE" --arg rr "$READ_ROLE_ARN" \
+        --argjson f "$failures" \
+    '{clusterName:$c, cloudAccountId:$a, phase:"READ_ONLY", result:$res, failures:$f}
+     + (if $rr == "" then {} else {iam:{stackName:$sn, identityMode:$im, readRoleArn:$rr}} end)' > "$body"
+  code="$(phase2_http_code POST /api/v1/agent/connect/report "$XAMOPS_API_KEY" "$body" /dev/null)"
+  case "$code" in
+    200) ok "XamOps has the result ($result${READ_ROLE_ARN:+, read role recorded})" ;;
+    *)   warn "Could not report the result to XamOps (HTTP $code). The agent is installed and reports in by itself." ;;
+  esac
+}
+
+# --phase read-only --rotate-key data: swap the data agent's key and restart it. No reinstall.
+rotate_data_key() {
+  [ -n "$CLUSTER_NAME" ] || die_code 2 "--cluster is required with --connect-token"
+  CURRENT_CLUSTER="$CLUSTER_NAME"
+  connect_cluster "$CLUSTER_NAME" ""
+  step "Rotating the data agent key"
+  if [ "$DRY_RUN" != true ] && ! kubectl -n xamops-system get deploy xamops-agent >/dev/null 2>&1; then
+    die_code 2 "No XamOps data agent in this cluster. Connect it first; the rotate token was not used."
+  fi
+  exchange_read_only_token stop
+  if [ "$DRY_RUN" = true ]; then dim "dry-run: would replace secret/xamops-agent-secret and restart deploy/xamops-agent"; return 0; fi
+  printf '%s\n' "apiVersion: v1
+kind: Secret
+metadata:
+  name: xamops-agent-secret
+  namespace: xamops-system
+type: Opaque
+stringData:
+  XAMOPS_API_KEY: \"$XAMOPS_API_KEY\"" | kubectl apply -f - >/dev/null 2>&1 \
+    || die_code 4 "Could not write the new key to secret/xamops-agent-secret. The old key keeps working until you revoke it in XamOps."
+  kubectl -n xamops-system rollout restart deploy/xamops-agent >/dev/null 2>&1 || true
+  if kubectl -n xamops-system rollout status deploy/xamops-agent --timeout=180s >/dev/null 2>&1; then
+    ok "data agent restarted with the new key"
+  else
+    fail "data agent did not become ready after the key change — kubectl -n xamops-system describe pod -l app=xamops-agent"
+  fi
 }
 
 # ─── Per-cluster orchestration ────────────────────────────────────────────────────────────
@@ -1799,6 +2642,11 @@ onboard_cluster() {
   # Before anything is installed: Prometheus cannot start without a bindable volume, and on EKS
   # this may stop the run to ask for IAM consent.
   ensure_storage_class || return 1
+  # After every check that can stop the run without changing anything, so a failed check never
+  # spends the single-use token.
+  if [ -n "$CONNECT_TOKEN" ]; then
+    connect_read_only
+  fi
   repair_legacy
   install_namespaces
   install_prometheus
@@ -1811,6 +2659,10 @@ onboard_cluster() {
   install_agent_config
   install_agent
   [ "$SKIP_VERIFY" = true ] || verify
+  if [ -n "$CONNECT_TOKEN" ]; then
+    report_read_only
+  fi
+  return 0
 }
 
 # ─── Main ─────────────────────────────────────────────────────────────────────────────────
@@ -1818,11 +2670,30 @@ main() {
   printf '%sXamOps Kubernetes onboarding%s  (stack %s, agent %s)\n' "$C_BOLD" "$C_RESET" "$STACK_VERSION" "$AGENT_IMAGE"
   [ "$DRY_RUN" = true ] && printf '%sDRY RUN — nothing will be changed%s\n' "$C_YELLOW" "$C_RESET"
 
+  validate_flags
   preflight
 
-  # Phase 2 (automation) is a distinct flow selected by --connect-token: it does not install the
-  # phase-1 stack and does not iterate clusters. It exits on its own.
-  if [ -n "$CONNECT_TOKEN" ]; then
+  if [ "$DISABLE_MODE" = true ]; then
+    run_disable_automation
+    report_context
+    [ -s "$FAIL_FILE" ] && exit 1
+    printf '\n   %sDone.%s\n\n' "$C_GREEN" "$C_RESET"
+    exit 0
+  fi
+
+  # Rotating the data key swaps one Secret and restarts one Deployment; nothing else is installed.
+  if [ -n "$CONNECT_TOKEN" ] && [ "$PHASE" = "read-only" ] && [ "$ROTATE_KEY" = true ]; then
+    rotate_data_key
+    report_context
+    [ -s "$FAIL_FILE" ] && exit 1
+    printf '\n   %sDone.%s\n\n' "$C_GREEN" "$C_RESET"
+    exit 0
+  fi
+
+  # Phase 2 (automation) is a distinct flow selected by --phase automation: it does not install
+  # the phase-1 stack and does not iterate clusters. It exits on its own. A read-only token runs
+  # the normal install below, with the key taken from the exchange.
+  if [ -n "$CONNECT_TOKEN" ] && [ "$PHASE" = "automation" ]; then
     run_phase2
     report_context
     local n2fail

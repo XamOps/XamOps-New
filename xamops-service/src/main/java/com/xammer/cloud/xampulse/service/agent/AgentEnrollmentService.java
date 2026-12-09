@@ -208,6 +208,9 @@ public class AgentEnrollmentService {
                 }
                 continue;
             }
+            if ("TAG".equals(mode) && InstanceCandidateService.targetIds(row.get()).contains(instanceId)) {
+                return new Decision(Outcome.IN, a); // added by id next to the tag rule
+            }
             // Tag and all-managed targeting: the inventory first. It can take a long while to show a new instance (an
             // Auto Scaling group scaling out) or a tag that was just added, so when it does not confirm the instance,
             // AWS is asked about this one instance, as the desired-state answer does. Safe here: AWS has just proven

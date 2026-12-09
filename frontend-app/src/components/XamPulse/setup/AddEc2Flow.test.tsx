@@ -7,12 +7,14 @@ import type { XpAddInstancesResponse, XpInstanceCandidate, XpSetupOverview } fro
 const mocks = vi.hoisted(() => ({
   addInstances: vi.fn(),
   regionPlan: vi.fn(),
+  applyStack: vi.fn(),
+  stackStatus: vi.fn(),
   useCandidates: vi.fn(),
   useSetup: vi.fn(),
 }));
 
 vi.mock('../../../api/xampulseSetupApi', () => ({
-  xampulseSetupApi: { addInstances: mocks.addInstances, regionPlan: mocks.regionPlan },
+  xampulseSetupApi: { addInstances: mocks.addInstances, regionPlan: mocks.regionPlan, applyStack: mocks.applyStack, stackStatus: mocks.stackStatus },
 }));
 vi.mock('../../../hooks/xampulse/useXamPulseQueries', () => ({
   useInstanceCandidates: mocks.useCandidates,
@@ -116,7 +118,8 @@ describe('AddEc2Flow', () => {
     expect(screen.getByRole('status')).toHaveTextContent('6 existing monitored instances remain monitored. 1 new instance will be added.');
     expect(screen.getByText(/Nothing already monitored will be removed, retagged, unenrolled, or stopped/)).toBeInTheDocument();
     expect(screen.getByText('XamPulse=enabled')).toBeInTheDocument();
-    expect(screen.getByText(/Every other tag and the existing target rule remain unchanged/)).toBeInTheDocument();
+    expect(screen.getByText(/It stays exactly as it is/)).toBeInTheDocument();
+    expect(screen.getByText(/every other tag remains unchanged/)).toBeInTheDocument();
     expect(mocks.addInstances).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm add 1 instance' }));
@@ -164,8 +167,11 @@ describe('AddEc2Flow', () => {
     expect(screen.getByText(/1 existing monitored instance remains monitored\. 2 new instances will be added/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm add 2 instances' }));
-    expect(await screen.findByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toHaveAttribute('href', expect.stringContaining('cloudformation/update'));
+    // The existing stack is updated from here; the new one is created in AWS with every value filled in.
+    expect(await screen.findByRole('button', { name: 'Update stack in us-east-1' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open AWS Create stack for eu-west-1' })).toHaveAttribute('href', expect.stringContaining('cloudformation/create'));
+    fireEvent.click(screen.getByRole('button', { name: 'Do it in the AWS console instead' }));
+    expect(screen.getByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toHaveAttribute('href', expect.stringContaining('cloudformation/update'));
     expect(screen.getByText(`${existing.instanceId},${explicitNew.instanceId}`)).toBeInTheDocument();
     expect(mocks.regionPlan).not.toHaveBeenCalled();
   });
@@ -223,5 +229,105 @@ describe('AddEc2Flow', () => {
     expect(screen.getByText(/7 desired in scope/)).toBeInTheDocument();
     expect(candidateRefetch).toHaveBeenCalledTimes(1);
     expect(setupRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not confirm when the server sent no tag rule (an older backend), and says so instead of a blank key', () => {
+    const seventh = candidate(7);
+    items = [...items, seventh];
+    const { configured: _c, tagKey: _k, tagValue: _v, targetInstanceIds: _t, ...older } = overview.regions[0];
+    overview = { ...overview, regions: [older] };
+    installQueries();
+
+    draw();
+    fireEvent.click(screen.getByRole('checkbox', { name: `Add ${seventh.instanceId}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review 1 addition' }));
+
+    expect(screen.queryByText(/key unavailable/)).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(/could not read the target rule for us-east-1 from the server/);
+    expect(screen.getByRole('button', { name: 'Confirm add 1 instance' })).toBeDisabled();
+  });
+
+  it('names a failed add as a failed add and shows the server message and request id', async () => {
+    const seventh = candidate(7);
+    items = [...items, seventh];
+    installQueries();
+    const { XpApiError } = await import('../../../api/xampulseErrors');
+    mocks.addInstances.mockRejectedValue(new XpApiError('XP_STORE_UNAVAILABLE', 'Unexpected error.', 500, 'req-77'));
+
+    draw();
+    fireEvent.click(screen.getByRole('checkbox', { name: `Add ${seventh.instanceId}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review 1 addition' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm add 1 instance' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not add the instances.');
+    expect(alert).toHaveTextContent('Something went wrong on the server.');
+    expect(alert).not.toHaveTextContent(/not reachable/);
+    expect(alert).toHaveTextContent('req-77');
+  });
+
+  it('lets an explicit-ID instance that never enrolled get its AWS approval link again, without calling it monitored', async () => {
+    const waiting = candidate(7, { inScope: true, agent: { status: 'NONE' } });
+    items = [...items, waiting];
+    overview = {
+      ...overview,
+      regions: [{ region: 'us-east-1', candidateInstances: 7, stackState: 'OK', targetMode: 'INSTANCES', covered: 7, reporting: 6, configured: true, targetInstanceIds: items.map((item) => item.instanceId) }],
+      instances: { ...overview.instances, inScope: 7 },
+    };
+    installQueries();
+    mocks.addInstances.mockResolvedValue({
+      retainedInScope: 7, selectedNew: 0, alreadyInScope: 1, inScopeAfterSave: 7,
+      actions: [{ region: 'us-east-1', kind: 'APPROVE_STACK', instanceIds: [waiting.instanceId], stackLink: { region: 'us-east-1', kind: 'GLOBAL', stackName: 'xp-main', action: 'UPDATE', updateUrl: 'https://console.aws.amazon.com/cloudformation/update', parameters: { TargetMode: 'InstanceIds', InstanceIds: items.map((item) => item.instanceId).join(',') } } }],
+    } satisfies XpAddInstancesResponse);
+
+    draw();
+    expect(screen.getAllByText('Already monitored')).toHaveLength(6);
+    fireEvent.click(screen.getByRole('checkbox', { name: `Get the AWS approval link again for ${waiting.instanceId}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review 1 addition' }));
+    expect(screen.getByRole('status')).toHaveTextContent('0 new instances will be added.');
+    expect(screen.getByText(/already in the target but never enrolled/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Get the AWS approval link again' }));
+
+    expect(await screen.findByRole('button', { name: 'Update stack in us-east-1' })).toBeInTheDocument();
+    expect(mocks.addInstances).toHaveBeenCalledWith(42, { instanceIds: [waiting.instanceId] });
+    expect(mocks.regionPlan).not.toHaveBeenCalled();
+  });
+
+  it('adds an untagged instance by instance ID next to the tag rule, leaving the rule and connected instances alone', async () => {
+    const redis = candidate(7, { name: 'redis' });
+    const cache = candidate(8, { name: 'cache' });
+    items = [...items, redis, cache];
+    installQueries();
+    const templateUrl = 'https://templates.example.com/xamops-xampulse.yml';
+    mocks.addInstances.mockResolvedValue({
+      retainedInScope: 6, selectedNew: 2, alreadyInScope: 0, inScopeAfterSave: 8,
+      actions: [
+        { region: 'us-east-1', kind: 'APPLY_TAG', instanceIds: [cache.instanceId], tagKey: 'XamPulse', tagValue: 'enabled' },
+        { region: 'us-east-1', kind: 'APPROVE_STACK', instanceIds: [redis.instanceId], stackLink: { region: 'us-east-1', kind: 'GLOBAL', stackName: 'xp-main', action: 'UPDATE', updateUrl: 'https://console.aws.amazon.com/cloudformation/update', templateUrl, parameters: { TargetMode: 'Tag', ObserveTagKey: 'XamPulse', ObserveTagValue: 'enabled', InstanceIds: redis.instanceId } } },
+      ],
+    } satisfies XpAddInstancesResponse);
+
+    draw();
+    fireEvent.click(screen.getByRole('checkbox', { name: `Add ${redis.instanceId}` }));
+    fireEvent.click(screen.getByRole('checkbox', { name: `Add ${cache.instanceId}` }));
+    const how = screen.getByRole('group', { name: `How to add ${redis.instanceId}` });
+    expect(within(how).getByRole('radio', { name: /Add the tag/ })).toBeChecked();
+    fireEvent.click(within(how).getByRole('radio', { name: 'By instance ID (no tag)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review 2 additions' }));
+
+    expect(screen.getByText(/It stays exactly as it is/)).toBeInTheDocument();
+    expect(screen.getByText('By instance ID (no tag):').parentElement).toHaveTextContent(redis.instanceId);
+    expect(screen.getByText('By instance ID (no tag):').parentElement).toHaveTextContent('Connected instances are not touched');
+    expect(screen.getByText('By tag:').parentElement).toHaveTextContent(cache.instanceId);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm add 2 instances' }));
+
+    expect(await screen.findByText('EC2 add request saved')).toBeInTheDocument();
+    expect(mocks.addInstances).toHaveBeenCalledWith(42, { instanceIds: [redis.instanceId, cache.instanceId], byInstanceId: [redis.instanceId] });
+    expect(screen.getByRole('button', { name: 'Update stack in us-east-1' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Do it in the AWS console instead' }));
+    expect(screen.getByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toBeInTheDocument();
+    expect(screen.getByText(/Replace existing template/)).toBeInTheDocument();
+    expect(screen.getByText(templateUrl)).toBeInTheDocument();
+    expect(screen.getByText('XamPulse=enabled')).toBeInTheDocument();
   });
 });

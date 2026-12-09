@@ -27,9 +27,10 @@ import java.nio.charset.StandardCharsets;
  * CloudShell or GCP Cloud Shell, none of which has a XamOps session to authenticate a download
  * with. Putting the
  * script behind {@code /api/xamops/**} would make {@code curl | bash} impossible. This is safe
- * because the script contains no secrets: the server URL and API key are supplied as command-line
- * flags, which the setup guide fills in for the environment the user is signed in to. Nothing here
- * reveals anything a customer could not already read in the guide.
+ * because the script contains no secrets: the agent key arrives as a flag or is exchanged for a
+ * short-lived connect token at run time, and the only environment value baked in is this server's
+ * public URL ({@code xamops.server.url}). Nothing here reveals anything a customer could not
+ * already read in the guide.
  *
  * <p>Contrast with {@link AgentInstallConfigController}, which does return the API key and is
  * therefore deliberately session-protected.
@@ -68,9 +69,31 @@ public class AgentInstallScriptController {
     private static final String AUTOMATION_RBAC_RESOURCE = "agent-install/automation-rbac.yaml";
     private static final String AUTOMATION_NETPOL_RESOURCE = "agent-install/automation-netpol.yaml";
 
+    /**
+     * The automation agent image CI publishes ({@code autoscaler-docker-push} in ci-cd.yml), pinned
+     * to an immutable {@code sha-} tag. Bump it when xamops-autoscaler changes, after that commit's
+     * image is pushed. The installer refuses {@code :latest}.
+     */
+    public static final String DEFAULT_AUTOMATION_IMAGE =
+            "ghcr.io/xamops/xamops-autoscaler:sha-7eb4ff0726964550d0ceca98ac829e85f352e59e";
+
     /** Pinned automation (consolidation) agent image, substituted into the installer. */
-    @Value("${xamops.k8s.onboarding.automation-image:docker.io/xamops/automation:v2.1.0}")
+    @Value("${xamops.k8s.onboarding.automation-image:" + DEFAULT_AUTOMATION_IMAGE + "}")
     private String automationImage;
+
+    /**
+     * The backend default, anchored on the assignment for the same reason as {@link #PROVIDER_TOKEN}:
+     * the bare placeholder is also preflight's "never substituted" sentinel. The connect command
+     * ({@code ScriptCommandRenderer}) carries no {@code --server-url}, so without this a script
+     * downloaded from UAT would exchange its token with, and point the agent at, production.
+     * {@code --server-url} still overrides it.
+     */
+    private static final String SERVER_URL_TOKEN = "${XAMOPS_SERVER_URL:-__XAMOPS_SERVER_URL__}";
+    private static final java.util.regex.Pattern SAFE_URL =
+            java.util.regex.Pattern.compile("^https?://[A-Za-z0-9.-]+(:\\d{1,5})?(/[A-Za-z0-9._~/-]*)?$");
+
+    @Value("${xamops.server.url:}")
+    private String serverUrl;
 
     /** GET /api/v1/agent/install/aks.sh */
     @GetMapping(value = {"/aks.sh", "/aks"}, produces = MediaType.TEXT_PLAIN_VALUE)
@@ -224,6 +247,18 @@ public class AgentInstallScriptController {
                                 + provider + ".\nexit 1\n");
             }
             body = body.replace(PROVIDER_TOKEN, "${PROVIDER:-" + provider + "}");
+
+            // Only a plain URL is spliced into the script; anything else leaves the placeholder,
+            // and preflight falls back to its documented default with a warning.
+            String url = serverUrl == null ? "" : serverUrl.trim();
+            while (url.endsWith("/")) {
+                url = url.substring(0, url.length() - 1);
+            }
+            if (SAFE_URL.matcher(url).matches()) {
+                body = body.replace(SERVER_URL_TOKEN, "${XAMOPS_SERVER_URL:-" + url + "}");
+            } else if (!url.isEmpty()) {
+                log.warn("xamops.server.url '{}' is not a plain URL; serving the installer without it", url);
+            }
 
             // Phase-2 markers. Substituted for every provider so the served file is internally
             // consistent; the phase-2 flow itself is gated to EKS in the script. The manifest

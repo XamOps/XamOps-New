@@ -8,6 +8,8 @@ import type {
 import PermissionGapNotice from '../../Shared/PermissionGapNotice';
 import { Card, ErrorState, SkeletonBlock } from '../ui/ui';
 import { INSTANCE_RE, REGION_RE } from './setupLogic';
+import { StackTemplateNote } from './StackTemplateNote';
+import { StackApply } from './StackApply';
 
 interface AddEc2FlowProps {
   accountId: number;
@@ -52,6 +54,38 @@ function eligibilityBlock(candidate: XpInstanceCandidate, target?: XpSetupRegion
 const isEligible = (candidate: XpInstanceCandidate, target?: XpSetupRegion): boolean =>
   !candidate.inScope && eligibilityBlock(candidate, target) === null;
 
+const enrolled = (candidate: XpInstanceCandidate): boolean => candidate.agent.status === 'ACTIVE' || candidate.agent.status === 'STALE';
+
+/** Listed by instance ID in this region's target: the whole explicit target, or next to a tag rule. */
+const listedById = (candidate: XpInstanceCandidate, target?: XpSetupRegion): boolean =>
+  target !== undefined && (target.targetMode === 'INSTANCES' || target.targetMode === 'TAG')
+  && (target.targetInstanceIds ?? []).includes(candidate.instanceId);
+
+/**
+ * An instance already saved by instance ID whose agent never enrolled, most often because the AWS stack update from
+ * an earlier add was not approved. Selecting it again returns the complete AWS approval link once more; the target
+ * itself does not change.
+ */
+const canResend = (candidate: XpInstanceCandidate, target?: XpSetupRegion): boolean =>
+  candidate.inScope && !enrolled(candidate) && target !== undefined && target.configured === true
+  && listedById(candidate, target) && regionBlock(target) === null;
+
+/** A tag-targeted region: an instance added there gets the tag, or is added by instance ID next to the tag rule. */
+const tagRegion = (target?: XpSetupRegion): target is XpSetupRegion =>
+  target !== undefined && target.configured === true && target.targetMode === 'TAG' && !!target.tagKey;
+
+/** Why the review cannot describe (and so cannot confirm) an add into this region, or null when it can. */
+function previewProblem(target: XpSetupRegion | undefined): string | null {
+  if (!target) return null;
+  if (target.configured === undefined) {
+    return `Setup could not read the target rule for ${target.region} from the server, which may be running an older version than this page. Refresh Setup and try again.`;
+  }
+  if (target.targetMode === 'TAG' && !target.tagKey) {
+    return `The tag rule in ${target.region} has no tag key, so there is no tag to add. Set the tag rule in Manage existing first.`;
+  }
+  return null;
+}
+
 function safeHttpsUrl(value: string | undefined): string | undefined {
   if (!value) return undefined;
   try {
@@ -83,7 +117,8 @@ const CopyButton: React.FC<{ label: string; value: string }> = ({ label, value }
   return <button type="button" className="xp-btn xp-btn--ghost xp-btn--sm" aria-label={label} onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>;
 };
 
-const StackApproval: React.FC<{ link: XpStackLink; region: string }> = ({ link, region }) => {
+/** The AWS console path: a new stack (quick-create), or the fallback for an update XamOps may not apply itself. */
+const ManualStackApproval: React.FC<{ link: XpStackLink; region: string }> = ({ link, region }) => {
   const update = link.action === 'UPDATE';
   const url = safeHttpsUrl(update ? link.updateUrl : link.quickCreateUrl);
   const parameters = Object.entries(link.parameters ?? {});
@@ -107,10 +142,17 @@ const StackApproval: React.FC<{ link: XpStackLink; region: string }> = ({ link, 
           </tr>)}</tbody>
         </table></div>
       )}
+      {update && <StackTemplateNote link={link} />}
       {update && <p className="xp-muted" style={{ marginBottom: 0 }}>Keep every AWS parameter not listed here unchanged, then submit the update.</p>}
     </div>
   );
 };
+
+/** An existing stack is updated from here in one click; a new one is created in AWS with every value filled in. */
+const StackApproval: React.FC<{ accountId: number; link: XpStackLink; region: string; onApplied: () => void }> = ({ accountId, link, region, onApplied }) =>
+  link.action === 'UPDATE'
+    ? <StackApply accountId={accountId} link={link} onApplied={onApplied} manual={(l) => <ManualStackApproval link={l} region={region} />} />
+    : <ManualStackApproval link={link} region={region} />;
 
 const TagAction: React.FC<{ action: XpAddInstancesAction }> = ({ action }) => {
   const tag = `${action.tagKey ?? ''}=${action.tagValue ?? ''}`;
@@ -135,17 +177,23 @@ const TagAction: React.FC<{ action: XpAddInstancesAction }> = ({ action }) => {
   );
 };
 
-function PreviewRegion({ region, target, instanceIds }: { region: string; target: XpSetupRegion | undefined; instanceIds: string[] }) {
+function PreviewRegion({ region, target, instanceIds, byId }: { region: string; target: XpSetupRegion | undefined; instanceIds: string[]; byId: string[] }) {
   const noStack = !target || target.stackState === 'NONE';
+  const problem = previewProblem(target);
+  const viaId = instanceIds.filter((id) => byId.includes(id));
+  const viaTag = instanceIds.filter((id) => !byId.includes(id));
   return (
     <li className="xp-lane">
       <strong>{region}</strong> <span className="xp-muted">{instanceIds.join(', ')}</span>
-      {!target || target.configured === false ? (
+      {problem ? (
+        <p className="xp-err" role="alert" style={{ marginBottom: 0 }}>{problem}</p>
+      ) : !target || target.configured === false ? (
         <p style={{ marginBottom: 0 }}>No target rule is configured for this region. The backend will create an explicit additive target, and you must approve the new regional AWS stack.</p>
       ) : target.targetMode === 'TAG' ? (
         <>
-          <p style={{ marginBottom: 4 }}>Existing target rule: <code className="xp-mono">{target.tagKey ?? '(key unavailable)'}={target.tagValue ?? ''}</code>.</p>
-          <p style={{ margin: 0 }}>Only this tag is added to the selected instances in AWS. Every other tag and the existing target rule remain unchanged.</p>
+          <p style={{ marginBottom: 4 }}>Existing target rule: <code className="xp-mono">{target.tagKey}={target.tagValue || 'true'}</code>. It stays exactly as it is.</p>
+          {viaTag.length > 0 && <p style={{ margin: '0 0 4px' }}><strong>By tag:</strong> {viaTag.join(', ')}. Only this tag is added to {viaTag.length === 1 ? 'this instance' : 'these instances'} in AWS; every other tag remains unchanged.</p>}
+          {viaId.length > 0 && <p style={{ margin: '0 0 4px' }}><strong>By instance ID (no tag):</strong> {viaId.join(', ')}. {viaId.length === 1 ? 'It is' : 'They are'} added to the region’s ID list next to the tag rule, which needs one AWS stack update. Connected instances are not touched.</p>}
           {noStack && <p className="xp-err">No regional stack exists yet; stack creation approval is also required.</p>}
         </>
       ) : target.targetMode === 'ALL_MANAGED' ? (
@@ -162,6 +210,8 @@ export const AddEc2Flow: React.FC<AddEc2FlowProps> = ({ accountId, overview, pre
   const setup = useSetupOverview(accountId);
   const client = useQueryClient();
   const [selected, setSelected] = useState<string[]>([]);
+  /** Instances in a tag region chosen to be added by instance ID instead of by the tag. */
+  const [byId, setById] = useState<string[]>([]);
   const [initialised, setInitialised] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [confirmedCandidates, setConfirmedCandidates] = useState<XpInstanceCandidate[] | null>(null);
@@ -197,7 +247,8 @@ export const AddEc2Flow: React.FC<AddEc2FlowProps> = ({ accountId, overview, pre
   }, [candidates, client, setup]);
 
   const add = useMutation({
-    mutationFn: (instanceIds: string[]) => xampulseSetupApi.addInstances(accountId, { instanceIds }),
+    mutationFn: ({ instanceIds, byInstanceId }: { instanceIds: string[]; byInstanceId: string[] }) => xampulseSetupApi.addInstances(accountId,
+      byInstanceId.length > 0 ? { instanceIds, byInstanceId } : { instanceIds }),
     onSuccess: async () => { await refreshStatus(); },
   });
 
@@ -217,6 +268,14 @@ export const AddEc2Flow: React.FC<AddEc2FlowProps> = ({ accountId, overview, pre
     selectedCandidates.forEach((candidate) => grouped.set(candidate.region, [...(grouped.get(candidate.region) ?? []), candidate.instanceId]));
     return grouped;
   }, [selectedCandidates]);
+  const resendIds = selectedCandidates.filter((candidate) => candidate.inScope).map((candidate) => candidate.instanceId);
+  const targetOf = (candidate: XpInstanceCandidate) => overview.regions.find((region) => region.region === candidate.region);
+  // Sent by instance ID: chosen so in a tag region, or already listed by ID there (a resend).
+  const sendById = selectedCandidates.filter((candidate) => tagRegion(targetOf(candidate))
+    && (byId.includes(candidate.instanceId) || listedById(candidate, targetOf(candidate)))).map((candidate) => candidate.instanceId);
+  const newCount = selected.length - resendIds.length;
+  const reviewProblem = Array.from(selectedByRegion.keys())
+    .some((region) => previewProblem(overview.regions.find((item) => item.region === region)) !== null);
   const blockedRegions = useMemo(() => overview.regions.flatMap((target) => {
     const blocked = regionBlock(target);
     return blocked ? [{ target, blocked }] : [];
@@ -262,7 +321,7 @@ export const AddEc2Flow: React.FC<AddEc2FlowProps> = ({ accountId, overview, pre
         {result.actions.map((action) => <Card key={`${action.region}-${action.kind}`} title={`${action.region} · action required`}>
           {(action.kind === 'APPLY_TAG' || action.kind === 'APPLY_TAG_AND_APPROVE_STACK') && <TagAction action={action} />}
           {(action.kind === 'APPROVE_STACK' || action.kind === 'APPLY_TAG_AND_APPROVE_STACK') && (action.stackLink
-            ? <StackApproval link={action.stackLink} region={action.region} />
+            ? <StackApproval accountId={accountId} link={action.stackLink} region={action.region} onApplied={() => { void refreshStatus(); }} />
             : <p className="xp-err" role="alert">AWS stack approval is required, but no approval link was returned. Refresh and retry the add request.</p>)}
         </Card>)}
         {result.actions.length === 0 && <Card><p style={{ margin: 0 }}>The backend returned no AWS action for this request. Refresh status to confirm the current desired scope and agent state.</p></Card>}
@@ -284,15 +343,16 @@ export const AddEc2Flow: React.FC<AddEc2FlowProps> = ({ accountId, overview, pre
       <div className="xp-grid">
         <Card title="Review additive EC2 change" id="xp-add-review">
           <div className="xp-banner xp-banner--ok" role="status">
-            <strong>{overview.instances.inScope} existing monitored {plural(overview.instances.inScope, 'instance remains', 'instances remain')} monitored. {selected.length} new {plural(selected.length, 'instance will', 'instances will')} be added.</strong>
+            <strong>{overview.instances.inScope} existing monitored {plural(overview.instances.inScope, 'instance remains', 'instances remain')} monitored. {newCount} new {plural(newCount, 'instance will', 'instances will')} be added.</strong>
           </div>
+          {resendIds.length > 0 && <p>{resendIds.length} selected {plural(resendIds.length, 'instance is', 'instances are')} already in the target but never enrolled: the AWS approval link is issued again and the target does not change.</p>}
           <p>Nothing already monitored will be removed, retagged, unenrolled, or stopped. This operation does not replace a region’s complete target set.</p>
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
-            {Array.from(selectedByRegion.entries()).map(([region, ids]) => <PreviewRegion key={region} region={region} instanceIds={ids} target={overview.regions.find((item) => item.region === region)} />)}
+            {Array.from(selectedByRegion.entries()).map(([region, ids]) => <PreviewRegion key={region} region={region} instanceIds={ids} byId={sendById} target={overview.regions.find((item) => item.region === region)} />)}
           </ul>
-          {add.error && <div style={{ marginTop: 10 }}><ErrorState error={add.error} compact /></div>}
+          {add.error && <div style={{ marginTop: 10 }}><ErrorState error={add.error} compact title={newCount > 0 ? 'Could not add the instances.' : 'Could not get the AWS approval link.'} /></div>}
           <div className="xp-row" style={{ marginTop: 14 }}>
-            <button type="button" className="xp-btn xp-btn--primary" disabled={add.isPending} onClick={() => add.mutate(selected)}>{add.isPending ? 'Adding EC2 instances' : `Confirm add ${selected.length} ${plural(selected.length, 'instance')}`}</button>
+            <button type="button" className="xp-btn xp-btn--primary" disabled={add.isPending || reviewProblem} onClick={() => add.mutate({ instanceIds: selected, byInstanceId: sendById })}>{add.isPending ? 'Adding EC2 instances' : newCount > 0 ? `Confirm add ${newCount} ${plural(newCount, 'instance')}` : 'Get the AWS approval link again'}</button>
             <button type="button" className="xp-btn" disabled={add.isPending} onClick={() => setReviewing(false)}>Back</button>
             <button type="button" className="xp-btn xp-btn--ghost" disabled={add.isPending} onClick={onClose}>Cancel</button>
           </div>
@@ -324,14 +384,25 @@ export const AddEc2Flow: React.FC<AddEc2FlowProps> = ({ accountId, overview, pre
           <tbody>{items.map((candidate) => {
             const target = overview.regions.find((region) => region.region === candidate.region);
             const eligible = isEligible(candidate, target);
+            const resend = canResend(candidate, target);
             const blocked = eligibilityBlock(candidate, target);
             return <tr key={candidate.instanceId}>
               <td><span className="xp-cell-name">{candidate.name || candidate.instanceId}</span><span className="xp-cell-sub xp-mono">{candidate.instanceId}</span></td>
               <td>{candidate.region}</td>
               <td>{candidate.state}<span className="xp-cell-sub">{candidate.ssmManaged === true ? 'SSM online' : candidate.ssmManaged === false ? 'Not SSM online' : 'SSM status unknown'}</span></td>
-              <td>{candidate.inScope ? <strong>Already monitored</strong> : eligible ? (
-                <label className="xp-row"><input type="checkbox" aria-label={`Add ${candidate.instanceId}`} checked={selected.includes(candidate.instanceId)} onChange={(event) => setSelected(event.target.checked ? [...selected, candidate.instanceId] : selected.filter((id) => id !== candidate.instanceId))} /> Add this instance</label>
-              ) : <span className="xp-muted">{blocked}</span>}</td>
+              <td>{eligible || resend ? (<>
+                <label className="xp-row"><input type="checkbox" aria-label={resend ? `Get the AWS approval link again for ${candidate.instanceId}` : `Add ${candidate.instanceId}`} checked={selected.includes(candidate.instanceId)} onChange={(event) => {
+                  setSelected(event.target.checked ? [...selected, candidate.instanceId] : selected.filter((id) => id !== candidate.instanceId));
+                  if (!event.target.checked) setById(byId.filter((id) => id !== candidate.instanceId));
+                }} /> {resend ? 'In the target, agent not installed: get the AWS approval link again' : 'Add this instance'}</label>
+                {eligible && tagRegion(target) && selected.includes(candidate.instanceId) && (
+                  <fieldset className="xp-row" style={{ border: 0, padding: 0, margin: '4px 0 0', gap: 12 }}>
+                    <legend className="xp-sr">How to add {candidate.instanceId}</legend>
+                    <label className="xp-row"><input type="radio" name={`how-${candidate.instanceId}`} checked={!byId.includes(candidate.instanceId)} onChange={() => setById(byId.filter((id) => id !== candidate.instanceId))} /> Add the tag <code className="xp-mono">{target.tagKey}={target.tagValue || 'true'}</code></label>
+                    <label className="xp-row"><input type="radio" name={`how-${candidate.instanceId}`} checked={byId.includes(candidate.instanceId)} onChange={() => setById([...byId, candidate.instanceId])} /> By instance ID (no tag)</label>
+                  </fieldset>
+                )}
+              </>) : candidate.inScope ? <strong>{enrolled(candidate) ? 'Already monitored' : 'In the target, agent not reporting yet'}</strong> : <span className="xp-muted">{blocked}</span>}</td>
             </tr>;
           })}</tbody>
         </table></div>

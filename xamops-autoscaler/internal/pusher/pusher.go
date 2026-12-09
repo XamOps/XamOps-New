@@ -20,6 +20,14 @@ type Pusher struct {
 	httpClient     *http.Client
 	maxRetries     int
 	retryDelay     int
+	// identityARN, when set, supplies the cached sts:GetCallerIdentity ARN sent on every
+	// heartbeat as awsIdentityArn (design §3.4). Empty means "not known yet" and is omitted.
+	identityARN func() string
+}
+
+// SetIdentitySource makes every heartbeat carry the agent's AWS identity ARN.
+func (p *Pusher) SetIdentitySource(f func() string) {
+	p.identityARN = f
 }
 
 func New(serverURL, apiKey, clusterName, cloudAccountID string, maxRetries, retryDelay int) *Pusher {
@@ -72,6 +80,11 @@ func (p *Pusher) Heartbeat() error {
 		"clusterName":    p.clusterName,
 		"cloudAccountId": p.cloudAccountID,
 		"agentVersion":   p.agentVersion,
+	}
+	if p.identityARN != nil {
+		if arn := p.identityARN(); arn != "" {
+			payload["awsIdentityArn"] = arn
+		}
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {

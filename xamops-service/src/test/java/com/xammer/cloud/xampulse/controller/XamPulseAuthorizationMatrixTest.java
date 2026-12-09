@@ -27,7 +27,7 @@ class XamPulseAuthorizationMatrixTest {
             "XamPulseSetupController.buckets", "XamPulseSetupController.plan", "XamPulseSetupController.stackStatus",
             "XamPulseSetupController.verify", "XamPulseSetupController.stream", "XamPulseSetupController.collection",
             "XamPulseSetupController.regionPlan", "XamPulseSetupController.disconnect", "XamPulseSetupController.sources",
-            "XamPulseSetupController.putSources",
+            "XamPulseSetupController.putSources", "XamPulseSetupController.applyStack",
             // archive search run (flag gated): reads the customer bucket, so admin only
             "XamPulseArchiveSearchRunController.run");
 

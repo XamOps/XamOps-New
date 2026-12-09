@@ -75,10 +75,15 @@ public final class XpTargetState {
         }
         return switch (targetMode) {
             case "TAG" -> Objects.equals(row.getObserveTagKey(), tagKey)
-                    && Objects.equals(normalizeTagValue(row.getObserveTagValue()), normalizeTagValue(tagValue));
+                    && Objects.equals(normalizeTagValue(row.getObserveTagValue()), normalizeTagValue(tagValue))
+                    && sameIds(row, ids);
             case "ALL_MANAGED" -> true;
-            default -> targetIds(row).equals(ids == null ? List.of() : new ArrayList<>(new java.util.LinkedHashSet<>(ids)));
+            default -> sameIds(row, ids);
         };
+    }
+
+    private static boolean sameIds(XpAccountRegion row, List<String> ids) {
+        return targetIds(row).equals(ids == null ? List.of() : new ArrayList<>(new java.util.LinkedHashSet<>(ids)));
     }
 
     /** True only when DescribeStacks confirms the persisted target is the deployed target. */
@@ -96,12 +101,18 @@ public final class XpTargetState {
             return false;
         }
         if ("TAG".equals(mode)) {
+            // A tag rule may also carry instances added by id: both must be what AWS runs.
             return Objects.equals(value(row.getObserveTagKey()), value(parameters.get("ObserveTagKey")))
-                    && Objects.equals(normalizeTagValue(row.getObserveTagValue()), normalizeTagValue(parameters.get("ObserveTagValue")));
+                    && Objects.equals(normalizeTagValue(row.getObserveTagValue()), normalizeTagValue(parameters.get("ObserveTagValue")))
+                    && deployedIdsMatch(row, parameters);
         }
         if ("ALL_MANAGED".equals(mode)) {
             return true;
         }
+        return deployedIdsMatch(row, parameters);
+    }
+
+    private static boolean deployedIdsMatch(XpAccountRegion row, Map<String, String> parameters) {
         List<String> ids = targetIds(row);
         for (int index = 0; index < 10; index++) {
             int from = index * IDS_PER_CHUNK;

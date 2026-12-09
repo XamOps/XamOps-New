@@ -53,7 +53,7 @@ const ConnectSummary: React.FC<{
     <Card title="Regions" id="xp-regions">
       <div className="xp-table-wrap"><table className="xp-table"><caption className="xp-sr">Regions</caption>
         <thead><tr><th scope="col">Region</th><th scope="col">Stack</th><th scope="col">Targeting</th><th scope="col" className="xp-num">Covered</th><th scope="col" className="xp-num">Reporting</th></tr></thead>
-        <tbody>{o.regions.map((r) => <tr key={r.region}><td>{r.region}</td><td><StatusPill health={r.stackState === 'OK' ? 'OK' : r.stackState === 'FAILED' ? 'CRIT' : r.stackState === 'DEPLOYING' ? 'WARN' : 'NO_DATA'} label={r.stackState.toLowerCase()} />{r.pendingTargetChange && <span className="xp-cell-sub">Manage change pending</span>}</td><td>{r.targetMode.replace('_', ' ').toLowerCase()}</td><td className="xp-num">{r.covered} / {r.candidateInstances}</td><td className="xp-num">{r.reporting}</td></tr>)}</tbody>
+        <tbody>{o.regions.map((r) => <tr key={r.region}><td>{r.region}</td><td><StatusPill health={r.stackState === 'OK' ? 'OK' : r.stackState === 'FAILED' ? 'CRIT' : r.stackState === 'DEPLOYING' ? 'WARN' : 'NO_DATA'} label={r.stackState.toLowerCase()} />{r.pendingTargetChange && <span className="xp-cell-sub">Manage change pending</span>}</td><td>{r.targetMode.replace('_', ' ').toLowerCase()}{r.targetMode === 'TAG' && (r.targetInstanceIds?.length ?? 0) > 0 && <span className="xp-cell-sub">+ {r.targetInstanceIds!.length} by instance ID</span>}</td><td className="xp-num">{r.covered} / {r.candidateInstances}</td><td className="xp-num">{r.reporting}</td></tr>)}</tbody>
       </table></div>
     </Card>
     <div className="xp-row">

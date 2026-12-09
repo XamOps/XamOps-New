@@ -1,0 +1,16 @@
+{
+  "verdict": "APPROVED",
+  "summary": "The task diff satisfies the predefined infrastructure allowlist, persistent 3-in-15 qualification, incident-scoped email deduplication, acknowledgement lifecycle, API/UI display, test coverage, and preservation constraints without changing the custom-rule pipeline.",
+  "findings": [],
+  "verification": [
+    "mvn -q -B -pl xamops-service -am compile -DskipTests — coder recorded PASS (exit 0).",
+    "mvn -q -B -pl xamops-service -am test -Dtest='XamPulseMigrationFilesTest,XamPulseRepositoryScopingTest,XamPulseWiringTest,IncidentServiceTest,PredefinedAlertCatalogTest,PredefinedAlertStateMachineTest,PredefinedAlertEvaluatorTest,AlertSupportTest,AlertStateMachineTest,AlertEventEmissionTest,ChangeIntelligenceServiceTest,InsightMathTest,ContainerDetailFindingsTest,XamPulseControllerTenantTest' -Dsurefire.failIfNoSpecifiedTests=false — coder recorded 96 tests passed, 0 failures, 0 errors, 0 skipped.",
+    "mvn -q -B -pl xamops-service -am test -Dtest='com.xammer.cloud.xampulse.**' -Dsurefire.failIfNoSpecifiedTests=false — coder recorded 745 tests in 92 suites passed, 0 failures, 0 errors, 0 skipped.",
+    "cd frontend-app && NODE_OPTIONS=--no-webstorage npm test -- --run src/pages/xampulse/XamPulsePage.test.tsx -t 'predefined incident|unacknowledge|Alerts turns email' — coder recorded 2 passed and 25 skipped.",
+    "cd frontend-app && NODE_OPTIONS=--no-webstorage npm test -- --run src/api/xampulseApi.test.ts src/components/XamPulse/alerts/watches.test.ts src/components/XamPulse/alerts/RuleEditor.test.tsx — coder recorded 20/20 passed.",
+    "cd frontend-app && NODE_OPTIONS=--no-webstorage npm test -- --run src/api/xampulseApi.test.ts src/components/XamPulse/alerts/watches.test.ts src/components/XamPulse/alerts/RuleEditor.test.tsx src/pages/xampulse/XamPulsePage.test.tsx — coder recorded 47/47 passed; the planning-time Host 360 failure did not persist.",
+    "cd frontend-app && npm run build — coder recorded icon bundling, TypeScript, and Vite PASS; generated dist/index.html, public/version.json, and src/icons/bundle.ts churn was restored and excluded.",
+    "git diff --check and git diff --check eb54e890402bbae8609195a03ce61f6c66b1acf4..HEAD — coder recorded PASS; review inspection also observed clean working and task diff checks.",
+    "git show/diff/status preservation audit — task commits contain only 24 backend and 4 frontend task files, the index is empty, all eight non-AlertEvaluator baseline patches match byte-for-byte, and the preserved AlertEvaluator XpJobLeader hunk plus both untracked leader files remain outside the task commits."
+  ]
+}

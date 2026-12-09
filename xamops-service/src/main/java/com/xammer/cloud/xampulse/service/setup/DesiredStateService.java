@@ -126,6 +126,9 @@ public class DesiredStateService {
                     }
                 }
                 default -> {
+                    if ("TAG".equals(row.getTargetMode()) && InstanceCandidateService.targetIds(row).contains(instanceId)) {
+                        return true; // added by id next to the tag rule
+                    }
                     // Tag and all-managed: the instance must match the row, as the inventory sees it or, when the
                     // inventory does not confirm it, as AWS describes it right now.
                     var found = candidates.inventoryLookup(cloudAccountId, instanceId);

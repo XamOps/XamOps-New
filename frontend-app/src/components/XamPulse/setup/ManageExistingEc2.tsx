@@ -5,6 +5,8 @@ import { useInstanceCandidates } from '../../../hooks/xampulse/useXamPulseQuerie
 import type { XpInstanceCandidate, XpRegionPlanRequest, XpSetupOverview, XpSetupRegion, XpStackLink, XpTargetMode } from '../../../types/xampulse';
 import { Card, ErrorState, SkeletonBlock } from '../ui/ui';
 import { INSTANCE_RE, MAX_INSTANCES_PER_REGION, REGION_RE } from './setupLogic';
+import { StackTemplateNote } from './StackTemplateNote';
+import { StackApply } from './StackApply';
 
 interface ManageExistingEc2Props {
   accountId: number;
@@ -17,6 +19,8 @@ interface TargetDraft {
   ids: string[];
   tagKey: string;
   tagValue: string;
+  /** Instances added by instance id next to the tag rule. */
+  tagIds: string[];
   confirmAll: boolean;
 }
 
@@ -35,12 +39,13 @@ function cloudFormationConsoleUrl(region: string): string | undefined {
   return `https://${region}.console.aws.amazon.com/cloudformation/home?region=${encodeURIComponent(region)}#/stacks`;
 }
 
-const StackResult: React.FC<{ link: XpStackLink }> = ({ link }) => {
+/** The AWS console path for the new rule: a new regional stack, or the fallback when XamOps may not apply an update. */
+const ManualStackResult: React.FC<{ link: XpStackLink }> = ({ link }) => {
   const update = link.action === 'UPDATE';
   const url = safeHttpsUrl(update ? link.updateUrl : link.quickCreateUrl);
   const parameters = Object.entries(link.parameters ?? {});
   return (
-    <Card title="Approve the replacement in AWS" id="xp-manage-result">
+    <div style={{ marginTop: 10 }}>
       <p>The saved target rule does not reach AWS until you approve this {update ? 'stack update' : 'new regional stack'}.</p>
       {url
         ? <a className="xp-btn xp-btn--primary" href={url} target="_blank" rel="noopener noreferrer">Open AWS {update ? 'Update stack' : 'Create stack'} for {link.region}</a>
@@ -49,19 +54,29 @@ const StackResult: React.FC<{ link: XpStackLink }> = ({ link }) => {
         <thead><tr><th scope="col">Parameter</th><th scope="col">New value</th></tr></thead>
         <tbody>{parameters.map(([key, value]) => <tr key={key}><td className="xp-mono">{key}</td><td className="xp-mono" style={{ wordBreak: 'break-all' }}>{value === '' ? '(clear)' : value}</td></tr>)}</tbody>
       </table></div>}
+      {update && <StackTemplateNote link={link} />}
       {update && <p className="xp-muted">Keep every AWS parameter not listed above unchanged, then submit the update.</p>}
-    </Card>
+    </div>
   );
 };
 
+const StackResult: React.FC<{ accountId: number; link: XpStackLink; onApplied: () => void }> = ({ accountId, link, onApplied }) => (
+  <Card title={link.action === 'UPDATE' ? 'Apply the new target in AWS' : 'Approve the replacement in AWS'} id="xp-manage-result">
+    {link.action === 'UPDATE'
+      ? <StackApply accountId={accountId} link={link} onApplied={onApplied} manual={(l) => <ManualStackResult link={l} />} />
+      : <ManualStackResult link={link} />}
+  </Card>
+);
+
 function persistedIds(region: XpSetupRegion, candidates: XpInstanceCandidate[]): string[] {
-  if (region.targetInstanceIds) return [...region.targetInstanceIds];
-  // Compatibility with an older setup response: preserve every currently in-scope discovered ID.
+  if (region.targetMode === 'INSTANCES' && region.targetInstanceIds) return [...region.targetInstanceIds];
+  // A tag or all-managed rule switched to picked instances starts from everything it covers now (tagged or listed);
+  // an older setup response without the explicit list does the same.
   return candidates.filter((candidate) => candidate.region === region.region && candidate.inScope).map((candidate) => candidate.instanceId);
 }
 
-function ruleLabel(mode: XpTargetMode, ids: string[], tagKey: string, tagValue: string): string {
-  if (mode === 'TAG') return `Tag ${tagKey}=${tagValue}`;
+function ruleLabel(mode: XpTargetMode, ids: string[], tagKey: string, tagValue: string, tagIds: string[] = []): string {
+  if (mode === 'TAG') return `Tag ${tagKey}=${tagValue || 'true'}${tagIds.length ? `, plus ${tagIds.length} by instance ID: ${tagIds.join(', ')}` : ''}`;
   if (mode === 'ALL_MANAGED') return 'Every SSM-managed instance in the region';
   return `Explicit instances (${ids.length}): ${ids.join(', ') || 'none'}`;
 }
@@ -75,11 +90,13 @@ const RegionEditor: React.FC<{
   onClose: () => void;
 }> = ({ accountId, region, candidates, onClose }) => {
   const originalIds = useMemo(() => persistedIds(region, candidates), [candidates, region]);
+  const originalTagIds = useMemo(() => (region.targetMode === 'TAG' ? [...(region.targetInstanceIds ?? [])] : []), [region]);
   const [draft, setDraft] = useState<TargetDraft>({
     mode: region.targetMode,
     ids: originalIds,
     tagKey: region.tagKey ?? '',
     tagValue: region.tagValue ?? '',
+    tagIds: originalTagIds,
     confirmAll: false,
   });
   const [confirming, setConfirming] = useState(false);
@@ -93,7 +110,8 @@ const RegionEditor: React.FC<{
   const addedIds = draft.ids.filter((id) => !originalIds.includes(id));
   const changed = draft.mode !== region.targetMode
     || (draft.mode === 'INSTANCES' && region.targetMode === 'INSTANCES' && !sameIds(originalIds, draft.ids))
-    || (draft.mode === 'TAG' && region.targetMode === 'TAG' && (draft.tagKey.trim() !== oldTagKey || draft.tagValue.trim() !== oldTagValue));
+    || (draft.mode === 'TAG' && region.targetMode === 'TAG' && (draft.tagKey.trim() !== oldTagKey || draft.tagValue.trim() !== oldTagValue
+      || !sameIds(originalTagIds, draft.tagIds)));
   const pending = region.pendingTargetChange === true;
   const canCreateStack = region.stackState === 'NONE';
   const targetValidation = draft.mode === 'INSTANCES'
@@ -111,7 +129,7 @@ const RegionEditor: React.FC<{
   const request = (): XpRegionPlanRequest => draft.mode === 'INSTANCES'
     ? { targetMode: 'INSTANCES', instanceIds: draft.ids, expectedTargetRevision: region.targetRevision }
     : draft.mode === 'TAG'
-      ? { targetMode: 'TAG', tagKey: draft.tagKey.trim(), tagValue: draft.tagValue.trim(), expectedTargetRevision: region.targetRevision }
+      ? { targetMode: 'TAG', tagKey: draft.tagKey.trim(), tagValue: draft.tagValue.trim(), ...(draft.tagIds.length > 0 ? { instanceIds: draft.tagIds } : {}), expectedTargetRevision: region.targetRevision }
       : { targetMode: 'ALL_MANAGED', confirmAllManaged: true, expectedTargetRevision: region.targetRevision };
 
   const save = useMutation({
@@ -124,10 +142,12 @@ const RegionEditor: React.FC<{
     setConfirming(false);
   };
 
-  if (save.data) return <><StackResult link={save.data} /><button type="button" className="xp-btn" onClick={onClose}>Done</button></>;
+  if (save.data) return <><StackResult accountId={accountId} link={save.data} onApplied={() => { void client.invalidateQueries({ queryKey: ['xp'] }); }} /><button type="button" className="xp-btn" onClick={onClose}>Done</button></>;
 
-  const oldRule = ruleLabel(region.targetMode, originalIds, oldTagKey, oldTagValue);
-  const newRule = ruleLabel(draft.mode, draft.ids, draft.tagKey.trim(), draft.tagValue.trim());
+  const oldRule = ruleLabel(region.targetMode, originalIds, oldTagKey, oldTagValue, originalTagIds);
+  const newRule = ruleLabel(draft.mode, draft.ids, draft.tagKey.trim(), draft.tagValue.trim(), draft.tagIds);
+  const removedTagIds = originalTagIds.filter((id) => !draft.tagIds.includes(id));
+  const nameOf = (id: string) => inRegion.find((candidate) => candidate.instanceId === id)?.name;
 
   return (
     <div className="xp-grid">
@@ -160,10 +180,21 @@ const RegionEditor: React.FC<{
           </ul>
         </>}
 
-        {draft.mode === 'TAG' && <div className="xp-row">
-          <div className="xp-field"><label htmlFor={`manage-tag-key-${region.region}`}>Tag key</label><input id={`manage-tag-key-${region.region}`} className="xp-input" value={draft.tagKey} onChange={(event) => update({ tagKey: event.target.value })} /></div>
-          <div className="xp-field"><label htmlFor={`manage-tag-value-${region.region}`}>Tag value (optional)</label><input id={`manage-tag-value-${region.region}`} className="xp-input" value={draft.tagValue} onChange={(event) => update({ tagValue: event.target.value })} /></div>
-        </div>}
+        {draft.mode === 'TAG' && <>
+          <div className="xp-row">
+            <div className="xp-field"><label htmlFor={`manage-tag-key-${region.region}`}>Tag key</label><input id={`manage-tag-key-${region.region}`} className="xp-input" value={draft.tagKey} onChange={(event) => update({ tagKey: event.target.value })} /></div>
+            <div className="xp-field"><label htmlFor={`manage-tag-value-${region.region}`}>Tag value (optional)</label><input id={`manage-tag-value-${region.region}`} className="xp-input" value={draft.tagValue} onChange={(event) => update({ tagValue: event.target.value })} /></div>
+          </div>
+          {originalTagIds.length > 0 && <>
+            <p className="xp-muted" style={{ marginBottom: 4 }}>Also monitored by instance ID (no tag). Uncheck one only to stop monitoring it.</p>
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 5 }}>
+              {originalTagIds.map((id) => <li key={id}><label className="xp-row">
+                <input type="checkbox" aria-label={`Keep ${id} by instance ID`} checked={draft.tagIds.includes(id)} onChange={(event) => update({ tagIds: event.target.checked ? originalTagIds.filter((value) => value === id || draft.tagIds.includes(value)) : draft.tagIds.filter((value) => value !== id) })} />
+                {nameOf(id) && <strong>{nameOf(id)}</strong>}<span className="xp-mono xp-muted">{id}</span>
+              </label></li>)}
+            </ul>
+          </>}
+        </>}
 
         {draft.mode === 'ALL_MANAGED' && <label className="xp-row"><input type="checkbox" checked={draft.confirmAll} onChange={(event) => update({ confirmAll: event.target.checked })} />
           I understand every SSM-managed instance in {region.region}, including instances launched later, will be targeted.</label>}
@@ -187,6 +218,7 @@ const RegionEditor: React.FC<{
         </> : <>
           <p><strong>Old target rule:</strong> {oldRule}</p>
           <p><strong>New target rule:</strong> {newRule}</p>
+          {draft.mode === 'TAG' && removedTagIds.length > 0 && <p><strong>Stop monitoring (no longer listed by ID):</strong> {removedTagIds.join(', ')}</p>}
         </>}
         {save.error && <ErrorState error={save.error} compact />}
         <div className="xp-row">

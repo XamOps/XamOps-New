@@ -3,11 +3,13 @@ package com.xammer.cloud.controller;
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.domain.ClusterConnectToken;
 import com.xammer.cloud.domain.KubernetesClusterConfig;
+import com.xammer.cloud.dto.onboarding.PreflightCheck;
 import com.xammer.cloud.repository.ClusterOffboardingTombstoneRepository;
 import com.xammer.cloud.repository.KubernetesClusterConfigRepository;
 import com.xammer.cloud.security.ClientUserDetails;
 import com.xammer.cloud.security.K8sAutomationAccessService;
 import com.xammer.cloud.service.onboarding.ClusterKeyService;
+import com.xammer.cloud.service.onboarding.ConnectExchangeService;
 import com.xammer.cloud.service.onboarding.ConnectTokenService;
 import com.xammer.cloud.service.onboarding.OnboardingAuditService;
 import com.xammer.cloud.service.onboarding.OnboardingException;
@@ -199,14 +201,17 @@ public class K8sOnboardingController {
         requireEnabled();
         validateCluster(clusterName);
         List<CloudAccount> accounts = accounts(user, accountId);
+        if (region == null || !REGION.matcher(region).matches()) {
+            throw new OnboardingException("INVALID_REQUEST", HttpStatus.BAD_REQUEST, "Invalid region");
+        }
         List<String> featureList = parseFeatures(features);
         boolean accountReadWrite = accounts.stream().anyMatch(K8sAutomationAccessService::isReadWrite);
-        boolean pfComputePass = false; // conservative without a live probe (ships inert)
-        boolean nodeRemoval = permissionManifestService.nodeRemoval(
-                nodeScalerOf(accounts, clusterName), featureList, pfComputePass);
-        Map<String, Object> manifest = permissionManifestService.manifest(phase, clusterName, region,
-                accounts.get(0).getAwsAccountId(), null, nodeScalerOf(accounts, clusterName),
-                featureList, nodeRemoval, List.of(), List.of());
+        // Only the automation manifest depends on PF-COMPUTE (node consolidation and node removal);
+        // the read-only one makes no AWS call.
+        boolean pfComputePass = "AUTOMATION".equals(phase)
+                && pfComputePass(preflightService.run(accounts.get(0),
+                        findConfig(accounts, clusterName).orElse(null), clusterName, region, "AUTOMATION"));
+        Map<String, Object> manifest = manifestFor(phase, accounts, clusterName, region, featureList, pfComputePass);
 
         Map<String, Object> out = new LinkedHashMap<>(manifest);
         out.put("features", featureCatalogView(featureList, accountReadWrite, pfComputePass));
@@ -231,6 +236,11 @@ public class K8sOnboardingController {
         String phase = (String) body.getOrDefault("phase", "READ_ONLY");
         boolean createReadRole = !Boolean.FALSE.equals(body.get("createReadRole"));
         List<String> features = normaliseFeatures(body.get("features"), phase);
+        // Enable automation (design §4.2 step 3): checked before anything is written, so a refusal
+        // leaves no consent, row or token behind.
+        AutomationConsent consent = "AUTOMATION".equals(phase)
+                ? automationConsent(accounts, clusterName, region, features, body.get("permissionHash"))
+                : null;
 
         // Advisory lock + pre-register the config row if absent (design §4.2 step 4). Clear any
         // tombstone so a deliberate re-connect works.
@@ -252,6 +262,20 @@ public class K8sOnboardingController {
         row.setCreateReadRole("AUTOMATION".equals(phase)
                 ? config.getReadRoleArn() != null
                 : createReadRole);
+        if (consent != null) {
+            // The exchange refuses the token unless this hash still equals the config's, and
+            // compares the installer's node-scaler detection with this snapshot.
+            row.setPermissionHash(consent.hash());
+            row.setNodeScaler(consent.nodeScaler());
+            row.setNodeRemoval(consent.nodeRemoval());
+            row.setIdentityMode(consent.identityMode());
+            config.setAutomationConsentAt(Instant.now());
+            config.setAutomationConsentBy(user == null ? null : user.getId());
+            config.setAutomationPermissionHash(consent.hash());
+            audit.record(user == null ? null : user.getClientId(), owner.getId(), clusterName, config.getId(),
+                    "AUTOMATION_CONSENT", OnboardingAuditService.ACTOR_USER, user == null ? null : user.getId(),
+                    "{\"features\":\"" + String.join(",", features) + "\",\"nodeRemoval\":" + consent.nodeRemoval() + "}");
+        }
         clusterConfigRepository.save(config);
 
         audit.record(user == null ? null : user.getClientId(), owner.getId(), clusterName, config.getId(),
@@ -326,6 +350,63 @@ public class K8sOnboardingController {
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────
+
+    /** What an automation token is bound to (design §4.2 step 3 / §4.3a). */
+    private record AutomationConsent(String hash, String nodeScaler, boolean nodeRemoval, String identityMode) {
+    }
+
+    /**
+     * Enable-automation checks, in the design's order: the cluster is connected, the phase-2
+     * preflight has no blocking failure, every chosen feature is available, and the permission
+     * hash the user reviewed equals the one recomputed now. Throws the matching 409 otherwise.
+     */
+    private AutomationConsent automationConsent(List<CloudAccount> accounts, String clusterName, String region,
+                                                List<String> features, Object claimedHash) {
+        KubernetesClusterConfig config = findConfig(accounts, clusterName).orElseThrow(() ->
+                new OnboardingException("PHASE1_NOT_HEALTHY", HttpStatus.CONFLICT,
+                        "Connect this cluster read-only first, then enable automation"));
+        OnboardingPreflightService.Result preflight =
+                preflightService.run(accounts.get(0), config, clusterName, region, "AUTOMATION");
+        if (preflight.blocking()) {
+            List<String> failing = preflight.checks().stream()
+                    .filter(c -> OnboardingPreflightService.isBlocking(c, "AUTOMATION"))
+                    .map(PreflightCheck::id)
+                    .toList();
+            throw new OnboardingException("PREFLIGHT_BLOCKED", HttpStatus.CONFLICT,
+                    "Blocking checks: " + String.join(", ", failing));
+        }
+        boolean pfCompute = pfComputePass(preflight);
+        boolean readWrite = accounts.stream().anyMatch(K8sAutomationAccessService::isReadWrite);
+        for (String feature : features) {
+            OnboardingFeatureCatalog.Availability av = featureCatalog.availability(feature, readWrite, pfCompute);
+            if (!av.available()) {
+                throw new OnboardingException("FEATURE_UNAVAILABLE", HttpStatus.CONFLICT,
+                        feature + " is not available on this cluster (" + av.reason() + ")");
+            }
+        }
+        Map<String, Object> manifest = manifestFor("AUTOMATION", accounts, clusterName, region, features, pfCompute);
+        String hash = String.valueOf(manifest.get("hash"));
+        if (!(claimedHash instanceof String claimed) || !claimed.equals(hash)) {
+            throw new OnboardingException("PERMISSIONS_CHANGED", HttpStatus.CONFLICT,
+                    "Permissions changed since you opened this. Review them again.");
+        }
+        return new AutomationConsent(hash, config.getNodeScaler(), Boolean.TRUE.equals(manifest.get("nodeRemoval")),
+                ConnectExchangeService.cfnIdentityMode(preflight.identityMode()));
+    }
+
+    /** The manifest the user reviews; the automation token is bound to its hash, so one computation serves both. */
+    private Map<String, Object> manifestFor(String phase, List<CloudAccount> accounts, String clusterName,
+                                            String region, List<String> features, boolean pfComputePass) {
+        String nodeScaler = nodeScalerOf(accounts, clusterName);
+        boolean nodeRemoval = permissionManifestService.nodeRemoval(nodeScaler, features, pfComputePass);
+        return permissionManifestService.manifest(phase, clusterName, region,
+                accounts.get(0).getAwsAccountId(), null, nodeScaler, features, nodeRemoval, List.of(), List.of());
+    }
+
+    private static boolean pfComputePass(OnboardingPreflightService.Result preflight) {
+        return preflight != null && preflight.checks() != null && preflight.checks().stream()
+                .anyMatch(c -> "PF-COMPUTE".equals(c.id()) && PreflightCheck.PASS.equals(c.result()));
+    }
 
     private KubernetesClusterConfig preRegister(CloudAccount owner, String clusterName, String region) {
         KubernetesClusterConfig cfg = new KubernetesClusterConfig();

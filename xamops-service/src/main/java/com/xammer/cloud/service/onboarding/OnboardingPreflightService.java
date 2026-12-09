@@ -67,7 +67,6 @@ public class OnboardingPreflightService {
     private Result compute(CloudAccount account, KubernetesClusterConfig config, String clusterName,
                            String region, String phase, Instant now) {
         boolean automation = "AUTOMATION".equals(phase);
-        String awsAccount = account == null ? null : account.getAwsAccountId();
         List<PreflightCheck> checks = new ArrayList<>();
 
         // PF-ACCOUNT — from stored connection status; no AWS call.
@@ -80,15 +79,15 @@ public class OnboardingPreflightService {
 
         // PF-EKS-READ
         checks.add(boolProbe("PF-EKS-READ", BOTH, "Read the cluster",
-                () -> probe.describeClusterOk(awsAccount, region, clusterName),
+                () -> probe.describeClusterOk(account, region, clusterName),
                 "XamOps' account role can't read this cluster. Update the XamOps read-only stack."));
 
         // PF-KUBE-VERSION
-        checks.add(kubeVersionCheck(awsAccount, region, clusterName));
+        checks.add(kubeVersionCheck(account, region, clusterName));
 
         // PF-IDENTITY (also yields the detected identity mode)
         String identityMode = null;
-        PreflightCheck identity = identityCheck(awsAccount, region, clusterName, config, automation);
+        PreflightCheck identity = identityCheck(account, region, clusterName, config, automation);
         identityMode = switch (identity.result()) {
             case PreflightCheck.PASS, PreflightCheck.WARN -> identity.detail(); // detail carries the mode
             default -> null;
@@ -98,19 +97,19 @@ public class OnboardingPreflightService {
         // PF-HOP-LIMIT only when identity is NONE.
         if ("NONE".equals(identityMode)) {
             checks.add(boolProbeNeverBlocks("PF-HOP-LIMIT", "Instance metadata hop limit",
-                    () -> probe.allInstancesHaveHopLimitAtLeastTwo(awsAccount, region, clusterName),
+                    () -> probe.allInstancesHaveHopLimitAtLeastTwo(account, region, clusterName),
                     "Set hop limit 2 on the nodegroup launch template, or prefer Pod Identity."));
         }
 
         // PF-COMPUTE (blocks the NODE_CONSOLIDATION feature only — surfaced as INFO/PASS here)
-        checks.add(computeCheck(awsAccount, region, clusterName));
+        checks.add(computeCheck(account, region, clusterName));
 
         boolean blocking = checks.stream().anyMatch(c -> isBlocking(c, phase));
         String nodeScaler = config == null ? null : config.getNodeScaler();
         return new Result(now, checks, blocking, identityMode, nodeScaler);
     }
 
-    private PreflightCheck kubeVersionCheck(String account, String region, String clusterName) {
+    private PreflightCheck kubeVersionCheck(CloudAccount account, String region, String clusterName) {
         if (probe == null) {
             return unknown("PF-KUBE-VERSION", BOTH, "Kubernetes version");
         }
@@ -136,7 +135,7 @@ public class OnboardingPreflightService {
         }
     }
 
-    private PreflightCheck identityCheck(String account, String region, String clusterName,
+    private PreflightCheck identityCheck(CloudAccount account, String region, String clusterName,
                                          KubernetesClusterConfig config, boolean automation) {
         if (probe == null) {
             return unknown("PF-IDENTITY", automation ? BOTH : List.of("AUTOMATION"), "Pod-scoped AWS identity");
@@ -144,8 +143,11 @@ public class OnboardingPreflightService {
         try {
             String mode = probe.detectIdentity(account, region, clusterName).mode();
             // Phase 2 with an existing stack: the stored mode must still be available (§4.3a).
+            // Stored as the CloudFormation spelling (PodIdentity), detected as POD_IDENTITY: compare
+            // the normalised forms or every existing stack looks like a mode change.
+            String stored = config == null ? null : ConnectExchangeService.cfnIdentityMode(config.getIdentityMode());
             if (automation && config != null && config.getReadRoleArn() != null
-                    && config.getIdentityMode() != null && !config.getIdentityMode().equals(mode)) {
+                    && stored != null && !stored.equals(ConnectExchangeService.cfnIdentityMode(mode))) {
                 return new PreflightCheck("PF-IDENTITY", PreflightCheck.FAIL, AUTOMATION_ONLY,
                         "Pod-scoped AWS identity",
                         "This cluster's XamOps stack uses " + config.getIdentityMode()
@@ -171,7 +173,7 @@ public class OnboardingPreflightService {
         }
     }
 
-    private PreflightCheck computeCheck(String account, String region, String clusterName) {
+    private PreflightCheck computeCheck(CloudAccount account, String region, String clusterName) {
         if (probe == null) {
             return unknown("PF-COMPUTE", List.of(), "Managed nodegroups");
         }
@@ -233,7 +235,7 @@ public class OnboardingPreflightService {
     }
 
     /** A check blocks the given phase when it FAILs or is UNKNOWN on a phase it is marked to block. */
-    static boolean isBlocking(PreflightCheck check, String phase) {
+    public static boolean isBlocking(PreflightCheck check, String phase) {
         if (check.blocksPhases() == null || !check.blocksPhases().contains(phase)) {
             return false;
         }

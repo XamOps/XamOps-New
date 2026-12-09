@@ -1,0 +1,7 @@
+{
+  "task_id": "task-xampulse-predefined-infrastructure-alerts",
+  "task_description": "Add persisted predefined XamPulse infrastructure incidents and deduplicated email delivery, including acknowledgement suppression and unacknowledge-on-next-trigger behavior, while preserving custom alerts and excluding application/log errors.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002"],
+  "blocked_reason": null
+}

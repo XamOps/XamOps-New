@@ -398,6 +398,81 @@ class XamPulseTemplateTest {
         }
     }
 
+    // ------------------------------------------------------------------ target updates from XamOps (one click)
+
+    static List<Map<String, Object>> targetUpdateStatements(String name) {
+        Map<String, Object> policy = resource(name, "TargetUpdatePolicy");
+        assertEquals("GrantTargetUpdates", policy.get("Condition"), name + ": only when the customer names the connection role");
+        Map<String, Object> props = map(policy.get("Properties"));
+        assertEquals(List.of(Map.of("Ref", "XamOpsConnectionRoleName")), props.get("Roles"), name);
+        List<Map<String, Object>> out = new ArrayList<>();
+        list(map(props.get("PolicyDocument")).get("Statement")).forEach(s -> out.add(map(s)));
+        return out;
+    }
+
+    @Test
+    void theTargetUpdateGrantIsOptionalAndOffByDefault() {
+        for (String t : GLOBAL) {
+            Map<String, Object> params = map(CfnYaml.parse(raw(t)).get("Parameters"));
+            assertEquals("", map(params.get("XamOpsConnectionRoleName")).get("Default"), t + ": nobody is granted anything by default");
+            assertTrue(map(CfnYaml.parse(raw(t)).get("Conditions")).containsKey("GrantTargetUpdates"), t);
+        }
+    }
+
+    @Test
+    void targetUpdatesAreChangeSetsWithoutAServiceRoleOrImportsOnThisEnvironmentsStacksOnly() {
+        for (String t : GLOBAL) {
+            for (Map<String, Object> st : targetUpdateStatements(t)) {
+                List<String> actions = actions(st);
+                assertTrue(actions.stream().noneMatch(a -> a.endsWith("*")), t + ": no wildcard actions " + actions);
+                assertFalse(actions.contains("cloudformation:UpdateStack") || actions.contains("cloudformation:CreateStack")
+                        || actions.contains("cloudformation:DeleteStack"), t + ": change sets only, so every change is written down first");
+                assertFalse(actions.contains("iam:PassRole"), t + ": never a service role");
+                if (actions.contains("cloudformation:CreateChangeSet")) {
+                    Map<String, Object> isNull = map(map(st.get("Condition")).get("Null"));
+                    assertEquals("true", isNull.get("cloudformation:RoleArn"), t + ": a change set with a service role is refused");
+                    assertEquals("true", isNull.get("cloudformation:ImportResourceTypes"), t + ": importing (then deleting) other resources is refused");
+                    for (Object r : list(st.get("Resource"))) {
+                        String arn = text(r);
+                        assertTrue(arn.contains(":stack/${AWS::StackName}/") || arn.contains(":stack/XamOpsXamPulseRegion${ResourceSuffix}-${AWS::AccountId}-"),
+                                t + ": only this environment's XamPulse stacks, got " + arn);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void targetUpdatesCanOnlyChangeInstallJobsAndOnlyThroughCloudFormation() {
+        for (String t : GLOBAL) {
+            for (Map<String, Object> st : targetUpdateStatements(t)) {
+                List<String> actions = actions(st);
+                for (String a : actions) {
+                    assertFalse(a.startsWith("s3:") || a.startsWith("kms:"), t + ": no S3 or KMS: " + a);
+                    assertFalse(Set.of("ssm:CreateDocument", "ssm:UpdateDocument", "ssm:UpdateDocumentDefaultVersion", "ssm:DeleteDocument",
+                            "ssm:SendCommand", "ssm:StartSession", "ssm:StartAutomationExecution").contains(a), t + ": never what the document does: " + a);
+                    if (a.startsWith("iam:")) {
+                        assertEquals("iam:CreateServiceLinkedRole", a, t);
+                        assertTrue(text(st.get("Resource")).endsWith(":role/aws-service-role/ssm.amazonaws.com/AWSServiceRoleForAmazonSSM"), t);
+                    }
+                }
+                boolean writes = actions.stream().anyMatch(a -> a.matches("ssm:(Create|Update|Delete|AddTags|RemoveTags).*"));
+                if (writes) {
+                    Map<String, Object> eq = map(map(st.get("Condition")).get("StringEquals"));
+                    assertEquals("cloudformation.amazonaws.com", eq.get("aws:CalledViaFirst"), t + ": SSM changes only when CloudFormation makes the call");
+                    List<String> resources = list(st.get("Resource")).stream().map(XamPulseTemplateTest::text).toList();
+                    assertFalse(resources.contains("*"), t);
+                    assertTrue(resources.stream().filter(r -> r.contains(":document/"))
+                                    .allMatch(r -> r.endsWith(":document/XamOps-XamPulse-Install-Linux${ResourceSuffix}")),
+                            t + ": associations can only use the XamPulse install document " + resources);
+                }
+            }
+        }
+        for (String t : REGIONAL) {
+            assertFalse(raw(t).contains("XamOpsConnectionRoleName"), t + ": the grant lives in the home stack (IAM is global)");
+        }
+    }
+
     @Test
     void outputsExposeTheNamesTheWatcherReads() {
         for (String t : GLOBAL) {

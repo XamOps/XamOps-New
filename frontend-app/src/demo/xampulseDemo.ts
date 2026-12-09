@@ -1281,6 +1281,11 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
       return (c ?? CANDIDATES[0]) as T;
     }
     if (method === 'PUT') return (Array.isArray(body) ? body : CANDIDATES[0]) as T;
+    const applyStack = /^\/regions\/([^/]+)\/stack\/apply$/.exec(sub);
+    if (method === 'POST' && applyStack) {
+      // Demo transport is non-mutating: nothing is sent to AWS.
+      return { status: 'ALREADY_APPLIED', region: decodeURIComponent(applyStack[1]), stackName: 'demo-xampulse', changes: [], reason: 'DEMO: nothing is changed in AWS.' } as T;
+    }
     if (sub.startsWith('/regions')) return { region: 'us-east-1', kind: 'REGIONAL', stackName: 'demo-xampulse-region', quickCreateUrl: 'https://example.invalid/demo-quick-create' } as T;
   }
   switch (key) {

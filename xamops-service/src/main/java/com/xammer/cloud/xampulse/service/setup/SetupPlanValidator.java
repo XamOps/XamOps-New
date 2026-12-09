@@ -150,7 +150,7 @@ public class SetupPlanValidator {
         return new Validated(name, List.copyOf(warnings), chunks);
     }
 
-    /** Checks one region's target and returns its id chunks (empty list for TAG / ALL_MANAGED). Used by region plans too. */
+    /** Checks one region's target and returns its id chunks (empty for ALL_MANAGED and for a tag rule with no ids). Used by region plans too. */
     public List<List<String>> target(String region, String targetMode, List<String> ids, String tagKey, String tagValue,
                                      Boolean confirmAllManaged, List<String> errors) {
         String where = region == null ? "region" : region;
@@ -172,27 +172,35 @@ public class SetupPlanValidator {
                 if (tagValue != null && !tagValue.isEmpty() && !TAG_TEXT.matcher(tagValue).matches()) {
                     errors.add(where + ": tagValue contains characters that are not allowed.");
                 }
-                return List.of();
+                // Instances added by id next to the tag rule (optional).
+                if (ids == null || ids.isEmpty()) {
+                    return List.of();
+                }
+                return explicitIds(where, ids, errors);
             }
             default -> {
                 if (ids == null || ids.isEmpty()) {
                     errors.add(where + ": select at least one instance, or choose tag or all-managed targeting.");
                     return null;
                 }
-                if (ids.size() > MAX_IDS_PER_REGION) {
-                    errors.add(where + ": more than " + MAX_IDS_PER_REGION + " instances selected. Use tag targeting or confirm all-managed.");
-                    return null;
-                }
-                List<String> unique = new ArrayList<>(new java.util.LinkedHashSet<>(ids));
-                for (String id : unique) {
-                    if (id == null || !INSTANCE_ID.matcher(id).matches()) {
-                        errors.add(where + ": " + id + " is not an instance id.");
-                        return null;
-                    }
-                }
-                return chunk(unique);
+                return explicitIds(where, ids, errors);
             }
         }
+    }
+
+    private List<List<String>> explicitIds(String where, List<String> ids, List<String> errors) {
+        if (ids.size() > MAX_IDS_PER_REGION) {
+            errors.add(where + ": more than " + MAX_IDS_PER_REGION + " instances selected. Use tag targeting or confirm all-managed.");
+            return null;
+        }
+        List<String> unique = new ArrayList<>(new java.util.LinkedHashSet<>(ids));
+        for (String id : unique) {
+            if (id == null || !INSTANCE_ID.matcher(id).matches()) {
+                errors.add(where + ": " + id + " is not an instance id.");
+                return null;
+            }
+        }
+        return chunk(unique);
     }
 
     public static List<List<String>> chunk(List<String> ids) {

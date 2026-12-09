@@ -1,0 +1,34 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Expose FEAT-001's predefined incident identity and unack action in the existing XamPulse Incidents UI. This feature depends on FEAT-001's `/alerts/incidents/{id}/unack` endpoint and empty-ruleIds predefined convention; it does not change rule editing, email channel configuration, or recipients.",
+  "status": "completed",
+  "steps": [
+    "Read `/Users/admin/Desktop/xam-latest/XamOps-New/.agents/tasks/xampulse-predefined-alerts-wf-1173421f7005e5b9/context.json`, this FEAT file, plan.md, and FEAT-001 findings first. Work only in `/Users/admin/Desktop/xam-latest/XamOps-New`; do not re-explore documented backend conventions.",
+    "Add `unack` to `IncidentVerb` in `frontend-app/src/api/xampulseAlertsApi.ts`; keep the same incidentAction endpoint/body contract and add no API for recipients or predefined rule settings.",
+    "Update `IncidentsView` in `frontend-app/src/pages/xampulse/AlertsTab.tsx`: render `XamPulse predefined` when `ruleIds` is empty instead of `0 rules`; show Acknowledge only for OPEN; show Unacknowledge only for ACKED; send an empty body through the existing mutation for either verb; leave snooze/resolve/comment and custom-rule displays unchanged.",
+    "Update the demo incident in `frontend-app/src/demo/xampulseDemo.ts` to be an infrastructure/resource predefined incident with empty ruleIds and no application/log-error trigger. Persist its demo state in module data so the action handler recognizes `unack` and round-trips OPEN -> ACKED -> OPEN; end tests back in OPEN so other demo tests remain isolated.",
+    "Extend the alert section of `frontend-app/src/pages/xampulse/XamPulsePage.test.tsx` to assert the predefined label, Acknowledge -> Unacknowledge control transition, and Unacknowledge -> Acknowledge transition. Retain the existing test proving user-created rule email toggles still work.",
+    "Run focused tests and the real frontend build. Before the build, record `git status --short frontend-app/public/version.json frontend-app/dist frontend-app/src/icons/bundle.ts`; after the build, inspect generated changes and do not stage generated churn unless the repository's explicit final convention requires it. Run the cross-FEAT backend/full checks listed below.",
+    "Compare the final status to baseline-status.txt and FEAT-001 findings. Stage only FEAT-002 source/test files, commit locally on the existing branch, never push, set status to completed, and record exact test/build results and generated-file handling in findings."
+  ],
+  "acceptance_criteria": [
+    "Predefined incidents returned with empty ruleIds display `XamPulse predefined`, while custom incidents retain their existing rule count and content.",
+    "OPEN incidents expose Acknowledge; ACKED incidents expose Unacknowledge; invoking unack uses POST `/alerts/incidents/{id}/unack` with no client-side email send.",
+    "The demo and focused UI test complete OPEN -> ACKED -> OPEN and contain no predefined application/log-error incident.",
+    "Rule creation/editing, custom alert email toggles, channels/recipient UI, snooze, resolve, comments, and incident links remain unchanged.",
+    "Focused frontend tests, TypeScript/Vite build, backend full XamPulse suite, and diff checks pass or any pre-existing failure is reported exactly.",
+    "No pre-existing baseline edit or FEAT-001 artifact is reverted or accidentally included in the FEAT-002 commit; nothing is pushed."
+  ],
+  "verification": [
+    "`cd frontend-app && NODE_OPTIONS=--no-webstorage npm test -- --run src/pages/xampulse/XamPulsePage.test.tsx -t 'predefined incident|unacknowledge|Alerts turns email'`",
+    "`cd frontend-app && NODE_OPTIONS=--no-webstorage npm test -- --run src/api/xampulseApi.test.ts src/components/XamPulse/alerts/watches.test.ts src/components/XamPulse/alerts/RuleEditor.test.tsx`",
+    "`cd frontend-app && npm run build`",
+    "`mvn -q -B -pl xamops-service -am compile -DskipTests`",
+    "`mvn -q -B -pl xamops-service -am test -Dtest='com.xammer.cloud.xampulse.**' -Dsurefire.failIfNoSpecifiedTests=false`",
+    "`git diff --check`",
+    "Compare `git status --short`, task commits, and unstaged changes with `/Users/admin/Desktop/xam-latest/XamOps-New/.agents/tasks/xampulse-predefined-alerts-wf-1173421f7005e5b9/baseline-status.txt`, `baseline-diff.patch`, and FEAT-001 findings"
+  ],
+  "blocked_reason": null,
+  "findings": "Completed in commit 6304b4ef0. UI/API changes add the unack verb, label empty-ruleIds incidents as XamPulse predefined, and render state-specific Acknowledge/Unacknowledge controls. The persistent demo incident is now an infrastructure memory spike with empty ruleIds and no application/log-error trigger; its action handler round-trips OPEN -> ACKED -> OPEN, and the focused test ends it in OPEN. Verification: the exact filtered XamPulsePage command passed 2 tests with 25 skipped after correcting the new assertion; the exact API/watch/RuleEditor command passed 20/20; the full four-file frontend regression command passed 47/47, so the planning-time Host 360 failure did not persist; `npm run build` passed (TypeScript and Vite, 42.69s); backend compile passed; the full XamPulse Maven suite passed 745 tests with 0 failures, 0 errors, and 0 skipped; `git diff --check` passed. Before build, public/version.json, dist, and src/icons/bundle.ts were clean. Build rewrote dist/index.html, public/version.json, and src/icons/bundle.ts; all generated churn was restored and excluded from the commit. The cached diff contained only the four FEAT-002 frontend source/test files. Post-commit status retains the original baseline tracked/untracked path set and workflow artifacts; no baseline edit, FEAT-001 file, generated artifact, or task artifact was committed. Commit inspection shows only the four FEAT-002 files; nothing was pushed. Cross-FEAT convergence iteration 1: the exact four-file frontend command passed 4 files and 47 tests, so the Host 360 failure did not persist; `npm run build` passed icon bundling, TypeScript, and Vite (44.16s). The build changed only `dist/index.html`, `public/version.json`, and `src/icons/bundle.ts`; all three were clean before the build, were restored afterward, and remain unstaged. Backend compile passed and the full XamPulse suite passed 745 tests in 92 suites with 0 failures, 0 errors, and 0 skipped. `git diff --check` and `git diff --check eb54e890402bbae8609195a03ce61f6c66b1acf4..HEAD` passed. Final status matches the baseline path set, the index is empty, the eight non-AlertEvaluator baseline diffs match byte-for-byte, and AlertEvaluator retains only the user's unstaged XpJobLeader hunk over the task commit. No cross-feature seam fix or additional commit was needed."
+}
