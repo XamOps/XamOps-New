@@ -8,8 +8,9 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Orders "needs attention" items: {@code impact = severity_weight x blast_radius x recency}, where {@code recency = 1 / (1 + log10(1 + age_min))} (newer is higher),
- * {@code rank = impact x confidence}. Acknowledged or silenced items drop out entirely.
+ * Orders "needs attention" items: highest severity first, then newest first. Items with the same severity and
+ * start time fall back to {@code score = severity_weight x blast_radius x recency x confidence}, where
+ * {@code recency = 1 / (1 + log10(1 + age_min))}, then to id. Acknowledged or silenced items drop out entirely.
  */
 @Service("xpAttentionRanker")
 public class AttentionRanker {
@@ -19,11 +20,17 @@ public class AttentionRanker {
 
     public record Ranked(Candidate candidate, double score) {}
 
+    private static final Comparator<Ranked> ORDER = Comparator
+            .comparingDouble((Ranked r) -> severityWeight(r.candidate().severity())).reversed()
+            .thenComparing((Ranked r) -> r.candidate().since(), Comparator.nullsLast(Comparator.reverseOrder()))
+            .thenComparing(Comparator.comparingDouble(Ranked::score).reversed())
+            .thenComparing(r -> r.candidate().id());
+
     public List<Ranked> rank(List<Candidate> candidates, Instant now, int max) {
         return candidates.stream()
                 .filter(c -> !c.acknowledged() && !c.silenced())
                 .map(c -> new Ranked(c, score(c, now)))
-                .sorted(Comparator.comparingDouble(Ranked::score).reversed().thenComparing(r -> r.candidate().id()))
+                .sorted(ORDER)
                 .limit(max)
                 .toList();
     }

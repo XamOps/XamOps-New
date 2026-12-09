@@ -63,14 +63,21 @@ class InsightMathTest {
     private final Instant now = Instant.parse("2026-01-01T12:00:00Z");
 
     @Test
-    void rankFollowsSeverityBlastRadiusDurationAndConfidence() {
+    void severityComesFirstThenScoreBreaksTiesAtTheSameAge() {
         var crit = new AttentionRanker.Candidate("crit", "CRITICAL", "HIGH", 1, now.minusSeconds(600), false, false);
         var wide = new AttentionRanker.Candidate("wide", "MEDIUM", "HIGH", 10, now.minusSeconds(600), false, false);
         var lowConf = new AttentionRanker.Candidate("lowconf", "CRITICAL", "LOW", 1, now.minusSeconds(600), false, false);
         var ranked = ranker.rank(List.of(lowConf, wide, crit), now, 10);
-        assertEquals(List.of("wide", "crit", "lowconf"), ranked.stream().map(r -> r.candidate().id()).toList());
-        // 8 * 1 * recency vs 2 * 10 * recency (same age)
-        assertTrue(ranked.get(0).score() > ranked.get(1).score());
+        // A wide MEDIUM no longer beats a CRITICAL; two CRITICALs of the same age split on confidence.
+        assertEquals(List.of("crit", "lowconf", "wide"), ranked.stream().map(r -> r.candidate().id()).toList());
+    }
+
+    @Test
+    void anOldCriticalStillOutranksABrandNewHigh() {
+        var oldCrit = new AttentionRanker.Candidate("oldcrit", "CRITICAL", "HIGH", 1, now.minusSeconds(5 * 86_400), false, false);
+        var freshHigh = new AttentionRanker.Candidate("freshhigh", "HIGH", "HIGH", 1, now.minusSeconds(30), false, false);
+        assertEquals(List.of("oldcrit", "freshhigh"),
+                ranker.rank(List.of(freshHigh, oldCrit), now, 5).stream().map(r -> r.candidate().id()).toList());
     }
 
     @Test
