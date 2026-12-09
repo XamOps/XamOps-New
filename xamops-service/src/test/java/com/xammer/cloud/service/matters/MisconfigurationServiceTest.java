@@ -360,17 +360,24 @@ class MisconfigurationServiceTest {
         for (int i = 1; i <= 200; i++) {
             ids.add(id(i));
         }
+        // The first calls must start before the deadline even on a slow, busy CI runner: with 60 ms the
+        // thread was sometimes not scheduled until the deadline had passed, and no call started at all.
+        // Each call then runs until the deadline has passed, so the deadline is reached mid fan-out.
+        long deadline = System.currentTimeMillis() + 1_000;
         doAnswer(inv -> {
-            Thread.sleep(10);
+            while (System.currentTimeMillis() <= deadline) {
+                Thread.sleep(5);
+            }
             return issuesBody(inv.getArgument(1));
         }).when(apiClient).inventoryIssues(eq(CREDENTIAL), anyString());
 
-        assertThatThrownBy(() -> service.fetchIssues(CREDENTIAL, ids, System.currentTimeMillis() + 60))
+        assertThatThrownBy(() -> service.fetchIssues(CREDENTIAL, ids, deadline))
                 .isInstanceOfSatisfying(MattersApiException.class, e -> {
                     assertThat(e.getReason()).isEqualTo(MattersApiException.Reason.UPSTREAM_UNAVAILABLE);
                     assertThat(e.getMessage()).isEqualTo(MisconfigurationService.TOO_SLOW_MESSAGE);
                 });
-        assertThat(issuesCalls()).isBetween(1, 199);
+        // At most one call per worker started before the deadline; every worker stopped at its next check.
+        assertThat(issuesCalls()).isBetween(1, MisconfigurationService.FAN_OUT);
     }
 
     @Test
