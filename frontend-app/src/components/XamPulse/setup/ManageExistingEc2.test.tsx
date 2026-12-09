@@ -7,11 +7,13 @@ import type { XpInstanceCandidate, XpSetupOverview } from '../../../types/xampul
 const mocks = vi.hoisted(() => ({
   regionPlan: vi.fn(),
   addInstances: vi.fn(),
+  applyStack: vi.fn(),
+  stackStatus: vi.fn(),
   useCandidates: vi.fn(),
 }));
 
 vi.mock('../../../api/xampulseSetupApi', () => ({
-  xampulseSetupApi: { regionPlan: mocks.regionPlan, addInstances: mocks.addInstances },
+  xampulseSetupApi: { regionPlan: mocks.regionPlan, addInstances: mocks.addInstances, applyStack: mocks.applyStack, stackStatus: mocks.stackStatus },
 }));
 vi.mock('../../../hooks/xampulse/useXamPulseQueries', () => ({ useInstanceCandidates: mocks.useCandidates }));
 
@@ -72,7 +74,7 @@ describe('ManageExistingEc2', () => {
     expect(screen.getByText(/Retained IDs:/).parentElement).toHaveTextContent(undiscovered);
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm replacement for us-east-1' }));
-    expect(await screen.findByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Update stack in us-east-1' })).toBeInTheDocument();
     expect(mocks.regionPlan).toHaveBeenCalledWith(42, 'us-east-1', {
       targetMode: 'INSTANCES', instanceIds: [first.instanceId, undiscovered, added.instanceId], expectedTargetRevision: 'revision-1',
     });
@@ -101,7 +103,7 @@ describe('ManageExistingEc2', () => {
     expect(screen.getByText(/New target rule:/).parentElement).toHaveTextContent('Tag XamPulse=enabled');
     fireEvent.click(screen.getByRole('button', { name: 'Confirm replacement for us-east-1' }));
 
-    expect(await screen.findByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Update stack in us-east-1' })).toBeInTheDocument();
     expect(mocks.regionPlan).toHaveBeenCalledWith(42, 'us-east-1', {
       targetMode: 'TAG', tagKey: 'XamPulse', tagValue: 'enabled', expectedTargetRevision: 'revision-2',
     });
@@ -137,7 +139,11 @@ describe('ManageExistingEc2', () => {
     expect(screen.getByText(/Stop monitoring \(no longer listed by ID\):/).parentElement).toHaveTextContent(listed.instanceId);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm replacement for us-east-1' }));
 
-    expect(await screen.findByText(/Replace existing template/)).toBeInTheDocument();
+    // The AWS console stays one click away, with the template to use.
+    fireEvent.click(await screen.findByRole('button', { name: 'Do it in the AWS console instead' }));
+    expect(screen.getByText(/Replace existing template/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toBeInTheDocument();
+    expect(mocks.applyStack).not.toHaveBeenCalled();
     expect(mocks.regionPlan).toHaveBeenCalledWith(42, 'us-east-1', {
       targetMode: 'TAG', tagKey: 'xamops:observe', tagValue: 'true', expectedTargetRevision: 'revision-3',
     });
@@ -166,7 +172,7 @@ describe('ManageExistingEc2', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review pending replacement' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm replacement for us-east-1' }));
 
-    expect(await screen.findByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Update stack in us-east-1' })).toBeInTheDocument();
     expect(mocks.regionPlan).toHaveBeenCalledWith(42, 'us-east-1', {
       targetMode: 'INSTANCES', instanceIds: [first.instanceId], expectedTargetRevision: 'pending-revision',
     });

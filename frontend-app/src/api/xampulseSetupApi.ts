@@ -3,7 +3,7 @@ import type {
   XpAuditEntry, XpBucketCandidate, XpChecklistCheck, XpDemoStatus, XpDisconnectRequest, XpDisconnectResponse,
   XpInstanceCandidate, XpLogSource, XpPage, XpSetupOverview, XpSetupPlanRequest, XpSetupPlanResponse,
   XpStackLink, XpStackStatus, XpVerifyResponse, XpCollectionUpdate, XpRegionPlanRequest,
-  XpAddInstancesRequest, XpAddInstancesResponse,
+  XpAddInstancesRequest, XpAddInstancesResponse, XpStackApplyResult,
 } from '../types/xampulse';
 
 /** Setup, onboarding and storage endpoints (contract 2.9). Admin-only calls are enforced server-side. */
@@ -20,6 +20,9 @@ export const xampulseSetupApi = {
   /** Replaces one region's complete target rule. Add EC2 must use addInstances instead. */
   regionPlan: (accountId: number, region: string, req: XpRegionPlanRequest) =>
     xpPost<XpStackLink>(`/accounts/${accountId}/regions/${encodeURIComponent(region)}/plan`, req),
+  /** XamOps applies the region's saved target to its AWS stack itself (one click), or says why it must be approved in AWS. */
+  applyStack: (accountId: number, region: string) =>
+    xpPost<XpStackApplyResult>(`/accounts/${accountId}/regions/${encodeURIComponent(region)}/stack/apply`, {}),
   setCollection: (accountId: number, instanceId: string, u: XpCollectionUpdate) =>
     xpRequest<XpInstanceCandidate>('PUT', `/accounts/${accountId}/instances/${encodeURIComponent(instanceId)}/collection`, { body: u }),
   disconnect: (accountId: number, req: XpDisconnectRequest) => xpPost<XpDisconnectResponse>(`/accounts/${accountId}/disconnect`, req),

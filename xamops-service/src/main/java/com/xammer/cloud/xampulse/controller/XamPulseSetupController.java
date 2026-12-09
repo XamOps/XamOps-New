@@ -10,6 +10,7 @@ import com.xammer.cloud.xampulse.service.setup.InstanceCandidateService;
 import com.xammer.cloud.xampulse.service.setup.LogSourceService;
 import com.xammer.cloud.xampulse.service.setup.SetupChecklistService;
 import com.xammer.cloud.xampulse.service.setup.XamPulseSetupService;
+import com.xammer.cloud.xampulse.service.setup.XamPulseStackApplyService;
 import com.xammer.cloud.xampulse.service.setup.XamPulseStackWatcher;
 import com.xammer.cloud.xampulse.service.query.XamPulseAccessGuard;
 import jakarta.annotation.PreDestroy;
@@ -52,6 +53,7 @@ public class XamPulseSetupController {
     private final SetupChecklistService checklist;
     private final DisconnectService disconnect;
     private final LogSourceService sources;
+    private final XamPulseStackApplyService stackApply;
     private final ScheduledExecutorService ticker = Executors.newScheduledThreadPool(2, r -> {
         Thread t = new Thread(r, "xp-checklist-stream");
         t.setDaemon(true);
@@ -61,7 +63,7 @@ public class XamPulseSetupController {
 
     public XamPulseSetupController(XamPulseAccessGuard guard, XamPulseSetupService setup, InstanceCandidateService instances,
                                    BucketHealthService buckets, XamPulseStackWatcher watcher, SetupChecklistService checklist,
-                                   DisconnectService disconnect, LogSourceService sources) {
+                                   DisconnectService disconnect, LogSourceService sources, XamPulseStackApplyService stackApply) {
         this.guard = guard;
         this.setup = setup;
         this.instances = instances;
@@ -70,6 +72,7 @@ public class XamPulseSetupController {
         this.checklist = checklist;
         this.disconnect = disconnect;
         this.sources = sources;
+        this.stackApply = stackApply;
     }
 
     @PreDestroy
@@ -204,6 +207,20 @@ public class XamPulseSetupController {
     public XpStackLink regionPlan(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId, @PathVariable String region,
                                   @RequestBody XpRegionPlanRequest body, HttpServletRequest request) {
         return setup.regionPlan(account(user, accountId), region, body, user, XamPulseControllerSupport.ip(request));
+    }
+
+    /**
+     * Applies the region's saved target to its AWS stack from XamOps (one click), when the stack grants it and the
+     * change only touches install jobs; otherwise answers APPROVE_IN_AWS with the console path.
+     */
+    @PostMapping("/regions/{region}/stack/apply")
+    @PreAuthorize(XamPulseRoles.ADMIN)
+    public XpStackApplyResult applyStack(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId,
+                                         @PathVariable String region, HttpServletRequest request) {
+        if (region == null || !region.matches("^[a-z]{2}(-[a-z]+)+-\\d$")) {
+            throw XamPulseException.notFound();
+        }
+        return stackApply.apply(account(user, accountId), region, user, XamPulseControllerSupport.ip(request));
     }
 
     @PostMapping("/disconnect")

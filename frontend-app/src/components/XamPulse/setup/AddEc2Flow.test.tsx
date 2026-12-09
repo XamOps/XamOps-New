@@ -7,12 +7,14 @@ import type { XpAddInstancesResponse, XpInstanceCandidate, XpSetupOverview } fro
 const mocks = vi.hoisted(() => ({
   addInstances: vi.fn(),
   regionPlan: vi.fn(),
+  applyStack: vi.fn(),
+  stackStatus: vi.fn(),
   useCandidates: vi.fn(),
   useSetup: vi.fn(),
 }));
 
 vi.mock('../../../api/xampulseSetupApi', () => ({
-  xampulseSetupApi: { addInstances: mocks.addInstances, regionPlan: mocks.regionPlan },
+  xampulseSetupApi: { addInstances: mocks.addInstances, regionPlan: mocks.regionPlan, applyStack: mocks.applyStack, stackStatus: mocks.stackStatus },
 }));
 vi.mock('../../../hooks/xampulse/useXamPulseQueries', () => ({
   useInstanceCandidates: mocks.useCandidates,
@@ -165,8 +167,11 @@ describe('AddEc2Flow', () => {
     expect(screen.getByText(/1 existing monitored instance remains monitored\. 2 new instances will be added/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm add 2 instances' }));
-    expect(await screen.findByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toHaveAttribute('href', expect.stringContaining('cloudformation/update'));
+    // The existing stack is updated from here; the new one is created in AWS with every value filled in.
+    expect(await screen.findByRole('button', { name: 'Update stack in us-east-1' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open AWS Create stack for eu-west-1' })).toHaveAttribute('href', expect.stringContaining('cloudformation/create'));
+    fireEvent.click(screen.getByRole('button', { name: 'Do it in the AWS console instead' }));
+    expect(screen.getByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toHaveAttribute('href', expect.stringContaining('cloudformation/update'));
     expect(screen.getByText(`${existing.instanceId},${explicitNew.instanceId}`)).toBeInTheDocument();
     expect(mocks.regionPlan).not.toHaveBeenCalled();
   });
@@ -283,7 +288,7 @@ describe('AddEc2Flow', () => {
     expect(screen.getByText(/already in the target but never enrolled/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Get the AWS approval link again' }));
 
-    expect(await screen.findByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Update stack in us-east-1' })).toBeInTheDocument();
     expect(mocks.addInstances).toHaveBeenCalledWith(42, { instanceIds: [waiting.instanceId] });
     expect(mocks.regionPlan).not.toHaveBeenCalled();
   });
@@ -318,6 +323,8 @@ describe('AddEc2Flow', () => {
 
     expect(await screen.findByText('EC2 add request saved')).toBeInTheDocument();
     expect(mocks.addInstances).toHaveBeenCalledWith(42, { instanceIds: [redis.instanceId, cache.instanceId], byInstanceId: [redis.instanceId] });
+    expect(screen.getByRole('button', { name: 'Update stack in us-east-1' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Do it in the AWS console instead' }));
     expect(screen.getByRole('link', { name: 'Open AWS Update stack for us-east-1' })).toBeInTheDocument();
     expect(screen.getByText(/Replace existing template/)).toBeInTheDocument();
     expect(screen.getByText(templateUrl)).toBeInTheDocument();

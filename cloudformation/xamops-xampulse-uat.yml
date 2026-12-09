@@ -2,7 +2,8 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: >
   XamPulse (Observability) for UAT: a write-limited archive role for your log bucket, an optional encrypted bucket
   and KMS key, and AWS Systems Manager resources that install the XamPulse agent on the instances you choose.
-  Needs CAPABILITY_NAMED_IAM. Creates no access key and never changes your XamOps connection role.
+  Needs CAPABILITY_NAMED_IAM. Creates no access key. Adds a policy to your XamOps connection role only
+  when you name it in XamOpsConnectionRoleName (see TargetUpdatePolicy).
 Metadata:
   cfn-lint:
     config:
@@ -11,7 +12,7 @@ Metadata:
     ParameterGroups:
       - Label:
           default: XamOps platform
-        Parameters: [XamOpsAccountId, XamOpsPrincipalRoleName, PulseExternalId, ResourceSuffix]
+        Parameters: [XamOpsAccountId, XamOpsPrincipalRoleName, PulseExternalId, ResourceSuffix, XamOpsConnectionRoleName]
       - Label:
           default: Log archive bucket
         Parameters: [BucketMode, BucketName, KmsMode, KmsKeyArn, IaAfterDays, GlacierIrAfterDays, ExpireAfterDays, EnableAccessLogs]
@@ -89,6 +90,14 @@ Parameters:
     Default: '-uat'
     AllowedPattern: '^$|^-[a-z0-9-]{1,20}$'
     Description: Suffix that lets one AWS account connect to more than one XamOps environment without name clashes.
+  XamOpsConnectionRoleName:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[A-Za-z0-9+=,.@_-]{1,64}$'
+    Description: >-
+      Optional, filled in by XamOps: the XamOps connection role in this account. When set, XamOps can change which
+      instances run the XamPulse install document from its own console, through CloudFormation only (see
+      TargetUpdatePolicy). Leave empty to approve every change in this console yourself.
   TargetMode:
     Type: String
     Default: InstanceIds
@@ -193,6 +202,7 @@ Conditions:
   AssocIds10: !And [!Condition IncludeRegional, !Condition TargetHasIdList, !Condition HasIds10]
   AssocTag: !And [!Condition IncludeRegional, !Condition TargetIsTag]
   AssocAll: !And [!Condition IncludeRegional, !Condition TargetIsAllManaged]
+  GrantTargetUpdates: !Not [!Equals [!Ref XamOpsConnectionRoleName, '']]
 Resources:
   # -------------------------------------------------------------------------------------------
   # Archive role. The only identity XamOps uses to write the log archive.
@@ -1163,6 +1173,97 @@ Resources:
           Values:
             - '*'
 
+  # -------------------------------------------------------------------------------------------
+  # Target updates from XamOps. Created only when XamOpsConnectionRoleName is set.
+  #
+  # Lets XamOps change WHICH instances run the XamPulse install document from its own console, so nobody has to
+  # open this console and retype instance ids. It cannot change WHAT the document does, or any permission:
+  #  - Change sets only, on this stack and this environment's regional XamPulse stacks, never with a service role
+  #    and never importing existing resources. Every change runs with exactly the permissions below and is
+  #    recorded in the stack's events.
+  #  - Install jobs (SSM associations) only, only for the XamPulse install document, and only when CloudFormation
+  #    makes the call (aws:CalledViaFirst). XamOps cannot call Systems Manager directly with these.
+  #  - No ssm:CreateDocument or UpdateDocument, and nothing on IAM roles or policies, S3 or KMS (only AWS's own
+  #    Systems Manager service-linked role, if it is missing). A change set that would touch the install document,
+  #    the archive role, the bucket, the key or this policy fails, so XamOps sends it to you to approve here.
+  # Stated plainly: the install document runs as root on the instances it targets, so choosing targets is choosing
+  # where that document, as you last approved it, runs.
+  # -------------------------------------------------------------------------------------------
+  TargetUpdatePolicy:
+    Type: AWS::IAM::Policy
+    Condition: GrantTargetUpdates
+    Properties:
+      PolicyName: !Sub 'XamOpsXamPulseTargetUpdates${ResourceSuffix}'
+      Roles:
+        - !Ref XamOpsConnectionRoleName
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: ChangeSetsOnThisEnvironmentsXamPulseStacks
+            Effect: Allow
+            Action: 'cloudformation:CreateChangeSet'
+            Resource:
+              - !Sub 'arn:aws:cloudformation:*:${AWS::AccountId}:stack/${AWS::StackName}/*'
+              - !Sub 'arn:aws:cloudformation:*:${AWS::AccountId}:stack/XamOpsXamPulseRegion${ResourceSuffix}-${AWS::AccountId}-*/*'
+            Condition:
+              'Null':
+                'cloudformation:RoleArn': 'true'
+                'cloudformation:ImportResourceTypes': 'true'
+          - Sid: ReviewApplyAndRemoveThoseChangeSets
+            Effect: Allow
+            Action:
+              - 'cloudformation:DescribeChangeSet'
+              - 'cloudformation:ExecuteChangeSet'
+              - 'cloudformation:DeleteChangeSet'
+              - 'cloudformation:DescribeStacks'
+              - 'cloudformation:DescribeStackEvents'
+            Resource:
+              - !Sub 'arn:aws:cloudformation:*:${AWS::AccountId}:stack/${AWS::StackName}/*'
+              - !Sub 'arn:aws:cloudformation:*:${AWS::AccountId}:stack/XamOpsXamPulseRegion${ResourceSuffix}-${AWS::AccountId}-*/*'
+              - !Sub 'arn:aws:cloudformation:*:${AWS::AccountId}:changeSet/xamops-xampulse-*/*'
+          - Sid: InstallJobsThroughCloudFormationOnly
+            Effect: Allow
+            Action:
+              - 'ssm:CreateAssociation'
+              - 'ssm:UpdateAssociation'
+              - 'ssm:DeleteAssociation'
+              - 'ssm:AddTagsToResource'
+              - 'ssm:RemoveTagsFromResource'
+            Resource:
+              - !Sub 'arn:aws:ssm:*:${AWS::AccountId}:document/XamOps-XamPulse-Install-Linux${ResourceSuffix}'
+              - !Sub 'arn:aws:ssm:*:${AWS::AccountId}:association/*'
+              - !Sub 'arn:aws:ec2:*:${AWS::AccountId}:instance/*'
+              - !Sub 'arn:aws:ssm:*:${AWS::AccountId}:managed-instance/*'
+            Condition:
+              StringEquals:
+                'aws:CalledViaFirst': cloudformation.amazonaws.com
+          - Sid: ReadsCloudFormationMakesForInstallJobs
+            Effect: Allow
+            Action:
+              - 'ssm:DescribeAssociation'
+              - 'ssm:ListAssociations'
+              - 'ssm:ListTagsForResource'
+              - 'ssm:GetCalendarState'
+              - 'ec2:DescribeInstanceStatus'
+              - 'resource-groups:GetGroupQuery'
+              - 'resource-groups:ListGroups'
+              - 'resource-groups:ListGroupResources'
+            Resource: '*'
+          - Sid: ReadTheInstallDocument
+            Effect: Allow
+            Action:
+              - 'ssm:DescribeDocument'
+              - 'ssm:GetDocument'
+            Resource: !Sub 'arn:aws:ssm:*:${AWS::AccountId}:document/XamOps-XamPulse-Install-Linux${ResourceSuffix}'
+          - Sid: SystemsManagerServiceLinkedRoleIfMissing
+            Effect: Allow
+            Action: 'iam:CreateServiceLinkedRole'
+            Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/aws-service-role/ssm.amazonaws.com/AWSServiceRoleForAmazonSSM'
+            Condition:
+              StringEquals:
+                'iam:AWSServiceName': ssm.amazonaws.com
+                'aws:CalledViaFirst': cloudformation.amazonaws.com
+
 Outputs:
   ArchiveRoleArn:
     Value: !GetAtt ArchiveRole.Arn
@@ -1190,6 +1291,9 @@ Outputs:
           - !If [AssocTag, !Ref AssociationTag, '']
           - !If [AssocAll, !Ref AssociationAll, '']
       - ''
+  TargetUpdatesRole:
+    Description: The XamOps role allowed to change install targets through CloudFormation, or empty when you approve every change here.
+    Value: !If [GrantTargetUpdates, !Ref XamOpsConnectionRoleName, '']
   TemplateVersion:
     Value: '1.0.0'
   BucketMode:

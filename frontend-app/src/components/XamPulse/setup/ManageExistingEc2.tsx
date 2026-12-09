@@ -6,6 +6,7 @@ import type { XpInstanceCandidate, XpRegionPlanRequest, XpSetupOverview, XpSetup
 import { Card, ErrorState, SkeletonBlock } from '../ui/ui';
 import { INSTANCE_RE, MAX_INSTANCES_PER_REGION, REGION_RE } from './setupLogic';
 import { StackTemplateNote } from './StackTemplateNote';
+import { StackApply } from './StackApply';
 
 interface ManageExistingEc2Props {
   accountId: number;
@@ -38,12 +39,13 @@ function cloudFormationConsoleUrl(region: string): string | undefined {
   return `https://${region}.console.aws.amazon.com/cloudformation/home?region=${encodeURIComponent(region)}#/stacks`;
 }
 
-const StackResult: React.FC<{ link: XpStackLink }> = ({ link }) => {
+/** The AWS console path for the new rule: a new regional stack, or the fallback when XamOps may not apply an update. */
+const ManualStackResult: React.FC<{ link: XpStackLink }> = ({ link }) => {
   const update = link.action === 'UPDATE';
   const url = safeHttpsUrl(update ? link.updateUrl : link.quickCreateUrl);
   const parameters = Object.entries(link.parameters ?? {});
   return (
-    <Card title="Approve the replacement in AWS" id="xp-manage-result">
+    <div style={{ marginTop: 10 }}>
       <p>The saved target rule does not reach AWS until you approve this {update ? 'stack update' : 'new regional stack'}.</p>
       {url
         ? <a className="xp-btn xp-btn--primary" href={url} target="_blank" rel="noopener noreferrer">Open AWS {update ? 'Update stack' : 'Create stack'} for {link.region}</a>
@@ -54,9 +56,17 @@ const StackResult: React.FC<{ link: XpStackLink }> = ({ link }) => {
       </table></div>}
       {update && <StackTemplateNote link={link} />}
       {update && <p className="xp-muted">Keep every AWS parameter not listed above unchanged, then submit the update.</p>}
-    </Card>
+    </div>
   );
 };
+
+const StackResult: React.FC<{ accountId: number; link: XpStackLink; onApplied: () => void }> = ({ accountId, link, onApplied }) => (
+  <Card title={link.action === 'UPDATE' ? 'Apply the new target in AWS' : 'Approve the replacement in AWS'} id="xp-manage-result">
+    {link.action === 'UPDATE'
+      ? <StackApply accountId={accountId} link={link} onApplied={onApplied} manual={(l) => <ManualStackResult link={l} />} />
+      : <ManualStackResult link={link} />}
+  </Card>
+);
 
 function persistedIds(region: XpSetupRegion, candidates: XpInstanceCandidate[]): string[] {
   if (region.targetMode === 'INSTANCES' && region.targetInstanceIds) return [...region.targetInstanceIds];
@@ -132,7 +142,7 @@ const RegionEditor: React.FC<{
     setConfirming(false);
   };
 
-  if (save.data) return <><StackResult link={save.data} /><button type="button" className="xp-btn" onClick={onClose}>Done</button></>;
+  if (save.data) return <><StackResult accountId={accountId} link={save.data} onApplied={() => { void client.invalidateQueries({ queryKey: ['xp'] }); }} /><button type="button" className="xp-btn" onClick={onClose}>Done</button></>;
 
   const oldRule = ruleLabel(region.targetMode, originalIds, oldTagKey, oldTagValue, originalTagIds);
   const newRule = ruleLabel(draft.mode, draft.ids, draft.tagKey.trim(), draft.tagValue.trim(), draft.tagIds);

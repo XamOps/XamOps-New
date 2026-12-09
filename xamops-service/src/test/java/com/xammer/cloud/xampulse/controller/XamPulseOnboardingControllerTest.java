@@ -88,7 +88,8 @@ class XamPulseOnboardingControllerTest {
         props.getSetup().setApiBaseUrl("https://live.example.com");
         props.getSetup().setTemplateBaseUrl("https://templates.example.com/x");
         XamPulseTemplateService templates = new XamPulseTemplateService(props);
-        setupController = new XamPulseSetupController(guard, setup, instances, buckets, watcher, checklist, disconnect, sources);
+        setupController = new XamPulseSetupController(guard, setup, instances, buckets, watcher, checklist, disconnect, sources,
+                mock(com.xammer.cloud.xampulse.service.setup.XamPulseStackApplyService.class));
         Object[] controllers = {setupController,
                 new XamPulseTrustController(guard, configs, new TrustPanelService(props), templates),
                 new XamPulseInstallController(templates),

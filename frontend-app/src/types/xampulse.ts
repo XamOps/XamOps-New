@@ -467,6 +467,16 @@ export interface XpAddInstancesResponse {
   retainedInScope: number; selectedNew: number; alreadyInScope: number; inScopeAfterSave: number;
   actions: XpAddInstancesAction[];
 }
+/** XamOps applying a region's saved target to its AWS stack itself (POST regions/{region}/stack/apply). */
+export interface XpStackApplyResult {
+  /** APPLYING: AWS accepted it (follow stack-status); ALREADY_APPLIED: nothing to change; APPROVE_IN_AWS: use stackLink. */
+  status: 'APPLYING' | 'ALREADY_APPLIED' | 'APPROVE_IN_AWS';
+  region: string; stackName: string;
+  changes: { logicalId: string; action: string; what: string }[];
+  reason?: string;
+  /** APPROVE_IN_AWS: the console path; for a home stack its parameters include the one-time grant. */
+  stackLink?: XpStackLink;
+}
 export interface XpStackLink {
   region: string; kind: 'GLOBAL' | 'REGIONAL'; stackName: string;
   /** Set when the stack does not exist yet (action CREATE). */

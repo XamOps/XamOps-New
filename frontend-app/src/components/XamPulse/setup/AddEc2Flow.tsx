@@ -9,6 +9,7 @@ import PermissionGapNotice from '../../Shared/PermissionGapNotice';
 import { Card, ErrorState, SkeletonBlock } from '../ui/ui';
 import { INSTANCE_RE, REGION_RE } from './setupLogic';
 import { StackTemplateNote } from './StackTemplateNote';
+import { StackApply } from './StackApply';
 
 interface AddEc2FlowProps {
   accountId: number;
@@ -116,7 +117,8 @@ const CopyButton: React.FC<{ label: string; value: string }> = ({ label, value }
   return <button type="button" className="xp-btn xp-btn--ghost xp-btn--sm" aria-label={label} onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>;
 };
 
-const StackApproval: React.FC<{ link: XpStackLink; region: string }> = ({ link, region }) => {
+/** The AWS console path: a new stack (quick-create), or the fallback for an update XamOps may not apply itself. */
+const ManualStackApproval: React.FC<{ link: XpStackLink; region: string }> = ({ link, region }) => {
   const update = link.action === 'UPDATE';
   const url = safeHttpsUrl(update ? link.updateUrl : link.quickCreateUrl);
   const parameters = Object.entries(link.parameters ?? {});
@@ -145,6 +147,12 @@ const StackApproval: React.FC<{ link: XpStackLink; region: string }> = ({ link, 
     </div>
   );
 };
+
+/** An existing stack is updated from here in one click; a new one is created in AWS with every value filled in. */
+const StackApproval: React.FC<{ accountId: number; link: XpStackLink; region: string; onApplied: () => void }> = ({ accountId, link, region, onApplied }) =>
+  link.action === 'UPDATE'
+    ? <StackApply accountId={accountId} link={link} onApplied={onApplied} manual={(l) => <ManualStackApproval link={l} region={region} />} />
+    : <ManualStackApproval link={link} region={region} />;
 
 const TagAction: React.FC<{ action: XpAddInstancesAction }> = ({ action }) => {
   const tag = `${action.tagKey ?? ''}=${action.tagValue ?? ''}`;
@@ -313,7 +321,7 @@ export const AddEc2Flow: React.FC<AddEc2FlowProps> = ({ accountId, overview, pre
         {result.actions.map((action) => <Card key={`${action.region}-${action.kind}`} title={`${action.region} · action required`}>
           {(action.kind === 'APPLY_TAG' || action.kind === 'APPLY_TAG_AND_APPROVE_STACK') && <TagAction action={action} />}
           {(action.kind === 'APPROVE_STACK' || action.kind === 'APPLY_TAG_AND_APPROVE_STACK') && (action.stackLink
-            ? <StackApproval link={action.stackLink} region={action.region} />
+            ? <StackApproval accountId={accountId} link={action.stackLink} region={action.region} onApplied={() => { void refreshStatus(); }} />
             : <p className="xp-err" role="alert">AWS stack approval is required, but no approval link was returned. Refresh and retry the add request.</p>)}
         </Card>)}
         {result.actions.length === 0 && <Card><p style={{ margin: 0 }}>The backend returned no AWS action for this request. Refresh status to confirm the current desired scope and agent state.</p></Card>}
