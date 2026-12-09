@@ -662,11 +662,10 @@ public class AgentController {
         if (!automation) {
             return;
         }
-        config.setAutomationIdentitySeenAt(java.time.Instant.now());
-        Object arn = body == null ? null : body.get("identityArn");
-        if (arn instanceof String s && !s.isBlank()) {
-            config.setAutomationIdentityArn(s.trim());
-        }
+        // Design §3.4: only an ARN that matches the cluster's write role (same account, same role
+        // name) refreshes automation_identity_seen_at; a mismatch clears it.
+        com.xammer.cloud.service.onboarding.AutomationIdentityVerifier.apply(
+                config, principal.getProviderAccountId(), body, java.time.Instant.now());
     }
 
     /**

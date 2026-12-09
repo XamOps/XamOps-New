@@ -112,6 +112,8 @@ export interface ConnectTokenArgs {
   phase: Phase;
   createReadRole: boolean;
   features?: string[];
+  /** AUTOMATION: the `hash` of the manifest the user reviewed; the server refuses a stale one. */
+  permissionHash?: string;
 }
 
 const BASE = '/api/xamops/k8s/onboarding';
@@ -163,10 +165,16 @@ export function useK8sOnboarding({ accountId }: { accountId: string }): UseK8sOn
   );
 
   const issueConnectToken = useCallback(
-    (clusterName: string, { region, phase, createReadRole, features }: ConnectTokenArgs) =>
+    (clusterName: string, { region, phase, createReadRole, features, permissionHash }: ConnectTokenArgs) =>
       apiClient.post<ConnectTokenResponse>(
         `${BASE}/clusters/${encodeURIComponent(clusterName)}/connect-token?${accountQuery}`,
-        { region, phase, createReadRole, ...(features ? { features } : {}) }
+        {
+          region,
+          phase,
+          createReadRole,
+          ...(features ? { features } : {}),
+          ...(permissionHash ? { permissionHash } : {}),
+        }
       ),
     [accountQuery]
   );

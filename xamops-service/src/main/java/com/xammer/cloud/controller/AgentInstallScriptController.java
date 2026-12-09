@@ -69,8 +69,16 @@ public class AgentInstallScriptController {
     private static final String AUTOMATION_RBAC_RESOURCE = "agent-install/automation-rbac.yaml";
     private static final String AUTOMATION_NETPOL_RESOURCE = "agent-install/automation-netpol.yaml";
 
+    /**
+     * The automation agent image CI publishes ({@code autoscaler-docker-push} in ci-cd.yml), pinned
+     * to an immutable {@code sha-} tag. Bump it when xamops-autoscaler changes, after that commit's
+     * image is pushed. The installer refuses {@code :latest}.
+     */
+    public static final String DEFAULT_AUTOMATION_IMAGE =
+            "ghcr.io/xamops/xamops-autoscaler:sha-9e8c963d43e481e4f1e62b031c5f4bee29b8f15c";
+
     /** Pinned automation (consolidation) agent image, substituted into the installer. */
-    @Value("${xamops.k8s.onboarding.automation-image:docker.io/xamops/automation:v2.1.0}")
+    @Value("${xamops.k8s.onboarding.automation-image:" + DEFAULT_AUTOMATION_IMAGE + "}")
     private String automationImage;
 
     /**

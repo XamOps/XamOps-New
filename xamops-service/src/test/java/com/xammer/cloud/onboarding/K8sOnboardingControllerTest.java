@@ -46,6 +46,7 @@ class K8sOnboardingControllerTest {
     private KubernetesClusterConfigRepository clusterRepo;
     private ClusterOffboardingTombstoneRepository tombstoneRepo;
     private ConnectTokenService tokenService;
+    private OnboardingPreflightService preflight;
     private ClientUserDetails user;
 
     @BeforeEach
@@ -55,7 +56,9 @@ class K8sOnboardingControllerTest {
         tombstoneRepo = mock(ClusterOffboardingTombstoneRepository.class);
         tokenService = mock(ConnectTokenService.class);
         ClusterKeyService keyService = mock(ClusterKeyService.class);
-        OnboardingPreflightService preflight = mock(OnboardingPreflightService.class);
+        preflight = mock(OnboardingPreflightService.class);
+        when(preflight.run(any(), any(), any(), any(), any())).thenReturn(new OnboardingPreflightService.Result(
+                java.time.Instant.now(), java.util.List.of(), false, null, null));
         PermissionManifestService manifest = new PermissionManifestService();
         OnboardingFeatureCatalog catalog = new OnboardingFeatureCatalog();
         ScriptCommandRenderer renderer = new ScriptCommandRenderer();
@@ -178,6 +181,124 @@ class K8sOnboardingControllerTest {
         assertThatThrownBy(() -> controller.status(user, "prod-eks", "111111111111"))
                 .isInstanceOf(OnboardingException.class)
                 .satisfies(e -> assertThat(((OnboardingException) e).getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    // ── Enable automation (design §4.2 step 3) ──
+
+    private static com.xammer.cloud.dto.onboarding.PreflightCheck pfCompute(String result) {
+        return new com.xammer.cloud.dto.onboarding.PreflightCheck("PF-COMPUTE", result, List.of(),
+                "Managed nodegroups", "", null);
+    }
+
+    private void preflightWith(boolean blocking, com.xammer.cloud.dto.onboarding.PreflightCheck... checks) {
+        when(preflight.run(any(), any(), any(), any(), any())).thenReturn(new OnboardingPreflightService.Result(
+                java.time.Instant.now(), List.of(checks), blocking, "POD_IDENTITY", "NONE"));
+    }
+
+    private KubernetesClusterConfig connectedNoScaler() {
+        KubernetesClusterConfig c = existingConfig();
+        c.setNodeScaler("NONE");
+        when(clusterRepo.findByCloudAccountIdAndClusterName(eq(7L), eq("prod-eks"))).thenReturn(Optional.of(c));
+        when(clusterRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        return c;
+    }
+
+    @SuppressWarnings("unchecked")
+    private String reviewedHash(String features) {
+        return (String) controller.permissions(user, "111111111111", "prod-eks", "ap-south-1", "AUTOMATION",
+                true, features).getBody().get("hash");
+    }
+
+    private ClusterConnectToken issuedAutomationRow() {
+        ClusterConnectToken row = new ClusterConnectToken();
+        row.setId(2L);
+        row.setTokenPrefix("xct_AuToMaTi");
+        row.setClusterConfigId(100L);
+        row.setPurpose(ConnectTokenService.PURPOSE_ENABLE_AUTOMATION);
+        row.setIssuedAt(java.time.Instant.parse("2026-10-30T12:00:00Z"));
+        row.setExpiresAt(java.time.Instant.parse("2026-10-30T12:10:00Z"));
+        when(tokenService.issue(eq(100L), eq(ConnectTokenService.PURPOSE_ENABLE_AUTOMATION), anyLong(), anyLong()))
+                .thenReturn(new ConnectTokenService.IssuedToken("xct_" + "B".repeat(43), row));
+        return row;
+    }
+
+    @Test
+    void enableAutomation_recordsConsent_andBindsTheTokenToTheReviewedManifest() {
+        KubernetesClusterConfig config = connectedNoScaler();
+        preflightWith(false, pfCompute("PASS"));
+        ClusterConnectToken row = issuedAutomationRow();
+        String hash = reviewedHash("NODE_CONSOLIDATION");
+
+        ResponseEntity<Map<String, Object>> resp = controller.connectToken(user, "prod-eks", "111111111111",
+                Map.of("region", "ap-south-1", "phase", "AUTOMATION",
+                        "features", List.of("NODE_CONSOLIDATION"), "permissionHash", hash));
+
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat((String) resp.getBody().get("command")).contains("--phase automation");
+        assertThat(config.getAutomationConsentAt()).isNotNull();
+        assertThat(config.getAutomationConsentBy()).isEqualTo(10L);
+        assertThat(config.getAutomationPermissionHash()).isEqualTo(hash);
+        assertThat(row.getPermissionHash()).isEqualTo(hash);
+        assertThat(row.getNodeScaler()).isEqualTo("NONE");
+        assertThat(row.isNodeRemoval()).isTrue();   // NONE scaler + consolidation + PF-COMPUTE pass
+        assertThat(row.getIdentityMode()).isEqualTo("PodIdentity");
+    }
+
+    @Test
+    void enableAutomation_withAStaleHash_is409_andRecordsNothing() {
+        KubernetesClusterConfig config = connectedNoScaler();
+        preflightWith(false, pfCompute("PASS"));
+        assertThatThrownBy(() -> controller.connectToken(user, "prod-eks", "111111111111",
+                Map.of("region", "ap-south-1", "phase", "AUTOMATION",
+                        "features", List.of("NODE_CONSOLIDATION"), "permissionHash", "0".repeat(64))))
+                .isInstanceOf(OnboardingException.class)
+                .satisfies(e -> assertThat(((OnboardingException) e).getCode()).isEqualTo("PERMISSIONS_CHANGED"));
+        assertThat(config.getAutomationConsentAt()).isNull();
+    }
+
+    @Test
+    void enableAutomation_whenPreflightBlocks_is409() {
+        connectedNoScaler();
+        preflightWith(true, new com.xammer.cloud.dto.onboarding.PreflightCheck("PF-IDENTITY", "FAIL",
+                List.of("AUTOMATION"), "Pod-scoped AWS identity", "NONE", null));
+        assertThatThrownBy(() -> controller.connectToken(user, "prod-eks", "111111111111",
+                Map.of("region", "ap-south-1", "phase", "AUTOMATION",
+                        "features", List.of("WORKLOAD_AUTOSCALING"), "permissionHash", "x")))
+                .isInstanceOf(OnboardingException.class)
+                .satisfies(e -> {
+                    assertThat(((OnboardingException) e).getCode()).isEqualTo("PREFLIGHT_BLOCKED");
+                    assertThat(e.getMessage()).contains("PF-IDENTITY");
+                });
+    }
+
+    @Test
+    void enableAutomation_consolidationWithoutManagedNodegroups_isUnavailable() {
+        connectedNoScaler();
+        preflightWith(false, pfCompute("FAIL"));
+        assertThatThrownBy(() -> controller.connectToken(user, "prod-eks", "111111111111",
+                Map.of("region", "ap-south-1", "phase", "AUTOMATION",
+                        "features", List.of("NODE_CONSOLIDATION"), "permissionHash", "x")))
+                .isInstanceOf(OnboardingException.class)
+                .satisfies(e -> assertThat(((OnboardingException) e).getCode()).isEqualTo("FEATURE_UNAVAILABLE"));
+    }
+
+    @Test
+    void enableAutomation_onAClusterNeverConnected_is409() {
+        when(clusterRepo.findByCloudAccountIdAndClusterName(eq(7L), eq("prod-eks"))).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> controller.connectToken(user, "prod-eks", "111111111111",
+                Map.of("region", "ap-south-1", "phase", "AUTOMATION",
+                        "features", List.of("WORKLOAD_AUTOSCALING"), "permissionHash", "x")))
+                .isInstanceOf(OnboardingException.class)
+                .satisfies(e -> assertThat(((OnboardingException) e).getCode()).isEqualTo("PHASE1_NOT_HEALTHY"));
+    }
+
+    @Test
+    void permissions_nodeRemovalFollowsTheLivePfComputeResult() {
+        connectedNoScaler();
+        preflightWith(false, pfCompute("PASS"));
+        ResponseEntity<Map<String, Object>> resp = controller.permissions(user, "111111111111", "prod-eks",
+                "ap-south-1", "AUTOMATION", true, "NODE_CONSOLIDATION");
+        assertThat(resp.getBody().get("nodeRemoval")).isEqualTo(true);
     }
 
     private KubernetesClusterConfig existingConfig() {

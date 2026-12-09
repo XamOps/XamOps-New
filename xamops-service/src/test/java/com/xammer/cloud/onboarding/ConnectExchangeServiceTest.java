@@ -68,7 +68,8 @@ class ConnectExchangeServiceTest {
         when(installScripts.templateSha256()).thenReturn(TEMPLATE_SHA);
         when(accountRepo.findById(ACCOUNT_PK)).thenReturn(Optional.of(account(AWS_NUMBER)));
         exchange = new ConnectExchangeService(configRepo, accountRepo, tokenService, keyService, audit,
-                new PermissionManifestService(), installScripts, clock, Optional.of(config -> true));
+                new PermissionManifestService(), new com.xammer.cloud.service.onboarding.OnboardingFeatureCatalog(), installScripts, clock,
+                Optional.of(config -> true));
         ReflectionTestUtils.setField(exchange, "serverUrl", "https://live.xamops.test");
 
         when(keyService.getOrCreateDataKey(any())).thenReturn("xamops_DATA_KEY_VALUE_1234567890");
@@ -379,21 +380,57 @@ class ConnectExchangeServiceTest {
         assertThat(resp.getIam().getStackName()).isEqualTo("xamops-eks-prod-eks");
     }
 
-    @Test
-    void automationExchange_isUnchanged_noReadOnlyInstructions() {
+    private ConnectExchangeResponse automationExchange(KubernetesClusterConfig c, boolean nodeRemoval) {
         ClusterConnectToken t = token(ConnectTokenService.PURPOSE_ENABLE_AUTOMATION);
-        t.setPermissionHash("hashvalue");
+        t.setPermissionHash("c".repeat(64));
+        t.setFeatures("COST_INSIGHTS,NODE_CONSOLIDATION");
+        t.setNodeRemoval(nodeRemoval);
         when(tokenService.findByRaw(anyString())).thenReturn(Optional.of(t));
-        KubernetesClusterConfig c = config();
         c.setAutomationConsentAt(NOW.minusSeconds(10));
-        c.setAutomationPermissionHash("hashvalue");
+        c.setAutomationPermissionHash("c".repeat(64));
         when(configRepo.findById(100L)).thenReturn(Optional.of(c));
         when(tokenService.consume(eq(1L), anyString())).thenReturn(true);
+        ConnectExchangeRequest r = req("AUTOMATION");
+        ConnectExchangeRequest.Detected d = new ConnectExchangeRequest.Detected();
+        d.setIdentityMode("IRSA");
+        r.setDetected(d);
+        return exchange.exchange(rawTokenOfValidShape(), r, "1.2.3.4");
+    }
 
-        ConnectExchangeResponse resp = exchange.exchange(rawTokenOfValidShape(), req("AUTOMATION"), "1.2.3.4");
+    @Test
+    void automationExchange_returnsTheConsentedStack_inSimulateMode() {
+        ConnectExchangeResponse resp = automationExchange(config(), true);
 
-        assertThat(resp.getIam()).isNull();
-        assertThat(resp.getAgentEnv()).isNull();
+        ConnectExchangeResponse.Iam iam = resp.getIam();
+        assertThat(iam.isRequired()).isTrue();
+        assertThat(iam.getStackName()).isEqualTo("xamops-cluster-prod-eks");
+        assertThat(iam.getTemplateSha256()).isEqualTo(TEMPLATE_SHA);
+        assertThat(iam.getParameters())
+                .containsEntry("EnableAutomation", "true")
+                .containsEntry("NodeRemoval", "true")
+                .containsEntry("CreateReadRole", "false")   // phase 1 made no read role
+                .containsEntry("IdentityMode", "IRSA")      // no stack yet: the installer's detection
+                .containsEntry("PermissionManifestHash", "c".repeat(64));
+        assertThat(resp.getAgentEnv())
+                .containsEntry("DRY_RUN", "true")
+                .containsEntry("ENABLE_NODE_OPTIMIZER", "true")
+                .containsEntry("ENABLE_NODE_REMOVAL", "true")
+                .containsEntry("AWS_REGION", "ap-south-1");
+        assertThat(resp.getImages().get("automation")).startsWith("ghcr.io/xamops/xamops-autoscaler:sha-");
+    }
+
+    @Test
+    void automationExchange_keepsAnExistingReadRoleAndItsIdentityMode() {
+        KubernetesClusterConfig c = config();
+        c.setReadRoleArn("arn:aws:iam::111111111111:role/xamops/read");
+        c.setIdentityMode("PodIdentity");
+        ConnectExchangeResponse resp = automationExchange(c, false);
+
+        assertThat(resp.getIam().getParameters())
+                .containsEntry("CreateReadRole", "true")
+                .containsEntry("IdentityMode", "PodIdentity") // the stack's mode, not the detected IRSA
+                .containsEntry("NodeRemoval", "false");
+        assertThat(resp.getAgentEnv()).containsEntry("ENABLE_NODE_REMOVAL", "false");
     }
 
     @Test

@@ -78,6 +78,7 @@ public class ConnectExchangeService {
     private final ClusterKeyService keyService;
     private final OnboardingAuditService audit;
     private final PermissionManifestService permissionManifestService;
+    private final OnboardingFeatureCatalog featureCatalog;
     private final AgentInstallScriptController installScripts;
     private final Clock clock;
     private final Phase1HealthCheck phase1HealthCheck;
@@ -85,12 +86,17 @@ public class ConnectExchangeService {
     @Value("${xamops.server.url:https://api.xamops.com}")
     private String serverUrl;
 
+    /** Pinned automation agent image; the same property the served installer defaults to. */
+    @Value("${xamops.k8s.onboarding.automation-image:" + AgentInstallScriptController.DEFAULT_AUTOMATION_IMAGE + "}")
+    private String automationImage = AgentInstallScriptController.DEFAULT_AUTOMATION_IMAGE;
+
     public ConnectExchangeService(KubernetesClusterConfigRepository clusterConfigRepository,
                                   CloudAccountRepository cloudAccountRepository,
                                   ConnectTokenService tokenService,
                                   ClusterKeyService keyService,
                                   OnboardingAuditService audit,
                                   PermissionManifestService permissionManifestService,
+                                  OnboardingFeatureCatalog featureCatalog,
                                   AgentInstallScriptController installScripts,
                                   Clock clock,
                                   Optional<Phase1HealthCheck> phase1HealthCheck) {
@@ -100,6 +106,7 @@ public class ConnectExchangeService {
         this.keyService = keyService;
         this.audit = audit;
         this.permissionManifestService = permissionManifestService;
+        this.featureCatalog = featureCatalog;
         this.installScripts = installScripts;
         this.clock = clock;
         this.phase1HealthCheck = phase1HealthCheck.orElse(config -> true);
@@ -308,8 +315,47 @@ public class ConnectExchangeService {
         resp.setFeatures(features);
         if (ConnectTokenService.PURPOSE_CONNECT_READ_ONLY.equals(purpose)) {
             readOnlyInstallInstructions(resp, token, config, req, owningAccount, features);
+        } else if (ConnectTokenService.PURPOSE_ENABLE_AUTOMATION.equals(purpose)) {
+            automationInstallInstructions(resp, token, config, req, features);
         }
         return resp;
+    }
+
+    /**
+     * Phase-2 install instructions (design §4.3a, §5.5). The stack parameters come from the token and
+     * config rows: {@code CreateReadRole} keeps whatever phase 1 made, {@code NodeRemoval} and the
+     * manifest hash are what the user consented to, and the env always has {@code DRY_RUN=true}.
+     * An existing phase-1 stack keeps its identity mode, since switching it would replace the role.
+     */
+    private void automationInstallInstructions(ConnectExchangeResponse resp, ClusterConnectToken token,
+                                               KubernetesClusterConfig config, ConnectExchangeRequest req,
+                                               List<String> features) {
+        String region = config.getRegion() != null && !config.getRegion().isBlank()
+                ? config.getRegion() : req.getRegion();
+        boolean readRoleExists = config.getReadRoleArn() != null;
+        String identityMode = readRoleExists && cfnIdentityMode(config.getIdentityMode()) != null
+                ? cfnIdentityMode(config.getIdentityMode())
+                : identityMode(req, token, config);
+
+        resp.setAgentEnv(featureCatalog.agentEnv(features, token.isNodeRemoval(), region));
+        resp.setImages(Map.of("automation", automationImage));
+
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("ClusterName", config.getClusterName());
+        params.put("IdentityMode", identityMode);
+        params.put("CreateReadRole", String.valueOf(readRoleExists));
+        params.put("EnableAutomation", "true");
+        params.put("NodeRemoval", String.valueOf(token.isNodeRemoval()));
+        params.put("PermissionManifestHash", token.getPermissionHash());
+
+        ConnectExchangeResponse.Iam iam = new ConnectExchangeResponse.Iam();
+        iam.setRequired(true);
+        iam.setTemplateUrl(stripSlash(serverUrl) + "/api/v1/agent/install/eks-cluster-roles.yml");
+        iam.setTemplateSha256(installScripts.templateSha256());
+        iam.setStackName(config.getIamStackName() != null && !config.getIamStackName().isBlank()
+                ? config.getIamStackName() : STACK_NAME_PREFIX + config.getClusterName());
+        iam.setParameters(params);
+        resp.setIam(iam);
     }
 
     /**
@@ -372,7 +418,7 @@ public class ConnectExchangeService {
     }
 
     /** Accepts the CFN spelling and the design's enum spelling; anything else is unknown (null). */
-    static String cfnIdentityMode(String mode) {
+    public static String cfnIdentityMode(String mode) {
         if (mode == null) {
             return null;
         }

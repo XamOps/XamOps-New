@@ -27,6 +27,7 @@ import (
 	"github.com/xamops/automation/internal/gate"
 	"github.com/xamops/automation/internal/metrics"
 	"github.com/xamops/automation/internal/obslog"
+	"github.com/xamops/automation/internal/identity"
 	"github.com/xamops/automation/internal/policy"
 	"github.com/xamops/automation/internal/pusher"
 	"github.com/xamops/automation/internal/removal"
@@ -112,6 +113,13 @@ func main() {
 
 	// ── Metrics server (:9090 /metrics) ──────────────────────────────────
 	go startMetricsServer(mset)
+
+	// ── AWS identity (design §3.4) ────────────────────────────────────────
+	// sts:GetCallerIdentity needs no IAM permission. The ARN rides on every heartbeat so XamOps
+	// can check the pod got this cluster's write role; the installer waits for the log line.
+	awsIdentity := identity.New(ctx, os.Getenv("AWS_REGION"))
+	push.SetIdentitySource(awsIdentity.ARN)
+	go awsIdentity.Run(ctx, time.Hour)
 
 	// ── Heartbeat loop (served by leader AND standby) ─────────────────────
 	go runHeartbeatLoop(ctx, cfg, push)

@@ -48,11 +48,11 @@ class OnboardingPreflightServiceTest {
     /** A probe that reports a healthy Pod Identity cluster. */
     private PreflightProbe healthyPodIdentity() {
         return new StubProbe() {
-            @Override public boolean describeClusterOk(String a, String r, String c) { return true; }
-            @Override public String clusterVersion(String a, String r, String c) { return "1.30"; }
-            @Override public boolean ec2AndAsgReadOk(String a, String r, String c) { return true; }
-            @Override public IdentityResult detectIdentity(String a, String r, String c) { return new IdentityResult("POD_IDENTITY"); }
-            @Override public boolean hasManagedNodegroupsAndNotAutoMode(String a, String r, String c) { return true; }
+            @Override public boolean describeClusterOk(CloudAccount a, String r, String c) { return true; }
+            @Override public String clusterVersion(CloudAccount a, String r, String c) { return "1.30"; }
+            @Override public boolean ec2AndAsgReadOk(CloudAccount a, String r, String c) { return true; }
+            @Override public IdentityResult detectIdentity(CloudAccount a, String r, String c) { return new IdentityResult("POD_IDENTITY"); }
+            @Override public boolean hasManagedNodegroupsAndNotAutoMode(CloudAccount a, String r, String c) { return true; }
         };
     }
 
@@ -73,11 +73,11 @@ class OnboardingPreflightServiceTest {
     @Test
     void noneIdentity_addsHopLimitCheck_andWarnsInPhase1() {
         PreflightProbe probe = new StubProbe() {
-            @Override public boolean describeClusterOk(String a, String r, String c) { return true; }
-            @Override public String clusterVersion(String a, String r, String c) { return "1.30"; }
-            @Override public IdentityResult detectIdentity(String a, String r, String c) { return new IdentityResult("NONE"); }
-            @Override public boolean hasManagedNodegroupsAndNotAutoMode(String a, String r, String c) { return true; }
-            @Override public boolean allInstancesHaveHopLimitAtLeastTwo(String a, String r, String c) { return false; }
+            @Override public boolean describeClusterOk(CloudAccount a, String r, String c) { return true; }
+            @Override public String clusterVersion(CloudAccount a, String r, String c) { return "1.30"; }
+            @Override public IdentityResult detectIdentity(CloudAccount a, String r, String c) { return new IdentityResult("NONE"); }
+            @Override public boolean hasManagedNodegroupsAndNotAutoMode(CloudAccount a, String r, String c) { return true; }
+            @Override public boolean allInstancesHaveHopLimitAtLeastTwo(CloudAccount a, String r, String c) { return false; }
         };
         OnboardingPreflightService svc = new OnboardingPreflightService(Optional.of(probe), clock);
         OnboardingPreflightService.Result r = svc.run(connectedAccount(), config(), "prod-eks", "ap-south-1", "READ_ONLY");
@@ -90,11 +90,11 @@ class OnboardingPreflightServiceTest {
     @Test
     void noneIdentity_phase2_failsAndBlocks() {
         PreflightProbe probe = new StubProbe() {
-            @Override public boolean describeClusterOk(String a, String r, String c) { return true; }
-            @Override public String clusterVersion(String a, String r, String c) { return "1.30"; }
-            @Override public IdentityResult detectIdentity(String a, String r, String c) { return new IdentityResult("NONE"); }
-            @Override public boolean hasManagedNodegroupsAndNotAutoMode(String a, String r, String c) { return true; }
-            @Override public boolean allInstancesHaveHopLimitAtLeastTwo(String a, String r, String c) { return true; }
+            @Override public boolean describeClusterOk(CloudAccount a, String r, String c) { return true; }
+            @Override public String clusterVersion(CloudAccount a, String r, String c) { return "1.30"; }
+            @Override public IdentityResult detectIdentity(CloudAccount a, String r, String c) { return new IdentityResult("NONE"); }
+            @Override public boolean hasManagedNodegroupsAndNotAutoMode(CloudAccount a, String r, String c) { return true; }
+            @Override public boolean allInstancesHaveHopLimitAtLeastTwo(CloudAccount a, String r, String c) { return true; }
         };
         OnboardingPreflightService svc = new OnboardingPreflightService(Optional.of(probe), clock);
         OnboardingPreflightService.Result r = svc.run(connectedAccount(), config(), "prod-eks", "ap-south-1", "AUTOMATION");
@@ -108,10 +108,10 @@ class OnboardingPreflightServiceTest {
         c.setReadRoleArn("arn:aws:iam::111111111111:role/xamops/read");
         c.setIdentityMode("POD_IDENTITY");
         PreflightProbe probe = new StubProbe() {
-            @Override public boolean describeClusterOk(String a, String rg, String cn) { return true; }
-            @Override public String clusterVersion(String a, String rg, String cn) { return "1.30"; }
-            @Override public IdentityResult detectIdentity(String a, String rg, String cn) { return new IdentityResult("IRSA"); }
-            @Override public boolean hasManagedNodegroupsAndNotAutoMode(String a, String rg, String cn) { return true; }
+            @Override public boolean describeClusterOk(CloudAccount a, String rg, String cn) { return true; }
+            @Override public String clusterVersion(CloudAccount a, String rg, String cn) { return "1.30"; }
+            @Override public IdentityResult detectIdentity(CloudAccount a, String rg, String cn) { return new IdentityResult("IRSA"); }
+            @Override public boolean hasManagedNodegroupsAndNotAutoMode(CloudAccount a, String rg, String cn) { return true; }
         };
         OnboardingPreflightService svc = new OnboardingPreflightService(Optional.of(probe), clock);
         OnboardingPreflightService.Result r = svc.run(connectedAccount(), c, "prod-eks", "ap-south-1", "AUTOMATION");
@@ -122,12 +122,12 @@ class OnboardingPreflightServiceTest {
     @Test
     void accessDenied_mapsToUnknown_andBlocksWhenOnBlockingCheck() {
         PreflightProbe probe = new StubProbe() {
-            @Override public boolean describeClusterOk(String a, String r, String c) {
+            @Override public boolean describeClusterOk(CloudAccount a, String r, String c) {
                 throw new PreflightProbe.ProbeUnknownException("AccessDenied", true);
             }
-            @Override public String clusterVersion(String a, String r, String c) { return "1.30"; }
-            @Override public IdentityResult detectIdentity(String a, String r, String c) { return new IdentityResult("POD_IDENTITY"); }
-            @Override public boolean hasManagedNodegroupsAndNotAutoMode(String a, String r, String c) { return true; }
+            @Override public String clusterVersion(CloudAccount a, String r, String c) { return "1.30"; }
+            @Override public IdentityResult detectIdentity(CloudAccount a, String r, String c) { return new IdentityResult("POD_IDENTITY"); }
+            @Override public boolean hasManagedNodegroupsAndNotAutoMode(CloudAccount a, String r, String c) { return true; }
         };
         OnboardingPreflightService svc = new OnboardingPreflightService(Optional.of(probe), clock);
         OnboardingPreflightService.Result r = svc.run(connectedAccount(), config(), "prod-eks", "ap-south-1", "READ_ONLY");
@@ -157,13 +157,13 @@ class OnboardingPreflightServiceTest {
 
     /** Default stub: every probe method reports UNKNOWN unless overridden. */
     private static class StubProbe implements PreflightProbe {
-        @Override public boolean describeClusterOk(String a, String r, String c) { throw unk(); }
-        @Override public String clusterVersion(String a, String r, String c) { throw unk(); }
-        @Override public boolean ec2AndAsgReadOk(String a, String r, String c) { throw unk(); }
-        @Override public IdentityResult detectIdentity(String a, String r, String c) { throw unk(); }
-        @Override public boolean hasManagedNodegroupsAndNotAutoMode(String a, String r, String c) { throw unk(); }
-        @Override public List<NodegroupScaling> describeNodegroups(String a, String r, String c) { throw unk(); }
-        @Override public boolean allInstancesHaveHopLimitAtLeastTwo(String a, String r, String c) { throw unk(); }
+        @Override public boolean describeClusterOk(CloudAccount a, String r, String c) { throw unk(); }
+        @Override public String clusterVersion(CloudAccount a, String r, String c) { throw unk(); }
+        @Override public boolean ec2AndAsgReadOk(CloudAccount a, String r, String c) { throw unk(); }
+        @Override public IdentityResult detectIdentity(CloudAccount a, String r, String c) { throw unk(); }
+        @Override public boolean hasManagedNodegroupsAndNotAutoMode(CloudAccount a, String r, String c) { throw unk(); }
+        @Override public List<NodegroupScaling> describeNodegroups(CloudAccount a, String r, String c) { throw unk(); }
+        @Override public boolean allInstancesHaveHopLimitAtLeastTwo(CloudAccount a, String r, String c) { throw unk(); }
         private static ProbeUnknownException unk() { return new ProbeUnknownException("stub", false); }
     }
 }
