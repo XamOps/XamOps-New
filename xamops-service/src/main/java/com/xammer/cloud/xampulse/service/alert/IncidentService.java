@@ -276,6 +276,30 @@ public class IncidentService {
         }
     }
 
+    /**
+     * System action: resolves every unresolved incident (open, acknowledged or snoozed) whose hosts have all
+     * left the account for good. An incident with no host, or with any host not in {@code goneHosts}, is left alone.
+     * Returns the number of incidents resolved.
+     */
+    @Transactional
+    public int autoResolveGoneHosts(Long accountId, Set<String> goneHosts, Instant now) {
+        if (goneHosts == null || goneHosts.isEmpty()) {
+            return 0;
+        }
+        int resolved = 0;
+        for (XpIncident i : incidents.findByCloudAccountIdAndStateIn(accountId, OPEN_STATES)) {
+            Set<String> hosts = summary(i).instanceIds;
+            if (hosts.isEmpty() || !goneHosts.containsAll(hosts)) {
+                continue;
+            }
+            i.setState("RESOLVED");
+            i.setResolvedAt(now);
+            incidents.save(i);
+            addEvent(i.getId(), "RESOLVE", "Auto-resolved: host " + String.join(", ", hosts) + " was terminated");
+            resolved++;
+        }
+        return resolved;
+    }
     private void requireNotResolved(XpIncident i) {
         if ("RESOLVED".equals(i.getState())) {
             throw XamPulseException.conflict("The incident is already resolved.");
