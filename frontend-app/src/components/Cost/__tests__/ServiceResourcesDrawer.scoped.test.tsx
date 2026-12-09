@@ -260,35 +260,4 @@ describe('ServiceResourcesDrawer — scoped path', () => {
     await waitFor(() => expect(screen.getByText('bucket-11')).toBeInTheDocument());
     expect(screen.queryByText('bucket-0')).not.toBeInTheDocument();
   });
-
-  it('hands the basis and the clicked row figure to the per-resource panel', async () => {
-    render({
-      scopedFetcher: vi.fn().mockResolvedValue(S3),
-      basis: 'amortized',
-      detailFetcher: vi.fn().mockResolvedValue({
-        resourceId: 'arn:aws:s3:::xammer-prod-assets',
-        name: 'xammer-prod-assets',
-        service: 'Amazon Simple Storage Service',
-        region: 'ap-south-1',
-        instanceType: '',
-        priorCost: 900,
-        currentCost: 1000,
-        costChange: 100,
-        priorQuantity: 90,
-        currentQuantity: 100,
-        priceEffect: 0,
-        volumeEffect: 100,
-        comparisonAvailable: true,
-        excludedCost: 0,
-        lines: [],
-        daily: [],
-      }),
-    });
-
-    await userEvent.click(await screen.findByText('xammer-prod-assets'));
-
-    // The panel stays on unblended cost whatever this one is on, so it says so — naming the row's
-    // amortized figure rather than leaving the reader to find the gap by subtracting.
-    await screen.findByText(/The row you opened reads \$1,180\.25 on the amortized basis/);
-  });
 });

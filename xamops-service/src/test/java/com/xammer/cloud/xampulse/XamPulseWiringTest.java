@@ -132,6 +132,8 @@ class XamPulseWiringTest {
         @Bean com.xammer.cloud.service.AwsClientProvider awsClientProvider() { return mock(com.xammer.cloud.service.AwsClientProvider.class); }
         @Bean com.xammer.cloud.service.inventory.InventoryProjectionService inventoryProjection() { return mock(com.xammer.cloud.service.inventory.InventoryProjectionService.class); }
         @Bean com.xammer.cloud.repository.UserRepository users() { return mock(com.xammer.cloud.repository.UserRepository.class); }
+        // Alert email recipients: who has been granted each account.
+        @Bean com.xammer.cloud.repository.UserCloudAccountAccessRepository grants() { return mock(com.xammer.cloud.repository.UserCloudAccountAccessRepository.class); }
         @Bean software.amazon.awssdk.services.sts.StsClient stsClient() { return mock(software.amazon.awssdk.services.sts.StsClient.class); }
     }
 
