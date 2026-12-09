@@ -159,8 +159,13 @@ public class AgentConnectController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "FORBIDDEN", "message", denied));
         }
 
-        Optional<KubernetesClusterConfig> configOpt = clusterConfigRepository
-                .findByCloudAccountIdAndClusterName(toAccountPk(cloudAccountId), clusterName);
+        // Resolved by the key that authenticated, not by cloudAccountId: the installer reports the
+        // provider's account number (aws sts), while config.cloudAccountId is the cloud_accounts
+        // primary key, so treating one as the other never finds the row.
+        Optional<KubernetesClusterConfig> configOpt = (principal.getRole() == AgentPrincipal.AgentRole.AUTOMATION
+                ? clusterConfigRepository.findByAutomationAgentApiKey(apiKey)
+                : clusterConfigRepository.findByAgentApiKey(apiKey))
+                .filter(c -> c.getClusterName() != null && c.getClusterName().equals(clusterName));
         if (configOpt.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("error", "CLUSTER_NOT_REGISTERED", "message", "No config row"));
@@ -206,11 +211,4 @@ public class AgentConnectController {
                 .body(Map.of("error", "INVALID_REPORT", "message", "Role ARN failed validation"));
     }
 
-    private static Long toAccountPk(String cloudAccountId) {
-        try {
-            return cloudAccountId == null ? null : Long.parseLong(cloudAccountId.trim());
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
 }
