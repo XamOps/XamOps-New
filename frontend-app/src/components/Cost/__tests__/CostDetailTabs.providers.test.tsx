@@ -114,10 +114,10 @@ describe.each([
     );
 
     // Scoped to the drawer's own strip: the card above it has a tablist too, and this assertion
-    // is about the drawer's three-versus-five.
+    // is about the drawer's one-versus-three.
     const strip = await screen.findByRole('tablist', { name: 'Resource detail' });
     expect(within(strip).getAllByRole('tab').map((tab) => tab.textContent))
-      .toEqual(['Change', 'Breakdown', 'Trend']);
+      .toEqual(['Trend']);
     expect(screen.queryByRole('tab', { name: 'Connectivity' })).not.toBeInTheDocument();
     // Security & Alerts is omitted for the same reason, since both pages pass `security={null}`.
     expect(screen.queryByRole('tab', { name: 'Security & Alerts' })).not.toBeInTheDocument();
@@ -197,6 +197,6 @@ describe('AWS-shaped props', () => {
 
     const strip = await screen.findByRole('tablist', { name: 'Resource detail' });
     expect(within(strip).getAllByRole('tab').map((tab) => tab.textContent))
-      .toEqual(['Change', 'Breakdown', 'Trend', 'Security & Alerts']);
+      .toEqual(['Trend', 'Security & Alerts']);
   });
 });

@@ -228,7 +228,6 @@ function OverviewTab({ overview, jobs, streams, loadingOverview, loadingJobs, lo
               <Icon icon="mdi:film" width={16} color="rgba(0,0,0,0.5)" />
             </div>
             <span className="text-[11px] font-bold uppercase tracking-widest text-[rgba(0,0,0,0.55)]">MediaOps</span>
-            <span className="px-2 py-0.5 rounded-full bg-[rgba(0,0,0,0.04)] border border-[rgba(0,0,0,0.08)] text-[10px] font-bold text-[rgba(0,0,0,0.45)] uppercase tracking-wider">Beta</span>
           </div>
           <h1 className="text-[18px] font-bold text-[rgba(0,0,0,0.88)] leading-tight mb-1">World-class media processing, zero AWS bill.</h1>
           <p className="text-[13px] text-[rgba(0,0,0,0.45)] max-w-lg">Replace AWS MediaConvert, MediaLive & MediaPackage with XamOps MediaOps. Transcode, stream, and store media — free.</p>
@@ -2917,7 +2916,6 @@ const MediaOpsPage: React.FC = () => {
       <div className="flex items-center gap-2">
         <span className="w-2 h-2 rounded-full bg-[rgba(0,0,0,0.3)]" />
         <span className="text-[13px] font-semibold text-[rgba(0,0,0,0.65)]">MediaOps</span>
-        <span className="px-2 py-0.5 rounded-full bg-[rgba(0,0,0,0.04)] border border-[rgba(0,0,0,0.08)] text-[10px] font-bold text-[rgba(0,0,0,0.45)] uppercase tracking-wider">Beta</span>
         <button onClick={refresh} title="Refresh" className="ml-1 p-1 rounded-lg hover:bg-[rgba(0,0,0,0.06)] transition-colors">
           <Icon icon="mdi:refresh" className="text-sm text-[rgba(0,0,0,0.4)]" />
         </button>

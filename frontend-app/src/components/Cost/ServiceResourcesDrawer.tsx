@@ -1023,11 +1023,8 @@ const ServiceResourcesDrawer: React.FC<ServiceResourcesDrawerProps> = ({
             // report groups by (resource, service, region), so the id alone is not the same
             // question.
             scope={detail ? { service: detail.service, region: detail.region } : undefined}
-            // That panel stays on unblended cost whatever this one is on — cost ÷ quantity is only
-            // a real unit rate there. These two props let it say so rather than leaving the reader
-            // to find the discrepancy by subtracting.
+            // The Connectivity tab prices the resource's peers on the same basis as this list.
             basis={basis}
-            rowCost={detail?.cost}
             connectivity={connectivity}
             security={security}
           />

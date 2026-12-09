@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Icon } from '@iconify/react';
-import type { CostBasis, ResourceChange, ResourceLineChange } from '../../api/curInsightsApi';
+import type { CostBasis, ResourceChange } from '../../api/curInsightsApi';
 import { fetchResourceChange } from '../../api/curInsightsApi';
 import { useCurInsight } from '../../hooks/useCurInsight';
 import { lockPageScroll } from '../../utils/scrollLock';
@@ -30,14 +30,10 @@ import ResourceSecurityTab, {
  * the row they clicked, which a scroll never does. The page gets shorter rather than longer as the
  * product gets deeper.
  *
- * <h2>Why three tabs</h2>
- * They answer three different questions about the same resource, and a reader has one of them at a time:
+ * <h2>The tabs</h2>
+ * They answer different questions about the same resource, and a reader has one of them at a time:
  *
  * <ul>
- *   <li><b>Change</b> — did this cost more because it was used more, or because the rate moved? The
- *       headline, and the reason the panel exists.</li>
- *   <li><b>Breakdown</b> — <em>which</em> part of it moved. A disk that grew and a disk whose storage
- *       tier repriced look identical on the Change tab and completely different here.</li>
  *   <li><b>Trend</b> — <em>when</em> it moved. A step on one day is a deployment; a slope is growth.
  *       That distinction decides who gets asked about it.</li>
  *   <li><b>Connectivity</b> — <em>what it is attached to</em>, and what each of those things costs in
@@ -50,7 +46,7 @@ import ResourceSecurityTab, {
  * field-identical, so there is one implementation of this panel rather than three that drift.
  */
 
-type Tab = 'change' | 'breakdown' | 'trend' | 'connectivity' | 'security';
+type Tab = 'trend' | 'connectivity' | 'security';
 
 interface ResourceCostDrawerProps {
   /** The resource to describe, or null when the panel is closed. */
@@ -87,15 +83,10 @@ interface ResourceCostDrawerProps {
    */
   scope?: { service?: string; region?: string };
   /**
-   * The basis the row that opened this panel was priced on. Omit for unblended.
-   *
-   * <p>This panel's own figures are always unblended, whatever the card above it is on, and that is
-   * deliberate rather than unfinished — see {@code BasisNote} for why. The prop exists so the
-   * difference is stated instead of being left as a discrepancy the reader finds by subtracting.
+   * The basis the row that opened this panel was priced on. Omit for unblended. Passed to the
+   * Connectivity tab so its peer costs are on the same basis as the list behind this panel.
    */
   basis?: CostBasis;
-  /** That row's figure on that basis, so the difference can be named rather than implied. */
-  rowCost?: number;
   /**
    * Where the Connectivity tab reads from, or `null` to omit the tab entirely.
    *
@@ -126,15 +117,6 @@ const monthLabels = (period: string): { current: string; prior: string } => {
   return { current: name(current), prior: name(prior) };
 };
 
-/** A usage quantity at a readable precision. Quantities here span hours to hundreds of millions. */
-const quantity = (v: number): string => {
-  if (v === 0) return '0';
-  const abs = Math.abs(v);
-  if (abs >= 1000) return v.toLocaleString('en-US', { maximumFractionDigits: 0 });
-  if (abs >= 1) return v.toLocaleString('en-US', { maximumFractionDigits: 3 });
-  return v.toLocaleString('en-US', { maximumFractionDigits: 6 });
-};
-
 /** "2026-08-14" → "14 Aug". Axis labels, so short and unambiguous. */
 const dayLabel = (iso: string): string => {
   const d = new Date(`${iso}T00:00:00`);
@@ -142,9 +124,6 @@ const dayLabel = (iso: string): string => {
     ? iso
     : d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
 };
-
-/** Rows below this are rounding, not a story. One unit of whatever the account is billed in. */
-const MIN_LINE_CHANGE = 0.01;
 
 const ResourceCostDrawer: React.FC<ResourceCostDrawerProps> = ({
   resourceId,
@@ -158,11 +137,10 @@ const ResourceCostDrawer: React.FC<ResourceCostDrawerProps> = ({
   unavailableDetail,
   scope,
   basis,
-  rowCost,
   connectivity = awsConnectivity,
   security = awsSecurity,
 }) => {
-  const [tab, setTab] = useState<Tab>('change');
+  const [tab, setTab] = useState<Tab>('trend');
   const connectivityActive = tab === 'connectivity';
   const securityActive = tab === 'security';
   /*
@@ -218,7 +196,7 @@ const ResourceCostDrawer: React.FC<ResourceCostDrawerProps> = ({
   // Reset to the headline tab whenever a different resource is opened: the reader's last tab choice was
   // about the previous resource, and landing on Trend for a new one buries the answer they came for.
   useEffect(() => {
-    setTab('change');
+    setTab('trend');
     // So a new resource starts with the connectivity body unmounted rather than inheriting a
     // mount from the previous one. The `key` below is what discards the trail itself, which is
     // why this is tidiness rather than the guard.
@@ -247,15 +225,6 @@ const ResourceCostDrawer: React.FC<ResourceCostDrawerProps> = ({
   useEffect(() => (resourceId ? lockPageScroll() : undefined), [resourceId]);
 
   const heading = change?.name || resourceName || resourceId || '';
-  const lines = useMemo(
-    () =>
-      (change?.lines ?? []).filter(
-        (l) =>
-          Math.abs(l.costChange) >= MIN_LINE_CHANGE ||
-          Math.abs(l.currentCost) >= MIN_LINE_CHANGE,
-      ),
-    [change],
-  );
 
   return createPortal(
     <AnimatePresence>
@@ -334,8 +303,6 @@ const ResourceCostDrawer: React.FC<ResourceCostDrawerProps> = ({
             >
               {(
                 [
-                  { key: 'change' as Tab, label: 'Change' },
-                  { key: 'breakdown' as Tab, label: `Breakdown${lines.length ? ` (${lines.length})` : ''}` },
                   { key: 'trend' as Tab, label: 'Trend' },
                   // No count on the label: the peer count is not known until two requests have
                   // landed, so it would be the only label on the strip that moves — and it would
@@ -399,27 +366,6 @@ const ResourceCostDrawer: React.FC<ResourceCostDrawerProps> = ({
                 </div>
               )}
 
-              {!loading && change && tab === 'change' && (
-                <ChangeTab
-                  change={change}
-                  months={months}
-                  money={money}
-                  format={format}
-                  basis={basis}
-                  rowCost={rowCost}
-                />
-              )}
-
-              {!loading && change && tab === 'breakdown' && (
-                <BreakdownTab
-                  lines={lines}
-                  months={months}
-                  money={money}
-                  format={format}
-                  comparisonAvailable={change.comparisonAvailable}
-                />
-              )}
-
               {!loading && change && tab === 'trend' && (
                 <TrendTab change={change} months={months} money={money} />
               )}
@@ -474,493 +420,11 @@ const ResourceCostDrawer: React.FC<ResourceCostDrawerProps> = ({
   );
 };
 
-// ── Change ───────────────────────────────────────────────────────────────────
-
-interface TabProps {
+interface TrendTabProps {
   months: { current: string; prior: string };
   money: (v: number) => string;
-  format: (v: number) => string;
-  /** The basis the row that opened the panel was on, and its figure on that basis. */
-  basis?: CostBasis;
-  rowCost?: number;
+  change: ResourceChange;
 }
-
-/**
- * Why this panel's figures are unblended when the row that opened it was not.
- *
- * <p>Renders only on the amortized basis. The panel decomposes a change into rate and usage, and
- * cost ÷ quantity is only a real unit rate on unblended cost: on a reserved instance the amortized
- * cost comes from the reservation's effective rate while the quantity is instance-hours at
- * on-demand grain, so the ratio is an accounting artefact — and because the price effect is the
- * residual, the entire commitment treatment would be reported as "the rate changed". The panel
- * would be stating, in its own words, that a reservation purchase was a price increase. It also
- * preserves `priceEffect + volumeEffect == costChange`, which this panel renders visually.
- *
- * <p>Rendered *instead of* `ExcludedNote` rather than beside it. On the amortized basis a
- * commitment-covered resource is exactly the case where `excludedCost` is large, so the two would
- * stack as two notes in the identical treatment about the same gap — which is the shape the card's
- * own amortized note was designed to avoid. The excluded figure is folded into the sentence below
- * instead, so nothing is lost by the substitution.
- */
-const BasisNote: React.FC<{
-  basis?: CostBasis;
-  rowCost?: number;
-  excludedCost?: number;
-  usageCost: number;
-  month: string;
-  format: (v: number) => string;
-}> = ({ basis, rowCost, excludedCost, usageCost, month, format }) => {
-  // Both props are optional because the fallback path (GCP, Azure, any caller without a basis)
-  // supplies neither, and the sentence interpolates rowCost — "the row you opened reads $NaN" is
-  // worse than silence.
-  if (basis !== 'amortized' || rowCost === undefined) return null;
-  const hasExcluded = excludedCost !== undefined && Math.abs(excludedCost) >= 0.01;
-
-  return (
-    <div className="flex items-start gap-2.5 px-3.5 py-3 bg-[rgba(0,0,0,0.02)] border border-[rgba(0,0,0,0.07)] rounded-lg">
-      <Icon
-        icon="mdi:information-outline"
-        width={15}
-        className="text-[rgba(0,0,0,0.35)] flex-shrink-0 mt-0.5"
-      />
-      <div className="text-[11.5px] text-[rgba(0,0,0,0.55)] leading-relaxed">
-        <span className="font-medium text-black">
-          The row you opened reads {format(rowCost)} on the amortized basis.
-        </span>{' '}
-        The figures here are unblended — this panel separates a rate change from a usage change, and
-        only unblended cost divided by quantity is a real unit rate.{' '}
-        {hasExcluded
-          ? `${format(usageCost)} of ${month}'s spend is metered usage, which is what the figures above compare; the other ${format(
-              Math.abs(excludedCost as number),
-            )} is reserved or Savings Plan coverage, commitment fees, tax or credits, which carry no quantity to measure a rate against.`
-          : `The figures above cover ${month}'s metered usage.`}{' '}
-        The <span className="font-medium">Trend</span> tab shows every charge.
-      </div>
-    </div>
-  );
-};
-
-/**
- * What this panel's figures leave out, and why.
- *
- * <p>The comparison counts usage rows only — they are the only ones carrying a quantity, and without a
- * quantity there is no unit rate to split a change into price and volume. That is the right restriction
- * for the arithmetic and the wrong one for a total: a Savings-Plan-covered instance bills almost
- * entirely as `SavingsPlanCoveredUsage`, so the panel showed a few dollars where the row that opened it
- * showed a few hundred. Two numbers for one resource, on screens one click apart, with nothing
- * accounting for the difference — which reads as the product being wrong even when both figures are
- * right.
- *
- * <p>So the gap is stated and added back. Rendered only when there is one, and only on the AWS report,
- * which is the only source that reports it.
- */
-const ExcludedNote: React.FC<{
-  excludedCost?: number;
-  usageCost: number;
-  month: string;
-  format: (v: number) => string;
-}> = ({ excludedCost, usageCost, month, format }) => {
-  if (excludedCost === undefined || Math.abs(excludedCost) < 0.01) return null;
-  const credit = excludedCost < 0;
-
-  return (
-    <div className="flex items-start gap-2.5 px-3.5 py-3 bg-[rgba(0,0,0,0.02)] border border-[rgba(0,0,0,0.07)] rounded-lg">
-      <Icon
-        icon="mdi:information-outline"
-        width={15}
-        className="text-[rgba(0,0,0,0.35)] flex-shrink-0 mt-0.5"
-      />
-      <div className="text-[11.5px] text-[rgba(0,0,0,0.55)] leading-relaxed">
-        <span className="font-medium text-black">
-          {format(usageCost + excludedCost)} billed in total
-        </span>{' '}
-        for {month} — {format(usageCost)} of it as metered usage, which is what the figures above
-        compare, plus {format(Math.abs(excludedCost))}{' '}
-        {credit ? 'in credits and refunds' : 'in charges that carry no usage quantity'}
-        {credit
-          ? '.'
-          : ' — reserved or Savings Plan coverage, commitment fees, tax or support.'}{' '}
-        Those have no quantity to measure a rate against, so they cannot be split into usage and rate,
-        but they are on the bill. The <span className="font-medium">Trend</span> tab shows every charge.
-      </div>
-    </div>
-  );
-};
-
-/**
- * The headline: what it cost, what changed, and which of usage or rate drove it.
- *
- * <p>Deliberately shows the working rather than only the result. The two effects are derived figures,
- * and a reader with no way to check them has to either trust the number or ignore it.
- */
-const ChangeTab: React.FC<TabProps & { change: ResourceChange }> = ({
-  change,
-  months,
-  money,
-  format,
-  basis,
-  rowCost,
-}) => {
-  const usageDriven = Math.abs(change.volumeEffect) >= Math.abs(change.priceEffect);
-  const isNew = change.priorCost === 0 && change.priorQuantity === 0;
-  const priorRate = change.priorQuantity > 0 ? change.priorCost / change.priorQuantity : 0;
-  const up = change.costChange >= 0;
-
-  /*
-   * No earlier month in the billing source at all.
-   *
-   * Reported instead of the split, not alongside it. The prior figures are zero because the report does
-   * not reach that far, and running them through the decomposition would show this resource's entire
-   * cost as "used more" — a statement about the report's age presented as a statement about the
-   * infrastructure. The month's own figures are real and still worth showing.
-   */
-  if (!change.comparisonAvailable) {
-    return (
-      <div className="space-y-5">
-        <div className="rounded-xl border border-[rgba(0,0,0,0.1)] p-4">
-          <p className="text-[11px] uppercase tracking-wide text-[rgba(0,0,0,0.4)] font-medium">
-            {months.current}
-          </p>
-          <p className="text-[26px] font-bold mt-1 tabular-nums text-black">
-            {format(change.currentCost)}
-          </p>
-          {change.currentQuantity > 0 && (
-            <p className="text-[12px] text-[rgba(0,0,0,0.55)] mt-1">
-              {quantity(change.currentQuantity)} used ·{' '}
-              {format(change.currentCost / change.currentQuantity)} per unit
-            </p>
-          )}
-        </div>
-
-        {/* One or the other, never both: see BasisNote. */}
-        {basis === 'amortized' && rowCost !== undefined ? (
-          <BasisNote
-            basis={basis}
-            rowCost={rowCost}
-            excludedCost={change.excludedCost}
-            usageCost={change.currentCost}
-            month={months.current}
-            format={format}
-          />
-        ) : (
-          <ExcludedNote
-            excludedCost={change.excludedCost}
-            usageCost={change.currentCost}
-            month={months.current}
-            format={format}
-          />
-        )}
-
-        <div className="flex items-start gap-2.5 px-3.5 py-3 bg-[rgba(0,0,0,0.02)] border border-[rgba(0,0,0,0.07)] rounded-lg">
-          <Icon
-            icon="mdi:information-outline"
-            width={15}
-            className="text-[rgba(0,0,0,0.35)] flex-shrink-0 mt-0.5"
-          />
-          <div className="text-[11.5px] text-[rgba(0,0,0,0.55)] leading-relaxed">
-            <span className="font-medium">No comparison against {months.prior}.</span> The billing source
-            does not cover that month — a report or export begins when it was created and does not
-            backfill — so there is no earlier cost or rate to measure this against. The{' '}
-            <span className="font-medium">Breakdown</span> and <span className="font-medium">Trend</span>{' '}
-            tabs describe {months.current} and are unaffected.
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-5">
-      {/* The answer, before any of the arithmetic. */}
-      <div className="rounded-xl border border-[rgba(0,0,0,0.1)] p-4">
-        <p className="text-[11px] uppercase tracking-wide text-[rgba(0,0,0,0.4)] font-medium">
-          {months.current} vs {months.prior}
-        </p>
-        <p
-          className={`text-[26px] font-bold mt-1 tabular-nums ${
-            up ? 'text-[#DC2626]' : 'text-[#158045]'
-          }`}
-        >
-          {up ? '+' : ''}
-          {money(change.costChange)}
-        </p>
-        <p className="text-[12px] text-[rgba(0,0,0,0.55)] mt-1">
-          {format(change.priorCost)} → <span className="font-semibold">{format(change.currentCost)}</span>
-        </p>
-      </div>
-
-      {/* One or the other, never both: see BasisNote. */}
-      {basis === 'amortized' && rowCost !== undefined ? (
-        <BasisNote
-          basis={basis}
-          rowCost={rowCost}
-          excludedCost={change.excludedCost}
-          usageCost={change.currentCost}
-          month={months.current}
-          format={format}
-        />
-      ) : (
-        <ExcludedNote
-          excludedCost={change.excludedCost}
-          usageCost={change.currentCost}
-          month={months.current}
-          format={format}
-        />
-      )}
-
-      <div className="grid grid-cols-2 gap-3">
-        <EffectCard
-          label="Used more / less"
-          value={money(change.volumeEffect)}
-          dominant={usageDriven}
-          icon="mdi:chart-bar"
-          tint="#4285F4"
-        />
-        <EffectCard
-          label="Rate change"
-          value={money(change.priceEffect)}
-          dominant={!usageDriven}
-          icon="mdi:tag-outline"
-          tint="#F4A429"
-        />
-      </div>
-
-      {/* What was billed, both months — the four numbers everything above comes from. */}
-      <div>
-        <p className="text-[11px] uppercase tracking-wide text-[rgba(0,0,0,0.4)] font-medium mb-2">
-          What was billed
-        </p>
-        <table className="w-full text-[12px]">
-          <thead>
-            <tr className="text-[rgba(0,0,0,0.4)] text-[10.5px] uppercase tracking-wide">
-              <th className="text-left font-medium pb-1.5"></th>
-              <th className="text-right font-medium pb-1.5">Cost</th>
-              <th className="text-right font-medium pb-1.5">Usage</th>
-              <th className="text-right font-medium pb-1.5">Per unit</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="border-t border-[rgba(0,0,0,0.06)]">
-              <td className="py-1.5 text-[rgba(0,0,0,0.6)]">{months.prior}</td>
-              <td className="py-1.5 text-right tabular-nums">{format(change.priorCost)}</td>
-              <td className="py-1.5 text-right tabular-nums">{quantity(change.priorQuantity)}</td>
-              <td className="py-1.5 text-right tabular-nums">
-                {change.priorQuantity > 0 ? format(priorRate) : '—'}
-              </td>
-            </tr>
-            <tr className="border-t border-[rgba(0,0,0,0.06)]">
-              <td className="py-1.5 text-[rgba(0,0,0,0.6)]">{months.current}</td>
-              <td className="py-1.5 text-right tabular-nums font-semibold">
-                {format(change.currentCost)}
-              </td>
-              <td className="py-1.5 text-right tabular-nums">{quantity(change.currentQuantity)}</td>
-              <td className="py-1.5 text-right tabular-nums">
-                {change.currentQuantity > 0
-                  ? format(change.currentCost / change.currentQuantity)
-                  : '—'}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      {/* The arithmetic, with this resource's own numbers in it. */}
-      <div className="rounded-lg bg-[rgba(0,0,0,0.02)] border border-[rgba(0,0,0,0.06)] p-3.5">
-        <p className="text-[11px] uppercase tracking-wide text-[rgba(0,0,0,0.4)] font-medium mb-2">
-          How the split is worked out
-        </p>
-        {isNew ? (
-          <p className="text-[11.5px] text-[rgba(0,0,0,0.6)] leading-relaxed">
-            Nothing was billed for this resource in {months.prior}, so there is no earlier rate to
-            compare against and the whole <span className="font-medium">{money(change.costChange)}</span>{' '}
-            counts as usage.
-          </p>
-        ) : (
-          <div className="text-[11.5px] text-[rgba(0,0,0,0.6)] space-y-1.5 leading-relaxed">
-            <p>
-              <span className="font-medium text-black">Used more / less</span> = usage change ×{' '}
-              {months.prior}&apos;s rate
-              <br />
-              <span className="tabular-nums">
-                ({quantity(change.currentQuantity)} − {quantity(change.priorQuantity)}) ×{' '}
-                {format(priorRate)} = {money(change.volumeEffect)}
-              </span>
-            </p>
-            <p>
-              <span className="font-medium text-black">Rate change</span> = whatever the total change
-              leaves after that
-              <br />
-              <span className="tabular-nums">
-                {money(change.costChange)} − ({money(change.volumeEffect)}) ={' '}
-                {money(change.priceEffect)}
-              </span>
-            </p>
-          </div>
-        )}
-        <p className="text-[10.5px] text-[rgba(0,0,0,0.38)] mt-2.5 leading-relaxed">
-          This resource&apos;s usage is summed across everything it bills for, so where that mixes units
-          the per-unit figure is blended. The <span className="font-medium">Breakdown</span> tab splits it
-          per line, where each rate is exact.
-        </p>
-      </div>
-    </div>
-  );
-};
-
-/** One of the two effects. The larger one is marked, because that is the reader's takeaway. */
-const EffectCard: React.FC<{
-  label: string;
-  value: string;
-  dominant: boolean;
-  icon: string;
-  tint: string;
-}> = ({ label, value, dominant, icon, tint }) => (
-  <div
-    className={`rounded-xl border p-3.5 ${
-      dominant ? 'border-[rgba(0,0,0,0.18)] bg-[rgba(0,0,0,0.015)]' : 'border-[rgba(0,0,0,0.08)]'
-    }`}
-  >
-    <p className="text-[10.5px] uppercase tracking-wide text-[rgba(0,0,0,0.4)] font-medium flex items-center gap-1.5">
-      <Icon icon={icon} width={12} color={tint} />
-      {label}
-    </p>
-    <p className="text-[17px] font-bold text-black mt-1 tabular-nums">{value}</p>
-    {dominant && (
-      <p className="text-[10.5px] text-[rgba(0,0,0,0.45)] mt-0.5">Main driver</p>
-    )}
-  </div>
-);
-
-// ── Breakdown ────────────────────────────────────────────────────────────────
-
-/**
- * Which line inside the resource moved.
- *
- * <p>The tab that earns the panel. "This disk cost ₹400 more" is where the table stops; this says the
- * provisioned capacity is flat and the snapshot line tripled, which is a different action entirely.
- * Each line bills in one unit, so unlike the Change tab these rates are exact.
- */
-const BreakdownTab: React.FC<
-  TabProps & { lines: ResourceLineChange[]; comparisonAvailable: boolean }
-> = ({ lines, months, money, format, comparisonAvailable }) => {
-  if (lines.length === 0) {
-    return (
-      <div className="text-center py-10">
-        <Icon icon="mdi:receipt-text-outline" width={24} className="text-[rgba(0,0,0,0.2)] mx-auto mb-2" />
-        <p className="text-[13px] text-[rgba(0,0,0,0.55)]">No billed lines in either month</p>
-        <p className="text-[11.5px] text-[rgba(0,0,0,0.38)] mt-1">
-          The comparison covers usage lines only, so a resource whose charges were all credits, tax or
-          purchases has nothing to list here.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      <p className="text-[11.5px] text-[rgba(0,0,0,0.5)] leading-relaxed">
-        {comparisonAvailable ? (
-          <>
-            Each line is one thing the resource is billed for, {months.current} against {months.prior},
-            largest movement first. A line bills in a single unit, so its rate is exact — this is where a
-            rate change can be pinned to the part of the resource it happened in.
-          </>
-        ) : (
-          <>
-            Each line is one thing the resource is billed for in {months.current}, largest first. There is
-            no earlier month in the billing source to compare them against, so these are {months.current}
-            &apos;s figures rather than movements.
-          </>
-        )}
-      </p>
-
-      {lines.map((l) => {
-        const usageDriven = Math.abs(l.volumeEffect) >= Math.abs(l.priceEffect);
-        const up = l.costChange >= 0;
-        const priorRate = l.priorQuantity > 0 ? l.priorCost / l.priorQuantity : 0;
-        const currentRate = l.currentQuantity > 0 ? l.currentCost / l.currentQuantity : 0;
-        const flat = Math.abs(l.costChange) < MIN_LINE_CHANGE;
-
-        return (
-          <div
-            key={l.usageType || l.description}
-            className="rounded-xl border border-[rgba(0,0,0,0.1)] p-3.5"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[12.5px] font-medium text-black">{l.description}</p>
-                {l.usageType && l.usageType !== l.description && (
-                  <p className="text-[10.5px] text-[rgba(0,0,0,0.38)] font-mono mt-0.5 break-all">
-                    {l.usageType}
-                  </p>
-                )}
-              </div>
-              <div className="text-right flex-shrink-0">
-                <p
-                  className={`text-[13.5px] font-bold tabular-nums ${
-                    flat ? 'text-[rgba(0,0,0,0.45)]' : up ? 'text-[#DC2626]' : 'text-[#158045]'
-                  }`}
-                >
-                  {flat ? 'no change' : `${up ? '+' : ''}${money(l.costChange)}`}
-                </p>
-                <p className="text-[10.5px] text-[rgba(0,0,0,0.4)] tabular-nums">
-                  {format(l.currentCost)} now
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
-              <span className="text-[rgba(0,0,0,0.45)]">
-                Usage{' '}
-                <span className="tabular-nums text-[rgba(0,0,0,0.7)]">
-                  {quantity(l.priorQuantity)} → {quantity(l.currentQuantity)}
-                  {l.unit ? ` ${l.unit}` : ''}
-                </span>
-              </span>
-              <span className="text-[rgba(0,0,0,0.45)]">
-                Rate{' '}
-                <span className="tabular-nums text-[rgba(0,0,0,0.7)]">
-                  {l.priorQuantity > 0 ? format(priorRate) : '—'} →{' '}
-                  {l.currentQuantity > 0 ? format(currentRate) : '—'}
-                </span>
-              </span>
-            </div>
-
-            {!flat && (
-              <div className="mt-2.5 flex items-center gap-2 flex-wrap">
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-medium ${
-                    usageDriven ? 'bg-[#4285F414] text-[#1A56C4]' : 'bg-[#F4A42914] text-[#9A6800]'
-                  }`}
-                >
-                  <Icon icon={usageDriven ? 'mdi:chart-bar' : 'mdi:tag-outline'} width={11} />
-                  {usageDriven
-                    ? l.volumeEffect >= 0
-                      ? 'Used more'
-                      : 'Used less'
-                    : l.priceEffect >= 0
-                      ? 'Higher rate'
-                      : 'Lower rate'}
-                </span>
-                <span className="text-[10.5px] text-[rgba(0,0,0,0.4)] tabular-nums">
-                  usage {money(l.volumeEffect)} · rate {money(l.priceEffect)}
-                </span>
-              </div>
-            )}
-          </div>
-        );
-      })}
-
-      <p className="text-[10.5px] text-[rgba(0,0,0,0.35)] leading-relaxed">
-        Lines present in only one of the two months count entirely as usage — there was no earlier rate to
-        compare them against. These lines cover <span className="font-medium">usage charges only</span>:
-        tax, credits, refunds and purchases carry a cost but no comparable quantity, so averaging them
-        into a rate would be meaningless. That is why this list can total less than the{' '}
-        <span className="font-medium">Trend</span> tab, which is the resource&apos;s whole spend.
-      </p>
-    </div>
-  );
-};
 
 // ── Trend ────────────────────────────────────────────────────────────────────
 
@@ -974,7 +438,7 @@ const BreakdownTab: React.FC<
  * <p>The shape is the information: a step on one day is a deployment or a setting change, a slope is
  * growth, and a single spike is usually a one-off job. Those three point at different people.
  */
-const TrendTab: React.FC<Omit<TabProps, 'format'> & { change: ResourceChange }> = ({
+const TrendTab: React.FC<TrendTabProps> = ({
   change,
   months,
   money,
@@ -987,8 +451,7 @@ const TrendTab: React.FC<Omit<TabProps, 'format'> & { change: ResourceChange }> 
         <Icon icon="mdi:chart-line" width={24} className="text-[rgba(0,0,0,0.2)] mx-auto mb-2" />
         <p className="text-[13px] text-[rgba(0,0,0,0.55)]">No daily series for {months.current}</p>
         <p className="text-[11.5px] text-[rgba(0,0,0,0.38)] mt-1 max-w-[380px] mx-auto leading-relaxed">
-          The month-over-month figures on the other tabs are unaffected — only the day-by-day shape is
-          missing, which some billing sources will not break down per resource.
+          Some billing sources will not break down cost per resource by day.
         </p>
       </div>
     );
@@ -1043,8 +506,7 @@ const TrendTab: React.FC<Omit<TabProps, 'format'> & { change: ResourceChange }> 
         Hover a bar for its date and cost. A step means something changed on that day — a deployment, a
         resize, a setting. A steady slope is growth. A single spike is usually a one-off job. Green bars
         are credits or refunds landing on that day. This total is every charge type, so it matches the
-        resource&apos;s figure in the table and can exceed the usage-only lines on{' '}
-        <span className="font-medium">Breakdown</span>.
+        resource&apos;s figure in the table.
       </p>
     </div>
   );

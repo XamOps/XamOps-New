@@ -189,7 +189,7 @@ const drawer = (
     accountId={over.accountId === undefined ? ACCOUNT : over.accountId}
     period="2026-10"
     onClose={() => undefined}
-    // No resource-change payload: the other three tabs cannot answer, which is the normal state in
+    // No resource-change payload: the other tabs cannot answer, which is the normal state in
     // demo mode and must not hide a tab that works.
     fetcher={() => Promise.resolve(null)}
     insightName="resource-change"
@@ -248,12 +248,12 @@ const SILENT_UNLESS_READ = [
  * that is not one.
  */
 describe('the Connectivity tab', () => {
-  it('is the fourth tab, after Trend', async () => {
+  it('is the second tab, after Trend', async () => {
     renderWithQuery(drawer(fetchers()));
 
     const tabs = await screen.findAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual([
-      'Change', 'Breakdown', 'Trend', 'Connectivity',
+      'Trend', 'Connectivity',
     ]);
   });
 
@@ -261,7 +261,7 @@ describe('the Connectivity tab', () => {
     renderWithQuery(drawer(null));
 
     const tabs = await screen.findAllByRole('tab');
-    expect(tabs).toHaveLength(3);
+    expect(tabs).toHaveLength(1);
     expect(screen.queryByRole('tab', { name: 'Connectivity' })).not.toBeInTheDocument();
   });
 
@@ -692,7 +692,7 @@ describe('the Connectivity tab', () => {
     await userEvent.click(await screen.findByRole('button', { name: /attached to prod-web-01/ }));
 
     // The banner names what is being shown and where it was reached from; the drawer's own header
-    // is not rewritten, because the other three tabs did not move.
+    // is not rewritten, because the other tabs did not move.
     await screen.findByLabelText('Showing prod-web-01, reached from prod-web-01-data');
     expect(header.textContent).toBe('prod-web-01-data');
     await waitFor(() => expect(read.costs).toHaveBeenCalledTimes(2));
@@ -839,7 +839,7 @@ describe('the Connectivity tab', () => {
     await openTab();
     await waitFor(() => expect(read.costs).toHaveBeenCalledTimes(1));
 
-    await userEvent.click(screen.getByRole('tab', { name: 'Change' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Trend' }));
     await openTab();
 
     expect(read.graph).toHaveBeenCalledTimes(1);
@@ -948,7 +948,7 @@ describe('the Connectivity tab', () => {
       const surface = flowSurface();
       // 300 for the focus, the model's own 84px column gap, 300 for the peer column. The drawer
       // itself does not grow: at `w-full` on a phone the column past the right edge is reached by
-      // scrolling the flow, not by widening a dialog the other three tabs share.
+      // scrolling the flow, not by widening a dialog the other tabs share.
       expect(surface.style.width).toBe('684px');
       expect(surface.parentElement).toHaveClass('overflow-x-auto');
     });
@@ -966,7 +966,7 @@ describe('the Connectivity tab', () => {
     // later, and the cost fetcher is never called with the previous focus.
     expect(screen.queryByLabelText('Showing prod-web-01, reached from prod-web-01-data'))
       .not.toBeInTheDocument();
-    expect(await screen.findByRole('tab', { name: 'Change' }))
+    expect(await screen.findByRole('tab', { name: 'Trend' }))
       .toHaveAttribute('aria-selected', 'true');
   });
 }, 20_000);

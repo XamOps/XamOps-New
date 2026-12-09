@@ -550,7 +550,6 @@ const Sidebar: React.FC = () => {
                 icon="fas fa-film"
                 label="MediaOps"
                 gradientClass="from-pink-500 to-rose-600"
-                badge="Beta"
                 isOpen={openDropdown === 'mediaops'}
                 onToggle={() => toggleDropdown('mediaops')}
               >

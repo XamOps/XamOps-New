@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, Minus, TriangleAlert, X } from 'lucide-react';
 import type { XpForecast, XpHealth, XpHeatTile, XpLogHistogramResponse, XpSeverity } from '../../../types/xampulse';
 import { HEALTH_LABEL, HEALTH_VAR, useCountUp } from '../ui/ui';
-import { formatClock, formatCount } from '../../../utils/xampulse/format';
+import { formatCount, formatDateTime } from '../../../utils/xampulse/format';
 import { linearPath } from './TimeSeriesChart';
 
 /** Tiny inline trend line with a soft fade underneath, for dense table rows. */
@@ -121,20 +121,20 @@ export const LogRibbon: React.FC<{ data: XpLogHistogramResponse; height?: number
       </svg>
       {hb && hover !== null && !drag && (
         <div className="xp-tip" style={{ left: Math.min(W - 170, Math.max(0, hover * slot + 12)), top: -6 }} aria-hidden="true">
-          <div className="xp-tip__t">{formatClock(hb.t)}</div>
+          <div className="xp-tip__t">{formatDateTime(hb.t)}</div>
           <div className="xp-tip__r"><span className="xp-dot" style={{ color: 'var(--xp-fill-volume)' }} />lines<span className="xp-tip__v">{formatCount(totals[hover])}</span></div>
           <div className="xp-tip__r"><span className="xp-dot" style={{ color: 'var(--xp-fill-warn)' }} />warn<span className="xp-tip__v">{formatCount(hb.counts.WARN ?? 0)}</span></div>
           <div className="xp-tip__r"><span className="xp-dot" style={{ color: 'var(--xp-fill-crit)' }} />error<span className="xp-tip__v" style={{ color: (hb.counts.ERROR ?? 0) + (hb.counts.FATAL ?? 0) > 0 ? 'var(--xp-crit)' : undefined }}>{formatCount((hb.counts.ERROR ?? 0) + (hb.counts.FATAL ?? 0))}</span></div>
         </div>
       )}
       <div className="xp-axis-row">
-        <span>{formatClock(data.buckets[0].t).slice(0, 5)}</span>
+        <span>{formatDateTime(data.buckets[0].t).replace(/:\d{2}$/, '')}</span>
         <span className="xp-legend" style={{ fontFamily: 'var(--xp-font)' }}>
           <span className="xp-legend__item"><span className="xp-dot" style={{ color: 'var(--xp-fill-volume)' }} aria-hidden="true" />info</span>
           <span className="xp-legend__item"><span className="xp-dot" style={{ color: 'var(--xp-fill-warn)' }} aria-hidden="true" />warn</span>
           <span className="xp-legend__item"><span className="xp-dot" style={{ color: 'var(--xp-fill-crit)' }} aria-hidden="true" />error</span>
         </span>
-        <span>{formatClock(data.buckets[n - 1].t).slice(0, 5)}</span>
+        <span>{formatDateTime(data.buckets[n - 1].t).replace(/:\d{2}$/, '')}</span>
       </div>
     </div>
   );
