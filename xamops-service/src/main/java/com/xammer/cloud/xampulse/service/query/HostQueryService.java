@@ -148,7 +148,7 @@ public class HostQueryService {
             case "mem" -> Comparator.comparing(XpHostRow::memPct, valueOrder(desc));
             case "disk" -> Comparator.comparing(XpHostRow::diskPct, valueOrder(desc));
             case "lastSeen" -> Comparator.comparing(XpHostRow::lastSeenAt, valueOrder(desc));
-            // Health order is operational severity, not the nullable score: CRIT, WARN, NO_DATA, OK.
+            // Health order is operational severity, not the nullable score: CRIT, WARN, OK, then NO_DATA.
             default -> {
                 Comparator<XpHostRow> health = Comparator.comparingInt(row -> healthRank(row.health()));
                 if (desc) {
@@ -168,8 +168,8 @@ public class HostQueryService {
         return switch (value) {
             case CRIT -> 0;
             case WARN -> 1;
-            case NO_DATA -> 2;
-            case OK -> 3;
+            case OK -> 2;
+            case NO_DATA -> 3;
         };
     }
 

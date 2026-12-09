@@ -15,7 +15,7 @@ import { DiskFleetCard } from '../../components/XamPulse/hosts/DiskFleetCard';
 type SortKey = 'name' | 'health' | 'cpuPct' | 'memPct' | 'diskPct' | 'lastSeenAt';
 type ColKey = 'disk' | 'net' | 'load' | 'type';
 const SORT_API: Record<SortKey, string> = { name: 'name', health: 'health', cpuPct: 'cpu', memPct: 'mem', diskPct: 'disk', lastSeenAt: 'lastSeen' };
-const HEALTH_RANK = { CRIT: 0, WARN: 1, NO_DATA: 2, OK: 3 } as const;
+const HEALTH_RANK = { CRIT: 0, WARN: 1, OK: 2, NO_DATA: 3 } as const;
 const PAGE_SIZE = 10;
 
 /** Up to three customer tags under the host id (Name is already the title); the full set in the tooltip. */
