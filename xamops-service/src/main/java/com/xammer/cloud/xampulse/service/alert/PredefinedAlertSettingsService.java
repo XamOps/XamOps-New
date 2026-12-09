@@ -2,6 +2,7 @@ package com.xammer.cloud.xampulse.service.alert;
 
 import com.xammer.cloud.security.ClientUserDetails;
 import com.xammer.cloud.xampulse.domain.XpPredefinedAlertSetting;
+import com.xammer.cloud.xampulse.dto.XpEmailRecipients;
 import com.xammer.cloud.xampulse.dto.XpPredefinedAlert;
 import com.xammer.cloud.xampulse.exception.XamPulseException;
 import com.xammer.cloud.xampulse.repository.XpPredefinedAlertSettingRepository;
@@ -26,8 +27,20 @@ import java.util.Map;
 public class PredefinedAlertSettingsService {
 
     /** What is in force for one predefined alert in one account. */
-    public record Effective(boolean enabled, Double threshold, boolean email) {
-        static final Effective DEFAULT = new Effective(true, null, true);
+    public record Effective(boolean enabled, Double threshold, boolean email, XpEmailRecipients recipients) {
+        static final Effective DEFAULT = new Effective(true, null, true, null);
+
+        public Effective(boolean enabled, Double threshold, boolean email) {
+            this(enabled, threshold, email, null);
+        }
+    }
+
+    /** Checks and reads each alert's own email recipients; absent in some tests, where no alert has any. */
+    private AlertRecipientService recipients;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRecipients(AlertRecipientService recipients) {
+        this.recipients = recipients;
     }
 
     private final XpPredefinedAlertSettingRepository settings;
@@ -75,6 +88,14 @@ public class PredefinedAlertSettingsService {
                 throw XamPulseException.invalid(d.title() + ": the threshold must be between " + fmt(t.min()) + " and " + fmt(t.max()) + " " + t.unit() + ".");
             }
         }
+        // An empty list (nobody picked) puts the alert back on the account's alert email.
+        XpEmailRecipients own = null;
+        if (change.emailRecipients() != null) {
+            if (recipients == null) {
+                throw XamPulseException.invalid("Choosing email recipients is not available.");
+            }
+            own = recipients.normalize(accountId, change.emailRecipients());
+        }
         XpPredefinedAlertSetting s = settings.findByCloudAccountIdAndConditionKey(accountId, key).orElseGet(() -> {
             XpPredefinedAlertSetting fresh = new XpPredefinedAlertSetting();
             fresh.setCloudAccountId(accountId);
@@ -90,6 +111,9 @@ public class PredefinedAlertSettingsService {
         if (change.threshold() != null) {
             double dflt = catalog.threshold(key).map(PredefinedAlertCatalog.Threshold::defaultValue).orElse(Double.NaN);
             s.setThreshold(change.threshold() == dflt ? null : change.threshold());
+        }
+        if (change.emailRecipients() != null) {
+            s.setEmailRecipientsEnc(own == null ? null : recipients.write(own));
         }
         s.setUpdatedBy(user == null ? null : user.getId());
         s.setUpdatedAt(clock.instant());
@@ -110,7 +134,7 @@ public class PredefinedAlertSettingsService {
         Map<String, Effective> out = new HashMap<>();
         try {
             for (XpPredefinedAlertSetting s : settings.findByCloudAccountId(accountId)) {
-                out.put(s.getConditionKey(), new Effective(s.isEnabled(), s.getThreshold(), s.isEmail()));
+                out.put(s.getConditionKey(), new Effective(s.isEnabled(), s.getThreshold(), s.isEmail(), ownRecipients(s)));
             }
         } catch (RuntimeException e) {
             return Map.of();
@@ -125,10 +149,15 @@ public class PredefinedAlertSettingsService {
     private XpPredefinedAlert view(long accountId, PredefinedAlertCatalog.Definition d, XpPredefinedAlertSetting s) {
         PredefinedAlertCatalog.Threshold t = catalog.threshold(d.key()).orElse(null);
         Double threshold = t == null ? null : s != null && s.getThreshold() != null ? s.getThreshold() : t.defaultValue();
-        boolean customized = s != null && (!s.isEnabled() || !s.isEmail() || s.getThreshold() != null);
+        XpEmailRecipients own = ownRecipients(s);
+        boolean customized = s != null && (!s.isEnabled() || !s.isEmail() || s.getThreshold() != null || own != null);
         return new XpPredefinedAlert(accountId, d.key(), d.title(), catalog.description(d, threshold), d.severity(),
                 s == null || s.isEnabled(), s == null || s.isEmail(), threshold, t == null ? null : t.defaultValue(),
-                t == null ? null : t.unit(), t == null ? null : t.min(), t == null ? null : t.max(), customized);
+                t == null ? null : t.unit(), t == null ? null : t.min(), t == null ? null : t.max(), customized, own);
+    }
+
+    private XpEmailRecipients ownRecipients(XpPredefinedAlertSetting s) {
+        return s == null || recipients == null ? null : recipients.read(s.getEmailRecipientsEnc());
     }
 
     private PredefinedAlertCatalog.Definition definition(String key) {

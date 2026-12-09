@@ -26,7 +26,8 @@ public class PredefinedAlertEvaluator {
     private static final Logger log = LoggerFactory.getLogger(PredefinedAlertEvaluator.class);
 
     private record Signal(String conditionKey, String resourceKey, String instanceId, String title, String text,
-                          String severity, Instant sourceAt, int occurrences, boolean immediate, boolean email) {}
+                          String severity, Instant sourceAt, int occurrences, boolean immediate, boolean email,
+                          com.xammer.cloud.xampulse.dto.XpEmailRecipients recipients) {}
 
     private final XpAccountConfigRepository configs;
     private final PredefinedAlertCatalog catalog;
@@ -101,7 +102,7 @@ public class PredefinedAlertEvaluator {
                         String instanceId = AlertEvaluator.instanceOf(observation.group());
                         process(accountId, new Signal(definition.key(), observation.group(), instanceId,
                                 definition.title(), catalog.describe(definition, observation), classification.severity(),
-                                now, 1, classification.immediate(), mine.email()), now);
+                                now, 1, classification.immediate(), mine.email(), mine.recipients()), now);
                     } catch (RuntimeException e) {
                         log.warn("XamPulse predefined condition {} failed for account {}: {}", definition.key(), accountId,
                                 e.getClass().getSimpleName());
@@ -132,7 +133,7 @@ public class PredefinedAlertEvaluator {
                     String resource = fact.instanceId() + "|" + fact.container();
                     process(accountId, new Signal(key, resource, fact.instanceId(), definition.title(),
                             fact.title() + ". " + fact.detail(), definition.severity(), fact.ts(),
-                            (int) Math.max(1, fact.count()), definition.immediate(), mine.email()), now);
+                            (int) Math.max(1, fact.count()), definition.immediate(), mine.email(), mine.recipients()), now);
                 } catch (RuntimeException e) {
                     log.warn("XamPulse predefined container fact failed for account {}: {}", accountId,
                             e.getClass().getSimpleName());
@@ -155,8 +156,9 @@ public class PredefinedAlertEvaluator {
         for (PredefinedHostSignals.Hit hit : hits) {
             try {
                 PredefinedAlertCatalog.Definition definition = catalog.definition(hit.key());
+                PredefinedAlertSettingsService.Effective mine = PredefinedAlertSettingsService.of(effective, hit.key());
                 process(accountId, new Signal(hit.key(), hit.instanceId(), hit.instanceId(), definition.title(), hit.text(),
-                        definition.severity(), now, 1, definition.immediate(), PredefinedAlertSettingsService.of(effective, hit.key()).email()), now);
+                        definition.severity(), now, 1, definition.immediate(), mine.email(), mine.recipients()), now);
             } catch (RuntimeException e) {
                 log.warn("XamPulse predefined {} failed for account {}: {}", hit.key(), accountId, e.getClass().getSimpleName());
             }
@@ -187,13 +189,24 @@ public class PredefinedAlertEvaluator {
         if (!signal.email()) {
             return; // email switched off for this predefined alert: the incident is still opened and shown
         }
+        if (signal.recipients() != null) {
+            // Recipients chosen for this alert: they get the email instead of the account's alert email.
+            List<String> to = router.recipientAddresses(accountId, signal.recipients());
+            if (!to.isEmpty() && incidents.claimPredefinedEmail(accountId, incident.getId(), now)) {
+                router.routePredefinedTo(to, notification(accountId, incident, signal, now));
+            }
+            return;
+        }
         channels.firstEmailChannelId(accountId).ifPresent(channelId -> {
             if (incidents.claimPredefinedEmail(accountId, incident.getId(), now)) {
-                router.routePredefined(accountId, channelId,
-                        new Notification("FIRED", incident.getTitle(), signal.text(), incident.getSeverity(), accountId,
-                                signal.instanceId(), incident.getId(), "/xampulse/alerts?incident=" + incident.getId(), now));
+                router.routePredefined(accountId, channelId, notification(accountId, incident, signal, now));
             }
         });
+    }
+
+    private static Notification notification(Long accountId, XpIncident incident, Signal signal, Instant now) {
+        return new Notification("FIRED", incident.getTitle(), signal.text(), incident.getSeverity(), accountId,
+                signal.instanceId(), incident.getId(), "/xampulse/alerts?incident=" + incident.getId(), now);
     }
 
     private static XpPredefinedAlertState fresh(Long accountId, Signal signal) {

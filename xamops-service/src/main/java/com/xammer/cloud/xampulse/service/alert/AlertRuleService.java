@@ -34,6 +34,14 @@ public class AlertRuleService {
         this.mapper = objectMapper;
     }
 
+    /** Checks a rule's own email recipients; absent in some tests, where a rule keeps none. */
+    private AlertRecipientService recipients;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRecipients(AlertRecipientService recipients) {
+        this.recipients = recipients;
+    }
+
     public List<com.xammer.cloud.xampulse.dto.XpAlertRule> list(ClientUserDetails user, List<Long> accountIds) {
         List<com.xammer.cloud.xampulse.dto.XpAlertRule> out = new ArrayList<>();
         for (Long id : guard.requireAll(user, accountIds)) {
@@ -90,10 +98,17 @@ public class AlertRuleService {
         e.setSeverity(in.severity());
         e.setEnabled(in.enabled());
         e.setUpdatedAt(Instant.now());
+        // The rule's own email recipients are kept encrypted in their own column, never in the definition JSON.
+        com.xammer.cloud.xampulse.dto.XpRouting routing = in.routing();
+        com.xammer.cloud.xampulse.dto.XpEmailRecipients own = routing == null || recipients == null
+                ? null : recipients.normalize(e.getCloudAccountId(), routing.emailRecipients());
+        e.setEmailRecipientsEnc(AlertRecipientService.write(mapper, own));
+        com.xammer.cloud.xampulse.dto.XpRouting stored = routing == null ? null
+                : new com.xammer.cloud.xampulse.dto.XpRouting(routing.channelIds(), routing.createTicket(), routing.runbookUrl());
         try {
             // id/version live in columns; the JSON carries only the definition.
             e.setDefinitionJson(mapper.writeValueAsString(new com.xammer.cloud.xampulse.dto.XpAlertRule(null, null, in.name(),
-                    in.enabled(), in.severity(), in.scope(), in.condition(), in.grouping(), in.routing())));
+                    in.enabled(), in.severity(), in.scope(), in.condition(), in.grouping(), stored)));
         } catch (JsonProcessingException ex) {
             throw XamPulseException.invalid("The rule could not be saved.");
         }
@@ -102,8 +117,14 @@ public class AlertRuleService {
     public static com.xammer.cloud.xampulse.dto.XpAlertRule toDto(ObjectMapper mapper, XpAlertRule e) {
         try {
             com.xammer.cloud.xampulse.dto.XpAlertRule d = mapper.readValue(e.getDefinitionJson(), com.xammer.cloud.xampulse.dto.XpAlertRule.class);
+            com.xammer.cloud.xampulse.dto.XpEmailRecipients own = AlertRecipientService.read(mapper, e.getEmailRecipientsEnc());
+            com.xammer.cloud.xampulse.dto.XpRouting routing = d.routing();
+            if (own != null) {
+                routing = routing == null ? new com.xammer.cloud.xampulse.dto.XpRouting(List.of(), false, null, own)
+                        : new com.xammer.cloud.xampulse.dto.XpRouting(routing.channelIds(), routing.createTicket(), routing.runbookUrl(), own);
+            }
             return new com.xammer.cloud.xampulse.dto.XpAlertRule(e.getId(), e.getVersion(), e.getName(), e.isEnabled(), e.getSeverity(),
-                    d.scope(), d.condition(), d.grouping(), d.routing());
+                    d.scope(), d.condition(), d.grouping(), routing);
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Stored rule " + e.getId() + " could not be read");
         }

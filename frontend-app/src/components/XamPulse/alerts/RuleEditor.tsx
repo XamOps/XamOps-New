@@ -4,11 +4,12 @@ import { XpApiError } from '../../../api/xampulseErrors';
 import { describeRule, xampulseAlertsApi } from '../../../api/xampulseAlertsApi';
 import { useApmServices, useHosts } from '../../../hooks/xampulse/useXamPulseQueries';
 import { outsideKey } from '../../../utils/xampulse/apm';
-import type { XpAlertRule, XpChannel, XpConditionType } from '../../../types/xampulse';
+import type { XpAlertRule, XpChannel, XpConditionType, XpEmailRecipients } from '../../../types/xampulse';
 import { Card, ErrorState, friendlyError } from '../ui/ui';
 import { BacktestPanel } from './BacktestPanel';
+import { EmailRecipientsDialog } from './EmailRecipientsDialog';
 import {
-  EMAIL_PATTERN, HOLDS, WATCHES, WINDOWS, defaults, emailChannelIds, fromCondition, sendsEmail, simpleName, toCondition, watchById, withEmail,
+  EMAIL_PATTERN, HOLDS, WATCHES, WINDOWS, defaults, emailChannelIds, fromCondition, recipientCount, recipientSummary, sendsEmail, simpleName, toCondition, watchById, withEmail,
   type Direction, type Simple, type WatchId,
 } from './watches';
 
@@ -62,6 +63,9 @@ export const RuleEditor: React.FC<Props> = ({ initial, channels, onSaved, onCanc
   const [nameTouched, setNameTouched] = useState(initial.id !== undefined);
   const [emailOn, setEmailOn] = useState(() => sendsEmail(initial, channels));
   const [emailTo, setEmailTo] = useState(userEmail ?? '');
+  // The rule's own recipients (chosen in the pop-up); null: the account's alert email.
+  const [recipients, setRecipients] = useState<XpEmailRecipients | null>(() => (recipientCount(initial.routing.emailRecipients) > 0 ? initial.routing.emailRecipients! : null));
+  const [picking, setPicking] = useState(false);
   const [pickServers, setPickServers] = useState((initial.scope.instanceIds?.length ?? 0) > 0);
   const [serverFilter, setServerFilter] = useState('');
   const hosts = useHosts(pickServers ? rule.scope.accountIds : [], { size: 200 });
@@ -85,7 +89,7 @@ export const RuleEditor: React.FC<Props> = ({ initial, channels, onSaved, onCanc
 
   const emailChannels = channels.filter((ch) => ch.kind === 'EMAIL');
   const otherChannels = channels.filter((ch) => ch.kind !== 'EMAIL');
-  const needAddress = emailOn && emailChannels.length === 0;
+  const needAddress = emailOn && emailChannels.length === 0 && !recipients;
 
   const applySimple = (s: Simple) => {
     setSimple(s);
@@ -110,7 +114,8 @@ export const RuleEditor: React.FC<Props> = ({ initial, channels, onSaved, onCanc
         const ch = await xampulseAlertsApi.createChannel({ accountId: rule.scope.accountIds[0], kind: 'EMAIL', name: 'Alert emails', config: { to: [emailTo.trim()] } });
         createdEmail = ch.id;
       }
-      const toSave = { ...rule, routing: withEmail(rule, channels, emailOn, createdEmail) };
+      const withRecipients = { ...rule, routing: { ...rule.routing, emailRecipients: emailOn && recipients ? recipients : undefined } };
+      const toSave = { ...rule, routing: withEmail(withRecipients, channels, emailOn, createdEmail) };
       return toSave.id ? xampulseAlertsApi.updateRule(toSave) : xampulseAlertsApi.createRule(toSave);
     },
     onSuccess: onSaved,
@@ -253,9 +258,20 @@ export const RuleEditor: React.FC<Props> = ({ initial, channels, onSaved, onCanc
       )}
 
       <div className="xp-rule-email">
-        <label><input type="checkbox" checked={emailOn} onChange={(e) => setEmailOn(e.target.checked)} /> Email me when this alert fires</label>
-        {emailOn && emailChannels.length > 0 && (
-          <span className="xp-muted">Sent to {emailChannels[0].summary || emailChannels[0].name}. Change the address in Channels.</span>
+        <div className="xp-row" style={{ gap: 10 }}>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={emailOn} onChange={(e) => setEmailOn(e.target.checked)} /> Email me when this alert fires</label>
+          <button type="button" className="xp-btn xp-btn--sm" disabled={!emailOn} onClick={() => setPicking(true)}
+            title={emailOn ? 'Choose the team members and other addresses this alert emails' : 'Turn email on to choose who gets it'}>Choose recipients</button>
+        </div>
+        {emailOn && recipients && (
+          <span className="xp-muted">Sent to {recipientSummary(recipients)} chosen for this rule.</span>
+        )}
+        {emailOn && !recipients && emailChannels.length > 0 && (
+          <span className="xp-muted">Sent to {emailChannels[0].summary || emailChannels[0].name}. Change the address in Channels, or choose recipients for this rule.</span>
+        )}
+        {picking && (
+          <EmailRecipientsDialog accountId={rule.scope.accountIds[0]} title={`Who gets the email for "${rule.name || 'this rule'}"`} initial={recipients}
+            onSave={(r) => { setRecipients(r && recipientCount(r) > 0 ? r : null); setPicking(false); }} onClose={() => setPicking(false)} />
         )}
         {needAddress && (
           <div className="xp-field"><label htmlFor="r-email">Send to</label>

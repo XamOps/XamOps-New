@@ -1,4 +1,4 @@
-import type { XpAlertRule, XpChannel } from '../../../types/xampulse';
+import type { XpAlertRule, XpChannel, XpEmailRecipients } from '../../../types/xampulse';
 
 /**
  * The simple rule form: what to watch, picked from a list, turned into the condition the server evaluates.
@@ -191,18 +191,35 @@ export function simpleSentence(s: Simple): string {
 
 export const emailChannelIds = (channels: XpChannel[]): number[] => channels.filter((c) => c.kind === 'EMAIL').map((c) => c.id);
 
-/** Whether the rule sends email: one of its channels is an email channel. */
+/** How many people and addresses a recipient list holds (0 for none). */
+export const recipientCount = (r?: XpEmailRecipients | null): number => (r ? r.userIds.length + r.emails.length : 0);
+
+/** "2 people and 1 other address", for a recipient list. */
+export function recipientSummary(r: XpEmailRecipients): string {
+  const people = r.userIds.length;
+  const other = r.emails.length;
+  const parts = [people ? `${people} ${people === 1 ? 'person' : 'people'}` : '', other ? `${other} other ${other === 1 ? 'address' : 'addresses'}` : ''].filter(Boolean);
+  return parts.join(' and ');
+}
+
+/** Whether the rule sends email: it has its own recipients, or one of its channels is an email channel. */
 export const sendsEmail = (r: XpAlertRule, channels: XpChannel[]): boolean => {
+  if (recipientCount(r.routing.emailRecipients) > 0) return true;
   const ids = new Set(emailChannelIds(channels));
   return r.routing.channelIds.some((id) => ids.has(id));
 };
 
-/** The rule's channels with email switched on (one email channel added) or off (every email channel removed). */
+/**
+ * The rule's routing with email switched on or off. On: the rule's own recipients when it has them, else one email
+ * channel added. Off: every email channel and the rule's own recipients removed.
+ */
 export function withEmail(r: XpAlertRule, channels: XpChannel[], on: boolean, emailChannelId?: number): XpAlertRule['routing'] {
+  const { emailRecipients, ...routing } = r.routing;
   const email = new Set(emailChannelIds(channels));
-  const rest = r.routing.channelIds.filter((id) => !email.has(id) && id !== emailChannelId);
+  const rest = routing.channelIds.filter((id) => !email.has(id) && id !== emailChannelId);
+  if (on && emailRecipients && recipientCount(emailRecipients) > 0) return { ...routing, channelIds: rest, emailRecipients };
   const add = on ? (emailChannelId ?? emailChannelIds(channels)[0]) : undefined;
-  return { ...r.routing, channelIds: add === undefined ? rest : [...rest, add] };
+  return { ...routing, channelIds: add === undefined ? rest : [...rest, add] };
 }
 
 export const EMAIL_PATTERN = /^[^@\s,;]{1,64}@[^@\s,;]{1,255}\.[^@\s,;]{2,}$/;

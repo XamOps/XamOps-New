@@ -1,5 +1,6 @@
 package com.xammer.cloud.xampulse.domain;
 
+import com.xammer.cloud.domain.converter.EncryptedStringConverter;
 import jakarta.persistence.*;
 import java.time.Instant;
 import lombok.Getter;
@@ -32,6 +33,10 @@ public class XpAlertRule {
 
     @Column(name = "definition_json", columnDefinition = "text")
     private String definitionJson;
+    /** Who the rule emails (XpEmailRecipients as JSON), encrypted; null: the account's alert email. */
+    @Column(name = "email_recipients_enc", columnDefinition = "text")
+    @Convert(converter = EncryptedStringConverter.class)
+    private String emailRecipientsEnc;
 
     @Version
     private long version;

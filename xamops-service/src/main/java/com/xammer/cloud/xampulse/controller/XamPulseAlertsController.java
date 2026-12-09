@@ -136,6 +136,25 @@ public class XamPulseAlertsController {
         return reset;
     }
 
+    // ---- email recipients (who an alert's email can go to) ----
+
+    private com.xammer.cloud.xampulse.service.alert.AlertRecipientService recipients;
+
+    @Autowired(required = false)
+    public void setRecipients(com.xammer.cloud.xampulse.service.alert.AlertRecipientService recipients) {
+        this.recipients = recipients;
+    }
+
+    /** The people of the account's team who can be picked to receive its alert emails. */
+    @GetMapping("/recipients")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public List<XpRecipientCandidate> listRecipients(@AuthenticationPrincipal ClientUserDetails user, @RequestParam Long accountId) {
+        if (recipients == null) {
+            throw com.xammer.cloud.xampulse.exception.XamPulseException.notFound();
+        }
+        return recipients.candidates(user, accountId);
+    }
+
     // ---- silences ----
 
     @GetMapping("/silences")

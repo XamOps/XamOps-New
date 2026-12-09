@@ -10,7 +10,7 @@ import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { Card, EmptyState, ErrorState, SkeletonBlock, friendlyError, TonePill, PageHead } from '../../components/XamPulse/ui/ui';
 import { PredefinedAlerts } from '../../components/XamPulse/alerts/PredefinedAlerts';
 import { RuleEditor, blankRule } from '../../components/XamPulse/alerts/RuleEditor';
-import { emailChannelIds, sendsEmail, withEmail } from '../../components/XamPulse/alerts/watches';
+import { emailChannelIds, recipientCount, recipientSummary, sendsEmail, withEmail } from '../../components/XamPulse/alerts/watches';
 import { useAuth } from '../../contexts/AuthContext';
 import { useIsXpAdmin } from '../../components/XamPulse/shell/useXamTabAccess';
 import { xamPulseHostPath, xamPulseServicePath } from '../../constants/xampulseTabs';
@@ -183,7 +183,9 @@ const RulesView: React.FC<{ initialPrefill: Partial<XpAlertRule['condition']> | 
                 <td>
                   <button type="button" role="switch" aria-checked={sendsEmail(r, channelList)} aria-label={`Email for ${r.name}`} className="xp-switch"
                     disabled={email.isPending || channels.isLoading}
-                    title={sendsEmail(r, channelList) ? `Emails go to ${emailTo?.summary ?? 'the alert email'}` : 'Send an email when this rule fires'}
+                    title={!sendsEmail(r, channelList) ? 'Send an email when this rule fires'
+                      : r.routing.emailRecipients && recipientCount(r.routing.emailRecipients) > 0 ? `Emails go to the ${recipientSummary(r.routing.emailRecipients)} chosen for this rule`
+                        : `Emails go to ${emailTo?.summary ?? 'the alert email'}`}
                     onClick={() => { if (!sendsEmail(r, channelList) && emailChannelIds(channelList).length === 0 && !userEmail) { setEditing(r); return; } email.mutate(r); }}>
                     <span className="xp-sr">{sendsEmail(r, channelList) ? 'On' : 'Off'}</span>
                   </button>

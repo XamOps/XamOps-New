@@ -4,7 +4,7 @@ import { xampulseApi, XpApiError, isXpDemo } from '../../api/xampulseApi';
 import { xampulseSetupApi } from '../../api/xampulseSetupApi';
 import { xampulseAlertsApi, type IncidentListParams } from '../../api/xampulseAlertsApi';
 import type {
-  XpAccountRef, XpAlertRule, XpChange, XpDiskFleet, XpPredefinedAlert, XpChannel, XpContainerRow, XpContainerSummary, XpForecast, XpHostLimits, XpHostRow, XpHostSummary, XpIncident, XpInsight,
+  XpAccountRef, XpAlertRule, XpChange, XpDiskFleet, XpPredefinedAlert, XpRecipientCandidate, XpChannel, XpContainerRow, XpContainerSummary, XpForecast, XpHostLimits, XpHostRow, XpHostSummary, XpIncident, XpInsight,
   XpLogFacetsResponse, XpLogHistogramResponse, XpLogNoise, XpExplain, XpLogPatternsResponse, XpLogSearchResponse, XpMetricCatalogEntry,
   XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow, XpScope, XpSilence, XpStatus,
   XpTrustPanel, XpUsage, XpSetupOverview, XpInstanceCandidate, XpBucketCandidate, XpLogSource, XpAuditEntry, XpEvent, XpInvestigation, XpExposure, XpCostPerf, XpInfrastructure,
@@ -302,6 +302,12 @@ export function useRules(accountIds: number[]): UseQueryResult<XpAlertRule[], Xp
 export function usePredefinedAlerts(accountIds: number[]): UseQueryResult<XpPredefinedAlert[], XpApiError> {
   return useQuery<XpPredefinedAlert[], XpApiError>({ ...base, queryKey: ['xp', demoKey(), 'predefined-alerts', accountIds], enabled: accountIds.length > 0,
     queryFn: () => xampulseAlertsApi.predefined(accountIds) });
+}
+
+/** The team members who can be picked to receive one account's alert emails. */
+export function useAlertRecipients(accountId: number | undefined): UseQueryResult<XpRecipientCandidate[], XpApiError> {
+  return useQuery<XpRecipientCandidate[], XpApiError>({ ...base, queryKey: ['xp', demoKey(), 'alert-recipients', accountId], enabled: !!accountId,
+    queryFn: () => xampulseAlertsApi.recipients(accountId as number) });
 }
 export function useIncidents(scope: XpScope, params: IncidentListParams = {}): UseQueryResult<XpPage<XpIncident>, XpApiError> {
   return useQuery<XpPage<XpIncident>, XpApiError>({

@@ -1,7 +1,8 @@
 import { fromCondition, simpleSentence } from '../components/XamPulse/alerts/watches';
 import { xpGet, xpPost, xpRequest } from './xampulseApi';
 import type {
-  XpAlertPreview, XpAlertRule, XpChannel, XpChannelInput, XpIncident, XpIncidentAction, XpPage, XpPredefinedAlert, XpPredefinedAlertUpdate, XpSilence,
+  XpAlertPreview, XpAlertRule, XpChannel, XpChannelInput, XpIncident, XpIncidentAction, XpPage, XpPredefinedAlert, XpPredefinedAlertUpdate,
+  XpRecipientCandidate, XpSilence,
 } from '../types/xampulse';
 
 export type IncidentVerb = 'ack' | 'unack' | 'snooze' | 'resolve' | 'comment';
@@ -19,6 +20,8 @@ export const xampulseAlertsApi = {
     xpRequest<XpPredefinedAlert>('PUT', `/alerts/predefined/${encodeURIComponent(key)}`, { query: { accountId }, body: change }),
   resetPredefined: (accountId: number, key: string) =>
     xpRequest<XpPredefinedAlert>('DELETE', `/alerts/predefined/${encodeURIComponent(key)}`, { query: { accountId } }),
+  /** The team members who can be picked to receive this account's alert emails. */
+  recipients: (accountId: number) => xpGet<XpRecipientCandidate[]>('/alerts/recipients', { accountId }),
   incidents: (accountIds: number[], params: IncidentListParams = {}) => xpGet<XpPage<XpIncident>>('/alerts/incidents', { accountIds, ...params }),
   incident: (id: number) => xpGet<XpIncident>(`/alerts/incidents/${id}`),
   incidentAction: (id: number, verb: IncidentVerb, a: XpIncidentAction) => xpPost<XpIncident>(`/alerts/incidents/${id}/${verb}`, a),

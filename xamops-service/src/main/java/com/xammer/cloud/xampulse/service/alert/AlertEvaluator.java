@@ -237,6 +237,7 @@ public class AlertEvaluator {
         var channelIds = rule.routing() == null ? List.<Long>of() : rule.routing().channelIds();
         String link = "/xampulse/alerts" + (incidentId == null ? "" : "?incident=" + incidentId);
         router.route(entity.getCloudAccountId(), entity.getId(), group, dedupe, channelIds,
+                rule.routing() == null ? null : rule.routing().emailRecipients(),
                 new Notification(kind, rule.name(), text, rule.severity(), entity.getCloudAccountId(), instance, incidentId, link, now),
                 silenced, now);
     }

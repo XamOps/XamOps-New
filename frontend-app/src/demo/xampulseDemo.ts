@@ -14,7 +14,7 @@ import type {
   XpProcessRow, XpSeverity, XpSetupOverview, XpSilence, XpTrustPanel, XpUsage, XpScope, XpLogSearchRequest,
   XpLogFacetsRequest, XpLogHistogramRequest, XpLogPatternsRequest, XpLogPattern,
   XpAlertPreview, XpFiring, XpPeers, XpPeerMetric, XpInvestigation, XpHypothesis, XpExposure, XpCostPerf, XpRunbook, XpExplain, XpExplainContributor,
-  XpChannelInput, XpDisk, XpPredefinedAlert,
+  XpChannelInput, XpDisk, XpPredefinedAlert, XpEmailRecipients, XpRecipientCandidate,
 } from '../types/xampulse';
 import { toCondition, type Simple } from '../components/XamPulse/alerts/watches';
 import { diskFleet, diskStatusOf, hostDiskStatus } from '../utils/xampulse/disk';
@@ -104,7 +104,13 @@ const PREDEFINED: PredefinedDef[] = [
   ['ec2_event', 'Spot interruption or scheduled maintenance', 'HIGH', null, true, () => 'A Spot interruption notice, a rebalance recommendation or scheduled maintenance for the instance'],
   ['load_per_core', 'Load above core count', 'MEDIUM', ['x cores', 1.5, 1, 10], false, (v) => `1-minute load above ${v} times the CPU cores for 10 minutes`],
 ];
-const predefinedSettings: Record<string, { enabled?: boolean; email?: boolean; threshold?: number }> = {};
+const predefinedSettings: Record<string, { enabled?: boolean; email?: boolean; threshold?: number; emailRecipients?: XpEmailRecipients }> = {};
+/** The demo account's team, for choosing who an alert emails. */
+const DEMO_RECIPIENTS: XpRecipientCandidate[] = [
+  { userId: 1, name: 'demo.xamops@xammer.in', email: 'demo.xamops@xammer.in', you: true, primary: true },
+  { userId: 2, name: 'DEMO Priya', email: 'priya@example.com', you: false, primary: false },
+  { userId: 3, name: 'DEMO Rahul', email: 'rahul@example.com', you: false, primary: false },
+];
 function demoPredefined(): XpPredefinedAlert[] {
   return PREDEFINED.map(([key, title, severity, t, immediate, words]) => {
     const mine = predefinedSettings[key] ?? {};
@@ -112,7 +118,8 @@ function demoPredefined(): XpPredefinedAlert[] {
     return {
       accountId: ACCOUNT_ID, key, title, severity, enabled: mine.enabled ?? true, email: mine.email ?? true, threshold,
       defaultThreshold: t ? t[1] : null, unit: t ? t[0] : null, min: t ? t[2] : null, max: t ? t[3] : null,
-      customized: mine.enabled === false || mine.email === false || mine.threshold != null,
+      customized: mine.enabled === false || mine.email === false || mine.threshold != null || mine.emailRecipients != null,
+      emailRecipients: mine.emailRecipients ?? null,
       description: `${words(threshold ?? 0)}${immediate ? '; opens an incident at once.' : '; opens an incident when seen 3 times in 15 minutes.'}`,
     };
   });
@@ -1134,6 +1141,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
   }
   if (key === 'GET /runbooks') return { enabled: true, runbooks: DEMO_RUNBOOKS } as T;
   if (key === 'GET /alerts/predefined') return demoPredefined() as T;
+  if (key === 'GET /alerts/recipients') return DEMO_RECIPIENTS as T;
   const predefinedKey = /^(PUT|DELETE) \/alerts\/predefined\/([^/]+)$/.exec(key);
   if (predefinedKey) {
     const k = decodeURIComponent(predefinedKey[2]);
@@ -1142,14 +1150,15 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     if (predefinedKey[1] === 'DELETE') {
       delete predefinedSettings[k];
     } else {
-      const change = b as { enabled?: boolean; email?: boolean; threshold?: number };
+      const change = b as { enabled?: boolean; email?: boolean; threshold?: number; emailRecipients?: XpEmailRecipients };
       const t = def[3];
       if (change.threshold != null && (!t || change.threshold < t[2] || change.threshold > t[3])) {
         throw new XpApiError('XP_INVALID_REQUEST', t ? `${def[1]}: the threshold must be between ${t[2]} and ${t[3]} ${t[0]}.` : `${def[1]} has no threshold to set.`, 400, 'demo');
       }
       const cur = predefinedSettings[k] ?? {};
       predefinedSettings[k] = { ...cur, ...(change.enabled != null ? { enabled: change.enabled } : {}), ...(change.email != null ? { email: change.email } : {}),
-        ...(change.threshold != null ? { threshold: change.threshold === t?.[1] ? undefined : change.threshold } : {}) };
+        ...(change.threshold != null ? { threshold: change.threshold === t?.[1] ? undefined : change.threshold } : {}),
+        ...(change.emailRecipients != null ? { emailRecipients: change.emailRecipients.userIds.length + change.emailRecipients.emails.length > 0 ? change.emailRecipients : undefined } : {}) };
     }
     return demoPredefined().find((a) => a.key === k) as T;
   }
