@@ -69,7 +69,7 @@ class InsightMathTest {
         var lowConf = new AttentionRanker.Candidate("lowconf", "CRITICAL", "LOW", 1, now.minusSeconds(600), false, false);
         var ranked = ranker.rank(List.of(lowConf, wide, crit), now, 10);
         assertEquals(List.of("wide", "crit", "lowconf"), ranked.stream().map(r -> r.candidate().id()).toList());
-        // 8 * 1 * log10(11) vs 2 * 10 * log10(11)
+        // 8 * 1 * recency vs 2 * 10 * recency (same age)
         assertTrue(ranked.get(0).score() > ranked.get(1).score());
     }
 
@@ -84,10 +84,10 @@ class InsightMathTest {
     }
 
     @Test
-    void longerRunningItemsOutrankFresherOnesOfTheSameKind() {
+    void newerItemsOutrankOlderOnesOfTheSameKind() {
         var old = new AttentionRanker.Candidate("old", "HIGH", "HIGH", 1, now.minusSeconds(3 * 3600), false, false);
         var fresh = new AttentionRanker.Candidate("fresh", "HIGH", "HIGH", 1, now.minusSeconds(120), false, false);
-        assertEquals("old", ranker.rank(List.of(fresh, old), now, 5).get(0).candidate().id());
+        assertEquals("fresh", ranker.rank(List.of(fresh, old), now, 5).get(0).candidate().id());
     }
 
     // ---------------- narrative ----------------

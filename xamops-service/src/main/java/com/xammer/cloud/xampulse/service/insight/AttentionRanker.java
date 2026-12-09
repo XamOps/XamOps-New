@@ -8,7 +8,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Orders "needs attention" items: {@code impact = severity_weight x blast_radius x log10(1 + duration_min)},
+ * Orders "needs attention" items: {@code impact = severity_weight x blast_radius x recency}, where {@code recency = 1 / (1 + log10(1 + age_min))} (newer is higher),
  * {@code rank = impact x confidence}. Acknowledged or silenced items drop out entirely.
  */
 @Service("xpAttentionRanker")
@@ -31,7 +31,7 @@ public class AttentionRanker {
     static double score(Candidate c, Instant now) {
         // Unknown or very recent start counts as one minute so a fresh critical item still outranks a quiet one.
         double minutes = Math.max(1, Duration.between(c.since(), now).toSeconds() / 60.0);
-        double impact = severityWeight(c.severity()) * Math.max(1, c.blastRadius()) * Math.log10(1 + minutes);
+        double impact = severityWeight(c.severity()) * Math.max(1, c.blastRadius()) * (1.0 / (1.0 + Math.log10(1 + minutes)));
         return impact * confidenceWeight(c.confidence());
     }
 
