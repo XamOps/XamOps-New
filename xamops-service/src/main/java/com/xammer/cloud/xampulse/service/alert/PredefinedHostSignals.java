@@ -43,6 +43,8 @@ public class PredefinedHostSignals {
     static final Duration SUSTAINED = Duration.ofMinutes(10);
     static final Duration LATEST = Duration.ofMinutes(15);
     static final List<String> ALLOWANCES = List.of("bw_in", "bw_out", "pps", "conntrack", "linklocal");
+    /** Minutes of data a JVM needs in the window before it is judged: one that just started is not "stuck". */
+    static final int JVM_MIN_MINUTES = 4;
 
     /** One host that breached one predefined alert, and why in numbers. */
     public record Hit(String key, String instanceId, String text) {}
@@ -65,6 +67,8 @@ public class PredefinedHostSignals {
         run(out, accountId, PredefinedAlertCatalog.LOAD_PER_CORE, on,
                 () -> loadPerCore(rate(accountId, now, SUSTAINED, new MetricSpec("system.cpu.load_average.1m", "avg", List.of(), List.of())),
                         latest(accountId, now, List.of("xp.cpu.core.utilization")), threshold.apply(PredefinedAlertCatalog.LOAD_PER_CORE)));
+        run(out, accountId, PredefinedAlertCatalog.JVM_HEAP, on, () -> jvmHeap(accountId, now, threshold.apply(PredefinedAlertCatalog.JVM_HEAP)));
+        run(out, accountId, PredefinedAlertCatalog.JVM_GC, on, () -> jvmGc(accountId, now, threshold.apply(PredefinedAlertCatalog.JVM_GC)));
         boolean conntrack = Boolean.TRUE.equals(on.apply(PredefinedAlertCatalog.CONNTRACK_FULL));
         boolean files = Boolean.TRUE.equals(on.apply(PredefinedAlertCatalog.FILE_HANDLES));
         boolean ec2 = Boolean.TRUE.equals(on.apply(PredefinedAlertCatalog.EC2_EVENT));
@@ -217,6 +221,80 @@ public class PredefinedHostSignals {
             }
         });
         return out;
+    }
+
+    /**
+     * Each JVM whose heap never went below the limit over the last 5 minutes. The lowest point is the one right after a
+     * garbage collection, so a high floor means collecting no longer frees memory: OutOfMemoryError follows.
+     */
+    List<Hit> jvmHeap(Long accountId, Instant now, double pctLimit) {
+        QueryScope scope = QueryScope.of(List.of(accountId), now.minus(SHORT), now);
+        return jvmHeap(executor.query(builder.labelWindowAgg(scope, "xp.jvm.heap.utilization", "min", "jvm")),
+                latest(accountId, now, List.of("xp.jvm.heap.max")), pctLimit);
+    }
+
+    static List<Hit> jvmHeap(List<Map<String, Object>> floors, List<Map<String, Object>> maxRows, double pctLimit) {
+        Map<String, Double> max = new HashMap<>();
+        for (Map<String, Object> r : maxRows) {
+            String jvm = labels(Rows.s(r, "labels_key")).get("jvm");
+            Double v = Rows.dOrNull(r, "v");
+            if (jvm != null && v != null) {
+                max.put(Rows.s(r, "instance_id") + "\u0000" + jvm, v);
+            }
+        }
+        Map<String, List<String>> byHost = new TreeMap<>();
+        for (Map<String, Object> r : floors) {
+            String host = Rows.s(r, "g0");
+            String jvm = Rows.s(r, "g1");
+            Double floor = Rows.dOrNull(r, "v");
+            if (jvm.isEmpty() || floor == null || !Double.isFinite(floor) || Rows.l(r, "minutes") < JVM_MIN_MINUTES || floor * 100 < pctLimit) {
+                continue;
+            }
+            Double m = max.get(host + "\u0000" + jvm);
+            byHost.computeIfAbsent(host, k -> new ArrayList<>()).add(jvm + " never below " + pct(floor)
+                    + (m != null && m > 0 ? " of its " + bytes(m) + " maximum" : " of its maximum"));
+        }
+        List<Hit> out = new ArrayList<>();
+        byHost.forEach((host, jvms) -> out.add(new Hit(PredefinedAlertCatalog.JVM_HEAP, host,
+                "Java heap nearly full for 5 minutes, even right after garbage collection: " + String.join("; ", jvms)
+                        + ". The JVM fails with OutOfMemoryError when it runs out: find what holds the memory, or give it a larger -Xmx.")));
+        return out;
+    }
+
+    /** Each JVM that spent at least the limit's share of the last 5 minutes collecting garbage, all collectors together. */
+    List<Hit> jvmGc(Long accountId, Instant now, double pctLimit) {
+        QueryScope scope = QueryScope.of(List.of(accountId), now.minus(SHORT), now);
+        return jvmGc(executor.query(builder.counterIncreaseByLabel(scope, "xp.jvm.gc.time", "jvm")), pctLimit);
+    }
+
+    static List<Hit> jvmGc(List<Map<String, Object>> rows, double pctLimit) {
+        Map<String, List<String>> byHost = new TreeMap<>();
+        for (Map<String, Object> r : rows) {
+            String jvm = Rows.s(r, "g1");
+            Double inc = Rows.dOrNull(r, "inc");
+            Double secs = Rows.dOrNull(r, "secs");
+            if (jvm.isEmpty() || inc == null || secs == null || secs < (JVM_MIN_MINUTES - 1) * 60.0) {
+                continue;
+            }
+            double share = Math.min(1.0, inc / secs);
+            if (share * 100 >= pctLimit) {
+                byHost.computeIfAbsent(Rows.s(r, "g0"), k -> new ArrayList<>()).add(String.format(Locale.ROOT, "%s %s of the time (%.0f s in %.0f s)",
+                        jvm, pct(share), inc, secs));
+            }
+        }
+        List<Hit> out = new ArrayList<>();
+        byHost.forEach((host, jvms) -> out.add(new Hit(PredefinedAlertCatalog.JVM_GC, host,
+                "Java spent the last 5 minutes collecting garbage: " + String.join("; ", jvms)
+                        + ". Requests stall while it collects; this usually comes just before OutOfMemoryError.")));
+        return out;
+    }
+
+    /** Bytes as a person reads them (1024-based, as the JVM's -Xmx counts). */
+    static String bytes(double b) {
+        if (b >= 1L << 30) {
+            return String.format(Locale.ROOT, "%.1f GB", b / (1L << 30));
+        }
+        return String.format(Locale.ROOT, "%.0f MB", b / (1L << 20));
     }
 
     /** The kernel's connection tracking table against its size (new connections fail once it is full). */

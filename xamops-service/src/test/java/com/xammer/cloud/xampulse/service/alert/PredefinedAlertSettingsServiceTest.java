@@ -58,7 +58,7 @@ class PredefinedAlertSettingsServiceTest {
     @Test
     void everyPredefinedAlertIsListedWithItsDefaults() {
         List<XpPredefinedAlert> all = service.list(user, List.of(7L));
-        assertEquals(18, all.size());
+        assertEquals(20, all.size());
         XpPredefinedAlert cpu = one(PredefinedAlertCatalog.CPU_USAGE);
         assertTrue(cpu.enabled());
         assertTrue(cpu.email());
@@ -68,6 +68,11 @@ class PredefinedAlertSettingsServiceTest {
         assertEquals("CPU busy above 90% (5-minute average); opens an incident when seen 3 times in 15 minutes.", cpu.description());
         assertEquals("No data from a host for 5 minutes; opens an incident at once.", one(PredefinedAlertCatalog.HOST_UNREACHABLE).description());
         assertNull(one(PredefinedAlertCatalog.CONTAINER_DOWN).threshold(), "a container stopping has no threshold");
+        XpPredefinedAlert heap = one(PredefinedAlertCatalog.JVM_HEAP);
+        assertTrue(heap.enabled(), "on by default, like every predefined alert");
+        assertEquals(90.0, heap.threshold());
+        assertEquals("%", heap.unit());
+        assertEquals(20.0, one(PredefinedAlertCatalog.JVM_GC).threshold());
     }
 
     @Test

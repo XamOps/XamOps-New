@@ -33,6 +33,9 @@ public class PredefinedAlertCatalog {
     public static final String FILE_HANDLES = "file_handles";
     public static final String EC2_EVENT = "ec2_event";
     public static final String LOAD_PER_CORE = "load_per_core";
+    // Java runtime, from each JVM's own performance counters (agents with the JVM reader): judged per JVM, not per host.
+    public static final String JVM_HEAP = "jvm_heap";
+    public static final String JVM_GC = "jvm_gc";
 
     public record Definition(String key, String title, String severity, XpCondition condition, boolean immediate) {}
     public record Classification(String severity, boolean immediate) {}
@@ -69,7 +72,9 @@ public class PredefinedAlertCatalog {
             new Definition(RESOURCE_PRESSURE, "Sustained resource pressure", "MEDIUM", null, false),
             new Definition(FILE_HANDLES, "File handles near limit", "MEDIUM", null, false),
             new Definition(EC2_EVENT, "Spot interruption or scheduled maintenance", "HIGH", null, true),
-            new Definition(LOAD_PER_CORE, "Load above core count", "MEDIUM", null, false));
+            new Definition(LOAD_PER_CORE, "Load above core count", "MEDIUM", null, false),
+            new Definition(JVM_HEAP, "Java heap nearly full", "HIGH", null, false),
+            new Definition(JVM_GC, "Java stuck in garbage collection", "HIGH", null, false));
 
     private final HealthScoreService health;
 
@@ -118,7 +123,9 @@ public class PredefinedAlertCatalog {
             java.util.Map.entry(MEMORY_FORECAST, new Threshold("days", 7, 1, 90)),
             java.util.Map.entry(CONNTRACK_FULL, new Threshold("%", 90, 50, 99)),
             java.util.Map.entry(FILE_HANDLES, new Threshold("%", 90, 50, 99)),
-            java.util.Map.entry(LOAD_PER_CORE, new Threshold("x cores", 1.5, 1, 10)));
+            java.util.Map.entry(LOAD_PER_CORE, new Threshold("x cores", 1.5, 1, 10)),
+            java.util.Map.entry(JVM_HEAP, new Threshold("%", 90, 50, 99)),
+            java.util.Map.entry(JVM_GC, new Threshold("%", 20, 5, 90)));
 
     public java.util.Optional<Threshold> threshold(String key) {
         return java.util.Optional.ofNullable(THRESHOLDS.get(key));
@@ -168,6 +175,10 @@ public class PredefinedAlertCatalog {
             case FILE_HANDLES -> "Open file handles above " + v + "% of the system limit";
             case EC2_EVENT -> "A Spot interruption notice, a rebalance recommendation or scheduled maintenance for the instance";
             case LOAD_PER_CORE -> "1-minute load above " + v + " times the CPU cores for 10 minutes";
+            case JVM_HEAP -> "A Java process's heap stayed above " + v + "% of its maximum for 5 minutes, even right after garbage collection"
+                    + " (it is about to fail with OutOfMemoryError)";
+            case JVM_GC -> "A Java process spent more than " + v + "% of the last 5 minutes in garbage collection (its requests stall"
+                    + " while it collects; usually the step before OutOfMemoryError)";
             default -> definition.title();
         };
         return when + (definition.immediate() ? "; opens an incident at once." : "; opens an incident when seen 3 times in 15 minutes.");

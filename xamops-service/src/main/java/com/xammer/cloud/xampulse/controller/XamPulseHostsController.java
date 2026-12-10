@@ -2,12 +2,14 @@ package com.xammer.cloud.xampulse.controller;
 
 import com.xammer.cloud.security.ClientUserDetails;
 import com.xammer.cloud.xampulse.dto.XpChange;
+import com.xammer.cloud.xampulse.dto.XpHostJvms;
 import com.xammer.cloud.xampulse.dto.XpHostRow;
 import com.xammer.cloud.xampulse.dto.XpHostSummary;
 import com.xammer.cloud.xampulse.dto.XpPage;
 import com.xammer.cloud.xampulse.dto.XpProcessRow;
 import com.xammer.cloud.xampulse.service.insight.ChangeIntelligenceService;
 import com.xammer.cloud.xampulse.service.query.HostQueryService;
+import com.xammer.cloud.xampulse.service.query.JvmQueryService;
 import com.xammer.cloud.xampulse.service.query.ProcessQueryService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -32,11 +34,14 @@ public class XamPulseHostsController {
     private final HostQueryService hosts;
     private final ProcessQueryService processes;
     private final ChangeIntelligenceService changes;
+    private final JvmQueryService jvms;
 
-    public XamPulseHostsController(HostQueryService hosts, ProcessQueryService processes, ChangeIntelligenceService changes) {
+    public XamPulseHostsController(HostQueryService hosts, ProcessQueryService processes, ChangeIntelligenceService changes,
+                                   JvmQueryService jvms) {
         this.hosts = hosts;
         this.processes = processes;
         this.changes = changes;
+        this.jvms = jvms;
     }
 
     @GetMapping("/hosts")
@@ -90,6 +95,20 @@ public class XamPulseHostsController {
             throw com.xammer.cloud.xampulse.exception.XamPulseException.notFound();
         }
         return processes.topProcesses(user, accountId, instanceId, at);
+    }
+
+    /** The host's Java processes: heap, garbage collection and threads of each JVM, from its own performance counters. */
+    @GetMapping("/hosts/{instanceId}/jvm")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public XpHostJvms jvms(@AuthenticationPrincipal ClientUserDetails user,
+                           @PathVariable String instanceId,
+                           @RequestParam Long accountId,
+                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        if (!instanceId.matches(INSTANCE_ID)) {
+            throw com.xammer.cloud.xampulse.exception.XamPulseException.notFound();
+        }
+        return jvms.jvms(user, accountId, instanceId, from, to);
     }
 
     /** Change Intelligence for one host: what changed, newest first, each with what the measurements did after it. */

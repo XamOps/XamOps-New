@@ -4,7 +4,7 @@ import { xampulseApi, XpApiError, isXpDemo } from '../../api/xampulseApi';
 import { xampulseSetupApi } from '../../api/xampulseSetupApi';
 import { xampulseAlertsApi, type IncidentListParams } from '../../api/xampulseAlertsApi';
 import type {
-  XpAccountRef, XpAlertRule, XpChange, XpDiskFleet, XpPredefinedAlert, XpRecipientCandidate, XpChannel, XpContainerRow, XpContainerSummary, XpForecast, XpHostLimits, XpHostRow, XpHostSummary, XpIncident, XpInsight,
+  XpAccountRef, XpAlertRule, XpChange, XpDiskFleet, XpPredefinedAlert, XpRecipientCandidate, XpChannel, XpContainerRow, XpContainerSummary, XpForecast, XpHostJvms, XpHostLimits, XpHostRow, XpHostSummary, XpIncident, XpInsight,
   XpLogFacetsResponse, XpLogHistogramResponse, XpLogNoise, XpExplain, XpLogPatternsResponse, XpLogSearchResponse, XpMetricCatalogEntry,
   XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow, XpScope, XpSilence, XpStatus,
   XpTrustPanel, XpUsage, XpSetupOverview, XpInstanceCandidate, XpBucketCandidate, XpLogSource, XpAuditEntry, XpEvent, XpInvestigation, XpExposure, XpCostPerf, XpInfrastructure,
@@ -77,6 +77,13 @@ export function useHostLimits(accountId: number | undefined, instanceId: string 
   return useQuery<XpHostLimits, XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'limits', accountId, instanceId, from, to], enabled: accountId !== undefined && !!instanceId,
     queryFn: () => xampulseApi.hostLimits(accountId as number, instanceId as string, from, to),
+  });
+}
+
+export function useHostJvms(accountId: number | undefined, instanceId: string | undefined, from: string, to: string): UseQueryResult<XpHostJvms, XpApiError> {
+  return useQuery<XpHostJvms, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'jvm', accountId, instanceId, from, to], enabled: accountId !== undefined && !!instanceId,
+    queryFn: () => xampulseApi.hostJvms(accountId as number, instanceId as string, from, to),
   });
 }
 

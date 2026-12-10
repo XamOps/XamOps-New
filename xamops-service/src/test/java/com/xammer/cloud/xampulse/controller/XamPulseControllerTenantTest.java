@@ -112,7 +112,8 @@ class XamPulseControllerTenantTest {
                 new XamPulseEventsController(events),
                 new XamPulseUsageController(usage),
                 new XamPulseContainersController(new ContainerQueryService(scopes, executor), new ContainerDetailService(scopes, executor, logs, new com.xammer.cloud.xampulse.service.insight.ChangeIntelligenceService(scopes, executor))),
-                new XamPulseHostsController(hosts, processes, new com.xammer.cloud.xampulse.service.insight.ChangeIntelligenceService(scopes, executor)),
+                new XamPulseHostsController(hosts, processes, new com.xammer.cloud.xampulse.service.insight.ChangeIntelligenceService(scopes, executor),
+                        new com.xammer.cloud.xampulse.service.query.JvmQueryService(scopes, executor)),
                 new XamPulseArchiveSearchController(guard, archiveConfigs, archiveSearch),
                 new XamPulseOverviewController(overview),
                 new XamPulseInsightsController(insights),
@@ -173,6 +174,7 @@ class XamPulseControllerTenantTest {
         r.add(get(api + "/hosts").param("accountIds", String.valueOf(f)));
         r.add(get(api + "/hosts/i-1/summary?accountId=" + f + "&" + window()));
         r.add(get(api + "/hosts/i-1/processes?accountId=" + f));
+        r.add(get(api + "/hosts/i-1/jvm?accountId=" + f + "&" + window()));
         r.add(json(post(api + "/archive-searches"), "{\"scope\":" + scope(f) + ",\"query\":\"error\"}"));
         r.add(get(api + "/overview?accountIds=" + f + "&" + window()));
         r.add(get(api + "/health-score").param("accountId", String.valueOf(f)));

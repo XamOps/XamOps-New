@@ -75,4 +75,52 @@ class PredefinedHostSignalsTest {
         assertEquals("EC2 notice: Spot interruption notice (terminate at 2026-12-08T10:02:00Z).", hits.get(0).text());
         assertEquals("EC2 notice: 2 scheduled maintenance events.", hits.get(1).text());
     }
+
+    private static Map<String, Object> group(String instance, String jvm, Object... kv) {
+        Map<String, Object> r = new HashMap<>();
+        r.put("g0", instance);
+        r.put("g1", jvm);
+        for (int i = 0; i < kv.length; i += 2) {
+            r.put((String) kv[i], kv[i + 1]);
+        }
+        return r;
+    }
+
+    @Test
+    void javaHeapThatStaysFullEvenAfterCollectionIsNamedPerJvm() {
+        List<Map<String, Object>> floors = List.of(
+                group("i-a", "xamops-service", "v", 0.95, "minutes", 5L),
+                group("i-a", "billops", "v", 0.40, "minutes", 5L),          // collects back to 40%: healthy
+                group("i-b", "media-ops", "v", 0.97, "minutes", 2L),        // only 2 minutes seen: not judged yet
+                group("i-c", "app.jar", "v", 0.92, "minutes", 4L));
+        List<Map<String, Object>> max = List.of(latest("i-a", "xp.jvm.heap.max", "container.name=xamops-service,jvm=xamops-service", 2.0 * (1L << 30)));
+        List<PredefinedHostSignals.Hit> hits = PredefinedHostSignals.jvmHeap(floors, max, 90);
+        assertEquals(List.of("i-a", "i-c"), hits.stream().map(PredefinedHostSignals.Hit::instanceId).toList());
+        assertEquals(PredefinedAlertCatalog.JVM_HEAP, hits.get(0).key());
+        assertTrue(hits.get(0).text().startsWith("Java heap nearly full for 5 minutes, even right after garbage collection: "
+                + "xamops-service never below 95% of its 2.0 GB maximum. "), hits.get(0).text());
+        assertTrue(hits.get(1).text().contains("app.jar never below 92% of its maximum"), "no maximum reported, no size invented");
+        assertTrue(PredefinedHostSignals.jvmHeap(floors, max, 96).isEmpty(), "95% is under a 96% limit");
+    }
+
+    @Test
+    void javaStuckCollectingGarbageIsTheShareOfTimeAcrossCollectors() {
+        List<Map<String, Object>> rows = List.of(
+                group("i-a", "xamops-service", "inc", 90.0, "secs", 300.0),  // 30%
+                group("i-a", "billops", "inc", 3.0, "secs", 300.0),          // 1%
+                group("i-b", "media-ops", "inc", 170.0, "secs", 120.0),      // 2 minutes covered: not judged
+                group("i-c", "worker", "inc", 400.0, "secs", 240.0));        // capped at 100%
+        List<PredefinedHostSignals.Hit> hits = PredefinedHostSignals.jvmGc(rows, 20);
+        assertEquals(List.of("i-a", "i-c"), hits.stream().map(PredefinedHostSignals.Hit::instanceId).toList());
+        assertEquals(PredefinedAlertCatalog.JVM_GC, hits.get(0).key());
+        assertTrue(hits.get(0).text().startsWith("Java spent the last 5 minutes collecting garbage: xamops-service 30% of the time (90 s in 300 s)."),
+                hits.get(0).text());
+        assertTrue(hits.get(1).text().contains("worker 100% of the time"), hits.get(1).text());
+    }
+
+    @Test
+    void heapSizesReadAsTheJvmCountsThem() {
+        assertEquals("1.0 GB", PredefinedHostSignals.bytes(1L << 30));
+        assertEquals("512 MB", PredefinedHostSignals.bytes(512L << 20));
+    }
 }

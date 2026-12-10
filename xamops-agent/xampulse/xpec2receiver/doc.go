@@ -35,6 +35,22 @@
 //     the retransmitted share is packet loss or delay between this host and its peers.
 //   - xp.tcp.listen_queue (Sum, cumulative, monotonic, {connection}; attribute event=overflow|drop). From
 //     /proc/net/netstat: connections dropped because a listening socket's accept queue was full.
+//   - Java (JVM) runtime, from each HotSpot JVM's performance counters (/tmp/hsperfdata_<user>/<pid>, read through
+//     /proc/<pid>/root so JVMs in containers are found too; nothing attaches to the JVM). Every point carries jvm (the
+//     container's name, else the jar or main class; the pid is added only when two would share a name) and, in a
+//     container, container.name:
+//   - xp.jvm.heap.used (Gauge, By; attribute generation=young|old). Heap in use per generation.
+//   - xp.jvm.heap.committed, xp.jvm.heap.max (Gauge, By). Heap reserved now, and the most it may grow to (-Xmx).
+//   - xp.jvm.heap.utilization (Gauge, 1). Heap in use over its maximum, 0..1: near 1 even right after garbage
+//     collection, the JVM is about to fail with OutOfMemoryError.
+//   - xp.jvm.metaspace.used (Gauge, By). Class metadata, outside the heap.
+//   - xp.jvm.gc.time (Sum, cumulative, monotonic, s; attribute collector, as the JVM names it) and xp.jvm.gc.count
+//     (Sum, {collection}). Counted from the JVM's start (the start timestamp), so a restart is never a negative rate.
+//     The rate of gc.time is the share of time spent collecting.
+//   - xp.jvm.safepoint.time (Sum, s). Time every application thread was stopped, GC pauses included.
+//   - xp.jvm.threads (Gauge, {thread}; attribute state=live|daemon).
+//   - xp.jvm.uptime (Gauge, s), and xp.jvm.info (Gauge 1; attributes pid, version, vm, main). main is only the jar or
+//     main class: a command line's arguments often carry passwords and are never read past the first word.
 //
 // Every source is optional: a host without PSI, without an ENA interface, or not on EC2 simply produces no points
 // for that source (logged once), never an error every interval. ethtool statistics and /proc/pressure are readable

@@ -391,7 +391,7 @@ describe('XamPulsePage in demo mode', () => {
     renderAt('/xampulse/alerts?view=rules');
     const builtIn = await screen.findByRole('table', { name: /Built-in alerts/ }, { timeout: 5000 });
     const row = (title: string) => within(builtIn).getAllByRole('row').find((r) => r.textContent?.includes(title))!;
-    expect(within(builtIn).getAllByRole('row')).toHaveLength(19); // header + 18
+    expect(within(builtIn).getAllByRole('row')).toHaveLength(21); // header + 20
     expect(row('Spot interruption or scheduled maintenance')).toHaveTextContent('opens an incident at once');
     expect(row('Load above core count')).toHaveTextContent('1-minute load above 1.5 times the CPU cores');
     expect(within(row('Sustained resource pressure')).queryByRole('spinbutton')).toBeNull(); // no threshold to set

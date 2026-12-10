@@ -2,6 +2,7 @@ package com.xammer.cloud.xampulse.service.query;
 
 import com.xammer.cloud.xampulse.config.ClickHouseConnections;
 import com.xammer.cloud.xampulse.config.XamPulseProperties;
+import com.xammer.cloud.xampulse.service.alert.PredefinedHostSignalsAccess;
 import com.xammer.cloud.xampulse.service.insight.EventWriter;
 import com.xammer.cloud.xampulse.service.platform.JdbcClickHouseMutations;
 import com.xammer.cloud.xampulse.service.platform.JdbcClickHouseWrites;
@@ -775,6 +776,76 @@ class ClickHouseRoundTripIT {
         assertEquals(3, rows.size(), String.valueOf(rows));
         var socks = com.xammer.cloud.xampulse.service.insight.ExposureTestAccess.latest(rows);
         assertEquals(List.of("tcp|22|all|0.0.0.0", "tcp|6379|loopback|127.0.0.1"), socks, "the closed socket is not listening any more");
+    }
+
+    /**
+     * Java runtime end to end, shaped as the agent's JVM reader sends it: gauges per generation and state, collection
+     * time as one cumulative counter per collector, all labelled with the JVM. xamops-service never gets below 95% of
+     * its 2 GiB heap and its young collector adds 9 s every 30 s (30% of the time; the concurrent one adds nothing);
+     * billops is healthy. The host page must add the generations up and read the share exactly, and only
+     * xamops-service may trip the two predefined alerts.
+     */
+    @Test
+    void javaHeapAndGarbageCollectionArriveAndAreJudgedPerJvm() throws Exception {
+        long base = Instant.now().truncatedTo(ChronoUnit.MINUTES).minusSeconds(50 * 60).getEpochSecond();
+        String tenant = String.valueOf(T1);
+        String gauge = "INSERT INTO xp_land_metrics_gauge (ResourceAttributes, MetricName, Attributes, TimeUnix, Value) "
+                + "SELECT map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-jvm'), ?, map(%s), toDateTime64(? + number * 30, 9, 'UTC'), %s FROM numbers(21)";
+        String sum = "INSERT INTO xp_land_metrics_sum (ResourceAttributes, MetricName, Attributes, TimeUnix, Value, "
+                + "AggregationTemporality, IsMonotonic) SELECT map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-jvm'), 'xp.jvm.gc.time', map(%s), "
+                + "toDateTime64(? + number * 30, 9, 'UTC'), %s, 2, true FROM numbers(21)";
+        String svc = "'jvm', 'xamops-service', 'container.name', 'xamops-service'";
+        long gib = 1L << 30;
+        mutations.execute(gauge.formatted(svc + ", 'generation', 'young'", "toFloat64(" + (gib / 10) + ")"), List.of(tenant, "xp.jvm.heap.used", base));
+        mutations.execute(gauge.formatted(svc + ", 'generation', 'old'", "toFloat64(" + (gib * 18 / 10) + ")"), List.of(tenant, "xp.jvm.heap.used", base));
+        mutations.execute(gauge.formatted(svc, "toFloat64(" + (2 * gib) + ")"), List.of(tenant, "xp.jvm.heap.max", base));
+        mutations.execute(gauge.formatted(svc, "0.95 + (number % 2) * 0.03"), List.of(tenant, "xp.jvm.heap.utilization", base));
+        mutations.execute(gauge.formatted(svc + ", 'state', 'live'", "toFloat64(80)"), List.of(tenant, "xp.jvm.threads", base));
+        mutations.execute(gauge.formatted(svc + ", 'state', 'daemon'", "toFloat64(60)"), List.of(tenant, "xp.jvm.threads", base));
+        mutations.execute(gauge.formatted(svc + ", 'pid', '222', 'version', '25.0.1', 'vm', 'OpenJDK 64-Bit Server VM', 'main', 'app.jar'", "toFloat64(1)"),
+                List.of(tenant, "xp.jvm.info", base));
+        mutations.execute(sum.formatted(svc + ", 'collector', 'G1 young collection pauses'", "toFloat64(1000 + number * 9)"), List.of(tenant, base));
+        mutations.execute(sum.formatted(svc + ", 'collector', 'G1 concurrent cycle pauses'", "toFloat64(40)"), List.of(tenant, base));
+        mutations.execute(gauge.formatted("'jvm', 'billops', 'generation', 'old'", "toFloat64(" + (gib * 3 / 10) + ")"), List.of(tenant, "xp.jvm.heap.used", base));
+        mutations.execute(gauge.formatted("'jvm', 'billops'", "0.3"), List.of(tenant, "xp.jvm.heap.utilization", base));
+        mutations.execute(sum.formatted("'jvm', 'billops', 'collector', 'G1 young collection pauses'", "toFloat64(5 + number * 0.3)"), List.of(tenant, base));
+
+        QueryScope host = new QueryScope(List.of(T1), Instant.ofEpochSecond(base + 60), Instant.ofEpochSecond(base + 600),
+                List.of(), List.of("i-it-jvm"), List.of(), List.of());
+        JvmQueryService service = new JvmQueryService(null, executor);
+        com.xammer.cloud.xampulse.dto.XpHostJvms out = null;
+        for (int i = 0; i < 10 && (out == null || out.jvms().size() < 2 || out.jvms().get(1).gcSharePct() == null); i++) {
+            out = service.jvmsInScope(host, "i-it-jvm");
+            if (out.jvms().size() < 2 || out.jvms().get(1).gcSharePct() == null) {
+                Thread.sleep(300);
+            }
+        }
+        assertEquals(List.of("billops", "xamops-service"), out.jvms().stream().map(com.xammer.cloud.xampulse.dto.XpHostJvms.Jvm::name).toList());
+        var j = out.jvms().get(1);
+        assertEquals(1.9 * gib, j.heapUsedBytes(), 1.0, "young and old added up");
+        assertEquals(2.0 * gib, j.heapMaxBytes(), 1e-6);
+        assertEquals(95.0, j.heapFloorPct(), 1e-9, "the lowest point of the last 5 minutes");
+        assertEquals(30.0, j.gcSharePct(), 1e-9, "90 s of collection in 300 s; the idle collector adds nothing");
+        assertEquals(80.0, j.threadsLive());
+        assertEquals("222", j.pid());
+        assertEquals("xamops-service", j.container());
+        assertEquals("OpenJDK 64-Bit Server VM", j.vm());
+        assertFalse(j.series().isEmpty());
+        j.series().stream().filter(p -> p.heapUsedBytes() != null).forEach(p -> assertEquals(1.9 * gib, p.heapUsedBytes(), 1.0, "minute " + (p.t() - base) / 60));
+        j.series().stream().filter(p -> p.gcSharePct() != null).forEach(p -> assertEquals(30.0, p.gcSharePct(), 1e-9, "minute " + (p.t() - base) / 60));
+        assertEquals(1.0, out.jvms().get(0).gcSharePct(), 1e-9, "billops: 3 s in 300 s");
+        assertNull(out.jvms().get(0).container(), "not in a container");
+
+        QueryScope judged = QueryScope.of(List.of(T1), Instant.ofEpochSecond(base + 300), Instant.ofEpochSecond(base + 600));
+        List<PredefinedHostSignalsAccess.Hit> heap = PredefinedHostSignalsAccess.jvmHeap(
+                executor.query(builder.labelWindowAgg(judged, "xp.jvm.heap.utilization", "min", "jvm")),
+                executor.query(builder.latestMetrics(judged, base + 300, List.of("xp.jvm.heap.max"))), 90);
+        assertEquals(1, heap.size(), String.valueOf(heap));
+        assertTrue(heap.get(0).text().contains("xamops-service never below 95% of its 2.0 GB maximum"), heap.get(0).text());
+        List<PredefinedHostSignalsAccess.Hit> gc = PredefinedHostSignalsAccess.jvmGc(
+                executor.query(builder.counterIncreaseByLabel(judged, "xp.jvm.gc.time", "jvm")), 20);
+        assertEquals(1, gc.size(), String.valueOf(gc));
+        assertTrue(gc.get(0).text().contains("xamops-service 30% of the time (90 s in 300 s)"), gc.get(0).text());
     }
 
     private Map<Long, Double> awaitSeries(QueryScope scope, MetricSpec spec, TenantScopedQueryBuilder.MetricPlan plan, int expected)
