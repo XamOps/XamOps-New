@@ -34,6 +34,8 @@ public class HostUsageQueryService {
     static final String DISK_SCAN = "xp.disk.scan.duration";
     static final String DOCKER_USAGE = "xp.docker.disk.usage";
     static final String DOCKER_ITEM = "xp.docker.item.usage";
+    static final String DOCKER_REPO_USAGE = "xp.docker.repository.usage";
+    static final String DOCKER_REPO_IMAGES = "xp.docker.repository.images";
     static final List<String> KINDS = List.of("apps", "shared", "file_cache", "kernel_cache", "kernel", "other", "free");
     static final List<String> DOCKER_KINDS = List.of("images", "containers", "volumes", "build_cache", "logs");
     /** Memory is sent every scrape: "now" is the newest minute within this long before the range ends. */
@@ -186,7 +188,7 @@ public class HostUsageQueryService {
 
         Instant scanFrom = to.minus(DISK_RECENT);
         List<Map<String, Object>> rows = executor.query(builder.latestMetrics(range.withRange(scanFrom, to), scanFrom.getEpochSecond(),
-                List.of(DISK_DIR, DISK_SCAN, DOCKER_USAGE, DOCKER_ITEM)));
+                List.of(DISK_DIR, DISK_SCAN, DOCKER_USAGE, DOCKER_ITEM, DOCKER_REPO_USAGE, DOCKER_REPO_IMAGES)));
         // A filesystem's newest scan is when its root (path = mount point) was last reported; a folder deleted since an
         // earlier scan is left out because its last report is older.
         Map<String, Long> scanTs = new HashMap<>();
@@ -206,6 +208,8 @@ public class HostUsageQueryService {
         }
         Map<String, double[]> dockerKinds = new HashMap<>();
         List<XpHostDisk.Item> items = new ArrayList<>();
+        // repository -> {images in use, unused images, bytes in use, unused bytes}
+        Map<String, double[]> repos = new LinkedHashMap<>();
         for (Map<String, Object> r : rows) {
             Double v = Rows.dOrNull(r, "v");
             if (v == null || !Double.isFinite(v)) {
@@ -244,6 +248,13 @@ public class HostUsageQueryService {
                 case DOCKER_ITEM -> {
                     if (ts == dockerTs && l.get("item") != null) {
                         items.add(new XpHostDisk.Item(l.get("item"), l.getOrDefault("kind", ""), "true".equals(l.get("in_use")), Math.max(0, v)));
+                    }
+                }
+                case DOCKER_REPO_USAGE, DOCKER_REPO_IMAGES -> {
+                    String repo = l.get("repository");
+                    if (ts == dockerTs && repo != null && !repo.isEmpty()) {
+                        int slot = ("true".equals(l.get("in_use")) ? 0 : 1) + (DOCKER_REPO_USAGE.equals(Rows.s(r, "metric")) ? 2 : 0);
+                        repos.computeIfAbsent(repo, k -> new double[4])[slot] = Math.max(0, v);
                     }
                 }
                 default -> { }
@@ -289,7 +300,14 @@ public class HostUsageQueryService {
                 }
             }
             items.sort(Comparator.comparingDouble((XpHostDisk.Item i) -> -i.bytes()).thenComparing(XpHostDisk.Item::name));
-            docker = new XpHostDisk.Docker(Instant.ofEpochSecond(dockerTs), kinds, items);
+            List<XpHostDisk.Repository> repositories = new ArrayList<>();
+            repos.forEach((name, t) -> repositories.add(new XpHostDisk.Repository(name, (int) Math.round(t[0]), (int) Math.round(t[1]), t[2], t[3])));
+            // The ones with the most to delete first, "other" last.
+            repositories.sort(Comparator.comparing((XpHostDisk.Repository r) -> "other".equals(r.name()))
+                    .thenComparingDouble(r -> -r.unusedBytes())
+                    .thenComparingDouble(r -> -r.inUseBytes())
+                    .thenComparing(XpHostDisk.Repository::name));
+            docker = new XpHostDisk.Docker(Instant.ofEpochSecond(dockerTs), kinds, items, repositories);
         }
         return new XpHostDisk(instanceId, range.from(), to, out, docker);
     }

@@ -27,6 +27,8 @@ const (
 	MetricDiskScanDuration = "xp.disk.scan.duration"
 	MetricDockerDiskUsage  = "xp.docker.disk.usage"
 	MetricDockerItemUsage  = "xp.docker.item.usage"
+	MetricDockerRepoUsage  = "xp.docker.repository.usage"
+	MetricDockerRepoImages = "xp.docker.repository.images"
 )
 
 const (
@@ -40,6 +42,7 @@ const (
 	diskMaxHardLinks     = 200_000 // files with several names remembered, so each is counted once
 	diskFirstDelay       = 2 * time.Minute
 	dockerMaxItems       = 25
+	dockerMaxRepos       = 20 // image repositories named; the rest are added up as "other"
 )
 
 // Filesystems that hold data. Virtual ones (proc, tmpfs, a container's overlay), read-only images (squashfs) and the
@@ -77,10 +80,19 @@ type dockerItem struct {
 	Bytes float64
 }
 
+// dockerRepo is every image of one repository ("akshay172/xamops-service", each tag an image), in use and not: the
+// biggest items alone would miss the many small old tags that add up.
+type dockerRepo struct {
+	Name                    string
+	InUse, Unused           int
+	InUseBytes, UnusedBytes float64 // each image's own size: what it does not share with other images
+}
+
 type dockerUsage struct {
 	Root   string
 	Totals map[string][2]float64 // kind -> {total, reclaimable}
 	Items  []dockerItem
+	Repos  []dockerRepo
 	Bytes  float64 // all of it, as it sits in the data root
 }
 
@@ -280,6 +292,7 @@ func measureDocker(w *diskWalker, rep *dockerDiskReport) *dockerUsage {
 	// Images: every layer once (LayersSize). What no container uses could be deleted; an image's own size is what it
 	// does not share with others.
 	inUse := 0.0
+	repos := map[string]*dockerRepo{}
 	for _, im := range rep.Images {
 		own := im.Size
 		if im.Shared >= 0 {
@@ -290,8 +303,22 @@ func measureDocker(w *diskWalker, rep *dockerDiskReport) *dockerUsage {
 			inUse += own
 		}
 		items = append(items, dockerItem{Name: im.Name, Kind: "image", InUse: used, Bytes: nonNegative(own)})
+		name := imageRepository(im.Name)
+		r := repos[name]
+		if r == nil {
+			r = &dockerRepo{Name: name}
+			repos[name] = r
+		}
+		if used {
+			r.InUse++
+			r.InUseBytes += nonNegative(own)
+		} else {
+			r.Unused++
+			r.UnusedBytes += nonNegative(own)
+		}
 	}
 	add("images", rep.LayersSize, nonNegative(rep.LayersSize-inUse))
+	u.Repos = biggestRepos(repos)
 
 	// Containers: the writable layer (what the container wrote outside its volumes), and its folder, which holds its logs.
 	refs := map[string]bool{}
@@ -352,6 +379,45 @@ func measureDocker(w *diskWalker, rep *dockerDiskReport) *dockerUsage {
 		u.Items = append(u.Items, it)
 	}
 	return u
+}
+
+// imageRepository is an image name without its tag: "registry:5000/team/app" of "registry:5000/team/app:2". Untagged
+// images are one group.
+func imageRepository(name string) string {
+	if strings.HasPrefix(name, "untagged ") {
+		return "untagged"
+	}
+	if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
+		return name[:i]
+	}
+	return name
+}
+
+// biggestRepos orders repositories by all their images' size, biggest first, and adds up those past dockerMaxRepos as
+// "other".
+func biggestRepos(repos map[string]*dockerRepo) []dockerRepo {
+	out := make([]dockerRepo, 0, len(repos))
+	for _, r := range repos {
+		out = append(out, *r)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i].InUseBytes+out[i].UnusedBytes, out[j].InUseBytes+out[j].UnusedBytes
+		if a != b {
+			return a > b
+		}
+		return out[i].Name < out[j].Name
+	})
+	if len(out) <= dockerMaxRepos {
+		return out
+	}
+	rest := dockerRepo{Name: "other"}
+	for _, r := range out[dockerMaxRepos:] {
+		rest.InUse += r.InUse
+		rest.Unused += r.Unused
+		rest.InUseBytes += r.InUseBytes
+		rest.UnusedBytes += r.UnusedBytes
+	}
+	return append(out[:dockerMaxRepos:dockerMaxRepos], rest)
 }
 
 // diskWalker measures folders under one shared budget: entries per second, entries in all, and a deadline.
@@ -600,6 +666,21 @@ func (s *ec2Scraper) emitDisk(sm pmetric.ScopeMetrics, r diskResult) {
 			it := newGauge(sm, MetricDockerItemUsage, "By", "Docker's biggest images, container layers, container logs and volumes.")
 			for _, x := range r.Docker.Items {
 				gauge(it, x.Bytes, "item", clean(x.Name), "kind", x.Kind, "in_use", strconv.FormatBool(x.InUse))
+			}
+		}
+		if len(r.Docker.Repos) > 0 {
+			rb := newGauge(sm, MetricDockerRepoUsage, "By", "The images of each repository, in use by a container or not: each image's own size.")
+			rc := newGauge(sm, MetricDockerRepoImages, "{images}", "How many images each repository has, in use by a container or not.")
+			for _, x := range r.Docker.Repos {
+				name := clean(x.Name)
+				if x.InUse > 0 {
+					gauge(rb, x.InUseBytes, "repository", name, "in_use", "true")
+					gauge(rc, float64(x.InUse), "repository", name, "in_use", "true")
+				}
+				if x.Unused > 0 {
+					gauge(rb, x.UnusedBytes, "repository", name, "in_use", "false")
+					gauge(rc, float64(x.Unused), "repository", name, "in_use", "false")
+				}
 			}
 		}
 	}

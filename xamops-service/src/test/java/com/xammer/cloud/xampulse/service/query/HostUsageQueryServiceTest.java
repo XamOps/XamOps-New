@@ -130,7 +130,16 @@ class HostUsageQueryServiceTest {
                 row("xp.docker.disk.usage", "kind=logs,state=reclaimable", 0, 3000),
                 row("xp.docker.item.usage", "in_use=true,item=billops,kind=logs", 5e9, 3000),
                 row("xp.docker.item.usage", "in_use=false,item=app:1,kind=image", 12e9, 3000),
-                row("xp.docker.item.usage", "in_use=false,item=pruned:0,kind=image", 9e9, 2100));
+                row("xp.docker.item.usage", "in_use=false,item=pruned:0,kind=image", 9e9, 2100),
+                row("xp.docker.repository.usage", "in_use=true,repository=billops", 2e9, 3000),
+                row("xp.docker.repository.images", "in_use=true,repository=billops", 1, 3000),
+                row("xp.docker.repository.usage", "in_use=true,repository=app", 1e9, 3000),
+                row("xp.docker.repository.images", "in_use=true,repository=app", 1, 3000),
+                row("xp.docker.repository.usage", "in_use=false,repository=app", 12e9, 3000),
+                row("xp.docker.repository.images", "in_use=false,repository=app", 15, 3000),
+                row("xp.docker.repository.usage", "in_use=false,repository=other", 20e9, 3000),
+                row("xp.docker.repository.images", "in_use=false,repository=other", 30, 3000),
+                row("xp.docker.repository.usage", "in_use=false,repository=pruned", 9e9, 2100)); // an earlier report
         List<Map<String, Object>> fs = List.of(
                 row("system.filesystem.usage", "device=/dev/nvme0n1p1,mode=rw,mountpoint=/,state=used,type=xfs", 83e9, 3540),
                 row("system.filesystem.usage", "device=/dev/nvme0n1p1,mode=rw,mountpoint=/,state=free,type=xfs", 17e9, 3540));
@@ -160,6 +169,14 @@ class HostUsageQueryServiceTest {
         assertEquals(12e9, d.docker().kinds().get(0).reclaimableBytes());
         assertEquals(List.of("app:1", "billops"), d.docker().items().stream().map(XpHostDisk.Item::name).toList());
         assertEquals(3000L, d.docker().measuredAt().getEpochSecond());
+        assertEquals(List.of("app", "billops", "other"), d.docker().repositories().stream().map(XpHostDisk.Repository::name).toList(),
+                "the most to delete first, the rest last, nothing from an earlier report");
+        XpHostDisk.Repository app = d.docker().repositories().get(0);
+        assertEquals(1, app.inUseImages());
+        assertEquals(15, app.unusedImages());
+        assertEquals(1e9, app.inUseBytes());
+        assertEquals(12e9, app.unusedBytes());
+        assertEquals(0, d.docker().repositories().get(1).unusedImages(), "no unused point: none unused");
     }
 
     @Test

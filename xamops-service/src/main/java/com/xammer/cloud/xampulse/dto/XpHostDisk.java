@@ -23,12 +23,21 @@ public record XpHostDisk(String instanceId, Instant from, Instant to, List<Files
     /** type: dir, file, or docker (Docker's data root, as Docker counts it). */
     public record Entry(String path, String type, double bytes, Double bytesAtStart) {}
 
-    /** null when the host has no Docker (or an agent that does not read it). */
-    public record Docker(Instant measuredAt, List<Kind> kinds, List<Item> items) {}
+    /**
+     * null when the host has no Docker (or an agent that does not read it). repositories counts every image (agent 1.8.1
+     * and later; empty before), where items has only the 25 biggest of everything.
+     */
+    public record Docker(Instant measuredAt, List<Kind> kinds, List<Item> items, List<Repository> repositories) {}
 
     /** kind: images, containers, volumes, build_cache or logs; reclaimable is what nothing uses (could be deleted). */
     public record Kind(String kind, double totalBytes, double reclaimableBytes) {}
 
     /** kind: image (its own size, not what it shares), container (its writable layer), logs or volume. */
     public record Item(String name, String kind, boolean inUse, double bytes) {}
+
+    /**
+     * The images of one repository (the image name without its tag; "untagged"; "other" for the rest past the agent's
+     * 20 biggest), in use by a container or not, each counted at its own size (what it does not share with other images).
+     */
+    public record Repository(String name, int inUseImages, int unusedImages, double inUseBytes, double unusedBytes) {}
 }

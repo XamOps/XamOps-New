@@ -897,6 +897,11 @@ class ClickHouseRoundTripIT {
             mutations.execute(once.formatted("'item', '" + i[1] + "', 'kind', '" + i[2] + "', 'in_use', '" + i[3] + "'"),
                     List.of(tenant, id, "xp.docker.item.usage", i[0], (int) i[4] * gib));
         }
+        for (Object[] r : new Object[][] {{"xp.docker.repository.usage", "true", 2}, {"xp.docker.repository.images", "true", 1},
+                {"xp.docker.repository.usage", "false", 12}, {"xp.docker.repository.images", "false", 15}}) {
+            long v = (int) r[2] * ("xp.docker.repository.usage".equals(r[0]) ? gib : 1);
+            mutations.execute(once.formatted("'repository', 'akshay172/app', 'in_use', '" + r[1] + "'"), List.of(tenant, id, r[0], scanB, v));
+        }
         String fs = "INSERT INTO xp_land_metrics_sum (ResourceAttributes, MetricName, Attributes, TimeUnix, Value, AggregationTemporality, IsMonotonic) "
                 + "SELECT map('xp.tenant_id', ?, 'xp.instance_id', ?), 'system.filesystem.usage', "
                 + "map('device', '/dev/nvme0n1p1', 'mode', 'rw', 'mountpoint', '/', 'type', 'xfs', 'state', ?), toDateTime64(?, 9, 'UTC'), toFloat64(?), 2, false";
@@ -959,6 +964,11 @@ class ClickHouseRoundTripIT {
         assertEquals(List.of("app:1", "billops"), d.docker().items().stream().map(com.xammer.cloud.xampulse.dto.XpHostDisk.Item::name).toList(),
                 "the image pruned after the first scan is gone");
         assertFalse(d.docker().items().get(0).inUse());
+        var repo = d.docker().repositories().get(0);
+        assertEquals("akshay172/app", repo.name());
+        assertEquals(1, repo.inUseImages());
+        assertEquals(15, repo.unusedImages());
+        assertEquals(12.0 * gib, repo.unusedBytes(), 1.0);
     }
 
     private Map<Long, Double> awaitSeries(QueryScope scope, MetricSpec spec, TenantScopedQueryBuilder.MetricPlan plan, int expected)

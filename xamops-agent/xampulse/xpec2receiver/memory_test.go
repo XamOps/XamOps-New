@@ -105,14 +105,20 @@ func fakeMemProc(t *testing.T, procs []memProc) string {
 		if err := os.Symlink(p.ns, filepath.Join(dir, "ns", "mnt")); err != nil {
 			t.Fatal(err)
 		}
+		if p.cmdline != "" {
+			if err := os.WriteFile(filepath.Join(dir, "cmdline"), []byte(p.cmdline), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 	return root
 }
 
 type memProc struct {
-	pid    int
-	ns     string
-	status string
+	pid     int
+	ns      string
+	status  string
+	cmdline string // NUL-separated, as /proc/<pid>/cmdline holds it
 }
 
 func status(name string, anonKB, swapKB int) string {
@@ -150,6 +156,33 @@ func TestMemoryOwnersAddUpContainersAndProgramsAndSkipKernelThreads(t *testing.T
 		if owners[i] != want[i] {
 			t.Errorf("owner %d = %+v, want %+v", i, owners[i], want[i])
 		}
+	}
+}
+
+// The kernel keeps 15 characters of a name: amazon-cloudwatch-agent is "amazon-cloudwat" in /proc/<pid>/status. The full
+// name comes from the program's file name, only when it starts with the cut one.
+func TestProgramNamesCutByTheKernelAreMadeWholeFromTheProgramsFileName(t *testing.T) {
+	host := "mnt:[4026531841]"
+	proc := fakeMemProc(t, []memProc{
+		{pid: 10, ns: host, status: status("amazon-cloudwat", 40_000, 0),
+			cmdline: "/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent\x00-config\x00/secret/path.toml\x00"},
+		{pid: 11, ns: host, status: status("ssm-agent-worke", 10_000, 0), cmdline: "/usr/bin/ssm-agent-worker\x00"},
+		{pid: 12, ns: host, status: status("containerd-shim", 30_000, 0), cmdline: "/usr/bin/containerd-shim-runc-v2\x00-namespace\x00moby\x00"},
+		{pid: 13, ns: host, status: status("abcdefghijklmno", 20_000, 0), cmdline: "/usr/bin/python3\x00abcdefghijklmnop.py\x00"}, // renamed itself
+		{pid: 14, ns: host, status: status("fifteen-chars-x", 15_000, 0)},                                                         // no command line to read
+		{pid: 15, ns: host, status: status("nginx", 5_000, 0), cmdline: "nginx: worker process\x00"},                              // short: never looked up
+	})
+	owners, err := readMemoryOwners(proc, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, o := range owners {
+		names = append(names, o.Name)
+	}
+	want := []string{"amazon-cloudwatch-agent", "containerd-shim-runc-v2", "abcdefghijklmno", "fifteen-chars-x", "ssm-agent-worker", "nginx"}
+	if fmt.Sprint(names) != fmt.Sprint(want) {
+		t.Errorf("names %v, want %v", names, want)
 	}
 }
 

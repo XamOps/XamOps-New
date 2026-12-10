@@ -598,7 +598,7 @@ function diskUsageFor(id: string, from: number, to: number): XpHostDisk {
     const b = dockerEntry.bytes;
     const mix: Record<string, [kind: 'images' | 'containers' | 'volumes' | 'build_cache' | 'logs', share: number, reclaimable: number][]> = {
       api: [['images', 0.3, 0.6], ['containers', 0.02, 0.1], ['volumes', 0.05, 0], ['build_cache', 0.18, 0.9], ['logs', 0.45, 0]],
-      web: [['images', 0.55, 0.45], ['containers', 0.03, 0], ['volumes', 0, 0], ['build_cache', 0.12, 1], ['logs', 0.3, 0]],
+      web: [['images', 0.55, 0.25 / 0.55], ['containers', 0.03, 0], ['volumes', 0, 0], ['build_cache', 0.12, 1], ['logs', 0.3, 0]],
       search: [['images', 0.02, 0], ['containers', 0.005, 0], ['volumes', 0.95, 0], ['build_cache', 0, 0], ['logs', 0.025, 0]],
     };
     const items: Record<string, [name: string, kind: 'image' | 'container' | 'logs' | 'volume', inUse: boolean, share: number][]> = {
@@ -606,10 +606,17 @@ function diskUsageFor(id: string, from: number, to: number): XpHostDisk {
       web: [['web-frontend:4.2.0', 'image', true, 0.3], ['web-frontend', 'logs', true, 0.28], ['web-frontend:4.1.3', 'image', false, 0.25]],
       search: [['opensearch-data', 'volume', true, 0.95], ['opensearch', 'logs', true, 0.025], ['opensearchproject/opensearch:2.18.0', 'image', true, 0.02]],
     };
+    // Every image per repository, as agent 1.8.1 counts them: orders-api has two small old tags beyond the biggest items.
+    const repos: Record<string, [name: string, inUse: number, unused: number, inUseShare: number, unusedShare: number][]> = {
+      api: [['orders-api', 1, 4, 0.12, 0.18]],
+      web: [['web-frontend', 1, 1, 0.3, 0.25]],
+      search: [['opensearchproject/opensearch', 1, 0, 0.02, 0]],
+    };
     docker = {
       measuredAt: at,
       kinds: (mix[role] ?? []).map(([kind, share, rec]) => ({ kind, totalBytes: b * share, reclaimableBytes: b * share * rec })),
       items: (items[role] ?? []).map(([name, kind, inUse, share]) => ({ name, kind, inUse, bytes: b * share })),
+      repositories: (repos[role] ?? []).map(([name, inUseImages, unusedImages, u, n]) => ({ name, inUseImages, unusedImages, inUseBytes: b * u, unusedBytes: b * n })),
     };
   }
   return { instanceId: id, from: iso(from), to: iso(to), filesystems, docker };
