@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"go.opentelemetry.io/collector/component"
@@ -39,6 +40,8 @@ type sources struct {
 	conns    func(procRoot string) ([]connection, map[string]string, error)
 	kernel   func(procRoot string, processes bool) (kernelStats, error)
 	jvms     func(procRoot string) ([]jvmSample, error)
+	memory   func(procRoot string) (memorySample, error)
+	disk     func(ctx context.Context) diskResult
 	stats    statsSource
 	imds     imdsReader
 	bootTime func(procRoot string) (time.Time, error)
@@ -53,6 +56,8 @@ func defaultSources(c *Config) sources {
 		conns:    connectionsWithDocker(docker),
 		kernel:   readKernel,
 		jvms:     func(procRoot string) ([]jvmSample, error) { return readJVMs(procRoot, docker.containers()) },
+		memory:   func(procRoot string) (memorySample, error) { return readMemory(procRoot, docker.containers()) },
+		disk:     func(ctx context.Context) diskResult { return scanDisk(ctx, defaultDiskEnv(c, docker)) },
 		stats:    defaultStatsSource(),
 		imds:     newIMDSClient(c.IMDSEndpoint, c.IMDSTimeout),
 		bootTime: readBootTime,
@@ -66,10 +71,21 @@ type ec2Scraper struct {
 	src    sources
 	start  pcommon.Timestamp
 	status map[string]string // last reported state per source, so each change is logged once
+
+	// The disk scan runs in the background, at most one at a time; its result is emitted by the next scrape.
+	begun          time.Time
+	diskFirstDelay time.Duration
+	diskCtx        context.Context
+	diskStop       context.CancelFunc
+	diskWG         sync.WaitGroup
+	diskMu         sync.Mutex
+	diskRunning    bool
+	diskLast       time.Time
+	diskReady      *diskResult
 }
 
 func newEC2Scraper(cfg *Config, log *zap.Logger, src sources) *ec2Scraper {
-	return &ec2Scraper{cfg: cfg, log: log, src: src, status: map[string]string{}}
+	return &ec2Scraper{cfg: cfg, log: log, src: src, status: map[string]string{}, diskFirstDelay: diskFirstDelay}
 }
 
 // begin is the scraper's StartFunc: counters are stamped with the boot time they count from.
@@ -79,6 +95,25 @@ func (s *ec2Scraper) begin(context.Context, component.Host) error {
 		t = s.src.now()
 	}
 	s.start = pcommon.NewTimestampFromTime(t)
+	s.begun = s.src.now()
+	s.diskCtx, s.diskStop = context.WithCancel(context.Background())
+	return nil
+}
+
+// end is the scraper's ShutdownFunc: a disk scan in progress stops at its next entry.
+func (s *ec2Scraper) end(ctx context.Context) error {
+	if s.diskStop != nil {
+		s.diskStop()
+	}
+	done := make(chan struct{})
+	go func() {
+		s.diskWG.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-ctx.Done():
+	}
 	return nil
 }
 
@@ -129,7 +164,50 @@ func (s *ec2Scraper) scrape(ctx context.Context) (pmetric.Metrics, error) {
 	if s.cfg.JVM && s.src.jvms != nil {
 		s.scrapeJVM(sm, now)
 	}
+	if s.cfg.Memory && s.src.memory != nil {
+		s.scrapeMemory(sm, now)
+	}
+	if s.cfg.DiskUsage && s.src.disk != nil {
+		s.scrapeDisk(sm)
+	}
 	return md, nil
+}
+
+// scrapeDisk starts a disk scan when one is due and emits the last one that finished, once.
+func (s *ec2Scraper) scrapeDisk(sm pmetric.ScopeMetrics) {
+	now := s.src.now()
+	s.diskMu.Lock()
+	ready := s.diskReady
+	s.diskReady = nil
+	due := s.diskCtx != nil && !s.diskRunning && s.diskCtx.Err() == nil &&
+		((s.diskLast.IsZero() && now.Sub(s.begun) >= s.diskFirstDelay) ||
+			(!s.diskLast.IsZero() && now.Sub(s.diskLast) >= s.cfg.DiskUsageInterval))
+	if due {
+		s.diskRunning, s.diskLast = true, now
+		s.diskWG.Add(1)
+	}
+	s.diskMu.Unlock()
+	if due {
+		go func() {
+			defer s.diskWG.Done()
+			r := s.src.disk(s.diskCtx)
+			s.diskMu.Lock()
+			s.diskReady, s.diskRunning = &r, false
+			s.diskMu.Unlock()
+		}()
+	}
+	if ready == nil {
+		return
+	}
+	switch {
+	case ready.Err != nil && len(ready.Mounts) == 0 && ready.Docker == nil:
+		s.report("disk", "error: "+ready.Err.Error(), ready.Err)
+	case len(ready.Mounts) == 0 && ready.Docker == nil:
+		s.report("disk", "unavailable: no local data filesystem the agent can measure", nil)
+	default:
+		s.report("disk", "ok", nil)
+		s.emitDisk(sm, *ready)
+	}
 }
 
 // scrapeKernel emits the OS-limit gauges and counters. Each source is reported only when it was read.

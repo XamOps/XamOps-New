@@ -358,15 +358,7 @@ func readJVMs(procRoot string, containers []dockerContainer) ([]jvmSample, error
 		}
 		byNS[p.ns] = append(byNS[p.ns], p.pid)
 	}
-	containerOf := map[string]string{}
-	for _, c := range containers {
-		if c.Pid <= 0 || c.Name == "" {
-			continue
-		}
-		if ns, err := os.Readlink(filepath.Join(procRoot, strconv.Itoa(c.Pid), "ns", "mnt")); err == nil {
-			containerOf[ns] = strings.TrimPrefix(c.Name, "/")
-		}
-	}
+	containerOf := containersByNamespace(procRoot, containers)
 
 	var out []jvmSample
 	var lastErr error

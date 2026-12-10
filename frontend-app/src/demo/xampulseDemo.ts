@@ -9,7 +9,7 @@ import { XpApiError } from '../api/xampulseErrors';
 import { apmAwsCalls, apmOverview, apmPeerCalls, apmService, apmServiceCalls, apmServicePlaces, apmTrace, apmTraces } from './xampulseApmDemo';
 import type {
   XpAccountRef, XpAlertRule, XpAttentionItem, XpLogNoise, XpLogNoiseFinding, XpInfraConnection, XpInfraProcess, XpInfraRelation, XpInfraResource, XpInfrastructure, XpBucketCandidate, XpChange, XpChannel, XpChecklistCheck, XpContainerRow, XpContainerSummary, XpEvent,
-  XpForecast, XpHealth, XpHostJvms, XpHostLimits, XpHostRow, XpJvm, XpJvmPoint, XpHostSummary, XpIncident, XpInsight, XpInstanceCandidate, XpLane, XpLimitFinding, XpLimitSignal, XpLogRow,
+  XpForecast, XpHealth, XpDiskFilesystem, XpHostDisk, XpHostJvms, XpHostLimits, XpHostMemory, XpHostRow, XpMemoryOwner, XpJvm, XpJvmPoint, XpHostSummary, XpIncident, XpInsight, XpInstanceCandidate, XpLane, XpLimitFinding, XpLimitSignal, XpLogRow,
   XpLogSource, XpMetricCatalogEntry, XpMetricQueryRequest, XpMetricQueryResponse, XpMetricSeries, XpOverview,
   XpProcessRow, XpSeverity, XpSetupOverview, XpSilence, XpTrustPanel, XpUsage, XpScope, XpLogSearchRequest,
   XpLogFacetsRequest, XpLogHistogramRequest, XpLogPatternsRequest, XpLogPattern,
@@ -503,6 +503,116 @@ function jvmsFor(id: string, from: number, to: number): XpHostJvms {
     };
   });
   return { instanceId: id, from: iso(from), to: iso(to), stepSec: stepMs / 1000, jvms };
+}
+
+const MEM_GIB: Record<string, number> = { 't3.large': 8, 'm5.large': 8, 'm5.xlarge': 16, 'r5.large': 16, 'r5.xlarge': 32 };
+const demoRole = (h: DemoHost): string => h.name.replace(/^demo-/, '').replace(/-\d+$/, '');
+
+/**
+ * Where a demo host's memory goes, telling the host's story: demo-api-2's orders-api grows through the range until swap is
+ * nearly full (its out-of-memory kills), the search host's OpenSearch holds most of its RAM, the cache host's Redis its
+ * data set. Apps and the kernel hold the host's memory percentage; the rest is cache and free.
+ */
+function memoryFor(id: string, from: number, to: number): XpHostMemory {
+  const h = HOSTS[hostIndex(id)];
+  const role = demoRole(h);
+  const gib = 1024 ** 3;
+  const mib = 1024 ** 2;
+  const total = (MEM_GIB[h.type] ?? 8) * gib;
+  const held = (total * h.mem) / 100;
+  const rest = total - held;
+  const kinds: XpHostMemory['kinds'] = [
+    { kind: 'apps', bytes: held * 0.84 }, { kind: 'shared', bytes: held * 0.02 }, { kind: 'file_cache', bytes: rest * 0.68 },
+    { kind: 'kernel_cache', bytes: rest * 0.09 }, { kind: 'kernel', bytes: held * 0.1 }, { kind: 'other', bytes: held * 0.04 }, { kind: 'free', bytes: rest * 0.23 }];
+  const containers = role === 'web' || role === 'api' || role === 'search';
+  const mains: Record<string, [string, XpMemoryOwner['type'], number][]> = {
+    web: [['web-frontend', 'container', 0.8], ['nginx', 'process', 0.2]], api: [['orders-api', 'container', 1]], db: [['postgres', 'process', 1]],
+    worker: [['java', 'process', 1]], cache: [['redis-server', 'process', 1]], queue: [['beam.smp', 'process', 1]], search: [['opensearch', 'container', 1]],
+  };
+  const small: [string, number][] = [...(containers ? [['dockerd', 96], ['containerd', 48]] as [string, number][] : []), ['xampulse-otelcol', 112], ['systemd-journald', 64], ['sshd', 9]];
+  const apps = held * 0.84;
+  const other = apps * 0.03;
+  const left = apps - other - small.reduce((t, [, m]) => t + m * mib, 0);
+  const oom = role === 'api' && h.health === 'CRIT';
+  const owners: XpMemoryOwner[] = [
+    ...(mains[role] ?? []).map(([name, type, share]) => ({ name, type, residentBytes: left * share, swapBytes: oom ? 1.46 * gib : 0 })),
+    ...small.map(([name, m]) => ({ name, type: 'process' as const, residentBytes: m * mib, swapBytes: 0 })),
+    { name: 'other', type: 'other', residentBytes: other, swapBytes: oom ? 0.42 * gib : 0 }];
+  const span = Math.max(MIN, to - from);
+  const stepMs = Math.max(MIN, Math.ceil(span / 200 / MIN) * MIN);
+  const n = Math.max(2, Math.floor(span / stepMs));
+  const r = rng(hostIndex(id) * 53 + 11);
+  const history = owners.slice(0, 6).map((o) => ({
+    name: o.name, type: o.type,
+    points: Array.from({ length: n + 1 }, (_, i) => {
+      // demo-api-2's orders-api leaks: it climbs from 70% of today's size and spills into swap in the last fifth of the range.
+      const f = oom && o.name === 'orders-api' ? 0.7 + 0.3 * (i / n) : 0.96 + r() * 0.06;
+      return { t: Math.floor((from + i * stepMs) / 1000), residentBytes: Math.round(o.residentBytes * Math.min(1, f)), swapBytes: o.swapBytes && i > n * 0.8 ? Math.round(o.swapBytes * ((i - n * 0.8) / (n * 0.2))) : 0 };
+    }),
+  }));
+  return {
+    instanceId: id, from: iso(from), to: iso(to), stepSec: stepMs / 1000, at: iso(Math.min(to, nowMs()) - 20_000), totalBytes: total, kinds,
+    swapUsedBytes: oom ? 1.92 * gib : null, swapTotalBytes: oom ? 2 * gib : null, owners, history,
+  };
+}
+
+/**
+ * What fills a demo host's disks, telling the host's story: demo-db-1's /var grows with PostgreSQL's data and a log that is
+ * never rotated, demo-search-1's is almost all the OpenSearch volume, the API hosts keep months of container logs.
+ * Folders are shares of each filesystem's used space; growth is per hour, so a longer range shows more of it.
+ */
+function diskUsageFor(id: string, from: number, to: number): XpHostDisk {
+  const h = HOSTS[hostIndex(id)];
+  const role = demoRole(h);
+  const hours = Math.max(0.25, (to - from) / 3_600_000);
+  const at = iso(Math.min(to, nowMs()) - 6 * MIN);
+  type Spec = [path: string, type: 'dir' | 'file' | 'docker', share: number, growthPerHour?: number];
+  const oom = role === 'api' && h.health === 'CRIT';
+  const root: Spec[] = [['/usr', 'dir', 0.46], ['/usr/lib', 'dir', 0.23], ['/usr/share', 'dir', 0.09], ['/usr/lib64', 'dir', 0.07], ['/opt', 'dir', 0.08],
+    ['/boot', 'dir', 0.02], ...(oom ? [['/swapfile', 'file', 0.17]] as Spec[] : [])];
+  const varSpecs: Record<string, Spec[]> = {
+    db: [['/var/lib', 'dir', 0.885, 0.0021], ['/var/lib/postgresql', 'dir', 0.88, 0.0021], ['/var/lib/postgresql/16', 'dir', 0.88, 0.0021],
+      ['/var/log', 'dir', 0.098, 0.0009], ['/var/log/postgresql', 'dir', 0.092, 0.0009]],
+    search: [['/var/lib', 'dir', 0.955, 0.0004], ['/var/lib/docker', 'docker', 0.95, 0.0004], ['/var/log', 'dir', 0.03]],
+    api: [['/var/lib', 'dir', 0.74, 0.0006], ['/var/lib/docker', 'docker', 0.72, 0.0006], ['/var/log', 'dir', 0.16], ['/var/log/journal', 'dir', 0.09], ['/var/cache', 'dir', 0.05]],
+    web: [['/var/lib', 'dir', 0.62], ['/var/lib/docker', 'docker', 0.6], ['/var/log', 'dir', 0.22, 0.0003], ['/var/log/nginx', 'dir', 0.16, 0.0003], ['/var/cache', 'dir', 0.08]],
+    worker: [['/var/lib', 'dir', 0.4], ['/var/lib/batch', 'dir', 0.38], ['/var/log', 'dir', 0.4, 0.0008], ['/var/log/batch-worker', 'dir', 0.36, 0.0008]],
+    cache: [['/var/lib', 'dir', 0.82], ['/var/lib/redis', 'dir', 0.81], ['/var/lib/redis/dump.rdb', 'file', 0.8], ['/var/log', 'dir', 0.06]],
+    queue: [['/var/lib', 'dir', 0.72], ['/var/lib/rabbitmq', 'dir', 0.71], ['/var/log', 'dir', 0.18], ['/var/log/rabbitmq', 'dir', 0.16]],
+  };
+  const fsOf = (d: ReturnType<typeof demoDisks>[number], notMeasuredShare: number, specs: Spec[]): XpDiskFilesystem => {
+    const used = d.usedBytes;
+    const measured = used * (1 - notMeasuredShare);
+    const grew = specs.filter(([p]) => p.split('/').length === 3).reduce((t, [, , , g]) => t + (g ?? 0) * used * hours, 0);
+    return {
+      mountpoint: d.mountpoint, sizeBytes: d.sizeBytes, usedBytes: used, measuredBytes: measured, measuredBytesAtStart: Math.max(0, measured - grew),
+      notMeasuredBytes: used - measured, measuredAt: at, complete: true, scanSeconds: 3 + (used / 1024 ** 3) / 40,
+      entries: specs.map(([path, type, share, g]) => ({ path, type, bytes: used * share, bytesAtStart: Math.max(0, used * share - (g ?? 0) * used * hours) })),
+    };
+  };
+  const [rootDisk, varDisk] = demoDisks(h);
+  const filesystems = [fsOf(rootDisk, 0.04, root), fsOf(varDisk, 0.01, varSpecs[role] ?? [])];
+  const dockerEntry = filesystems[1].entries.find((e) => e.type === 'docker');
+  let docker: XpHostDisk['docker'] = null;
+  if (dockerEntry) {
+    const b = dockerEntry.bytes;
+    const mix: Record<string, [kind: 'images' | 'containers' | 'volumes' | 'build_cache' | 'logs', share: number, reclaimable: number][]> = {
+      api: [['images', 0.3, 0.6], ['containers', 0.02, 0.1], ['volumes', 0.05, 0], ['build_cache', 0.18, 0.9], ['logs', 0.45, 0]],
+      web: [['images', 0.55, 0.45], ['containers', 0.03, 0], ['volumes', 0, 0], ['build_cache', 0.12, 1], ['logs', 0.3, 0]],
+      search: [['images', 0.02, 0], ['containers', 0.005, 0], ['volumes', 0.95, 0], ['build_cache', 0, 0], ['logs', 0.025, 0]],
+    };
+    const items: Record<string, [name: string, kind: 'image' | 'container' | 'logs' | 'volume', inUse: boolean, share: number][]> = {
+      api: [['orders-api', 'logs', true, 0.43], ['orders-api:2026.12.09', 'image', true, 0.12], ['orders-api:2026.11.28', 'image', false, 0.09], ['orders-api:2026.11.14', 'image', false, 0.08], ['pg-data', 'volume', true, 0.05]],
+      web: [['web-frontend:4.2.0', 'image', true, 0.3], ['web-frontend', 'logs', true, 0.28], ['web-frontend:4.1.3', 'image', false, 0.25]],
+      search: [['opensearch-data', 'volume', true, 0.95], ['opensearch', 'logs', true, 0.025], ['opensearchproject/opensearch:2.18.0', 'image', true, 0.02]],
+    };
+    docker = {
+      measuredAt: at,
+      kinds: (mix[role] ?? []).map(([kind, share, rec]) => ({ kind, totalBytes: b * share, reclaimableBytes: b * share * rec })),
+      items: (items[role] ?? []).map(([name, kind, inUse, share]) => ({ name, kind, inUse, bytes: b * share })),
+    };
+  }
+  return { instanceId: id, from: iso(from), to: iso(to), filesystems, docker };
 }
 
 function limits(id: string, from: number, to: number): XpHostLimits {
@@ -1256,7 +1366,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     return (c.polls < 2 ? { commandId: rbResult[2], runbook: c.runbook, status: 'IN_PROGRESS', output: '', error: '', truncated: false }
       : { commandId: rbResult[2], runbook: c.runbook, status: 'SUCCESS', output: runbookOutput(c.runbook, c.id), error: '', truncated: false }) as T;
   }
-  const host = /^GET \/hosts\/([^/]+)\/(summary|processes|limits|jvm|changes|investigate|explain|peers|exposure|cost)$/.exec(key);
+  const host = /^GET \/hosts\/([^/]+)\/(summary|processes|limits|jvm|memory-breakdown|disk-usage|changes|investigate|explain|peers|exposure|cost)$/.exec(key);
   if (host) {
     const id = decodeURIComponent(host[1]);
     if (!HOSTS.some((h) => h.id === id)) throw notFound();
@@ -1267,6 +1377,8 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     if (host[2] === 'cost') return costFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     if (host[2] === 'limits') return limits(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     if (host[2] === 'jvm') return jvmsFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
+    if (host[2] === 'memory-breakdown') return memoryFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
+    if (host[2] === 'disk-usage') return diskUsageFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     if (host[2] === 'changes') return changesFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     return (host[2] === 'summary' ? hostSummary(id, Date.parse(String(q.from)), Date.parse(String(q.to)), q.compareOffsetSec ? Number(q.compareOffsetSec) : undefined) : processes(id)) as T;
   }

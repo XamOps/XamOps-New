@@ -848,6 +848,119 @@ class ClickHouseRoundTripIT {
         assertTrue(gc.get(0).text().contains("xamops-service 30% of the time (90 s in 300 s)"), gc.get(0).text());
     }
 
+    /**
+     * Where the memory and the disk go, as agent 1.8.0 sends them: the RAM split, owners in RAM and swap (a container
+     * that stopped minutes ago must not count now), and two disk scans 25 minutes apart. The newest scan wins per
+     * filesystem; a folder deleted since the first scan is gone; growth comes from the first scan in the range; df's
+     * used beyond what the scan saw is "not measured"; Docker's accounting is from its newest report only.
+     */
+    @Test
+    void memoryAndDiskUsageArriveAndReadAsTheNewestScrapeAndScan() throws Exception {
+        long base = Instant.now().truncatedTo(ChronoUnit.MINUTES).minusSeconds(50 * 60).getEpochSecond();
+        String tenant = String.valueOf(T1);
+        String id = "i-it-usage";
+        long mib = 1L << 20;
+        long gib = 1L << 30;
+        String every30s = "INSERT INTO xp_land_metrics_gauge (ResourceAttributes, MetricName, Attributes, TimeUnix, Value) "
+                + "SELECT map('xp.tenant_id', ?, 'xp.instance_id', ?), ?, map(%s), toDateTime64(? + number * 30, 9, 'UTC'), toFloat64(?) FROM numbers(%d)";
+        String once = "INSERT INTO xp_land_metrics_gauge (ResourceAttributes, MetricName, Attributes, TimeUnix, Value) "
+                + "SELECT map('xp.tenant_id', ?, 'xp.instance_id', ?), ?, map(%s), toDateTime64(?, 9, 'UTC'), toFloat64(?)";
+        for (Object[] k : new Object[][] {{"apps", 600}, {"file_cache", 250}, {"free", 150}, {"kernel", 0}}) {
+            mutations.execute(every30s.formatted("'kind', '" + k[0] + "'", 21), List.of(tenant, id, "xp.memory.usage", base, (int) k[1] * mib));
+        }
+        mutations.execute(every30s.formatted("'state', 'used'", 21), List.of(tenant, id, "xp.memory.swap", base, 30 * mib));
+        mutations.execute(every30s.formatted("'state', 'free'", 21), List.of(tenant, id, "xp.memory.swap", base, 20 * mib));
+        String billops = "'owner', 'billops', 'owner.type', 'container', 'state', ";
+        mutations.execute(every30s.formatted(billops + "'resident'", 21), List.of(tenant, id, "xp.memory.owner.usage", base, 400 * mib));
+        mutations.execute(every30s.formatted(billops + "'swap'", 21), List.of(tenant, id, "xp.memory.owner.usage", base, 25 * mib));
+        mutations.execute(every30s.formatted("'owner', 'other', 'owner.type', 'other', 'state', 'resident'", 21),
+                List.of(tenant, id, "xp.memory.owner.usage", base, 500 * mib));
+        mutations.execute(every30s.formatted("'owner', 'old-job', 'owner.type', 'container', 'state', 'resident'", 4), // stopped at minute 1
+                List.of(tenant, id, "xp.memory.owner.usage", base, 300 * mib));
+
+        long scanA = base + 5;
+        long scanB = base + 25 * 60 + 7;
+        String dir = "'mountpoint', '%s', 'path', '%s', 'type', '%s'";
+        for (Object[] e : new Object[][] {
+                {scanA, "/", "/", "dir", 70}, {scanA, "/", "/var", "dir", 45}, {scanA, "/", "/old", "dir", 10},
+                {scanB, "/", "/", "dir", 80}, {scanB, "/", "/var", "dir", 50}, {scanB, "/", "/var/lib/docker", "docker", 40},
+                {scanB, "/data", "/data", "dir", 5}}) {
+            mutations.execute(once.formatted(dir.formatted(e[1], e[2], e[3])), List.of(tenant, id, "xp.disk.dir.usage", e[0], (int) e[4] * gib));
+        }
+        mutations.execute(once.formatted("'mountpoint', '/', 'complete', 'false'"), List.of(tenant, id, "xp.disk.scan.duration", scanA, 300));
+        mutations.execute(once.formatted("'mountpoint', '/', 'complete', 'true'"), List.of(tenant, id, "xp.disk.scan.duration", scanB, 12));
+        for (Object[] k : new Object[][] {{scanA, "images", "total", 25}, {scanB, "images", "total", 30}, {scanB, "images", "reclaimable", 12},
+                {scanB, "logs", "total", 6}, {scanB, "logs", "reclaimable", 0}}) {
+            mutations.execute(once.formatted("'kind', '" + k[1] + "', 'state', '" + k[2] + "'"), List.of(tenant, id, "xp.docker.disk.usage", k[0], (int) k[3] * gib));
+        }
+        for (Object[] i : new Object[][] {{scanA, "pruned:0", "image", "false", 9}, {scanB, "app:1", "image", "false", 12}, {scanB, "billops", "logs", "true", 5}}) {
+            mutations.execute(once.formatted("'item', '" + i[1] + "', 'kind', '" + i[2] + "', 'in_use', '" + i[3] + "'"),
+                    List.of(tenant, id, "xp.docker.item.usage", i[0], (int) i[4] * gib));
+        }
+        String fs = "INSERT INTO xp_land_metrics_sum (ResourceAttributes, MetricName, Attributes, TimeUnix, Value, AggregationTemporality, IsMonotonic) "
+                + "SELECT map('xp.tenant_id', ?, 'xp.instance_id', ?), 'system.filesystem.usage', "
+                + "map('device', '/dev/nvme0n1p1', 'mode', 'rw', 'mountpoint', '/', 'type', 'xfs', 'state', ?), toDateTime64(?, 9, 'UTC'), toFloat64(?), 2, false";
+        mutations.execute(fs, List.of(tenant, id, "used", scanB, 83 * gib));
+        mutations.execute(fs, List.of(tenant, id, "free", scanB, 17 * gib));
+
+        HostUsageQueryService service = new HostUsageQueryService(null, executor);
+        QueryScope memRange = new QueryScope(List.of(T1), Instant.ofEpochSecond(base), Instant.ofEpochSecond(base + 660),
+                List.of(), List.of(id), List.of(), List.of());
+        com.xammer.cloud.xampulse.dto.XpHostMemory m = null;
+        for (int i = 0; i < 10 && (m == null || m.owners().size() < 2 || m.history().isEmpty()); i++) {
+            m = service.memoryInScope(memRange, id);
+            if (m.owners().size() < 2 || m.history().isEmpty()) {
+                Thread.sleep(300);
+            }
+        }
+        assertEquals(List.of("apps", "file_cache", "kernel", "free"),
+                m.kinds().stream().map(com.xammer.cloud.xampulse.dto.XpHostMemory.Kind::kind).toList());
+        assertEquals(1000.0 * mib, m.totalBytes(), 1.0);
+        assertEquals(30.0 * mib, m.swapUsedBytes(), 1.0);
+        assertEquals(50.0 * mib, m.swapTotalBytes(), 1.0);
+        assertEquals(base + 600, m.at().getEpochSecond(), "the newest minute");
+        assertEquals(List.of("billops", "other"), m.owners().stream().map(com.xammer.cloud.xampulse.dto.XpHostMemory.Owner::name).toList(),
+                "a container that stopped is not in memory now; the rest last");
+        assertEquals(25.0 * mib, m.owners().get(0).swapBytes(), 1.0);
+        var billopsSeries = m.history().get(0);
+        assertEquals("billops", billopsSeries.name());
+        assertEquals(11, billopsSeries.points().size(), "one point a minute over the 10 minutes sent");
+        billopsSeries.points().forEach(p -> assertEquals(400.0 * mib, p.residentBytes(), 1.0, "minute " + (p.t() - base) / 60));
+
+        QueryScope diskRange = new QueryScope(List.of(T1), Instant.ofEpochSecond(base), Instant.ofEpochSecond(base + 26 * 60),
+                List.of(), List.of(id), List.of(), List.of());
+        com.xammer.cloud.xampulse.dto.XpHostDisk d = null;
+        for (int i = 0; i < 10 && (d == null || d.filesystems().size() < 2 || d.filesystems().get(0).usedBytes() == null); i++) {
+            d = service.diskInScope(diskRange, id);
+            if (d.filesystems().size() < 2 || d.filesystems().get(0).usedBytes() == null) {
+                Thread.sleep(300);
+            }
+        }
+        assertEquals(List.of("/", "/data"), d.filesystems().stream().map(com.xammer.cloud.xampulse.dto.XpHostDisk.Filesystem::mountpoint).toList());
+        var root = d.filesystems().get(0);
+        assertEquals(80.0 * gib, root.measuredBytes(), 1.0);
+        assertEquals(70.0 * gib, root.measuredBytesAtStart(), 1.0, "from the first scan in the range");
+        assertEquals(83.0 * gib, root.usedBytes(), 1.0);
+        assertEquals(100.0 * gib, root.sizeBytes(), 1.0);
+        assertEquals(3.0 * gib, root.notMeasuredBytes(), 1.0);
+        assertEquals(Boolean.TRUE, root.complete(), "the newest scan's flag, not the earlier cut-short one");
+        assertEquals(12.0, root.scanSeconds(), 1e-9);
+        assertEquals(base + 25 * 60, root.measuredAt().getEpochSecond());
+        assertEquals(List.of("/var", "/var/lib/docker"), root.entries().stream().map(com.xammer.cloud.xampulse.dto.XpHostDisk.Entry::path).toList(),
+                "/old was deleted after the first scan");
+        assertEquals(45.0 * gib, root.entries().get(0).bytesAtStart(), 1.0);
+        assertNull(root.entries().get(1).bytesAtStart(), "first seen in the newest scan: no growth to show");
+        assertEquals("docker", root.entries().get(1).type());
+        assertNull(d.filesystems().get(1).notMeasuredBytes(), "df did not report /data: unknown, not 0");
+
+        assertEquals(List.of("images", "logs"), d.docker().kinds().stream().map(com.xammer.cloud.xampulse.dto.XpHostDisk.Kind::kind).toList());
+        assertEquals(30.0 * gib, d.docker().kinds().get(0).totalBytes(), 1.0);
+        assertEquals(12.0 * gib, d.docker().kinds().get(0).reclaimableBytes(), 1.0);
+        assertEquals(List.of("app:1", "billops"), d.docker().items().stream().map(com.xammer.cloud.xampulse.dto.XpHostDisk.Item::name).toList(),
+                "the image pruned after the first scan is gone");
+        assertFalse(d.docker().items().get(0).inUse());
+    }
+
     private Map<Long, Double> awaitSeries(QueryScope scope, MetricSpec spec, TenantScopedQueryBuilder.MetricPlan plan, int expected)
             throws InterruptedException {
         Map<Long, Double> out = new java.util.TreeMap<>();

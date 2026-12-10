@@ -28,7 +28,7 @@ func createMetrics(_ context.Context, set receiver.Settings, cfg component.Confi
 		return nil, errors.New("unexpected config type")
 	}
 	s := newEC2Scraper(c, set.Logger, defaultSources(c))
-	sc, err := scraper.NewMetrics(s.scrape, scraper.WithStart(s.begin))
+	sc, err := scraper.NewMetrics(s.scrape, scraper.WithStart(s.begin), scraper.WithShutdown(s.end))
 	if err != nil {
 		return nil, err
 	}

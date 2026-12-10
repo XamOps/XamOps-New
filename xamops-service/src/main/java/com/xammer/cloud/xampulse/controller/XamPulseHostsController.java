@@ -2,13 +2,16 @@ package com.xammer.cloud.xampulse.controller;
 
 import com.xammer.cloud.security.ClientUserDetails;
 import com.xammer.cloud.xampulse.dto.XpChange;
+import com.xammer.cloud.xampulse.dto.XpHostDisk;
 import com.xammer.cloud.xampulse.dto.XpHostJvms;
+import com.xammer.cloud.xampulse.dto.XpHostMemory;
 import com.xammer.cloud.xampulse.dto.XpHostRow;
 import com.xammer.cloud.xampulse.dto.XpHostSummary;
 import com.xammer.cloud.xampulse.dto.XpPage;
 import com.xammer.cloud.xampulse.dto.XpProcessRow;
 import com.xammer.cloud.xampulse.service.insight.ChangeIntelligenceService;
 import com.xammer.cloud.xampulse.service.query.HostQueryService;
+import com.xammer.cloud.xampulse.service.query.HostUsageQueryService;
 import com.xammer.cloud.xampulse.service.query.JvmQueryService;
 import com.xammer.cloud.xampulse.service.query.ProcessQueryService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -35,13 +38,15 @@ public class XamPulseHostsController {
     private final ProcessQueryService processes;
     private final ChangeIntelligenceService changes;
     private final JvmQueryService jvms;
+    private final HostUsageQueryService usage;
 
     public XamPulseHostsController(HostQueryService hosts, ProcessQueryService processes, ChangeIntelligenceService changes,
-                                   JvmQueryService jvms) {
+                                   JvmQueryService jvms, HostUsageQueryService usage) {
         this.hosts = hosts;
         this.processes = processes;
         this.changes = changes;
         this.jvms = jvms;
+        this.usage = usage;
     }
 
     @GetMapping("/hosts")
@@ -109,6 +114,34 @@ public class XamPulseHostsController {
             throw com.xammer.cloud.xampulse.exception.XamPulseException.notFound();
         }
         return jvms.jvms(user, accountId, instanceId, from, to);
+    }
+
+    /** Where the host's memory goes: the RAM split, and the containers and programs holding it in RAM and in swap. */
+    @GetMapping("/hosts/{instanceId}/memory-breakdown")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public XpHostMemory memoryBreakdown(@AuthenticationPrincipal ClientUserDetails user,
+                                        @PathVariable String instanceId,
+                                        @RequestParam Long accountId,
+                                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        if (!instanceId.matches(INSTANCE_ID)) {
+            throw com.xammer.cloud.xampulse.exception.XamPulseException.notFound();
+        }
+        return usage.memory(user, accountId, instanceId, from, to);
+    }
+
+    /** What fills the host's disks: the biggest folders and files per filesystem, and Docker's own disk use. */
+    @GetMapping("/hosts/{instanceId}/disk-usage")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public XpHostDisk diskUsage(@AuthenticationPrincipal ClientUserDetails user,
+                                @PathVariable String instanceId,
+                                @RequestParam Long accountId,
+                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        if (!instanceId.matches(INSTANCE_ID)) {
+            throw com.xammer.cloud.xampulse.exception.XamPulseException.notFound();
+        }
+        return usage.disk(user, accountId, instanceId, from, to);
     }
 
     /** Change Intelligence for one host: what changed, newest first, each with what the measurements did after it. */

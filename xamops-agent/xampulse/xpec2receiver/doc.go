@@ -51,6 +51,29 @@
 //   - xp.jvm.threads (Gauge, {thread}; attribute state=live|daemon).
 //   - xp.jvm.uptime (Gauge, s), and xp.jvm.info (Gauge 1; attributes pid, version, vm, main). main is only the jar or
 //     main class: a command line's arguments often carry passwords and are never read past the first word.
+//   - Where the memory goes, every scrape, from /proc/meminfo and each process's /proc/<pid>/status (never its memory):
+//   - xp.memory.usage (Gauge, By; attribute kind=apps|shared|file_cache|kernel_cache|kernel|other|free). The RAM split
+//     so the kinds add up to MemTotal: apps is AnonPages (heaps and stacks, containers included), shared is Shmem
+//     (tmpfs, shared memory), file_cache and kernel_cache are handed back on demand, other is what the kernel does not
+//     itemise (huge pages, drivers).
+//   - xp.memory.swap (Gauge, By; attribute state=used|free). No points when the host has no swap.
+//   - xp.memory.owner.usage (Gauge, By; attributes owner, owner.type=container|process|other, state=resident|swap).
+//     Each container (all its processes) and each host program (all processes of that name), with its own allocations
+//     (RssAnon, not the files it maps, which are cache) in RAM and in swap: the 15 biggest, the rest as "other".
+//   - What fills the disk, measured in the background every disk_usage_interval (15m) and sent once when done, like
+//     du -x: allocated blocks, a hard-linked file once, never crossing into another mount, names and sizes only, at
+//     most 20,000 entries a second and 5 minutes. Home folders and /tmp, hidden from the agent by its sandbox, are not
+//     crossed into: their space is what the filesystem uses beyond what was measured.
+//   - xp.disk.dir.usage (Gauge, By; attributes mountpoint, path, type=dir|file|docker). path = mountpoint is all that
+//     was measured on the filesystem; then folders and files down to three levels below it, those of at least 64 MiB
+//     and 0.5% of it, at most 60, biggest first. type=docker is Docker's data root, as Docker counts it.
+//   - xp.disk.scan.duration (Gauge, s; attributes mountpoint, complete=true|false). false: a budget ran out and the
+//     sizes are too small.
+//   - xp.docker.disk.usage (Gauge, By; attributes kind=images|containers|volumes|build_cache|logs,
+//     state=total|reclaimable). As docker system df counts it; reclaimable is what nothing uses (could be deleted).
+//     Volumes and each container's folder (its logs) are measured by the agent, at its own pace.
+//   - xp.docker.item.usage (Gauge, By; attributes item, kind=image|container|logs|volume, in_use). The 25 biggest:
+//     an image's own size (not what it shares), a container's writable layer, its logs, a volume.
 //
 // Every source is optional: a host without PSI, without an ENA interface, or not on EC2 simply produces no points
 // for that source (logged once), never an error every interval. ethtool statistics and /proc/pressure are readable

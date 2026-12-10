@@ -38,6 +38,13 @@ type Config struct {
 	// JVM reads each Java process's HotSpot performance counters (heap, garbage collection, threads) from its
 	// /tmp/hsperfdata_<user>/<pid> file, containers included. Nothing attaches to the JVM.
 	JVM bool `mapstructure:"jvm"`
+	// Memory reads where the host's RAM goes (/proc/meminfo) and which containers and programs hold it, in RAM and in
+	// swap (/proc/<pid>/status). Nothing is read from a process's memory.
+	Memory bool `mapstructure:"memory"`
+	// DiskUsage measures what fills each local filesystem, as du -x does, every DiskUsageInterval in the background:
+	// folder and file names and sizes only, rate-limited, and Docker's own accounting for its data root.
+	DiskUsage         bool          `mapstructure:"disk_usage"`
+	DiskUsageInterval time.Duration `mapstructure:"disk_usage_interval"`
 	// ProcRoot is where /proc is mounted (tests, or a collector running in a container with the host's /proc).
 	ProcRoot string `mapstructure:"proc_root"`
 }
@@ -46,20 +53,23 @@ func defaultConfig() *Config {
 	cc := scraperhelper.NewDefaultControllerConfig()
 	cc.CollectionInterval = 30 * time.Second
 	return &Config{
-		ControllerConfig: cc,
-		PSI:              true,
-		ENA:              true,
-		ENADrivers:       []string{"ena"},
-		IMDS:             true,
-		Listen:           true,
-		Connections:      true,
-		DockerEndpoint:   "unix:///var/run/docker.sock",
-		Kernel:           true,
-		ProcessFiles:     true,
-		JVM:              true,
-		IMDSEndpoint:     "http://169.254.169.254",
-		IMDSTimeout:      time.Second,
-		ProcRoot:         "/proc",
+		ControllerConfig:  cc,
+		PSI:               true,
+		ENA:               true,
+		ENADrivers:        []string{"ena"},
+		IMDS:              true,
+		Listen:            true,
+		Connections:       true,
+		DockerEndpoint:    "unix:///var/run/docker.sock",
+		Kernel:            true,
+		ProcessFiles:      true,
+		JVM:               true,
+		Memory:            true,
+		DiskUsage:         true,
+		DiskUsageInterval: 15 * time.Minute,
+		IMDSEndpoint:      "http://169.254.169.254",
+		IMDSTimeout:       time.Second,
+		ProcRoot:          "/proc",
 	}
 }
 
@@ -74,11 +84,14 @@ func (c *Config) Validate() error {
 			return errors.New("imds_timeout must be between 0 and 10s")
 		}
 	}
-	if (c.PSI || c.Listen || c.Connections || c.Kernel || c.JVM) && !strings.HasPrefix(c.ProcRoot, "/") {
+	if (c.PSI || c.Listen || c.Connections || c.Kernel || c.JVM || c.Memory || c.DiskUsage) && !strings.HasPrefix(c.ProcRoot, "/") {
 		return errors.New("proc_root must be an absolute path")
 	}
 	if c.DockerEndpoint != "" && !strings.HasPrefix(c.DockerEndpoint, "unix:///") {
 		return errors.New("docker_endpoint must be a unix:/// socket path")
+	}
+	if c.DiskUsage && (c.DiskUsageInterval < time.Minute || c.DiskUsageInterval > 24*time.Hour) {
+		return errors.New("disk_usage_interval must be between 1m and 24h")
 	}
 	if c.ENA && len(c.ENADrivers) == 0 {
 		return errors.New("ena_drivers must list at least one driver when ena is enabled")

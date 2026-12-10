@@ -117,6 +117,37 @@ export interface XpJvm {
 export interface XpHostJvms { instanceId: string; from: string; to: string; stepSec: number; jvms: XpJvm[] }
 
 /**
+ * Where a host's memory goes (agent 1.8.0 and later; empty before): kinds add up to the RAM, file_cache and kernel_cache
+ * are handed back on demand. owners are containers (all their processes) and host programs (all processes of that name)
+ * with their own memory in RAM and in swap, the biggest first; "other" adds up the rest.
+ */
+export type XpMemoryKind = 'apps' | 'shared' | 'file_cache' | 'kernel_cache' | 'kernel' | 'other' | 'free';
+export interface XpMemoryOwner { name: string; type: 'container' | 'process' | 'other'; residentBytes: number; swapBytes: number }
+export interface XpMemoryOwnerPoint { t: number; residentBytes: number | null; swapBytes: number | null }
+export interface XpHostMemory {
+  instanceId: string; from: string; to: string; stepSec: number; at: string | null; totalBytes: number | null;
+  kinds: { kind: XpMemoryKind; bytes: number }[]; swapUsedBytes: number | null; swapTotalBytes: number | null;
+  owners: XpMemoryOwner[]; history: { name: string; type: XpMemoryOwner['type']; points: XpMemoryOwnerPoint[] }[];
+}
+
+/**
+ * What fills a host's disks (agent 1.8.0 and later), from its newest scan (every 15 minutes). measuredBytes is what the
+ * scan found, as du -x counts; notMeasuredBytes is the rest of df's used space (home folders and /tmp, which the agent may
+ * not read, files deleted while still open). bytesAtStart is the size at the range's first scan.
+ */
+export interface XpDiskEntry { path: string; type: 'dir' | 'file' | 'docker'; bytes: number; bytesAtStart: number | null }
+export interface XpDiskFilesystem {
+  mountpoint: string; sizeBytes: number | null; usedBytes: number | null; measuredBytes: number | null; measuredBytesAtStart: number | null;
+  notMeasuredBytes: number | null; measuredAt: string | null; complete: boolean | null; scanSeconds: number | null; entries: XpDiskEntry[];
+}
+export type XpDockerDiskKind = 'images' | 'containers' | 'volumes' | 'build_cache' | 'logs';
+export interface XpDockerDiskItem { name: string; kind: 'image' | 'container' | 'logs' | 'volume'; inUse: boolean; bytes: number }
+export interface XpHostDisk {
+  instanceId: string; from: string; to: string; filesystems: XpDiskFilesystem[];
+  docker: { measuredAt: string; kinds: { kind: XpDockerDiskKind; totalBytes: number; reclaimableBytes: number }[]; items: XpDockerDiskItem[] } | null;
+}
+
+/**
  * Change Intelligence: something that changed on a host and what the measurements did right after. Effects say what
  * FOLLOWED a change, never that it caused it; `overlapping` means another change happened within 10 minutes.
  */

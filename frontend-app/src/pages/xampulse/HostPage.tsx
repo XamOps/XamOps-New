@@ -4,7 +4,7 @@ import { inPageState } from '../../utils/inPageNavigation';
 import { ArrowLeft, Search } from 'lucide-react';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
-import { useHostChanges, useHostJvms, useHostLimits, useHostProcesses, useHostSummary, useInvestigation, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
+import { useHostChanges, useHostDisk, useHostJvms, useHostLimits, useHostMemory, useHostProcesses, useHostSummary, useInvestigation, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { InvestigatePanel } from '../../components/XamPulse/hosts/InvestigatePanel';
 import { ExplainPanel } from '../../components/XamPulse/hosts/ExplainPanel';
 import { ExposureAndCost } from '../../components/XamPulse/hosts/ExposureCost';
@@ -16,6 +16,8 @@ import { AwsPanel } from '../../components/XamPulse/hosts/AwsPanel';
 import { ThrottleRadar } from '../../components/XamPulse/hosts/ThrottleRadar';
 import { DiskMounts } from '../../components/XamPulse/hosts/DiskMounts';
 import { JvmCard } from '../../components/XamPulse/hosts/JvmCard';
+import { MemoryBreakdownCard } from '../../components/XamPulse/hosts/MemoryBreakdownCard';
+import { DiskUsageCard } from '../../components/XamPulse/hosts/DiskUsageCard';
 import { ChangeList, changeMarkers } from '../../components/XamPulse/hosts/ChangeList';
 import { SERIES_COLORS, TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/charts/TimeSeriesChart';
 import { ChartControls } from '../../components/XamPulse/charts/ChartControls';
@@ -204,6 +206,22 @@ const Jvms: React.FC<{ accountId: number; instanceId: string }> = ({ accountId, 
   return <JvmCard q={q} fromMs={ctx.fromMs} toMs={ctx.toMs} markers={markers} onBrush={brush} />;
 };
 
+/** Where the host's memory goes: the RAM split, and the containers and programs holding it, on the page's range. */
+const MemoryBreakdown: React.FC<{ accountId: number; instanceId: string }> = ({ accountId, instanceId }) => {
+  const ctx = useViewContext();
+  const markers = useContext(MarkersContext);
+  const q = useHostMemory(accountId, instanceId, ctx.from, ctx.to);
+  const brush = (a: number, b: number) => ctx.update({ range: null, absFrom: new Date(a).toISOString(), absTo: new Date(b).toISOString() });
+  return <MemoryBreakdownCard q={q} fromMs={ctx.fromMs} toMs={ctx.toMs} markers={markers} onBrush={brush} />;
+};
+
+/** What fills the host's disks: the biggest folders per filesystem and Docker's own disk use, with change over the range. */
+const DiskUsage: React.FC<{ accountId: number; instanceId: string }> = ({ accountId, instanceId }) => {
+  const ctx = useViewContext();
+  const q = useHostDisk(accountId, instanceId, ctx.from, ctx.to);
+  return <DiskUsageCard q={q} toMs={ctx.toMs} />;
+};
+
 const Processes: React.FC<{ accountId: number; instanceId: string }> = ({ accountId, instanceId }) => {
   const ctx = useViewContext();
   const [scrub, setScrub] = useState(100);
@@ -340,6 +358,7 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
             <ChartCard title="Memory pressure" series={psiMem} format={pct} max={100} missing={PSI_MISSING}
               hint="Some: at least one task waited for memory. All: every task did (reclaim or swap thrashing)." />
           </div>
+          <MemoryBreakdown accountId={accountId} instanceId={s.host.instanceId} />
           <Jvms accountId={accountId} instanceId={s.host.instanceId} />
         </>
       );
@@ -347,6 +366,7 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
       return (
         <>
           {s.disks && s.disks.length > 0 && <DiskMounts disks={s.disks} />}
+          <DiskUsage accountId={accountId} instanceId={s.host.instanceId} />
           <div className="xp-grid xp-grid--2">
             {used.length > 0 && <ChartCard title="Space used" series={used} format={formatBytes} hint="Bytes in use on each filesystem over the range; Disk space above shows each one's size." />}
             <ChartCard title="Filesystems (% in use)" series={fs} format={pct} max={100} />

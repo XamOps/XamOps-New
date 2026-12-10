@@ -840,6 +840,24 @@ public final class TenantScopedQueryBuilder {
     }
 
     /**
+     * The first value of each (instance, label set) of one metric in the scope window: {@code instance_id, labels_key,
+     * first_ts, v}, the last value within the earliest bucket of {@code plan}'s table that has one. "How big was it when
+     * the range began" without reading every bucket of a long range.
+     */
+    public ScopedSql firstInWindow(QueryScope scope, String metric, MetricPlan plan) {
+        if (!MetricSpec.METRIC_NAME.matcher(metric).matches()) {
+            throw new IllegalArgumentException("Invalid metric name");
+        }
+        Q q = start("SELECT instance_id, labels_key, min(t) AS first_ts, argMin(v, t) AS v FROM ("
+                + "SELECT instance_id, labels_key, toUnixTimestamp(ts) AS t, argMaxMerge(last_state) AS v FROM " + plan.table(), scope);
+        q.add(" AND metric = ?", metric);
+        q.add(" AND ts >= toDateTime(?, 'UTC') AND ts < toDateTime(?, 'UTC')", scope.from().getEpochSecond(), scope.to().getEpochSecond());
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" GROUP BY instance_id, labels_key, ts) GROUP BY instance_id, labels_key");
+        return q.build(scope);
+    }
+
+    /**
      * First and last minute each (instance, label set) of a metric was seen in the scope window:
      * {@code instance_id, labels_key, first_ts, last_ts}. Used to see a container's id or image change (a deploy).
      */
