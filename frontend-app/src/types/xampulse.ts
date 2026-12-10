@@ -142,9 +142,15 @@ export interface XpDiskFilesystem {
 }
 export type XpDockerDiskKind = 'images' | 'containers' | 'volumes' | 'build_cache' | 'logs';
 export interface XpDockerDiskItem { name: string; kind: 'image' | 'container' | 'logs' | 'volume'; inUse: boolean; bytes: number }
+/** Every image of one repository (agent 1.8.1 and later), each at its own size; "untagged"; "other" for the rest. */
+export interface XpDockerRepository { name: string; inUseImages: number; unusedImages: number; inUseBytes: number; unusedBytes: number }
 export interface XpHostDisk {
   instanceId: string; from: string; to: string; filesystems: XpDiskFilesystem[];
-  docker: { measuredAt: string; kinds: { kind: XpDockerDiskKind; totalBytes: number; reclaimableBytes: number }[]; items: XpDockerDiskItem[] } | null;
+  docker: {
+    measuredAt: string; kinds: { kind: XpDockerDiskKind; totalBytes: number; reclaimableBytes: number }[]; items: XpDockerDiskItem[];
+    /** Empty from agents before 1.8.1, which send only the 25 biggest items. */
+    repositories: XpDockerRepository[];
+  } | null;
 }
 
 /**

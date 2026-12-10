@@ -1,6 +1,7 @@
 package xpec2receiver
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -216,10 +217,36 @@ func processMemory(procRoot string, pid int) (name string, resident, swap float6
 	if !haveAnon && !haveRSS {
 		return name, 0, 0, false // a kernel thread
 	}
+	name = fullName(procRoot, pid, name)
 	if haveAnon {
 		return name, anon, swap, true
 	}
 	return name, rss, swap, true
+}
+
+// commLen is how much of a process's name the kernel keeps (TASK_COMM_LEN 16, less its terminating zero).
+const commLen = 15
+
+// fullName gives back the name the kernel cut at commLen characters ("amazon-cloudwat"): the file name of the program
+// the process runs, from the first word of its command line, when it starts with the cut name. The same rule as the
+// process list's names (gopsutil), so a program has one name everywhere. Only the first word is read, never the
+// arguments.
+func fullName(procRoot string, pid int, name string) string {
+	if len(name) < commLen {
+		return name
+	}
+	f, err := os.Open(filepath.Join(procRoot, strconv.Itoa(pid), "cmdline"))
+	if err != nil {
+		return name
+	}
+	defer f.Close()
+	buf := make([]byte, 4096)
+	n, _ := io.ReadFull(f, buf)
+	first, _, _ := strings.Cut(string(buf[:n]), "\x00")
+	if base := filepath.Base(first); first != "" && strings.HasPrefix(base, name) {
+		return base
+	}
+	return name
 }
 
 func kB(v string) float64 {

@@ -59,7 +59,8 @@
 //   - xp.memory.swap (Gauge, By; attribute state=used|free). No points when the host has no swap.
 //   - xp.memory.owner.usage (Gauge, By; attributes owner, owner.type=container|process|other, state=resident|swap).
 //     Each container (all its processes) and each host program (all processes of that name), with its own allocations
-//     (RssAnon, not the files it maps, which are cache) in RAM and in swap: the 15 biggest, the rest as "other".
+//     (RssAnon, not the files it maps, which are cache) in RAM and in swap: the 15 biggest, the rest as "other". A name
+//     the kernel cut at 15 characters is made whole from the program's file name (the command line's first word only).
 //   - What fills the disk, measured in the background every disk_usage_interval (15m) and sent once when done, like
 //     du -x: allocated blocks, a hard-linked file once, never crossing into another mount, names and sizes only, at
 //     most 20,000 entries a second and 5 minutes. Home folders and /tmp, hidden from the agent by its sandbox, are not
@@ -74,6 +75,9 @@
 //     Volumes and each container's folder (its logs) are measured by the agent, at its own pace.
 //   - xp.docker.item.usage (Gauge, By; attributes item, kind=image|container|logs|volume, in_use). The 25 biggest:
 //     an image's own size (not what it shares), a container's writable layer, its logs, a volume.
+//   - xp.docker.repository.usage (Gauge, By) and xp.docker.repository.images (Gauge, {images}); attributes repository
+//     (the image name without its tag; "untagged"), in_use. Every image counted, per repository: the 20 biggest
+//     repositories, the rest as "other"; a state with no images sends no point.
 //
 // Every source is optional: a host without PSI, without an ENA interface, or not on EC2 simply produces no points
 // for that source (logged once), never an error every interval. ethtool statistics and /proc/pressure are readable
