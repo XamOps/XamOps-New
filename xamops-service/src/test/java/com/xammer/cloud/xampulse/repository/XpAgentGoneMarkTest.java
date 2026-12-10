@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** The incident cleanup's mark on servers it found gone, as stored: one account at a time, first time kept. */
 @DataJpaTest
-@ContextConfiguration(classes = XpAgentGoneMarkTest.JpaConfig.class)
+@ContextConfiguration(classes = XpAgentGoneMarkTest.XpAgentGoneMarkJpaConfig.class)
 @TestPropertySource(properties = {
         "spring.autoconfigure.exclude=",
         "spring.flyway.enabled=false",
@@ -29,7 +29,7 @@ class XpAgentGoneMarkTest {
     @SpringBootConfiguration
     @EnableAutoConfiguration
     @EntityScan(basePackages = {"com.xammer.cloud.domain", "com.xammer.cloud.xampulse.domain"})
-    static class JpaConfig {
+    static class XpAgentGoneMarkJpaConfig { // a unique name: XamPulseWiringTest rejects two XamPulse classes sharing one
     }
 
     @Autowired
