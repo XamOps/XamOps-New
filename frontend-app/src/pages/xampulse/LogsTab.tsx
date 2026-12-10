@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { XpApiError } from '../../api/xampulseErrors';
 import { xampulseApi, isXpDemo } from '../../api/xampulseApi';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
-import { useLogFacets, useLogHistogram, useLogNoise, useLogPatterns, useLogSearch } from '../../hooks/xampulse/useXamPulseQueries';
+import { useHostNames, useLogFacets, useLogHistogram, useLogNoise, useLogPatterns, useLogSearch } from '../../hooks/xampulse/useXamPulseQueries';
 import { useLogTail } from '../../hooks/xampulse/useLogTail';
 import { setPrefs, usePrefs } from '../../hooks/xampulse/prefs';
 import { addFacetTerm } from '../../utils/xampulse/filterDsl';
@@ -80,7 +80,9 @@ const LogsTab: React.FC = () => {
   // listed, and toggling values does not ask for the facets again. The filters apply to every view, so this always runs.
   const filters = useMemo(() => logFiltersFromQuery(ctx.q), [ctx.q]);
   const facets = useLogFacets(explorerScope, queryWithoutLogFilters(ctx.q), true);
-  const filterDimensions = logFilterDimensions(facets.data, filters);
+  // Host values are instance ids; the host list names them (until it loads, or for a host it lacks, the id shows alone).
+  const hostNames = useHostNames(ctx.effectiveAccountIds);
+  const filterDimensions = logFilterDimensions(facets.data, filters, hostNames.data);
   const patterns = useLogPatterns(ctx.scope, ctx.q, view === 'patterns');
   const noise = useLogNoise(ctx.scope, ctx.q, view === 'noise');
   const tail = useLogTail(ctx.scope, ctx.q, view === 'tail');

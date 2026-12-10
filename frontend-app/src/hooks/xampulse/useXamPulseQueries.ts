@@ -51,6 +51,19 @@ export function useHosts(accountIds: number[], params: HostListParams = {}): Use
   });
 }
 
+/**
+ * Each host's name (its EC2 Name tag) by instance id, for lists that only carry the id (the Logs page's Host filter).
+ * Hosts without a name are left out. One page of the host list (the server caps it at 200), kept for 5 minutes.
+ */
+export function useHostNames(accountIds: number[]): UseQueryResult<Readonly<Record<string, string>>, XpApiError> {
+  return useQuery<Readonly<Record<string, string>>, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'host-names', accountIds], enabled: accountIds.length > 0, staleTime: 300_000,
+    queryFn: async () => {
+      const page = await xampulseApi.hosts({ accountIds, size: 200 });
+      return Object.fromEntries(page.items.filter((h) => h.name && h.name !== h.instanceId).map((h) => [h.instanceId, h.name]));
+    },
+  });
+}
 export function useInfrastructure(accountIds: number[]): UseQueryResult<XpInfrastructure, XpApiError> {
   return useQuery<XpInfrastructure, XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'infrastructure', accountIds], enabled: accountIds.length > 0,

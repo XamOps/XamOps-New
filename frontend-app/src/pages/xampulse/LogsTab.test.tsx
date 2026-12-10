@@ -56,6 +56,23 @@ describe('Logs (demo)', () => {
     expect(screen.getByRole('textbox', { name: 'Log query' })).toHaveValue('container:api');
   }, 20_000);
 
+  it('names the hosts under "Add filter", with the instance id below, and filters by the id', async () => {
+    renderAt('/xampulse/logs');
+    await screen.findByRole('grid', { name: 'Log lines' }, WAIT);
+    const add = await screen.findByRole('button', { name: 'Add filter' }, WAIT);
+    await waitFor(() => expect(add).toBeEnabled(), WAIT);
+    fireEvent.click(add);
+    const panel = screen.getByRole('dialog', { name: 'Add filter' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Host' }));
+    const values = within(panel).getByRole('list', { name: 'Host values' });
+    const host = await within(values).findByRole('checkbox', { name: /^demo-web-1 i-demo0001\s*[\d,]+$/ }, WAIT);
+    // The search finds a host by its name or its id.
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Search host values' }), { target: { value: 'i-demo0001' } });
+    expect(within(values).getAllByRole('checkbox')).toEqual([host]);
+    fireEvent.click(host);
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Log query' })).toHaveValue('instance_id:i-demo0001'), WAIT);
+  }, 20_000);
+
   it('sets an absolute window from the Date pane of "Add filter", and resets it', async () => {
     renderAt('/xampulse/logs');
     const add = await screen.findByRole('button', { name: 'Add filter' }, WAIT);

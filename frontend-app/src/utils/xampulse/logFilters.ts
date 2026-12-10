@@ -128,13 +128,17 @@ export function applyLogFilters(query: string, next: FilterState): string {
 /**
  * The panel's dimensions, with each field's values and counts from the facets of the search without the panel's own
  * filters, so picking a value never hides its siblings. Selected values the facets lack are listed with count 0.
+ * A host with a name in `hostNames` shows the name with its instance id under it; the filter still uses the id.
  */
-export function logFilterDimensions(facets: XpLogFacetsResponse | undefined, filters: FilterState): FilterDimension[] {
+export function logFilterDimensions(facets: XpLogFacetsResponse | undefined, filters: FilterState, hostNames: Readonly<Record<string, string>> = {}): FilterDimension[] {
   return DIMENSIONS.map(({ key, label, mono }) => {
     const counts = new Map<string, number>();
     facets?.facets.find((f) => f.field === key)?.values.forEach((v) => counts.set(v.value, v.count));
     (filters[key]?.values ?? []).forEach((v) => { if (!counts.has(v)) counts.set(v, 0); });
-    const options: FilterOption[] = Array.from(counts, ([value, count]) => ({ value, label: value, count }));
+    const options: FilterOption[] = Array.from(counts, ([value, count]) => {
+      const name = key === 'instance_id' ? hostNames[value] : undefined;
+      return name ? { value, label: name, detail: value, count } : { value, label: value, count };
+    });
     if (key === 'severity') {
       const rank = (v: string) => { const i = SEVERITY_RANK.indexOf(v); return i < 0 ? 99 : i; };
       options.sort((a, b) => rank(a.value) - rank(b.value));

@@ -7,7 +7,11 @@ export type FilterMode = 'include' | 'exclude';
 export interface FilterSelection { mode: FilterMode; values: string[] }
 export type FilterState = Readonly<Record<string, FilterSelection>>;
 
-export interface FilterOption { value: string; label: string; count: number }
+export interface FilterOption {
+  value: string; label: string; count: number;
+  /** A second, smaller line under the label in the mono face (a host's instance id under its name). Searched too. */
+  detail?: string;
+}
 export interface FilterDimension {
   key: string;
   label: string;

@@ -22,7 +22,7 @@ const ValuePane: React.FC<{ dimension: FilterDimension; filters: FilterState; on
   const mode: FilterMode = filters[key]?.mode ?? 'include';
   const selected = filters[key]?.values ?? [];
   const needle = query.trim().toLowerCase();
-  const visible = needle ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options;
+  const visible = needle ? options.filter((o) => `${o.label} ${o.detail ?? ''}`.toLowerCase().includes(needle)) : options;
   const allChecked = visible.length > 0 && visible.every((o) => selected.includes(o.value));
   const onSelectAll = () => {
     const shown = visible.map((o) => o.value);
@@ -52,9 +52,15 @@ const ValuePane: React.FC<{ dimension: FilterDimension; filters: FilterState; on
           <ul aria-label={`${label} values`}>
             {visible.map((o) => (
               <li key={o.value}>
-                <label className="xp-af__row">
+                <label className={o.detail ? 'xp-af__row xp-af__row--two' : 'xp-af__row'}>
                   <input type="checkbox" checked={selected.includes(o.value)} onChange={() => onChange(toggleValue(filters, key, o.value))} />
-                  <span className="xp-af__label" data-mono={mono ? 'true' : undefined} title={o.label}>{o.label}</span>
+                  {o.detail ? (
+                    // The space keeps the two lines apart in the checkbox's accessible name; the column layout hides it.
+                    <span className="xp-af__text">
+                      <span className="xp-af__label" title={o.label}>{o.label}</span>{' '}
+                      <span className="xp-af__detail" title={o.detail}>{o.detail}</span>
+                    </span>
+                  ) : <span className="xp-af__label" data-mono={mono ? 'true' : undefined} title={o.label}>{o.label}</span>}
                   <span className="xp-af__count">{o.count.toLocaleString()}</span>
                 </label>
               </li>

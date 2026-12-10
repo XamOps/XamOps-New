@@ -52,4 +52,19 @@ describe('queryWithoutLogFilters and logFilterDimensions', () => {
     expect(dims[0].options.map((o) => o.value)).toEqual(['ERROR', 'INFO']);
     expect(dims[1].options).toEqual([{ value: 'api', label: 'api', count: 5 }, { value: 'gone', label: 'gone', count: 0 }]);
   });
+
+  it('shows a named host by its name with the instance id under it, and an unnamed one by its id', () => {
+    const dims = logFilterDimensions({ approx: false, facets: [
+      { field: 'instance_id', values: [{ value: 'i-1', count: 7 }, { value: 'i-2', count: 3 }] },
+      { field: 'service', values: [{ value: 'i-1', count: 1 }] },
+    ] }, { instance_id: { mode: 'include', values: ['i-3'] } }, { 'i-1': 'web-1', 'i-3': 'old-db' });
+    const host = dims.find((d) => d.key === 'instance_id')!;
+    expect(host.options).toEqual([
+      { value: 'i-1', label: 'web-1', detail: 'i-1', count: 7 },
+      { value: 'i-2', label: 'i-2', count: 3 },
+      { value: 'i-3', label: 'old-db', detail: 'i-3', count: 0 },
+    ]);
+    // Only the Host dimension is named.
+    expect(dims.find((d) => d.key === 'service')!.options).toEqual([{ value: 'i-1', label: 'i-1', count: 1 }]);
+  });
 });
