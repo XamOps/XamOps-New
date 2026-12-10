@@ -20,11 +20,14 @@ public class EmailChannel implements NotificationChannel {
 
     @Override
     public void send(ChannelConfig config, Notification n) {
+        String host = n.hostLabel();
+        String hostLine = host == null ? "" : "<p>Host: " + HtmlUtils.htmlEscape(host) + "</p>";
         String link = n.deepLink() == null ? "" : "<p><a href=\"" + HtmlUtils.htmlEscape(n.deepLink()) + "\">Open in XamPulse</a></p>";
         String html = "<h3>" + HtmlUtils.htmlEscape(n.title()) + "</h3><p>Severity: " + HtmlUtils.htmlEscape(n.severity())
-                + "</p><p>" + HtmlUtils.htmlEscape(n.body()) + "</p>" + link;
+                + "</p>" + hostLine + "<p>" + HtmlUtils.htmlEscape(n.body()) + "</p>" + link;
+        String subject = "[XamPulse " + n.severity() + "] " + n.title() + (host == null ? "" : " \u2014 " + host);
         for (String to : config.to()) {
-            email.sendHtmlEmail(to, "[XamPulse " + n.severity() + "] " + n.title(), html);
+            email.sendHtmlEmail(to, subject, html);
         }
     }
 }

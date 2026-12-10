@@ -29,6 +29,7 @@ public class WebhookChannel implements NotificationChannel {
         body.put("message", n.body());
         body.put("accountId", n.accountId());
         body.put("instanceId", n.instanceId());
+        body.put("hostName", n.hostName());
         body.put("incidentId", n.incidentId());
         body.put("link", n.deepLink());
         body.put("at", n.at() == null ? null : n.at().toString());

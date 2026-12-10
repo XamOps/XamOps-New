@@ -253,6 +253,40 @@ class PredefinedAlertEvaluatorTest {
     }
 
     @Test
+    void incidentTextAndNotificationNameTheHost() {
+        cpuIdle = 0.04; // 96% busy: opens at once
+        HostNames names = mock(HostNames.class);
+        when(names.nameOf(7L, "i-1")).thenReturn("web-prod-1");
+        PredefinedAlertEvaluator e = evaluator();
+        e.setHostNames(names);
+
+        e.evaluateAll(start);
+
+        verify(incidents).openOrJoinPredefined(eq(7L), anyString(), anyString(), eq(PredefinedAlertCatalog.CPU_USAGE),
+                eq("i-1"), eq("i-1"), contains("on web-prod-1 (i-1)"), any());
+        verify(router).routePredefined(eq(7L), eq(5L), argThat(n -> "web-prod-1".equals(n.hostName())
+                && "i-1".equals(n.instanceId()) && n.body().contains("on web-prod-1 (i-1)")));
+    }
+
+    @Test
+    void hostSignalTextWithoutTheId_isKeptAndTheNotificationStillCarriesTheName() {
+        PredefinedHostSignals signals = mock(PredefinedHostSignals.class);
+        when(signals.read(eq(7L), any(), any(), any())).thenReturn(List.of(
+                new PredefinedHostSignals.Hit(PredefinedAlertCatalog.EC2_EVENT, "i-9", "EC2 notice: Spot interruption notice.")));
+        HostNames names = mock(HostNames.class);
+        when(names.nameOf(7L, "i-9")).thenReturn("batch-7");
+        PredefinedAlertEvaluator e = evaluator();
+        e.setHostSignals(signals);
+        e.setHostNames(names);
+
+        e.evaluateAll(start);
+
+        verify(incidents).openOrJoinPredefined(eq(7L), anyString(), anyString(), eq(PredefinedAlertCatalog.EC2_EVENT),
+                eq("i-9"), eq("i-9"), eq("EC2 notice: Spot interruption notice."), any());
+        verify(router).routePredefined(eq(7L), eq(5L), argThat(n -> "batch-7".equals(n.hostName())));
+    }
+
+    @Test
     void recipientsChosenForAnAlertGetItsEmailInsteadOfTheAccountAlertEmail() {
         cpuIdle = 0.04; // 96% busy: opens at once
         com.xammer.cloud.xampulse.domain.XpPredefinedAlertSetting own = setting(PredefinedAlertCatalog.CPU_USAGE, true, null, true);

@@ -83,6 +83,14 @@ public class AlertEvaluator {
         this.predefinedAlerts = predefinedAlerts;
     }
 
+    /** Optional: the host's EC2 Name tag, so alert text, incidents and channels show "Name (instance-id)". */
+    private HostNames hostNames;
+
+    @Autowired(required = false)
+    public void setHostNames(HostNames hostNames) {
+        this.hostNames = hostNames;
+    }
+
     /** Several backends run side by side in production: only the one holding the lease runs this job. */
     private com.xammer.cloud.xampulse.service.platform.XpJobLeader jobLeader;
 
@@ -187,22 +195,30 @@ public class AlertEvaluator {
             onFiring(entity, rule, s.getGroupKey(), obs, now, !t.quietReopen());
         } else if (t.resolve()) {
             String instance = instanceOf(s.getGroupKey());
-            incidents.recordResolution(entity.getCloudAccountId(), entity.getId(), instance, rule.name() + " recovered on " + instance);
-            notify("RESOLVED", entity, rule, s.getGroupKey(), instance, rule.name() + " recovered", null, now, null);
+            String hostName = hostNameOf(entity.getCloudAccountId(), instance);
+            incidents.recordResolution(entity.getCloudAccountId(), entity.getId(), instance,
+                    rule.name() + " recovered on " + Notification.hostLabel(instance, hostName));
+            notify("RESOLVED", entity, rule, s.getGroupKey(), instance, hostName, rule.name() + " recovered", null, now, null);
             emitEvent(entity, rule, instance, rule.name() + " recovered", null, now);
         }
+    }
+
+    /** The host's EC2 Name tag, or null (no lookup bean, not a host, no tag): the instance id is then shown alone. */
+    private String hostNameOf(Long accountId, String instance) {
+        return hostNames == null ? null : hostNames.nameOf(accountId, instance);
     }
 
     private void onFiring(XpAlertRule entity, com.xammer.cloud.xampulse.dto.XpAlertRule rule, String group,
                           ConditionEvaluator.Observation obs, Instant now, boolean notifyNow) {
         String instance = instanceOf(group);
-        String text = rule.name() + " is firing on " + instance + (obs != null && obs.value() != null
+        String hostName = hostNameOf(entity.getCloudAccountId(), instance);
+        String text = rule.name() + " is firing on " + Notification.hostLabel(instance, hostName) + (obs != null && obs.value() != null
                 ? " (value " + String.format(java.util.Locale.ROOT, "%.2f", obs.value()) + ")" : "")
                 + (obs != null && obs.detail() != null ? ". " + obs.detail() : "");
         XpIncident inc = incidents.openOrJoin(entity.getCloudAccountId(), rule.severity(), rule.name(), entity.getId(),
                 instance, text, correlator, now);
         if (notifyNow) {
-            notify("FIRED", entity, rule, group, instance, text, inc.getId(), now, rule.severity());
+            notify("FIRED", entity, rule, group, instance, hostName, text, inc.getId(), now, rule.severity());
         }
         emitEvent(entity, rule, instance, rule.name() + " firing", text, now);
     }
@@ -230,7 +246,7 @@ public class AlertEvaluator {
     }
 
     private void notify(String kind, XpAlertRule entity, com.xammer.cloud.xampulse.dto.XpAlertRule rule, String group,
-                        String instance, String text, Long incidentId, Instant now, String severityOverride) {
+                        String instance, String hostName, String text, Long incidentId, Instant now, String severityOverride) {
         boolean silenced = silences.isSilenced(entity.getCloudAccountId(), entity.getId(), instance, rule.severity(), now);
         Duration dedupe = rule.grouping() != null && rule.grouping().dedupeWindow() != null
                 ? DurationSpec.parse(rule.grouping().dedupeWindow(), "dedupeWindow") : Duration.ofMinutes(15);
@@ -238,7 +254,8 @@ public class AlertEvaluator {
         String link = "/xampulse/alerts" + (incidentId == null ? "" : "?incident=" + incidentId);
         router.route(entity.getCloudAccountId(), entity.getId(), group, dedupe, channelIds,
                 rule.routing() == null ? null : rule.routing().emailRecipients(),
-                new Notification(kind, rule.name(), text, rule.severity(), entity.getCloudAccountId(), instance, incidentId, link, now),
+                new Notification(kind, rule.name(), text, rule.severity(), entity.getCloudAccountId(), instance, incidentId, link, now,
+                        hostName),
                 silenced, now);
     }
 

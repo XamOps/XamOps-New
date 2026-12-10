@@ -62,6 +62,14 @@ public class PredefinedAlertEvaluator {
         this.hostSignals = hostSignals;
     }
 
+    /** The host's EC2 Name tag for incident text and notifications; the instance id alone without it. */
+    private HostNames hostNames;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setHostNames(HostNames hostNames) {
+        this.hostNames = hostNames;
+    }
+
     /** Each account's own settings (on/off, threshold, email); the catalog's defaults without it. */
     private PredefinedAlertSettingsService settings;
 
@@ -181,8 +189,10 @@ public class PredefinedAlertEvaluator {
         if (!result.qualifies()) {
             return;
         }
+        String hostName = hostNames == null ? null : hostNames.nameOf(accountId, signal.instanceId());
+        String text = HostNames.named(signal.text(), signal.instanceId(), hostName);
         XpIncident incident = incidents.openOrJoinPredefined(accountId, signal.severity(), signal.title(),
-                signal.conditionKey(), signal.resourceKey(), signal.instanceId(), signal.text(), now);
+                signal.conditionKey(), signal.resourceKey(), signal.instanceId(), text, now);
         state.setActiveIncidentId(incident.getId());
         state.setUpdatedAt(now);
         states.save(state);
@@ -193,20 +203,21 @@ public class PredefinedAlertEvaluator {
             // Recipients chosen for this alert: they get the email instead of the account's alert email.
             List<String> to = router.recipientAddresses(accountId, signal.recipients());
             if (!to.isEmpty() && incidents.claimPredefinedEmail(accountId, incident.getId(), now)) {
-                router.routePredefinedTo(to, notification(accountId, incident, signal, now));
+                router.routePredefinedTo(to, notification(accountId, incident, signal, text, hostName, now));
             }
             return;
         }
         channels.firstEmailChannelId(accountId).ifPresent(channelId -> {
             if (incidents.claimPredefinedEmail(accountId, incident.getId(), now)) {
-                router.routePredefined(accountId, channelId, notification(accountId, incident, signal, now));
+                router.routePredefined(accountId, channelId, notification(accountId, incident, signal, text, hostName, now));
             }
         });
     }
 
-    private static Notification notification(Long accountId, XpIncident incident, Signal signal, Instant now) {
-        return new Notification("FIRED", incident.getTitle(), signal.text(), incident.getSeverity(), accountId,
-                signal.instanceId(), incident.getId(), "/xampulse/alerts?incident=" + incident.getId(), now);
+    private static Notification notification(Long accountId, XpIncident incident, Signal signal, String text,
+                                             String hostName, Instant now) {
+        return new Notification("FIRED", incident.getTitle(), text, incident.getSeverity(), accountId,
+                signal.instanceId(), incident.getId(), "/xampulse/alerts?incident=" + incident.getId(), now, hostName);
     }
 
     private static XpPredefinedAlertState fresh(Long accountId, Signal signal) {

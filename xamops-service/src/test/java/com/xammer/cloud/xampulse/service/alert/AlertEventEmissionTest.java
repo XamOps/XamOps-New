@@ -21,8 +21,10 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -139,6 +141,55 @@ class AlertEventEmissionTest {
         AlertEvaluator ev = evaluator(writes, c);
         assertDoesNotThrow(() -> ev.evaluateRule(e, now));
         verify(c.incidents).openOrJoin(anyLong(), anyString(), anyString(), anyLong(), anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void firingAndRecoveryNameTheHostInIncidentTextAndNotification() throws Exception {
+        StubCollaborators c = new StubCollaborators();
+        HostNames names = mock(HostNames.class);
+        when(names.nameOf(7L, "i-1")).thenReturn("web-prod-1");
+        when(c.conditions.observe(anyLong(), any(), any()))
+                .thenReturn(List.of(new ConditionEvaluator.Observation("i-1", 0.95, true, null)));
+        AlertEvaluator ev = evaluator(new CapturingWrites(), c);
+        ev.setHostNames(names);
+
+        ev.evaluateRule(entity("METRIC_THRESHOLD"), now);
+
+        verify(c.incidents).openOrJoin(anyLong(), anyString(), anyString(), anyLong(), eq("i-1"),
+                eq("High CPU is firing on web-prod-1 (i-1) (value 0.95)"), any(), any());
+        org.mockito.ArgumentCaptor<com.xammer.cloud.xampulse.service.alert.channel.Notification> sent =
+                org.mockito.ArgumentCaptor.forClass(com.xammer.cloud.xampulse.service.alert.channel.Notification.class);
+        verify(c.router).route(anyLong(), anyLong(), anyString(), any(), any(), any(), sent.capture(), anyBoolean(), any());
+        assertEquals("i-1", sent.getValue().instanceId());
+        assertEquals("web-prod-1", sent.getValue().hostName());
+
+        StubCollaborators r = new StubCollaborators();
+        XpAlertState firing = new XpAlertState();
+        firing.setRuleId(1L);
+        firing.setGroupKey("i-1");
+        firing.setState("FIRING");
+        firing.setSince(now.minusSeconds(3600));
+        when(r.states.findByRuleId(1L)).thenReturn(List.of(firing));
+        when(r.conditions.observe(anyLong(), any(), any()))
+                .thenReturn(List.of(new ConditionEvaluator.Observation("i-1", 0.1, false, null)));
+        AlertEvaluator recovering = evaluator(new CapturingWrites(), r);
+        recovering.setHostNames(names);
+
+        recovering.evaluateRule(entity("METRIC_THRESHOLD"), now);
+
+        verify(r.incidents).recordResolution(7L, 1L, "i-1", "High CPU recovered on web-prod-1 (i-1)");
+    }
+
+    @Test
+    void withoutHostNames_textKeepsTheInstanceId() throws Exception {
+        StubCollaborators c = new StubCollaborators();
+        when(c.conditions.observe(anyLong(), any(), any()))
+                .thenReturn(List.of(new ConditionEvaluator.Observation("i-1", 0.95, true, null)));
+
+        evaluator(new CapturingWrites(), c).evaluateRule(entity("METRIC_THRESHOLD"), now);
+
+        verify(c.incidents).openOrJoin(anyLong(), anyString(), anyString(), anyLong(), eq("i-1"),
+                eq("High CPU is firing on i-1 (value 0.95)"), any(), any());
     }
 
     /** Bundle of mocked collaborators with sensible defaults. */

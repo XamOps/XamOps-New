@@ -21,6 +21,12 @@ public class SlackChannel implements NotificationChannel {
     @Override
     public void send(ChannelConfig config, Notification n) throws Exception {
         String link = n.deepLink() == null ? "" : "\n" + n.deepLink();
-        http.postJson(config.url(), Map.of("text", "*" + n.title() + "* (" + n.severity() + ")\n" + n.body() + link));
+        String host = n.hostLabel() == null ? "" : "Host: " + slackEscape(n.hostLabel()) + "\n";
+        http.postJson(config.url(), Map.of("text", "*" + n.title() + "* (" + n.severity() + ")\n" + host + n.body() + link));
+    }
+
+    /** Slack reads &lt; &gt; &amp; as markup; a Name tag is user text and must not become a link or mention. */
+    private static String slackEscape(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 }

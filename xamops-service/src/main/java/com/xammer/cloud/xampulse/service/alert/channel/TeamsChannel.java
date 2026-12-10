@@ -26,7 +26,8 @@ public class TeamsChannel implements NotificationChannel {
         card.put("@context", "https://schema.org/extensions");
         card.put("summary", n.title());
         card.put("title", n.title() + " (" + n.severity() + ")");
-        card.put("text", n.body() + (n.deepLink() == null ? "" : "\n\n" + n.deepLink()));
+        card.put("text", (n.hostLabel() == null ? "" : "Host: " + n.hostLabel() + "\n\n")
+                + n.body() + (n.deepLink() == null ? "" : "\n\n" + n.deepLink()));
         http.postJson(config.url(), card);
     }
 }
