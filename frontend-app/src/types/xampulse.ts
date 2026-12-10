@@ -148,8 +148,11 @@ export interface XpHostDisk {
   instanceId: string; from: string; to: string; filesystems: XpDiskFilesystem[];
   docker: {
     measuredAt: string; kinds: { kind: XpDockerDiskKind; totalBytes: number; reclaimableBytes: number }[]; items: XpDockerDiskItem[];
-    /** Empty from agents before 1.8.1, which send only the 25 biggest items. */
-    repositories: XpDockerRepository[];
+    /**
+     * Empty from agents before 1.8.1, which send only the 25 biggest items; missing from a backend that does not know
+     * them yet (a UAT deploy can ship the frontend first).
+     */
+    repositories?: XpDockerRepository[];
   } | null;
 }
 

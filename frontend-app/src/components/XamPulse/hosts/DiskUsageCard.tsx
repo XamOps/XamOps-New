@@ -212,10 +212,12 @@ export function imageRepository(name: string): string {
 
 /**
  * Docker's images by repository, the most that could be deleted first: as the agent counts every image (1.8.1 and
- * later), else from the biggest items an older agent sends (then partial: complete is false).
+ * later), else from the biggest items an older agent sends (then partial: complete is false). An older backend sends
+ * no repositories at all: the same as an older agent.
  */
 export function dockerRepositories(d: NonNullable<XpHostDisk['docker']>): { repos: XpDockerRepository[]; complete: boolean } {
-  if (d.repositories.length > 0) return { repos: d.repositories, complete: true };
+  const counted = d.repositories ?? [];
+  if (counted.length > 0) return { repos: counted, complete: true };
   const by = new Map<string, XpDockerRepository>();
   for (const it of d.items.filter((i) => i.kind === 'image')) {
     const name = imageRepository(it.name);

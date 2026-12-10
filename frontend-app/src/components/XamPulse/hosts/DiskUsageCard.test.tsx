@@ -147,6 +147,15 @@ describe('DiskUsageCard', () => {
     expect(screen.getByText(/older than 1.8.1, which counts every image/)).toBeInTheDocument();
   });
 
+  it('works with a backend that does not send repositories yet, as when UAT ships the frontend first', () => {
+    const { repositories: _, ...old } = docker();
+    const { repos, complete } = dockerRepositories(old);
+    expect(complete).toBe(false);
+    expect(repos.map((r) => r.name)).toEqual(['akshay172/xamops-service', 'akshay172/media-ops-service']);
+    render(<DiskUsageCard q={q(disk({ docker: old }))} toMs={TO} />);
+    expect(screen.getByRole('table', { name: 'Docker images by repository' })).toHaveTextContent('akshay172/xamops-service');
+  });
+
   it('takes the tag off an image name, a registry port included', () => {
     expect(imageRepository('akshay172/xamops-service:4dec')).toBe('akshay172/xamops-service');
     expect(imageRepository('registry:5000/team/app:2')).toBe('registry:5000/team/app');
