@@ -4,7 +4,7 @@ import { inPageState } from '../../utils/inPageNavigation';
 import { ArrowLeft, Search } from 'lucide-react';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
-import { useHostChanges, useHostLimits, useHostProcesses, useHostSummary, useInvestigation, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
+import { useHostChanges, useHostJvms, useHostLimits, useHostProcesses, useHostSummary, useInvestigation, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { InvestigatePanel } from '../../components/XamPulse/hosts/InvestigatePanel';
 import { ExplainPanel } from '../../components/XamPulse/hosts/ExplainPanel';
 import { ExposureAndCost } from '../../components/XamPulse/hosts/ExposureCost';
@@ -15,6 +15,7 @@ import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { AwsPanel } from '../../components/XamPulse/hosts/AwsPanel';
 import { ThrottleRadar } from '../../components/XamPulse/hosts/ThrottleRadar';
 import { DiskMounts } from '../../components/XamPulse/hosts/DiskMounts';
+import { JvmCard } from '../../components/XamPulse/hosts/JvmCard';
 import { ChangeList, changeMarkers } from '../../components/XamPulse/hosts/ChangeList';
 import { SERIES_COLORS, TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/charts/TimeSeriesChart';
 import { ChartControls } from '../../components/XamPulse/charts/ChartControls';
@@ -194,6 +195,15 @@ const ChartCard: React.FC<{ title: string; series: ChartSeries[]; format: (v: nu
   );
 };
 
+/** The host's Java processes (heap, garbage collection, threads), on the page's range, change markers and brush. */
+const Jvms: React.FC<{ accountId: number; instanceId: string }> = ({ accountId, instanceId }) => {
+  const ctx = useViewContext();
+  const markers = useContext(MarkersContext);
+  const q = useHostJvms(accountId, instanceId, ctx.from, ctx.to);
+  const brush = (a: number, b: number) => ctx.update({ range: null, absFrom: new Date(a).toISOString(), absTo: new Date(b).toISOString() });
+  return <JvmCard q={q} fromMs={ctx.fromMs} toMs={ctx.toMs} markers={markers} onBrush={brush} />;
+};
+
 const Processes: React.FC<{ accountId: number; instanceId: string }> = ({ accountId, instanceId }) => {
   const ctx = useViewContext();
   const [scrub, setScrub] = useState(100);
@@ -324,11 +334,14 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
       return <CpuSection m={m} psiCpu={psiCpu} cores={cores} />;
     case 'memory':
       return (
-        <div className="xp-grid xp-grid--2">
-          <ChartCard title="Memory and swap" series={mem} format={pct} max={100} extras explain="MEMORY" />
-          <ChartCard title="Memory pressure" series={psiMem} format={pct} max={100} missing={PSI_MISSING}
-            hint="Some: at least one task waited for memory. All: every task did (reclaim or swap thrashing)." />
-        </div>
+        <>
+          <div className="xp-grid xp-grid--2">
+            <ChartCard title="Memory and swap" series={mem} format={pct} max={100} extras explain="MEMORY" />
+            <ChartCard title="Memory pressure" series={psiMem} format={pct} max={100} missing={PSI_MISSING}
+              hint="Some: at least one task waited for memory. All: every task did (reclaim or swap thrashing)." />
+          </div>
+          <Jvms accountId={accountId} instanceId={s.host.instanceId} />
+        </>
       );
     case 'storage':
       return (

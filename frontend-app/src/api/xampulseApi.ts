@@ -10,7 +10,7 @@ import { XpApiError } from './xampulseErrors';
 
 export { XpApiError };
 import type {
-  XpAccountRef, XpChange, XpDiskFleet, XpCloudWatchView, XpContainerSummary, XpEc2Facts, XpErrorEnvelope, XpEvent, XpForecast, XpHealthScore, XpHostLimits, XpHostRow, XpHostSummary,
+  XpAccountRef, XpChange, XpDiskFleet, XpCloudWatchView, XpContainerSummary, XpEc2Facts, XpErrorEnvelope, XpEvent, XpForecast, XpHealthScore, XpHostJvms, XpHostLimits, XpHostRow, XpHostSummary,
   XpInsight, XpLogContextResponse, XpLogFacetsRequest, XpLogFacetsResponse, XpLogHistogramRequest,
   XpLogHistogramResponse, XpLogNoise, XpScope, XpExplain, XpApmOverview, XpApmServiceDetail, XpApmTraceRow, XpApmTrace, XpApmTraceQuery, XpApmPeerCalls, XpApmServiceCalls, XpLogPatternsRequest, XpLogPatternsResponse, XpLogSearchRequest, XpLogSearchResponse,
   XpMetricCatalogEntry, XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow,
@@ -119,6 +119,9 @@ export const xampulseApi = {
   // Throttle Radar: limits hit in the range, from agent data and CloudWatch data already fetched. No billed call.
   hostLimits: (accountId: number, instanceId: string, from: string, to: string) =>
     xpGet<XpHostLimits>(`/hosts/${encodeURIComponent(instanceId)}/limits`, { accountId, from, to }),
+  /** The host's Java processes: heap, garbage collection and threads per JVM, read by the agent from each JVM's counters. */
+  hostJvms: (accountId: number, instanceId: string, from: string, to: string) =>
+    xpGet<XpHostJvms>(`/hosts/${encodeURIComponent(instanceId)}/jvm`, { accountId, from, to }),
   containerSummary: (accountId: number, instanceId: string, name: string, from: string, to: string) =>
     xpGet<XpContainerSummary>(`/containers/${encodeURIComponent(instanceId)}/${encodeURIComponent(name)}/summary`, { accountId, from, to }),
   /** Disk space across every host of the accounts: sizes, used and unused, hosts per status, fullest and least used. */

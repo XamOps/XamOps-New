@@ -61,6 +61,8 @@ class TenantScopedQueryBuilderTest {
         out.add(b.alertMetric(s, rate));
         out.add(b.counterIncrease(s, "xp.ena.allowance_exceeded", List.of(new MetricSpec.LabelFilter("device", "=", "ens5" + SENTINEL)), "allowance"));
         out.add(b.counterIncrease(s, "xp.pressure.stall_time", List.of(), "instance_id"));
+        out.add(b.counterIncreaseByLabel(s, "xp.jvm.gc.time", "jvm"));
+        out.add(b.labelWindowAgg(s, "xp.jvm.heap.utilization", "min", "jvm"));
         out.add(b.alertLogCount(s, f));
         out.add(b.lastHeartbeat(s));
         FilterAst containers = FilterDslParser.parse("container:api" + SENTINEL + " -container:abcdef012345");

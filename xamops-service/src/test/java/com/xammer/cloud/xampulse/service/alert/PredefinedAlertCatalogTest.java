@@ -17,9 +17,9 @@ class PredefinedAlertCatalogTest {
         assertEquals(Set.of("cpu_usage", "cpu_spike", "memory_usage", "memory_spike", "disk_pressure",
                         "disk_forecast", "host_unreachable", "container_down", "container_restarting",
                         "cpu_steal", "io_wait", "memory_forecast", "network_allowance", "conntrack_full", "resource_pressure",
-                        "file_handles", "ec2_event", "load_per_core"),
+                        "file_handles", "ec2_event", "load_per_core", "jvm_heap", "jvm_gc"),
                 catalog.definitions().stream().map(PredefinedAlertCatalog.Definition::key).collect(Collectors.toSet()));
-        assertEquals(18, catalog.definitions().size());
+        assertEquals(20, catalog.definitions().size());
         assertEquals(10, catalog.metricDefinitions().size(), "the others are read by PredefinedHostSignals or from container facts");
     }
 

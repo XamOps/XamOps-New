@@ -35,6 +35,9 @@ type Config struct {
 	// listen-queue overflows. ProcessFiles adds each process near its own open-file limit (reads /proc/<pid>/fd).
 	Kernel       bool `mapstructure:"kernel"`
 	ProcessFiles bool `mapstructure:"process_files"`
+	// JVM reads each Java process's HotSpot performance counters (heap, garbage collection, threads) from its
+	// /tmp/hsperfdata_<user>/<pid> file, containers included. Nothing attaches to the JVM.
+	JVM bool `mapstructure:"jvm"`
 	// ProcRoot is where /proc is mounted (tests, or a collector running in a container with the host's /proc).
 	ProcRoot string `mapstructure:"proc_root"`
 }
@@ -53,6 +56,7 @@ func defaultConfig() *Config {
 		DockerEndpoint:   "unix:///var/run/docker.sock",
 		Kernel:           true,
 		ProcessFiles:     true,
+		JVM:              true,
 		IMDSEndpoint:     "http://169.254.169.254",
 		IMDSTimeout:      time.Second,
 		ProcRoot:         "/proc",
@@ -70,7 +74,7 @@ func (c *Config) Validate() error {
 			return errors.New("imds_timeout must be between 0 and 10s")
 		}
 	}
-	if (c.PSI || c.Listen || c.Connections || c.Kernel) && !strings.HasPrefix(c.ProcRoot, "/") {
+	if (c.PSI || c.Listen || c.Connections || c.Kernel || c.JVM) && !strings.HasPrefix(c.ProcRoot, "/") {
 		return errors.New("proc_root must be an absolute path")
 	}
 	if c.DockerEndpoint != "" && !strings.HasPrefix(c.DockerEndpoint, "unix:///") {

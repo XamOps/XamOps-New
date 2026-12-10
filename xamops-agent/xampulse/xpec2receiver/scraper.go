@@ -38,6 +38,7 @@ type sources struct {
 	listen   func(procRoot string) ([]listenSocket, error)
 	conns    func(procRoot string) ([]connection, map[string]string, error)
 	kernel   func(procRoot string, processes bool) (kernelStats, error)
+	jvms     func(procRoot string) ([]jvmSample, error)
 	stats    statsSource
 	imds     imdsReader
 	bootTime func(procRoot string) (time.Time, error)
@@ -45,11 +46,13 @@ type sources struct {
 }
 
 func defaultSources(c *Config) sources {
+	docker := newDockerClient(c.DockerEndpoint)
 	return sources{
 		psi:      readPSI,
 		listen:   readListening,
-		conns:    connectionsWithDocker(newDockerClient(c.DockerEndpoint)),
+		conns:    connectionsWithDocker(docker),
 		kernel:   readKernel,
+		jvms:     func(procRoot string) ([]jvmSample, error) { return readJVMs(procRoot, docker.containers()) },
 		stats:    defaultStatsSource(),
 		imds:     newIMDSClient(c.IMDSEndpoint, c.IMDSTimeout),
 		bootTime: readBootTime,
@@ -122,6 +125,9 @@ func (s *ec2Scraper) scrape(ctx context.Context) (pmetric.Metrics, error) {
 	}
 	if s.cfg.Kernel && s.src.kernel != nil {
 		s.scrapeKernel(sm, now)
+	}
+	if s.cfg.JVM && s.src.jvms != nil {
+		s.scrapeJVM(sm, now)
 	}
 	return md, nil
 }

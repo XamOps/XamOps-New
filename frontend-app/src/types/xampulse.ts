@@ -101,6 +101,21 @@ export interface XpLimitFinding {
 export interface XpLimitSignal { code: string; label: string; state: 'OK' | 'LIMITED' | 'NOT_MEASURED'; note?: string }
 export interface XpHostLimits { instanceId: string; from: string; to: string; findings: XpLimitFinding[]; signals: XpLimitSignal[] }
 
+/** One step of a JVM's history: heap in use and its maximum (bytes), and the share of time spent collecting garbage (%). */
+export interface XpJvmPoint { t: number; heapUsedBytes: number | null; heapMaxBytes: number | null; gcSharePct: number | null }
+/**
+ * One Java process (JVM), from its own HotSpot performance counters. name: its container, else its jar or main class.
+ * gcSharePct and heapFloorPct are over the last 5 minutes (as the predefined alerts judge them). Values the JVM does not
+ * publish are null, never 0.
+ */
+export interface XpJvm {
+  name: string; container: string | null; pid: string | null; version: string | null; vm: string | null; main: string | null;
+  heapUsedBytes: number | null; heapCommittedBytes: number | null; heapMaxBytes: number | null; heapUsedPct: number | null;
+  heapFloorPct: number | null; metaspaceBytes: number | null; threadsLive: number | null; threadsDaemon: number | null;
+  uptimeSec: number | null; gcSharePct: number | null; lastSeen: string | null; series: XpJvmPoint[];
+}
+export interface XpHostJvms { instanceId: string; from: string; to: string; stepSec: number; jvms: XpJvm[] }
+
 /**
  * Change Intelligence: something that changed on a host and what the measurements did right after. Effects say what
  * FOLLOWED a change, never that it caused it; `overlapping` means another change happened within 10 minutes.

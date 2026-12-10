@@ -9,7 +9,7 @@ import { XpApiError } from '../api/xampulseErrors';
 import { apmAwsCalls, apmOverview, apmPeerCalls, apmService, apmServiceCalls, apmServicePlaces, apmTrace, apmTraces } from './xampulseApmDemo';
 import type {
   XpAccountRef, XpAlertRule, XpAttentionItem, XpLogNoise, XpLogNoiseFinding, XpInfraConnection, XpInfraProcess, XpInfraRelation, XpInfraResource, XpInfrastructure, XpBucketCandidate, XpChange, XpChannel, XpChecklistCheck, XpContainerRow, XpContainerSummary, XpEvent,
-  XpForecast, XpHealth, XpHostLimits, XpHostRow, XpHostSummary, XpIncident, XpInsight, XpInstanceCandidate, XpLane, XpLimitFinding, XpLimitSignal, XpLogRow,
+  XpForecast, XpHealth, XpHostJvms, XpHostLimits, XpHostRow, XpJvm, XpJvmPoint, XpHostSummary, XpIncident, XpInsight, XpInstanceCandidate, XpLane, XpLimitFinding, XpLimitSignal, XpLogRow,
   XpLogSource, XpMetricCatalogEntry, XpMetricQueryRequest, XpMetricQueryResponse, XpMetricSeries, XpOverview,
   XpProcessRow, XpSeverity, XpSetupOverview, XpSilence, XpTrustPanel, XpUsage, XpScope, XpLogSearchRequest,
   XpLogFacetsRequest, XpLogHistogramRequest, XpLogPatternsRequest, XpLogPattern,
@@ -103,6 +103,8 @@ const PREDEFINED: PredefinedDef[] = [
   ['file_handles', 'File handles near limit', 'MEDIUM', ['%', 90, 50, 99], false, (v) => `Open file handles above ${v}% of the system limit`],
   ['ec2_event', 'Spot interruption or scheduled maintenance', 'HIGH', null, true, () => 'A Spot interruption notice, a rebalance recommendation or scheduled maintenance for the instance'],
   ['load_per_core', 'Load above core count', 'MEDIUM', ['x cores', 1.5, 1, 10], false, (v) => `1-minute load above ${v} times the CPU cores for 10 minutes`],
+  ['jvm_heap', 'Java heap nearly full', 'HIGH', ['%', 90, 50, 99], false, (v) => `A Java process's heap stayed above ${v}% of its maximum for 5 minutes, even right after garbage collection (it is about to fail with OutOfMemoryError)`],
+  ['jvm_gc', 'Java stuck in garbage collection', 'HIGH', ['%', 20, 5, 90], false, (v) => `A Java process spent more than ${v}% of the last 5 minutes in garbage collection (requests stall meanwhile; this usually comes just before OutOfMemoryError)`],
 ];
 const predefinedSettings: Record<string, { enabled?: boolean; email?: boolean; threshold?: number; emailRecipients?: XpEmailRecipients }> = {};
 /** The demo account's team, for choosing who an alert emails. */
@@ -462,6 +464,47 @@ function changesFor(id: string, from: number, to: number): XpChange[] {
 }
 
 /** Throttle Radar per demo host, telling the same stories as the demo charts and events. */
+/**
+ * Demo JVMs by host role: the API hosts run a Spring service in a container, the workers a batch jar, and the search
+ * host the OpenSearch JVM whose heap stays nearly full after every collection (its host reason says so). Web, database,
+ * cache and queue hosts run no Java.
+ */
+function jvmsFor(id: string, from: number, to: number): XpHostJvms {
+  const h = HOSTS[hostIndex(id)];
+  const role = h.name.replace(/^demo-/, '').replace(/-\d+$/, '');
+  const gib = 1024 ** 3;
+  const specs: { name: string; container: string | null; main: string; maxGb: number; floorPct: number; gcPct: number; threads: number; uptimeH: number }[] =
+    role === 'api' ? [{ name: 'orders-api', container: 'orders-api', main: 'orders-api.jar', maxGb: 2, floorPct: h.health === 'CRIT' ? 82 : 38, gcPct: h.health === 'CRIT' ? 7.5 : 0.6, threads: 214, uptimeH: 30 }]
+      : role === 'worker' ? [{ name: 'batch-worker.jar', container: null, main: 'batch-worker.jar', maxGb: 1, floorPct: 31, gcPct: 0.9, threads: 46, uptimeH: 76 }]
+        : role === 'search' ? [{ name: 'opensearch', container: 'opensearch', main: 'org.opensearch.bootstrap.OpenSearch', maxGb: 8, floorPct: 93, gcPct: 24, threads: 132, uptimeH: 19 }]
+          : [];
+  const span = Math.max(MIN, to - from);
+  const stepMs = Math.max(MIN, Math.ceil(span / 240 / MIN) * MIN);
+  const n = Math.max(2, Math.floor(span / stepMs));
+  const jvms: XpJvm[] = specs.map((s, k) => {
+    const r = rng(hostIndex(id) * 97 + k + 7);
+    const max = s.maxGb * gib;
+    const series: XpJvmPoint[] = [];
+    for (let i = 0; i <= n; i += 1) {
+      const t = from + i * stepMs;
+      // A saw-tooth: the heap fills between collections and drops back to the floor (no lower) at each one.
+      const phase = (i % 6) / 6;
+      const usedPct = Math.min(99, s.floorPct + (100 - s.floorPct) * 0.55 * phase + r() * 3);
+      const gc = Math.max(0, s.gcPct * (0.7 + r() * 0.6));
+      series.push({ t: Math.floor(t / 1000), heapUsedBytes: Math.round((max * usedPct) / 100), heapMaxBytes: max, gcSharePct: Number(gc.toFixed(1)) });
+    }
+    const last = series[series.length - 1];
+    return {
+      name: s.name, container: s.container, pid: String(1200 + hostIndex(id) * 31 + k), version: '21.0.5', vm: 'OpenJDK 64-Bit Server VM', main: s.main,
+      heapUsedBytes: last.heapUsedBytes, heapCommittedBytes: Math.round(max * Math.min(1, (s.floorPct + 25) / 100)), heapMaxBytes: max,
+      heapUsedPct: last.heapUsedBytes != null ? Number(((last.heapUsedBytes / max) * 100).toFixed(1)) : null,
+      heapFloorPct: s.floorPct, metaspaceBytes: Math.round((110 + r() * 60) * 1024 ** 2), threadsLive: s.threads, threadsDaemon: Math.round(s.threads * 0.7),
+      uptimeSec: s.uptimeH * 3600, gcSharePct: s.gcPct, lastSeen: iso(Math.min(to, nowMs())), series,
+    };
+  });
+  return { instanceId: id, from: iso(from), to: iso(to), stepSec: stepMs / 1000, jvms };
+}
+
 function limits(id: string, from: number, to: number): XpHostLimits {
   const h = HOSTS[hostIndex(id)];
   const secs = Math.max(60, (to - from) / 1000);
@@ -1213,7 +1256,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     return (c.polls < 2 ? { commandId: rbResult[2], runbook: c.runbook, status: 'IN_PROGRESS', output: '', error: '', truncated: false }
       : { commandId: rbResult[2], runbook: c.runbook, status: 'SUCCESS', output: runbookOutput(c.runbook, c.id), error: '', truncated: false }) as T;
   }
-  const host = /^GET \/hosts\/([^/]+)\/(summary|processes|limits|changes|investigate|explain|peers|exposure|cost)$/.exec(key);
+  const host = /^GET \/hosts\/([^/]+)\/(summary|processes|limits|jvm|changes|investigate|explain|peers|exposure|cost)$/.exec(key);
   if (host) {
     const id = decodeURIComponent(host[1]);
     if (!HOSTS.some((h) => h.id === id)) throw notFound();
@@ -1223,6 +1266,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     if (host[2] === 'exposure') return exposureFor(id) as T;
     if (host[2] === 'cost') return costFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     if (host[2] === 'limits') return limits(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
+    if (host[2] === 'jvm') return jvmsFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     if (host[2] === 'changes') return changesFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     return (host[2] === 'summary' ? hostSummary(id, Date.parse(String(q.from)), Date.parse(String(q.to)), q.compareOffsetSec ? Number(q.compareOffsetSec) : undefined) : processes(id)) as T;
   }

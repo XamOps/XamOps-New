@@ -797,6 +797,49 @@ public final class TenantScopedQueryBuilder {
     }
 
     /**
+     * One value per (instance, value of one label) over the whole scope window, from the 1-minute rollup: {@code g0}
+     * the instance, {@code g1} the label's value, {@code v} the aggregate and {@code minutes} the minutes with data. For
+     * a host that runs several of a thing (JVMs), where each must be judged on its own and not averaged with the rest.
+     */
+    public ScopedSql labelWindowAgg(QueryScope scope, String metric, String agg, String label) {
+        if (!MetricSpec.METRIC_NAME.matcher(metric).matches() || "rate".equals(agg) || !MetricSpec.AGGS.contains(agg) || "last".equals(agg)) {
+            throw new IllegalArgumentException("Invalid metric or aggregation");
+        }
+        Q q = start("SELECT instance_id AS g0, " + groupExpr(label) + " AS g1, " + aggExpr(agg) + " AS v, uniqExact(ts) AS minutes"
+                + " FROM xp_metrics_1m", scope);
+        q.add(" AND metric = ?", metric);
+        q.add(" AND ts >= toDateTime(?, 'UTC') AND ts < toDateTime(?, 'UTC')", scope.from().getEpochSecond(), scope.to().getEpochSecond());
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" GROUP BY g0, g1");
+        return q.build(scope);
+    }
+
+    /**
+     * A counter's exact increase per (instance, value of one label) over the scope window, and the seconds it covers:
+     * {@code g0, g1, inc, secs}. Worked out like {@link #counterIncrease}, per series and minute by minute with restart
+     * intervals left out. The increases of a label's series are added up (a JVM's collectors) and the time is the longest
+     * any of them covers, so for a counter of seconds {@code inc / secs} is the share of time it measures.
+     */
+    public ScopedSql counterIncreaseByLabel(QueryScope scope, String metric, String label) {
+        if (!MetricSpec.METRIC_NAME.matcher(metric).matches()) {
+            throw new IllegalArgumentException("Invalid metric name");
+        }
+        long firstBucket = Math.floorDiv(scope.from().getEpochSecond(), 60L) * 60L;
+        Q q = start("SELECT g0, g1, sum(inc) AS inc, max(secs) AS secs FROM ("
+                + "SELECT instance_id AS g0, " + groupExpr(label) + " AS g1, labels_key, sum(lv - prev_lv) AS inc,"
+                + " sum(toInt64(t) - toInt64(prev_t)) AS secs FROM ("
+                + PREVIOUS_BUCKET
+                + "SELECT toUnixTimestamp(toStartOfMinute(ts)) AS t, instance_id, labels_key, argMaxMerge(last_state) AS lv "
+                + "FROM xp_metrics_1m", scope);
+        q.add(" AND metric = ?", metric);
+        q.add(" AND ts >= toDateTime(?, 'UTC') AND ts < toDateTime(?, 'UTC')", firstBucket - 60L, scope.to().getEpochSecond());
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" GROUP BY t, instance_id, labels_key)" + SERIES_WINDOW + ") WHERE prev_t > 0 AND lv >= prev_lv AND t >= ?"
+                + " GROUP BY g0, g1, labels_key) GROUP BY g0, g1", firstBucket);
+        return q.build(scope);
+    }
+
+    /**
      * First and last minute each (instance, label set) of a metric was seen in the scope window:
      * {@code instance_id, labels_key, first_ts, last_ts}. Used to see a container's id or image change (a deploy).
      */
