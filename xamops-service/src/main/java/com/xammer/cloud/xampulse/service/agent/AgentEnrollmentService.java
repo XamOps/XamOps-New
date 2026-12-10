@@ -159,6 +159,7 @@ public class AgentEnrollmentService {
         agent.setAgentVersion(clip(req.agentVersion(), 32));
         agent.setOs(clip(req.os(), 16));
         agent.setLastSeenAt(now);
+        agent.setGoneAt(null); // enrolling again means the server is running: alert checks watch it again
         agent.setPendingCommand(null);
         agent = agents.save(agent);
 

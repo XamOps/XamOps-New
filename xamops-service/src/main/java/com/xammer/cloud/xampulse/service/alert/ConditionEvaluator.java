@@ -71,13 +71,24 @@ public class ConditionEvaluator {
         };
     }
 
-    /** Instances the rule covers: the explicit scope, else the account's active agents. */
+    /**
+     * Instances the rule covers: the explicit scope, else the account's active agents. A server the incident cleanup
+     * found terminated or gone ({@code gone_at} set) is left out of both, so it raises no "Host down" (or "fewer than"
+     * count) alert and its closed incident is not reopened every minute. Its agent checking in again brings it back.
+     */
     List<String> universe(Long accountId, XpAlertRule rule) {
+        List<XpAgent> all = agents.findByCloudAccountId(accountId);
         if (rule.scope().instanceIds() != null && !rule.scope().instanceIds().isEmpty()) {
-            return rule.scope().instanceIds();
+            java.util.Set<String> gone = new java.util.HashSet<>();
+            for (XpAgent a : all) {
+                if (a.getGoneAt() != null) {
+                    gone.add(a.getInstanceId());
+                }
+            }
+            return rule.scope().instanceIds().stream().filter(i -> !gone.contains(i)).toList();
         }
-        return agents.findByCloudAccountId(accountId).stream()
-                .filter(a -> "ACTIVE".equals(a.getState())).map(XpAgent::getInstanceId).toList();
+        return all.stream()
+                .filter(a -> "ACTIVE".equals(a.getState()) && a.getGoneAt() == null).map(XpAgent::getInstanceId).toList();
     }
 
     static List<Observation> threshold(List<Map<String, Object>> rows, XpCondition cond, List<String> universe, boolean fillZero) {

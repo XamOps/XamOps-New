@@ -3,10 +3,13 @@ package com.xammer.cloud.xampulse.service.alert;
 import com.xammer.cloud.config.SchedulingEnvironmentConfig;
 import com.xammer.cloud.service.inventory.InventoryProjectionService;
 import com.xammer.cloud.xampulse.domain.XpAccountConfig;
+import com.xammer.cloud.xampulse.domain.XpAgent;
 import com.xammer.cloud.xampulse.dto.XpAccountState;
 import com.xammer.cloud.xampulse.dto.XpIncident;
 import com.xammer.cloud.xampulse.repository.XpAccountConfigRepository;
+import com.xammer.cloud.xampulse.repository.XpAgentRepository;
 import com.xammer.cloud.xampulse.service.setup.SetupStateMachine;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -26,7 +29,11 @@ import org.springframework.stereotype.Component;
  * {@code terminated} (or {@code shutting-down}), or when it has been missing from a complete, fresh inventory
  * on {@link #MISSES_REQUIRED} checks in a row. Stopped hosts are left alone, because they can start again.
  * An incident is resolved only when all of its hosts are gone. Anything uncertain (stale or partial inventory,
- * no EC2 rows at all, hosts that are not EC2 instance ids) leaves the incident open.
+ * no EC2 rows at all, hosts that are not EC2 instance ids, an agent that checked in recently) leaves the incident open.
+ *
+ * <p>Every host found gone is marked on its agent ({@code gone_at}) before any incident is resolved, and the alert
+ * checks skip marked hosts (see {@link ConditionEvaluator#universe}). Without that, the every-minute "Host down" check
+ * reopened the resolved incident for the deleted server, with a new email, after every run of this job.
  */
 @Component("xpIncidentHostLifecycleJob")
 @ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
@@ -35,19 +42,25 @@ public class IncidentHostLifecycleJob {
     static final int MISSES_REQUIRED = 3;
     private static final Pattern INSTANCE = Pattern.compile("^i-[0-9a-f]{8,17}$");
 
+    /** An agent that checked in this recently is on a running server, so its server is never treated as gone. */
+    static final Duration RECENTLY_SEEN = Duration.ofMinutes(15);
+
     private final XpAccountConfigRepository configs;
     private final IncidentService incidents;
     private final InventoryProjectionService inventory;
     private final SchedulingEnvironmentConfig scheduling;
+    private final XpAgentRepository agents;
     /** account -> (instance -> consecutive checks it was missing from the inventory). */
     private final Map<Long, Map<String, Integer>> misses = new ConcurrentHashMap<>();
 
     public IncidentHostLifecycleJob(XpAccountConfigRepository configs, IncidentService incidents,
-                                    InventoryProjectionService inventory, SchedulingEnvironmentConfig scheduling) {
+                                    InventoryProjectionService inventory, SchedulingEnvironmentConfig scheduling,
+                                    XpAgentRepository agents) {
         this.configs = configs;
         this.incidents = incidents;
         this.inventory = inventory;
         this.scheduling = scheduling;
+        this.agents = agents;
     }
 
     /** Several backends run side by side in production: only the one holding the lease runs this job. */
@@ -88,6 +101,17 @@ public class IncidentHostLifecycleJob {
             hosts.addAll(i.instanceIds());
         }
         hosts.removeIf(h -> h == null || !INSTANCE.matcher(h).matches());
+        if (!hosts.isEmpty()) {
+            // A server whose agent checked in recently is running, whatever the inventory says: never closed as gone.
+            // Without this, a running server missing from the inventory would be closed, start again at its next
+            // check-in and reopen its incident (with a new email) over and over.
+            Instant recent = now.minus(RECENTLY_SEEN);
+            for (XpAgent a : agents.findByCloudAccountId(accountId)) {
+                if (a.getLastSeenAt() != null && a.getLastSeenAt().isAfter(recent)) {
+                    hosts.remove(a.getInstanceId());
+                }
+            }
+        }
         Map<String, Integer> counts = misses.computeIfAbsent(accountId, k -> new ConcurrentHashMap<>());
         if (hosts.isEmpty()) {
             counts.clear();
@@ -122,6 +146,13 @@ public class IncidentHostLifecycleJob {
             }
         }
         counts.keySet().retainAll(hosts);
+        if (gone.isEmpty()) {
+            return 0;
+        }
+        // Marked before the incidents are resolved: the alert checks stop watching these servers, so a resolved
+        // incident is not reopened (with a new email) the next minute. If marking fails, nothing is resolved either.
+        agents.markGone(accountId, gone, now);
+        gone.forEach(counts::remove);
         int resolved = incidents.autoResolveGoneHosts(accountId, gone, now);
         if (resolved > 0) {
             log.info("XamPulse auto-resolved {} incident(s) for terminated hosts in account {}", resolved, accountId);

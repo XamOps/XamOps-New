@@ -379,6 +379,39 @@ class AgentEnrollmentFlowTest {
     }
 
     @Test
+    void aHeartbeatClearsTheGoneMark_soAlertChecksWatchTheServerAgain() {
+        EnrollResponse e = enrolled();
+        XpAgent agent = sessions.authenticate(e.accessToken()).orElseThrow();
+        agent.setGoneAt(clock.now.minusSeconds(600)); // the incident cleanup thought the server was gone
+
+        sessions.heartbeat(agent, hb("1.0.0"));
+
+        assertNull(agent.getGoneAt());
+    }
+
+    @Test
+    void aPausedAgentsHeartbeatLeavesTheGoneMark() {
+        EnrollResponse e = enrolled();
+        XpAgent agent = sessions.authenticate(e.accessToken()).orElseThrow();
+        Instant gone = clock.now.minusSeconds(600);
+        agent.setGoneAt(gone);
+        agent.setState("PAUSED");
+
+        assertEquals("UNINSTALL", sessions.heartbeat(agent, hb("1.0.0")).command());
+        assertEquals(gone, agent.getGoneAt());
+    }
+
+    @Test
+    void enrollingAgainClearsTheGoneMark() {
+        enrolled();
+        agentRows.get(0).setGoneAt(clock.now.minusSeconds(600));
+
+        enrolled();
+
+        assertNull(agentRows.get(0).getGoneAt());
+    }
+
+    @Test
     void revokedAndPausedAgentsAreToldToUninstall() {
         EnrollResponse e = enrolled();
         XpAgent agent = sessions.authenticate(e.accessToken()).orElseThrow();

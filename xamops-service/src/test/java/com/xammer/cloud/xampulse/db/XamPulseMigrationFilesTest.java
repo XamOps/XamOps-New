@@ -45,8 +45,8 @@ class XamPulseMigrationFilesTest {
      * merge shows no conflict and Flyway is off locally, so only start-up on UAT would find it.
      */
     @Test
-    void twelveXamPulseMigrationsExistAndNoVersionIsUsedTwice() throws IOException {
-        assertEquals(12, xamPulse().size());
+    void thirteenXamPulseMigrationsExistAndNoVersionIsUsedTwice() throws IOException {
+        assertEquals(13, xamPulse().size());
         Pattern versioned = Pattern.compile("^V([0-9._]+)__.+\\.sql$");
         java.util.Map<String, List<String>> byVersion = new java.util.TreeMap<>();
         try (Stream<Path> all = Files.list(DIR)) {

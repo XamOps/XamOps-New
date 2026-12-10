@@ -42,6 +42,13 @@ public class XpAgent {
     @Column(name = "last_seen_at")
     private Instant lastSeenAt;
 
+    /**
+     * When the incident cleanup found this server terminated or gone from AWS. Alert checks skip it while set; the
+     * agent checking in or enrolling again clears it.
+     */
+    @Column(name = "gone_at")
+    private Instant goneAt;
+
     @Column(name = "config_version")
     private long configVersion;
 

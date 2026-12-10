@@ -137,6 +137,8 @@ public class AgentSessionService {
             return new HeartbeatResponse("UNINSTALL", agent.getConfigVersion(), null);
         }
         agent.setLastSeenAt(clock.instant());
+        // A server that checks in is not gone: alert checks watch it again (the cleanup may have marked it by mistake).
+        agent.setGoneAt(null);
         if (hb != null) {
             if (hb.agentVersion() != null) {
                 agent.setAgentVersion(clip(hb.agentVersion(), 32));
