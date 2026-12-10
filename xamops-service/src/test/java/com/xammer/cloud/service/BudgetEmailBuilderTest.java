@@ -21,7 +21,69 @@ class BudgetEmailBuilderTest {
 
     @BeforeEach
     void setUp() {
-        builder = new BudgetEmailBuilder();
+        // Trailing slash on purpose: the builder must not produce "//cost".
+        builder = new BudgetEmailBuilder("https://app.example.com/");
+    }
+
+    // ── CTA button links ──────────────────────────────────────────────────────
+
+    @Test
+    void createdEmail_buttonOpensAwsCostPageForAccount() {
+        String html = builder.buildBudgetCreatedEmail(budget("B", 1000, 0, 0), "Acme", "123456789012");
+
+        assertThat(html).contains("href='https://app.example.com/cost?accountId=123456789012'");
+    }
+
+    @Test
+    void thresholdEmail_buttonOpensAwsCostPageForAccount() {
+        String html = builder.buildBudgetThresholdEmail(budget("B", 1000, 1100, 1200), "Acme", "123456789012", 100, false);
+
+        assertThat(html).contains("href='https://app.example.com/cost?accountId=123456789012'");
+        assertThat(html).contains("Review in XamOps FinOps");
+    }
+
+    @Test
+    void forecastEmail_buttonOpensAwsCostPageForAccount() {
+        String html = builder.buildBudgetThresholdEmail(budget("B", 1000, 500, 1200), "Acme", "123456789012", 100, true);
+
+        assertThat(html).contains("href='https://app.example.com/cost?accountId=123456789012'");
+    }
+
+    @Test
+    void gcpCreatedEmail_buttonOpensGcpCostPageForProject() {
+        String html = builder.buildGcpBudgetCreatedEmail("gcp-budget", 50000, "USD", "my-project");
+
+        assertThat(html).contains("href='https://app.example.com/gcp-cost?projectId=my-project'");
+    }
+
+    @Test
+    void azureCreatedEmail_buttonOpensAzureCostPageForSubscription() {
+        String html = builder.buildAzureBudgetCreatedEmail("azure-budget", 20000, "USD", "sub-abc-123");
+
+        assertThat(html).contains("href='https://app.example.com/azure-cost?subscriptionId=sub-abc-123'");
+    }
+
+    @Test
+    void noEmail_hasPlaceholderLink() {
+        assertThat(builder.buildBudgetCreatedEmail(budget("B", 1000, 0, 0), "Acme", "123")).doesNotContain("href='#'");
+        assertThat(builder.buildBudgetThresholdEmail(budget("B", 1000, 600, 700), "Acme", "123", 50, false)).doesNotContain("href='#'");
+        assertThat(builder.buildGcpBudgetCreatedEmail("g", 1, "USD", "p")).doesNotContain("href='#'");
+        assertThat(builder.buildAzureBudgetCreatedEmail("a", 1, "USD", "s")).doesNotContain("href='#'");
+    }
+
+    @Test
+    void buttonLink_encodesAccountIdSoItCannotBreakOutOfHref() {
+        String html = builder.buildBudgetCreatedEmail(budget("B", 1000, 0, 0), "Acme", "x' onclick='alert(1)");
+
+        assertThat(html).doesNotContain("onclick='alert");
+        assertThat(html).contains("href='https://app.example.com/cost?accountId=x%27+onclick%3D%27alert%281%29'");
+    }
+
+    @Test
+    void buttonLink_withoutAccountId_opensPlainCostPage() {
+        String html = builder.buildBudgetCreatedEmail(budget("B", 1000, 0, 0), "Acme", null);
+
+        assertThat(html).contains("href='https://app.example.com/cost'");
     }
 
     // ── buildBudgetCreatedEmail ───────────────────────────────────────────────

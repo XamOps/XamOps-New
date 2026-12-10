@@ -1,10 +1,13 @@
 package com.xammer.cloud.service;
 
 import com.xammer.cloud.dto.DashboardData.BudgetDetails;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.Year;
 import java.time.format.DateTimeFormatter;
@@ -25,6 +28,13 @@ public class BudgetEmailBuilder {
     private static final String DANGER_COLOR  = "#dc2626";
     private static final String DANGER_BG     = "#fef2f2";
 
+    private final String frontendUrl;
+
+    public BudgetEmailBuilder(@Value("${app.frontend.url:https://live.xamops.com}") String frontendUrl) {
+        // Trailing slash would double up when the path is appended.
+        this.frontendUrl = frontendUrl == null ? "" : frontendUrl.replaceAll("/+$", "");
+    }
+
     /**
      * Email sent immediately when a budget is first created.
      */
@@ -41,7 +51,7 @@ public class BudgetEmailBuilder {
                         "XamOps will monitor your spend against this budget and alert you at "
                         + "<strong>50%</strong>, <strong>80%</strong>, and <strong>100%</strong> of the limit. "
                         + "You will also receive a forecasted overage warning before you actually exceed the budget."),
-                ctaButton("View Budget in XamOps"),
+                ctaButton("View Budget in XamOps", costPageUrl("/cost", "accountId", accountId)),
                 footer(date));
     }
 
@@ -102,7 +112,7 @@ public class BudgetEmailBuilder {
                         thresholdPct >= 100
                                 ? "Review recent deployments and resource changes. Consider cleaning up unused resources or adjusting your budget limit."
                                 : "Monitor your spend closely. Review the FinOps dashboard for cost breakdown and optimization opportunities."),
-                ctaButton("Review in XamOps FinOps"),
+                ctaButton("Review in XamOps FinOps", costPageUrl("/cost", "accountId", accountId)),
                 footer(date));
     }
 
@@ -121,7 +131,7 @@ public class BudgetEmailBuilder {
                         "What happens next?",
                         "XamOps will monitor your GCP spend against this budget and alert you at "
                         + "<strong>50%</strong>, <strong>80%</strong>, <strong>90%</strong>, and <strong>100%</strong> of the limit."),
-                ctaButton("View Budget in XamOps"),
+                ctaButton("View Budget in XamOps", costPageUrl("/gcp-cost", "projectId", projectId)),
                 footer(date));
     }
 
@@ -139,7 +149,7 @@ public class BudgetEmailBuilder {
                         "What happens next?",
                         "XamOps will monitor your Azure spend against this budget and alert you at "
                         + "<strong>50%</strong>, <strong>80%</strong>, and <strong>100%</strong> of the limit."),
-                ctaButton("View Budget in XamOps"),
+                ctaButton("View Budget in XamOps", costPageUrl("/azure-cost", "subscriptionId", subscriptionId)),
                 footer(date));
     }
 
@@ -219,9 +229,19 @@ public class BudgetEmailBuilder {
                 + "</div></td></tr>";
     }
 
-    private String ctaButton(String label) {
+    /**
+     * Link to a Cost Management page. The frontend AccountContext reads the query
+     * parameter on navigation and selects that account, so the budget's account opens directly.
+     */
+    private String costPageUrl(String path, String accountParam, String accountRef) {
+        String url = frontendUrl + path;
+        if (accountRef == null || accountRef.isBlank()) return url;
+        return url + "?" + accountParam + "=" + URLEncoder.encode(accountRef, StandardCharsets.UTF_8);
+    }
+
+    private String ctaButton(String label, String url) {
         return "<tr><td style='padding:0 40px 32px 40px;text-align:center;'>"
-                + "<a href='#' style='display:inline-block;background:" + PRIMARY_GRADIENT + ";color:#fff;padding:13px 32px;"
+                + "<a href='" + esc(url) + "' style='display:inline-block;background:" + PRIMARY_GRADIENT + ";color:#fff;padding:13px 32px;"
                 + "border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;letter-spacing:0.3px;'>"
                 + esc(label) + "</a></td></tr>";
     }
