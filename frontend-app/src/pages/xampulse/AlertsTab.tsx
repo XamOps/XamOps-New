@@ -148,6 +148,9 @@ const RulesView: React.FC<{ initialPrefill: Partial<XpAlertRule['condition']> | 
   const userEmail = useAuth().userProfile?.email;
   const toggle = useMutation({ mutationFn: (r: XpAlertRule) => xampulseAlertsApi.updateRule({ ...r, enabled: !r.enabled }), onSuccess: () => { void refresh(); } });
   const channelList = channels.data ?? [];
+  // A rule's email state needs the channel list as well as the rule. Until that list has arrived the state is unknown,
+  // so the Email column shows no switch rather than an "off" that may be wrong and that a click would act on.
+  const channelsReady = channels.data !== undefined;
   // Email on or off for one rule. The first time, with no email channel in the account, the signed-in user's address
   // becomes the account's alert email; without one the rule opens in the editor to ask for it.
   const email = useMutation({
@@ -181,14 +184,21 @@ const RulesView: React.FC<{ initialPrefill: Partial<XpAlertRule['condition']> | 
                 <td><TonePill tone={r.severity === 'CRITICAL' || r.severity === 'HIGH' ? 'crit' : r.severity === 'MEDIUM' ? 'warn' : 'info'}>{r.severity}</TonePill></td>
                 <td><button type="button" role="switch" aria-checked={r.enabled} className="xp-switch" disabled={toggle.isPending} onClick={() => toggle.mutate(r)}><span className="xp-sr">{r.enabled ? 'On' : 'Off'}</span></button></td>
                 <td>
+                  {!channelsReady ? (
+                    <span className="xp-muted" title={channels.error ? 'The alert channels could not be loaded: reload the page to try again' : undefined}>
+                      {channels.error ? '\u2014' : '\u2026'}
+                      <span className="xp-sr">Email for {r.name}: {channels.error ? 'unknown, the alert channels could not be loaded' : 'loading'}</span>
+                    </span>
+                  ) : (
                   <button type="button" role="switch" aria-checked={sendsEmail(r, channelList)} aria-label={`Email for ${r.name}`} className="xp-switch"
-                    disabled={email.isPending || channels.isLoading}
+                    disabled={email.isPending}
                     title={!sendsEmail(r, channelList) ? 'Send an email when this rule fires'
                       : r.routing.emailRecipients && recipientCount(r.routing.emailRecipients) > 0 ? `Emails go to the ${recipientSummary(r.routing.emailRecipients)} chosen for this rule`
                         : `Emails go to ${emailTo?.summary ?? 'the alert email'}`}
                     onClick={() => { if (!sendsEmail(r, channelList) && emailChannelIds(channelList).length === 0 && !userEmail) { setEditing(r); return; } email.mutate(r); }}>
                     <span className="xp-sr">{sendsEmail(r, channelList) ? 'On' : 'Off'}</span>
                   </button>
+                  )}
                 </td>
                 <td><div className="xp-row"><button type="button" className="xp-btn xp-btn--sm" onClick={() => setEditing(r)}>Edit</button><button type="button" className="xp-btn xp-btn--sm xp-btn--danger" onClick={() => { if (r.id !== undefined && window.confirm(`Delete "${r.name}"?`)) del.mutate(r.id); }}>Delete</button></div></td>
               </tr>

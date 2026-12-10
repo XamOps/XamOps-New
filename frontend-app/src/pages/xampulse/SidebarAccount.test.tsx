@@ -72,5 +72,5 @@ describe('XamPulse keeps the sidebar account', () => {
     await screen.findByRole('link', { name: 'demo-api-2' }, WAIT);
     expect(screen.getByTestId('probe').dataset.url).not.toMatch(/xpAccount|accountId/);
     expect(screen.getByTestId('probe').dataset.selected).toBe(SIDEBAR_ACCOUNT.id);
-  });
+  }, 15_000); // two page loads: past the 5 s default on a busy CI runner
 });

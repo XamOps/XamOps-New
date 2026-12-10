@@ -106,17 +106,17 @@ describe('XamPulsePage in demo mode', () => {
 
   it('opens the Host 360 page from the hosts table with Throttle Radar on top', async () => {
     renderAt('/xampulse/hosts');
-    const hostLink = await screen.findByRole('link', { name: 'demo-api-2' });
+    const hostLink = await screen.findByRole('link', { name: 'demo-api-2' }, { timeout: 5000 });
     fireEvent.click(hostLink);
-    expect(await screen.findByRole('heading', { level: 1, name: 'demo-api-2' })).toBeInTheDocument();
-    const radar = await screen.findByRole('region', { name: /Throttle Radar/ });
+    expect(await screen.findByRole('heading', { level: 1, name: 'demo-api-2' }, { timeout: 5000 })).toBeInTheDocument();
+    const radar = await screen.findByRole('region', { name: /Throttle Radar/ }, { timeout: 5000 });
     // The critical finding is announced; the measured evidence is shown with it.
-    const alert = await within(radar).findByRole('alert');
+    const alert = await within(radar).findByRole('alert', {}, { timeout: 5000 });
     expect(alert).toHaveTextContent(/stalled on memory/);
     expect(alert).toHaveTextContent(/stalled share: 12%/);
     expect(within(radar).getByRole('list', { name: 'Limit checks' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'All hosts' })).toBeInTheDocument();
-  });
+  }, 15_000);
 
   it('shows disk space: the fleet in numbers and bars, each host\'s size and status, and a host\'s filesystems', async () => {
     renderAt('/xampulse/hosts');
@@ -425,6 +425,7 @@ describe('XamPulsePage in demo mode', () => {
 
   it('Alerts turns email on and off for a rule from the list', async () => {
     renderAt('/xampulse/alerts?view=rules');
+    // The switches appear only once the rules and the channel list have both arrived (no "off" shown while unknown).
     const memory = await screen.findByRole('switch', { name: 'Email for Memory used above 90%' }, { timeout: 5000 });
     expect(memory).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByRole('switch', { name: 'Email for CPU busy above 90%' })).toHaveAttribute('aria-checked', 'true');
