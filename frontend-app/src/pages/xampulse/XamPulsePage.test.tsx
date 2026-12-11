@@ -121,17 +121,18 @@ describe('XamPulsePage in demo mode', () => {
   it('shows disk space: the fleet in numbers and bars, each host\'s size and status, and a host\'s filesystems', async () => {
     renderAt('/xampulse/hosts');
     const fleet = await screen.findByRole('region', { name: /Disk space/ }, { timeout: 5000 }).catch(() => null)
-      ?? (await screen.findByText('Servers by disk status', {}, { timeout: 5000 })).closest('section') as HTMLElement;
+      ?? (await screen.findByText('Servers by status', {}, { timeout: 5000 })).closest('section') as HTMLElement;
     const byStatus = within(fleet).getByRole('list', { name: 'Servers by disk status' });
     const count = (label: string) => within(byStatus).getAllByRole('listitem').find((li) => li.textContent?.includes(label))?.textContent?.match(/(\d+)$/)?.[1];
     expect(count('Fully utilized')).toBe('1');
     expect(count('Filling up')).toBe('1');
     expect(count('Under-utilized')).toBe('2');
     expect(count('Healthy')).toBe('8');
-    expect(within(fleet).getByText('total size')).toBeInTheDocument();
+    expect(within(fleet).getByText(/^\d+% used · .+ unused$/)).toBeInTheDocument();
     expect(within(fleet).getByRole('img', { name: /^Fleet disk space: .+ used of .+$/ })).toBeInTheDocument();
-    expect(within(fleet).getByRole('link', { name: 'demo-search-1' })).toBeInTheDocument(); // fullest
-    expect(within(fleet).getByText('Most space unused')).toBeInTheDocument();
+    const toLook = within(fleet).getByRole('list', { name: 'Hosts that need a look' });
+    expect(within(toLook).getByRole('link', { name: 'demo-search-1' })).toBeInTheDocument(); // fully utilized
+    expect(within(fleet).getByText('and 1 more: see the Disk column below')).toBeInTheDocument();
 
     const table = screen.getByRole('table', { name: /Hosts, with account/ });
     const rowOf = (name: string) => within(table).getAllByRole('row').find((r) => r.textContent?.includes(name))!;

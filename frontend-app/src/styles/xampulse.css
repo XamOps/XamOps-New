@@ -898,14 +898,55 @@
 .xp-pattern-cell__tpl { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; word-break: break-word;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.45; }
 
-/* Disk space: the fleet card on Hosts (totals, one bar for space used, one bar per status) and a host's filesystems. */
-.xp-disk-fleet { display: grid; gap: 10px; }
-.xp-disk-fleet__totals { display: flex; flex-wrap: wrap; gap: 28px; }
-.xp-disk-fleet__totals > div { display: flex; flex-direction: column; gap: 2px; }
-.xp-disk-fleet__n { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--xp-text); }
-.xp-disk-fleet__h { margin: 6px 0 4px; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--xp-text2); }
-.xp-disk-fleet__lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
-.xp-disk-fleet__lists ul { margin: 0; padding-left: 16px; font-size: 13px; display: grid; gap: 4px; }
+/* Disk space on Hosts: three readings side by side (space used, servers by status, hosts that need a look), stacked
+   on narrow screens. The status fills are checked for colour-blind separation in bar order, per theme: the text tones
+   (--xp-crit, --xp-warn) are too close to each other as fills. */
+.xp-dfleet { --xp-dfleet-FULL: #e11d48; --xp-dfleet-HIGH: #f59e0b; --xp-dfleet-OK: #059669; --xp-dfleet-UNDER: #2563eb;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.6fr); }
+.xp-root[data-theme='dark'] .xp-dfleet { --xp-dfleet-HIGH: #d97706; --xp-dfleet-UNDER: #3b82f6; }
+.xp-dfleet [data-status='FULL'] { --c: var(--xp-dfleet-FULL); }
+.xp-dfleet [data-status='HIGH'] { --c: var(--xp-dfleet-HIGH); }
+.xp-dfleet [data-status='OK'] { --c: var(--xp-dfleet-OK); }
+.xp-dfleet [data-status='UNDER'] { --c: var(--xp-dfleet-UNDER); }
+.xp-dfleet__scope { font-size: 11.5px; color: var(--xp-muted); }
+.xp-dfleet__sec { min-width: 0; display: flex; flex-direction: column; gap: 9px; padding: 0 24px; }
+.xp-dfleet__sec:first-child { padding-left: 0; }
+.xp-dfleet__sec:last-child { padding-right: 0; }
+.xp-dfleet__sec + .xp-dfleet__sec { border-left: 1px solid var(--xp-line); }
+.xp-dfleet__label { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--xp-muted); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; }
+.xp-dfleet__count { padding: 1px 6px; border-radius: 999px; background: var(--xp-surface2); color: var(--xp-text2); font-family: var(--xp-mono); font-size: 10.5px; letter-spacing: 0; }
+.xp-dfleet__value { display: flex; align-items: baseline; gap: 7px; color: var(--xp-text); font-family: var(--xp-num); font-size: 26px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
+.xp-dfleet__unit { margin-left: 3px; color: var(--xp-muted); font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.xp-dfleet__of { color: var(--xp-muted); font-family: var(--xp-font); font-size: 12.5px; font-weight: 400; letter-spacing: 0; }
+.xp-dfleet__meter, .xp-dfleet__mini { display: block; height: 8px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--c, var(--xp-nodata)) 18%, transparent); }
+.xp-dfleet__meter > i, .xp-dfleet__mini > i { display: block; height: 100%; border-radius: 999px; background: var(--c, var(--xp-nodata)); transition: width 700ms ease-out; }
+.xp-dfleet__mini { height: 6px; }
+.xp-dfleet__cap { margin: 0; color: var(--xp-muted); font-size: 12px; }
+.xp-dfleet__seg { display: flex; gap: 2px; height: 8px; border-radius: 999px; overflow: hidden; }
+.xp-dfleet__seg > span { flex: 1 1 0; min-width: 6px; background: var(--c); }
+.xp-dfleet__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; color: var(--xp-text2); font-size: 12px; }
+.xp-dfleet__legend li { display: inline-flex; align-items: center; gap: 6px; }
+.xp-dfleet__legend li[data-zero] { color: var(--xp-muted); }
+.xp-dfleet__legend li[data-zero] .xp-dfleet__n { color: var(--xp-muted); font-weight: 400; }
+.xp-dfleet__sw { width: 8px; height: 8px; flex: none; border-radius: 2px; background: var(--c); }
+.xp-dfleet__n { color: var(--xp-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.xp-dfleet__hosts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(64px, 160px) auto auto; column-gap: 12px; row-gap: 10px; margin: 0; padding: 0; list-style: none; }
+.xp-dfleet__host { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.xp-dfleet__who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.xp-dfleet__name { overflow: hidden; color: var(--xp-text); font-size: 13px; font-weight: 500; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.xp-dfleet__name:hover { color: var(--xp-accent-text); text-decoration: underline; }
+.xp-dfleet__name:focus-visible { outline: 2px solid var(--xp-accent-text); outline-offset: 2px; border-radius: 2px; }
+.xp-dfleet__detail { overflow: hidden; color: var(--xp-muted); font-family: var(--xp-mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.xp-dfleet__pct { color: var(--xp-text2); font-family: var(--xp-mono); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.xp-dfleet__ok { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--xp-text2); font-size: 12.5px; }
+.xp-dfleet__ok svg { color: var(--xp-ok); flex: none; }
+.xp-dfleet__more { margin: 0; color: var(--xp-muted); font-size: 12px; }
+@media (max-width: 1100px) {
+  .xp-dfleet { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
+  .xp-dfleet__sec { padding: 0; }
+  .xp-dfleet__sec + .xp-dfleet__sec { border-left: 0; border-top: 1px solid var(--xp-line); padding-top: 16px; }
+}
+/* A host's filesystems. */
 .xp-disk-bar { position: relative; height: 10px; border-radius: 5px; background: var(--xp-surface2); overflow: hidden; }
 .xp-disk-bar__used { display: block; height: 100%; border-radius: 5px; background: var(--xp-ok); }
 .xp-disk-bar__used[data-level="warn"] { background: var(--xp-warn); }
@@ -938,14 +979,6 @@
 button.xp-label { cursor: pointer; }
 button.xp-label:hover { color: var(--xp-text); border-color: var(--xp-accent); }
 button.xp-label:focus-visible { outline: 2px solid var(--xp-accent-text); outline-offset: 2px; }
-.xp-disk-status { display: grid; gap: 6px; }
-.xp-disk-status__row { display: grid; grid-template-columns: minmax(130px, 160px) 1fr 36px; align-items: center; gap: 10px; }
-.xp-disk-status__track { height: 8px; border-radius: 4px; background: var(--xp-surface2); overflow: hidden; }
-.xp-disk-status__fill { display: block; height: 100%; border-radius: 4px; background: var(--xp-ok); }
-.xp-disk-status__fill[data-tone="crit"] { background: var(--xp-crit); }
-.xp-disk-status__fill[data-tone="warn"] { background: var(--xp-warn); }
-.xp-disk-status__fill[data-tone="info"] { background: var(--xp-info); }
-.xp-disk-status__n { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .xp-disks { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .xp-disks__head { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; flex-wrap: wrap; }
 .xp-disks__nums { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 5px; font-size: 12.5px; color: var(--xp-text2); }
