@@ -18,9 +18,39 @@
  * - Same auto-refresh behavior
  */
 
-import React, { useCallback, useEffect, useState, KeyboardEvent } from 'react';
+import React, { useCallback, useEffect, useRef, useState, KeyboardEvent } from 'react';
 import useSupportChat from '../../hooks/useSupportChat';
 import './SupportChatWidget.css';
+
+/*
+ * The launcher can be dragged out of the way of what it covers in the bottom-right corner of a page
+ * (often a table's next-page button), but only a short distance up or left, so it stays a corner
+ * launcher. Offsets are a translate from the corner position, so both values are zero or negative.
+ * The spot is kept in localStorage.
+ */
+const FAB_MAX_LEFT = 120;
+const FAB_MAX_UP = 200;
+/** Pointer travel, in px, before a press becomes a drag instead of a click. */
+const FAB_DRAG_THRESHOLD = 5;
+const FAB_OFFSET_KEY = 'supportChatFabOffset';
+
+interface FabOffset { x: number; y: number }
+const FAB_HOME: FabOffset = { x: 0, y: 0 };
+
+const clampFabOffset = ({ x, y }: FabOffset): FabOffset => ({
+  x: Math.min(0, Math.max(-FAB_MAX_LEFT, x)),
+  y: Math.min(0, Math.max(-FAB_MAX_UP, y)),
+});
+
+const readFabOffset = (): FabOffset => {
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  try {
+    const stored = JSON.parse(localStorage.getItem(FAB_OFFSET_KEY) ?? 'null');
+    return clampFabOffset({ x: num(stored?.x), y: num(stored?.y) });
+  } catch {
+    return FAB_HOME;
+  }
+};
 
 const SupportChatWidget: React.FC = () => {
   const {
@@ -95,6 +125,59 @@ const SupportChatWidget: React.FC = () => {
     if (!isOpen) handleToggle();
   }, [dismissGreeting, handleToggle, isOpen]);
 
+  // Dragging the launcher (see FAB_MAX_LEFT / FAB_MAX_UP above).
+  const [fabOffset, setFabOffset] = useState<FabOffset>(readFabOffset);
+  const [isDraggingFab, setIsDraggingFab] = useState(false);
+  const fabDragRef = useRef<{ pointerId: number; startX: number; startY: number; origin: FabOffset; last: FabOffset } | null>(null);
+  // Set once the current press moves past the threshold, so the click that ends a drag doesn't toggle the chat.
+  const fabDraggedRef = useRef(false);
+
+  const handleFabPointerDown = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    fabDraggedRef.current = false;
+    // No dragging while open: the open chat sits in the corner (see shownOffset below).
+    if (isOpen || !e.isPrimary || e.button !== 0) return;
+    fabDragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, origin: fabOffset, last: fabOffset };
+    // Keeps the moves coming when the pointer outruns the button or passes the edge of the range.
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }, [isOpen, fabOffset]);
+
+  const handleFabPointerMove = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = fabDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (!fabDraggedRef.current) {
+      if (Math.hypot(dx, dy) < FAB_DRAG_THRESHOLD) return;
+      fabDraggedRef.current = true;
+      setIsDraggingFab(true);
+    }
+    drag.last = clampFabOffset({ x: drag.origin.x + dx, y: drag.origin.y + dy });
+    setFabOffset(drag.last);
+  }, []);
+
+  // Bound to pointerup, pointercancel and lostpointercapture; the first one to arrive ends the drag.
+  const handleFabPointerEnd = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = fabDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    fabDragRef.current = null;
+    if (!fabDraggedRef.current) return;
+    setIsDraggingFab(false);
+    try {
+      localStorage.setItem(FAB_OFFSET_KEY, JSON.stringify(drag.last));
+    } catch {
+      /* storage unavailable: the launcher keeps its spot until reload */
+    }
+  }, []);
+
+  const handleFabClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    // Swallow the click that ends a drag. Keyboard activation (detail 0) is never the end of a drag.
+    if (fabDraggedRef.current && e.detail !== 0) {
+      fabDraggedRef.current = false;
+      return;
+    }
+    handleToggle();
+  }, [handleToggle]);
+
   /**
    * Handle send on Enter key
    */
@@ -139,13 +222,25 @@ const SupportChatWidget: React.FC = () => {
     return null;
   }
 
+  // While open the widget sits in its corner, so the chat window opens in its usual place and fits on
+  // screen. Closing the chat sends the launcher back to where it was dragged.
+  const shownOffset = isOpen ? FAB_HOME : fabOffset;
+
   return (
-    <div className="support-chat-widget">
+    <div
+      className={`support-chat-widget ${isDraggingFab ? 'support-chat-widget-dragging' : ''}`}
+      style={{ transform: `translate(${shownOffset.x}px, ${shownOffset.y}px)` }}
+    >
       {/* Floating Action Button */}
       <button
-        onClick={handleToggle}
+        onClick={handleFabClick}
+        onPointerDown={handleFabPointerDown}
+        onPointerMove={handleFabPointerMove}
+        onPointerUp={handleFabPointerEnd}
+        onPointerCancel={handleFabPointerEnd}
+        onLostPointerCapture={handleFabPointerEnd}
         className="support-chat-fab"
-        title="Live Support"
+        title="Live Support (drag to move)"
         aria-label="Open support chat"
         aria-expanded={isOpen}
       >

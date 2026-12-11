@@ -14,6 +14,20 @@
   right: 24px;
   z-index: 9999;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+  /* The widget is translated by the launcher's drag offset (SupportChatWidget.tsx). It glides
+     between that spot and the corner as the chat opens and closes. */
+  transition: transform 0.2s ease-out;
+}
+
+/* Follow the pointer exactly while the launcher is being dragged. */
+.support-chat-widget-dragging {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .support-chat-widget {
+    transition: none;
+  }
 }
 
 /* =====================================================
@@ -35,6 +49,14 @@
     0 4px 12px rgba(0, 0, 0, 0.15);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   outline: none;
+  /* Draggable: a touch drag moves the launcher instead of scrolling the page, and no drag selects text. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.support-chat-widget-dragging .support-chat-fab {
+  cursor: grabbing;
 }
 
 .support-chat-fab:hover {
