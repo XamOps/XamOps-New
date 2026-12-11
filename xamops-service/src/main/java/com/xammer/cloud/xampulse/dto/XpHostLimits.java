@@ -17,7 +17,7 @@ public record XpHostLimits(String instanceId, Instant from, Instant to, List<Fin
      * @param severity CRITICAL, WARNING or INFO
      * @param source   who imposed the limit: AWS (network allowances, EBS caps, Spot), KERNEL (pressure, conntrack
      *                 table, CPU steal) or CONTAINER (a cgroup CPU limit)
-     * @param evidence the measured values the finding is based on, by name (counts, fractions 0..1, seconds)
+     * @param evidence the measured values the finding is based on, by name (counts, fractions 0..1, seconds, bytes; the key's suffix says which: _pct, _share, _seconds, _bytes)
      */
     public record Finding(String severity, String code, String source, String title, String detail, String fix,
                           Map<String, Double> evidence) {}

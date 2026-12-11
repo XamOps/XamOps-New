@@ -396,6 +396,56 @@ class InfrastructureServiceTest {
     }
 
     @Test
+    void aHostOrContainerPageListsWhatItTalksToAndWhatCallsItOnceEach() {
+        List<AwsCloudResource> inv = List.of(
+                inv("EC2 Instance", "i-web", "web-01", "running", "{\"Private IP\":\"10.0.1.5\"}", null),
+                inv("EC2 Instance", "i-api", "api-01", "running", "{\"Private IP\":\"10.0.1.6\"}", null),
+                inv("EC2 Instance", "i-quiet", "quiet-01", "running", "{\"Private IP\":\"10.0.1.8\"}", null));
+        Instant live = NOW.minusSeconds(60);
+        List<ObservedConnections.Sample> samples = List.of(
+                new ObservedConnections.Sample(ACC, "i-web", "out", "java", "10.0.1.6", 8080, "", 2, live, "shop", ""),
+                new ObservedConnections.Sample(ACC, "i-api", "in", "java", "10.0.1.5", 8080, "", 2, live, "api", ""), // same flow
+                new ObservedConnections.Sample(ACC, "i-web", "out", "java", "local", 6379, "redis-server", 4, live, "shop", "cache"),
+                new ObservedConnections.Sample(ACC, "i-web", "in", "nginx", "public", 443, "", 5, NOW.minusSeconds(3600), "edge", ""));
+        Inputs in = new Inputs(NOW, Map.of(ACC, "605134457560"), Map.of(), inv,
+                List.of(agent("i-web", "ACTIVE", NOW), agent("i-api", "ACTIVE", NOW), agent("i-quiet", "ACTIVE", NOW)),
+                List.of(host("i-web", NOW.minusSeconds(20), 30.0, "ACTIVE"), host("i-api", NOW.minusSeconds(20), 40.0, "ACTIVE"),
+                        host("i-quiet", NOW.minusSeconds(20), 5.0, "ACTIVE")),
+                List.of(), List.of(), Map.of(), List.of(), List.of(), samples, Map.of());
+        XpInfrastructure built = InfrastructureService.build(in);
+        Function<List<com.xammer.cloud.xampulse.dto.XpConnections.Link>, List<String>> show = links -> links.stream()
+                .map(l -> (l.container() == null ? "" : l.container() + "/") + l.process() + " ~ " + (l.peerContainer() == null ? "" : l.peerContainer() + "/")
+                        + l.peerProcess() + "@" + l.peerLabel() + ":" + l.port() + " x" + l.count() + (l.sameHost() ? " same-host" : "") + (l.active() ? "" : " idle"))
+                .toList();
+
+        com.xammer.cloud.xampulse.dto.XpConnections web = InfrastructureService.connectionsOf(in, built, ACC, "i-web", null);
+        assertTrue(web.reported());
+        assertEquals(List.of("shop/java ~ cache/redis-server@web-01:6379 x4 same-host", "shop/java ~ api/java@api-01:8080 x2"), show.apply(web.talksTo()),
+                "busiest first; the flow to the other host carries the process and container its own agent saw");
+        assertEquals(List.of("edge/nginx ~ null@Internet:443 x5 idle"), show.apply(web.calledBy()),
+                "a process-to-process flow on the host is listed once, under talks to");
+        com.xammer.cloud.xampulse.dto.XpConnections.Link toApi = web.talksTo().get(1);
+        assertEquals("EC2_INSTANCE", toApi.peerType());
+        assertEquals("i-api", toApi.peerResourceId(), "an instance at the other end links to its host page");
+        assertEquals(ACC, toApi.peerAccountId());
+
+        com.xammer.cloud.xampulse.dto.XpConnections shop = InfrastructureService.connectionsOf(in, built, ACC, "i-web", "shop");
+        assertEquals(List.of("java ~ cache/redis-server@web-01:6379 x4 same-host", "java ~ api/java@api-01:8080 x2"), show.apply(shop.talksTo()),
+                "a container's own name is not repeated on each row");
+        assertEquals(List.of(), shop.calledBy());
+        com.xammer.cloud.xampulse.dto.XpConnections cache = InfrastructureService.connectionsOf(in, built, ACC, "i-web", "cache");
+        assertEquals(List.of(), cache.talksTo());
+        assertEquals(List.of("redis-server ~ shop/java@web-01:6379 x4 same-host"), show.apply(cache.calledBy()),
+                "another container on the same host calls it");
+        com.xammer.cloud.xampulse.dto.XpConnections api = InfrastructureService.connectionsOf(in, built, ACC, "i-api", "api");
+        assertEquals(List.of("java ~ shop/java@web-01:8080 x2"), show.apply(api.calledBy()), "called from another host, named from that host's report");
+
+        com.xammer.cloud.xampulse.dto.XpConnections quiet = InfrastructureService.connectionsOf(in, built, ACC, "i-quiet", null);
+        assertFalse(quiet.reported(), "nothing reported from this host: empty lists mean not measured, not no connections");
+        assertEquals(List.of(), quiet.talksTo());
+    }
+
+    @Test
     void softwareIsRecognisedFromTheImageRepositoryNotFromLookalikes() {
         assertEquals("Redis", InfrastructureService.Software.fromImage("bitnami/redis:7.2").label());
         assertEquals("PostgreSQL", InfrastructureService.Software.fromImage("postgres@sha256:abc").label());

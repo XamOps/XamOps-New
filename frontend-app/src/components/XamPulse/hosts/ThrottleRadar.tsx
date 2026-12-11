@@ -4,6 +4,7 @@ import { CircleCheck, CircleDashed, TriangleAlert } from 'lucide-react';
 import type { XpApiError } from '../../../api/xampulseApi';
 import type { XpHostLimits, XpLimitFinding, XpLimitSignal } from '../../../types/xampulse';
 import { ErrorState, SkeletonBlock } from '../ui/ui';
+import { formatBytes } from '../../../utils/xampulse/format';
 
 const SOURCE_LABEL: Record<XpLimitFinding['source'], string> = { AWS: 'AWS limit', KERNEL: 'Kernel', CONTAINER: 'Container limit' };
 
@@ -13,10 +14,11 @@ export function formatEvidence(key: string, v: number): string {
   if (key.endsWith('_share') || key.endsWith('_ratio') || key === 'fill' || key === 'steal_avg') return `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
   if (key === 'per_second') return `${v < 10 ? v.toFixed(2) : Math.round(v).toLocaleString()}/s`;
   if (key.endsWith('_seconds')) return `${Math.round(v).toLocaleString()} s`;
+  if (key.endsWith('_bytes')) return formatBytes(v);
   return Math.round(v).toLocaleString();
 }
 
-export const evidenceLabel = (key: string): string => key.replace(/_pct$/, '').replace(/_/g, ' ');
+export const evidenceLabel = (key: string): string => key.replace(/_(pct|bytes)$/, '').replace(/_/g, ' ');
 
 /** One limit finding: who imposed it, what was measured, and the fix. Also used by Container 360. */
 export const LimitFinding: React.FC<{ f: XpLimitFinding }> = ({ f }) => (

@@ -9,11 +9,13 @@ import com.xammer.cloud.repository.AwsCloudResourceRepository;
 import com.xammer.cloud.repository.AwsInventorySyncStateRepository;
 import com.xammer.cloud.security.ClientUserDetails;
 import com.xammer.cloud.xampulse.domain.XpAgent;
+import com.xammer.cloud.xampulse.dto.XpConnections;
 import com.xammer.cloud.xampulse.dto.XpContainerRow;
 import com.xammer.cloud.xampulse.dto.XpHostRow;
 import com.xammer.cloud.xampulse.dto.XpIncident;
 import com.xammer.cloud.xampulse.dto.XpInfrastructure;
 import com.xammer.cloud.xampulse.dto.XpInfrastructure.Category;
+import com.xammer.cloud.xampulse.dto.XpInfrastructure.Connection;
 import com.xammer.cloud.xampulse.dto.XpInfrastructure.Entity;
 import com.xammer.cloud.xampulse.dto.XpInfrastructure.Problem;
 import com.xammer.cloud.xampulse.dto.XpInfrastructure.Relation;
@@ -159,6 +161,67 @@ public class InfrastructureService {
     }
 
     public XpInfrastructure infrastructure(ClientUserDetails user, List<Long> accountIds) {
+        return build(load(user, accountIds));
+    }
+
+    /** Most flows listed per direction on a host or container page. */
+    static final int CONNECTIONS_LISTED = 100;
+
+    /**
+     * What one host (container null) or one container on it talks to and what calls it, from the same inputs and rules as
+     * the Infrastructure page, so the other end is named the same way in both places.
+     */
+    public XpConnections connections(ClientUserDetails user, Long accountId, String instanceId, String container) {
+        Inputs in = load(user, List.of(accountId));
+        return connectionsOf(in, build(in), accountId, instanceId, container);
+    }
+
+    /** Pure: the flows of one host or container, out of the page built from {@code in}. */
+    static XpConnections connectionsOf(Inputs in, XpInfrastructure built, Long accountId, String instanceId, String container) {
+        String hostKey = key(accountId, "EC2_INSTANCE", instanceId);
+        boolean reported = in.connections().stream().anyMatch(s -> accountId.equals(s.accountId()) && instanceId.equals(s.instanceId()));
+        Map<String, Resource> resources = new HashMap<>();
+        built.resources().forEach(r -> resources.put(r.key(), r));
+        List<Connection> all = built.connections() == null ? List.of() : built.connections();
+        List<XpConnections.Link> talksTo = new ArrayList<>();
+        List<XpConnections.Link> calledBy = new ArrayList<>();
+        for (Connection c : all) {
+            boolean sameHost = hostKey.equals(c.clientKey()) && hostKey.equals(c.serverKey());
+            boolean client = hostKey.equals(c.clientKey()) && (container == null || container.equals(c.clientContainer()));
+            boolean server = hostKey.equals(c.serverKey()) && (container == null || container.equals(c.serverContainer()));
+            if (client) {
+                talksTo.add(link(c, false, sameHost, container, resources));
+            }
+            // A host's own process-to-process flow is listed once, under "talks to"; a container is called by whatever
+            // else connects to it, on this host or not, but not by itself.
+            boolean self = sameHost && (container == null || container.equals(c.clientContainer()));
+            if (server && !self) {
+                calledBy.add(link(c, true, sameHost, container, resources));
+            }
+        }
+        java.util.Comparator<XpConnections.Link> busiest = java.util.Comparator.comparing((XpConnections.Link l) -> !l.active())
+                .thenComparing(l -> -l.count()).thenComparing(XpConnections.Link::peerLabel).thenComparing(XpConnections.Link::port);
+        talksTo.sort(busiest);
+        calledBy.sort(busiest);
+        return new XpConnections(instanceId, container, reported, in.now(),
+                List.copyOf(talksTo.subList(0, Math.min(CONNECTIONS_LISTED, talksTo.size()))),
+                List.copyOf(calledBy.subList(0, Math.min(CONNECTIONS_LISTED, calledBy.size()))));
+    }
+
+    private static XpConnections.Link link(Connection c, boolean asServer, boolean sameHost, String container, Map<String, Resource> resources) {
+        String peerKey = asServer ? c.clientKey() : c.serverKey();
+        Resource peer = peerKey == null ? null : resources.get(peerKey);
+        return new XpConnections.Link(
+                asServer ? c.serverProcess() : c.clientProcess(),
+                container != null ? null : asServer ? c.serverContainer() : c.clientContainer(),
+                asServer ? c.clientLabel() : c.serverLabel(), peerKey,
+                peer == null ? null : peer.resourceType(), peer == null ? null : peer.resourceId(), peer == null ? null : peer.accountId(),
+                asServer ? c.clientProcess() : c.serverProcess(), asServer ? c.clientContainer() : c.serverContainer(),
+                sameHost, c.port(), c.count(), c.lastSeen(), c.active(), c.evidence());
+    }
+
+    /** Everything the page reads, for the accounts the user may see (each one is authorised here). */
+    Inputs load(ClientUserDetails user, List<Long> accountIds) {
         Instant now = Instant.now();
         QueryScope live = scopes.build(user, accountIds, now.minus(LIVE_WINDOW), now); // authorises every account
         Map<Long, String> aws = new LinkedHashMap<>();
@@ -205,8 +268,8 @@ public class InfrastructureService {
             }
         }
         List<ObservedConnections.Sample> conns = connections(live, now);
-        return build(new Inputs(now, aws, asOf, inv, ags, hosts.hosts(live, now), containers.rows(live, null), listening,
-                zones, procs, open, conns, interfaces(user, conns, inv, ags)));
+        return new Inputs(now, aws, asOf, inv, ags, hosts.hosts(live, now), containers.rows(live, null), listening,
+                zones, procs, open, conns, interfaces(user, conns, inv, ags));
     }
 
     /** Every connection series agents reported in the last 72 hours, with its latest count and when it was last seen. */

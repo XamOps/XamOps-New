@@ -115,6 +115,11 @@ class XamPulseControllerTenantTest {
                 new XamPulseHostsController(hosts, processes, new com.xammer.cloud.xampulse.service.insight.ChangeIntelligenceService(scopes, executor),
                         new com.xammer.cloud.xampulse.service.query.JvmQueryService(scopes, executor),
                         new com.xammer.cloud.xampulse.service.query.HostUsageQueryService(scopes, executor)),
+                new XamPulseDepthController(new HostDepthService(scopes, executor),
+                        new ContainerDepthService(scopes, executor, new ContainerNameService(executor), new JvmQueryService(scopes, executor)),
+                        new InfrastructureService(scopes, guard, mock(com.xammer.cloud.repository.AwsCloudResourceRepository.class),
+                                mock(com.xammer.cloud.repository.AwsInventorySyncStateRepository.class), mock(XpAgentRepository.class), hosts,
+                                new ContainerQueryService(scopes, executor), executor, mock(com.xammer.cloud.xampulse.service.aws.Ec2FactsService.class), incidents)),
                 new XamPulseArchiveSearchController(guard, archiveConfigs, archiveSearch),
                 new XamPulseOverviewController(overview),
                 new XamPulseInsightsController(insights),
@@ -178,6 +183,12 @@ class XamPulseControllerTenantTest {
         r.add(get(api + "/hosts/i-1/jvm?accountId=" + f + "&" + window()));
         r.add(get(api + "/hosts/i-1/memory-breakdown?accountId=" + f + "&" + window()));
         r.add(get(api + "/hosts/i-1/disk-usage?accountId=" + f + "&" + window()));
+        r.add(get(api + "/hosts/i-1/disk-performance?accountId=" + f + "&" + window()));
+        r.add(get(api + "/hosts/i-1/network-health?accountId=" + f + "&" + window()));
+        r.add(get(api + "/hosts/i-1/connections?accountId=" + f));
+        r.add(get(api + "/containers/i-1/shop/connections?accountId=" + f));
+        r.add(get(api + "/containers/i-1/shop/processes?accountId=" + f + "&" + window()));
+        r.add(get(api + "/containers/i-1/shop/memory?accountId=" + f + "&" + window()));
         r.add(json(post(api + "/archive-searches"), "{\"scope\":" + scope(f) + ",\"query\":\"error\"}"));
         r.add(get(api + "/overview?accountIds=" + f + "&" + window()));
         r.add(get(api + "/health-score").param("accountId", String.valueOf(f)));

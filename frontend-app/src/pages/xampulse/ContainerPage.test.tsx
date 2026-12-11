@@ -69,6 +69,25 @@ describe('Container 360 (demo)', () => {
     });
   });
 
+  it('shows what is inside it: where its memory goes, its processes, what it talks to, and its top error patterns', async () => {
+    renderAt('/xampulse/containers/i-demo0005/api?xpAccount=1');
+    const mem = await screen.findByRole('region', { name: 'Where its memory goes' }, WAIT);
+    expect(within(mem).getByText(/of its 2.00 GB limit/)).toBeInTheDocument();
+    expect(within(mem).getByRole('table', { name: 'Java heaps in the container' })).toHaveTextContent('orders-api');
+    // Java allowed a heap as big as the limit joins the diagnosis, after the OOM it explains.
+    const verdict = screen.getByRole('region', { name: 'Container verdict' });
+    const heap = await within(verdict).findByText(/Java may grow its heap to 100% of the container's memory limit/, {}, WAIT);
+    const items = within(verdict).getAllByRole('listitem').filter((li) => li.classList.contains('xp-ct-issue'));
+    expect(items[0]).toHaveTextContent(/likely an OOM kill/);
+    expect(heap.closest('li')).toHaveTextContent(/limit 2.00 GB/);
+    const procs = await screen.findByRole('region', { name: 'Processes inside it' }, WAIT);
+    expect(within(procs).getByText('java')).toBeInTheDocument();
+    const conns = await screen.findByRole('region', { name: 'Talks to and called by' }, WAIT);
+    expect(within(conns).getByRole('table', { name: 'Talks to' })).toHaveTextContent('demo-orders-db');
+    expect(within(conns).getByRole('table', { name: 'Called by' })).toHaveTextContent('demo-web-2');
+    expect(await screen.findByRole('region', { name: 'Top error and warning patterns' }, WAIT)).toBeInTheDocument();
+  }, 20_000);
+
   it('opens with Error+ selected from the containers list errors link', async () => {
     renderAt('/xampulse/containers/i-demo0005/api?xpAccount=1#errors');
     const logs = await screen.findByRole('region', { name: 'Logs' }, WAIT);

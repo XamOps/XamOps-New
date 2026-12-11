@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { ThrottleRadar, formatEvidence } from './ThrottleRadar';
+import { ThrottleRadar, evidenceLabel, formatEvidence } from './ThrottleRadar';
 import type { XpApiError } from '../../../api/xampulseApi';
 import type { XpHostLimits } from '../../../types/xampulse';
 
@@ -41,5 +41,13 @@ describe('ThrottleRadar', () => {
     expect(formatEvidence('instance_iops_exceeded_pct', 25)).toBe('25%');
     expect(formatEvidence('window_seconds', 3600)).toBe('3,600 s');
     expect(formatEvidence('packets', 1800.4)).toBe('1,800');
+    expect(formatEvidence('heap_max_bytes', 2 * 1024 ** 3)).toBe('2.00 GB');
+    expect(formatEvidence('of_limit_pct', 110.00000000000001)).toBe('110%');
+  });
+
+  it('names evidence without its unit suffix', () => {
+    expect(evidenceLabel('heap_max_bytes')).toBe('heap max');
+    expect(evidenceLabel('of_limit_pct')).toBe('of limit');
+    expect(evidenceLabel('stalled_share')).toBe('stalled share');
   });
 });

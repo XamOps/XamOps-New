@@ -154,6 +154,27 @@ describe('XamPulsePage in demo mode', () => {
     expect(screen.getByText('Space used')).toBeInTheDocument();
   }, 20_000);
 
+  it('shows how fast the disks answer on Storage, and network health and connections on Network', async () => {
+    renderAt('/xampulse/hosts/i-demo0006#storage');
+    const perf = await screen.findByRole('region', { name: 'Disk latency and load' }, { timeout: 5000 });
+    const rows = within(within(perf).getByRole('table')).getAllByRole('row');
+    expect(rows.map((r) => r.querySelector('td')?.textContent ?? '')).toEqual(['', 'nvme0n1', 'nvme1n1']);
+    // The data volume PostgreSQL writes to is the busiest, so it is the one charted.
+    expect(within(rows[2]).getByRole('button', { name: 'nvme1n1' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(perf).getByText('Time per operation, nvme1n1')).toBeInTheDocument();
+
+    cleanup();
+    renderAt('/xampulse/hosts/i-demo0005#network');
+    const net = await screen.findByRole('region', { name: 'Network health' }, { timeout: 5000 });
+    const refused = within(net).getByText('Connections refused', { selector: '.xp-depth-tile__label' }).closest('.xp-depth-tile');
+    expect(refused).toHaveAttribute('data-tone', 'warn');
+    expect(refused).toHaveTextContent('because the accept queue was full');
+    const conns = await screen.findByRole('region', { name: 'Talks to and called by' }, { timeout: 5000 });
+    expect(within(conns).getByRole('table', { name: 'Talks to' })).toHaveTextContent('demo-orders-db');
+    expect(within(conns).getByRole('table', { name: 'Called by' })).toHaveTextContent('demo-web-2');
+    expect(within(within(conns).getByRole('table', { name: 'Called by' })).getByRole('link', { name: 'demo-web-2' })).toHaveAttribute('href', expect.stringContaining('/xampulse/hosts/i-demo0002'));
+  }, 20_000);
+
   it('opens Host 360 from the deep link, switches sections by click and arrow keys, and labels every control', async () => {
     renderAt('/xampulse/hosts/i-demo0006');
     expect(await screen.findByRole('heading', { level: 1, name: 'demo-db-1' })).toBeInTheDocument();

@@ -15,6 +15,7 @@ import type {
   XpLogFacetsRequest, XpLogHistogramRequest, XpLogPatternsRequest, XpLogPattern,
   XpAlertPreview, XpFiring, XpPeers, XpPeerMetric, XpInvestigation, XpHypothesis, XpExposure, XpCostPerf, XpRunbook, XpExplain, XpExplainContributor,
   XpChannelInput, XpDisk, XpPredefinedAlert, XpEmailRecipients, XpRecipientCandidate,
+  XpConnectionLink, XpConnections, XpContainerMemory, XpContainerProcesses, XpDiskPerf, XpHostDiskPerf, XpHostNetHealth,
 } from '../types/xampulse';
 import { toCondition, type Simple } from '../components/XamPulse/alerts/watches';
 import { diskFleet, diskStatusOf, hostDiskStatus } from '../utils/xampulse/disk';
@@ -474,7 +475,7 @@ function jvmsFor(id: string, from: number, to: number): XpHostJvms {
   const role = h.name.replace(/^demo-/, '').replace(/-\d+$/, '');
   const gib = 1024 ** 3;
   const specs: { name: string; container: string | null; main: string; maxGb: number; floorPct: number; gcPct: number; threads: number; uptimeH: number }[] =
-    role === 'api' ? [{ name: 'orders-api', container: 'orders-api', main: 'orders-api.jar', maxGb: 2, floorPct: h.health === 'CRIT' ? 82 : 38, gcPct: h.health === 'CRIT' ? 7.5 : 0.6, threads: 214, uptimeH: 30 }]
+    role === 'api' ? [{ name: 'orders-api', container: 'orders-api', main: 'orders-api.jar', maxGb: h.health === 'CRIT' ? 2 : 1.5, floorPct: h.health === 'CRIT' ? 82 : 38, gcPct: h.health === 'CRIT' ? 7.5 : 0.6, threads: 214, uptimeH: 30 }]
       : role === 'worker' ? [{ name: 'batch-worker.jar', container: null, main: 'batch-worker.jar', maxGb: 1, floorPct: 31, gcPct: 0.9, threads: 46, uptimeH: 76 }]
         : role === 'search' ? [{ name: 'opensearch', container: 'opensearch', main: 'org.opensearch.bootstrap.OpenSearch', maxGb: 8, floorPct: 93, gcPct: 24, threads: 132, uptimeH: 19 }]
           : [];
@@ -694,6 +695,188 @@ function processes(id: string): XpProcessRow[] {
       usualCpuPct: Number(Math.max(0, name === grew ? cpuPct - 18 - r() * 3 : cpuPct * (0.85 + r() * 0.25)).toFixed(1)),
       usualMemPct: Number(Math.max(0, name === grew && id === 'i-demo0005' ? memPct - 25 : memPct * (0.95 + r() * 0.08)).toFixed(1)) };
   }).sort((a, b) => b.cpuPct - a.cpuPct);
+}
+
+const VCPUS: Record<string, number> = { 't3.large': 2, 'm5.large': 2, 'm5.xlarge': 4, 'r5.large': 2, 'r5.xlarge': 4 };
+const demoStep = (from: number, to: number, points = 120): number => Math.max(MIN, Math.ceil(Math.max(MIN, to - from) / points / MIN) * MIN);
+
+/** A wave around {@code base} (not clamped to 0..100), rising by {@code drift} over the range. */
+function wave(seed: number, base: number, amp: number, from: number, to: number, stepMs: number, drift = 0): [number, number][] {
+  const r = rng(seed);
+  const n = Math.max(1, Math.floor((to - from) / stepMs));
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const t = from + i * stepMs;
+    const v = base + Math.sin((t / 3_600_000) * Math.PI / 6) * amp + (r() - 0.5) * amp * 0.6 + drift * (i / n);
+    return [t, Math.max(0, Number(v.toFixed(3)))] as [number, number];
+  });
+}
+const avg = (pts: [number, number][]): number | null => (pts.length ? pts.reduce((a, [, v]) => a + v, 0) / pts.length : null);
+const peakOf = (pts: [number, number][]): [number, number] | null => pts.reduce<[number, number] | null>((m, p) => (!m || p[1] > m[1] ? p : m), null);
+
+/**
+ * How fast a demo host's disks answer, telling the host's story: demo-db-1's data volume (the one filling up) is busy
+ * with PostgreSQL's writes and its write time climbs through the range; elsewhere the disks answer in about a millisecond.
+ */
+function diskPerfFor(id: string, from: number, to: number): XpHostDiskPerf {
+  const h = HOSTS[hostIndex(id)];
+  const i = hostIndex(id);
+  const db = demoRole(h) === 'db';
+  const stepMs = demoStep(from, to);
+  const disk = (device: string, seed: number, p: { r: number; w: number; rMs: number; wMs: number; wDrift: number; q: number; busy: number }): XpDiskPerf => {
+    const readIops = wave(seed, p.r, p.r * 0.3, from, to, stepMs);
+    const writeIops = wave(seed + 1, p.w, p.w * 0.3, from, to, stepMs);
+    const readMs = wave(seed + 2, p.rMs, p.rMs * 0.2, from, to, stepMs);
+    const writeMs = wave(seed + 3, p.wMs, p.wMs * 0.25, from, to, stepMs, p.wDrift);
+    const queue = wave(seed + 4, p.q, p.q * 0.3, from, to, stepMs, p.wDrift / 3);
+    const busy = wave(seed + 5, p.busy, Math.min(8, p.busy * 0.2), from, to, stepMs).map(([t, v]): [number, number] => [t, Math.min(100, v)]);
+    const pw = peakOf(writeMs);
+    const pr = peakOf(readMs);
+    // Range values as the server works them out: time spent over operations done, so busy steps weigh more.
+    const weighted = (ms: [number, number][], ops: [number, number][]) => {
+      const done = ops.reduce((a, [, v]) => a + v, 0);
+      return done > 0 ? ms.reduce((a, [, v], k) => a + v * ops[k][1], 0) / done : null;
+    };
+    return {
+      device, readMs: weighted(readMs, readIops), writeMs: weighted(writeMs, writeIops), readIops: avg(readIops), writeIops: avg(writeIops),
+      busyPct: avg(busy), queue: avg(queue), peakReadMs: pr?.[1] ?? null, peakReadAt: pr?.[0] ?? null, peakWriteMs: pw?.[1] ?? null, peakWriteAt: pw?.[0] ?? null,
+      peakQueue: peakOf(queue)?.[1] ?? null,
+      series: { read_ms: readMs, write_ms: writeMs, read_iops: readIops, write_iops: writeIops, busy_pct: busy, queue },
+    };
+  };
+  return {
+    instanceId: id, from: iso(from), to: iso(to), stepSec: stepMs / 1000,
+    disks: [
+      disk('nvme0n1', 900 + i * 7, { r: 6, w: 28, rMs: 0.55, wMs: 1.1, wDrift: 0, q: 0.04, busy: 3 }),
+      disk('nvme1n1', 950 + i * 7, db ? { r: 420, w: 1150, rMs: 0.9, wMs: 4.5, wDrift: 9, q: 3.2, busy: 88 } : { r: 40, w: 90, rMs: 0.6, wMs: 1.3, wDrift: 0, q: 0.12, busy: 9 }),
+    ],
+  };
+}
+
+/**
+ * A demo host's network health: demo-api-2 refuses connections while its API restarts out of memory (accept queue full),
+ * the web hosts track the most connections; TCP sends little again everywhere.
+ */
+function netHealthFor(id: string, from: number, to: number): XpHostNetHealth {
+  const h = HOSTS[hostIndex(id)];
+  const i = hostIndex(id);
+  const role = demoRole(h);
+  const stepMs = demoStep(from, to);
+  const secs = Math.max(60, (to - from) / 1000);
+  const oom = role === 'api' && h.health === 'CRIT';
+  const outPerSec = role === 'web' ? 1800 : role === 'api' ? 2400 : role === 'db' ? 3100 : 700;
+  const retransShare = 0.0012 + (i % 3) * 0.0006;
+  const retrans = wave(1000 + i, retransShare * 100, retransShare * 30, from, to, stepMs);
+  const n = retrans.length;
+  // demo-api-2's refusals come in bursts in the last fifth of the range, when the API was restarting.
+  const listen = retrans.map(([t], k): [number, number] => [t, oom && k > n * 0.8 && k % 3 !== 0 ? 0.6 + ((k * 7) % 5) * 0.35 : 0]);
+  const drops = listen.reduce((a, [, v]) => a + v * (stepMs / 1000), 0);
+  const conntrackMax = 262_144;
+  const ctBase = role === 'web' ? 78_000 : role === 'api' ? 41_000 : 9_000;
+  const ct = wave(1100 + i, ctBase, ctBase * 0.15, from, to, stepMs);
+  const ctNow = ct[ct.length - 1][1];
+  const ctPeak = Math.max(...ct.map(([, v]) => v));
+  const dropIn = wave(1200 + i, 0.02, 0.02, from, to, stepMs);
+  const sumOf = (pts: [number, number][]) => pts.reduce((a, [, v]) => a + v * (stepMs / 1000), 0);
+  const out = outPerSec * secs;
+  return {
+    instanceId: id, from: iso(from), to: iso(to), stepSec: stepMs / 1000,
+    tcp: { segmentsOut: out, retransmitted: Math.round(out * retransShare), retransPct: retransShare * 100, enoughTraffic: true, retransLevel: 'OK',
+      listenDrops: Math.round(drops), listenOverflows: Math.round(drops), listenLevel: drops > 0 ? 'WARNING' : 'OK' },
+    nic: { errorsIn: 0, errorsOut: 0, droppedIn: Math.round(sumOf(dropIn)), droppedOut: 0 },
+    conntrack: { count: ctNow, max: conntrackMax, peakPct: (ctPeak / conntrackMax) * 100, level: 'OK' },
+    series: {
+      retrans_pct: retrans, ...(oom ? { listen_drops: listen, listen_overflows: listen } : {}),
+      nic_errors_in: retrans.map(([t]): [number, number] => [t, 0]), nic_dropped_in: dropIn,
+      conntrack_pct: ct.map(([t, v]): [number, number] => [t, (v / conntrackMax) * 100]), conntrack_count: ct,
+    },
+  };
+}
+
+/**
+ * What a demo host or container talks to and what calls it, from the same connections the demo Infrastructure map
+ * shows, picked the way the server picks them.
+ */
+function connectionsFor(id: string, container?: string): XpConnections {
+  const infra = infrastructure();
+  const hostKey = `${ACCOUNT_ID}:EC2_INSTANCE:${id}`;
+  const byKey = new Map(infra.resources.map((r) => [r.key, r]));
+  const link = (c: XpInfraConnection, asServer: boolean, sameHost: boolean): XpConnectionLink => {
+    const peerKey = asServer ? c.clientKey : c.serverKey;
+    const peer = peerKey ? byKey.get(peerKey) : undefined;
+    return {
+      process: asServer ? c.serverProcess : c.clientProcess, container: container ? null : (asServer ? c.serverContainer : c.clientContainer) ?? null,
+      peerLabel: asServer ? c.clientLabel : c.serverLabel, peerKey: peerKey ?? null, peerType: peer?.resourceType ?? null, peerResourceId: peer?.resourceId ?? null,
+      peerAccountId: peer?.accountId ?? null, peerProcess: (asServer ? c.clientProcess : c.serverProcess) ?? null,
+      peerContainer: (asServer ? c.clientContainer : c.serverContainer) ?? null, sameHost, port: c.port, count: c.count, lastSeen: c.lastSeen, active: c.active, evidence: c.evidence,
+    };
+  };
+  const talksTo: XpConnectionLink[] = [];
+  const calledBy: XpConnectionLink[] = [];
+  (infra.connections ?? []).forEach((c) => {
+    const sameHost = c.clientKey === hostKey && c.serverKey === hostKey;
+    if (c.clientKey === hostKey && (!container || c.clientContainer === container)) talksTo.push(link(c, false, sameHost));
+    const self = sameHost && (!container || c.clientContainer === container);
+    if (c.serverKey === hostKey && (!container || c.serverContainer === container) && !self) calledBy.push(link(c, true, sameHost));
+  });
+  const busiest = (a: XpConnectionLink, b: XpConnectionLink) => Number(b.active) - Number(a.active) || b.count - a.count || a.peerLabel.localeCompare(b.peerLabel) || a.port - b.port;
+  return { instanceId: id, container: container ?? null, reported: hostIndex(id) < INFRA_HOSTS && HOSTS.some((h) => h.id === id), asOf: iso(nowMs()),
+    talksTo: talksTo.sort(busiest), calledBy: calledBy.sort(busiest) };
+}
+
+/**
+ * The processes in a demo container: the ones the host's process list places in it, with the CPU and memory the
+ * container itself reports at the end of the range (its main process holds nearly all of both).
+ */
+function containerProcessesFor(instanceId: string, name: string, from: number, to: number): XpContainerProcesses {
+  const h = HOSTS[hostIndex(instanceId)];
+  const hostBytes = (MEM_GIB[h.type] ?? 8) * 1024 ** 3;
+  const cpus = VCPUS[h.type] ?? 2;
+  const summary = containerSummary(instanceId, name, from, to);
+  const lastOf = (k: string) => { const pts = summary.series[k] ?? []; return pts.length ? pts[pts.length - 1][1] : null; };
+  const coreCpu = lastOf('cpu');
+  const own = containerMemoryFor(instanceId, name, from, to).appBytes;
+  const rows = processes(instanceId).filter((p) => p.container === name).map((p) => {
+    const memBytes = own ?? (p.memPct / 100) * hostBytes;
+    return { pid: p.pid, name: p.name, user: p.user, cpuPct: coreCpu != null ? Number(((coreCpu * 0.96) / cpus).toFixed(1)) : p.cpuPct,
+      memPct: Number(((memBytes / hostBytes) * 100).toFixed(1)), memBytes };
+  });
+  return { instanceId, container: name, reported: true, at: iso(Math.min(to, nowMs()) - 20_000), hostMemoryBytes: hostBytes, hostCpus: cpus, processes: rows };
+}
+
+/**
+ * Where a demo container's memory goes, from its summary's memory series: demo-api-2's API climbs to its limit with
+ * Java allowed a heap as big as the limit (the out-of-memory story), demo-api-1's leaves room.
+ */
+function containerMemoryFor(instanceId: string, name: string, from: number, to: number): XpContainerMemory {
+  const summary = containerSummary(instanceId, name, from, to);
+  const used = summary.series.memory ?? [];
+  const limit = summary.memLimitBytes ?? 0;
+  const appShare = name === 'api' ? 0.83 : 0.62;
+  const last = used.length ? used[used.length - 1][1] : null;
+  const gib = 1024 ** 3;
+  const api2 = HOSTS[hostIndex(instanceId)].name === 'demo-api-2';
+  // The heap in use lives in its processes' resident memory, so it is kept inside it (with room for metaspace and stacks).
+  const own = last != null ? last * appShare : null;
+  const jvms = name === 'api' ? jvmsFor(instanceId, from, to).jvms.map((j) => {
+    const used = own != null && j.heapUsedBytes != null ? Math.min(j.heapUsedBytes, own * 0.78) : j.heapUsedBytes;
+    return { name: j.name, heapUsedBytes: used, heapCommittedBytes: own != null && j.heapCommittedBytes != null ? Math.min(j.heapCommittedBytes, Math.max(used ?? 0, own * 0.88)) : j.heapCommittedBytes,
+      heapMaxBytes: j.heapMaxBytes, metaspaceBytes: j.metaspaceBytes };
+  }) : [];
+  const findings: XpLimitFinding[] = jvms.flatMap((j) => {
+    if (!limit || j.heapMaxBytes == null || j.heapMaxBytes < limit * 0.9) return [];
+    const share = j.heapMaxBytes / limit;
+    return [{ severity: share >= 1 ? 'CRITICAL' : 'WARNING', code: 'jvm_heap_vs_limit', source: 'CONTAINER',
+      title: `Java may grow its heap to ${Math.round(share * 100)}% of the container's memory limit`,
+      detail: 'Java also uses memory outside the heap (metaspace, thread stacks, buffers, compiled code), so as the heap grows the container can reach its limit and be killed by the kernel before Java reports OutOfMemoryError.',
+      fix: 'Set the maximum heap (-Xmx, or -XX:MaxRAMPercentage) to about 75% of the limit, or raise the limit.',
+      evidence: { heap_max_bytes: j.heapMaxBytes, limit_bytes: limit, of_limit_pct: share * 100 } } as XpLimitFinding];
+  });
+  return {
+    instanceId, container: name, at: iso(Math.min(to, nowMs()) - 20_000), usedBytes: last, limitBytes: limit || null, noLimit: !limit,
+    appBytes: last != null ? last * appShare : null, otherBytes: last != null ? last * (1 - appShare) : null, swapBytes: 0,
+    fileCacheBytes: name === 'api' ? (api2 ? 0.21 : 0.46) * gib : 0.12 * gib, jvms, findings, stepSec: summary.series.memory && used.length > 1 ? (used[1][0] - used[0][0]) / 1000 : 60,
+    series: { used, app: used.map(([t, v]): [number, number] => [t, v * appShare]), file_cache: used.map(([t]): [number, number] => [t, (name === 'api' ? (api2 ? 0.21 : 0.46) : 0.12) * gib]) },
+  };
 }
 
 /** Demo "Explain the peak", from the demo's own chart series and processes with the server's rules. DEMO figures. */
@@ -1122,7 +1305,7 @@ function infrastructure(): XpInfrastructure {
     telemetryAvailable: false, telemetry: ['Connections seen by agents'], missing: ['Everything else: XamPulse does not know what this address is'],
     why: "Seen as a peer of monitored hosts; the address is not in this account's AWS inventory or network interfaces (another account, a peered network or on-premises).", details: { Address: '10.20.0.15' } });
   const connections: XpInfraConnection[] = [
-    conn(alb, undefined, 'demo-web-alb', host('i-demo0001'), 'nginx', 'demo-web-1', 80, 40),
+    { ...conn(alb, undefined, 'demo-web-alb', host('i-demo0001'), 'nginx', 'demo-web-1', 80, 40), serverContainer: 'nginx' },
     conn(alb, undefined, 'demo-web-alb', host('i-demo0002'), 'nginx', 'demo-web-2', 80, 38),
     { ...conn(host('i-demo0001'), 'nginx', 'demo-web-1', host('i-demo0004'), 'java', 'demo-api-1', 8080, 12), clientContainer: 'nginx', serverContainer: 'api' },
     { ...conn(host('i-demo0002'), 'nginx', 'demo-web-2', host('i-demo0005'), 'java', 'demo-api-2', 8080, 9), serverContainer: 'api' },
@@ -1295,9 +1478,15 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     return { ...value, state: 'DEGRADED', lastDataAt: iso(nowMs() - 45 * MIN), archive: { state: 'FAILING', failures: 3, lastError: 'S3Exception', watermark: iso(nowMs() - 2 * 3_600_000) }, instances: { ...value.instances, reporting: 3, notCovered: 3 }, coveragePct: 50 } as T;
   }
 
-  const container = /^GET \/containers\/([^/]+)\/([^/]+)\/summary$/.exec(key);
+  const container = /^GET \/containers\/([^/]+)\/([^/]+)\/(summary|connections|processes|memory)$/.exec(key);
   if (container) {
-    return containerSummary(decodeURIComponent(container[1]), decodeURIComponent(container[2]), Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
+    const [cid, cname] = [decodeURIComponent(container[1]), decodeURIComponent(container[2])];
+    const [from, to] = [Date.parse(String(q.from)), Date.parse(String(q.to))];
+    if (container[3] === 'summary') return containerSummary(cid, cname, from, to) as T;
+    containerSummary(cid, cname, Number.isFinite(from) ? from : nowMs() - 3_600_000, Number.isFinite(to) ? to : nowMs()); // 404 for a container the demo has not
+    if (container[3] === 'connections') return connectionsFor(cid, cname) as T;
+    if (container[3] === 'processes') return containerProcessesFor(cid, cname, from, to) as T;
+    return containerMemoryFor(cid, cname, from, to) as T;
   }
   if (key === 'GET /runbooks') return { enabled: true, runbooks: DEMO_RUNBOOKS } as T;
   if (key === 'GET /alerts/predefined') return demoPredefined() as T;
@@ -1373,7 +1562,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     return (c.polls < 2 ? { commandId: rbResult[2], runbook: c.runbook, status: 'IN_PROGRESS', output: '', error: '', truncated: false }
       : { commandId: rbResult[2], runbook: c.runbook, status: 'SUCCESS', output: runbookOutput(c.runbook, c.id), error: '', truncated: false }) as T;
   }
-  const host = /^GET \/hosts\/([^/]+)\/(summary|processes|limits|jvm|memory-breakdown|disk-usage|changes|investigate|explain|peers|exposure|cost)$/.exec(key);
+  const host = /^GET \/hosts\/([^/]+)\/(summary|processes|limits|jvm|memory-breakdown|disk-usage|disk-performance|network-health|connections|changes|investigate|explain|peers|exposure|cost)$/.exec(key);
   if (host) {
     const id = decodeURIComponent(host[1]);
     if (!HOSTS.some((h) => h.id === id)) throw notFound();
@@ -1386,6 +1575,9 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     if (host[2] === 'jvm') return jvmsFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     if (host[2] === 'memory-breakdown') return memoryFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     if (host[2] === 'disk-usage') return diskUsageFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
+    if (host[2] === 'disk-performance') return diskPerfFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
+    if (host[2] === 'network-health') return netHealthFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
+    if (host[2] === 'connections') return connectionsFor(id) as T;
     if (host[2] === 'changes') return changesFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     return (host[2] === 'summary' ? hostSummary(id, Date.parse(String(q.from)), Date.parse(String(q.to)), q.compareOffsetSec ? Number(q.compareOffsetSec) : undefined) : processes(id)) as T;
   }
