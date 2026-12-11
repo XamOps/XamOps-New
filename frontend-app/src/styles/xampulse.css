@@ -84,7 +84,6 @@
 .xp-root.xp-topbar-tools { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; min-height: 0; background: transparent; white-space: nowrap; }
 .xp-seg[hidden] { display: none; }
 @media (max-width: 1440px) { .xp-topbar-tools .xp-kbd { display: none; } }
-@media (max-width: 1280px) { .xp-topbar-tools .xp-seg[aria-label='Density'] { display: none; } }
 @media (max-width: 900px) { .xp-topbar-tools .xp-pulse, .xp-topbar-tools .xp-btn:not(.xp-btn--icon) { display: none; } }
 .xp-pulse { width: 46px; height: 18px; flex: none; }
 .xp-pulse path { fill: none; stroke: var(--xp-accent); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }

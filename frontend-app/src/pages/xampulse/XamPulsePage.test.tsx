@@ -58,7 +58,7 @@ describe('XamPulsePage in demo mode', () => {
     expect(screen.getByRole('link', { name: 'Skip to content' })).toBeInTheDocument();
   });
 
-  it('puts the view controls in the app top bar with the theme switch hidden', async () => {
+  it('puts the view controls in the app top bar with the theme switch hidden and no density switch', async () => {
     const TopbarActions: React.FC = () => <div data-testid="topbar">{useTopbar().actions}</div>;
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -73,7 +73,8 @@ describe('XamPulsePage in demo mode', () => {
     );
     const bar = await screen.findByTestId('topbar');
     expect(await within(bar).findByRole('group', { name: 'Time range' })).toBeInTheDocument();
-    expect(within(bar).getByRole('group', { name: 'Density' })).toBeInTheDocument();
+    expect(within(bar).queryByRole('group', { name: 'Density' })).not.toBeInTheDocument();
+    expect(within(bar).queryByRole('button', { name: 'Roomy' })).not.toBeInTheDocument();
     expect(within(bar).getByRole('button', { name: 'Refresh data' })).toBeInTheDocument();
     expect(within(bar).queryByRole('group', { name: 'Theme' })).not.toBeInTheDocument();
     expect(bar.querySelector('[aria-label="Theme"]')).toHaveAttribute('hidden');
