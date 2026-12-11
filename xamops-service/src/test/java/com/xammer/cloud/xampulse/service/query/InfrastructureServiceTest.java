@@ -349,6 +349,33 @@ class InfrastructureServiceTest {
     }
 
     @Test
+    void aFlowBothAgentsSeeStillMergesWhenTheServerCannotNameItsProcess() {
+        // Seen on UAT: a server's agent reported a connection without the process holding the socket (one in a
+        // container it cannot look into), and merging it with the client's report failed the whole infrastructure view.
+        List<AwsCloudResource> inv = List.of(
+                inv("EC2 Instance", "i-web", "web-01", "running", "{\"Private IP\":\"10.0.1.5\"}", null),
+                inv("EC2 Instance", "i-api", "api-01", "running", "{\"Private IP\":\"10.0.1.6\"}", null));
+        Instant live = NOW.minusSeconds(60);
+        List<ObservedConnections.Sample> samples = List.of(
+                conn("i-web", "out", "java", "10.0.1.6", 6379, "", 2, live),
+                conn("i-api", "in", "", "10.0.1.5", 6379, "", 2, live),      // the same flow; the server names no process
+                conn("i-web", "out", "java", "10.0.1.6", 8080, "", 3, live),
+                conn("i-api", "in", "", "10.0.1.5", 8080, "", 1, live),      // one report without a process...
+                conn("i-api", "in", "nginx", "10.0.1.5", 8080, "", 2, live)); // ...and one with: the name is used
+        Inputs in = new Inputs(NOW, Map.of(ACC, "605134457560"), Map.of(), inv,
+                List.of(agent("i-web", "ACTIVE", NOW), agent("i-api", "ACTIVE", NOW)),
+                List.of(host("i-web", NOW.minusSeconds(20), 30.0, "ACTIVE"), host("i-api", NOW.minusSeconds(20), 40.0, "ACTIVE")),
+                List.of(), List.of(), Map.of(), List.of(), List.of(), samples, Map.of());
+
+        XpInfrastructure x = InfrastructureService.build(in);
+
+        List<String> got = x.connections().stream().map(c -> (c.clientProcess() == null ? "" : c.clientProcess() + "@") + c.clientLabel()
+                + " -> " + (c.serverProcess() == null ? "" : c.serverProcess() + "@") + c.serverLabel() + ":" + c.port() + " x" + c.count()).toList();
+        assertEquals(List.of("java@web-01 -> api-01:6379 x2", "java@web-01 -> nginx@api-01:8080 x3"), got, "one entry per flow, as when the server names its process");
+        assertTrue(x.connections().get(0).evidence().contains("sees it too"), x.connections().get(0).evidence());
+    }
+
+    @Test
     void containersOnOneHostAreNamedAtBothEndsAndEachFlowIsKept() {
         // UAT: containers reach PostgreSQL on the host; one is read from its own side, one only from the host's side.
         Instant live = NOW.minusSeconds(30);
