@@ -1,5 +1,6 @@
 package com.xammer.cloud.service.stack;
 
+import com.xammer.cloud.domain.AwsBillingSource;
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.service.AwsClientProvider;
 import org.slf4j.Logger;
@@ -100,6 +101,12 @@ public class StackUpdateService {
             java.util.Set.of("XamOpsReadOnlyRole", "XamOpsReadWriteRole");
 
     private static final java.time.Duration TEMPLATE_FETCH_TIMEOUT = java.time.Duration.ofSeconds(15);
+
+    /** Connection-template parameter that grants the role read on the CUR; see {@link #curBucketOverride}. */
+    static final String CUR_BUCKET_PARAM = "CurS3Bucket";
+
+    /** Tells both connection templates the bucket is the CUR stack's own, xamops-cur-&lt;account id&gt;. */
+    static final String CUR_BUCKET_AUTO = "AUTO";
 
     private final AwsClientProvider awsClientProvider;
     private final StackDiagnosisService diagnosisService;
@@ -210,7 +217,18 @@ public class StackUpdateService {
             existingValues.put(p.parameterKey(), p.parameterValue());
         }
 
+        // The CUR stack is a second, separate stack this same Apply will create or update, for
+        // accounts that own their report. Detecting it here lets the preview show it as a row and
+        // count it toward the total, so "Apply N changes" means both stacks, not just this one.
+        // Detected before the parameters because it also decides CurS3Bucket below.
+        CurChange curChange = curChangeFor(account);
+
         Map<String, String> desired = desiredParameters();
+        String curBucket = curBucketOverride(declared, existingValues, curChange,
+                account.resolveAwsBillingSource());
+        if (curBucket != null) {
+            desired.put(CUR_BUCKET_PARAM, curBucket);
+        }
         List<ParameterChange> parameterChanges = new ArrayList<>();
         List<Parameter> parameters = new ArrayList<>();
 
@@ -242,11 +260,6 @@ public class StackUpdateService {
             }
             // Otherwise new with a default: left out so CloudFormation applies the default.
         }
-
-        // The CUR stack is a second, separate stack this same Apply will create or update, for
-        // accounts that own their report. Detecting it here lets the preview show it as a row and
-        // count it toward the total, so "Apply N changes" means both stacks, not just this one.
-        CurChange curChange = curChangeFor(account);
 
         String changeSetName = "xamops-" + Instant.now().toEpochMilli();
         cfn.createChangeSet(CreateChangeSetRequest.builder()
@@ -431,6 +444,47 @@ public class StackUpdateService {
     }
 
     /**
+     * The CurS3Bucket value this update must pass, or null to leave the stack's own value.
+     *
+     * <p>CurS3Bucket is what grants the connection role read on the Cost and Usage Report
+     * (S3 read on the report bucket, athena:StartQueryExecution, the Glue catalog writes and
+     * the Athena results prefix). Both connection templates attach those statements only when
+     * it is non-blank ({@code HasCurBucket}). Every Apply also creates or updates the CUR report
+     * stack, so before this, an account onboarded with it blank ended up with a report being
+     * delivered into {@code xamops-cur-<id>} and a role refused the moment XamOps queried it.
+     * Each refused query is an AccessDenied in the customer's CloudTrail, which trips the
+     * CIS "unauthorized API calls" alarm many customers run.
+     *
+     * <p>Only a blank is filled in, and only with AUTO, which names the very bucket the CUR
+     * stack creates. A value somebody chose (AUTO already, or their own bucket name) is left
+     * alone — the rule {@link #desiredParameters} follows for everything else. Nothing is set
+     * when:
+     * <ul>
+     * <li>the template has no CurS3Bucket parameter (nothing to pass);</li>
+     * <li>there is no CUR half to this Apply ({@code curChange} null — no CUR template in this
+     * environment), so no report will exist to read;</li>
+     * <li>the account is under a XamOps payer ({@code XAMMER_MPA_CUR}) — its costs come from the
+     * payer's report through XamOps' own credentials, so its role needs no CUR read;</li>
+     * <li>the account reads a report the customer registered elsewhere ({@code EXISTING_CUR}) —
+     * AUTO would grant the wrong bucket, and that bucket's name is the customer's to give.</li>
+     * </ul>
+     */
+    static String curBucketOverride(Map<String, Boolean> declared, Map<String, String> existingValues,
+                                    CurChange curChange, AwsBillingSource billingSource) {
+        if (!declared.containsKey(CUR_BUCKET_PARAM) || curChange == null) {
+            return null;
+        }
+        if (billingSource == AwsBillingSource.XAMMER_MPA_CUR || billingSource == AwsBillingSource.EXISTING_CUR) {
+            return null;
+        }
+        String current = existingValues.get(CUR_BUCKET_PARAM);
+        if (current != null && !current.isBlank()) {
+            return null;
+        }
+        return CUR_BUCKET_AUTO;
+    }
+
+    /**
      * The template this environment publishes for the account's access level.
      *
      * <p>Chosen by access type, the same comparison {@code AwsAccountService} uses when it
@@ -457,7 +511,7 @@ public class StackUpdateService {
      * not deep inside CreateChangeSet with a message that omits it. That second case is real:
      * UAT's read-write template has been referenced by configuration without being published.
      */
-    private String fetchTemplate(String url) {
+    String fetchTemplate(String url) {
         try {
             java.net.http.HttpResponse<String> response = http.send(
                     java.net.http.HttpRequest.newBuilder(java.net.URI.create(url))

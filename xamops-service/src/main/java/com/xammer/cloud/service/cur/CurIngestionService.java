@@ -262,4 +262,31 @@ public class CurIngestionService {
         }
         return validationService.validate(source, account);
     }
+
+    /**
+     * Revalidates one source because an operator asked to, falling back to the account that
+     * owns the report when no account references the source yet.
+     *
+     * <p>Auto-registration keeps a FAILED source it could not attach, recording why that
+     * account is not reading its report, so such rows now appear in the CUR sources panel.
+     * {@link #revalidate} cannot validate them, because it reaches a customer's bucket only
+     * through an attached account, and the panel's Revalidate button did nothing for them.
+     * The owner account's role is the one that reads that bucket, so it is used instead.
+     *
+     * <p>Only for explicit requests. The 01:45 sweep and the startup sweep keep using
+     * {@link #revalidate} and skip these rows. Otherwise every refused source would query
+     * Athena again each night and on every instance restart, and each of those queries is an
+     * AccessDenied alarm in the customer's CloudTrail.
+     */
+    public CurSource revalidateOnRequest(CurSource source) {
+        if (!source.isXamopsOwned()
+                && cloudAccountRepository.findByCurSourceId(source.getId()).isEmpty()
+                && source.getOwnerAccountId() != null && !source.getOwnerAccountId().isBlank()) {
+            List<CloudAccount> owners = cloudAccountRepository.findByAwsAccountId(source.getOwnerAccountId());
+            if (!owners.isEmpty()) {
+                return validationService.validate(source, owners.get(0));
+            }
+        }
+        return revalidate(source);
+    }
 }
