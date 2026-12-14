@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # DiffCI/core v0.3.60, pinned to commit SHA
-      - uses: DiffCI/core@637167fc3791153b33f0183f68d94e4d09796e4d
+      # DiffCI/core v0.3.98, pinned to commit SHA
+      - uses: DiffCI/core@39a3627967b8f021652365f4652ebeef0545867c
         with:
           comment: "true"
