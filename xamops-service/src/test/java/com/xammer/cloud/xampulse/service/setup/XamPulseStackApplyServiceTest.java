@@ -16,6 +16,7 @@ import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.services.cloudformation.CloudFormationClient;
 import software.amazon.awssdk.services.cloudformation.model.Change;
+import software.amazon.awssdk.services.cloudformation.model.ChangeSetNotFoundException;
 import software.amazon.awssdk.services.cloudformation.model.ChangeSetStatus;
 import software.amazon.awssdk.services.cloudformation.model.CloudFormationException;
 import software.amazon.awssdk.services.cloudformation.model.CreateChangeSetRequest;
@@ -25,6 +26,7 @@ import software.amazon.awssdk.services.cloudformation.model.DescribeChangeSetRes
 import software.amazon.awssdk.services.cloudformation.model.DescribeStacksRequest;
 import software.amazon.awssdk.services.cloudformation.model.DescribeStacksResponse;
 import software.amazon.awssdk.services.cloudformation.model.ExecuteChangeSetRequest;
+import software.amazon.awssdk.services.cloudformation.model.ExecutionStatus;
 import software.amazon.awssdk.services.cloudformation.model.Parameter;
 import software.amazon.awssdk.services.cloudformation.model.ResourceChange;
 import software.amazon.awssdk.services.cloudformation.model.Stack;
@@ -126,7 +128,7 @@ class XamPulseStackApplyServiceTest {
     void anInstallJobOnlyChangeIsAppliedWithTheConnectionRolesOwnPermissionsAndOnlyTheTargetParameters() {
         changeSet(ChangeSetStatus.CREATE_COMPLETE, null, rc("Modify", "AssociationIds1", "AWS::SSM::Association"));
 
-        XpStackApplyResult result = service.apply(account, "ap-south-1", null, "10.0.0.1");
+        XpStackApplyResult result = service.apply(account, "ap-south-1", null, null, "10.0.0.1");
 
         assertEquals(XpStackApplyResult.APPLYING, result.status());
         assertEquals(List.of(new XpStackApplyResult.Change("AssociationIds1", "Modify", "the install job for instances added by ID (list 1)")),
@@ -159,7 +161,7 @@ class XamPulseStackApplyServiceTest {
                 rc("Modify", "LinuxInstallDocument", "AWS::SSM::Document"),
                 rc("Add", "TargetUpdatePolicy", "AWS::IAM::Policy"));
 
-        XpStackApplyResult result = service.apply(account, "ap-south-1", null, "ip");
+        XpStackApplyResult result = service.apply(account, "ap-south-1", null, null, "ip");
 
         assertEquals(XpStackApplyResult.APPROVE_IN_AWS, result.status());
         assertTrue(result.reason().contains("the install document (LinuxInstallDocument)"), result.reason());
@@ -179,7 +181,7 @@ class XamPulseStackApplyServiceTest {
         when(cfn.createChangeSet(any(CreateChangeSetRequest.class)))
                 .thenThrow(awsError(403, "AccessDenied", "User: arn:aws:sts::605134457560:assumed-role/XamOpsReadOnlyRole/x is not authorized to perform: cloudformation:CreateChangeSet"));
 
-        XpStackApplyResult result = service.apply(account, "ap-south-1", null, "ip");
+        XpStackApplyResult result = service.apply(account, "ap-south-1", null, null, "ip");
 
         assertEquals(XpStackApplyResult.APPROVE_IN_AWS, result.status());
         assertTrue(result.reason().contains("Approve this update in AWS once"), result.reason());
@@ -192,7 +194,7 @@ class XamPulseStackApplyServiceTest {
     void aStackThatAlreadyRunsTheTargetIsLeftAlone() {
         changeSet(ChangeSetStatus.FAILED, "The submitted information didn't contain changes. Submit different information to create a change set.");
 
-        XpStackApplyResult result = service.apply(account, "ap-south-1", null, "ip");
+        XpStackApplyResult result = service.apply(account, "ap-south-1", null, null, "ip");
 
         assertEquals(XpStackApplyResult.ALREADY_APPLIED, result.status());
         verify(cfn, never()).executeChangeSet(any(ExecuteChangeSetRequest.class));
@@ -205,7 +207,7 @@ class XamPulseStackApplyServiceTest {
         when(cfn.executeChangeSet(any(ExecuteChangeSetRequest.class)))
                 .thenThrow(awsError(403, "AccessDenied", "not authorized to perform: cloudformation:ExecuteChangeSet"));
 
-        XpStackApplyResult result = service.apply(account, "ap-south-1", null, "ip");
+        XpStackApplyResult result = service.apply(account, "ap-south-1", null, null, "ip");
 
         assertEquals(XpStackApplyResult.APPROVE_IN_AWS, result.status());
         verify(cfn).deleteChangeSet(any(DeleteChangeSetRequest.class));
@@ -214,10 +216,10 @@ class XamPulseStackApplyServiceTest {
     @Test
     void aBusyOrMissingStackIsAClearConflictAndNothingIsSentToAws() {
         row.setState("DEPLOYING");
-        XamPulseException busy = assertThrows(XamPulseException.class, () -> service.apply(account, "ap-south-1", null, "ip"));
+        XamPulseException busy = assertThrows(XamPulseException.class, () -> service.apply(account, "ap-south-1", null, null, "ip"));
         assertTrue(busy.getMessage().contains("still updating"), busy.getMessage());
         row.setState("NONE");
-        XamPulseException none = assertThrows(XamPulseException.class, () -> service.apply(account, "ap-south-1", null, "ip"));
+        XamPulseException none = assertThrows(XamPulseException.class, () -> service.apply(account, "ap-south-1", null, null, "ip"));
         assertTrue(none.getMessage().contains("Create it in AWS"), none.getMessage());
         verify(cfn, never()).createChangeSet(any(CreateChangeSetRequest.class));
     }
@@ -237,7 +239,7 @@ class XamPulseStackApplyServiceTest {
         when(aws.getCloudFormationClient(account, "us-east-1")).thenReturn(cfn);
         when(cfn.createChangeSet(any(CreateChangeSetRequest.class))).thenThrow(awsError(403, "AccessDenied", "denied"));
 
-        XpStackApplyResult result = service.apply(account, "us-east-1", null, "ip");
+        XpStackApplyResult result = service.apply(account, "us-east-1", null, null, "ip");
 
         assertEquals(XpStackApplyResult.APPROVE_IN_AWS, result.status());
         assertFalse(result.stackLink().parameters().containsKey("XamOpsConnectionRoleName"));
@@ -277,5 +279,94 @@ class XamPulseStackApplyServiceTest {
             assertNull(XamPulseStackApplyService.declaredParameters(new XamPulseTemplateService(props).template(true).content())
                     .get("XamOpsConnectionRoleName"), "regional stacks hold no IAM");
         }
+    }
+
+    // ---- preparing takes longer than one browser request: the caller asks again with the change set's name ----
+
+    private static final String EARLIER = "xamops-xampulse-1796810000000";
+
+    private void earlierChangeSet(ExecutionStatus execution, String instanceIds, ResourceChange... changes) {
+        when(cfn.describeChangeSet(any(DescribeChangeSetRequest.class))).thenReturn(DescribeChangeSetResponse.builder()
+                .status(ChangeSetStatus.CREATE_COMPLETE).executionStatus(execution)
+                .parameters(Parameter.builder().parameterKey("TargetMode").parameterValue("Tag").build(),
+                        Parameter.builder().parameterKey("InstanceIds").parameterValue(instanceIds).build(),
+                        Parameter.builder().parameterKey("PulseExternalId").usePreviousValue(true).build())
+                .changes(java.util.Arrays.stream(changes).map(rc -> Change.builder().resourceChange(rc).build()).toList()).build());
+    }
+
+    @Test
+    void whenAwsIsStillPreparingTheCallerGetsTheChangeSetToAskAgainWithAndNothingRuns() {
+        changeSet(ChangeSetStatus.CREATE_IN_PROGRESS, null);
+
+        XpStackApplyResult result = service.apply(account, "ap-south-1", null, null, "ip");
+
+        assertEquals(XpStackApplyResult.PREPARING, result.status());
+        assertEquals("xamops-xampulse-" + Instant.parse("2026-12-09T10:00:00Z").toEpochMilli(), result.changeSet());
+        verify(cfn, times(XamPulseStackApplyService.WAIT_POLLS + 1)).describeChangeSet(any(DescribeChangeSetRequest.class));
+        verify(cfn, never()).executeChangeSet(any(ExecuteChangeSetRequest.class));
+        verify(cfn, never()).deleteChangeSet(any(DeleteChangeSetRequest.class));
+    }
+
+    @Test
+    void askingAgainRunsThatChangeSetOnceAwsHasPreparedIt() {
+        earlierChangeSet(ExecutionStatus.AVAILABLE, REDIS + "," + NEW, rc("Modify", "AssociationIds1", "AWS::SSM::Association"));
+
+        XpStackApplyResult result = service.apply(account, "ap-south-1", EARLIER, null, "ip");
+
+        assertEquals(XpStackApplyResult.APPLYING, result.status());
+        assertEquals(1, result.changes().size());
+        verify(cfn, never()).createChangeSet(any(CreateChangeSetRequest.class));
+        verify(cfn).executeChangeSet(eq(ExecuteChangeSetRequest.builder().stackName(STACK_ID).changeSetName(EARLIER).build()));
+        verify(audit).record(null, 7L, "setup.stack-apply", "region=ap-south-1 changes=1", "ip");
+    }
+
+    @Test
+    void aChangeSetPreparedForAnOlderTargetIsRemovedAndTheCurrentTargetPreparedInstead() {
+        earlierChangeSet(ExecutionStatus.AVAILABLE, REDIS, rc("Modify", "AssociationIds1", "AWS::SSM::Association"));
+
+        XpStackApplyResult result = service.apply(account, "ap-south-1", EARLIER, null, "ip");
+
+        assertEquals(XpStackApplyResult.PREPARING, result.status());
+        assertNotEquals(EARLIER, result.changeSet());
+        verify(cfn).deleteChangeSet(eq(DeleteChangeSetRequest.builder().stackName(STACK_ID).changeSetName(EARLIER).build()));
+        ArgumentCaptor<CreateChangeSetRequest> created = ArgumentCaptor.forClass(CreateChangeSetRequest.class);
+        verify(cfn).createChangeSet(created.capture());
+        assertEquals(result.changeSet(), created.getValue().changeSetName());
+        verify(cfn, never()).executeChangeSet(any(ExecuteChangeSetRequest.class));
+    }
+
+    @Test
+    void anAnswerLostAfterAwsStartedTheChangeIsReportedAndNeverRunTwice() {
+        row.setState("DEPLOYING");
+        earlierChangeSet(ExecutionStatus.EXECUTE_IN_PROGRESS, REDIS + "," + NEW, rc("Modify", "AssociationIds1", "AWS::SSM::Association"));
+
+        XpStackApplyResult result = service.apply(account, "ap-south-1", EARLIER, null, "ip");
+
+        assertEquals(XpStackApplyResult.APPLYING, result.status());
+        assertEquals("the install job for instances added by ID (list 1)", result.changes().get(0).what());
+        verify(cfn, never()).executeChangeSet(any(ExecuteChangeSetRequest.class));
+        verify(cfn, never()).createChangeSet(any(CreateChangeSetRequest.class));
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void aChangeSetAwsNoLongerHasIsPreparedAgain() {
+        when(cfn.describeChangeSet(any(DescribeChangeSetRequest.class)))
+                .thenThrow(ChangeSetNotFoundException.builder().message("ChangeSet [" + EARLIER + "] does not exist").build());
+
+        XpStackApplyResult result = service.apply(account, "ap-south-1", EARLIER, null, "ip");
+
+        assertEquals(XpStackApplyResult.PREPARING, result.status());
+        assertNotEquals(EARLIER, result.changeSet());
+        verify(cfn).createChangeSet(any(CreateChangeSetRequest.class));
+        verify(cfn, never()).deleteChangeSet(any(DeleteChangeSetRequest.class));
+        verify(cfn, never()).executeChangeSet(any(ExecuteChangeSetRequest.class));
+    }
+
+    @Test
+    void onlyXamOpsOwnChangeSetsCanBeContinued() {
+        assertThrows(XamPulseException.class, () -> service.apply(account, "ap-south-1", "someone-elses-change", null, "ip"));
+        assertThrows(XamPulseException.class, () -> service.apply(account, "ap-south-1", "xamops-xampulse-1;x", null, "ip"));
+        verifyNoInteractions(cfn);
     }
 }

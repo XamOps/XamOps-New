@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.cloudformation.CloudFormationClient;
 import software.amazon.awssdk.services.cloudformation.model.Capability;
 import software.amazon.awssdk.services.cloudformation.model.Change;
+import software.amazon.awssdk.services.cloudformation.model.ChangeSetNotFoundException;
 import software.amazon.awssdk.services.cloudformation.model.ChangeSetType;
 import software.amazon.awssdk.services.cloudformation.model.CloudFormationException;
 import software.amazon.awssdk.services.cloudformation.model.CreateChangeSetRequest;
@@ -32,6 +33,7 @@ import software.amazon.awssdk.services.cloudformation.model.ResourceChange;
 import software.amazon.awssdk.services.cloudformation.model.Stack;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -68,7 +70,11 @@ public class XamPulseStackApplyService {
     static final String CHANGE_SET_PREFIX = "xamops-xampulse-";
     /** The only resource type XamOps applies itself. */
     static final String INSTALL_JOB = "AWS::SSM::Association";
-    static final int POLL_ATTEMPTS = 45;
+    /** Sleeps per request while AWS prepares (about 8 s at 2 s each): one request stays inside the browser's 20 s. */
+    static final int WAIT_POLLS = 4;
+    /** A change set older than this is prepared again rather than run. */
+    static final Duration MAX_CHANGE_SET_AGE = Duration.ofMinutes(15);
+    private static final Pattern OUR_CHANGE_SET = Pattern.compile("^" + CHANGE_SET_PREFIX + "\\d{1,19}$");
     private static final Pattern ROLE_NAME = Pattern.compile("^[A-Za-z0-9+=,.@_-]{1,64}$");
 
     /** Pause between DescribeChangeSet calls; replaced in tests. */
@@ -114,12 +120,33 @@ public class XamPulseStackApplyService {
     }
 
     /**
-     * Applies the region's saved target. Never throws for "XamOps may not do this"; that is {@code APPROVE_IN_AWS}
-     * with the console path. Throws for a state the customer must fix first (no stack, stack busy or failed).
+     * Applies the region's saved target, in steps short enough for one browser request each. Without
+     * {@code changeSet} it prepares a change set and waits a few seconds for AWS; with one (from a {@code PREPARING}
+     * answer) it carries on with that change set. Preparing alone can take a minute, so the caller asks again while the
+     * answer is {@code PREPARING}.
+     *
+     * <p>Never throws for "XamOps may not do this"; that is {@code APPROVE_IN_AWS} with the console path. Throws for a
+     * state the customer must fix first (no stack, stack busy or failed).
      */
-    public XpStackApplyResult apply(CloudAccount account, String region, ClientUserDetails user, String ip) {
+    public XpStackApplyResult apply(CloudAccount account, String region, String changeSet, ClientUserDetails user, String ip) {
+        String continuing = changeSet == null || changeSet.isBlank() ? null : changeSet;
+        if (continuing != null && !OUR_CHANGE_SET.matcher(continuing).matches()) {
+            throw XamPulseException.notFound();
+        }
         XpAccountConfig cfg = configs.findByCloudAccountId(account.getId()).orElseThrow(XamPulseException::notSetUp);
         XpAccountRegion row = regions.findByCloudAccountIdAndRegion(account.getId(), region).orElseThrow(XamPulseException::notFound);
+        String stackRef = row.getStackId() != null && !row.getStackId().isBlank() ? row.getStackId() : row.getStackName();
+        CloudFormationClient cfn = aws.getCloudFormationClient(account, region);
+
+        DescribeChangeSetResponse earlier = null;
+        if (continuing != null && stackRef != null) {
+            earlier = describeChangeSet(cfn, stackRef, continuing);
+            if (earlier != null && executing(earlier)) {
+                // Already started by an earlier call whose answer was lost: report it, never run it twice.
+                return applying(region, row, changesOf(earlier));
+            }
+        }
+
         String rowState = XpTargetState.stackState(row.getState());
         if ("NONE".equals(rowState)) {
             throw XamPulseException.conflict("There is no XamPulse stack in " + region + " yet. Create it in AWS with the link first.");
@@ -138,11 +165,9 @@ public class XamPulseStackApplyService {
         XamPulseTemplateService.Template template = templates.template(!home);
         String templateUrl = templates.templateUrl(template);
         Map<String, String> desired = desiredTarget(row);
-        String stackRef = row.getStackId() != null && !row.getStackId().isBlank() ? row.getStackId() : row.getStackName();
         String kind = home ? "GLOBAL" : "REGIONAL";
         String grantRole = connectionRoleName(account);
 
-        CloudFormationClient cfn = aws.getCloudFormationClient(account, region);
         Stack stack;
         try {
             List<Stack> found = cfn.describeStacks(DescribeStacksRequest.builder().stackName(stackRef).build()).stacks();
@@ -157,49 +182,38 @@ public class XamPulseStackApplyService {
         if (status == null || !status.endsWith("_COMPLETE") || status.startsWith("DELETE") || "ROLLBACK_COMPLETE".equals(status)) {
             throw XamPulseException.conflict("The AWS stack in " + region + " is " + status + ". Wait for it to finish, refresh Setup, and try again.");
         }
-        Map<String, String> existing = new LinkedHashMap<>();
-        stack.parameters().forEach(p -> existing.put(p.parameterKey(), p.parameterValue()));
         XpStackLink consoleLink = consoleLink(region, kind, row.getStackName(), stack.stackId(), desired, home, grantRole, templateUrl);
 
-        List<Parameter> parameters = new ArrayList<>();
-        for (Map.Entry<String, Boolean> declared : declaredParameters(template.content()).entrySet()) {
-            String key = declared.getKey();
-            if (desired.containsKey(key)) {
-                parameters.add(Parameter.builder().parameterKey(key).parameterValue(desired.get(key)).build());
-            } else if (existing.containsKey(key)) {
-                // Everything that is not the target keeps the stack's value: the ExternalId, the bucket, the URLs, and
-                // the grant itself, which only a person approving in AWS sets or clears.
-                parameters.add(Parameter.builder().parameterKey(key).usePreviousValue(true).build());
-            } else if (!declared.getValue()) {
-                return approveInAws(region, row, consoleLink, "The current XamPulse template needs a value for " + key
-                        + " that this stack does not have yet. Approve this update in AWS once.");
+        String changeSetName;
+        DescribeChangeSetResponse described;
+        if (continuing != null && earlier != null && preparedFor(earlier, desired)) {
+            changeSetName = continuing;
+            described = pending(earlier) ? awaitChangeSet(cfn, stack.stackId(), changeSetName) : earlier;
+        } else {
+            if (earlier != null) {
+                // Too old, overtaken by another change, or prepared for a target that has changed since: never run it.
+                deleteQuietly(cfn, stack.stackId(), continuing);
             }
+            Prepared fresh = create(cfn, stack, template, desired, region, row, consoleLink, home, grantRole, templateUrl);
+            if (fresh.refused() != null) {
+                return fresh.refused();
+            }
+            changeSetName = fresh.changeSet();
+            if (continuing != null) {
+                // This call already spent its time reading the old one; the caller asks again for the new one.
+                return preparing(region, row, changeSetName);
+            }
+            described = awaitChangeSet(cfn, stack.stackId(), changeSetName);
+        }
+        if (pending(described)) {
+            return preparing(region, row, changeSetName);
         }
 
-        String changeSetName = CHANGE_SET_PREFIX + clock.millis();
-        try {
-            // No roleARN, on purpose: the change runs with the connection role's own (TargetUpdatePolicy) permissions.
-            cfn.createChangeSet(CreateChangeSetRequest.builder().stackName(stack.stackId())
-                    .changeSetName(changeSetName)
-                    .changeSetType(ChangeSetType.UPDATE)
-                    .templateURL(templateUrl)
-                    .capabilities(Capability.CAPABILITY_NAMED_IAM)
-                    .parameters(parameters)
-                    .description("XamPulse: instances to monitor in " + region + ", applied from XamOps")
-                    .build());
-        } catch (CloudFormationException e) {
-            if (denied(e)) {
-                return approveInAws(region, row, consoleLink, notGrantedYet(home, grantRole));
-            }
-            throw awsError("prepare the change", e);
-        }
-
-        DescribeChangeSetResponse described = awaitChangeSet(cfn, stack.stackId(), changeSetName);
         if (noChanges(described)) {
             deleteQuietly(cfn, stack.stackId(), changeSetName);
             audit.record(user, account.getId(), "setup.stack-apply", "region=" + region + " result=already-applied", ip);
             return new XpStackApplyResult(XpStackApplyResult.ALREADY_APPLIED, region, row.getStackName(), List.of(),
-                    "AWS already runs this target. Nothing needed changing.", null);
+                    "AWS already runs this target. Nothing needed changing.", null, null);
         }
         if (!"CREATE_COMPLETE".equals(described.statusAsString())) {
             deleteQuietly(cfn, stack.stackId(), changeSetName);
@@ -208,18 +222,13 @@ public class XamPulseStackApplyService {
             return approveInAws(region, row, consoleLink, "AWS could not prepare this change: " + why);
         }
 
-        List<XpStackApplyResult.Change> changes = new ArrayList<>();
+        List<XpStackApplyResult.Change> changes = changesOf(described);
         Set<String> needsApproval = new LinkedHashSet<>();
         for (Change c : described.changes()) {
             ResourceChange rc = c.resourceChange();
-            if (rc == null) {
-                continue;
-            }
-            if (!INSTALL_JOB.equals(rc.resourceType())) {
+            if (rc != null && !INSTALL_JOB.equals(rc.resourceType())) {
                 needsApproval.add(describe(rc.resourceType(), rc.logicalResourceId()));
             }
-            changes.add(new XpStackApplyResult.Change(rc.logicalResourceId(), rc.actionAsString(),
-                    describe(rc.resourceType(), rc.logicalResourceId())));
         }
         if (!needsApproval.isEmpty()) {
             deleteQuietly(cfn, stack.stackId(), changeSetName);
@@ -239,7 +248,104 @@ public class XamPulseStackApplyService {
         }
         log.info("XamPulse target applied from XamOps: account {} region {} changes {}", account.getId(), region, changes.size());
         audit.record(user, account.getId(), "setup.stack-apply", "region=" + region + " changes=" + changes.size(), ip);
-        return new XpStackApplyResult(XpStackApplyResult.APPLYING, region, row.getStackName(), changes, null, null);
+        return applying(region, row, changes);
+    }
+
+    /** A new change set's name, or why XamOps may not prepare one ({@code refused}). */
+    private record Prepared(String changeSet, XpStackApplyResult refused) {}
+
+    private Prepared create(CloudFormationClient cfn, Stack stack, XamPulseTemplateService.Template template, Map<String, String> desired,
+                            String region, XpAccountRegion row, XpStackLink consoleLink, boolean home, String grantRole, String templateUrl) {
+        Map<String, String> existing = new LinkedHashMap<>();
+        stack.parameters().forEach(p -> existing.put(p.parameterKey(), p.parameterValue()));
+        List<Parameter> parameters = new ArrayList<>();
+        for (Map.Entry<String, Boolean> declared : declaredParameters(template.content()).entrySet()) {
+            String key = declared.getKey();
+            if (desired.containsKey(key)) {
+                parameters.add(Parameter.builder().parameterKey(key).parameterValue(desired.get(key)).build());
+            } else if (existing.containsKey(key)) {
+                // Everything that is not the target keeps the stack's value: the ExternalId, the bucket, the URLs, and
+                // the grant itself, which only a person approving in AWS sets or clears.
+                parameters.add(Parameter.builder().parameterKey(key).usePreviousValue(true).build());
+            } else if (!declared.getValue()) {
+                return new Prepared(null, approveInAws(region, row, consoleLink, "The current XamPulse template needs a value for " + key
+                        + " that this stack does not have yet. Approve this update in AWS once."));
+            }
+        }
+        String changeSetName = CHANGE_SET_PREFIX + clock.millis();
+        try {
+            // No roleARN, on purpose: the change runs with the connection role's own (TargetUpdatePolicy) permissions.
+            cfn.createChangeSet(CreateChangeSetRequest.builder().stackName(stack.stackId())
+                    .changeSetName(changeSetName)
+                    .changeSetType(ChangeSetType.UPDATE)
+                    .templateURL(templateUrl)
+                    .capabilities(Capability.CAPABILITY_NAMED_IAM)
+                    .parameters(parameters)
+                    .description("XamPulse: instances to monitor in " + region + ", applied from XamOps")
+                    .build());
+        } catch (CloudFormationException e) {
+            if (denied(e)) {
+                return new Prepared(null, approveInAws(region, row, consoleLink, notGrantedYet(home, grantRole)));
+            }
+            throw awsError("prepare the change", e);
+        }
+        return new Prepared(changeSetName, null);
+    }
+
+    /**
+     * Whether a change set from an earlier call may still be run: recent, not overtaken by another change, and prepared
+     * for the target saved now (the customer may have changed it in another tab since).
+     */
+    boolean preparedFor(DescribeChangeSetResponse d, Map<String, String> desired) {
+        if (d.creationTime() != null && d.creationTime().isBefore(clock.instant().minus(MAX_CHANGE_SET_AGE))) {
+            return false;
+        }
+        if ("OBSOLETE".equals(d.executionStatusAsString())) {
+            return false;
+        }
+        Map<String, String> prepared = new LinkedHashMap<>();
+        d.parameters().forEach(p -> {
+            if (p.parameterValue() != null) {
+                prepared.put(p.parameterKey(), p.parameterValue());
+            }
+        });
+        for (Map.Entry<String, String> want : desired.entrySet()) {
+            String got = prepared.get(want.getKey());
+            if (got != null && !got.equals(want.getValue())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean pending(DescribeChangeSetResponse d) {
+        String s = d.statusAsString();
+        return "CREATE_PENDING".equals(s) || "CREATE_IN_PROGRESS".equals(s);
+    }
+
+    private static boolean executing(DescribeChangeSetResponse d) {
+        String s = d.executionStatusAsString();
+        return "EXECUTE_IN_PROGRESS".equals(s) || "EXECUTE_COMPLETE".equals(s) || "EXECUTE_FAILED".equals(s);
+    }
+
+    private static List<XpStackApplyResult.Change> changesOf(DescribeChangeSetResponse d) {
+        List<XpStackApplyResult.Change> changes = new ArrayList<>();
+        for (Change c : d.changes()) {
+            ResourceChange rc = c.resourceChange();
+            if (rc != null) {
+                changes.add(new XpStackApplyResult.Change(rc.logicalResourceId(), rc.actionAsString(),
+                        describe(rc.resourceType(), rc.logicalResourceId())));
+            }
+        }
+        return changes;
+    }
+
+    private static XpStackApplyResult preparing(String region, XpAccountRegion row, String changeSetName) {
+        return new XpStackApplyResult(XpStackApplyResult.PREPARING, region, row.getStackName(), List.of(), null, null, changeSetName);
+    }
+
+    private static XpStackApplyResult applying(String region, XpAccountRegion row, List<XpStackApplyResult.Change> changes) {
+        return new XpStackApplyResult(XpStackApplyResult.APPLYING, region, row.getStackName(), changes, null, null, null);
     }
 
     /** The target parameters the region's saved rule needs; unused instance-id chunks are cleared. */
@@ -274,7 +380,7 @@ public class XamPulseStackApplyService {
     }
 
     private static XpStackApplyResult approveInAws(String region, XpAccountRegion row, XpStackLink link, String reason) {
-        return new XpStackApplyResult(XpStackApplyResult.APPROVE_IN_AWS, region, row.getStackName(), List.of(), reason, link);
+        return new XpStackApplyResult(XpStackApplyResult.APPROVE_IN_AWS, region, row.getStackName(), List.of(), reason, link, null);
     }
 
     private static String notGrantedYet(boolean home, String grantRole) {
@@ -288,7 +394,7 @@ public class XamPulseStackApplyService {
                         + "update the home region's XamPulse stack once with " + GRANT_PARAMETER + " set to " + grantRole + ".";
     }
 
-    private static String describe(String type, String logicalId) {
+    static String describe(String type, String logicalId) {
         if (INSTALL_JOB.equals(type)) {
             if ("AssociationTag".equals(logicalId)) {
                 return "the install job for the tag rule";
@@ -319,27 +425,45 @@ public class XamPulseStackApplyService {
         return logicalId + " (" + type + ")";
     }
 
+    /**
+     * Waits a few seconds for AWS to finish preparing, never longer than one request may take; returns the change set
+     * as it stands, still pending if AWS needs longer.
+     */
     private DescribeChangeSetResponse awaitChangeSet(CloudFormationClient cfn, String stackId, String changeSetName) {
-        for (int attempt = 0; attempt < POLL_ATTEMPTS; attempt++) {
-            DescribeChangeSetResponse r;
-            try {
-                r = cfn.describeChangeSet(DescribeChangeSetRequest.builder().stackName(stackId).changeSetName(changeSetName).build());
-            } catch (CloudFormationException e) {
-                throw awsError("read the prepared change", e);
+        DescribeChangeSetResponse r = null;
+        for (int attempt = 0; attempt <= WAIT_POLLS; attempt++) {
+            if (attempt > 0) {
+                try {
+                    sleeper.sleep(pollMillis);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
             }
-            String s = r.statusAsString();
-            if (!"CREATE_PENDING".equals(s) && !"CREATE_IN_PROGRESS".equals(s)) {
+            r = describeChangeSet(cfn, stackId, changeSetName);
+            if (r == null) {
+                throw XamPulseException.conflict("The prepared change is gone from AWS. Nothing was applied; try again.");
+            }
+            if (!pending(r)) {
                 return r;
             }
-            try {
-                sleeper.sleep(pollMillis);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                break;
-            }
         }
-        deleteQuietly(cfn, stackId, changeSetName);
-        throw new XamPulseException("XP_AWS_UNAVAILABLE", 504, "AWS took too long to prepare the change. Nothing was applied; try again.");
+        return r;
+    }
+
+    /** The change set, or null when AWS no longer has it. */
+    private static DescribeChangeSetResponse describeChangeSet(CloudFormationClient cfn, String stack, String changeSetName) {
+        try {
+            return cfn.describeChangeSet(DescribeChangeSetRequest.builder().stackName(stack).changeSetName(changeSetName).build());
+        } catch (ChangeSetNotFoundException e) {
+            return null;
+        } catch (CloudFormationException e) {
+            String code = e.awsErrorDetails() == null ? null : e.awsErrorDetails().errorCode();
+            if ("ChangeSetNotFound".equals(code) || "ChangeSetNotFoundException".equals(code)) {
+                return null;
+            }
+            throw awsError("read the prepared change", e);
+        }
     }
 
     /** CloudFormation reports "nothing to change" as a FAILED change set; its wording has varied. */

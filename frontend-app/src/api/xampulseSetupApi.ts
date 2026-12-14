@@ -20,9 +20,13 @@ export const xampulseSetupApi = {
   /** Replaces one region's complete target rule. Add EC2 must use addInstances instead. */
   regionPlan: (accountId: number, region: string, req: XpRegionPlanRequest) =>
     xpPost<XpStackLink>(`/accounts/${accountId}/regions/${encodeURIComponent(region)}/plan`, req),
-  /** XamOps applies the region's saved target to its AWS stack itself (one click), or says why it must be approved in AWS. */
-  applyStack: (accountId: number, region: string) =>
-    xpPost<XpStackApplyResult>(`/accounts/${accountId}/regions/${encodeURIComponent(region)}/stack/apply`, {}),
+  /**
+   * XamOps applies the region's saved target to its AWS stack itself (one click), or says why it must be approved in
+   * AWS. While AWS prepares the change the answer is PREPARING with a changeSet: call again with it.
+   */
+  applyStack: (accountId: number, region: string, changeSet?: string) =>
+    xpRequest<XpStackApplyResult>('POST', `/accounts/${accountId}/regions/${encodeURIComponent(region)}/stack/apply`,
+      { query: changeSet ? { changeSet } : undefined, body: {} }),
   setCollection: (accountId: number, instanceId: string, u: XpCollectionUpdate) =>
     xpRequest<XpInstanceCandidate>('PUT', `/accounts/${accountId}/instances/${encodeURIComponent(instanceId)}/collection`, { body: u }),
   disconnect: (accountId: number, req: XpDisconnectRequest) => xpPost<XpDisconnectResponse>(`/accounts/${accountId}/disconnect`, req),
