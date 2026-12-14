@@ -47,7 +47,7 @@ const JenkinsForm: React.FC<JenkinsFormProps> = ({
             className={inputCls}
             required
           />
-          <p className={hintCls}>Full URL including protocol (http/https) and port if applicable</p>
+          <p className={hintCls}>HTTPS base URL only, without a query string. Private or legacy HTTP hosts require administrator approval.</p>
         </div>
 
         {/* Username */}

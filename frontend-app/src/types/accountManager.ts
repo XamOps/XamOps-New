@@ -34,6 +34,10 @@ export interface JenkinsConfig {
   id: number;
   jenkinsUrl: string;
   username: string;
+  /** Backend safety/health state. Optional while older deployments are rolling forward. */
+  connectionStatus?: 'CONFIGURED' | 'SYNCED' | 'BLOCKED';
+  statusMessage?: string | null;
+  lastSyncedAt?: string | null;
 }
 
 export interface VerificationDetails {

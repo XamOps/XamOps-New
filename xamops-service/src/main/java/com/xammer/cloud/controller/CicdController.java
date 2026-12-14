@@ -6,6 +6,7 @@ import com.xammer.cloud.domain.User;
 import com.xammer.cloud.dto.cicd.GitHubWorkflowRunDto;
 import com.xammer.cloud.dto.cicd.JenkinsJobDto;
 import com.xammer.cloud.dto.cicd.PipelineStageDto;
+import com.xammer.cloud.exception.JenkinsClientException;
 import com.xammer.cloud.repository.GitHubIntegrationConfigRepository;
 import com.xammer.cloud.repository.JenkinsIntegrationConfigRepository;
 import com.xammer.cloud.repository.UserRepository;
@@ -251,6 +252,7 @@ public class CicdController {
         List<JenkinsIntegrationConfig> configs = jenkinsConfigRepository.findByUserId(currentUser.getId());
         List<JenkinsJobDto> allJobs = new ArrayList<>();
         int failures = 0;
+        int blocked = 0;
 
         for (JenkinsIntegrationConfig config : configs) {
             String decryptedToken = encryptionService.decrypt(config.getEncryptedApiToken());
@@ -262,19 +264,25 @@ public class CicdController {
                 List<JenkinsJobDto> jobs = jenkinsService.getJobs(config, decryptedToken);
                 jobs.forEach(job -> job.setConfigId(config.getId()));
                 allJobs.addAll(jobs);
+            } catch (JenkinsClientException e) {
+                failures++;
+                if (e.isBlockedConfiguration()) {
+                    blocked++;
+                }
+                logger.debug("Jenkins config {} could not supply jobs: {}", config.getId(), e.getMessage());
             } catch (Exception e) {
                 failures++;
-                logger.error("Error fetching jobs from Jenkins URL {}: {}", config.getJenkinsUrl(), e.getMessage());
+                logger.error("Unexpected Jenkins jobs failure for config {}: {}", config.getId(), e.getMessage(), e);
             }
         }
-        // A server that could not be reached used to vanish silently, so the page said "No Jenkins
-        // jobs found". Reported as headers, like the GitHub endpoint, keeping the 200 so the jobs
-        // from servers that did answer still show.
+        // Keep HTTP 200 so jobs from healthy servers remain usable. The headers let the page
+        // distinguish a partial result from a real empty Jenkins account.
         ResponseEntity.BodyBuilder builder = ResponseEntity.ok();
         if (failures > 0) {
             builder.header("X-Jenkins-Error", "true");
             builder.header("X-Jenkins-Error-Count", String.valueOf(failures));
             builder.header("X-Jenkins-Server-Count", String.valueOf(configs.size()));
+            builder.header("X-Jenkins-Blocked-Count", String.valueOf(blocked));
         }
         return builder.body(allJobs);
     }
@@ -342,7 +350,14 @@ public class CicdController {
         if (decryptedToken == null)
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
 
-        return ResponseEntity.ok(jenkinsService.getJenkinsBuildStages(config, jobName, buildNumber, decryptedToken));
+        try {
+            return ResponseEntity.ok(
+                    jenkinsService.getJenkinsBuildStages(config, jobName, buildNumber, decryptedToken));
+        } catch (JenkinsClientException e) {
+            return ResponseEntity.status(jenkinsFailureStatus(e))
+                    .header("X-Jenkins-Error", e.getMessage())
+                    .build();
+        }
     }
 
     /**
@@ -367,7 +382,17 @@ public class CicdController {
         if (decryptedToken == null)
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
 
-        List<GitHubWorkflowRunDto> history = jenkinsService.getJobHistory(config, jobName, decryptedToken);
-        return ResponseEntity.ok(history);
+        try {
+            List<GitHubWorkflowRunDto> history = jenkinsService.getJobHistory(config, jobName, decryptedToken);
+            return ResponseEntity.ok(history);
+        } catch (JenkinsClientException e) {
+            return ResponseEntity.status(jenkinsFailureStatus(e))
+                    .header("X-Jenkins-Error", e.getMessage())
+                    .build();
+        }
+    }
+
+    private HttpStatus jenkinsFailureStatus(JenkinsClientException failure) {
+        return failure.isBlockedConfiguration() ? HttpStatus.UNPROCESSABLE_ENTITY : HttpStatus.BAD_GATEWAY;
     }
 }

@@ -13,8 +13,11 @@ import org.springframework.web.bind.annotation.*;
 import com.xammer.cloud.domain.JenkinsIntegrationConfig;
 import com.xammer.cloud.dto.cicd.JenkinsConfigRequestDto;
 import com.xammer.cloud.dto.cicd.JenkinsConfigResponseDto;
+import com.xammer.cloud.exception.JenkinsClientException;
+import com.xammer.cloud.service.JenkinsService;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 // Optional: Add validation import if using DTO validation
 // import jakarta.validation.Valid;
@@ -28,6 +31,9 @@ public class CicdConfigurationController {
 
     @Autowired
     private CicdConfigurationService configService;
+
+    @Autowired
+    private JenkinsService jenkinsService;
 
     /**
      * Endpoint to save a new GitHub repository configuration for the current user.
@@ -87,14 +93,20 @@ public class CicdConfigurationController {
 
     @PostMapping("/jenkins")
     public ResponseEntity<?> addJenkinsConfig(@RequestBody JenkinsConfigRequestDto requestDto) {
-        logger.info("Received request to add Jenkins config: {}", requestDto.getJenkinsUrl());
-        JenkinsIntegrationConfig savedConfig = configService.saveJenkinsConfig(requestDto);
-
-        if (savedConfig != null) {
-            return ResponseEntity.status(HttpStatus.CREATED).body(JenkinsConfigResponseDto.fromEntity(savedConfig));
-        } else {
+        logger.info("Received request to add a Jenkins configuration.");
+        try {
+            JenkinsIntegrationConfig savedConfig = configService.saveJenkinsConfig(requestDto);
+            if (savedConfig != null) {
+                return ResponseEntity.status(HttpStatus.CREATED)
+                        .body(JenkinsConfigResponseDto.fromEntity(savedConfig));
+            }
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Failed to save Jenkins configuration.");
+                    .body(Map.of("message", "Failed to save Jenkins configuration."));
+        } catch (JenkinsClientException e) {
+            // Do not use 401 for a rejected Jenkins credential: the frontend reserves 401 for
+            // the XamOps login session and would incorrectly sign the user out.
+            return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                    .body(Map.of("message", e.getMessage()));
         }
     }
 
@@ -102,7 +114,10 @@ public class CicdConfigurationController {
     public ResponseEntity<List<JenkinsConfigResponseDto>> listJenkinsConfigs() {
         List<JenkinsIntegrationConfig> configs = configService.getJenkinsConfigsForCurrentUser();
         List<JenkinsConfigResponseDto> responseDtos = configs.stream()
-                .map(JenkinsConfigResponseDto::fromEntity)
+                .map(config -> {
+                    JenkinsService.ConfigurationStatus status = jenkinsService.configurationStatus(config);
+                    return JenkinsConfigResponseDto.fromEntity(config, status.blocked(), status.message());
+                })
                 .collect(Collectors.toList());
         return ResponseEntity.ok(responseDtos);
     }
