@@ -176,7 +176,8 @@ final class ObservedConnections {
     /**
      * Where both ends are monitored, each agent reports the same flow (one as out, one as in). The client's report is
      * kept, and the server's process and container (one listens on a port) are copied onto it; the server's report is
-     * dropped. A connection within one host is never merged: its agent already counted it once.
+     * dropped. A connection within one host is never merged: its agent already counted it once. A server agent that
+     * could not name the process holding the socket (one in a container it cannot look into) adds no name.
      */
     static List<Connection> merge(List<Reported> raw) {
         Map<String, List<Reported>> groups = new LinkedHashMap<>();
@@ -197,7 +198,7 @@ final class ObservedConnections {
                 out.addAll(list);
                 return;
             }
-            TreeSet<String> serverProcs = new TreeSet<>(fromServer.stream().map(Connection::serverProcess).toList());
+            TreeSet<String> serverProcs = new TreeSet<>(fromServer.stream().map(Connection::serverProcess).filter(java.util.Objects::nonNull).toList());
             TreeSet<String> serverContainers = new TreeSet<>(fromServer.stream().map(Connection::serverContainer).filter(java.util.Objects::nonNull).toList());
             boolean serverActive = fromServer.stream().anyMatch(Connection::active);
             for (Connection c : fromClient) {

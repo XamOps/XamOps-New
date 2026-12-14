@@ -45,6 +45,8 @@ class TenantScopedQueryBuilderTest {
         out.add(b.metricSeries(s, m, plan));
         out.add(b.latestMetrics(s, 1000, List.of("system.cpu.utilization", "x" + SENTINEL)));
         out.add(b.processLatest(s, "i-" + SENTINEL, 1_700_000_000L));
+        out.add(b.processAt(s, "i-" + SENTINEL, 1_700_000_000L, 600));
+        out.add(b.latestMetricsBetween(s, 1000, 2000, List.of("system.network.conntrack.count", "x" + SENTINEL)));
         out.add(b.baseline(s, "system.cpu.utilization", List.of("i-" + SENTINEL)));
         out.add(b.baselineSamples(s, "system.cpu.utilization", 14));
         out.add(b.metricNames(s));
@@ -332,6 +334,31 @@ class TenantScopedQueryBuilderTest {
         assertEquals("i-9", q.params().get(1));
         assertEquals(at * 1000L, q.params().get(2));
         assertFalse(q.sql().contains("i-9"), "instance id travels only as a parameter");
+        ClickHouseExecutor.validate(q);
+    }
+
+    @Test
+    void processAtBindsTheMomentAndALookbackAndReturnsEachScrapesTime() {
+        QueryScope s = QueryScope.of(List.of(5L), from, to);
+        long at = 1_700_000_000L;
+        ScopedSql q = b.processAt(s, "i-9", at, 600);
+        assertTrue(q.sql().contains("max(t) AS last_t"), q.sql());
+        assertTrue(q.sql().contains("argMax(cg, t) AS cgroup"), q.sql());
+        assertEquals(5L, q.params().get(0));
+        assertEquals("i-9", q.params().get(1));
+        assertEquals(at * 1000L, q.params().get(2), "nothing after the moment");
+        assertEquals((at - 600) * 1000L, q.params().get(3), "nothing older than the lookback");
+        assertEquals((at - 60) * 1000L, b.processAt(s, "i-9", at, 5).params().get(3), "at least a minute back");
+        assertFalse(q.sql().contains("i-9"));
+        ClickHouseExecutor.validate(q);
+    }
+
+    @Test
+    void latestMetricsBetweenIsBoundedAtBothEnds() {
+        QueryScope s = QueryScope.of(List.of(5L), from, to);
+        ScopedSql q = b.latestMetricsBetween(s, 1000, 2000, List.of("system.network.conntrack.count"));
+        assertTrue(q.sql().contains("ts >= toDateTime(?, 'UTC') AND ts <= toDateTime(?, 'UTC')"), q.sql());
+        assertTrue(q.params().containsAll(List.of(1000L, 2000L, "system.network.conntrack.count")), String.valueOf(q.params()));
         ClickHouseExecutor.validate(q);
     }
 }

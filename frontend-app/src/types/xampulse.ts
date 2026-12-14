@@ -131,6 +131,64 @@ export interface XpHostMemory {
 }
 
 /**
+ * How fast each whole disk answered and how hard it was pushed (hostmetrics disk counters). readMs/writeMs: average time
+ * one read or write took (time spent over operations done). busyPct: share of time with an I/O in flight (on NVMe and EBS
+ * 100% is not "full"). queue: average I/Os in flight. Values not reported are null or absent, never 0. series keys:
+ * read_ms, write_ms, read_iops, write_iops, busy_pct, queue; points are [epoch ms, value].
+ */
+export interface XpDiskPerf {
+  device: string; readMs?: number | null; writeMs?: number | null; readIops?: number | null; writeIops?: number | null;
+  busyPct?: number | null; queue?: number | null; peakReadMs?: number | null; peakReadAt?: number | null;
+  peakWriteMs?: number | null; peakWriteAt?: number | null; peakQueue?: number | null; series: Record<string, [number, number][]>;
+}
+export interface XpHostDiskPerf { instanceId: string; from: string; to: string; stepSec: number; disks: XpDiskPerf[] }
+
+/** OK, WARNING, CRITICAL as Throttle Radar judges the same counters; absent when not measured. */
+export type XpNetLevel = 'OK' | 'WARNING' | 'CRITICAL';
+/**
+ * A host's network health over the range. tcp/nic/conntrack are absent when the host does not report them. listenOverflows
+ * is part of listenDrops (never add them). series keys: retrans_pct, listen_drops, listen_overflows (per second),
+ * nic_errors_in/out, nic_dropped_in/out (packets per second), conntrack_pct, conntrack_count.
+ */
+export interface XpHostNetHealth {
+  instanceId: string; from: string; to: string; stepSec: number;
+  tcp?: { segmentsOut?: number | null; retransmitted?: number | null; retransPct?: number | null; enoughTraffic: boolean; retransLevel?: XpNetLevel | null;
+    listenDrops?: number | null; listenOverflows?: number | null; listenLevel?: XpNetLevel | null } | null;
+  nic?: { errorsIn?: number | null; errorsOut?: number | null; droppedIn?: number | null; droppedOut?: number | null } | null;
+  conntrack?: { count?: number | null; max?: number | null; peakPct?: number | null; level?: XpNetLevel | null } | null;
+  series: Record<string, [number, number][]>;
+}
+
+/**
+ * One flow seen from a host or container: this side's process (and container, on the host view) and the other end,
+ * named as the Infrastructure page names it. peerType EC2_INSTANCE with peerResourceId links to that host's page.
+ */
+export interface XpConnectionLink {
+  process?: string | null; container?: string | null; peerLabel: string; peerKey?: string | null; peerType?: string | null;
+  peerResourceId?: string | null; peerAccountId?: number | null; peerProcess?: string | null; peerContainer?: string | null;
+  sameHost: boolean; port: number; count: number; lastSeen: string; active: boolean; evidence: string;
+}
+/** reported false: the host's agent sent no connections in the last 72 hours, so empty lists are "not measured". */
+export interface XpConnections { instanceId: string; container?: string | null; reported: boolean; asOf: string; talksTo: XpConnectionLink[]; calledBy: XpConnectionLink[] }
+
+/** A process in a container: CPU and memory as percent of the whole host, absent under the agent's reporting threshold. */
+export interface XpContainerProcess { pid: number; name: string; user?: string | null; cpuPct?: number | null; memPct?: number | null; memBytes?: number | null }
+/** hostCpus: the host's vCPUs; cpuPct x hostCpus is percent of one core (as the container's own CPU is shown). Absent when unknown. */
+export interface XpContainerProcesses { instanceId: string; container: string; reported: boolean; at?: string | null; hostMemoryBytes?: number | null; hostCpus?: number | null; processes: XpContainerProcess[] }
+
+/**
+ * Where a container's memory goes. usedBytes is what its limit applies to (docker stats' MEM USAGE); appBytes (its
+ * processes' own memory) and otherBytes (the rest of used) are parts of it; fileCacheBytes overlaps used and is shown
+ * beside it, never added. series keys: used, app, file_cache.
+ */
+export interface XpContainerMemory {
+  instanceId: string; container: string; at?: string | null; usedBytes?: number | null; limitBytes?: number | null; noLimit: boolean;
+  appBytes?: number | null; otherBytes?: number | null; swapBytes?: number | null; fileCacheBytes?: number | null;
+  jvms?: { name: string; heapUsedBytes?: number | null; heapCommittedBytes?: number | null; heapMaxBytes?: number | null; metaspaceBytes?: number | null }[] | null;
+  findings?: XpLimitFinding[] | null; stepSec: number; series?: Record<string, [number, number][]> | null;
+}
+
+/**
  * What fills a host's disks (agent 1.8.0 and later), from its newest scan (every 15 minutes). measuredBytes is what the
  * scan found, as du -x counts; notMeasuredBytes is the rest of df's used space (home folders and /tmp, which the agent may
  * not read, files deleted while still open). bytesAtStart is the size at the range's first scan.

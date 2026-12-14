@@ -86,12 +86,9 @@ export const XamPulseShell: React.FC<{ tab: XamPulseTab | 'host'; children: Reac
       </div>
       <button type="button" className="xp-btn xp-btn--ghost xp-btn--icon" onClick={ctx.refresh} aria-label="Refresh data" title="Refresh data"><RefreshCw size={15} strokeWidth={1.5} /></button>
       <button type="button" className="xp-btn" onClick={() => setPaletteOpen(true)}><Command size={13} strokeWidth={1.5} aria-hidden="true" />Actions <span className="xp-kbd">{'\u2318\u21E7K'}</span></button>
-      {/* Theme switch hidden on request; kept so it can be brought back. The Actions palette can still switch theme. */}
+      {/* Theme switch hidden on request; kept so it can be brought back. The Actions palette can still switch theme and density. */}
       <div className="xp-seg" role="group" aria-label="Theme" hidden>
         {(['system', 'light', 'dark'] as const).map((t) => <button key={t} type="button" aria-pressed={prefs.theme === t} onClick={() => setPrefs({ theme: t })}>{t === 'system' ? 'Auto' : t === 'light' ? 'Light' : 'Dark'}</button>)}
-      </div>
-      <div className="xp-seg" role="group" aria-label="Density">
-        {(['comfortable', 'compact'] as const).map((d) => <button key={d} type="button" aria-pressed={prefs.density === d} onClick={() => setPrefs({ density: d })}>{d === 'comfortable' ? 'Roomy' : 'Compact'}</button>)}
       </div>
       <button type="button" className="xp-btn xp-btn--ghost xp-btn--icon" onClick={() => setSheetOpen(true)} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)"><Keyboard size={16} strokeWidth={1.5} /></button>
     </div>

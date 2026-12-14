@@ -3,9 +3,13 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { Box, Check, Copy, Server } from 'lucide-react';
 import '../../styles/xampulse-containers.css';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
-import { useContainerSummary, useLogHistogram, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
+import { useConnections, useContainerMemory, useContainerProcesses, useContainerSummary, useLogHistogram, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { DemoPill, EmptyState, ErrorState, SkeletonBlock, StatusPill } from '../../components/XamPulse/ui/ui';
 import { ContainerLogs } from '../../components/XamPulse/containers/ContainerLogs';
+import { ContainerMemoryCard } from '../../components/XamPulse/containers/ContainerMemoryCard';
+import { ContainerProcessesCard } from '../../components/XamPulse/containers/ContainerProcessesCard';
+import { ContainerErrorPatterns } from '../../components/XamPulse/containers/ContainerErrorPatterns';
+import { ConnectionsCard } from '../../components/XamPulse/hosts/ConnectionsCard';
 import { evidenceLabel, formatEvidence } from '../../components/XamPulse/hosts/ThrottleRadar';
 import { ChangeList, changeMarkers } from '../../components/XamPulse/hosts/ChangeList';
 import { TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/charts/TimeSeriesChart';
@@ -13,7 +17,7 @@ import { requestedXpAccount, xamPulseHostPath } from '../../constants/xampulseTa
 import { formatAgo, formatBytes, formatClock, formatRate } from '../../utils/xampulse/format';
 import { containerVerdict, containerVitals, formatCorePct, memoryLimitState, type ContainerIssue, type ContainerVerdict, type ContainerVital } from '../../utils/xampulse/containerVerdict';
 import { containerLogQuery, severityTotals, type SeverityFilter } from '../../utils/xampulse/containerLogs';
-import type { XpContainerSummary, XpHealth, XpScope } from '../../types/xampulse';
+import type { XpContainerSummary, XpHealth, XpLimitFinding, XpScope } from '../../types/xampulse';
 
 const cores = formatCorePct;
 const plural = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString()} ${n === 1 ? one : many}`;
@@ -168,7 +172,15 @@ const Body: React.FC<{ c: XpContainerSummary; accountId: number; instanceId: str
     if (location.hash === '#errors' || location.hash === '#xp-clogs') logsRef.current?.scrollIntoView?.({ block: 'start' });
   }, [location.hash]);
   const showErrors = () => { setSeverity('error'); logsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); };
-  const input = { series: c.series, findings: c.findings, restarts: c.restarts, versions: ids.length, errors: allLogs.error ? null : totals?.errors ?? null };
+  const memory = useContainerMemory(accountId, instanceId, c.name, ctx.from, ctx.to);
+  const processes = useContainerProcesses(accountId, instanceId, c.name, ctx.from, ctx.to);
+  const connections = useConnections(accountId, instanceId, c.name);
+  // The memory split's findings (Java's heap against the limit, swap) join the diagnosis, each code once.
+  const findings = useMemo<XpLimitFinding[]>(() => {
+    const extra = (memory.data?.findings ?? []).filter((f) => !c.findings.some((x) => x.code === f.code));
+    return extra.length ? [...c.findings, ...extra] : c.findings;
+  }, [c.findings, memory.data]);
+  const input = { series: c.series, findings, restarts: c.restarts, versions: ids.length, errors: allLogs.error ? null : totals?.errors ?? null };
   const verdict = containerVerdict(input);
   const vitals = containerVitals(input);
   const mem = memoryLimitState(c.series);
@@ -213,6 +225,13 @@ const Body: React.FC<{ c: XpContainerSummary; accountId: number; instanceId: str
           {throttle.length > 0 && chart('CPU throttling', 'Share of CPU periods spent held at its limit.', throttle, (v) => `${Math.round(v)}%`, 120, { max: 100 })}
         </div>
       </section>
+
+      <div className="xp-ct-depth">
+        <ContainerMemoryCard q={memory} fromMs={ctx.fromMs} toMs={ctx.toMs} markers={markers} onBrush={brush} />
+        <ContainerProcessesCard q={processes} />
+      </div>
+      <ConnectionsCard q={connections} instanceId={instanceId} accountId={accountId} container={c.name} />
+      <ContainerErrorPatterns scope={scope} instanceId={instanceId} containerIds={ids} lines={allLogs.error ? null : totals?.total ?? null} />
 
       <div ref={logsRef} id="xp-clogs" style={{ scrollMarginTop: 12 }}>
         <ContainerLogs scope={scope} instanceId={instanceId} containerIds={ids} severity={severity} onSeverity={setSeverity} totals={allLogs.error ? null : totals} />

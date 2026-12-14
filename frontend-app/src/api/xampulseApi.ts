@@ -10,7 +10,7 @@ import { XpApiError } from './xampulseErrors';
 
 export { XpApiError };
 import type {
-  XpAccountRef, XpChange, XpDiskFleet, XpCloudWatchView, XpContainerSummary, XpEc2Facts, XpErrorEnvelope, XpEvent, XpForecast, XpHealthScore, XpHostDisk, XpHostJvms, XpHostLimits, XpHostMemory, XpHostRow, XpHostSummary,
+  XpAccountRef, XpChange, XpConnections, XpContainerMemory, XpContainerProcesses, XpDiskFleet, XpCloudWatchView, XpContainerSummary, XpEc2Facts, XpErrorEnvelope, XpEvent, XpForecast, XpHealthScore, XpHostDisk, XpHostDiskPerf, XpHostJvms, XpHostLimits, XpHostMemory, XpHostNetHealth, XpHostRow, XpHostSummary,
   XpInsight, XpLogContextResponse, XpLogFacetsRequest, XpLogFacetsResponse, XpLogHistogramRequest,
   XpLogHistogramResponse, XpLogNoise, XpScope, XpExplain, XpApmOverview, XpApmServiceDetail, XpApmTraceRow, XpApmTrace, XpApmTraceQuery, XpApmPeerCalls, XpApmServiceCalls, XpLogPatternsRequest, XpLogPatternsResponse, XpLogSearchRequest, XpLogSearchResponse,
   XpMetricCatalogEntry, XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow,
@@ -128,6 +128,23 @@ export const xampulseApi = {
   /** What fills the host's disks: the biggest folders and files per filesystem, and Docker's own disk use. */
   hostDisk: (accountId: number, instanceId: string, from: string, to: string) =>
     xpGet<XpHostDisk>(`/hosts/${encodeURIComponent(instanceId)}/disk-usage`, { accountId, from, to }),
+  /** How fast each whole disk answered (time per read and write), operations per second, how busy and how deep its queue. */
+  hostDiskPerf: (accountId: number, instanceId: string, from: string, to: string) =>
+    xpGet<XpHostDiskPerf>(`/hosts/${encodeURIComponent(instanceId)}/disk-performance`, { accountId, from, to }),
+  /** TCP retransmissions, listen-queue drops, interface errors and drops, and the connection-tracking table. */
+  hostNetHealth: (accountId: number, instanceId: string, from: string, to: string) =>
+    xpGet<XpHostNetHealth>(`/hosts/${encodeURIComponent(instanceId)}/network-health`, { accountId, from, to }),
+  /** What the host talks to and what calls it: connections agents saw in the last 72 hours. */
+  hostConnections: (accountId: number, instanceId: string) =>
+    xpGet<XpConnections>(`/hosts/${encodeURIComponent(instanceId)}/connections`, { accountId }),
+  containerConnections: (accountId: number, instanceId: string, name: string) =>
+    xpGet<XpConnections>(`/containers/${encodeURIComponent(instanceId)}/${encodeURIComponent(name)}/connections`, { accountId }),
+  /** The processes running in the container at the end of the range. */
+  containerProcesses: (accountId: number, instanceId: string, name: string, from: string, to: string) =>
+    xpGet<XpContainerProcesses>(`/containers/${encodeURIComponent(instanceId)}/${encodeURIComponent(name)}/processes`, { accountId, from, to }),
+  /** Where the container's memory goes: its processes' own memory, the rest of its usage, file cache, swap, Java heap. */
+  containerMemory: (accountId: number, instanceId: string, name: string, from: string, to: string) =>
+    xpGet<XpContainerMemory>(`/containers/${encodeURIComponent(instanceId)}/${encodeURIComponent(name)}/memory`, { accountId, from, to }),
   containerSummary: (accountId: number, instanceId: string, name: string, from: string, to: string) =>
     xpGet<XpContainerSummary>(`/containers/${encodeURIComponent(instanceId)}/${encodeURIComponent(name)}/summary`, { accountId, from, to }),
   /** Disk space across every host of the accounts: sizes, used and unused, hosts per status, fullest and least used. */

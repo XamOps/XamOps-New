@@ -58,7 +58,7 @@ describe('XamPulsePage in demo mode', () => {
     expect(screen.getByRole('link', { name: 'Skip to content' })).toBeInTheDocument();
   });
 
-  it('puts the view controls in the app top bar with the theme switch hidden', async () => {
+  it('puts the view controls in the app top bar with the theme switch hidden and no density switch', async () => {
     const TopbarActions: React.FC = () => <div data-testid="topbar">{useTopbar().actions}</div>;
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -73,7 +73,8 @@ describe('XamPulsePage in demo mode', () => {
     );
     const bar = await screen.findByTestId('topbar');
     expect(await within(bar).findByRole('group', { name: 'Time range' })).toBeInTheDocument();
-    expect(within(bar).getByRole('group', { name: 'Density' })).toBeInTheDocument();
+    expect(within(bar).queryByRole('group', { name: 'Density' })).not.toBeInTheDocument();
+    expect(within(bar).queryByRole('button', { name: 'Roomy' })).not.toBeInTheDocument();
     expect(within(bar).getByRole('button', { name: 'Refresh data' })).toBeInTheDocument();
     expect(within(bar).queryByRole('group', { name: 'Theme' })).not.toBeInTheDocument();
     expect(bar.querySelector('[aria-label="Theme"]')).toHaveAttribute('hidden');
@@ -151,6 +152,27 @@ describe('XamPulsePage in demo mode', () => {
     expect(rows[1]).toHaveTextContent(/93% in use/);
     expect(within(rows[1]).getByRole('img', { name: /\/var: .+ used of .+, 93% in use/ })).toBeInTheDocument();
     expect(screen.getByText('Space used')).toBeInTheDocument();
+  }, 20_000);
+
+  it('shows how fast the disks answer on Storage, and network health and connections on Network', async () => {
+    renderAt('/xampulse/hosts/i-demo0006#storage');
+    const perf = await screen.findByRole('region', { name: 'Disk latency and load' }, { timeout: 5000 });
+    const rows = within(within(perf).getByRole('table')).getAllByRole('row');
+    expect(rows.map((r) => r.querySelector('td')?.textContent ?? '')).toEqual(['', 'nvme0n1', 'nvme1n1']);
+    // The data volume PostgreSQL writes to is the busiest, so it is the one charted.
+    expect(within(rows[2]).getByRole('button', { name: 'nvme1n1' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(perf).getByText('Time per operation, nvme1n1')).toBeInTheDocument();
+
+    cleanup();
+    renderAt('/xampulse/hosts/i-demo0005#network');
+    const net = await screen.findByRole('region', { name: 'Network health' }, { timeout: 5000 });
+    const refused = within(net).getByText('Connections refused', { selector: '.xp-depth-tile__label' }).closest('.xp-depth-tile');
+    expect(refused).toHaveAttribute('data-tone', 'warn');
+    expect(refused).toHaveTextContent('because the accept queue was full');
+    const conns = await screen.findByRole('region', { name: 'Talks to and called by' }, { timeout: 5000 });
+    expect(within(conns).getByRole('table', { name: 'Talks to' })).toHaveTextContent('demo-orders-db');
+    expect(within(conns).getByRole('table', { name: 'Called by' })).toHaveTextContent('demo-web-2');
+    expect(within(within(conns).getByRole('table', { name: 'Called by' })).getByRole('link', { name: 'demo-web-2' })).toHaveAttribute('href', expect.stringContaining('/xampulse/hosts/i-demo0002'));
   }, 20_000);
 
   it('opens Host 360 from the deep link, switches sections by click and arrow keys, and labels every control', async () => {
