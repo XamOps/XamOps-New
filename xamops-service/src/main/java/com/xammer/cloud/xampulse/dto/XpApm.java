@@ -84,11 +84,18 @@ public final class XpApm {
      * but not part of the service's requests and response times, because it is held open by design (SockJS polling,
      * WebSocket upgrades) or, with fromItself, because the service called itself over loopback (its own health check).
      * folded &gt; 0: not one operation but that many of the least busy, beyond what a page lists one by one; their calls,
-     * errors and time are exact and their percentiles are over all of them.
+     * errors and time are exact and their percentiles are over all of them. address: the peer as the tracer recorded it,
+     * when peer shows the name it was looked up as instead ("api.upwind.io (3.213.224.246)"); else null.
      */
     public record Operation(String name, String kind, boolean entry, String dbSystem, String peer, long calls, long errors,
                             double errorPct, double timeMs, double timeSharePct, Double p50Ms, Double p95Ms, Double p99Ms, Double maxMs,
-                            boolean held, boolean fromItself, int folded) {
+                            boolean held, boolean fromItself, int folded, String address) {
+        public Operation(String name, String kind, boolean entry, String dbSystem, String peer, long calls, long errors,
+                         double errorPct, double timeMs, double timeSharePct, Double p50Ms, Double p95Ms, Double p99Ms, Double maxMs,
+                         boolean held, boolean fromItself, int folded) {
+            this(name, kind, entry, dbSystem, peer, calls, errors, errorPct, timeMs, timeSharePct, p50Ms, p95Ms, p99Ms, maxMs, held, fromItself, folded, null);
+        }
+
         public Operation(String name, String kind, boolean entry, String dbSystem, String peer, long calls, long errors,
                          double errorPct, double timeMs, double timeSharePct, Double p50Ms, Double p95Ms, Double p99Ms, Double maxMs,
                          boolean held, boolean fromItself) {
@@ -122,6 +129,51 @@ public final class XpApm {
                              List<Point> series, List<Operation> endpoints, List<Operation> callsOut, List<Host> hosts,
                              List<TraceRow> slowest, List<TraceRow> failed) {
             this(accountId, service, from, to, stepSec, summary, series, endpoints, callsOut, hosts, slowest, failed, List.of());
+        }
+    }
+
+    /**
+     * Failures of one endpoint or job that read alike: the same exception type, message (numbers and ids as '#') and
+     * HTTP status. sample is the latest one's message as written; instanceId and containerName are where most of them
+     * happened; exampleTraceId and exampleAt are the latest one's trace.
+     */
+    public record ErrorGroup(String exceptionType, String message, String sample, Integer httpStatus, long count, int hosts,
+                             String instanceId, String containerName, Instant firstSeen, Instant lastSeen, String exampleTraceId,
+                             Instant exampleAt) {}
+
+    /** A host (and container, when it ran in one) where an endpoint or job ran, with its calls, errors and p95. */
+    public record Place(String instanceId, String containerId, String containerName, long calls, long errors, Double p95Ms) {}
+
+    /**
+     * An endpoint or job of the service that a call out was made in, with the calls it made: kind and name are empty
+     * for calls made with no request or job around them (background work an eBPF tracer sees on its own). held as in
+     * {@link OperationDetail}. p95Ms is the call's own latency there.
+     */
+    public record Caller(String kind, String name, int held, long calls, long errors, Double p95Ms) {}
+
+    /**
+     * What a call out sent, from its latest span: the SQL (as the tracer recorded it), the request path (no query
+     * string), the database and the messaging system. noResponse: calls that went out but whose answer the tracer could
+     * not read (an eBPF tracer and HTTP/2 over TLS), so their outcome is unknown and they are not counted as failed.
+     */
+    public record CallFacts(long noResponse, String statement, String path, String dbName, String messagingSystem) {}
+
+    /**
+     * One endpoint or job, or one call out, of a service in the range: its numbers (summary has no time share), its
+     * calls, errors and latency per step, its failures grouped, where it ran, and its slowest and latest failed requests
+     * (for a call out, its slowest and latest failed calls). held as in {@link Operation}: 1 held open by design, 2 a call
+     * the service made to itself, else 0. A call out also has its destination (dbSystem and peer, as recorded), what it
+     * sent (call), and the endpoints and jobs it was made in (callers); callersSample &gt; 1 means those were counted from
+     * one trace in that many and scaled back up, as the service map does on long ranges.
+     */
+    public record OperationDetail(long accountId, String service, String kind, String name, int held, Instant from, Instant to,
+                                  int stepSec, Operation summary, List<Point> series, List<ErrorGroup> errors, List<Place> places,
+                                  List<TraceRow> slowest, List<TraceRow> failed, String dbSystem, String peer, CallFacts call,
+                                  List<Caller> callers, int callersSample) {
+        public OperationDetail(long accountId, String service, String kind, String name, int held, Instant from, Instant to,
+                               int stepSec, Operation summary, List<Point> series, List<ErrorGroup> errors, List<Place> places,
+                               List<TraceRow> slowest, List<TraceRow> failed) {
+            this(accountId, service, kind, name, held, from, to, stepSec, summary, series, errors, places, slowest, failed, null, null, null, List.of(), 1);
         }
     }
 

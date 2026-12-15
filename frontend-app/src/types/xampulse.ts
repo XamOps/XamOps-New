@@ -273,6 +273,8 @@ export interface XpApmOperation {
   /** Not one operation but this many of the least busy, beyond what the page lists one by one (exact calls, errors and
    *  time; percentiles over all of them). */
   folded?: number;
+  /** A call out's peer as the tracer recorded it, when peer shows the name it was looked up as ("api.x.io (3.2.1.4)"). */
+  address?: string | null;
 }
 /** t is epoch ms at the start of the step; perMinute and errorsPerMinute are rates over the step. */
 export interface XpApmPoint { t: number; perMinute: number; errorsPerMinute: number; p50Ms?: number; p95Ms?: number; p99Ms?: number }
@@ -290,6 +292,35 @@ export interface XpApmServiceDetail {
   slowest: XpApmTraceRow[]; failed: XpApmTraceRow[];
   /** Only the offsets no shorter than the range (yesterday up to a day, last week up to a week). */
   comparisons?: XpApmComparison[];
+}
+/**
+ * Which operation of a service: as its row is listed. held: 1 held open by design, 2 a call the service made to itself,
+ * else 0. A call out (kind CLIENT or PRODUCER) also has its destination as the tracer recorded it ('' when none).
+ */
+export interface XpApmOperationKey { kind: string; name: string; held: number; dbSystem?: string; peer?: string }
+/** An endpoint or job a call out was made in (no kind and name: background work with no request around it). */
+export interface XpApmCaller { kind?: string; name?: string; held: number; calls: number; errors: number; p95Ms?: number }
+/** What a call out sent (from its latest span), and its calls whose answer the tracer could not read. */
+export interface XpApmCallFacts { noResponse: number; statement?: string; path?: string; dbName?: string; messagingSystem?: string }
+/**
+ * Failures of one endpoint or job that read alike: the same exception type, message (numbers and ids as '#') and HTTP
+ * status. sample: the latest one's message as written. instanceId and containerName: where most of them happened.
+ */
+export interface XpApmErrorGroup {
+  exceptionType?: string; message?: string; sample?: string; httpStatus?: number; count: number; hosts: number;
+  instanceId?: string; containerName?: string; firstSeen?: string; lastSeen?: string; exampleTraceId?: string; exampleAt?: string;
+}
+/** A host (and container, when it ran in one) where an endpoint or job ran. */
+export interface XpApmPlace { instanceId: string; containerId?: string; containerName?: string; calls: number; errors: number; p95Ms?: number }
+/**
+ * One endpoint or job, or one call out, in the range: its numbers (summary has no time share), series, failures grouped,
+ * where it ran and examples (for a call out, calls). A call out also has its destination, what it sent (call) and the
+ * endpoints it was made in (callers); callersSample > 1: counted from one trace in that many, then scaled up.
+ */
+export interface XpApmOperationDetail {
+  accountId: number; service: string; kind: string; name: string; held: number; from: string; to: string; stepSec: number;
+  summary: XpApmOperation; series: XpApmPoint[]; errors: XpApmErrorGroup[]; places: XpApmPlace[]; slowest: XpApmTraceRow[]; failed: XpApmTraceRow[];
+  dbSystem?: string | null; peer?: string | null; call?: XpApmCallFacts | null; callers?: XpApmCaller[]; callersSample?: number;
 }
 export interface XpApmSpan {
   spanId: string; parentSpanId?: string; service: string; name: string; kind: string; ts: string; startMs: number; durationMs: number;

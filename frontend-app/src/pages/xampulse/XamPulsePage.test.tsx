@@ -253,6 +253,62 @@ describe('XamPulsePage in demo mode', () => {
     expect(screen.getByText('What changed where it runs')).toBeInTheDocument();
   }, 20_000);
 
+  it('APM: an endpoint opens a drawer with what its errors are, related logs, where it ran and its requests', async () => {
+    renderAt('/xampulse/apm?service=payments&serviceAccount=1');
+    const endpoints = await screen.findByRole('table', { name: /Endpoints and jobs/ }, { timeout: 5000 });
+    fireEvent.click(within(endpoints).getByRole('button', { name: 'POST /charge' }));
+
+    let drawer = await screen.findByRole('dialog', { name: 'Endpoint POST /charge' });
+    expect(await within(drawer).findByText(/^\d[\d.,]*k? of [\d.,]+k? failed \(3\.9%\), mostly 502 ApiConnectionException; p95 .+ vs yesterday; last failure /, {},
+      { timeout: 5000 })).toBeInTheDocument();
+    const failures = within(drawer).getByRole('list', { name: 'Failures, grouped by what they say' });
+    expect(within(failures).getByText('Read timed out after # ms')).toBeInTheDocument();
+    expect(within(failures).getByText(/\(100% of failures\) · i-demo0004 · first /)).toBeInTheDocument();
+    // The demo app writes no trace ids into its logs: the drawer says so instead of showing nothing.
+    expect(await within(drawer).findByText(/None of these requests' trace ids appear in the logs/, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(within(drawer).getByRole('heading', { name: 'Warnings and errors from the host it ran on' })).toBeInTheDocument();
+    expect(within(within(drawer).getByRole('table', { name: /Hosts and containers/ })).getByRole('link', { name: 'i-demo0004' })).toBeInTheDocument();
+    expect(within(drawer).getAllByRole('button', { name: 'POST /charge' }).length).toBeGreaterThan(0); // the latest failed requests
+
+    // A request opens its trace over the page; closing it brings the endpoint back.
+    fireEvent.click(within(failures).getByRole('button', { name: 'The latest one' }));
+    expect(await screen.findByRole('dialog', { name: 'Trace' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Endpoint POST /charge' })).toBeNull();
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Trace' })).getByRole('button', { name: 'Close panel' }));
+    drawer = await screen.findByRole('dialog', { name: 'Endpoint POST /charge' });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close panel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Endpoint POST /charge' })).toBeNull());
+  }, 20_000);
+
+  it('APM: a call out opens a drawer with what it sent, which endpoints make it and why it failed', async () => {
+    renderAt('/xampulse/apm?service=payments&serviceAccount=1');
+    const calls = await screen.findByRole('table', { name: /Calls this service made/ }, { timeout: 5000 });
+    fireEvent.click(within(calls).getByRole('button', { name: 'POST' }));
+
+    let drawer = await screen.findByRole('dialog', { name: 'Call POST to api.stripe.com' });
+    expect(await within(drawer).findByText(/^\d[\d.,]*k? of [\d.,]+k? failed \(3\.9%\), mostly Read timed out; p95 /, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(within(drawer).getByText('/v1/charges')).toBeInTheDocument();
+    const callers = within(drawer).getByRole('table', { name: /Endpoints and jobs this call was made in/ });
+    expect(within(callers).getByText('100%')).toBeInTheDocument();
+    expect(within(drawer).getByRole('heading', { name: 'Where it was called from' })).toBeInTheDocument();
+    expect(within(within(drawer).getByRole('list', { name: 'Failures, grouped by what they say' })).getByText('Read timed out')).toBeInTheDocument();
+    expect(within(drawer).getByRole('columnheader', { name: 'Call' })).toBeInTheDocument();
+
+    // The endpoint that makes the call opens in the drawer in its place.
+    fireEvent.click(within(callers).getByRole('button', { name: 'POST /charge' }));
+    drawer = await screen.findByRole('dialog', { name: 'Endpoint POST /charge' });
+    expect(screen.queryByRole('dialog', { name: 'Call POST to api.stripe.com' })).toBeNull();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close panel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Endpoint POST /charge' })).toBeNull());
+
+    // A database call: its statement, as the tracer recorded it.
+    cleanup();
+    renderAt('/xampulse/apm?service=orders-api&serviceAccount=1&op=INSERT+xamops.orders&opKind=CLIENT&opDb=postgresql&opPeer=demo-orders-db');
+    drawer = await screen.findByRole('dialog', { name: 'Call INSERT xamops.orders to postgresql on demo-orders-db' }, { timeout: 5000 });
+    expect(await within(drawer).findByText('INSERT INTO orders (customer_id, total, status) VALUES (?, ?, ?)', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(within(drawer).getByText(/^No failures in [\d.,]+k? calls; p95 /)).toBeInTheDocument();
+  }, 20_000);
+
   it('APM: an AWS service opens like any outside host, region by region, with why calls failed', async () => {
     renderAt('/xampulse/apm');
     fireEvent.click(await screen.findByRole('button', { name: /^AWS APIs \(2 services\): / }, { timeout: 5000 }));

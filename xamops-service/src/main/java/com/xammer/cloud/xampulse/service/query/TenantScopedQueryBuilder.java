@@ -1031,6 +1031,200 @@ public final class TenantScopedQueryBuilder {
         return q.build(scope);
     }
 
+    /**
+     * One operation of a service, as a row of its page lists it: its span kind and name, and whether it is held open by
+     * design (1), a call the service made to itself (2) or neither (0). An endpoint or job (any kind but CLIENT and
+     * PRODUCER) has no destination; a call out (CLIENT or PRODUCER) is also keyed by its database system and peer as
+     * the tracer recorded them, either of which may be empty: the same SQL sent to two databases is two calls.
+     */
+    public record OperationKey(String kind, String name, int held, String dbSystem, String peer) {
+        public OperationKey {
+            if (kind == null || !kind.matches("^[A-Z_]{1,32}$")) {
+                throw XamPulseException.invalid("Invalid operation kind.");
+            }
+            apmName(name, "operation");
+            if (held < 0 || held > 2) {
+                throw XamPulseException.invalid("Invalid held.");
+            }
+            if ("CLIENT".equals(kind) || "PRODUCER".equals(kind)) {
+                dbSystem = destination(dbSystem, "database system");
+                peer = destination(peer, "address");
+            } else if ((dbSystem != null && !dbSystem.isEmpty()) || (peer != null && !peer.isEmpty())) {
+                throw XamPulseException.invalid("An endpoint or job has no destination.");
+            } else {
+                dbSystem = null;
+                peer = null;
+            }
+        }
+
+        /** An endpoint or job. */
+        public OperationKey(String kind, String name, int held) {
+            this(kind, name, held, null, null);
+        }
+
+        /** A call out: a client or producer span, keyed by its destination too. */
+        public boolean callOut() {
+            return "CLIENT".equals(kind) || "PRODUCER".equals(kind);
+        }
+    }
+
+    /** A call's database system or peer: empty when the tracer recorded none; bounded, no control characters. */
+    private static String destination(String v, String what) {
+        if (v == null) {
+            return "";
+        }
+        if (v.length() > MAX_NAME || v.chars().anyMatch(Character::isISOControl)) {
+            throw XamPulseException.invalid("Invalid " + what + ".");
+        }
+        return v;
+    }
+
+    /** Variable parts of a failure message (hex ids and uuids, then numbers) as '#', so messages group like log patterns. */
+    private static final String ERROR_TEXT = "if(exception_message != '', exception_message, status_message)";
+    private static final String ERROR_TEMPLATE = "replaceRegexpAll(replaceRegexpAll(substring(" + ERROR_TEXT
+            + ", 1, 300), '[0-9a-fA-F]{8,}(-[0-9a-fA-F]{4,})*', '#'), '[0-9]+', '#')";
+
+    private static void operationOf(Q q, String service, OperationKey key) {
+        if (key.callOut()) {
+            q.add(" AND entry = 0 AND service = ? AND kind = ? AND name = ? AND held = ? AND db_system = ? AND peer = ?",
+                    apmName(service, "service"), key.kind(), key.name(), key.held(), key.dbSystem(), key.peer());
+        } else {
+            q.add(" AND entry = 1 AND service = ? AND kind = ? AND name = ? AND held = ?", apmName(service, "service"), key.kind(), key.name(), key.held());
+        }
+    }
+
+    private static OperationKey requireCallOut(OperationKey key) {
+        if (key == null || !key.callOut()) {
+            throw new IllegalArgumentException("not a call out");
+        }
+        return key;
+    }
+
+    /** A request this long before the range can still make calls in it: its calls are matched to it. */
+    static final long CALLER_LOOKBACK_MS = 5 * 60_000L;
+
+    /** A call out's spans, one per trace: the slowest, or the latest; only failed ones when asked. Same columns as a trace search. */
+    public ScopedSql apmCallSearch(QueryScope scope, String service, OperationKey key, boolean errorsOnly, TraceSort sort, int limit) {
+        Q q = start("SELECT trace_id, span_id, toUnixTimestamp64Micro(ts) AS ts_us, service, name, duration_ns, status, http_status, "
+                + "instance_id, container_id, exception_type FROM xp_spans", scope);
+        operationOf(q, service, requireCallOut(key));
+        spanWindow(q, scope, 0);
+        inList(q, "instance_id", scope.instanceIds());
+        if (errorsOnly) {
+            q.add(" AND status = 'ERROR'");
+        }
+        q.add(sort == TraceSort.RECENT ? " ORDER BY ts DESC" : " ORDER BY duration_ns DESC");
+        q.add(" LIMIT 1 BY trace_id LIMIT ?", Math.max(1, Math.min(limit, 200)));
+        return q.build(scope);
+    }
+
+    /** What a call out sent, from its latest span in the scope: the SQL, the request path (no query string), the database and messaging system. */
+    public ScopedSql apmCallSample(QueryScope scope, String service, OperationKey key) {
+        Q q = start("SELECT substring(db_statement, 1, 2000) AS statement, substring(" + PEER_REQUEST_PATH + ", 1, 300) AS path, db_name, "
+                + "messaging_system FROM xp_spans", scope);
+        operationOf(q, service, requireCallOut(key));
+        spanWindow(q, scope, 0);
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" ORDER BY ts DESC LIMIT 1");
+        return q.build(scope);
+    }
+
+    /**
+     * A call out's calls whose answer the tracer could not read: an HTTP call left with no status and not failed, that
+     * the ingest view marked attrs['xp.outcome']. The cheap conditions come first, so no other call's attributes are read.
+     */
+    public ScopedSql apmCallNoResponse(QueryScope scope, String service, OperationKey key) {
+        Q q = start("SELECT count() AS n FROM xp_spans", scope);
+        operationOf(q, service, requireCallOut(key));
+        q.add(" AND status = 'UNSET' AND http_status = 0 AND http_method NOT IN ('', 'CONNECT') AND attrs['xp.outcome'] != ''");
+        spanWindow(q, scope, 0);
+        inList(q, "instance_id", scope.instanceIds());
+        return q.build(scope);
+    }
+
+    /**
+     * The endpoints and jobs a call out was made in: each call joined to the latest request or job of the same service
+     * in the same trace that started at or before it (ASOF), up to {@link #CALLER_LOOKBACK_MS} before the range. A call
+     * with none around it (background work) comes back with an empty kind and name. {@code sample} &gt; 1 keeps one trace
+     * in that many on both sides (as the map does on long ranges); the caller multiplies the counts back.
+     */
+    public ScopedSql apmCallCallers(QueryScope scope, String service, OperationKey key, int sample) {
+        if (sample < 1 || sample > 1000) {
+            throw new IllegalArgumentException("sample " + sample);
+        }
+        Q q = start("SELECT s.kind AS e_kind, s.name AS e_name, s.held AS e_held, count() AS n_calls, countIf(c.status = 'ERROR') AS n_errors, "
+                + "quantile(0.95)(c.duration_ns / 1e6) AS p95 FROM (SELECT trace_id, service, ts, status, duration_ns FROM xp_spans", scope);
+        operationOf(q, service, requireCallOut(key));
+        spanWindow(q, scope, 0);
+        inList(q, "instance_id", scope.instanceIds());
+        if (sample > 1) {
+            q.add(" AND cityHash64(trace_id) % ? = 0", sample);
+        }
+        StringBuilder ph = new StringBuilder();
+        for (int i = 0; i < q.tenants.size(); i++) {
+            ph.append(i == 0 ? "?" : ", ?");
+        }
+        q.add(") AS c ASOF LEFT JOIN (SELECT trace_id, service, ts, kind, name, held FROM xp_spans WHERE " + ScopedSql.TENANT_MARKER + ph + ")");
+        q.params.addAll(q.tenants);
+        q.add(" AND entry = 1 AND service = ?", apmName(service, "service"));
+        q.add(" AND ts >= fromUnixTimestamp64Milli(?) AND ts < fromUnixTimestamp64Milli(?)", scope.from().toEpochMilli() - CALLER_LOOKBACK_MS, scope.to().toEpochMilli());
+        if (sample > 1) {
+            q.add(" AND cityHash64(trace_id) % ? = 0", sample);
+        }
+        q.add(") AS s ON c.trace_id = s.trace_id AND c.service = s.service AND c.ts >= s.ts GROUP BY e_kind, e_name, e_held ORDER BY n_calls DESC LIMIT 20");
+        return q.build(scope);
+    }
+
+    /** One endpoint or job in the range, from the rollup: calls, errors, time, latency, hosts and its last minute. */
+    public ScopedSql apmOperationSummary(QueryScope scope, String service, OperationKey key) {
+        Q q = start("SELECT sum(calls) AS n_calls, sum(errors) AS n_errors, sum(time_ms) AS t_ms, max(max_ms) AS mx_ms, " + APM_QUANTILES
+                + ", uniqExact(instance_id) AS n_hosts, toUnixTimestamp(max(minute)) AS last_min FROM xp_span_stats_1m", scope);
+        operationOf(q, service, key);
+        statsWindow(q, scope);
+        return q.build(scope);
+    }
+
+    /** One endpoint or job's requests, errors and latency per step. */
+    public ScopedSql apmOperationSeries(QueryScope scope, String service, OperationKey key, int stepSec) {
+        if (!APM_STEPS.contains(stepSec)) {
+            throw new IllegalArgumentException("step " + stepSec);
+        }
+        Q q = start("SELECT intDiv(toUnixTimestamp(minute), " + stepSec + ") * " + stepSec + " AS t, sum(calls) AS n_calls, "
+                + "sum(errors) AS n_errors, " + APM_QUANTILES + " FROM xp_span_stats_1m", scope);
+        operationOf(q, service, key);
+        statsWindow(q, scope);
+        q.add(" GROUP BY t ORDER BY t");
+        return q.build(scope);
+    }
+
+    /**
+     * One endpoint or job's failures, grouped by exception type, message (its variable parts as '#') and HTTP status:
+     * how many, on how many hosts and mostly where, first and last, the latest one's trace and raw message. Most first.
+     */
+    public ScopedSql apmOperationErrors(QueryScope scope, String service, OperationKey key, int limit) {
+        Q q = start("SELECT exception_type AS ex_type, " + ERROR_TEMPLATE + " AS template, http_status, count() AS n, "
+                + "uniqExact(instance_id) AS n_hosts, topK(1)(instance_id)[1] AS top_instance, topK(1)(container_id)[1] AS top_container, "
+                + "toUnixTimestamp64Milli(min(ts)) AS first_ms, toUnixTimestamp64Milli(max(ts)) AS last_ms, argMax(trace_id, ts) AS ex_trace, "
+                + "substring(argMax(" + ERROR_TEXT + ", ts), 1, 300) AS sample FROM xp_spans", scope);
+        q.add(" AND status = 'ERROR'");
+        operationOf(q, service, key);
+        spanWindow(q, scope, 0);
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" GROUP BY ex_type, template, http_status ORDER BY n DESC LIMIT ?", Math.max(1, Math.min(limit, 50)));
+        return q.build(scope);
+    }
+
+    /** Where one endpoint or job ran: each host and container with its calls, errors and p95, most failures first. */
+    public ScopedSql apmOperationPlaces(QueryScope scope, String service, OperationKey key) {
+        Q q = start("SELECT instance_id, container_id, count() AS n_calls, countIf(status = 'ERROR') AS n_errors, "
+                + "quantile(0.95)(duration_ns / 1e6) AS p95 FROM xp_spans", scope);
+        operationOf(q, service, key);
+        spanWindow(q, scope, 0);
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" GROUP BY instance_id, container_id ORDER BY n_errors DESC, n_calls DESC LIMIT 50");
+        return q.build(scope);
+    }
+
     /** One service's requests in the range (the services list's row for it): calls, errors, latency and hosts. */
     public ScopedSql apmServiceSummary(QueryScope scope, String service) {
         Q q = start("SELECT service, sum(calls) AS n_calls, sum(errors) AS n_errors, sum(time_ms) AS t_ms, max(max_ms) AS mx_ms, "

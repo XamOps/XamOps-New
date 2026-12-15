@@ -6,7 +6,7 @@
  * shows the DEMO banner and pills. Hosts are named demo-* with instance ids i-demo*.
  */
 import { XpApiError } from '../api/xampulseErrors';
-import { apmAwsCalls, apmOverview, apmPeerCalls, apmService, apmServiceCalls, apmServicePlaces, apmTrace, apmTraces } from './xampulseApmDemo';
+import { apmAwsCalls, apmOperation, apmOverview, apmPeerCalls, apmService, apmServiceCalls, apmServicePlaces, apmTrace, apmTraces } from './xampulseApmDemo';
 import type {
   XpAccountRef, XpAlertRule, XpAttentionItem, XpLogNoise, XpLogNoiseFinding, XpInfraConnection, XpInfraProcess, XpInfraRelation, XpInfraResource, XpInfrastructure, XpBucketCandidate, XpChange, XpChannel, XpChecklistCheck, XpContainerRow, XpContainerSummary, XpEvent,
   XpForecast, XpHealth, XpDiskFilesystem, XpHostDisk, XpHostJvms, XpHostLimits, XpHostMemory, XpHostRow, XpMemoryOwner, XpJvm, XpJvmPoint, XpHostSummary, XpIncident, XpInsight, XpInstanceCandidate, XpLane, XpLimitFinding, XpLimitSignal, XpLogRow,
@@ -1335,6 +1335,13 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
   if (key === 'GET /apm/traces') {
     return apmTraces(Date.parse(String(q.from)), Date.parse(String(q.to)), { service: q.service ? String(q.service) : undefined, operation: q.operation ? String(q.operation) : undefined,
       errors: String(q.errors) === 'true', minMs: q.minMs ? Number(q.minMs) : undefined, sort: q.sort ? String(q.sort) : undefined, limit: q.limit ? Number(q.limit) : undefined }) as T;
+  }
+  const apmOp = /^GET \/apm\/services\/([^/]+)\/operation$/.exec(key);
+  if (apmOp) {
+    const d = apmOperation(decodeURIComponent(apmOp[1]), String(q.kind ?? ''), String(q.name ?? ''), Date.parse(String(q.from)), Date.parse(String(q.to)),
+      q.instanceId ? String(q.instanceId) : undefined, q.dbSystem ? String(q.dbSystem) : undefined, q.peer ? String(q.peer) : undefined);
+    if (!d) throw notFound();
+    return d as T;
   }
   const apmChanges = /^GET \/apm\/services\/([^/]+)\/changes$/.exec(key);
   if (apmChanges) {

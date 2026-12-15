@@ -717,6 +717,155 @@ class ApmQueryServiceTest {
     }
 
     @Test
+    void anEndpointListsItsFailuresGroupedWhereItRanAndExampleRequests() {
+        String cid = "ab".repeat(32);
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("FROM xp_span_stats_1m") && sql.contains("n_hosts")) {
+                return List.of(row("n_calls", 200L, "n_errors", 8L, "t_ms", 9000.0, "mx_ms", 3100.0, "p50", 40.0, "p95", 690.0, "p99", 3050.0,
+                        "n_hosts", 2L, "last_min", 1_799_999_940L));
+            }
+            if (sql.contains("FROM xp_span_stats_1m") && sql.contains(" AS t,")) {
+                return List.of(row("t", 1_799_996_400L, "n_calls", 120L, "n_errors", 6L, "p50", 41.0, "p95", 700.0, "p99", 3000.0));
+            }
+            if (sql.contains("AS template")) {
+                return List.of(row("ex_type", "com.stripe.exception.ApiConnectionException", "template", "Read timed out after # ms", "http_status", 502L,
+                        "n", 6L, "n_hosts", 1L, "top_instance", "i-1", "top_container", cid, "first_ms", 1_799_996_500_000L, "last_ms", 1_799_999_000_000L,
+                        "ex_trace", "0123456789abcdef0123456789abcdef", "sample", "Read timed out after 3000 ms"),
+                        row("ex_type", "", "template", "", "http_status", 0L, "n", 2L, "n_hosts", 1L, "top_instance", "i-2", "top_container", "",
+                                "first_ms", 1_799_997_000_000L, "last_ms", 1_799_998_000_000L, "ex_trace", "", "sample", ""));
+            }
+            if (sql.contains("quantile(0.95)(duration_ns / 1e6) AS p95")) {
+                return List.of(row("instance_id", "i-1", "container_id", cid, "n_calls", 120L, "n_errors", 6L, "p95", 720.0),
+                        row("instance_id", "i-2", "container_id", "", "n_calls", 80L, "n_errors", 2L, "p95", 650.0));
+            }
+            return List.of();
+        };
+        ContainerNameService names = mock(ContainerNameService.class);
+        when(names.names(anyLong())).thenReturn(Map.of(cid, "payments"));
+        List<ScopedSql> seen = new ArrayList<>();
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, seen));
+        svc.setContainerNames(names);
+        XpApm.OperationDetail d = svc.operation(user, ACCOUNT, "payments", new TenantScopedQueryBuilder.OperationKey("SERVER", "POST /charge", 0),
+                TO.minusSeconds(3600), TO, null);
+
+        assertEquals("POST /charge", d.summary().name());
+        assertEquals(200, d.summary().calls());
+        assertEquals(4.0, d.summary().errorPct());
+        assertEquals(690.0, d.summary().p95Ms());
+        assertFalse(d.summary().held());
+        assertEquals(60, d.stepSec());
+        assertEquals(6.0, d.series().get(0).errorsPerMinute());
+        XpApm.ErrorGroup timeout = d.errors().get(0);
+        assertEquals("Read timed out after # ms", timeout.message());
+        assertEquals("Read timed out after 3000 ms", timeout.sample());
+        assertEquals(502, timeout.httpStatus());
+        assertEquals("payments", timeout.containerName());
+        assertEquals(Instant.ofEpochMilli(1_799_999_000_000L), timeout.lastSeen());
+        XpApm.ErrorGroup bare = d.errors().get(1);
+        assertNull(bare.exceptionType(), "an empty exception type is no type");
+        assertNull(bare.message());
+        assertNull(bare.httpStatus());
+        assertNull(bare.exampleTraceId());
+        assertEquals(java.util.Arrays.asList("payments", null), d.places().stream().map(XpApm.Place::containerName).toList());
+        assertNull(d.places().get(1).containerId());
+        assertTrue(seen.stream().filter(q -> q.sql().contains("FROM xp_spans") && q.sql().contains("AND entry = 1 AND service = ?"))
+                .allMatch(q -> q.params().containsAll(List.of("payments", "SERVER", "POST /charge", 0))));
+        assertTrue(seen.stream().anyMatch(q -> q.sql().contains("status = 'ERROR' ORDER BY ts DESC")), "the latest failed requests");
+    }
+
+    @Test
+    void aCallOutSaysWhatItSentWhichEndpointsMadeItAndWhatGotNoResponse() {
+        java.util.concurrent.atomic.AtomicInteger samples = new java.util.concurrent.atomic.AtomicInteger();
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("n_hosts")) {
+                return List.of(row("n_calls", 4000L, "n_errors", 40L, "t_ms", 9000.0, "mx_ms", 3100.0, "p50", 180.0, "p95", 3000.0, "p99", 3050.0,
+                        "n_hosts", 1L, "last_min", 1_799_999_940L));
+            }
+            if (sql.contains("ASOF LEFT JOIN")) {
+                return List.of(row("e_kind", "SERVER", "e_name", "POST /charge", "e_held", 0L, "n_calls", 900L, "n_errors", 9L, "p95", 2900.0),
+                        row("e_kind", "", "e_name", "", "e_held", 0L, "n_calls", 100L, "n_errors", 1L, "p95", 40.0));
+            }
+            if (sql.contains("AS statement")) {
+                // Nothing in the last hour of the range: the whole range is read next.
+                return samples.getAndIncrement() == 0 ? List.of() : List.of(row("statement", "", "path", "/v1/charges", "db_name", "", "messaging_system", ""));
+            }
+            if (sql.contains("attrs['xp.outcome']")) {
+                return List.of(row("n", 12L));
+            }
+            if (sql.contains("AND entry = 0") && sql.contains("LIMIT 1 BY trace_id")) {
+                return List.of(row("trace_id", "0123456789abcdef0123456789abcdef", "span_id", "aaaaaaaaaaaaaaa2", "ts_us", 1_799_999_000_000_000L,
+                        "service", "payments", "name", "POST", "duration_ns", 3_000_000_000L, "status", "ERROR", "http_status", 0L,
+                        "instance_id", "i-1", "container_id", "", "exception_type", ""));
+            }
+            return List.of();
+        };
+        List<ScopedSql> seen = new ArrayList<>();
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, seen));
+        XpApm.OperationDetail d = svc.operation(user, ACCOUNT, "payments", new TenantScopedQueryBuilder.OperationKey("CLIENT", "POST", 0, null, "192.0.2.10"),
+                TO.minusSeconds(24 * 3600), TO, null);
+
+        assertFalse(d.summary().entry(), "a call out is not one of the service's requests");
+        assertEquals("192.0.2.10", d.peer());
+        assertEquals("", d.dbSystem(), "no database recorded");
+        assertEquals(4, d.callersSample(), "24 hours: one trace in 4, as the map reads them");
+        assertEquals(3600, d.callers().get(0).calls(), "scaled back up");
+        assertEquals("POST /charge", d.callers().get(0).name());
+        assertNull(d.callers().get(1).name(), "calls with no request around them");
+        assertEquals(12, d.call().noResponse());
+        assertEquals("/v1/charges", d.call().path());
+        assertNull(d.call().statement());
+        assertEquals(2, samples.get(), "the latest hour first, then the whole range");
+        assertEquals("POST", d.failed().get(0).name());
+        assertEquals(3000.0, d.failed().get(0).durationMs());
+        assertTrue(seen.stream().noneMatch(q -> q.sql().contains("AND entry = 1 AND service = ? AND kind")), "no request search for a call");
+        ScopedSql callers = seen.stream().filter(q -> q.sql().contains("ASOF LEFT JOIN")).findFirst().orElseThrow();
+        assertTrue(callers.params().containsAll(List.of("payments", "CLIENT", "POST", "", "192.0.2.10", 4)), String.valueOf(callers.params()));
+
+        // A producer cannot go unanswered the way an HTTP call can: its no-response count is not read.
+        seen.clear();
+        svc.operation(user, ACCOUNT, "orders-api", new TenantScopedQueryBuilder.OperationKey("PRODUCER", "orders.created publish", 0, null, "kafka"),
+                TO.minusSeconds(3600), TO, null);
+        assertTrue(seen.stream().noneMatch(q -> q.sql().contains("attrs['xp.outcome']")));
+    }
+
+    @Test
+    void aCallOutShownByItsLookedUpNameKeepsTheAddressItWasRecordedAt() {
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("f_name AS name")) {
+                return List.of(row("entry", 0L, "held", 0L, "kind", "CLIENT", "name", "GET", "db_system", "", "peer", "3.213.224.246", "other", 0L,
+                        "n_calls", 10L, "n_errors", 0L, "t_ms", 50.0, "mx_ms", 9.0, "n_folded", 1L, "p50", 4.0, "p95", 8.0, "p99", 9.0));
+            }
+            if (sql.contains("FROM xp_dns_names")) {
+                return List.of(row("ip", "3.213.224.246", "name", "api.upwind.io", "seen_ms", 1_799_999_000_000L, "n_hosts", 1L));
+            }
+            return List.of();
+        };
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
+        XpApm.Operation call = svc.service(user, ACCOUNT, "web", TO.minusSeconds(3600), TO, null).callsOut().get(0);
+        assertEquals("api.upwind.io (3.213.224.246)", call.peer());
+        assertEquals("3.213.224.246", call.address(), "the drawer asks for the call by the address it was recorded at");
+    }
+
+    @Test
+    void anEndpointWithoutFailuresSkipsTheFailureQueriesAndOneWithoutRequestsIsNotFound() {
+        Function<String, List<Map<String, Object>>> data = sql -> sql.contains("n_hosts")
+                ? List.of(row("n_calls", 50L, "n_errors", 0L, "t_ms", 100.0, "mx_ms", 9.0, "p50", 1.0, "p95", 4.0, "p99", 8.0, "n_hosts", 1L, "last_min", 1L))
+                : List.of();
+        List<ScopedSql> seen = new ArrayList<>();
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, seen));
+        XpApm.OperationDetail d = svc.operation(user, ACCOUNT, "web", new TenantScopedQueryBuilder.OperationKey("SERVER", "GET /health", 2),
+                TO.minusSeconds(3600), TO, null);
+        assertTrue(d.errors().isEmpty() && d.failed().isEmpty());
+        assertTrue(d.summary().fromItself());
+        assertTrue(seen.stream().noneMatch(q -> q.sql().contains("AS template") || q.sql().contains("status = 'ERROR' ORDER BY")), "no failures to read");
+
+        ApmQueryService empty = new ApmQueryService(scopes, executor(sql -> sql.contains("n_hosts")
+                ? List.of(row("n_calls", 0L, "n_errors", 0L, "t_ms", 0.0, "mx_ms", 0.0, "n_hosts", 0L, "last_min", 0L)) : List.of(), new ArrayList<>()));
+        org.junit.jupiter.api.Assertions.assertThrows(com.xammer.cloud.xampulse.exception.XamPulseException.class, () -> empty.operation(user, ACCOUNT, "web",
+                new TenantScopedQueryBuilder.OperationKey("SERVER", "GET /gone", 0), TO.minusSeconds(3600), TO, null));
+    }
+
+    @Test
     void stepsKeepAboutAHundredAndTwentyPoints() {
         assertEquals(60, ApmQueryService.stepFor(3600));
         assertEquals(300, ApmQueryService.stepFor(6 * 3600));

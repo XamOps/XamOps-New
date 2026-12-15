@@ -8,7 +8,7 @@ import type {
   XpLogFacetsResponse, XpLogHistogramResponse, XpLogNoise, XpExplain, XpLogPatternsResponse, XpLogSearchResponse, XpMetricCatalogEntry,
   XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow, XpScope, XpSilence, XpStatus,
   XpTrustPanel, XpUsage, XpSetupOverview, XpInstanceCandidate, XpBucketCandidate, XpLogSource, XpAuditEntry, XpEvent, XpInvestigation, XpExposure, XpCostPerf, XpInfrastructure,
-  XpApmOverview, XpApmServiceDetail, XpApmTrace, XpApmTraceQuery, XpApmTraceRow, XpApmPeerCalls, XpApmServiceCalls,
+  XpApmOverview, XpApmServiceDetail, XpApmOperationDetail, XpApmOperationKey, XpApmTrace, XpApmTraceQuery, XpApmTraceRow, XpApmPeerCalls, XpApmServiceCalls,
 } from '../../types/xampulse';
 
 /** Do not retry client errors (4xx); retry transient failures once. */
@@ -170,6 +170,16 @@ export function useApmService(accountId: number | undefined, service: string | u
   return useQuery<XpApmServiceDetail, XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'apm-service', accountId, service, from, to, instanceId ?? null], enabled: accountId !== undefined && !!service,
     queryFn: () => xampulseApi.apmService(accountId as number, service as string, from, to, instanceId),
+  });
+}
+
+/** One endpoint or job of a service in the range (its drawer): numbers, series, failures grouped, where it ran, examples. */
+export function useApmOperation(accountId: number | undefined, service: string | undefined, op: XpApmOperationKey | undefined, from: string, to: string,
+  instanceId?: string): UseQueryResult<XpApmOperationDetail, XpApiError> {
+  return useQuery<XpApmOperationDetail, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'apm-operation', accountId, service, op?.kind, op?.name, op?.held, op?.dbSystem ?? null, op?.peer ?? null, from, to, instanceId ?? null],
+    enabled: accountId !== undefined && !!service && !!op,
+    queryFn: () => xampulseApi.apmOperation(accountId as number, service as string, op as XpApmOperationKey, from, to, instanceId),
   });
 }
 

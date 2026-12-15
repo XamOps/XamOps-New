@@ -82,6 +82,19 @@ class TenantScopedQueryBuilderTest {
         out.add(b.apmServiceSdks(s));
         out.add(b.apmServiceHosts(s, "svc" + SENTINEL));
         out.add(b.apmOperations(s, "svc" + SENTINEL));
+        TenantScopedQueryBuilder.OperationKey op = new TenantScopedQueryBuilder.OperationKey("SERVER", "GET /x" + SENTINEL, 0);
+        out.add(b.apmOperationSummary(s, "svc" + SENTINEL, op));
+        out.add(b.apmOperationSeries(s, "svc" + SENTINEL, op, 300));
+        out.add(b.apmOperationErrors(s, "svc" + SENTINEL, op, 20));
+        out.add(b.apmOperationPlaces(s, "svc" + SENTINEL, op));
+        TenantScopedQueryBuilder.OperationKey call = new TenantScopedQueryBuilder.OperationKey("CLIENT", "SELECT x" + SENTINEL, 0, "pg" + SENTINEL, "db" + SENTINEL);
+        out.add(b.apmOperationSummary(s, "svc" + SENTINEL, call));
+        out.add(b.apmOperationErrors(s, "svc" + SENTINEL, call, 20));
+        out.add(b.apmCallSearch(s, "svc" + SENTINEL, call, true, TenantScopedQueryBuilder.TraceSort.RECENT, 10));
+        out.add(b.apmCallSample(s, "svc" + SENTINEL, call));
+        out.add(b.apmCallNoResponse(s, "svc" + SENTINEL, call));
+        out.add(b.apmCallCallers(s, "svc" + SENTINEL, call, 1));
+        out.add(b.apmCallCallers(s, "svc" + SENTINEL, call, 4));
         out.add(b.apmSeries(s, "svc" + SENTINEL, "GET /x" + SENTINEL, 300));
         out.add(b.apmCallsOut(s));
         out.add(b.apmServiceSummary(s, "svc" + SENTINEL));
@@ -215,6 +228,53 @@ class TenantScopedQueryBuilderTest {
         assertEquals(50, capped.params().get(capped.params().size() - 1));
         assertThrows(RuntimeException.class, () -> b.facetAll(s, null, LogField.TRACE_ID));
         assertThrows(RuntimeException.class, () -> b.facetAll(s, null, LogField.ATTR));
+    }
+
+    @Test
+    void anEndpointIsReadByItsServiceKindNameAndHeldAndOnlyEntrySpans() {
+        QueryScope s = scope(List.of(11L));
+        TenantScopedQueryBuilder.OperationKey op = new TenantScopedQueryBuilder.OperationKey("SERVER", "POST /charge", 2);
+        for (ScopedSql q : List.of(b.apmOperationSummary(s, "payments", op), b.apmOperationSeries(s, "payments", op, 60),
+                b.apmOperationErrors(s, "payments", op, 20), b.apmOperationPlaces(s, "payments", op))) {
+            assertTrue(q.sql().contains("AND entry = 1 AND service = ? AND kind = ? AND name = ? AND held = ?"), q.sql());
+            assertTrue(q.params().containsAll(List.of("payments", "SERVER", "POST /charge", 2)), String.valueOf(q.params()));
+        }
+        ScopedSql errors = b.apmOperationErrors(s, "payments", op, 500);
+        assertTrue(errors.sql().contains("status = 'ERROR'") && errors.sql().contains("GROUP BY ex_type, template, http_status"), errors.sql());
+        assertEquals(50, errors.params().get(errors.params().size() - 1), "at most 50 groups");
+        assertThrows(IllegalArgumentException.class, () -> b.apmOperationSeries(s, "payments", op, 7));
+        // Bad kinds, names and held values never reach SQL; an endpoint has no destination.
+        assertThrows(RuntimeException.class, () -> new TenantScopedQueryBuilder.OperationKey("server' OR 1=1", "x", 0));
+        assertThrows(RuntimeException.class, () -> new TenantScopedQueryBuilder.OperationKey("SERVER", "", 0));
+        assertThrows(RuntimeException.class, () -> new TenantScopedQueryBuilder.OperationKey("SERVER", "x", 3));
+        assertThrows(RuntimeException.class, () -> new TenantScopedQueryBuilder.OperationKey("SERVER", "x", 0, "postgresql", null));
+        assertThrows(IllegalArgumentException.class, () -> b.apmCallSearch(s, "payments", op, false, TenantScopedQueryBuilder.TraceSort.SLOWEST, 10),
+                "a call search is for calls out only");
+    }
+
+    @Test
+    void aCallOutIsReadByItsDestinationTooAndOnlyFromClientAndProducerSpans() {
+        QueryScope s = scope(List.of(11L));
+        TenantScopedQueryBuilder.OperationKey call = new TenantScopedQueryBuilder.OperationKey("CLIENT", "SELECT xamops.orders", 0, "postgresql", "demo-orders-db");
+        assertTrue(call.callOut());
+        for (ScopedSql q : List.of(b.apmOperationSummary(s, "orders-api", call), b.apmOperationErrors(s, "orders-api", call, 20),
+                b.apmOperationPlaces(s, "orders-api", call), b.apmCallSearch(s, "orders-api", call, true, TenantScopedQueryBuilder.TraceSort.RECENT, 10),
+                b.apmCallSample(s, "orders-api", call), b.apmCallNoResponse(s, "orders-api", call), b.apmCallCallers(s, "orders-api", call, 1))) {
+            assertTrue(q.sql().contains("AND entry = 0 AND service = ? AND kind = ? AND name = ? AND held = ? AND db_system = ? AND peer = ?"), q.sql());
+            assertTrue(q.params().containsAll(List.of("orders-api", "CLIENT", "SELECT xamops.orders", 0, "postgresql", "demo-orders-db")), String.valueOf(q.params()));
+            ClickHouseExecutor.validate(q);
+        }
+        // No destination recorded is a destination too: the empty one, never "any".
+        TenantScopedQueryBuilder.OperationKey bare = new TenantScopedQueryBuilder.OperationKey("CLIENT", "POST", 0, null, null);
+        assertEquals("", bare.peer());
+        assertTrue(b.apmOperationSummary(s, "web", bare).params().containsAll(List.of("POST", "")));
+        ScopedSql callers = b.apmCallCallers(s, "orders-api", call, 4);
+        assertTrue(callers.sql().contains("ASOF LEFT JOIN") && callers.sql().contains("c.ts >= s.ts"), callers.sql());
+        assertEquals(2, callers.sql().split("cityHash64\\(trace_id\\) % \\? = 0", -1).length - 1, "both sides sampled alike");
+        assertTrue(b.apmCallNoResponse(s, "web", bare).sql().contains("attrs['xp.outcome'] != ''"));
+        assertThrows(IllegalArgumentException.class, () -> b.apmCallCallers(s, "orders-api", call, 0));
+        assertThrows(RuntimeException.class, () -> new TenantScopedQueryBuilder.OperationKey("CLIENT", "x", 0, "pg\u0000", "db"));
+        assertThrows(RuntimeException.class, () -> new TenantScopedQueryBuilder.OperationKey("PRODUCER", "x", 0, null, "q".repeat(300)));
     }
 
     @Test

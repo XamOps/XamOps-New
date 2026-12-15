@@ -4,7 +4,7 @@
  * then, which fails the checkout up the chain. Deterministic, built with the server's rules. DEMO figures.
  */
 import type {
-  XpApmMapEdge, XpApmMapNode, XpApmOperation, XpApmOverview, XpApmPeerCall, XpApmPeerCalls, XpApmPoint, XpApmService, XpApmServiceCalls, XpApmServiceDetail, XpApmSpan, XpApmTrace, XpApmTraceRow,
+  XpApmErrorGroup, XpApmMapEdge, XpApmMapNode, XpApmOperation, XpApmOperationDetail, XpApmOverview, XpApmPeerCall, XpApmPeerCalls, XpApmPoint, XpApmService, XpApmServiceCalls, XpApmServiceDetail, XpApmSpan, XpApmTrace, XpApmTraceRow,
 } from '../types/xampulse';
 
 const ACCOUNT_ID = 1;
@@ -240,6 +240,124 @@ export function apmServiceCalls(caller: string, callee: string, from: number, to
       exampleAt: new Date(to - (errors ? 4 : 1) * 37_000).toISOString(), exampleFailed: errors > 0 };
   });
   return { accountId: ACCOUNT_ID, caller, callee, calls };
+}
+
+/**
+ * One demo endpoint's drawer, from the same rows its service page lists: its series scaled from the service's, its
+ * failures grouped from the demo traces' error messages as the server groups them, where it ran, and examples.
+ */
+export function apmOperation(service: string, kind: string, name: string, from: number, to: number, host?: string, dbSystem?: string, peer?: string): XpApmOperationDetail | null {
+  if (kind === 'CLIENT' || kind === 'PRODUCER') return apmCallOut(service, kind, name, dbSystem ?? '', peer ?? '', from, to, host);
+  const detail = apmService(service, from, to, host);
+  const row = detail?.endpoints.find((o) => o.name === name && o.kind === kind);
+  if (!detail || !row || !row.calls) return null;
+  const all = detail.summary;
+  const share = all?.calls ? row.calls / all.calls : 0;
+  const errShare = all?.errors ? row.errors / all.errors : 0;
+  const lat = (v: number | undefined, of: number | undefined) => (v == null || !of ? undefined : round(v * ((row.p95Ms ?? 0) / of)));
+  const series = detail.series.map((p) => ({ t: p.t, perMinute: round(p.perMinute * share), errorsPerMinute: round(p.errorsPerMinute * errShare),
+    p50Ms: lat(p.p50Ms, all?.p95Ms), p95Ms: lat(p.p95Ms, all?.p95Ms), p99Ms: lat(p.p99Ms, all?.p95Ms) }));
+  const rows = apmTraces(from, to, { service, operation: name, limit: 200 }).filter((r) => !host || r.instanceId === host);
+  const failedRows = rows.filter((r) => r.status === 'ERROR').sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts));
+  const groups = new Map<string, { g: XpApmErrorGroup; n: number; hosts: Set<string> }>();
+  failedRows.forEach((r) => {
+    const entry = apmTrace(r.traceId, Date.parse(r.ts))?.spans.find((s) => s.spanId === r.spanId);
+    const text = entry?.exceptionMessage ?? entry?.statusMessage ?? '';
+    const message = failureTemplate(text);
+    const k = `${r.exceptionType ?? ''}|${message ?? ''}|${r.httpStatus ?? 0}`;
+    const cur = groups.get(k);
+    if (cur) {
+      cur.n += 1;
+      cur.hosts.add(r.instanceId ?? '');
+      cur.g.firstSeen = r.ts;
+    } else {
+      groups.set(k, { n: 1, hosts: new Set([r.instanceId ?? '']), g: { exceptionType: r.exceptionType, message, sample: text || undefined, httpStatus: r.httpStatus, count: 0, hosts: 0,
+        instanceId: r.instanceId, containerName: r.containerName, firstSeen: r.ts, lastSeen: r.ts, exampleTraceId: r.traceId, exampleAt: r.ts } });
+    }
+  });
+  // The demo traces are a sample of the requests: each group's count is its share of the endpoint's failures.
+  const errors = [...groups.values()].map(({ g, n, hosts }) => ({ ...g, count: Math.max(1, Math.round((row.errors * n) / failedRows.length)), hosts: hosts.size }))
+    .sort((a, b) => b.count - a.count);
+  const places = SERVICES.find((s) => s.name === service)?.container;
+  return { accountId: ACCOUNT_ID, service, kind, name, held: 0, from: new Date(from).toISOString(), to: new Date(to).toISOString(), stepSec: detail.stepSec,
+    summary: { ...row, timeSharePct: 0 }, series, errors,
+    places: detail.hosts.map((h) => ({ instanceId: h.instanceId, containerName: places, containerId: places ? 'ab'.repeat(32) : undefined,
+      calls: Math.round(row.calls / detail.hosts.length), errors: Math.round(row.errors / detail.hosts.length), p95Ms: row.p95Ms })),
+    slowest: [...rows].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10), failed: failedRows.slice(0, 10) };
+}
+
+/** A failure's message with its numbers and ids as '#', as the server groups them. */
+const failureTemplate = (text: string): string | undefined => text.replace(/[0-9a-fA-F]{8,}(-[0-9a-fA-F]{4,})*/g, '#').replace(/[0-9]+/g, '#') || undefined;
+
+/**
+ * One demo call out's drawer, from the demo traces: each matching client or producer span, the request of the same
+ * service it was made in (its nearest entry ancestor), what it sent and why it failed. The traces are a sample of the
+ * calls, so counts are scaled to the call's row on the service page. DEMO figures.
+ */
+function apmCallOut(service: string, kind: string, name: string, dbSystem: string, peer: string, from: number, to: number, host?: string): XpApmOperationDetail | null {
+  const detail = apmService(service, from, to, host);
+  const row = detail?.callsOut.find((o) => o.kind === kind && o.name === name && (o.dbSystem ?? '') === dbSystem && (o.peer ?? '') === peer);
+  if (!detail || !row || !row.calls) return null;
+  const max = Math.min(200, Math.max(1, Math.floor((to - from) / 37_000)));
+  const seen: { span: XpApmSpan; trace: XpApmTrace; caller?: XpApmSpan }[] = [];
+  for (let i = 1; i <= max; i++) {
+    const t = checkout(i, to);
+    const byId = new Map(t.spans.map((s) => [s.spanId, s]));
+    t.spans.filter((s) => s.service === service && s.kind === kind && s.name === name && (s.dbSystem ?? '') === dbSystem && (s.peer ?? '') === peer
+      && Date.parse(s.ts) >= from && (!host || s.instanceId === host)).forEach((span) => {
+      let up = span.parentSpanId ? byId.get(span.parentSpanId) : undefined;
+      while (up && !(up.service === service && (up.kind === 'SERVER' || up.kind === 'CONSUMER'))) up = up.parentSpanId ? byId.get(up.parentSpanId) : undefined;
+      seen.push({ span, trace: t, caller: up });
+    });
+  }
+  if (!seen.length) return null;
+  const scale = row.calls / seen.length;
+  const asRow = ({ span, trace }: { span: XpApmSpan; trace: XpApmTrace }): XpApmTraceRow => ({ accountId: ACCOUNT_ID, traceId: trace.traceId, spanId: span.spanId, ts: span.ts,
+    service, name, durationMs: round(span.durationMs), status: span.status === 'ERROR' ? 'ERROR' : 'UNSET', httpStatus: span.httpStatus, instanceId: span.instanceId,
+    containerName: span.containerName, exceptionType: span.exceptionType, spans: trace.spans.length, services: trace.services });
+  const failed = seen.filter((x) => x.span.status === 'ERROR').sort((a, b) => Date.parse(b.span.ts) - Date.parse(a.span.ts));
+  const groups = new Map<string, { g: XpApmErrorGroup; n: number; hosts: Set<string> }>();
+  failed.forEach(({ span, trace }) => {
+    const text = span.exceptionMessage ?? span.statusMessage ?? '';
+    const message = failureTemplate(text);
+    const k = `${span.exceptionType ?? ''}|${message ?? ''}|${span.httpStatus ?? 0}`;
+    const cur = groups.get(k);
+    if (cur) {
+      cur.n += 1;
+      cur.hosts.add(span.instanceId ?? '');
+      cur.g.firstSeen = span.ts;
+    } else {
+      groups.set(k, { n: 1, hosts: new Set([span.instanceId ?? '']), g: { exceptionType: span.exceptionType, message, sample: text || undefined, httpStatus: span.httpStatus,
+        count: 0, hosts: 0, instanceId: span.instanceId, containerName: span.containerName, firstSeen: span.ts, lastSeen: span.ts, exampleTraceId: trace.traceId, exampleAt: span.ts } });
+    }
+  });
+  const errors = [...groups.values()].map(({ g, n, hosts }) => ({ ...g, count: Math.max(1, Math.round((row.errors * n) / failed.length)), hosts: hosts.size }))
+    .sort((a, b) => b.count - a.count);
+  const byCaller = new Map<string, { kind?: string; name?: string; n: number; e: number; ms: number[] }>();
+  seen.forEach(({ span, caller }) => {
+    const k = caller ? `${caller.kind}:${caller.name}` : '';
+    const c = byCaller.get(k) ?? { kind: caller?.kind, name: caller?.name, n: 0, e: 0, ms: [] };
+    c.n += 1;
+    if (span.status === 'ERROR') c.e += 1;
+    c.ms.push(span.durationMs);
+    byCaller.set(k, c);
+  });
+  const p95 = (ms: number[]) => round([...ms].sort((a, b) => a - b)[Math.min(ms.length - 1, Math.floor(ms.length * 0.95))]);
+  const latest = [...seen].sort((a, b) => Date.parse(b.span.ts) - Date.parse(a.span.ts))[0].span;
+  const container = SERVICES.find((s) => s.name === service)?.container;
+  return { accountId: ACCOUNT_ID, service, kind, name, held: 0, from: new Date(from).toISOString(), to: new Date(to).toISOString(), stepSec: detail.stepSec,
+    summary: { ...row, timeSharePct: 0 },
+    series: detail.series.map((p) => ({ t: p.t, perMinute: round(p.perMinute * (row.calls / Math.max(1, detail.summary?.calls ?? 1))),
+      errorsPerMinute: row.errors ? round(p.errorsPerMinute * (row.errors / Math.max(1, detail.summary?.errors ?? 1))) : 0,
+      p50Ms: row.p50Ms, p95Ms: round((row.p95Ms ?? 0) * ((p.p95Ms ?? 0) / Math.max(1, detail.summary?.p95Ms ?? 1))), p99Ms: row.p99Ms })),
+    errors,
+    places: detail.hosts.map((h) => ({ instanceId: h.instanceId, containerName: container, containerId: container ? 'ab'.repeat(32) : undefined,
+      calls: Math.round(row.calls / detail.hosts.length), errors: Math.round(row.errors / detail.hosts.length), p95Ms: row.p95Ms })),
+    slowest: [...seen].sort((a, b) => b.span.durationMs - a.span.durationMs).slice(0, 10).map(asRow), failed: failed.slice(0, 10).map(asRow),
+    dbSystem, peer, call: { noResponse: 0, statement: latest.dbStatement, path: latest.urlPath, dbName: latest.dbName, messagingSystem: latest.messagingSystem },
+    callers: [...byCaller.values()].sort((a, b) => b.n - a.n).map((c) => ({ kind: c.kind, name: c.name, held: 0, calls: Math.round(c.n * scale),
+      errors: Math.round(c.e * scale), p95Ms: p95(c.ms) })),
+    callersSample: 1 };
 }
 
 export function apmTraces(from: number, to: number, q: { service?: string; operation?: string; errors?: boolean; minMs?: number; sort?: string; limit?: number }): XpApmTraceRow[] {

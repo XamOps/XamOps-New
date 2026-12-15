@@ -141,3 +141,20 @@ button.xp-wf__toggle:focus-visible, .xp-wf__label:focus-visible { outline: 2px s
 .xp-apm-folded td { font-style: italic; }
 /* The latest failure's message under a request's outcome: one line, the whole of it on hover. */
 .xp-apm-errmsg { display: block; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
+
+/* One endpoint's drawer: its summary line, numbers and trend, failures and log patterns as cards (as the Logs Noise view lists findings). */
+.xp-apm-op__name { font-size: 15px; overflow-wrap: anywhere; }
+.xp-apm-op__lead { margin: 0; font-size: 13px; line-height: 1.5; color: var(--xp-text); }
+.xp-apm-op__charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+.xp-apm-op__section { display: grid; gap: 8px; min-width: 0; }
+.xp-apm-op__section h3 { margin: 0; font-size: 13px; }
+.xp-apm-op__group { display: grid; gap: 6px; min-width: 0; }
+.xp-apm-op__group + .xp-apm-op__group { margin-top: 10px; }
+.xp-apm-op__group h4 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--xp-muted); font-weight: 600; }
+.xp-apm-op__note { margin: 0; font-size: 12px; color: var(--xp-muted); overflow-wrap: anywhere; }
+.xp-apm-op__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.xp-apm-op__item { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--xp-edge); border-radius: var(--xp-radius, 10px); background: var(--xp-surface); min-width: 0; }
+.xp-apm-op__tpl { font-family: var(--xp-mono, ui-monospace, monospace); font-size: 12px; color: var(--xp-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.xp-apm-op__meta { font-size: 12px; color: var(--xp-muted); overflow-wrap: anywhere; }
+.xp-apm-op__sql { margin: 0; max-height: 200px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.xp-apm-op__context [data-anchor='true'] { background: color-mix(in srgb, var(--xp-accent) 22%, transparent); font-weight: 700; }

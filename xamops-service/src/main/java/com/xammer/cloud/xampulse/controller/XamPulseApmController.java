@@ -61,6 +61,24 @@ public class XamPulseApmController {
         return apm.serviceChanges(user, accountId, name(service, "service"), from, to, instance(instanceId));
     }
 
+    /**
+     * One endpoint or job of a service, or one of its calls out: its numbers and series, its failures grouped, where it
+     * ran and examples. A call out (kind CLIENT or PRODUCER) is also named by its dbSystem and peer as recorded (either
+     * may be absent), and says what it sent and which endpoints made it.
+     */
+    @GetMapping("/services/{service}/operation")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public XpApm.OperationDetail operation(@AuthenticationPrincipal ClientUserDetails user, @PathVariable String service, @RequestParam Long accountId,
+                                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+                                           @RequestParam String kind, @RequestParam String name, @RequestParam(defaultValue = "0") int held,
+                                           @RequestParam(required = false) String dbSystem, @RequestParam(required = false) String peer,
+                                           @RequestParam(required = false) String instanceId) {
+        return apm.operation(user, accountId, name(service, "service"),
+                new TenantScopedQueryBuilder.OperationKey(kind == null ? null : kind.toUpperCase(Locale.ROOT), name(name, "operation"), held, dbSystem, peer),
+                from, to, instance(instanceId));
+    }
+
     @GetMapping("/peer-calls")
     @PreAuthorize(XamPulseRoles.VIEWER)
     public XpApm.PeerCalls peerCalls(@AuthenticationPrincipal ClientUserDetails user, @RequestParam Long accountId,

@@ -11,14 +11,16 @@ import { TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/cha
 import ServiceFlowMap, { mapEdgeKey } from '../../components/XamPulse/apm/ServiceFlowMap';
 import { TraceView } from '../../components/XamPulse/apm/TraceView';
 import { TraceSetupHelp } from '../../components/XamPulse/apm/TraceSetupHelp';
+import { ErrorRate, TraceTable, pct } from '../../components/XamPulse/apm/ApmParts';
+import { OperationDrawer, operationKeyOf } from '../../components/XamPulse/apm/OperationDrawer';
+import { isCallOut } from '../../utils/xampulse/apmOperation';
 import { xamPulseHostPath, xamPulsePath } from '../../constants/xampulseTabs';
 import { formatAgo, formatClock, formatCount } from '../../utils/xampulse/format';
 import { around, changePct, COMPARE_MIN_CALLS, edgeLabel, endpointChanges, endpointDelta, errorHealth, formatMs, formatPerMin, mapServiceCounts, namedAddresses, opKey, tracedBy, visibleMap } from '../../utils/xampulse/apm';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
-import type { XpApmComparison, XpApmMapEdge, XpApmMapNode, XpApmMember, XpApmOperation, XpApmOverview, XpApmPeerCalls, XpApmService, XpApmServiceCall, XpApmTraceRow } from '../../types/xampulse';
+import type { XpApmComparison, XpApmMapEdge, XpApmMapNode, XpApmMember, XpApmOperation, XpApmOperationKey, XpApmOverview, XpApmPeerCalls, XpApmService, XpApmServiceCall, XpApmTraceRow } from '../../types/xampulse';
 import '../../styles/xampulse-apm.css';
 
-const pct = (v: number) => `${v < 10 && v > 0 ? v.toFixed(1) : Math.round(v)}%`;
 const withParams = (path: string, values: Record<string, string | number | undefined>): string => {
   const extra = new URLSearchParams();
   Object.entries(values).forEach(([k, v]) => { if (v !== undefined && v !== '') extra.set(k, String(v)); });
@@ -37,15 +39,16 @@ function useApmParams() {
     Object.entries(patch).forEach(([k, v]) => { if (v === null || v === '') next.delete(k); else next.set(k, String(v)); });
     navigate({ pathname: location.pathname, search: `?${next.toString()}` }, { state: inPageState(location) });
   };
+  // The open drawer's endpoint or call: its kind, name and held (0, 1 or 2), and a call's destination (an empty one is
+  // left out of the URL), so a link opens the same one.
+  const opName = sp.get('op');
+  const opKind = sp.get('opKind');
+  const opHeld = Number(sp.get('opHeld') ?? 0);
+  const opBase = opName && opKind ? { kind: opKind, name: opName, held: [0, 1, 2].includes(opHeld) ? opHeld : 0 } : undefined;
+  const op: XpApmOperationKey | undefined = opBase && isCallOut(opBase.kind) ? { ...opBase, dbSystem: sp.get('opDb') ?? '', peer: sp.get('opPeer') ?? '' } : opBase;
   return { service: sp.get('service') ?? undefined, serviceAccount: num('serviceAccount'), host: sp.get('host') ?? undefined,
-    trace: sp.get('trace') ?? undefined, traceAccount: num('traceAccount'), at: sp.get('at') ?? undefined, set };
+    trace: sp.get('trace') ?? undefined, traceAccount: num('traceAccount'), at: sp.get('at') ?? undefined, op, set };
 }
-
-const ErrorRate: React.FC<{ errors: number; calls: number }> = ({ errors, calls }) => {
-  const r = calls ? (errors * 100) / calls : 0;
-  const h = errorHealth(r, calls);
-  return <span className="xp-num" data-status={h === 'CRIT' ? 'critical' : h === 'WARN' ? 'warning' : undefined}>{calls ? pct(r) : '—'}</span>;
-};
 
 /** The services list: requests, errors and latency of each, busiest first. */
 const ServiceTable: React.FC<{ services: XpApmService[]; multiAccount: boolean; onOpen: (s: XpApmService) => void }> = ({ services, multiAccount, onOpen }) => (
@@ -73,30 +76,6 @@ const ServiceTable: React.FC<{ services: XpApmService[]; multiAccount: boolean; 
   </table></div>
 );
 
-const TraceTable: React.FC<{ rows: XpApmTraceRow[]; label: string; onOpen: (r: XpApmTraceRow) => void; empty: string }> = ({ rows, label, onOpen, empty }) => {
-  const ctx = useViewContext();
-  return rows.length === 0 ? <p className="xp-muted" style={{ margin: 0 }}>{empty}</p> : (
-    <div className="xp-table-wrap"><table className="xp-table">
-      <caption className="xp-sr">{label}</caption>
-      <thead><tr><th scope="col">When</th><th scope="col">Request or job</th><th scope="col" className="xp-num">Took</th><th scope="col">Result</th><th scope="col">Size</th><th scope="col">Host</th></tr></thead>
-      <tbody>{rows.map((r) => (
-        <tr key={r.traceId}>
-          <td className="xp-mono xp-muted">{formatClock(r.ts)}</td>
-          <td><button type="button" className="xp-linkbtn" onClick={() => onOpen(r)}>{r.name}</button>{r.containerName ? <span className="xp-muted"> · {r.containerName}</span> : null}</td>
-          <td className="xp-num xp-mono">{formatMs(r.durationMs)}</td>
-          <td>{r.status === 'ERROR'
-            ? <span className="xp-pill xp-pill--crit">{r.httpStatus ? `${r.httpStatus} ` : ''}{r.exceptionType ? r.exceptionType.split('.').pop() : 'Failed'}</span>
-            : <span className="xp-muted">{r.httpStatus ?? 'OK'}</span>}</td>
-          <td className="xp-muted">{r.spans != null ? `${r.spans} spans${r.services && r.services > 1 ? `, ${r.services} services` : ''}` : '—'}</td>
-          <td className="xp-mono xp-muted">{r.instanceId
-            ? <Link to={ctx.link(xamPulseHostPath(r.instanceId, r.accountId), around(r.ts, 15 * 60_000, 15 * 60_000))} title="The server's CPU, memory and logs around this request">{r.instanceId}</Link>
-            : '—'}</td>
-        </tr>
-      ))}</tbody>
-    </table></div>
-  );
-};
-
 /** How one endpoint moved against the same window earlier: its p95 change, and its error rate when that moved. */
 const CompareCell: React.FC<{ op: XpApmOperation; before?: XpApmOperation; label: string }> = ({ op, before, label }) => {
   const d = endpointDelta(op, before);
@@ -121,7 +100,22 @@ const CompareCell: React.FC<{ op: XpApmOperation; before?: XpApmOperation; label
   );
 };
 
-const OperationTable: React.FC<{ ops: XpApmOperation[]; label: string; out?: boolean; minutes: number; compare?: { label: string; before: Map<string, XpApmOperation> } }> = ({ ops, label, out, minutes, compare }) => (
+/** Rows per page in the Endpoints and jobs and Calls out tables. */
+export const OPERATIONS_PER_PAGE = 15;
+
+/**
+ * A service's endpoints and jobs, or its calls out, OPERATIONS_PER_PAGE at a time. The page is kept while the data
+ * refreshes (clamped when the list shrinks); the caller's `key` starts it over for another service or host.
+ */
+export const OperationTable: React.FC<{ ops: XpApmOperation[]; label: string; out?: boolean; minutes: number; compare?: { label: string; before: Map<string, XpApmOperation> };
+  /** Opens a row's drawer; the folded row of the least busy is no one operation and does not open. */
+  onOpen?: (o: XpApmOperation) => void }> = ({ ops, label, out, minutes, compare, onOpen }) => {
+  const [page, setPage] = useState(0);
+  const pages = Math.max(1, Math.ceil(ops.length / OPERATIONS_PER_PAGE));
+  const current = Math.min(page, pages - 1);
+  const start = current * OPERATIONS_PER_PAGE;
+  const shown = ops.slice(start, start + OPERATIONS_PER_PAGE);
+  return <>
   <div className="xp-table-wrap"><table className="xp-table">
     <caption className="xp-sr">{label}</caption>
     <thead><tr>
@@ -130,9 +124,12 @@ const OperationTable: React.FC<{ ops: XpApmOperation[]; label: string; out?: boo
       {compare && <th scope="col" title={`p95 against the same hours ${compare.label}, judged only with ${COMPARE_MIN_CALLS}+ requests in both`}>vs {compare.label}</th>}
       <th scope="col" title={out ? 'Time in this call, as a share of the time the service spent on its requests and jobs' : 'Share of the time the service spent on its requests and jobs'}>Time</th>
     </tr></thead>
-    <tbody>{ops.map((o) => (
-      <tr key={`${o.kind}:${o.name}:${o.dbSystem ?? ''}:${o.peer ?? ''}`} className={o.folded ? 'xp-apm-folded' : undefined}>
-        <td>{o.folded ? <span className="xp-muted" title="The least busy, beyond what is listed one by one: their calls, errors and time are exact, their percentiles over all of them">{o.name}</span> : o.name}
+    <tbody>{shown.map((o) => (
+      <tr key={`${o.kind}:${o.name}:${o.dbSystem ?? ''}:${o.peer ?? ''}:${o.held ? 1 : 0}${o.fromItself ? 1 : 0}`} className={o.folded ? 'xp-apm-folded' : undefined}
+        data-clickable={onOpen && !o.folded ? 'true' : undefined}
+        onClick={onOpen && !o.folded ? (event) => { if (!(event.target as HTMLElement).closest('a, button')) onOpen(o); } : undefined}>
+        <td>{o.folded ? <span className="xp-muted" title="The least busy, beyond what is listed one by one: their calls, errors and time are exact, their percentiles over all of them">{o.name}</span>
+          : onOpen ? <button type="button" className="xp-linkbtn" onClick={() => onOpen(o)} title="Its errors, related logs, where it ran and example requests">{o.name}</button> : o.name}
           {out && (o.dbSystem || o.peer) ? <span className="xp-muted"> · {[o.dbSystem, o.peer].filter(Boolean).join(' on ')}</span> : null}
           {!out && o.kind !== 'SERVER' ? <span className="xp-muted"> · {o.kind === 'CONSUMER' ? 'message' : 'job'}</span> : null}
           {o.fromItself
@@ -147,10 +144,22 @@ const OperationTable: React.FC<{ ops: XpApmOperation[]; label: string; out?: boo
       </tr>
     ))}</tbody>
   </table></div>
-);
+  {pages > 1 && (
+    <nav className="xp-pagination" aria-label={out ? 'Calls out pages' : 'Endpoint and job pages'}>
+      <span className="xp-pagination__range" role="status">{start + 1}–{start + shown.length} of {ops.length}</span>
+      <button type="button" className="xp-btn xp-btn--sm" disabled={current === 0} onClick={() => setPage(current - 1)}>Previous</button>
+      <button type="button" className="xp-btn xp-btn--sm" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Next</button>
+    </nav>
+  )}
+  </>;
+};
 
 /** One service: requests, errors and latency over time, its endpoints, what it calls, its hosts and its traces. */
-const ServiceView: React.FC<{ accountId: number; service: string; host?: string; onBack: () => void; onTrace: (r: XpApmTraceRow) => void }> = ({ accountId, service, host, onBack, onTrace }) => {
+const ServiceView: React.FC<{ accountId: number; service: string; host?: string; onBack: () => void; onTrace: (r: XpApmTraceRow) => void;
+  /** The endpoint whose drawer is open, and opening or closing one. */
+  op?: XpApmOperationKey; onOp: (op: XpApmOperationKey | null) => void;
+  /** A trace drawer is open over the page: the endpoint's drawer waits under it and comes back when it closes. */
+  traceOpen: boolean }> = ({ accountId, service, host, onBack, onTrace, op, onOp, traceOpen }) => {
   const ctx = useViewContext();
   const q = useApmService(accountId, service, ctx.from, ctx.to, host);
   const [list, setList] = useState<'slowest' | 'failed' | 'search'>('slowest');
@@ -158,6 +167,8 @@ const ServiceView: React.FC<{ accountId: number; service: string; host?: string;
   const [operation, setOperation] = useState('');
   const search = useApmTraces(accountId, ctx.from, ctx.to, { service, operation: operation || undefined, minMs: Number(minMs) || undefined, sort: 'SLOWEST', limit: 50 }, list === 'search');
   const minutes = Math.max(1, (ctx.toMs - ctx.fromMs) / 60_000);
+  // Another service or host starts the endpoint and calls-out tables over at their first page.
+  const pageKey = `${accountId}:${service}:${host ?? ''}`;
   const changes = useApmServiceChanges(accountId, service, ctx.from, ctx.to, host);
   const markers = useMemo(() => changeMarkers(changes.data), [changes.data]);
   // Compared with the same hours yesterday by default (when the range allows it), last week, or nothing.
@@ -166,6 +177,11 @@ const ServiceView: React.FC<{ accountId: number; service: string; host?: string;
   const cmp = compareWith === 'off' ? undefined : comparisons.find((c) => c.label === (compareWith ?? comparisons[0]?.label));
   const before = useMemo(() => new Map((cmp?.endpoints ?? []).map((o) => [opKey(o), o])), [cmp]);
   const moved = useMemo(() => (cmp && q.data ? endpointChanges(q.data.endpoints, cmp.endpoints) : []), [cmp, q.data]);
+  // The open call's row, for its destination as the table shows it (with the name its address was looked up as).
+  const callRow = op && isCallOut(op.kind) ? q.data?.callsOut.find((o) => {
+    const k = operationKeyOf(o);
+    return !o.folded && k.kind === op.kind && k.name === op.name && k.held === op.held && k.dbSystem === op.dbSystem && k.peer === op.peer;
+  }) : undefined;
   const series = useMemo(() => {
     const pts = q.data?.series ?? [];
     const req: ChartSeries[] = [
@@ -222,8 +238,8 @@ const ServiceView: React.FC<{ accountId: number; service: string; host?: string;
                     <ul>{moved.map((m) => <li key={`${m.what}:${m.name}`} data-status={m.what === 'more errors' ? 'critical' : m.what === 'slower' ? 'warning' : undefined}>{m.text}</li>)}</ul></div>
                 : <p className="xp-muted" style={{ margin: '0 0 8px', fontSize: 12.5 }}>No endpoint changed much against the same hours {cmp.label} (at least {COMPARE_MIN_CALLS} requests in both, and 25% and 10 ms, or 2 points of errors).</p>
             )}
-            {q.data.endpoints.length ? <OperationTable ops={q.data.endpoints} label="Endpoints and jobs of this service, most time first" minutes={minutes}
-                compare={cmp ? { label: cmp.label, before } : undefined} />
+            {q.data.endpoints.length ? <OperationTable key={pageKey} ops={q.data.endpoints} label="Endpoints and jobs of this service, most time first" minutes={minutes}
+                compare={cmp ? { label: cmp.label, before } : undefined} onOpen={(o) => onOp(operationKeyOf(o))} />
               : <p className="xp-muted" style={{ margin: 0 }}>No requests or jobs started in this service in the range.</p>}
             {q.data.endpoints.some((o) => o.held) && (
               <p className="xp-muted" style={{ margin: '8px 0 0', fontSize: 12 }}>
@@ -234,7 +250,8 @@ const ServiceView: React.FC<{ accountId: number; service: string; host?: string;
             )}
           </Card>
           <Card title="Calls out">
-            {q.data.callsOut.length ? <OperationTable out ops={q.data.callsOut} label="Calls this service made to databases, queues and other services" minutes={minutes} />
+            {q.data.callsOut.length ? <OperationTable key={pageKey} out ops={q.data.callsOut} label="Calls this service made to databases, queues and other services" minutes={minutes}
+                onOpen={(o) => onOp(operationKeyOf(o))} />
               : <p className="xp-muted" style={{ margin: 0 }}>No calls to databases, queues or other services were seen.</p>}
           </Card>
           <Card title="Requests" actions={(
@@ -274,6 +291,11 @@ const ServiceView: React.FC<{ accountId: number; service: string; host?: string;
             </Card>
           )}
         </>
+      )}
+      {op && !traceOpen && (
+        <OperationDrawer accountId={accountId} service={service} host={host} op={op} onClose={() => onOp(null)} onTrace={onTrace} onOpenEndpoint={onOp}
+          destination={callRow ? [callRow.dbSystem, callRow.peer].filter(Boolean).join(' on ') || undefined : undefined}
+          compare={cmp ? { label: cmp.label, before: before.get(`${op.kind}:${op.name}`) } : undefined} />
       )}
     </div>
   );
@@ -578,13 +600,16 @@ const ApmTab: React.FC = () => {
     return () => topbar.setTitle(null);
   }, [topbar]);
   const openTrace = (r: XpApmTraceRow) => p.set({ trace: r.traceId, traceAccount: r.accountId, at: r.ts });
-  const openService = (accountId: number, service: string) => p.set({ service, serviceAccount: accountId, host: null });
+  const noOp = { op: null, opKind: null, opHeld: null, opDb: null, opPeer: null };
+  const openService = (accountId: number, service: string) => p.set({ service, serviceAccount: accountId, host: null, ...noOp });
   const multiAccount = ctx.effectiveAccountIds.length > 1;
 
   return (
     <>
       {p.service && p.serviceAccount
-        ? <ServiceView accountId={p.serviceAccount} service={p.service} host={p.host} onBack={() => p.set({ service: null, serviceAccount: null, host: null })} onTrace={openTrace} />
+        ? <ServiceView accountId={p.serviceAccount} service={p.service} host={p.host} onBack={() => p.set({ service: null, serviceAccount: null, host: null, ...noOp })} onTrace={openTrace}
+            op={p.op} traceOpen={!!(p.trace && p.traceAccount)}
+            onOp={(o) => p.set(o ? { op: o.name, opKind: o.kind, opHeld: o.held || null, opDb: o.dbSystem || null, opPeer: o.peer || null } : noOp)} />
         : (
           <div className="xp-apm">
             <PageHead sub={pageSub} />

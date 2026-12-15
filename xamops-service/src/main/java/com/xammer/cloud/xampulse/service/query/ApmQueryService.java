@@ -404,7 +404,8 @@ public class ApmQueryService {
             callsOut.replaceAll(o -> {
                 DnsHit h = o.peer() == null ? null : outNames.get(o.peer());
                 return h == null ? o : new XpApm.Operation(o.name(), o.kind(), o.entry(), o.dbSystem(), h.name() + " (" + o.peer() + ")", o.calls(),
-                        o.errors(), o.errorPct(), o.timeMs(), o.timeSharePct(), o.p50Ms(), o.p95Ms(), o.p99Ms(), o.maxMs(), o.held(), o.fromItself(), o.folded());
+                        o.errors(), o.errorPct(), o.timeMs(), o.timeSharePct(), o.p50Ms(), o.p95Ms(), o.p99Ms(), o.maxMs(), o.held(), o.fromItself(), o.folded(),
+                        o.peer());
             });
         }
         List<XpApm.Host> hosts = new ArrayList<>();
@@ -474,6 +475,106 @@ public class ApmQueryService {
             }
         }
         endpoints.sort(Comparator.comparing(XpApm.Operation::held)); // held open by design: last
+    }
+
+    /** Failure groups an endpoint's page lists, most first. */
+    static final int OPERATION_ERROR_GROUPS = 20;
+    /** Slowest and latest failed requests an endpoint's page lists. */
+    static final int OPERATION_EXAMPLES = 10;
+    /** What a call out sent is read from its spans in the last hour of the range first (the whole range when it made none then). */
+    static final Duration CALL_SAMPLE_WINDOW = Duration.ofHours(1);
+
+    /**
+     * One endpoint or job of a service, or one of its calls out (a row of its page): its numbers and series from the
+     * per-minute rollup, and from its spans its failures grouped by what they say, the hosts and containers it ran in,
+     * and examples. A call out also says what it sent, how many calls saw no response, and which of the service's
+     * endpoints and jobs made it (from one trace in N on long ranges, as the map does).
+     */
+    public XpApm.OperationDetail operation(ClientUserDetails user, long accountId, String service, TenantScopedQueryBuilder.OperationKey key,
+                                           Instant from, Instant to, String instanceId) {
+        if (service == null || service.isBlank()) {
+            throw XamPulseException.notFound();
+        }
+        QueryScope scope = scopes.build(user, List.of(accountId), from, to, null, instanceId == null ? null : List.of(instanceId), null, null);
+        XpApm.Operation summary = null;
+        for (Map<String, Object> r : executor.query(builder.apmOperationSummary(scope, service, key))) {
+            long calls = Rows.l(r, "n_calls");
+            if (calls > 0) {
+                long errors = Rows.l(r, "n_errors");
+                summary = new XpApm.Operation(key.name(), key.kind(), !key.callOut(), emptyToNull(key.dbSystem()), emptyToNull(key.peer()), calls, errors,
+                        pct(errors, calls), round(Rows.d(r, "t_ms")), 0.0, Rows.dOrNull(r, "p50"), Rows.dOrNull(r, "p95"), Rows.dOrNull(r, "p99"),
+                        Rows.dOrNull(r, "mx_ms"), key.held() > 0, key.held() == 2, 0);
+            }
+        }
+        if (summary == null) {
+            throw XamPulseException.notFound();
+        }
+        int step = stepFor(scope.rangeSeconds());
+        List<XpApm.Point> series = new ArrayList<>();
+        for (Map<String, Object> r : executor.query(builder.apmOperationSeries(scope, service, key, step))) {
+            series.add(new XpApm.Point(Rows.l(r, "t") * 1000L, Rows.l(r, "n_calls") * 60.0 / step, Rows.l(r, "n_errors") * 60.0 / step,
+                    Rows.dOrNull(r, "p50"), Rows.dOrNull(r, "p95"), Rows.dOrNull(r, "p99")));
+        }
+        Map<String, String> names = names(accountId);
+        List<XpApm.ErrorGroup> errors = new ArrayList<>();
+        if (summary.errors() > 0) {
+            for (Map<String, Object> r : executor.query(builder.apmOperationErrors(scope, service, key, OPERATION_ERROR_GROUPS))) {
+                int http = (int) Rows.l(r, "http_status");
+                long first = Rows.l(r, "first_ms");
+                long last = Rows.l(r, "last_ms");
+                String cid = Rows.s(r, "top_container");
+                errors.add(new XpApm.ErrorGroup(emptyToNull(Rows.s(r, "ex_type")), emptyToNull(Rows.s(r, "template")), emptyToNull(Rows.s(r, "sample")),
+                        http == 0 ? null : http, Rows.l(r, "n"), (int) Rows.l(r, "n_hosts"), emptyToNull(Rows.s(r, "top_instance")),
+                        cid.isEmpty() ? null : names.get(cid), first == 0 ? null : Instant.ofEpochMilli(first), last == 0 ? null : Instant.ofEpochMilli(last),
+                        emptyToNull(Rows.s(r, "ex_trace")), last == 0 ? null : Instant.ofEpochMilli(last)));
+            }
+        }
+        List<XpApm.Place> places = new ArrayList<>();
+        for (Map<String, Object> r : executor.query(builder.apmOperationPlaces(scope, service, key))) {
+            String cid = Rows.s(r, "container_id");
+            places.add(new XpApm.Place(Rows.s(r, "instance_id"), emptyToNull(cid), cid.isEmpty() ? null : names.get(cid), Rows.l(r, "n_calls"),
+                    Rows.l(r, "n_errors"), Rows.dOrNull(r, "p95")));
+        }
+        if (!key.callOut()) {
+            List<XpApm.TraceRow> slowest = traceRows(scope, accountId,
+                    new TenantScopedQueryBuilder.TraceFilter(service, key.name(), false, null, null), TenantScopedQueryBuilder.TraceSort.SLOWEST, OPERATION_EXAMPLES);
+            List<XpApm.TraceRow> failed = summary.errors() == 0 ? List.of() : traceRows(scope, accountId,
+                    new TenantScopedQueryBuilder.TraceFilter(service, key.name(), true, null, null), TenantScopedQueryBuilder.TraceSort.RECENT, OPERATION_EXAMPLES);
+            return new XpApm.OperationDetail(accountId, service, key.kind(), key.name(), key.held(), scope.from(), scope.to(), step, summary, series,
+                    errors, places, slowest, failed);
+        }
+        List<XpApm.TraceRow> slowest = traceRowsOf(scope, accountId,
+                executor.query(builder.apmCallSearch(scope, service, key, false, TenantScopedQueryBuilder.TraceSort.SLOWEST, OPERATION_EXAMPLES)));
+        List<XpApm.TraceRow> failed = summary.errors() == 0 ? List.of() : traceRowsOf(scope, accountId,
+                executor.query(builder.apmCallSearch(scope, service, key, true, TenantScopedQueryBuilder.TraceSort.RECENT, OPERATION_EXAMPLES)));
+        long noResponse = 0;
+        if ("CLIENT".equals(key.kind())) {
+            for (Map<String, Object> r : executor.query(builder.apmCallNoResponse(scope, service, key))) {
+                noResponse += Rows.l(r, "n");
+            }
+        }
+        Instant recentFrom = scope.to().minus(CALL_SAMPLE_WINDOW);
+        List<Map<String, Object>> sample = executor.query(builder.apmCallSample(recentFrom.isAfter(scope.from()) ? scope.withRange(recentFrom, scope.to()) : scope, service, key));
+        if (sample.isEmpty() && recentFrom.isAfter(scope.from())) {
+            sample = executor.query(builder.apmCallSample(scope, service, key));
+        }
+        Map<String, Object> s = sample.isEmpty() ? Map.of() : sample.get(0);
+        XpApm.CallFacts facts = new XpApm.CallFacts(noResponse, emptyToNull(Rows.s(s, "statement")), emptyToNull(Rows.s(s, "path")),
+                emptyToNull(Rows.s(s, "db_name")), emptyToNull(Rows.s(s, "messaging_system")));
+        int callersSample = callerSample(scope);
+        List<XpApm.Caller> callers = new ArrayList<>();
+        for (Map<String, Object> r : executor.query(builder.apmCallCallers(scope, service, key, callersSample))) {
+            callers.add(new XpApm.Caller(emptyToNull(Rows.s(r, "e_kind")), emptyToNull(Rows.s(r, "e_name")), (int) Rows.l(r, "e_held"),
+                    Rows.l(r, "n_calls") * callersSample, Rows.l(r, "n_errors") * callersSample, Rows.dOrNull(r, "p95")));
+        }
+        return new XpApm.OperationDetail(accountId, service, key.kind(), key.name(), key.held(), scope.from(), scope.to(), step, summary, series,
+                errors, places, slowest, failed, key.dbSystem(), key.peer(), facts, callers, callersSample);
+    }
+
+    /** One trace in this many is read to match calls to their requests: every trace up to MAP_FULL_HOURS, as the map's join does. */
+    static int callerSample(QueryScope scope) {
+        long hours = Math.max(1, Duration.between(scope.from(), scope.to()).toHours());
+        return (int) Math.min(1000, Math.max(1, (hours + MAP_FULL_HOURS - 1) / MAP_FULL_HOURS));
     }
 
     /**
@@ -884,7 +985,11 @@ public class ApmQueryService {
 
     private List<XpApm.TraceRow> traceRows(QueryScope scope, long accountId, TenantScopedQueryBuilder.TraceFilter filter,
                                            TenantScopedQueryBuilder.TraceSort sort, int limit) {
-        List<Map<String, Object>> rows = executor.query(builder.traceSearch(scope, filter, sort, limit));
+        return traceRowsOf(scope, accountId, executor.query(builder.traceSearch(scope, filter, sort, limit)));
+    }
+
+    /** Span rows (a trace search's or a call search's columns) as list rows, with how big each one's trace is. */
+    private List<XpApm.TraceRow> traceRowsOf(QueryScope scope, long accountId, List<Map<String, Object>> rows) {
         if (rows.isEmpty()) {
             return List.of();
         }

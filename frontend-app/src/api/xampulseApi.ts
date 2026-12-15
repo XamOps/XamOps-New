@@ -12,7 +12,7 @@ export { XpApiError };
 import type {
   XpAccountRef, XpChange, XpDiskFleet, XpCloudWatchView, XpContainerSummary, XpEc2Facts, XpErrorEnvelope, XpEvent, XpForecast, XpHealthScore, XpHostDisk, XpHostJvms, XpHostLimits, XpHostMemory, XpHostRow, XpHostSummary,
   XpInsight, XpLogContextResponse, XpLogFacetsRequest, XpLogFacetsResponse, XpLogHistogramRequest,
-  XpLogHistogramResponse, XpLogNoise, XpScope, XpExplain, XpApmOverview, XpApmServiceDetail, XpApmTraceRow, XpApmTrace, XpApmTraceQuery, XpApmPeerCalls, XpApmServiceCalls, XpLogPatternsRequest, XpLogPatternsResponse, XpLogSearchRequest, XpLogSearchResponse,
+  XpLogHistogramResponse, XpLogNoise, XpScope, XpExplain, XpApmOverview, XpApmServiceDetail, XpApmOperationDetail, XpApmOperationKey, XpApmTraceRow, XpApmTrace, XpApmTraceQuery, XpApmPeerCalls, XpApmServiceCalls, XpLogPatternsRequest, XpLogPatternsResponse, XpLogSearchRequest, XpLogSearchResponse,
   XpMetricCatalogEntry, XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow,
   XpContainerRow, XpStatus, XpTailTicket, XpTailTicketRequest, XpTrustPanel, XpUsage, XpArchiveSearchRequest,
   XpArchiveEstimate, XpSavedView, XpInvestigation, XpPeers, XpExposure, XpCostPerf,
@@ -146,6 +146,10 @@ export const xampulseApi = {
   /** What changed where a service runs (deploys, restarts, reboots, agent updates): the markers on its charts. */
   apmServiceChanges: (accountId: number, service: string, from: string, to: string, instanceId?: string) =>
     xpGet<XpChange[]>(`/apm/services/${encodeURIComponent(service)}/changes`, { accountId, from, to, instanceId }),
+  apmOperation: (accountId: number, service: string, op: XpApmOperationKey, from: string, to: string, instanceId?: string) =>
+    // A call out's empty destination is left out of the URL; the server reads a missing one as the empty one.
+    xpGet<XpApmOperationDetail>(`/apm/services/${encodeURIComponent(service)}/operation`, { accountId, from, to, kind: op.kind, name: op.name, held: op.held,
+      dbSystem: op.dbSystem, peer: op.peer, instanceId }),
   apmTraces: (accountId: number, from: string, to: string, q: XpApmTraceQuery) =>
     xpGet<XpApmTraceRow[]>('/apm/traces', { accountId, from, to, ...q }),
   apmTrace: (accountId: number, traceId: string, at?: string) => xpGet<XpApmTrace>(`/apm/traces/${encodeURIComponent(traceId)}`, { accountId, at }),
