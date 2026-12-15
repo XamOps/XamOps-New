@@ -7,9 +7,11 @@ import com.xammer.cloud.repository.CloudAccountRepository;
 import com.xammer.cloud.repository.CurSourceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -53,6 +55,10 @@ public class CurAutoRegistrationService {
     private final CurSourceValidationService validationService;
     private final CurCostDataSource curCostDataSource;
 
+    /** How long the scheduled retry leaves a permission-refused account alone; see {@link #isWaitingOnPermission}. */
+    @Value("${xamops.cur.auto-register.permission-retry-hours:24}")
+    private long permissionRetryHours = 24;
+
     public CurAutoRegistrationService(CurSourceRepository curSourceRepository,
                                       CloudAccountRepository cloudAccountRepository,
                                       CurSourceValidationService validationService,
@@ -69,10 +75,17 @@ public class CurAutoRegistrationService {
      * <p>Idempotent and safe to call on every button press: an account already wired up
      * returns its existing source untouched.
      *
+     * <p>A failure keeps what it learned. Validation saves the source as FAILED with the
+     * reason before this method throws, and {@code noRollbackFor} is what lets that save
+     * commit. It used to roll back, which erased the only record of why an account was not
+     * reading its report. The 30-minute retry then had nothing to go on and queried Athena
+     * again on every pass, each time adding another AccessDenied to the customer's CloudTrail.
+     * The retained row is adopted by the next attempt (step 3 below), so no duplicates build up.
+     *
      * @return the now-ACTIVE source
      * @throws IllegalStateException with a message naming what could not be completed
      */
-    @Transactional
+    @Transactional(noRollbackFor = IllegalStateException.class)
     public CurSource ensureRegistered(CloudAccount account) {
         String accountId = account.getAwsAccountId();
 
@@ -111,7 +124,10 @@ public class CurAutoRegistrationService {
             CurSource revalidated = validationService.validate(attached, account);
             if (!revalidated.isActive()) {
                 throw new IllegalStateException("The report for this account could not be read: "
-                        + revalidated.getStatusDetail());
+                        + revalidated.getStatusDetail()
+                        + (isPermissionDenial(revalidated.getStatusDetail())
+                                ? ". The connection role was refused — run Update stack for this account."
+                                : ""));
             }
             return revalidated;
         }
@@ -126,15 +142,106 @@ public class CurAutoRegistrationService {
 
         CurSource validated = validationService.validate(source, account);
         if (!validated.isActive()) {
+            String location = "s3://" + bucket + "/" + CONVENTIONAL_PREFIX + "/" + CONVENTIONAL_REPORT;
+            if (isPermissionDenial(validated.getStatusDetail())) {
+                // Not "no report": validation only reaches Athena after it has listed the bucket
+                // and read the manifest. Saying "not found" here sent people looking for a missing
+                // report that was being delivered perfectly well.
+                throw new IllegalStateException(
+                        "The connection role was refused while reading the Cost and Usage Report at "
+                        + location + " — " + validated.getStatusDetail()
+                        + ". Run Update stack for this account: it sets CurS3Bucket=AUTO, which grants"
+                        + " the role read on its own report.");
+            }
             throw new IllegalStateException(
-                    "No Cost and Usage Report found at s3://" + bucket + "/" + CONVENTIONAL_PREFIX
-                    + "/" + CONVENTIONAL_REPORT + " — " + validated.getStatusDetail()
+                    "No Cost and Usage Report found at " + location + " — " + validated.getStatusDetail()
                     + ". If this account uses a report at a different location, register it"
                     + " explicitly instead.");
         }
 
         attachToAccount(account, validated);
         return validated;
+    }
+
+    /**
+     * Whether the scheduled retry should leave this account alone for now: its last attempt
+     * was refused by the connection role, recently.
+     *
+     * <p>A refusal is not something time fixes. The role lacks a permission until its stack
+     * changes, so retrying every 30 minutes only re-ran the refused Athena query. Each refusal
+     * is an AccessDenied in the customer's CloudTrail, and with several backend instances that
+     * meant a steady stream of "unauthorized API call" alarms on the customer's side. Waiting
+     * {@code xamops.cur.auto-register.permission-retry-hours} caps that at one a day per
+     * account. A successful Update stack clears the wait ({@link #clearPermissionWait}), so the
+     * fix is picked up on the next pass rather than a day later.
+     *
+     * <p>Looks up the conventional source by bucket, not through {@code account.getCurSource()}.
+     * The scheduler loads accounts outside a transaction, so that lazy association cannot be
+     * read there. The accounts it retries have no source attached anyway, because attaching one
+     * is what moves them off Cost Explorer.
+     */
+    @Transactional(readOnly = true)
+    public boolean isWaitingOnPermission(CloudAccount account) {
+        LocalDateTime since = LocalDateTime.now().minusHours(permissionRetryHours);
+        return conventionalSource(account)
+                .filter(source -> isRefusedByPermission(source))
+                .filter(source -> source.getLastValidatedAt() != null
+                        && source.getLastValidatedAt().isAfter(since))
+                .isPresent();
+    }
+
+    /**
+     * Lets the next scheduled pass retry an account that was waiting on a permission.
+     *
+     * <p>Called once the connection stack has finished updating, which is the event that can
+     * grant the missing permission. It clears the timestamp that starts the wait and keeps the
+     * FAILED status and its reason, so the account still reads as "refused" until the retry
+     * actually succeeds.
+     */
+    @Transactional
+    public void clearPermissionWait(CloudAccount account) {
+        conventionalSource(account)
+                .filter(source -> isRefusedByPermission(source) && source.getLastValidatedAt() != null)
+                .ifPresent(source -> {
+                    source.setLastValidatedAt(null);
+                    curSourceRepository.save(source);
+                    logger.info("[CUR] Connection stack for {} updated — source {} will be retried on the next pass",
+                            account.getAwsAccountId(), source.getId());
+                });
+    }
+
+    private Optional<CurSource> conventionalSource(CloudAccount account) {
+        String accountId = account.getAwsAccountId();
+        if (accountId == null || accountId.isBlank()) {
+            return Optional.empty();
+        }
+        return curSourceRepository.findByS3BucketAndReportName(conventionalBucket(accountId), CONVENTIONAL_REPORT);
+    }
+
+    private static boolean isRefusedByPermission(CurSource source) {
+        return "FAILED".equals(source.getStatus()) && isPermissionDenial(source.getStatusDetail());
+    }
+
+    /**
+     * Whether a failure reason is AWS refusing the caller, as opposed to the report not being
+     * there yet.
+     *
+     * <p>Matches the refusal wording of every service validation touches: Athena and Glue
+     * ("not authorized to perform"), S3 ("Access Denied", including Athena's "Access denied when
+     * writing output"), KMS (same wording as Glue), and Lake Formation, which refuses with its
+     * own phrase. "No billing period folders" and a missing manifest are deliberately not
+     * matched. Those are a report that has not been delivered yet, which time does fix, and
+     * listing an empty bucket is allowed, so retrying them raises no alarm.
+     */
+    static boolean isPermissionDenial(String detail) {
+        if (detail == null || detail.isBlank()) {
+            return false;
+        }
+        String d = detail.toLowerCase(java.util.Locale.ROOT);
+        return d.contains("not authorized to perform")
+                || d.contains("access denied")
+                || d.contains("accessdenied")
+                || d.contains("lake formation permission");
     }
 
     private String conventionalBucket(String accountId) {

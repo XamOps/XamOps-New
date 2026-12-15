@@ -4,7 +4,7 @@ import { xampulseApi, XpApiError, isXpDemo } from '../../api/xampulseApi';
 import { xampulseSetupApi } from '../../api/xampulseSetupApi';
 import { xampulseAlertsApi, type IncidentListParams } from '../../api/xampulseAlertsApi';
 import type {
-  XpAccountRef, XpAlertRule, XpChange, XpDiskFleet, XpPredefinedAlert, XpRecipientCandidate, XpChannel, XpContainerRow, XpContainerSummary, XpForecast, XpHostDisk, XpHostJvms, XpHostLimits, XpHostMemory, XpHostRow, XpHostSummary, XpIncident, XpInsight,
+  XpAccountRef, XpAlertRule, XpChange, XpDiskFleet, XpPredefinedAlert, XpRecipientCandidate, XpChannel, XpConnections, XpContainerMemory, XpContainerProcesses, XpContainerRow, XpContainerSummary, XpForecast, XpHostDisk, XpHostDiskPerf, XpHostJvms, XpHostLimits, XpHostMemory, XpHostNetHealth, XpHostRow, XpHostSummary, XpIncident, XpInsight,
   XpLogFacetsResponse, XpLogHistogramResponse, XpLogNoise, XpExplain, XpLogPatternsResponse, XpLogSearchResponse, XpMetricCatalogEntry,
   XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow, XpScope, XpSilence, XpStatus,
   XpTrustPanel, XpUsage, XpSetupOverview, XpInstanceCandidate, XpBucketCandidate, XpLogSource, XpAuditEntry, XpEvent, XpInvestigation, XpExposure, XpCostPerf, XpInfrastructure,
@@ -111,6 +111,44 @@ export function useHostDisk(accountId: number | undefined, instanceId: string | 
   return useQuery<XpHostDisk, XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'host-disk', accountId, instanceId, from, to], enabled: accountId !== undefined && !!instanceId,
     queryFn: () => xampulseApi.hostDisk(accountId as number, instanceId as string, from, to),
+  });
+}
+
+export function useHostDiskPerf(accountId: number | undefined, instanceId: string | undefined, from: string, to: string): UseQueryResult<XpHostDiskPerf, XpApiError> {
+  return useQuery<XpHostDiskPerf, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'disk-perf', accountId, instanceId, from, to], enabled: accountId !== undefined && !!instanceId,
+    queryFn: () => xampulseApi.hostDiskPerf(accountId as number, instanceId as string, from, to),
+  });
+}
+
+export function useHostNetHealth(accountId: number | undefined, instanceId: string | undefined, from: string, to: string): UseQueryResult<XpHostNetHealth, XpApiError> {
+  return useQuery<XpHostNetHealth, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'net-health', accountId, instanceId, from, to], enabled: accountId !== undefined && !!instanceId,
+    queryFn: () => xampulseApi.hostNetHealth(accountId as number, instanceId as string, from, to),
+  });
+}
+
+/** A host's (name undefined) or a container's connections in the last 72 hours; not tied to the page's range. */
+export function useConnections(accountId: number | undefined, instanceId: string | undefined, name?: string): UseQueryResult<XpConnections, XpApiError> {
+  return useQuery<XpConnections, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'connections', accountId, instanceId, name ?? null], enabled: accountId !== undefined && !!instanceId,
+    staleTime: 60_000,
+    queryFn: () => (name ? xampulseApi.containerConnections(accountId as number, instanceId as string, name)
+      : xampulseApi.hostConnections(accountId as number, instanceId as string)),
+  });
+}
+
+export function useContainerProcesses(accountId: number | undefined, instanceId: string | undefined, name: string | undefined, from: string, to: string): UseQueryResult<XpContainerProcesses, XpApiError> {
+  return useQuery<XpContainerProcesses, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'container-processes', accountId, instanceId, name, from, to], enabled: accountId !== undefined && !!instanceId && !!name,
+    queryFn: () => xampulseApi.containerProcesses(accountId as number, instanceId as string, name as string, from, to),
+  });
+}
+
+export function useContainerMemory(accountId: number | undefined, instanceId: string | undefined, name: string | undefined, from: string, to: string): UseQueryResult<XpContainerMemory, XpApiError> {
+  return useQuery<XpContainerMemory, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'container-memory', accountId, instanceId, name, from, to], enabled: accountId !== undefined && !!instanceId && !!name,
+    queryFn: () => xampulseApi.containerMemory(accountId as number, instanceId as string, name as string, from, to),
   });
 }
 

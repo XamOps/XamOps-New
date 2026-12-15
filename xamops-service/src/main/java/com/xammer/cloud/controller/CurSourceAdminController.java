@@ -116,7 +116,7 @@ public class CurSourceAdminController {
         if (source.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(ingestionService.revalidate(source.get()));
+        return ResponseEntity.ok(ingestionService.revalidateOnRequest(source.get()));
     }
 
     /**

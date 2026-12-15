@@ -451,14 +451,25 @@ export function useAddAccount(): UseAddAccountReturn {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          jenkinsUrl: jenkinsDetails.url,
-          username: jenkinsDetails.username,
+          jenkinsUrl: jenkinsDetails.url.trim(),
+          username: jenkinsDetails.username.trim(),
           apiToken: jenkinsDetails.token,
         }),
       });
 
       if (!res.ok) {
-        throw new Error('Failed to connect to Jenkins.');
+        let message = 'Failed to connect to Jenkins.';
+        const responseText = await res.text().catch(() => '');
+        if (responseText) {
+          try {
+            const payload = JSON.parse(responseText) as { message?: string; error?: string };
+            message = payload.message || payload.error || message;
+          } catch {
+            // Keep a short plain-text backend message, but never render an HTML error page.
+            if (!responseText.trim().startsWith('<')) message = responseText.trim();
+          }
+        }
+        throw new Error(message);
       }
 
       alert('Jenkins server connected successfully!');

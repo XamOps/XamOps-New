@@ -38,6 +38,9 @@ public class CicdConfigurationService {
     @Autowired
     private JenkinsIntegrationConfigRepository jenkinsConfigRepository;
 
+    @Autowired
+    private JenkinsService jenkinsService;
+
     @Transactional
     public GitHubIntegrationConfig saveGitHubConfig(GitHubConfigRequestDto requestDto) {
         Optional<User> currentUserOpt = getCurrentUser();
@@ -152,7 +155,6 @@ public class CicdConfigurationService {
         return configRepository.findByUserIdAndGithubOwnerAndGithubRepo(userId, owner, repo);
     }
 
-    @Transactional
     public JenkinsIntegrationConfig saveJenkinsConfig(JenkinsConfigRequestDto requestDto) {
         Optional<User> currentUserOpt = getCurrentUser();
         if (currentUserOpt.isEmpty()) {
@@ -161,7 +163,18 @@ public class CicdConfigurationService {
         }
         User currentUser = currentUserOpt.get();
 
-        String encryptedToken = encryptionService.encrypt(requestDto.getApiToken());
+        if (requestDto == null) {
+            throw new IllegalArgumentException("Jenkins connection details are required.");
+        }
+
+        String username = requestDto.getUsername() == null ? "" : requestDto.getUsername().trim();
+        String apiToken = requestDto.getApiToken();
+        // Verify both the SSRF policy and the supplied credentials before persisting a record.
+        // The UI previously said "connected" even when the URL or token could never work.
+        String normalizedUrl = jenkinsService.verifyConnection(
+                requestDto.getJenkinsUrl(), username, apiToken);
+
+        String encryptedToken = encryptionService.encrypt(apiToken);
         if (encryptedToken == null) {
             logger.error("Failed to encrypt Jenkins token for user {}", currentUser.getUsername());
             return null;
@@ -169,13 +182,14 @@ public class CicdConfigurationService {
 
         JenkinsIntegrationConfig config = new JenkinsIntegrationConfig(
                 currentUser,
-                requestDto.getJenkinsUrl(),
-                requestDto.getUsername(),
+                normalizedUrl,
+                username,
                 encryptedToken);
 
         try {
             JenkinsIntegrationConfig savedConfig = jenkinsConfigRepository.save(config);
-            logger.info("Saved Jenkins config ID {} for user {}", savedConfig.getId(), currentUser.getUsername());
+            logger.info("Saved verified Jenkins config ID {} for user {}", savedConfig.getId(),
+                    currentUser.getUsername());
             return savedConfig;
         } catch (Exception e) {
             logger.error("Error saving Jenkins config: {}", e.getMessage(), e);

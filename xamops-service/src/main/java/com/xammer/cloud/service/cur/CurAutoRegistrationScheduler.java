@@ -93,6 +93,7 @@ public class CurAutoRegistrationScheduler {
         long startMs = System.currentTimeMillis();
         int attempted = 0;
         int registered = 0;
+        int waiting = 0;
 
         try {
             TenantContext.setCurrentTenant(envConfig.getCurrentTenantId());
@@ -102,18 +103,36 @@ public class CurAutoRegistrationScheduler {
                     if (!isPendingCurAccount(account)) {
                         continue;
                     }
-                    attempted++;
                     try {
+                        // A role that was refused stays refused until its stack changes, and every
+                        // retry is another AccessDenied — another alarm — in the customer's
+                        // CloudTrail. See CurAutoRegistrationService#isWaitingOnPermission.
+                        if (curAutoRegistrationService.isWaitingOnPermission(account)) {
+                            waiting++;
+                            log.debug("[CUR] Account {} skipped — its role was refused recently",
+                                    account.getAwsAccountId());
+                            continue;
+                        }
+                        attempted++;
                         curAutoRegistrationService.ensureRegistered(account);
                         registered++;
                         log.info("[CUR] Auto-registered report for account {} via scheduled retry",
                                 account.getAwsAccountId());
                     } catch (Exception e) {
-                        // Expected and routine while AWS has not delivered the first CUR file
-                        // yet. Logged at debug so a bucket that simply is not ready does not
-                        // spam the log every pass; the account is retried next cycle.
-                        log.debug("[CUR] Account {} still not registerable: {}",
-                                account.getAwsAccountId(), e.getMessage());
+                        if (CurAutoRegistrationService.isPermissionDenial(e.getMessage())) {
+                            // Worth seeing: the report exists and the role cannot read it, which
+                            // only Update stack fixes. At most once a day per account, because of
+                            // the wait above.
+                            log.warn("[CUR] Account {} not registerable — {}. Retrying after the next "
+                                    + "stack update or in the configured wait.",
+                                    account.getAwsAccountId(), e.getMessage());
+                        } else {
+                            // Expected and routine while AWS has not delivered the first CUR file
+                            // yet. Logged at debug so a bucket that simply is not ready does not
+                            // spam the log every pass; the account is retried next cycle.
+                            log.debug("[CUR] Account {} still not registerable: {}",
+                                    account.getAwsAccountId(), e.getMessage());
+                        }
                     }
                 }
             } finally {
@@ -121,8 +140,9 @@ public class CurAutoRegistrationScheduler {
             }
 
             if (registered > 0) {
-                log.info("[CUR] Auto-register pass done in {}ms — {} newly registered of {} pending",
-                        System.currentTimeMillis() - startMs, registered, attempted);
+                log.info("[CUR] Auto-register pass done in {}ms — {} newly registered of {} pending"
+                                + " ({} waiting on a role permission)",
+                        System.currentTimeMillis() - startMs, registered, attempted, waiting);
             }
         } catch (Exception e) {
             log.error("[CUR] Auto-register pass aborted: {}", e.getMessage(), e);

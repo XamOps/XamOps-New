@@ -160,7 +160,16 @@ export const useCICDPipelines = (): UseCICDPipelinesReturn => {
       if (response.headers.get('X-Jenkins-Error') === 'true') {
         const failed = Number(response.headers.get('X-Jenkins-Error-Count') ?? 0);
         const total = Number(response.headers.get('X-Jenkins-Server-Count') ?? 0);
-        setJenkinsError(`${failed || 'Some'}${total ? ` of ${total}` : ''} Jenkins server${failed === 1 ? '' : 's'} could not be reached; ${data.length > 0 ? 'the jobs below are incomplete' : 'no jobs could be loaded'}. Check the URL and API token in Account Management.`);
+        const blocked = Number(response.headers.get('X-Jenkins-Blocked-Count') ?? 0);
+        const unavailable = Math.max(0, failed - blocked);
+        const issues: string[] = [];
+        if (blocked > 0) {
+          issues.push(`${blocked} Jenkins connection${blocked === 1 ? ' is' : 's are'} blocked because the saved URL is unsafe`);
+        }
+        if (unavailable > 0) {
+          issues.push(`${unavailable}${total ? ` of ${total}` : ''} Jenkins server${unavailable === 1 ? '' : 's'} could not be reached or rejected the credentials`);
+        }
+        setJenkinsError(`${issues.join('; ') || 'Some Jenkins servers could not be loaded'}; ${data.length > 0 ? 'the jobs below are incomplete' : 'no jobs could be loaded'}. Review the connections in Account Management.`);
       } else {
         setJenkinsError(null);
       }

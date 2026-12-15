@@ -341,10 +341,17 @@ public class AwsAccountService {
                                 + " this was switched on still carry false and must be set"
                                 + " here by hand — a new default does not reach an existing"
                                 + " stack."),
+                // Blank is NOT the same as AUTO. Both templates grant the role its CUR read
+                // (Athena, Glue, the report bucket) only when this is non-blank (HasCurBucket),
+                // so a blank stack gets the report delivered and every query on it refused —
+                // an AccessDenied, and an alarm, in the customer's CloudTrail each time.
                 Map.of("name", "CurS3Bucket",
                         "value", "AUTO",
-                        "why", "Which bucket to grant read on. Blank now behaves the same when"
-                                + " a report is being created; AUTO states it explicitly.")));
+                        "why", "Lets XamOps read this account's Cost and Usage Report. Leave it"
+                                + " blank and the report is still delivered, but every query"
+                                + " XamOps runs on it is refused. AUTO means the bucket the"
+                                + " XamOps CUR stack creates; if you named your own report"
+                                + " bucket here, keep that name instead.")));
 
         /*
          * The queue THIS environment listens on.

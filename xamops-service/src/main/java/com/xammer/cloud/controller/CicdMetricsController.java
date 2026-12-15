@@ -13,6 +13,8 @@ import com.xammer.cloud.service.CicdMetricsService;
 import com.xammer.cloud.service.CicdSyncScheduler;
 import com.xammer.cloud.service.EncryptionService;
 import com.xammer.cloud.service.FailureAnalysisService;
+import com.xammer.cloud.service.JenkinsService;
+import com.xammer.cloud.exception.JenkinsClientException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.*;
@@ -38,6 +40,7 @@ public class CicdMetricsController {
     private final JenkinsIntegrationConfigRepository jenkinsConfigRepo;
     private final RestTemplate restTemplate;
     private final FailureAnalysisService failureAnalysisService;
+    private final JenkinsService jenkinsService;
 
     public CicdMetricsController(CicdMetricsService metricsService,
                                   CicdSyncScheduler syncScheduler,
@@ -46,7 +49,8 @@ public class CicdMetricsController {
                                   GitHubIntegrationConfigRepository githubConfigRepo,
                                   JenkinsIntegrationConfigRepository jenkinsConfigRepo,
                                   RestTemplateBuilder restTemplateBuilder,
-                                  FailureAnalysisService failureAnalysisService) {
+                                  FailureAnalysisService failureAnalysisService,
+                                  JenkinsService jenkinsService) {
         this.metricsService = metricsService;
         this.syncScheduler = syncScheduler;
         this.configService = configService;
@@ -55,6 +59,7 @@ public class CicdMetricsController {
         this.jenkinsConfigRepo = jenkinsConfigRepo;
         this.restTemplate = restTemplateBuilder.build();
         this.failureAnalysisService = failureAnalysisService;
+        this.jenkinsService = jenkinsService;
     }
 
     /** GET /api/cicd/github/metrics?days=7 */
@@ -184,15 +189,14 @@ public class CicdMetricsController {
         if (token == null) return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
 
         try {
-            String url = config.getJenkinsUrl() + "/job/" + jobName + "/" + buildNumber + "/consoleText";
-            HttpHeaders headers = new HttpHeaders();
-            headers.setBasicAuth(config.getUsername(), token);
-            HttpEntity<Void> entity = new HttpEntity<>(headers);
-            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET, entity, String.class);
-            return ResponseEntity.ok(response.getBody() != null ? response.getBody() : "");
-        } catch (Exception e) {
-            logger.error("Failed to fetch Jenkins logs for {}/{}: {}", jobName, buildNumber, e.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to fetch logs: " + e.getMessage());
+            return ResponseEntity.ok(jenkinsService.getBuildLog(config, jobName, buildNumber, token));
+        } catch (JenkinsClientException e) {
+            HttpStatus status = e.isBlockedConfiguration()
+                    ? HttpStatus.UNPROCESSABLE_ENTITY
+                    : HttpStatus.BAD_GATEWAY;
+            return ResponseEntity.status(status).body(e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 

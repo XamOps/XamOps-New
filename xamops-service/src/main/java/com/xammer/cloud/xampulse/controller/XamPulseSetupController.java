@@ -216,11 +216,13 @@ public class XamPulseSetupController {
     @PostMapping("/regions/{region}/stack/apply")
     @PreAuthorize(XamPulseRoles.ADMIN)
     public XpStackApplyResult applyStack(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId,
-                                         @PathVariable String region, HttpServletRequest request) {
+                                         @PathVariable String region,
+                                         @RequestParam(name = "changeSet", required = false) String changeSet,
+                                         HttpServletRequest request) {
         if (region == null || !region.matches("^[a-z]{2}(-[a-z]+)+-\\d$")) {
             throw XamPulseException.notFound();
         }
-        return stackApply.apply(account(user, accountId), region, user, XamPulseControllerSupport.ip(request));
+        return stackApply.apply(account(user, accountId), region, changeSet, user, XamPulseControllerSupport.ip(request));
     }
 
     @PostMapping("/disconnect")

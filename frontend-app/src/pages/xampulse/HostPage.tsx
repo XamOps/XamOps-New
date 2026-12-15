@@ -4,7 +4,7 @@ import { inPageState } from '../../utils/inPageNavigation';
 import { ArrowLeft, Search } from 'lucide-react';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
-import { useHostChanges, useHostDisk, useHostJvms, useHostLimits, useHostMemory, useHostProcesses, useHostSummary, useInvestigation, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
+import { useConnections, useHostChanges, useHostDisk, useHostDiskPerf, useHostJvms, useHostLimits, useHostMemory, useHostNetHealth, useHostProcesses, useHostSummary, useInvestigation, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { InvestigatePanel } from '../../components/XamPulse/hosts/InvestigatePanel';
 import { ExplainPanel } from '../../components/XamPulse/hosts/ExplainPanel';
 import { ExposureAndCost } from '../../components/XamPulse/hosts/ExposureCost';
@@ -18,6 +18,9 @@ import { DiskMounts } from '../../components/XamPulse/hosts/DiskMounts';
 import { JvmCard } from '../../components/XamPulse/hosts/JvmCard';
 import { MemoryBreakdownCard } from '../../components/XamPulse/hosts/MemoryBreakdownCard';
 import { DiskUsageCard } from '../../components/XamPulse/hosts/DiskUsageCard';
+import { DiskPerfCard } from '../../components/XamPulse/hosts/DiskPerfCard';
+import { NetHealthCard } from '../../components/XamPulse/hosts/NetHealthCard';
+import { ConnectionsCard } from '../../components/XamPulse/hosts/ConnectionsCard';
 import { ChangeList, changeMarkers } from '../../components/XamPulse/hosts/ChangeList';
 import { SERIES_COLORS, TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/charts/TimeSeriesChart';
 import { ChartControls } from '../../components/XamPulse/charts/ChartControls';
@@ -222,6 +225,30 @@ const DiskUsage: React.FC<{ accountId: number; instanceId: string }> = ({ accoun
   return <DiskUsageCard q={q} toMs={ctx.toMs} />;
 };
 
+/** How fast each whole disk answered and how hard it was pushed, on the page's range, change markers and brush. */
+const DiskPerf: React.FC<{ accountId: number; instanceId: string }> = ({ accountId, instanceId }) => {
+  const ctx = useViewContext();
+  const markers = useContext(MarkersContext);
+  const q = useHostDiskPerf(accountId, instanceId, ctx.from, ctx.to);
+  const brush = (a: number, b: number) => ctx.update({ range: null, absFrom: new Date(a).toISOString(), absTo: new Date(b).toISOString() });
+  return <DiskPerfCard q={q} fromMs={ctx.fromMs} toMs={ctx.toMs} markers={markers} onBrush={brush} />;
+};
+
+/** Retransmissions, refused connections, interface errors and the connection table, on the page's range. */
+const NetHealth: React.FC<{ accountId: number; instanceId: string }> = ({ accountId, instanceId }) => {
+  const ctx = useViewContext();
+  const markers = useContext(MarkersContext);
+  const q = useHostNetHealth(accountId, instanceId, ctx.from, ctx.to);
+  const brush = (a: number, b: number) => ctx.update({ range: null, absFrom: new Date(a).toISOString(), absTo: new Date(b).toISOString() });
+  return <NetHealthCard q={q} fromMs={ctx.fromMs} toMs={ctx.toMs} markers={markers} onBrush={brush} />;
+};
+
+/** What the host talks to and what calls it (the last 72 hours, whatever the page's range). */
+const HostConnections: React.FC<{ accountId: number; instanceId: string }> = ({ accountId, instanceId }) => {
+  const q = useConnections(accountId, instanceId);
+  return <ConnectionsCard q={q} instanceId={instanceId} accountId={accountId} />;
+};
+
 const Processes: React.FC<{ accountId: number; instanceId: string }> = ({ accountId, instanceId }) => {
   const ctx = useViewContext();
   const [scrub, setScrub] = useState(100);
@@ -366,6 +393,7 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
       return (
         <>
           {s.disks && s.disks.length > 0 && <DiskMounts disks={s.disks} />}
+          <DiskPerf accountId={accountId} instanceId={s.host.instanceId} />
           <DiskUsage accountId={accountId} instanceId={s.host.instanceId} />
           <div className="xp-grid xp-grid--2">
             {used.length > 0 && <ChartCard title="Space used" series={used} format={formatBytes} hint="Bytes in use on each filesystem over the range; Disk space above shows each one's size." />}
@@ -379,11 +407,15 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
       );
     case 'network':
       return (
-        <div className="xp-grid xp-grid--2">
-          <ChartCard title="Network" series={net} format={bytesPerSec} extras hint="The instance's own interfaces only (no loopback, bridges or container veths)." />
-          <ChartCard title="AWS network allowances exceeded" series={ena} format={perSec} missing={ENA_MISSING}
-            hint="Packets per second that EC2 queued or dropped because the instance went over an allowance. Any value above zero is a limit." />
-        </div>
+        <>
+          <NetHealth accountId={accountId} instanceId={s.host.instanceId} />
+          <div className="xp-grid xp-grid--2">
+            <ChartCard title="Network" series={net} format={bytesPerSec} extras hint="The instance's own interfaces only (no loopback, bridges or container veths)." />
+            <ChartCard title="AWS network allowances exceeded" series={ena} format={perSec} missing={ENA_MISSING}
+              hint="Packets per second that EC2 queued or dropped because the instance went over an allowance. Any value above zero is a limit." />
+          </div>
+          <HostConnections accountId={accountId} instanceId={s.host.instanceId} />
+        </>
       );
     case 'processes':
       return (

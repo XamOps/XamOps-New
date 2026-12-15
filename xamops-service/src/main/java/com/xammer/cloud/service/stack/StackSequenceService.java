@@ -3,6 +3,7 @@ package com.xammer.cloud.service.stack;
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.repository.CloudAccountRepository;
 import com.xammer.cloud.service.AwsClientProvider;
+import com.xammer.cloud.service.cur.CurAutoRegistrationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -54,6 +55,7 @@ public class StackSequenceService {
     private final StackUpdateService stackUpdateService;
     private final StackDiagnosisService stackDiagnosisService;
     private final CurStackService curStackService;
+    private final CurAutoRegistrationService curAutoRegistrationService;
     private final AwsClientProvider awsClientProvider;
     private final CloudAccountRepository cloudAccountRepository;
     private final Executor stackSequenceExecutor;
@@ -80,6 +82,7 @@ public class StackSequenceService {
     public StackSequenceService(StackUpdateService stackUpdateService,
                                 StackDiagnosisService stackDiagnosisService,
                                 CurStackService curStackService,
+                                CurAutoRegistrationService curAutoRegistrationService,
                                 AwsClientProvider awsClientProvider,
                                 CloudAccountRepository cloudAccountRepository,
                                 @Qualifier("stackSequenceExecutor") Executor stackSequenceExecutor,
@@ -87,6 +90,7 @@ public class StackSequenceService {
         this.stackUpdateService = stackUpdateService;
         this.stackDiagnosisService = stackDiagnosisService;
         this.curStackService = curStackService;
+        this.curAutoRegistrationService = curAutoRegistrationService;
         this.awsClientProvider = awsClientProvider;
         this.cloudAccountRepository = cloudAccountRepository;
         this.stackSequenceExecutor = stackSequenceExecutor;
@@ -344,6 +348,9 @@ public class StackSequenceService {
             logger.info("[seq] {} conn NO_CHANGES (CUR-only apply)", account.getAwsAccountId());
         } else {
             runConnectionPhase(account, changeSetId, job);
+            if (job.connStatus == ConnPhase.COMPLETED) {
+                releaseCurPermissionWait(account);
+            }
         }
 
         // ---------- Phase 2 — CUR (runs regardless of phase 1 outcome) ----------
@@ -428,6 +435,25 @@ public class StackSequenceService {
         // Loop fell through without a terminal verdict → timed out.
         job.connStatus = ConnPhase.TIMED_OUT;
         logger.warn("[seq] {} conn poll timed out", account.getAwsAccountId());
+    }
+
+    /**
+     * A finished connection update may be exactly what grants the CUR permission the
+     * auto-register retry was waiting on (CurS3Bucket=AUTO), so let the next pass try again
+     * instead of waiting out the day.
+     *
+     * <p>Clears the wait rather than registering here. A registration attempt right after
+     * UPDATE_COMPLETE can still race IAM propagation, and a refusal then would restart the
+     * day-long wait. By the next 30-minute pass the grant has long settled. Best-effort: a
+     * failure here must not affect the CUR phase or the update's reported result.
+     */
+    private void releaseCurPermissionWait(CloudAccount account) {
+        try {
+            curAutoRegistrationService.clearPermissionWait(account);
+        } catch (Exception e) {
+            logger.warn("[seq] {} could not release the CUR permission wait: {}",
+                    account.getAwsAccountId(), rootMessage(e));
+        }
     }
 
     private void runCurPhase(CloudAccount account, SequenceJob job) {

@@ -363,6 +363,20 @@ public final class TenantScopedQueryBuilder {
         return q.build(scope);
     }
 
+    /**
+     * Like {@link #latestMetrics}, bounded at both ends: the latest value of each series in {@code [since, until]}, so a
+     * range that ended in the past reads what was true then, not what came after it.
+     */
+    public ScopedSql latestMetricsBetween(QueryScope scope, long sinceEpochSec, long untilEpochSec, Collection<String> metrics) {
+        Q q = start("SELECT instance_id, metric, labels_key, argMaxMerge(last_state) AS v, toUnixTimestamp(max(ts)) AS last_ts "
+                + "FROM xp_metrics_1m", scope);
+        q.add(" AND ts >= toDateTime(?, 'UTC') AND ts <= toDateTime(?, 'UTC')", sinceEpochSec, untilEpochSec);
+        inList(q, "metric", new ArrayList<>(metrics));
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" GROUP BY instance_id, metric, labels_key");
+        return q.build(scope);
+    }
+
     /** Metric names seen for the tenant in the window (custom and canonical), for the catalog. */
     public ScopedSql metricNames(QueryScope scope) {
         Q q = start("SELECT metric, any(labels_key) AS sample_labels FROM xp_metrics_1h", scope);
@@ -426,6 +440,26 @@ public final class TenantScopedQueryBuilder {
         q.add(" AND ts >= fromUnixTimestamp64Milli(?)", (atEpochSec - PROCESS_LOOKBACK_SEC) * 1000L);
         q.add(" AND labels['process.pid'] != ''");
         q.add(" GROUP BY metric, pid, t) GROUP BY metric, pid ORDER BY v DESC");
+        return q.build(scope);
+    }
+
+    /**
+     * One instance's processes at a moment: per {@code (metric, pid)} the value of its most recent scrape at or before
+     * {@code atEpochSec} and no older than {@code lookbackSec}, the CPU states of one scrape added up first as in
+     * {@link #processLatest}, and that scrape's time. A pid that ended, or fell under the T1 filter, keeps an older
+     * {@code last_t}; the caller keeps only the latest scrape. Columns {@code metric, pid, name, user, cgroup, v, last_t}.
+     */
+    public ScopedSql processAt(QueryScope scope, String instanceId, long atEpochSec, long lookbackSec) {
+        Q q = start("SELECT metric, pid, argMax(name, t) AS name, argMax(user, t) AS user, argMax(cg, t) AS cgroup, argMax(v, t) AS v, "
+                + "max(t) AS last_t FROM (SELECT metric, labels['process.pid'] AS pid, toUnixTimestamp(ts) AS t, "
+                + "any(labels['process.executable.name']) AS name, any(labels['process.owner']) AS user, any(labels['process.cgroup']) AS cg, "
+                + "sum(value) AS v FROM xp_metric_points", scope);
+        q.add(" AND instance_id = ?", instanceId);
+        q.add(" AND metric IN ('process.cpu.utilization', 'process.memory.utilization')");
+        q.add(" AND ts <= fromUnixTimestamp64Milli(?)", atEpochSec * 1000L);
+        q.add(" AND ts >= fromUnixTimestamp64Milli(?)", (atEpochSec - Math.max(60L, lookbackSec)) * 1000L);
+        q.add(" AND labels['process.pid'] != ''");
+        q.add(" GROUP BY metric, pid, t) GROUP BY metric, pid");
         return q.build(scope);
     }
 

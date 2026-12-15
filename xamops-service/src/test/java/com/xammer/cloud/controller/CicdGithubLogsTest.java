@@ -9,6 +9,7 @@ import com.xammer.cloud.service.CicdMetricsService;
 import com.xammer.cloud.service.CicdSyncScheduler;
 import com.xammer.cloud.service.EncryptionService;
 import com.xammer.cloud.service.FailureAnalysisService;
+import com.xammer.cloud.service.JenkinsService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.restclient.RestTemplateBuilder;
@@ -41,7 +42,7 @@ class CicdGithubLogsTest {
         controller = new CicdMetricsController(mock(CicdMetricsService.class), mock(CicdSyncScheduler.class),
                 mock(CicdConfigurationService.class), mock(EncryptionService.class),
                 mock(GitHubIntegrationConfigRepository.class), mock(JenkinsIntegrationConfigRepository.class),
-                builder, mock(FailureAnalysisService.class));
+                builder, mock(FailureAnalysisService.class), mock(JenkinsService.class));
     }
 
     @SuppressWarnings("unchecked")

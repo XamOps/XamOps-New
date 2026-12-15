@@ -25,6 +25,7 @@ invented.
 | 04 | [04-data-architecture.md](04-data-architecture.md) | Databases, the multi-tenant routing model, JPA entity catalog, Flyway + root SQL migrations, caching, and the Kafka SRE stream. |
 | 05 | [05-deployment-infrastructure.md](05-deployment-infrastructure.md) | Runtime topology, Dockerfiles, docker-compose, the Jenkins CI/CD pipeline, EKS manifests, CloudFormation onboarding roles, and environments. |
 | 06 | [06-cross-cutting-concerns.md](06-cross-cutting-concerns.md) | Security/auth model, multi-tenant isolation, Eureka discovery, observability/logging, error handling, the `permissions-common` shared library, and secrets-in-source risks. |
+| 07 | [07-xampulse-architecture.md](07-xampulse-architecture.md) | XamPulse account connection, agent roles, telemetry ingestion, storage, querying, alerts, UI rendering, security boundaries, and end-to-end connectivity diagrams. |
 
 ## How to read this set
 

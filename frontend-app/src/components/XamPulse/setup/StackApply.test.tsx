@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StackApply, applyPhase } from './StackApply';
 import type { XpStackLink } from '../../../types/xampulse';
+import { XpApiError } from '../../../api/xampulseErrors';
 
 const mocks = vi.hoisted(() => ({ applyStack: vi.fn(), stackStatus: vi.fn() }));
 vi.mock('../../../api/xampulseSetupApi', () => ({
@@ -104,5 +105,49 @@ describe('StackApply', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Update stack in ap-south-1' }));
     expect(await screen.findByText('AWS already runs this. Nothing needed changing.')).toBeInTheDocument();
+  });
+
+  it('keeps asking with the change set while AWS prepares it, then follows the update to the end', async () => {
+    const preparing = { status: 'PREPARING', region: 'ap-south-1', stackName: link.stackName, changes: [], changeSet: 'xamops-xampulse-1' };
+    mocks.applyStack.mockResolvedValueOnce(preparing).mockResolvedValueOnce(preparing)
+      .mockResolvedValueOnce({ status: 'APPLYING', region: 'ap-south-1', stackName: link.stackName, changes: [] });
+    mocks.stackStatus.mockResolvedValueOnce(status('UPDATE_IN_PROGRESS')).mockResolvedValue(status('UPDATE_COMPLETE'));
+    const onApplied = draw();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Update stack in ap-south-1' }));
+    expect(await screen.findByText('AWS is preparing the change. This can take a minute.')).toBeInTheDocument();
+
+    expect(await screen.findByText(/AWS updated the stack/)).toBeInTheDocument();
+    expect(mocks.applyStack).toHaveBeenCalledTimes(3);
+    expect(mocks.applyStack).toHaveBeenNthCalledWith(1, 42, 'ap-south-1');
+    expect(mocks.applyStack).toHaveBeenNthCalledWith(2, 42, 'ap-south-1', 'xamops-xampulse-1');
+    expect(mocks.applyStack).toHaveBeenNthCalledWith(3, 42, 'ap-south-1', 'xamops-xampulse-1');
+    expect(onApplied).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again with the same change set when a request gets no answer at all', async () => {
+    mocks.applyStack
+      .mockResolvedValueOnce({ status: 'PREPARING', region: 'ap-south-1', stackName: link.stackName, changes: [], changeSet: 'xamops-xampulse-1' })
+      .mockRejectedValueOnce(new XpApiError('XP_STORE_UNAVAILABLE', 'Could not reach XamPulse.', 0))
+      .mockResolvedValueOnce({ status: 'ALREADY_APPLIED', region: 'ap-south-1', stackName: link.stackName, changes: [] });
+    draw();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Update stack in ap-south-1' }));
+
+    expect(await screen.findByText('AWS already runs this. Nothing needed changing.')).toBeInTheDocument();
+    expect(mocks.applyStack).toHaveBeenNthCalledWith(3, 42, 'ap-south-1', 'xamops-xampulse-1');
+  });
+
+  it('stops asking and shows the reason when XamOps refuses while preparing', async () => {
+    mocks.applyStack
+      .mockResolvedValueOnce({ status: 'PREPARING', region: 'ap-south-1', stackName: link.stackName, changes: [], changeSet: 'xamops-xampulse-1' })
+      .mockRejectedValueOnce(new XpApiError('XP_UNKNOWN', 'The AWS stack in ap-south-1 is UPDATE_IN_PROGRESS.', 409));
+    draw();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Update stack in ap-south-1' }));
+
+    expect(await screen.findByText(/The AWS stack in ap-south-1 is UPDATE_IN_PROGRESS/)).toBeInTheDocument();
+    expect(mocks.applyStack).toHaveBeenCalledTimes(2);
+    expect(mocks.stackStatus).not.toHaveBeenCalled();
   });
 });

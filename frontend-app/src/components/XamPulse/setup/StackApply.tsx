@@ -1,11 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { xampulseSetupApi } from '../../../api/xampulseSetupApi';
-import type { XpStackLink } from '../../../types/xampulse';
+import { XpApiError } from '../../../api/xampulseErrors';
+import type { XpStackApplyResult, XpStackLink } from '../../../types/xampulse';
 import { ErrorState } from '../ui/ui';
 
 export const STACK_POLL_MS = 4000;
 const MAX_WATCH_MS = 10 * 60 * 1000;
+/** How long AWS may take to prepare the change before XamOps stops asking. Nothing runs until it is prepared. */
+const MAX_PREPARE_MS = 5 * 60 * 1000;
+/** Lost requests in a row (no answer at all) tolerated while asking about a prepared change. */
+const MAX_LOST_REQUESTS = 3;
 /** Polls without seeing the update start after which a terminal status is taken at face value. */
 const SETTLE_POLLS = 3;
 
@@ -27,6 +32,33 @@ export function applyPhase(status: string | undefined, sawProgress: boolean, pol
 
 interface Watch { phase: ApplyPhase | 'slow'; status?: string; events: string[] }
 
+const wait = (ms: number) => new Promise<void>((resolve) => { window.setTimeout(resolve, ms); });
+
+/**
+ * Asks XamOps to apply the target, then keeps asking with the change set's name while AWS prepares it: preparing can
+ * take a minute, longer than one request may, so each answer comes back within seconds.
+ */
+export async function applyUntilPrepared(accountId: number, region: string, pollMs: number,
+  now: () => number = Date.now): Promise<XpStackApplyResult> {
+  const started = now();
+  let result = await xampulseSetupApi.applyStack(accountId, region);
+  let lost = 0;
+  while (result.status === 'PREPARING' && result.changeSet) {
+    if (now() - started > MAX_PREPARE_MS) {
+      throw new Error('AWS is taking unusually long to prepare the change. Nothing was applied. Try again in a few minutes.');
+    }
+    await wait(pollMs);
+    try {
+      result = await xampulseSetupApi.applyStack(accountId, region, result.changeSet);
+      lost = 0;
+    } catch (e) {
+      // No answer at all (status 0) is a dropped request, not a refusal: ask again with the same change set.
+      if (!(e instanceof XpApiError && e.status === 0) || ++lost > MAX_LOST_REQUESTS) throw e;
+    }
+  }
+  return result;
+}
+
 /**
  * One click instead of the AWS console: XamOps prepares the stack change, checks it only touches install jobs,
  * applies it, and follows it until AWS finishes. When XamOps may not (no grant yet, or the change also touches the
@@ -44,7 +76,7 @@ export const StackApply: React.FC<{
   const [watch, setWatch] = useState<Watch | null>(null);
   const applied = useRef(onApplied);
   applied.current = onApplied;
-  const apply = useMutation({ mutationFn: () => xampulseSetupApi.applyStack(accountId, link.region) });
+  const apply = useMutation({ mutationFn: () => applyUntilPrepared(accountId, link.region, pollMs) });
   const result = apply.data;
 
   useEffect(() => {
@@ -115,6 +147,7 @@ export const StackApply: React.FC<{
               </button>
             )}
           </div>
+          {apply.isPending && <p className="xp-muted" role="status" style={{ margin: '6px 0 0' }}>AWS is preparing the change. This can take a minute.</p>}
           {apply.error && <div style={{ marginTop: 10 }}><ErrorState error={apply.error} compact title="Could not update the stack from XamOps." /></div>}
         </>
       )}

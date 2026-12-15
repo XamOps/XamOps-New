@@ -47,14 +47,14 @@ public class ThrottleRadarService {
     static final double THROTTLED_WARN = 0.20, THROTTLED_CRIT = 0.50;
     /** Fewer CPU periods than this (about 10 s of a busy container at the default 100 ms period) is too little to judge. */
     static final double MIN_PERIODS = 100;
-    static final double CONNTRACK_WARN = 0.80, CONNTRACK_CRIT = 0.95;
+    public static final double CONNTRACK_WARN = 0.80, CONNTRACK_CRIT = 0.95;
     static final double INODES_WARN = 0.90, INODES_CRIT = 0.95;
     static final double FILES_WARN = 0.80, FILES_CRIT = 0.95;
     static final double PORTS_WARN = 0.70, PORTS_CRIT = 0.90;
-    static final double RETRANS_WARN = 0.02, RETRANS_CRIT = 0.05;
+    public static final double RETRANS_WARN = 0.02, RETRANS_CRIT = 0.05;
     /** Fewer segments sent than this in the range is too little traffic to judge a retransmission rate. */
-    static final double MIN_SEGMENTS = 10_000;
-    static final double LISTEN_OVERFLOW_CRIT_PER_SEC = 1.0;
+    public static final double MIN_SEGMENTS = 10_000;
+    public static final double LISTEN_OVERFLOW_CRIT_PER_SEC = 1.0;
 
     /** Metrics the agent's xampulse_ec2 receiver reads from /proc (agent 1.3.0 and later); inodes come from hostmetrics. */
     static final String M_INODES = "system.filesystem.inodes.usage", M_FILE_HANDLES = "xp.fs.file_handles",

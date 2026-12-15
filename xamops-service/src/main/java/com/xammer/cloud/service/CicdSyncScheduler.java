@@ -5,6 +5,7 @@ import com.xammer.cloud.domain.GitHubIntegrationConfig;
 import com.xammer.cloud.domain.JenkinsIntegrationConfig;
 import com.xammer.cloud.dto.cicd.GitHubWorkflowRunDto;
 import com.xammer.cloud.dto.cicd.JenkinsJobDto;
+import com.xammer.cloud.exception.JenkinsClientException;
 import com.xammer.cloud.repository.CicdNotificationConfigRepository;
 import com.xammer.cloud.repository.CicdRunRecordRepository;
 import com.xammer.cloud.repository.GitHubIntegrationConfigRepository;
@@ -17,13 +18,18 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class CicdSyncScheduler {
 
     private static final Logger logger = LoggerFactory.getLogger(CicdSyncScheduler.class);
     private static final int BACKFILL_DAYS = 90;
+
+    /** Last known classified failure per config, used to log a transition once instead of every poll. */
+    private final Map<Long, String> jenkinsFailureState = new ConcurrentHashMap<>();
 
     private final GitHubIntegrationConfigRepository githubConfigRepo;
     private final JenkinsIntegrationConfigRepository jenkinsConfigRepo;
@@ -183,8 +189,10 @@ public class CicdSyncScheduler {
         jenkinsConfigRepo.findAll().forEach(config -> {
             try {
                 syncJenkinsConfig(config);
+            } catch (JenkinsClientException e) {
+                recordJenkinsFailure(config, e);
             } catch (Exception e) {
-                logger.error("Jenkins sync failed for config {}: {}", config.getId(), e.getMessage());
+                logger.error("Unexpected Jenkins sync failure for config {}: {}", config.getId(), e.getMessage(), e);
             }
         });
     }
@@ -193,8 +201,10 @@ public class CicdSyncScheduler {
         jenkinsConfigRepo.findByUserId(userId).forEach(config -> {
             try {
                 syncJenkinsConfig(config);
+            } catch (JenkinsClientException e) {
+                recordJenkinsFailure(config, e);
             } catch (Exception e) {
-                logger.error("Jenkins sync failed for config {}: {}", config.getId(), e.getMessage());
+                logger.error("Unexpected Jenkins sync failure for config {}: {}", config.getId(), e.getMessage(), e);
             }
         });
     }
@@ -255,6 +265,19 @@ public class CicdSyncScheduler {
 
         config.setLastSyncedAt(Instant.now());
         jenkinsConfigRepo.save(config);
+
+        String previousFailure = jenkinsFailureState.remove(config.getId());
+        if (previousFailure != null) {
+            logger.info("Jenkins sync recovered for config {}", config.getId());
+        }
+    }
+
+    private void recordJenkinsFailure(JenkinsIntegrationConfig config, JenkinsClientException failure) {
+        String fingerprint = failure.getReason() + ":" + failure.getMessage();
+        String previous = jenkinsFailureState.put(config.getId(), fingerprint);
+        if (!fingerprint.equals(previous)) {
+            logger.warn("Jenkins sync paused for config {}: {}", config.getId(), failure.getMessage());
+        }
     }
 
     /** Unique per Jenkins server: the job name and its build number. */

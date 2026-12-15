@@ -4,6 +4,7 @@ import com.xammer.cloud.domain.Client;
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.repository.CloudAccountRepository;
 import com.xammer.cloud.service.AwsClientProvider;
+import com.xammer.cloud.service.cur.CurAutoRegistrationService;
 import com.xammer.cloud.service.stack.CurStackService.CurApplyResult;
 import com.xammer.cloud.service.stack.CurStackService.CurProgress;
 import com.xammer.cloud.service.stack.CurStackService.CurStatus;
@@ -54,6 +55,7 @@ class StackSequenceServiceTest {
     private final StackUpdateService stackUpdateService = mock(StackUpdateService.class);
     private final StackDiagnosisService stackDiagnosisService = mock(StackDiagnosisService.class);
     private final CurStackService curStackService = mock(CurStackService.class);
+    private final CurAutoRegistrationService curAutoRegistrationService = mock(CurAutoRegistrationService.class);
     private final AwsClientProvider awsClientProvider = mock(AwsClientProvider.class);
     private final CloudAccountRepository cloudAccountRepository = mock(CloudAccountRepository.class);
     private final CloudFormationClient cfn = mock(CloudFormationClient.class);
@@ -65,7 +67,8 @@ class StackSequenceServiceTest {
     @BeforeEach
     void setUp() {
         service = new StackSequenceService(stackUpdateService, stackDiagnosisService, curStackService,
-                awsClientProvider, cloudAccountRepository, synchronousExecutor, "ap-south-1");
+                curAutoRegistrationService, awsClientProvider, cloudAccountRepository, synchronousExecutor,
+                "ap-south-1");
         // Fast bounds, no real sleep.
         service.setBounds(0L, 5, 6, 6, 0L, 5, 0L);
 
@@ -346,6 +349,76 @@ class StackSequenceServiceTest {
         assertThat(job.isDone()).isTrue();
     }
 
+    // ---------------- CUR permission wait: released only by a finished connection update ----------------
+
+    @Test
+    void connectionCompletes_releasesTheCurPermissionWait() {
+        stubConnCompletes();
+        when(curStackService.applyAsync(any(CloudAccount.class), anyBoolean()))
+                .thenReturn(cur(CurStatus.NO_CHANGES));
+
+        service.start(account(), "cs-1");
+
+        assertThat(service.jobFor(ACCOUNT_ID).connStatus).isEqualTo(StackSequenceService.ConnPhase.COMPLETED);
+        verify(curAutoRegistrationService).clearPermissionWait(any(CloudAccount.class));
+    }
+
+    @Test
+    void connectionRollsBack_keepsTheCurPermissionWait() {
+        when(cfn.describeStacks(any(DescribeStacksRequest.class)))
+                .thenReturn(resp(stackWith("UPDATE_IN_PROGRESS", null)))
+                .thenReturn(resp(stackWith("UPDATE_IN_PROGRESS", null)))
+                .thenReturn(resp(stackWith("UPDATE_ROLLBACK_COMPLETE", null)));
+        when(curStackService.applyAsync(any(CloudAccount.class), anyBoolean()))
+                .thenReturn(cur(CurStatus.NO_CHANGES));
+
+        service.start(account(), "cs-1");
+
+        // A rolled-back update granted nothing, so retrying now would only be refused again.
+        verify(curAutoRegistrationService, never()).clearPermissionWait(any(CloudAccount.class));
+    }
+
+    @Test
+    void executeRefused_keepsTheCurPermissionWait() {
+        when(cfn.describeStacks(any(DescribeStacksRequest.class)))
+                .thenReturn(resp(stackWith("UPDATE_COMPLETE", null)));
+        doThrow(new RuntimeException("User: assumed-role/X is not authorized to perform: cloudformation:ExecuteChangeSet"))
+                .when(stackUpdateService).execute(any(CloudAccount.class), any());
+        when(curStackService.applyAsync(any(CloudAccount.class), anyBoolean()))
+                .thenReturn(cur(CurStatus.NO_CHANGES));
+
+        service.start(account(), "cs-1");
+
+        verify(curAutoRegistrationService, never()).clearPermissionWait(any(CloudAccount.class));
+    }
+
+    @Test
+    void curOnlyApply_keepsTheCurPermissionWait() {
+        // No connection change set means the role did not change.
+        when(curStackService.applyAsync(any(CloudAccount.class), anyBoolean()))
+                .thenReturn(cur(CurStatus.NO_CHANGES));
+
+        service.start(account(), null);
+
+        verify(curAutoRegistrationService, never()).clearPermissionWait(any(CloudAccount.class));
+    }
+
+    @Test
+    void releasingTheWaitFails_updateStillReportsItsOwnResult() {
+        stubConnCompletes();
+        doThrow(new RuntimeException("database unavailable"))
+                .when(curAutoRegistrationService).clearPermissionWait(any(CloudAccount.class));
+        when(curStackService.applyAsync(any(CloudAccount.class), anyBoolean()))
+                .thenReturn(cur(CurStatus.NO_CHANGES));
+
+        service.start(account(), "cs-1");
+
+        StackSequenceService.SequenceJob job = service.jobFor(ACCOUNT_ID);
+        assertThat(job.connStatus).isEqualTo(StackSequenceService.ConnPhase.COMPLETED);
+        assertThat(job.curStatus).isEqualTo(StackSequenceService.CurPhase.NO_CHANGES);
+        assertThat(job.isDone()).isTrue();
+    }
+
     @Test
     void executeNonAccessDeniedError_connFailedNoRemedy_phase2Runs() {
         when(cfn.describeStacks(any(DescribeStacksRequest.class)))
@@ -569,7 +642,7 @@ class StackSequenceServiceTest {
     void secondStartWhileActive_throwsSequenceInProgress() {
         // Use an executor that does NOT run the job, so it stays non-done & registered.
         StackSequenceService svc = new StackSequenceService(stackUpdateService, stackDiagnosisService,
-                curStackService, awsClientProvider, cloudAccountRepository, r -> { /* no-op */ }, "ap-south-1");
+                curStackService, curAutoRegistrationService, awsClientProvider, cloudAccountRepository, r -> { /* no-op */ }, "ap-south-1");
         svc.setBounds(0L, 5, 6, 6, 0L, 5, 0L);
 
         svc.start(account(), "cs-1"); // registers job, never runs it
@@ -581,7 +654,7 @@ class StackSequenceServiceTest {
     @Test
     void twoThreads_exactlyOneRegistration() throws Exception {
         StackSequenceService svc = new StackSequenceService(stackUpdateService, stackDiagnosisService,
-                curStackService, awsClientProvider, cloudAccountRepository, r -> { /* no-op */ }, "ap-south-1");
+                curStackService, curAutoRegistrationService, awsClientProvider, cloudAccountRepository, r -> { /* no-op */ }, "ap-south-1");
         svc.setBounds(0L, 5, 6, 6, 0L, 5, 0L);
 
         AtomicInteger seeds = new AtomicInteger();
@@ -613,7 +686,7 @@ class StackSequenceServiceTest {
     void poolFull_throwsSequenceCapacity_registrationRemoved() {
         Executor full = command -> { throw new RejectedExecutionException("pool full"); };
         StackSequenceService svc = new StackSequenceService(stackUpdateService, stackDiagnosisService,
-                curStackService, awsClientProvider, cloudAccountRepository, full, "ap-south-1");
+                curStackService, curAutoRegistrationService, awsClientProvider, cloudAccountRepository, full, "ap-south-1");
         svc.setBounds(0L, 5, 6, 6, 0L, 5, 0L);
 
         assertThatThrownBy(() -> svc.start(account(), "cs-1"))
@@ -629,7 +702,7 @@ class StackSequenceServiceTest {
         AtomicInteger submits = new AtomicInteger();
         Executor spy = command -> submits.incrementAndGet();
         StackSequenceService svc = new StackSequenceService(stackUpdateService, stackDiagnosisService,
-                curStackService, awsClientProvider, cloudAccountRepository, spy, "ap-south-1");
+                curStackService, curAutoRegistrationService, awsClientProvider, cloudAccountRepository, spy, "ap-south-1");
         when(stackDiagnosisService.diagnose(any(CloudAccount.class)))
                 .thenReturn(new Diagnosis(Verdict.NO_CFN_PERMISSION, null, "XamOps-Conn", "us-east-1",
                         null, false, "role predates permissions", "deploy grant"));
