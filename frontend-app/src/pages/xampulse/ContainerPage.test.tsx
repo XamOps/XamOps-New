@@ -115,7 +115,9 @@ describe('Containers list', () => {
 
     fireEvent.click(within(dims).getByRole('button', { name: 'Host' }));
     expect(within(panel).getByRole('textbox', { name: 'Search host values' })).toHaveFocus();
-    fireEvent.click(within(panel).getByRole('checkbox', { name: /i-demo0005/ }));
+    // A host shows its name with the instance id under it, as on the Logs page.
+    const host = await within(panel).findByRole('checkbox', { name: /demo-api-2\s+i-demo0005/ }, WAIT);
+    fireEvent.click(host);
     expect(within(table).getAllByRole('row')).toHaveLength(2); // header + the api container on i-demo0005
     expect(within(dims).getByRole('button', { name: /Host/ })).toHaveTextContent('1');
     expect(screen.getByText('Showing 1 of 3 on this page', { exact: false })).toBeInTheDocument();
@@ -139,7 +141,7 @@ describe('Containers list', () => {
 
     const chips = screen.getByRole('list', { name: 'Active filters' });
     expect(within(chips).getByText('Host is not')).toBeInTheDocument();
-    expect(within(chips).getByText('i-demo0005')).toBeInTheDocument();
+    expect(within(chips).getByText('demo-api-2')).toBeInTheDocument();
     fireEvent.click(within(chips).getByRole('button', { name: 'Remove Image filter' }));
     expect(within(table).getAllByRole('row')).toHaveLength(3);
     fireEvent.click(within(chips).getByRole('button', { name: 'Clear filters' }));

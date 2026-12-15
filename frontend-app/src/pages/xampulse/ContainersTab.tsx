@@ -3,7 +3,7 @@ import { Boxes, ChevronDown, ChevronUp, Search } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import '../../styles/xampulse-containers.css';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
-import { useContainers, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
+import { useContainers, useHostNames, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { BarMeter, EmptyState, PageHead, StatusPill } from '../../components/XamPulse/ui/ui';
 import { AddFilter } from '../../components/XamPulse/ui/AddFilter';
@@ -64,6 +64,7 @@ const ContainersTab: React.FC = () => {
   useEffect(() => setPage(0), [term, ctx.effectiveAccountIds]);
   const sortParam = `${sort.direction === -1 ? '-' : ''}${sort.key}`;
   const query = useContainers(ctx.effectiveAccountIds, { q: term, page, size: PAGE_SIZE, sort: sortParam });
+  const hostNames = useHostNames(ctx.effectiveAccountIds);
   const multiAccount = ctx.effectiveAccountIds.length > 1;
   const accountName = (id: number) => accounts.data?.find((account) => account.cloudAccountId === id)?.name ?? `Account ${id}`;
 
@@ -71,7 +72,7 @@ const ContainersTab: React.FC = () => {
   const now = ctx.absTo ? ctx.toMs : Date.now();
   const rows = useMemo<Row[]>(() => (query.data?.items ?? []).map((c) => ({ c, h: containerRowHealth(c, now) })), [query.data, now]);
   const filtering = hasActiveFilters(filters);
-  const dimensions = containerFilterDimensions(rows, filters, multiAccount ? accountName : undefined);
+  const dimensions = containerFilterDimensions(rows, filters, multiAccount ? accountName : undefined, hostNames.data);
   const filtered = filtering ? rows.filter((r) => matchesFilters(filters, (key) => containerFilterValue(r, key))) : rows;
   // The switch counts what the added filters leave, so its numbers always match the rows it shows.
   const counts: Record<Filter, number> = {

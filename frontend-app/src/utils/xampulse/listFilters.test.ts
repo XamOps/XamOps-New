@@ -56,4 +56,12 @@ describe('container filter dimensions', () => {
     expect(last(containerFilterDimensions(rows, {}, (id) => `Acct ${id}`))).toMatchObject({ key: 'account', options: [{ value: '1', label: 'Acct 1', count: 3 }] });
     expect(last(containerFilterDimensions(rows, { account: { mode: 'include', values: ['7'] } })).key).toBe('account');
   });
+
+  it('shows a named host by its name with the instance id under it, and an unnamed one by its id', () => {
+    const host = containerFilterDimensions(rows, {}, undefined, { 'i-2': 'web-1' })[1];
+    expect(host.options).toEqual([
+      { value: 'i-1', label: 'i-1', count: 2 },
+      { value: 'i-2', label: 'web-1', detail: 'i-2', count: 1 },
+    ]);
+  });
 });

@@ -31,13 +31,21 @@ export function containerFilterValue(row: ContainerFilterRow, key: string): stri
 /**
  * The dimensions with their options from the given rows. Account is listed when `accountName` is given (more than one
  * account in view) or when it still holds a selection, so a filter never applies without being shown.
+ * A host with a name in `hostNames` shows the name with its instance id under it, as on the Logs page; the filter
+ * still uses the id.
  */
-export function containerFilterDimensions(rows: readonly ContainerFilterRow[], filters: FilterState, accountName?: (id: number) => string): FilterDimension[] {
+export function containerFilterDimensions(
+  rows: readonly ContainerFilterRow[],
+  filters: FilterState,
+  accountName?: (id: number) => string,
+  hostNames: Readonly<Record<string, string>> = {},
+): FilterDimension[] {
   const options = (key: string, labelOf: (value: string) => string, compare?: (a: FilterOption, b: FilterOption) => number) =>
     countOptions(rows.map((row) => containerFilterValue(row, key)), filters[key]?.values ?? [], labelOf, compare);
+  const hosts = options('host', (v) => hostNames[v] ?? v).map((o) => (hostNames[o.value] ? { ...o, detail: o.value } : o));
   const dimensions: FilterDimension[] = [
     { key: 'status', label: 'Status', options: options('status', (v) => STATUS_LABEL.get(v as ContainerRowState) ?? v, byStatusRank) },
-    { key: 'host', label: 'Host', mono: true, options: options('host', (v) => v) },
+    { key: 'host', label: 'Host', mono: true, options: hosts },
     { key: 'image', label: 'Image', mono: true, options: options('image', (v) => v || IMAGE_NOT_REPORTED) },
     { key: 'name', label: 'Container', options: options('name', (v) => v) },
   ];
