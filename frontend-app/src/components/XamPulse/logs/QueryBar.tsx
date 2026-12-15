@@ -63,6 +63,9 @@ export const QueryBar: React.FC<{
   const query = english ? t?.query ?? '' : draft;
   const parsed = useMemo(() => parseFilter(query), [query]);
   const error = !parsed.ok ? parsed.error : serverError ?? null;
+  const activeCount = value.trim() ? splitTokens(value).length : 0;
+  const showTip = !english && activeCount > 0;
+  const describedBy = [error ? 'xp-query-err' : '', showTip ? 'xp-query-tip' : ''].filter(Boolean).join(' ') || undefined;
   const submit = () => {
     if (!parsed.ok) return;
     pushRecent(query);
@@ -80,7 +83,10 @@ export const QueryBar: React.FC<{
             placeholder="e.g. errors from api in the last hour containing connection reset" aria-describedby="xp-query-reads" autoComplete="off" />
         ) : (
           <input id="xp-query" data-xp-query="" className="xp-input xp-input--mono" style={{ flex: 1, minWidth: 260, height: 38, paddingLeft: 36, borderRadius: 999, background: 'var(--xp-surface)' }} value={draft} onChange={(e) => setDraft(e.target.value)}
-            placeholder='Search logs, e.g. service:nginx severity:>=warn "connection reset"' aria-invalid={error ? true : undefined} aria-describedby={error ? 'xp-query-err' : undefined} spellCheck={false} autoComplete="off" />
+            placeholder={activeCount > 0
+              ? 'Search will replace your current filters. To add one, type after them with a space.'
+              : 'Search logs, e.g. service:nginx severity:>=warn "connection reset"'}
+            aria-invalid={error ? true : undefined} aria-describedby={describedBy} spellCheck={false} autoComplete="off" />
         )}
         <button type="button" className={`xp-btn${english ? ' xp-btn--primary' : ''}`} style={{ height: 38, gap: 6 }} aria-pressed={english}
           onClick={() => { if (!english) setWords(''); setEnglish((x) => !x); }} title="Describe the logs in plain English; the query is built in your browser">
@@ -97,6 +103,13 @@ export const QueryBar: React.FC<{
         </div>
       )}
       {error && <div id="xp-query-err" className="xp-err" role="alert">{error}</div>}
+      {showTip && (
+        <div id="xp-query-tip" className="xp-muted" style={{ fontSize: 12, paddingLeft: 6 }} aria-live="polite">
+          {draft.trim()
+            ? 'Tip: to add a filter, type a space at the end and then the new term. Your current filters stay.'
+            : `Searching now will clear all ${activeCount} ${activeCount === 1 ? 'filter' : 'filters'}. To keep them, undo (Ctrl+Z) and type after the existing text.`}
+        </div>
+      )}
       <div className="xp-row" style={{ fontSize: 12, gap: 4, paddingLeft: 6 }}>
         {lead}
         <span className="xp-eyebrow" style={{ marginRight: 4, marginLeft: lead ? 14 : 0 }}>Fields</span>

@@ -28,3 +28,20 @@ describe('QueryBar plain-English mode', () => {
     expect(screen.getByRole('button', { name: /Plain English/ })).toHaveAttribute('aria-pressed', 'false');
   });
 });
+
+describe('QueryBar filter hints', () => {
+  it('shows no hint when there are no active filters', () => {
+    render(<QueryBar value="" onSubmit={() => undefined} />);
+    expect(screen.queryByText(/to add a filter/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Log query')).toHaveAttribute('placeholder', expect.stringMatching(/^Search logs, e\.g\./));
+  });
+
+  it('explains how to add a filter, and warns once the box is cleared', () => {
+    render(<QueryBar value='service:api severity:ERROR "timeout"' onSubmit={() => undefined} />);
+    expect(screen.getByText(/to add a filter, type a space at the end/)).toBeInTheDocument();
+    const input = screen.getByLabelText('Log query');
+    fireEvent.change(input, { target: { value: '' } });
+    expect(screen.getByText(/Searching now will clear all 3 filters/)).toBeInTheDocument();
+    expect(input).toHaveAttribute('placeholder', expect.stringMatching(/will replace your current filters/));
+  });
+});
