@@ -9,6 +9,10 @@ import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /** The host page's Java card, folded from the latest rows as the store returns them. */
 class JvmQueryServiceTest {
@@ -55,5 +59,22 @@ class JvmQueryServiceTest {
         assertNull(worker.container());
         assertNull(worker.heapMaxBytes(), "not published, never 0");
         assertEquals(960L, worker.lastSeen().getEpochSecond());
+    }
+
+    @Test
+    void aRangeInThePastReadsTheJvmsAsTheyWereThen() {
+        java.time.Instant to = java.time.Instant.ofEpochSecond(1_800_000_000L);
+        QueryScope range = new QueryScope(List.of(7L), to.minusSeconds(3600), to, List.of(), List.of("i-1"), List.of(), List.of());
+        List<ScopedSql> seen = new java.util.ArrayList<>();
+        ClickHouseExecutor executor = mock(ClickHouseExecutor.class);
+        when(executor.query(any(ScopedSql.class))).thenAnswer(inv -> {
+            seen.add(inv.getArgument(0));
+            return List.of();
+        });
+        new JvmQueryService(mock(QueryScopeFactory.class), executor).jvmsInScope(range, "i-1");
+
+        ScopedSql latest = seen.stream().filter(q -> q.sql().startsWith("SELECT instance_id, metric, labels_key, argMaxMerge(last_state) AS v")).findFirst().orElseThrow();
+        assertTrue(latest.sql().contains("ts <= toDateTime(?, 'UTC')"), latest.sql());
+        assertTrue(latest.params().contains(to.getEpochSecond()), latest.params().toString());
     }
 }

@@ -1,6 +1,7 @@
 package com.xammer.cloud.xampulse.controller;
 
 import com.xammer.cloud.security.ClientUserDetails;
+import com.xammer.cloud.xampulse.dto.XpContainerCosts;
 import com.xammer.cloud.xampulse.dto.XpCostPerf;
 import com.xammer.cloud.xampulse.dto.XpExposure;
 import com.xammer.cloud.xampulse.dto.XpInvestigation;
@@ -84,5 +85,15 @@ public class XamPulseInvestigateController {
                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
         check(instanceId);
         return cost.view(user, accountId, instanceId, from, to);
+    }
+
+    /** The instance's price split over its containers by their average CPU and memory in the range. */
+    @GetMapping("/container-costs")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public XpContainerCosts containerCosts(@AuthenticationPrincipal ClientUserDetails user, @PathVariable String instanceId, @RequestParam Long accountId,
+                                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        check(instanceId);
+        return cost.containers(user, accountId, instanceId, from, to);
     }
 }

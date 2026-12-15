@@ -3,11 +3,13 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { Box, Check, Copy, Server } from 'lucide-react';
 import '../../styles/xampulse-containers.css';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
-import { useConnections, useContainerMemory, useContainerProcesses, useContainerSummary, useLogHistogram, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
+import { useConnections, useContainerDisk, useContainerMemory, useContainerProcesses, useContainerRequests, useContainerSummary, useLogHistogram, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { DemoPill, EmptyState, ErrorState, SkeletonBlock, StatusPill } from '../../components/XamPulse/ui/ui';
 import { ContainerLogs } from '../../components/XamPulse/containers/ContainerLogs';
 import { ContainerMemoryCard } from '../../components/XamPulse/containers/ContainerMemoryCard';
 import { ContainerProcessesCard } from '../../components/XamPulse/containers/ContainerProcessesCard';
+import { ContainerRequestsCard } from '../../components/XamPulse/containers/ContainerRequestsCard';
+import { ContainerDiskCard } from '../../components/XamPulse/containers/ContainerDiskCard';
 import { ContainerErrorPatterns } from '../../components/XamPulse/containers/ContainerErrorPatterns';
 import { ConnectionsCard } from '../../components/XamPulse/hosts/ConnectionsCard';
 import { evidenceLabel, formatEvidence } from '../../components/XamPulse/hosts/ThrottleRadar';
@@ -20,6 +22,8 @@ import { containerLogQuery, severityTotals, type SeverityFilter } from '../../ut
 import type { XpContainerSummary, XpHealth, XpLimitFinding, XpScope } from '../../types/xampulse';
 
 const cores = formatCorePct;
+/** A thread count on the axis and in the tooltip: whole numbers only. */
+const formatThreads = (v: number): string => Math.round(v).toLocaleString();
 const plural = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const cols = (n: number) => ({ ['--xp-ct-cols' as string]: n } as React.CSSProperties);
 
@@ -175,6 +179,8 @@ const Body: React.FC<{ c: XpContainerSummary; accountId: number; instanceId: str
   const memory = useContainerMemory(accountId, instanceId, c.name, ctx.from, ctx.to);
   const processes = useContainerProcesses(accountId, instanceId, c.name, ctx.from, ctx.to);
   const connections = useConnections(accountId, instanceId, c.name);
+  const requests = useContainerRequests(accountId, instanceId, c.name, ctx.from, ctx.to);
+  const disk = useContainerDisk(accountId, instanceId, c.name, ctx.from, ctx.to);
   // The memory split's findings (Java's heap against the limit, swap) join the diagnosis, each code once.
   const findings = useMemo<XpLimitFinding[]>(() => {
     const extra = (memory.data?.findings ?? []).filter((f) => !c.findings.some((x) => x.code === f.code));
@@ -203,6 +209,13 @@ const Body: React.FC<{ c: XpContainerSummary; accountId: number; instanceId: str
     ? (mem.host != null || mem.limit != null ? `No limit set: it can grow into all ${formatBytes(mem.host ?? mem.limit)} of host memory.` : 'No memory limit reported.')
     : `Dashed: its ${formatBytes(mem.limit)} limit. At the limit the kernel kills it (OOM).`;
   const versions = [...c.versions].reverse();
+  const small = [
+    <React.Fragment key="net">{chart('Network', 'Bytes per second in and out.', [...s('network_rx', 'In', BLUE), ...s('network_tx', 'Out', VIOLET)], (v) => formatRate(v), 120)}</React.Fragment>,
+    <React.Fragment key="io">{chart('Disk I/O', 'Bytes per second read and written.', [...s('disk_read', 'Read', BLUE), ...s('disk_write', 'Write', VIOLET)], (v) => formatRate(v), 120)}</React.Fragment>,
+    ...(throttle.length > 0 ? [<React.Fragment key="thr">{chart('CPU throttling', 'Share of CPU periods spent held at its limit.', throttle, (v) => `${Math.round(v)}%`, 120, { max: 100 })}</React.Fragment>] : []),
+    <React.Fragment key="pids">{chart('Threads', 'Processes and threads in it, as docker stats counts PIDS. One that only climbs is a leak.', s('pids', 'Threads', BLUE), formatThreads, 120,
+      { missing: 'Not reported: needs XamPulse agent 1.2.0 or later and the pids cgroup controller.' })}</React.Fragment>,
+  ];
 
   return (
     <>
@@ -219,16 +232,19 @@ const Body: React.FC<{ c: XpContainerSummary; accountId: number; instanceId: str
           {chart('CPU', throttle.length ? '100% is one full core, as docker stats shows it.' : '100% is one full core. No throttling data: no CPU limit set, or an older agent.', s('cpu', 'CPU (of one core)', BLUE), cores, 170)}
           {chart('Memory', memoryHint, mem.noLimit ? s('memory', 'Used', BLUE) : [...s('memory', 'Used', BLUE), ...s('memory_limit', 'Limit', 'var(--xp-fill-crit)', true)], (v) => formatBytes(v), 170)}
         </div>
-        <div className="xp-ct-charts__row" style={cols(throttle.length ? 3 : 2)} data-cols={throttle.length ? 3 : 2}>
-          {chart('Network', 'Bytes per second in and out.', [...s('network_rx', 'In', BLUE), ...s('network_tx', 'Out', VIOLET)], (v) => formatRate(v), 120)}
-          {chart('Disk I/O', 'Bytes per second read and written.', [...s('disk_read', 'Read', BLUE), ...s('disk_write', 'Write', VIOLET)], (v) => formatRate(v), 120)}
-          {throttle.length > 0 && chart('CPU throttling', 'Share of CPU periods spent held at its limit.', throttle, (v) => `${Math.round(v)}%`, 120, { max: 100 })}
-        </div>
+        {/* Three small charts share a row; with throttling there are four, two to a row. */}
+        {(small.length === 4 ? [small.slice(0, 2), small.slice(2)] : [small]).map((row, i) => (
+          <div key={i} className="xp-ct-charts__row" style={cols(row.length)} data-cols={row.length}>{row}</div>
+        ))}
       </section>
 
+      <ContainerRequestsCard q={requests} accountId={accountId} instanceId={instanceId} fromMs={ctx.fromMs} toMs={ctx.toMs} markers={markers} onBrush={brush} />
       <div className="xp-ct-depth">
         <ContainerMemoryCard q={memory} fromMs={ctx.fromMs} toMs={ctx.toMs} markers={markers} onBrush={brush} />
-        <ContainerProcessesCard q={processes} />
+        <div className="xp-ct-depth__col">
+          <ContainerProcessesCard q={processes} />
+          <ContainerDiskCard q={disk} fromMs={ctx.fromMs} toMs={ctx.toMs} markers={markers} onBrush={brush} />
+        </div>
       </div>
       <ConnectionsCard q={connections} instanceId={instanceId} accountId={accountId} container={c.name} />
       <ContainerErrorPatterns scope={scope} instanceId={instanceId} containerIds={ids} lines={allLogs.error ? null : totals?.total ?? null} />

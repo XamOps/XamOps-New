@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Inside a container: its processes, and where its memory goes, from rows as the store returns them. */
+/** Inside a container: its processes, where its memory goes, its disk and its requests, from rows as the store returns them. */
 class ContainerDepthServiceTest {
 
     private static final String SHOP = "a".repeat(64), SHOP_OLD = "b".repeat(64), OTHER = "c".repeat(64);
@@ -168,5 +168,165 @@ class ContainerDepthServiceTest {
         assertEquals(4 * GIB, f.get(0).evidence().get("limit_bytes").doubleValue(), 1);
         assertEquals(java.util.Set.of("swap_bytes"), f.get(1).evidence().keySet());
         assertEquals(List.of(), ContainerDepthService.findings("shop", 4 * GIB, 1024.0, List.of()), "a little swap is not a finding");
+    }
+
+    // ------------------------------------------------------------------ disk
+
+    private static Map<String, Object> item(String item, String kind, double v, long ts) {
+        return latest(ContainerDepthService.DOCKER_ITEM, "in_use=true,item=" + item + ",kind=" + kind, v, ts);
+    }
+
+    private static Map<String, Object> first(String item, String kind, double v, long firstTs) {
+        Map<String, Object> r = latest(ContainerDepthService.DOCKER_ITEM, "in_use=true,item=" + item + ",kind=" + kind, v, 0);
+        r.put("first_ts", firstTs);
+        return r;
+    }
+
+    private static Map<String, Object> point(long t, String g0, double v) {
+        Map<String, Object> r = new HashMap<>();
+        r.put("t", t);
+        r.put("g0", g0);
+        r.put("v", v);
+        return r;
+    }
+
+    private static final String TOTALS = ContainerDepthService.DOCKER_USAGE;
+
+    @Test
+    void itsDiskIsTheNewestScanWithGrowthSinceTheFirstScanInTheRange() {
+        List<Map<String, Object>> rows = List.of(
+                latest(TOTALS, "kind=logs,state=total", 9 * GIB, 3000),
+                item("shop", "logs", 6 * GIB, 3000), item("shop", "container", 0.5 * GIB, 3000),
+                item("shop", "logs", 4 * GIB, 2100), // an older scan in the 45 minutes
+                item("billing", "logs", 1 * GIB, 3000));
+        List<Map<String, Object>> firsts = List.of(first("shop", "logs", 2 * GIB, 60), first("shop", "container", 0.5 * GIB, 60),
+                first("billing", "logs", 1 * GIB, 60));
+        List<Map<String, Object>> series = List.of(point(0, "logs", 2 * GIB), point(1800, "logs", 4 * GIB), point(2700, "logs", 6 * GIB),
+                point(2700, "container", 0.5 * GIB));
+
+        XpContainerInside.Disk d = ContainerDepthService.diskOf("i-1", "shop", rows, firsts, series, 900);
+
+        assertTrue(d.scanned());
+        assertEquals(3000L, d.at().getEpochSecond());
+        assertEquals(6 * GIB, d.logBytes());
+        assertEquals(0.5 * GIB, d.writableBytes());
+        assertEquals(2 * GIB, d.logBytesAtStart(), "what it was at the range's first scan");
+        assertNull(d.underBytes());
+        assertEquals(List.of("writable", "logs"), List.copyOf(d.series().keySet()));
+        assertEquals(3, d.series().get("logs").size());
+        assertEquals(1_800_000.0, d.series().get("logs").get(1)[0], "epoch ms");
+    }
+
+    @Test
+    void aContainerNotAmongTheBiggestIsUnderTheSmallestListedNeverZero() {
+        List<Map<String, Object>> rows = new java.util.ArrayList<>();
+        rows.add(latest(TOTALS, "kind=images,state=total", 90 * GIB, 3000));
+        for (int i = 0; i < ContainerDepthService.DOCKER_ITEMS; i++) {
+            rows.add(item("big" + i, "image", (100 - i) * 1e6, 3000));
+        }
+        rows.add(item("shop", "logs", 999 * GIB, 2000)); // an earlier scan, when it was listed: not now
+
+        XpContainerInside.Disk d = ContainerDepthService.diskOf("i-1", "shop", rows, List.of(), List.of(), 60);
+
+        assertTrue(d.scanned());
+        assertNull(d.writableBytes());
+        assertNull(d.logBytes());
+        assertEquals(76e6, d.underBytes(), "smaller than the smallest of the 25 listed");
+    }
+
+    @Test
+    void withFewerThan25ItemsAnUnlistedWritableLayerWrote0Bytes() {
+        List<Map<String, Object>> rows = List.of(latest(TOTALS, "kind=logs,state=total", GIB, 3000), item("shop", "logs", 20e6, 3000));
+        XpContainerInside.Disk d = ContainerDepthService.diskOf("i-1", "shop", rows, List.of(first("shop", "logs", 20e6, 3000)), List.of(), 60);
+        assertEquals(0.0, d.writableBytes(), "the agent leaves out items of 0 bytes; its log folder says it was in the scan");
+        assertEquals(20e6, d.logBytes());
+        assertNull(d.logBytesAtStart(), "the only scan in the range is the newest: no growth to show");
+        assertNull(d.underBytes());
+    }
+
+    @Test
+    void aHostWithoutADockerScanIsNotScannedRatherThanEmpty() {
+        XpContainerInside.Disk d = ContainerDepthService.diskOf("i-1", "shop", List.of(), List.of(), List.of(), 60);
+        assertFalse(d.scanned());
+        assertNull(d.at());
+        assertNull(d.writableBytes());
+        assertNull(d.logBytes());
+        assertTrue(d.series().isEmpty());
+    }
+
+    // ------------------------------------------------------------------ requests
+
+    private static Map<String, Object> svc(String service, long calls, long errors, double p50, double p95, double p99) {
+        Map<String, Object> r = new HashMap<>();
+        r.put("service", service);
+        r.put("n_calls", calls);
+        r.put("n_errors", errors);
+        r.put("t_ms", calls * 10.0);
+        r.put("p50", p50);
+        r.put("p95", p95);
+        r.put("p99", p99);
+        return r;
+    }
+
+    private static Map<String, Object> step(long t, long calls, long errors, double p95) {
+        Map<String, Object> r = new HashMap<>();
+        r.put("t", t);
+        r.put("n_calls", calls);
+        r.put("n_errors", errors);
+        r.put("p95", p95);
+        return r;
+    }
+
+    private static Map<String, Object> op(String service, String name, long calls, long errors, double tMs, double p95) {
+        Map<String, Object> r = new HashMap<>();
+        r.put("service", service);
+        r.put("name", name);
+        r.put("n_calls", calls);
+        r.put("n_errors", errors);
+        r.put("t_ms", tMs);
+        r.put("p95", p95);
+        return r;
+    }
+
+    private static List<Map<String, Object>> host(long tagged, long untagged) {
+        Map<String, Object> r = new HashMap<>();
+        r.put("tagged", tagged);
+        r.put("untagged", untagged);
+        return List.of(r);
+    }
+
+    @Test
+    void itsRequestsAreCountedPerStepWithErrorShareAndLatency() {
+        XpContainerInside.Requests q = ContainerDepthService.requestsOf("i-1", "shop", host(1300, 0),
+                List.of(step(1200, 600, 6, 80), step(0, 300, 0, 40)),
+                List.of(svc("", 1200, 6, 12, 60, 150), svc("shop-api", 1000, 6, 12, 70, 160), svc("shop-worker", 200, 0, 9, 20, 30)),
+                List.of(op("shop-api", "GET /cart", 900, 6, 18_000, 70), op("shop-worker", "process order", 200, 0, 2_000, 20)), 600);
+
+        assertTrue(q.traced());
+        assertEquals(1200, q.requests());
+        assertEquals(6, q.errors());
+        assertEquals(60.0, q.p95Ms());
+        assertEquals(List.of("shop-api", "shop-worker"), q.services().stream().map(XpContainerInside.Service::name).toList(),
+                "the all-services row is the total, not a service");
+        assertEquals("GET /cart", q.operations().get(0).name());
+        assertEquals(List.of(0.5, 1.0), q.series().get("rate").stream().map(p -> p[1]).toList(), "requests per second, oldest first");
+        assertEquals(1.0, q.series().get("error_pct").get(1)[1], 1e-9);
+        assertEquals(1_200_000.0, q.series().get("p95_ms").get(1)[0]);
+    }
+
+    @Test
+    void aHostWhoseTracerNamesNoContainerIsToldApartFromAQuietContainer() {
+        XpContainerInside.Requests untagged = ContainerDepthService.requestsOf("i-1", "shop", host(0, 5000), List.of(), List.of(), List.of(), 60);
+        assertFalse(untagged.traced());
+        assertEquals(5000, untagged.hostUntagged());
+        assertNull(untagged.p95Ms(), "no requests: no latency, never 0");
+        assertTrue(untagged.series().isEmpty());
+
+        // The tracer names containers, and this one served none: the totals row of an empty result is all zeros.
+        XpContainerInside.Requests quiet = ContainerDepthService.requestsOf("i-1", "shop", host(900, 0), List.of(),
+                List.of(svc("", 0, 0, Double.NaN, Double.NaN, Double.NaN)), List.of(), 60);
+        assertFalse(quiet.traced());
+        assertEquals(900, quiet.hostTagged());
+        assertNull(quiet.p50Ms());
     }
 }

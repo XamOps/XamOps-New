@@ -4,7 +4,7 @@ import { xampulseApi, XpApiError, isXpDemo } from '../../api/xampulseApi';
 import { xampulseSetupApi } from '../../api/xampulseSetupApi';
 import { xampulseAlertsApi, type IncidentListParams } from '../../api/xampulseAlertsApi';
 import type {
-  XpAccountRef, XpAlertRule, XpChange, XpDiskFleet, XpPredefinedAlert, XpRecipientCandidate, XpChannel, XpConnections, XpContainerMemory, XpContainerProcesses, XpContainerRow, XpContainerSummary, XpForecast, XpHostDisk, XpHostDiskPerf, XpHostJvms, XpHostLimits, XpHostMemory, XpHostNetHealth, XpHostRow, XpHostSummary, XpIncident, XpInsight,
+  XpAccountRef, XpAlertRule, XpChange, XpDiskFleet, XpPredefinedAlert, XpRecipientCandidate, XpChannel, XpConnections, XpContainerCosts, XpContainerDisk, XpContainerMemory, XpContainerProcesses, XpContainerRequests, XpContainerRow, XpContainerSummary, XpForecast, XpHostDisk, XpHostDiskPerf, XpHostJvms, XpHostLimits, XpHostMemory, XpHostNetHealth, XpHostRow, XpHostSummary, XpIncident, XpInsight,
   XpLogFacetsResponse, XpLogHistogramResponse, XpLogNoise, XpExplain, XpLogPatternsResponse, XpLogSearchResponse, XpMetricCatalogEntry,
   XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow, XpScope, XpSilence, XpStatus,
   XpTrustPanel, XpUsage, XpSetupOverview, XpInstanceCandidate, XpBucketCandidate, XpLogSource, XpAuditEntry, XpEvent, XpInvestigation, XpExposure, XpCostPerf, XpInfrastructure,
@@ -152,6 +152,20 @@ export function useContainerMemory(accountId: number | undefined, instanceId: st
   });
 }
 
+export function useContainerDisk(accountId: number | undefined, instanceId: string | undefined, name: string | undefined, from: string, to: string): UseQueryResult<XpContainerDisk, XpApiError> {
+  return useQuery<XpContainerDisk, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'container-disk', accountId, instanceId, name, from, to], enabled: accountId !== undefined && !!instanceId && !!name,
+    queryFn: () => xampulseApi.containerDisk(accountId as number, instanceId as string, name as string, from, to),
+  });
+}
+
+export function useContainerRequests(accountId: number | undefined, instanceId: string | undefined, name: string | undefined, from: string, to: string): UseQueryResult<XpContainerRequests, XpApiError> {
+  return useQuery<XpContainerRequests, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'container-requests', accountId, instanceId, name, from, to], enabled: accountId !== undefined && !!instanceId && !!name,
+    queryFn: () => xampulseApi.containerRequests(accountId as number, instanceId as string, name as string, from, to),
+  });
+}
+
 export function useContainerSummary(accountId: number | undefined, instanceId: string | undefined, name: string | undefined, from: string, to: string): UseQueryResult<XpContainerSummary, XpApiError> {
   return useQuery<XpContainerSummary, XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'container', accountId, instanceId, name, from, to], enabled: accountId !== undefined && !!instanceId && !!name,
@@ -184,6 +198,13 @@ export function useHostCost(accountId: number | undefined, instanceId: string | 
   return useQuery<XpCostPerf, XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'cost', accountId, instanceId, from, to], enabled: accountId !== undefined && !!instanceId,
     queryFn: () => xampulseApi.hostCost(accountId as number, instanceId as string, from, to), staleTime: 60_000,
+  });
+}
+
+export function useHostContainerCosts(accountId: number | undefined, instanceId: string | undefined, from: string, to: string): UseQueryResult<XpContainerCosts, XpApiError> {
+  return useQuery<XpContainerCosts, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'container-costs', accountId, instanceId, from, to], enabled: accountId !== undefined && !!instanceId,
+    queryFn: () => xampulseApi.hostContainerCosts(accountId as number, instanceId as string, from, to), staleTime: 60_000,
   });
 }
 

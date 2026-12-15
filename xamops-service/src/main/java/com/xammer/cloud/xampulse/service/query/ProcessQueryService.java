@@ -24,6 +24,8 @@ public class ProcessQueryService {
 
     /** Hard cap on rows returned; the drawer shows the top 10 of these. */
     static final int MAX_ROWS = 50;
+    /** How far back from the moment the newest process scrape is looked for. */
+    static final long LOOKBACK_SEC = 3600;
 
     /** "Usually": the median over this long before the moment, ending a little before it. */
     static final java.time.Duration USUAL = java.time.Duration.ofMinutes(60);
@@ -56,16 +58,18 @@ public class ProcessQueryService {
                 List.of(), List.of(instanceId), List.of(), List.of());
         long atEpochSec = moment.getEpochSecond();
 
+        List<Map<String, Object>> found = new ArrayList<>();
+        for (ClickHouseExecutor.TenantRows tr : executor.queryEach(scope, s -> builder.processAt(s, instanceId, atEpochSec, LOOKBACK_SEC))) {
+            found.addAll(tr.rows());
+        }
         Map<String, Agg> byPid = new LinkedHashMap<>();
-        for (ClickHouseExecutor.TenantRows tr : executor.queryEach(scope, s -> builder.processLatest(s, instanceId, atEpochSec))) {
-            for (Map<String, Object> r : tr.rows()) {
-                String pid = Rows.s(r, "pid");
-                if (pid.isEmpty()) {
-                    continue;
-                }
-                Agg a = byPid.computeIfAbsent(pid, k -> new Agg());
-                a.accept(Rows.s(r, "metric"), r);
+        for (Map<String, Object> r : newestScrape(found)) {
+            String pid = Rows.s(r, "pid");
+            if (pid.isEmpty()) {
+                continue;
             }
+            Agg a = byPid.computeIfAbsent(pid, k -> new Agg());
+            a.accept(Rows.s(r, "metric"), r);
         }
 
         Map<String, String> names = containerNames == null ? Map.of() : containerNames.names(accountId);
@@ -126,6 +130,24 @@ public class ProcessQueryService {
                 double med = n == 0 ? Double.NaN : n % 2 == 1 ? values.get(n / 2) : (values.get(n / 2 - 1) + values.get(n / 2)) / 2;
                 out.computeIfAbsent(k, x -> new double[] {Double.NaN, Double.NaN})[idx] = Math.round(med * 10) / 10.0;
             });
+        }
+        return out;
+    }
+
+    /**
+     * Pure: the rows of each metric's newest scrape. A process that ended, or fell under the agent's reporting threshold
+     * (T1), keeps the time of its last report; it is left out rather than shown with what it used then.
+     */
+    static List<Map<String, Object>> newestScrape(List<Map<String, Object>> rows) {
+        Map<String, Long> newest = new java.util.HashMap<>();
+        for (Map<String, Object> r : rows) {
+            newest.merge(Rows.s(r, "metric"), Rows.l(r, "last_t"), Math::max);
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> r : rows) {
+            if (Rows.l(r, "last_t") >= newest.get(Rows.s(r, "metric")) - InfrastructureService.SAME_SCRAPE_SEC) {
+                out.add(r);
+            }
         }
         return out;
     }

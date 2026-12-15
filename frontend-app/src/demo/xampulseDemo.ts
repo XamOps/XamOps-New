@@ -15,7 +15,7 @@ import type {
   XpLogFacetsRequest, XpLogHistogramRequest, XpLogPatternsRequest, XpLogPattern,
   XpAlertPreview, XpFiring, XpPeers, XpPeerMetric, XpInvestigation, XpHypothesis, XpExposure, XpCostPerf, XpRunbook, XpExplain, XpExplainContributor,
   XpChannelInput, XpDisk, XpPredefinedAlert, XpEmailRecipients, XpRecipientCandidate,
-  XpConnectionLink, XpConnections, XpContainerMemory, XpContainerProcesses, XpDiskPerf, XpHostDiskPerf, XpHostNetHealth,
+  XpConnectionLink, XpConnections, XpContainerCosts, XpContainerDisk, XpContainerMemory, XpContainerProcesses, XpContainerRequests, XpDiskPerf, XpHostDiskPerf, XpHostNetHealth,
 } from '../types/xampulse';
 import { toCondition, type Simple } from '../components/XamPulse/alerts/watches';
 import { diskFleet, diskStatusOf, hostDiskStatus } from '../utils/xampulse/disk';
@@ -346,6 +346,9 @@ function hostSummary(id: string, from: number, to: number, compareOffsetSec?: nu
     'system.cpu.utilization{state=iowait}': series(220 + i, 3, 2, from, to, step),
     'system.memory.utilization': series(230 + i, h.mem, 4, from, to, step, h.name === 'demo-api-2' ? 12 : 0),
     'system.paging.utilization': series(240 + i, h.name === 'demo-api-2' ? 40 : 2, 3, from, to, step),
+    // Bytes per second moved to and from swap: demo-api-2 reads its swapped-out memory back while it works.
+    'system.paging.operations{direction=page_in,type=major}': h.name === 'demo-api-2' ? mb(series(244, 30, 18, from, to, step).map(([t, v]) => [t, v * 0.08] as [number, number])) : series(244 + i, 0, 0, from, to, step),
+    'system.paging.operations{direction=page_out,type=major}': h.name === 'demo-api-2' ? mb(series(246, 25, 15, from, to, step).map(([t, v]) => [t, v * 0.06] as [number, number])) : series(246 + i, 0, 0, from, to, step),
     'system.filesystem.utilization{mountpoint=/}': series(250 + i, 41, 0.5, from, to, step, 1),
     'system.filesystem.utilization{mountpoint=/var}': series(260 + i, h.disk, 0.5, from, to, step, h.name === 'demo-db-1' ? 4 : 1),
     // Bytes in use on each filesystem: the same curves times each one's size (demoDisks).
@@ -419,6 +422,8 @@ function containerSummary(instanceId: string, name: string, from: number, to: nu
       memory, memory_limit: [[from, limit], [to, limit]], host_memory: [[to, 16 * 1024 ** 3]],
       uptime: [[to, api2 ? 47 * 60 : deploy ? (to - Date.parse(deploy.ts)) / 1000 : 6 * 86_400 + 4 * 3600]],
       throttled_pct: series(720 + i, api2 ? 41 : 2, api2 ? 12 : 1.5, from, to, step),
+      // Tasks (processes and threads), as docker stats counts PIDS: a JVM's thread pools, or nginx's master and workers.
+      pids: series(770 + i, name === 'api' ? 60 : 5, name === 'api' ? 4 : 0, from, to, step).map(([t, v]) => [t, Math.round(name === 'api' ? v * 1.6 : 5)] as [number, number]),
       network_rx: mb(scale(series(730 + i, 20, 10, from, to, step), 0.4)), network_tx: mb(scale(series(740 + i, 30, 12, from, to, step), 0.3)),
       disk_read: mb(scale(series(750 + i, 5, 4, from, to, step), 0.1)), disk_write: mb(scale(series(760 + i, 8, 5, from, to, step), 0.1)),
     },
@@ -876,6 +881,95 @@ function containerMemoryFor(instanceId: string, name: string, from: number, to: 
     appBytes: last != null ? last * appShare : null, otherBytes: last != null ? last * (1 - appShare) : null, swapBytes: 0,
     fileCacheBytes: name === 'api' ? (api2 ? 0.21 : 0.46) * gib : 0.12 * gib, jvms, findings, stepSec: summary.series.memory && used.length > 1 ? (used[1][0] - used[0][0]) / 1000 : 60,
     series: { used, app: used.map(([t, v]): [number, number] => [t, v * appShare]), file_cache: used.map(([t]): [number, number] => [t, (name === 'api' ? (api2 ? 0.21 : 0.46) : 0.12) * gib]) },
+  };
+}
+
+/**
+ * What a demo container keeps on disk, from the host's Docker disk scan (diskUsageFor): its writable layer is the
+ * scan's container total and its log file the host's container log item, which is where the docker folder grows.
+ */
+function containerDiskFor(instanceId: string, name: string, from: number, to: number): XpContainerDisk {
+  const disk = diskUsageFor(instanceId, from, to);
+  const docker = disk.docker;
+  const stepSec = 900;
+  if (!docker) return { instanceId, container: name, scanned: false, stepSec };
+  const writable = docker.kinds.find((k) => k.kind === 'containers')?.totalBytes ?? null;
+  const logs = docker.items.find((x) => x.kind === 'logs')?.bytes ?? null;
+  const entry = disk.filesystems.flatMap((f) => f.entries).find((e) => e.type === 'docker');
+  const grew = entry && entry.bytesAtStart != null ? Math.max(0, entry.bytes - entry.bytesAtStart) : 0;
+  const logsAtStart = logs != null ? Math.max(0, logs - grew) : null;
+  const end = Math.min(to, nowMs()) - 6 * MIN;
+  const pts = (now: number | null, start: number | null): [number, number][] => {
+    if (now == null || start == null) return [];
+    const out: [number, number][] = [];
+    for (let t = from; t < end; t += stepSec * 1000) out.push([t, start + ((now - start) * (t - from)) / Math.max(1, end - from)]);
+    out.push([end, now]); // the newest scan, which the sizes above are
+    return out;
+  };
+  return { instanceId, container: name, scanned: true, at: docker.measuredAt, writableBytes: writable, logBytes: logs,
+    writableBytesAtStart: writable, logBytesAtStart: logsAtStart, stepSec, series: { writable: pts(writable, writable), logs: pts(logs, logsAtStart) } };
+}
+
+/**
+ * The requests a demo container served, from the demo APM: orders-api runs in the api container on demo-api-1 and
+ * demo-api-2; the other services on those hosts, and storefront on the web hosts, run outside containers.
+ */
+function containerRequestsFor(instanceId: string, name: string, from: number, to: number): XpContainerRequests {
+  const places = (svc: string) => apmServicePlaces(svc);
+  const untagged = ['storefront', 'payments', 'inventory-worker'].filter((svc) => places(svc)?.hosts.includes(instanceId))
+    .reduce((n, svc) => n + (apmService(svc, from, to, instanceId)?.summary?.calls ?? 0), 0);
+  const d = name === 'api' && places('orders-api')?.hosts.includes(instanceId) ? apmService('orders-api', from, to, instanceId) : null;
+  const sum = d?.summary;
+  if (!d || !sum || !sum.calls) {
+    return { instanceId, container: name, traced: false, hostTagged: 0, hostUntagged: untagged, requests: 0, errors: 0, services: [], operations: [], stepSec: 60 };
+  }
+  const operations = d.endpoints.map((o) => ({ service: d.service, name: o.name, requests: o.calls, errors: o.errors, timeMs: o.timeMs ?? 0, p95Ms: o.p95Ms }))
+    .sort((a, b) => b.timeMs - a.timeMs);
+  return {
+    instanceId, container: name, traced: true, hostTagged: sum.calls, hostUntagged: untagged, requests: sum.calls, errors: sum.errors,
+    p50Ms: sum.p50Ms, p95Ms: sum.p95Ms, p99Ms: sum.p99Ms, services: [{ name: d.service, requests: sum.calls, errors: sum.errors, p95Ms: sum.p95Ms }], operations, stepSec: d.stepSec,
+    series: {
+      rate: d.series.map((p): [number, number] => [p.t, p.perMinute / 60]),
+      error_pct: d.series.filter((p) => p.perMinute > 0).map((p): [number, number] => [p.t, Math.min(100, (p.errorsPerMinute * 100) / p.perMinute)]),
+      p95_ms: d.series.filter((p) => p.p95Ms != null).map((p): [number, number] => [p.t, p.p95Ms as number]),
+    },
+  };
+}
+
+/** The demo containers on each host (as the Containers list has them). */
+const DEMO_HOST_CONTAINERS: Record<string, string[]> = { 'i-demo0001': ['nginx'], 'i-demo0004': ['api'], 'i-demo0005': ['api'] };
+
+/** A demo instance's price split over its containers by their average CPU and memory, as the server splits it. DEMO figures. */
+function containerCostsFor(id: string, from: number, to: number): XpContainerCosts {
+  const cost = costFor(id, from, to);
+  const names = DEMO_HOST_CONTAINERS[id] ?? [];
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const vcpus = cost.vcpus ?? 0;
+  const memGiB = cost.memoryGiB ?? 0;
+  const w = (vcpus * 0.031611) / (vcpus * 0.031611 + memGiB * 0.004237);
+  const monthly = cost.monthlyUsd ?? null;
+  const avg = (pts: [number, number][]) => pts.reduce((a, [, v]) => a + v, 0) / Math.max(1, pts.length);
+  const rows = names.map((n) => {
+    const summary = containerSummary(id, n, from, to);
+    const cores = avg(summary.series.cpu ?? []) / 100;
+    const memoryBytes = avg(summary.series.memory ?? []);
+    const cpuPct = (cores / vcpus) * 100;
+    const memPct = (memoryBytes / (memGiB * 1024 ** 3)) * 100;
+    const share = w * cpuPct + (1 - w) * memPct;
+    return { name: n, cores: r2(cores), memoryBytes, cpuPct: r1(cpuPct), memPct: r1(memPct), sharePct: r1(share), monthlyUsd: monthly != null ? r2((share / 100) * monthly) : null, raw: { cpuPct, memPct, share } };
+  }).sort((a, b) => b.raw.share - a.raw.share);
+  const used = rows.reduce((a, r) => ({ cpu: a.cpu + r.raw.cpuPct, mem: a.mem + r.raw.memPct, share: a.share + r.raw.share }), { cpu: 0, mem: 0, share: 0 });
+  const restShare = Math.max(0, 100 - used.share);
+  return {
+    instanceId: id, instanceType: cost.instanceType, vcpus, memoryGiB: memGiB, hourlyUsd: cost.hourlyUsd, monthlyUsd: monthly, priceBasis: 'ON_DEMAND_LIST',
+    cpuWeight: Math.round(w * 1000) / 1000, coverage: 1, othersCount: 0,
+    containers: rows.map(({ name, cores, memoryBytes, cpuPct, memPct, sharePct, monthlyUsd: m }) => ({ name, cores, memoryBytes, cpuPct, memPct, sharePct, monthlyUsd: m })),
+    rest: rows.length ? { name: 'Host programs and unused capacity', cpuPct: r1(Math.max(0, 100 - used.cpu)), memPct: r1(Math.max(0, 100 - used.mem)), sharePct: r1(restShare),
+      monthlyUsd: monthly != null ? r2((restShare / 100) * monthly) : null } : null,
+    notes: rows.length ? ['DEMO figures.', `Each container pays its average share of the instance's vCPUs and memory over the range, the way OpenCost splits a node. The price is split ${Math.round(w * 100)}% for CPU and ${Math.round((1 - w) * 100)}% for memory at OpenCost's default rates (one vCPU costs as much as about 7.5 GiB).`,
+      'Memory is what docker stats counts as its use; what no container used (host programs, the kernel, idle capacity) is the last row, so the rows add up to the price.',
+      'AWS on-demand list price; Savings Plans, Reserved Instances, EBS and data transfer are not included.'] : ['No container reported on this host in this range.'],
   };
 }
 
@@ -1478,7 +1572,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     return { ...value, state: 'DEGRADED', lastDataAt: iso(nowMs() - 45 * MIN), archive: { state: 'FAILING', failures: 3, lastError: 'S3Exception', watermark: iso(nowMs() - 2 * 3_600_000) }, instances: { ...value.instances, reporting: 3, notCovered: 3 }, coveragePct: 50 } as T;
   }
 
-  const container = /^GET \/containers\/([^/]+)\/([^/]+)\/(summary|connections|processes|memory)$/.exec(key);
+  const container = /^GET \/containers\/([^/]+)\/([^/]+)\/(summary|connections|processes|memory|disk|requests)$/.exec(key);
   if (container) {
     const [cid, cname] = [decodeURIComponent(container[1]), decodeURIComponent(container[2])];
     const [from, to] = [Date.parse(String(q.from)), Date.parse(String(q.to))];
@@ -1486,6 +1580,8 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     containerSummary(cid, cname, Number.isFinite(from) ? from : nowMs() - 3_600_000, Number.isFinite(to) ? to : nowMs()); // 404 for a container the demo has not
     if (container[3] === 'connections') return connectionsFor(cid, cname) as T;
     if (container[3] === 'processes') return containerProcessesFor(cid, cname, from, to) as T;
+    if (container[3] === 'disk') return containerDiskFor(cid, cname, from, to) as T;
+    if (container[3] === 'requests') return containerRequestsFor(cid, cname, from, to) as T;
     return containerMemoryFor(cid, cname, from, to) as T;
   }
   if (key === 'GET /runbooks') return { enabled: true, runbooks: DEMO_RUNBOOKS } as T;
@@ -1569,7 +1665,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     return (c.polls < 2 ? { commandId: rbResult[2], runbook: c.runbook, status: 'IN_PROGRESS', output: '', error: '', truncated: false }
       : { commandId: rbResult[2], runbook: c.runbook, status: 'SUCCESS', output: runbookOutput(c.runbook, c.id), error: '', truncated: false }) as T;
   }
-  const host = /^GET \/hosts\/([^/]+)\/(summary|processes|limits|jvm|memory-breakdown|disk-usage|disk-performance|network-health|connections|changes|investigate|explain|peers|exposure|cost)$/.exec(key);
+  const host = /^GET \/hosts\/([^/]+)\/(summary|processes|limits|jvm|memory-breakdown|disk-usage|disk-performance|network-health|connections|changes|investigate|explain|peers|exposure|cost|container-costs)$/.exec(key);
   if (host) {
     const id = decodeURIComponent(host[1]);
     if (!HOSTS.some((h) => h.id === id)) throw notFound();
@@ -1578,6 +1674,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     if (host[2] === 'peers') return peersFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     if (host[2] === 'exposure') return exposureFor(id) as T;
     if (host[2] === 'cost') return costFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
+    if (host[2] === 'container-costs') return containerCostsFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     if (host[2] === 'limits') return limits(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     if (host[2] === 'jvm') return jvmsFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     if (host[2] === 'memory-breakdown') return memoryFor(id, Date.parse(String(q.from)), Date.parse(String(q.to))) as T;

@@ -383,6 +383,31 @@ class ClickHouseRoundTripIT {
                 .filter(r -> "it-web".equals(r.get("service"))).count());
         assertEquals(List.of(), executor.query(builder.trace(QueryScope.of(List.of(T2), scope.from(), scope.to()), trace)), "another tenant sees nothing");
 
+        // Per container (the container page): every span here carries container.id "abab…" (64 characters); Docker's
+        // short id (12) finds them too. Two requests, both failed; the WITH ROLLUP row (service '') is their total.
+        List<String> shortId = List.of("ab".repeat(6));
+        List<Map<String, Object>> perService = executor.query(builder.containerRequestServices(scope, "i-it-apm", shortId));
+        Map<String, Long> served = new HashMap<>();
+        perService.forEach(r -> served.put(String.valueOf(r.get("service")), ((Number) r.get("n_calls")).longValue()));
+        assertEquals(Map.of("", 2L, "it-web", 1L, "it-api", 1L), served, String.valueOf(perService));
+        Map<String, Object> total = perService.stream().filter(r -> "".equals(r.get("service"))).findFirst().orElseThrow();
+        assertEquals(2L, ((Number) total.get("n_errors")).longValue());
+        assertEquals(320.0, ((Number) total.get("p50")).doubleValue(), 100.0, "t-digest p50 of 320 ms and 400 ms: " + total);
+        assertTrue(((Number) total.get("p99")).doubleValue() >= ((Number) total.get("p95")).doubleValue());
+        List<Map<String, Object>> steps = executor.query(builder.containerRequestSeries(scope, "i-it-apm", List.of("ab".repeat(32)), 60));
+        assertEquals(1, steps.size(), String.valueOf(steps));
+        assertEquals(2L, ((Number) steps.get(0).get("n_calls")).longValue());
+        assertEquals((t / 60) * 60, ((Number) steps.get(0).get("t")).longValue(), "one-minute buckets on the minute");
+        List<Map<String, Object>> busiest = executor.query(builder.containerRequestOperations(scope, "i-it-apm", shortId));
+        assertEquals(List.of("GET /checkout", "GET /price"), busiest.stream().map(r -> String.valueOf(r.get("name"))).toList(), "most time first");
+        assertEquals(List.of(), executor.query(builder.containerRequestServices(scope, "i-it-apm", List.of("cd".repeat(6)))).stream()
+                .filter(r -> ((Number) r.get("n_calls")).longValue() > 0).toList(), "another container served nothing");
+        Map<String, Object> host = executor.query(builder.hostRequestContainers(scope, "i-it-apm")).get(0);
+        assertEquals(2L, ((Number) host.get("tagged")).longValue());
+        assertEquals(0L, ((Number) host.get("untagged")).longValue());
+        assertEquals(List.of(), executor.query(builder.containerRequestServices(QueryScope.of(List.of(T2), scope.from(), scope.to()), "i-it-apm", shortId))
+                .stream().filter(r -> ((Number) r.get("n_calls")).longValue() > 0).toList(), "another tenant's container page sees nothing");
+
         List<Map<String, Object>> logs = executor.query(builder.search(scope, FilterDslParser.parse("trace_id:" + trace), true, 10, null));
         assertEquals(1, logs.size(), "the log line that printed the trace id is found by it");
     }

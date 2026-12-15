@@ -102,6 +102,42 @@ class ProcessQueryServiceTest {
         assertThat(out.get(0).cpuPct()).isGreaterThan(out.get(out.size() - 1).cpuPct());
     }
 
+    private static Map<String, Object> at(Map<String, Object> r, long lastT) {
+        Map<String, Object> out = new LinkedHashMap<>(r);
+        out.put("last_t", lastT);
+        return out;
+    }
+
+    @Test
+    void aProcessThatEndedBeforeTheNewestScrapeIsLeftOut() {
+        long now = 1_800_000_000L;
+        List<Map<String, Object>> rows = List.of(
+                at(row("process.cpu.utilization", "10", "java", "root", 0.20), now),
+                at(row("process.memory.utilization", "10", "java", "root", 40.0), now),
+                // Ended 40 minutes ago: its last report is still within the lookback.
+                at(row("process.cpu.utilization", "77", "backup", "root", 0.90), now - 2400),
+                at(row("process.memory.utilization", "77", "backup", "root", 12.0), now - 2400),
+                // Same scrape, stamped a few seconds apart.
+                at(row("process.cpu.utilization", "11", "nginx", "www", 0.05), now - 5));
+        List<XpProcessRow> out = serviceReturning(rows).topProcesses(user, ACCOUNT, INSTANCE, Instant.ofEpochSecond(now));
+
+        assertThat(out).extracting(XpProcessRow::pid).containsExactly(10L, 11L);
+    }
+
+    @Test
+    void underTheThresholdInTheNewestScrapeItsOlderCpuIsNotShown() {
+        long now = 1_800_000_000L;
+        List<Map<String, Object>> rows = List.of(
+                at(row("process.cpu.utilization", "10", "java", "root", 0.60), now - 600),
+                at(row("process.memory.utilization", "10", "java", "root", 30.0), now),
+                at(row("process.cpu.utilization", "12", "sshd", "root", 0.01), now));
+        List<XpProcessRow> out = serviceReturning(rows).topProcesses(user, ACCOUNT, INSTANCE, Instant.ofEpochSecond(now));
+
+        XpProcessRow java = out.stream().filter(p -> p.pid() == 10L).findFirst().orElseThrow();
+        assertThat(java.cpuPct()).isZero();
+        assertThat(java.memPct()).isEqualTo(30.0);
+    }
+
     @Test
     void emptyWhenNoRows() {
         assertThat(serviceReturning(List.of()).topProcesses(user, ACCOUNT, INSTANCE, null)).isEmpty();

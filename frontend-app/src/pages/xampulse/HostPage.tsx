@@ -4,7 +4,7 @@ import { inPageState } from '../../utils/inPageNavigation';
 import { ArrowLeft, Search } from 'lucide-react';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
-import { useConnections, useHostChanges, useHostDisk, useHostDiskPerf, useHostJvms, useHostLimits, useHostMemory, useHostNetHealth, useHostProcesses, useHostSummary, useInvestigation, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
+import { useConnections, useHostChanges, useHostContainerCosts, useHostDisk, useHostDiskPerf, useHostJvms, useHostLimits, useHostMemory, useHostNetHealth, useHostProcesses, useHostSummary, useInvestigation, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { InvestigatePanel } from '../../components/XamPulse/hosts/InvestigatePanel';
 import { ExplainPanel } from '../../components/XamPulse/hosts/ExplainPanel';
 import { ExposureAndCost } from '../../components/XamPulse/hosts/ExposureCost';
@@ -13,6 +13,7 @@ import { RecentErrors } from '../../components/XamPulse/hosts/RecentErrors';
 import { Card, DemoPill, EmptyState, ErrorState, SkeletonBlock, StatusPill, VerdictCard } from '../../components/XamPulse/ui/ui';
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { AwsPanel } from '../../components/XamPulse/hosts/AwsPanel';
+import { ContainerCostsCard } from '../../components/XamPulse/hosts/ContainerCostsCard';
 import { ThrottleRadar } from '../../components/XamPulse/hosts/ThrottleRadar';
 import { DiskMounts } from '../../components/XamPulse/hosts/DiskMounts';
 import { JvmCard } from '../../components/XamPulse/hosts/JvmCard';
@@ -60,6 +61,7 @@ export const SECTIONS = [
 type SectionId = (typeof SECTIONS)[number]['id'];
 const isSection = (s: string): s is SectionId => SECTIONS.some((x) => x.id === s);
 
+const SWAP_IO_MISSING = 'Swap reads and writes are not reported by this host\'s agent.';
 const PSI_MISSING = 'Pressure (PSI) is not reported by this host: the kernel has it disabled or the agent predates this check.';
 const ENA_MISSING = 'AWS network allowance counters are not reported by this host: it is not on an ENA (Nitro) interface, the ENA driver is too old, or the agent predates this check.';
 
@@ -200,6 +202,13 @@ const ChartCard: React.FC<{ title: string; series: ChartSeries[]; format: (v: nu
   );
 };
 
+/** The instance's price split over the containers it ran in the page's range (nothing on a host without containers). */
+const ContainerCosts: React.FC<{ accountId: number; instanceId: string }> = ({ accountId, instanceId }) => {
+  const ctx = useViewContext();
+  const q = useHostContainerCosts(accountId, instanceId, ctx.from, ctx.to);
+  return <ContainerCostsCard q={q} accountId={accountId} instanceId={instanceId} />;
+};
+
 /** The host's Java processes (heap, garbage collection, threads), on the page's range, change markers and brush. */
 const Jvms: React.FC<{ accountId: number; instanceId: string }> = ({ accountId, instanceId }) => {
   const ctx = useViewContext();
@@ -328,6 +337,9 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
   const m = s.series;
   const cpu = pickSeries(m, [['system.cpu.utilization', 'Total'], ['system.cpu.utilization{state=steal}', 'Steal'], ['system.cpu.utilization{state=iowait}', 'I/O wait']]);
   const mem = pickSeries(m, [['system.memory.utilization', 'Memory'], ['system.paging.utilization', 'Swap']]);
+  const swapIo = pickSeries(m, [['system.paging.operations{direction=page_in,type=major}', 'Read back from swap'], ['system.paging.operations{direction=page_out,type=major}', 'Written to swap']]);
+  // Shown where swap is set up, or where it moved anything: a host without swap has nothing to show here.
+  const hasSwap = (m['system.paging.utilization']?.length ?? 0) > 0 || swapIo.some((x) => x.points.some(([, v]) => (v ?? 0) > 0));
   const fs = Object.keys(m).filter((k) => k.startsWith('system.filesystem.utilization') && m[k].length > 0)
     .map((k) => ({ key: k, name: /mountpoint=([^}]+)/.exec(k)?.[1] ?? 'All mounts (max)', points: m[k] }));
   const used = Object.keys(m).filter((k) => k.startsWith('system.filesystem.usage{mountpoint=') && m[k].length > 0)
@@ -385,6 +397,10 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
             <ChartCard title="Memory pressure" series={psiMem} format={pct} max={100} missing={PSI_MISSING}
               hint="Some: at least one task waited for memory. All: every task did (reclaim or swap thrashing)." />
           </div>
+          {hasSwap && (
+            <ChartCard title="Swap activity" series={swapIo} format={bytesPerSec} missing={SWAP_IO_MISSING}
+              hint="Bytes per second the kernel moved between memory and swap. Swap in use only means memory was moved out once; reading it back while the host works is what slows it down." />
+          )}
           <MemoryBreakdown accountId={accountId} instanceId={s.host.instanceId} />
           <Jvms accountId={accountId} instanceId={s.host.instanceId} />
         </>
@@ -430,6 +446,7 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
       return (
         <>
           <ExposureAndCost accountId={accountId} instanceId={s.host.instanceId} />
+          <ContainerCosts accountId={accountId} instanceId={s.host.instanceId} />
           <AwsPanel accountId={accountId} instanceId={s.host.instanceId} />
         </>
       );

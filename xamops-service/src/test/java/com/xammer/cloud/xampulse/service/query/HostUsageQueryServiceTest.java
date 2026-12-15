@@ -185,4 +185,24 @@ class HostUsageQueryServiceTest {
         assertTrue(d.filesystems().isEmpty());
         assertNull(d.docker());
     }
+
+    @Test
+    void aRangeInThePastReadsWhatWasTrueThenNotWhatCameAfter() {
+        List<ScopedSql> seen = new java.util.ArrayList<>();
+        ClickHouseExecutor executor = mock(ClickHouseExecutor.class);
+        when(executor.query(any(ScopedSql.class))).thenAnswer(inv -> {
+            seen.add(inv.getArgument(0));
+            return List.of();
+        });
+        HostUsageQueryService svc = new HostUsageQueryService(mock(QueryScopeFactory.class), executor);
+        svc.memoryInScope(RANGE, "i-1");
+        svc.diskInScope(RANGE, "i-1");
+
+        List<ScopedSql> latest = seen.stream().filter(q -> q.sql().startsWith("SELECT instance_id, metric, labels_key, argMaxMerge(last_state) AS v")).toList();
+        assertEquals(3, latest.size(), "memory, filesystems and the disk scan");
+        for (ScopedSql q : latest) {
+            assertTrue(q.sql().contains("ts <= toDateTime(?, 'UTC')"), q.sql());
+            assertTrue(q.params().contains(TO.getEpochSecond()), "bounded at the range's end: " + q.params());
+        }
+    }
 }
