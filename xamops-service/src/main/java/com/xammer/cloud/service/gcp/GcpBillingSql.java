@@ -1,15 +1,19 @@
 package com.xammer.cloud.service.gcp;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
 /**
  * Shared SQL fragments for querying the GCP standard/detailed billing export.
  *
  * <p>Exists so there is exactly one definition of "what a cost is". Every cost query in the
  * GCP path previously computed {@code SUM(cost)}, which is the figure <em>before</em> credits.
  * The {@code credits} column of the billing export carries sustained-use discounts, committed
- * use discount credits, promotional credits and free-tier as <em>negative</em> amounts, and
- * Google's own console nets them. Reporting the gross figure meant every number XamOps showed
- * for a GCP project was higher than the customer's actual bill — silently, and by however much
- * discount they had earned.
+ * use discount credits, promotional credits and free-tier as <em>negative</em> amounts.
+ * Reporting the gross figure meant every number XamOps showed for a GCP project was higher than
+ * the customer's actual cost — silently, and by however much discount they had earned. The
+ * discounts are now subtracted; promotional credits are not, because they pay for usage rather
+ * than lower its price (see {@link #CONSUMED_COST_SUM}).
  *
  * <p>Sixteen separate query strings had their own copy of that expression. Centralising it is
  * the point: a money definition that lives in sixteen places is one that will be fixed in
@@ -24,7 +28,47 @@ public final class GcpBillingSql {
     }
 
     /**
-     * Net cost over the grouped rows — the invoice figure.
+     * The credit types Google treats as a way of <em>paying</em> the bill, not as a lower price.
+     *
+     * <p>Google's own invoice breakdown files these two as "Promotions and others", apart from
+     * "Discounts" (sustained use, committed use, spending-based, free tier, subscription
+     * benefit, reseller margin). PROMOTION is free-trial, marketing-campaign and milestone
+     * credits and other grants, which Google calls "a form of payment" — so a project fully
+     * covered by them still consumed every rupee it used, it just did not pay for it in cash.
+     *
+     * <p>Free tier is deliberately <em>not</em> here. It is a permanent price of zero up to a
+     * limit, and that usage is never billed once the credits run out, so counting it as
+     * consumption would overstate what the customer actually costs to run.
+     *
+     * @see <a href="https://cloud.google.com/billing/docs/how-to/bq-examples">Example queries —
+     *      the "Discounts" and "Promotions and others" columns</a>
+     */
+    public static final List<String> PAYMENT_CREDIT_TYPES =
+            List.of("PROMOTION", "CREDIT_TYPE_UNSPECIFIED");
+
+    private static final String PAYMENT_CREDIT_TYPES_SQL = PAYMENT_CREDIT_TYPES.stream()
+            .map(type -> "'" + type + "'")
+            .collect(Collectors.joining(", "));
+
+    /**
+     * Matches a credit that lowers the price: every credit outside {@link #PAYMENT_CREDIT_TYPES}.
+     *
+     * <p>A credit with no type at all counts as a discount, which is what every cost figure
+     * did with it before credit types were told apart. {@code IFNULL} matters: {@code NULL NOT
+     * IN (...)} is NULL, which would leave an untyped credit out of the cost altogether.
+     */
+    static final String DISCOUNT_CREDIT_PREDICATE =
+            "IFNULL(c.type, '') NOT IN (" + PAYMENT_CREDIT_TYPES_SQL + ")";
+
+    /**
+     * What the project consumed, after discounts and before promotional credits — the figure
+     * XamOps shows as a GCP project's cost, everywhere.
+     *
+     * <p>A project that used ₹3,000 and had ₹3,000 of promotional credit applied reports
+     * ₹3,000 here, not zero. Netting every credit made a fully credited project look idle: no
+     * total, no services, no trend, and nothing to budget against, on exactly the customers
+     * whose spend becomes real money the day their credits run out. The promotional credits
+     * themselves are not shown anywhere; the cost is what was used.
      *
      * <p>A drop-in replacement for {@code SUM(cost)}. Three details are deliberate:
      *
@@ -44,12 +88,12 @@ public final class GcpBillingSql {
      * aggregate, and their example shows it: {@code $1005.004832999999984} against an actual
      * {@code $1005.00}. NUMERIC is exact decimal, so summing is exact and the single
      * conversion to a double happens once, at the Java boundary, rather than compounding
-     * across every row. On a product that renders these figures as currency and feeds an
-     * invoicing module, that difference is the whole point.
+     * across every row. On a product that renders these figures as currency, that difference
+     * is the whole point.
      */
-    public static final String NET_COST_SUM =
+    public static final String CONSUMED_COST_SUM =
             "(SUM(CAST(cost AS NUMERIC)) + SUM(IFNULL((SELECT SUM(CAST(c.amount AS NUMERIC)) "
-                    + "FROM UNNEST(credits) AS c), 0)))";
+                    + "FROM UNNEST(credits) AS c WHERE " + DISCOUNT_CREDIT_PREDICATE + "), 0)))";
 
     /**
      * What the same usage would have cost at list price, for the effective savings rate.

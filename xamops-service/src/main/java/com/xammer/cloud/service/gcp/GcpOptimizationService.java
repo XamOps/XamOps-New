@@ -3531,7 +3531,7 @@ public class GcpOptimizationService {
                                            LocalDate today, String gcpProjectId,
                                            String sqlInstanceLabelKey, String instanceName) {
         return String.format(
-                "SELECT " + GcpBillingSql.NET_COST_SUM + " as total_cost, currency "
+                "SELECT " + GcpBillingSql.CONSUMED_COST_SUM + " as total_cost, currency "
                         + "FROM `%s` "
                         + "WHERE DATE(%s) >= '%s' "
                         + "  AND DATE(%s) < '%s' "
