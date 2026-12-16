@@ -64,7 +64,8 @@ export const QueryBar: React.FC<{
   const parsed = useMemo(() => parseFilter(query), [query]);
   const error = !parsed.ok ? parsed.error : serverError ?? null;
   const activeCount = value.trim() ? splitTokens(value).length : 0;
-  const showTip = !english && activeCount > 0;
+  // Always in query mode: with no filters yet, how to write more than one; with filters, how to add one without losing them.
+  const showTip = !english;
   const describedBy = [error ? 'xp-query-err' : '', showTip ? 'xp-query-tip' : ''].filter(Boolean).join(' ') || undefined;
   const submit = () => {
     if (!parsed.ok) return;
@@ -105,9 +106,12 @@ export const QueryBar: React.FC<{
       {error && <div id="xp-query-err" className="xp-err" role="alert">{error}</div>}
       {showTip && (
         <div id="xp-query-tip" className="xp-muted" style={{ fontSize: 12, paddingLeft: 6 }} aria-live="polite">
-          {draft.trim()
-            ? 'Tip: to add a filter, type a space at the end and then the new term. Your current filters stay.'
-            : `Searching now will clear all ${activeCount} ${activeCount === 1 ? 'filter' : 'filters'}. To keep them, undo (Ctrl+Z) and type after the existing text.`}
+          {activeCount === 0
+            ? <>Separate filters with a space, e.g. <code className="xp-mono">service:nginx severity:&gt;=warn</code>. Each one narrows the results; put a phrase
+              that has spaces in quotes, like <code className="xp-mono">&quot;connection reset&quot;</code>.</>
+            : draft.trim()
+              ? 'Tip: to add a filter, type a space at the end and then the new term. Your current filters stay.'
+              : `Searching now will clear all ${activeCount} ${activeCount === 1 ? 'filter' : 'filters'}. To keep them, undo (Ctrl+Z) and type after the existing text.`}
         </div>
       )}
       <div className="xp-row" style={{ fontSize: 12, gap: 4, paddingLeft: 6 }}>

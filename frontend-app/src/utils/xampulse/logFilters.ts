@@ -12,8 +12,8 @@ import type { FilterDimension, FilterMode, FilterOption, FilterSelection, Filter
 const DIMENSIONS: { key: string; label: string; mono?: boolean }[] = [
   { key: 'severity', label: 'Severity' },
   { key: 'service', label: 'Service' },
-  { key: 'container', label: 'Container' },
   { key: 'instance_id', label: 'Host', mono: true },
+  { key: 'container', label: 'Container' },
   { key: 'region', label: 'Region' },
   { key: 'source', label: 'Source' },
 ];

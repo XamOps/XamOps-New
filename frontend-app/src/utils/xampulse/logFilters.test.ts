@@ -48,7 +48,7 @@ describe('queryWithoutLogFilters and logFilterDimensions', () => {
       { field: 'severity', values: [{ value: 'INFO', count: 9 }, { value: 'ERROR', count: 2 }] },
       { field: 'service', values: [{ value: 'api', count: 5 }] },
     ] }, { service: { mode: 'include', values: ['gone'] } });
-    expect(dims.map((d) => d.label)).toEqual(['Severity', 'Service', 'Container', 'Host', 'Region', 'Source']);
+    expect(dims.map((d) => d.label)).toEqual(['Severity', 'Service', 'Host', 'Container', 'Region', 'Source']);
     expect(dims[0].options.map((o) => o.value)).toEqual(['ERROR', 'INFO']);
     expect(dims[1].options).toEqual([{ value: 'api', label: 'api', count: 5 }, { value: 'gone', label: 'gone', count: 0 }]);
   });

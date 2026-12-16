@@ -30,15 +30,27 @@ describe('QueryBar plain-English mode', () => {
 });
 
 describe('QueryBar filter hints', () => {
-  it('shows no hint when there are no active filters', () => {
+  it('says from the start that filters are separated by a space, and keeps saying it while typing', () => {
     render(<QueryBar value="" onSubmit={() => undefined} />);
+    const input = screen.getByLabelText('Log query');
+    expect(screen.getByText(/^Separate filters with a space, e\.g\./)).toBeInTheDocument();
+    expect(input).toHaveAccessibleDescription(/Separate filters with a space, e\.g\. service:nginx severity:>=warn\. Each one narrows the results/);
     expect(screen.queryByText(/to add a filter/)).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Log query')).toHaveAttribute('placeholder', expect.stringMatching(/^Search logs, e\.g\./));
+    expect(input).toHaveAttribute('placeholder', expect.stringMatching(/^Search logs, e\.g\./));
+    fireEvent.change(input, { target: { value: 'service:api' } });
+    expect(screen.getByText(/^Separate filters with a space/)).toBeInTheDocument();
+  });
+
+  it('leaves the hint out in plain-English mode, which explains itself', () => {
+    render(<QueryBar value="" onSubmit={() => undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: /Plain English/ }));
+    expect(screen.queryByText(/Separate filters with a space/)).not.toBeInTheDocument();
   });
 
   it('explains how to add a filter, and warns once the box is cleared', () => {
     render(<QueryBar value='service:api severity:ERROR "timeout"' onSubmit={() => undefined} />);
     expect(screen.getByText(/to add a filter, type a space at the end/)).toBeInTheDocument();
+    expect(screen.queryByText(/Separate filters with a space/)).not.toBeInTheDocument();
     const input = screen.getByLabelText('Log query');
     fireEvent.change(input, { target: { value: '' } });
     expect(screen.getByText(/Searching now will clear all 3 filters/)).toBeInTheDocument();
