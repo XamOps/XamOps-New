@@ -347,6 +347,15 @@ public class HostQueryService {
                 new MetricSpec("system.processes.created", "rate", List.of(), List.of()), null));
         series.put("system.paging.utilization", percentSeries(hostScope, plan,
                 new MetricSpec("system.paging.utilization", "avg", List.of(), List.of(new MetricSpec.LabelFilter("state", "=", "used"))), false));
+        // Swap activity, in bytes per second: memory read back from swap (page_in) and pushed out to it (page_out). The
+        // kernel counts pages (pswpin, pswpout); the collector (gopsutil) sends them as bytes of 4 KiB pages, under
+        // type=major. type=minor is every page of file I/O (pgpgin, pgpgout), not swap, and is not read. Swap in use
+        // says memory was short once; these say it is short now.
+        for (String dir : List.of("page_in", "page_out")) {
+            putIfAny(series, "system.paging.operations{direction=" + dir + ",type=major}", percentSeries(hostScope, plan,
+                    new MetricSpec("system.paging.operations", "rate", List.of(), List.of(
+                            new MetricSpec.LabelFilter("direction", "=", dir), new MetricSpec.LabelFilter("type", "=", "major"))), null));
+        }
         // Per-core CPU: the agent's separate per-core stream (xp.cpu.core.utilization, idle only, one series per
         // logical CPU) so the per-state totals above stay per host. Non-idle = (1 - idle) * 100. The agent labels
         // CPUs "cpu0", "cpu1": the key uses the bare number the UI parses.

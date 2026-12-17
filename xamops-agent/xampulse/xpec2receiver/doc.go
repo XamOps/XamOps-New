@@ -15,6 +15,10 @@
 //   - xp.ec2.spot.interruption (Gauge 0/1; attributes action, time when 1). The two-minute Spot notice from IMDS.
 //   - xp.ec2.rebalance_recommendation (Gauge 0/1; attribute notice_time when 1). Elevated Spot interruption risk.
 //   - xp.ec2.maintenance.scheduled (Gauge, {event}). Active scheduled maintenance events from IMDS.
+//
+// On an Azure VM (azure_events) the same three gauges come from Azure Scheduled Events instead: Preempt (a Spot
+// eviction) sets xp.ec2.spot.interruption with action "evict"; Freeze, Reboot, Redeploy and Terminate count as
+// scheduled maintenance; xp.ec2.rebalance_recommendation stays 0, since Azure has no such signal.
 //   - xp.net.listening (Gauge 1, {socket}; attributes protocol=tcp|udp, port, bind=all|loopback|address, address,
 //     and process when connections are read). Listening TCP sockets and bound UDP sockets below 32768 from
 //     /proc/net, for the exposure check (what a security group rule could expose) and the process serving each port.

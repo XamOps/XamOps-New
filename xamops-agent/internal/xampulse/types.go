@@ -11,8 +11,11 @@ type StsRequest struct {
 	Body    string              `json:"body"`
 }
 
+// EnrollChallengeRequest asks for a nonce. An EC2 agent sends its region; an Azure agent sends Provider "azure"
+// instead (its location is read from Azure after its proof checks out).
 type EnrollChallengeRequest struct {
-	Region string `json:"region"`
+	Region   string `json:"region,omitempty"`
+	Provider string `json:"provider,omitempty"`
 }
 
 type EnrollChallengeResponse struct {
@@ -20,14 +23,18 @@ type EnrollChallengeResponse struct {
 	ExpiresInSec int    `json:"expiresInSec"`
 }
 
+// EnrollRequest proves the server's nonce. An EC2 agent sends StsRequest; an Azure agent sends Provider "azure" and
+// Attestation (the attested document's PKCS#7 signature), with its location as Region (a hint only).
 type EnrollRequest struct {
-	Nonce        string     `json:"nonce"`
-	Region       string     `json:"region"`
-	StsRequest   StsRequest `json:"stsRequest"`
-	AgentVersion string     `json:"agentVersion"`
-	OS           string     `json:"os"`
-	Arch         string     `json:"arch"`
-	Hostname     string     `json:"hostname"`
+	Nonce        string      `json:"nonce"`
+	Region       string      `json:"region"`
+	StsRequest   *StsRequest `json:"stsRequest,omitempty"`
+	AgentVersion string      `json:"agentVersion"`
+	OS           string      `json:"os"`
+	Arch         string      `json:"arch"`
+	Hostname     string      `json:"hostname"`
+	Provider     string      `json:"provider,omitempty"`
+	Attestation  string      `json:"attestation,omitempty"`
 }
 
 type EnrollResponse struct {

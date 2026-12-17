@@ -53,7 +53,7 @@ public class JvmQueryService {
         TenantScopedQueryBuilder.MetricPlan plan = TenantScopedQueryBuilder.planMetric(range, null);
 
         Map<String, Acc> jvms = new TreeMap<>();
-        latest(executor.query(builder.latestMetrics(range.withRange(recentFrom, to), recentFrom.getEpochSecond(), LATEST)), jvms);
+        latest(executor.query(builder.latestMetricsBetween(range.withRange(recentFrom, to), recentFrom.getEpochSecond(), to.getEpochSecond(), LATEST)), jvms);
         for (Map<String, Object> r : executor.query(builder.counterIncreaseByLabel(range.withRange(judgedFrom, to), "xp.jvm.gc.time", "jvm"))) {
             Double inc = Rows.dOrNull(r, "inc");
             Double secs = Rows.dOrNull(r, "secs");

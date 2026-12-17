@@ -189,6 +189,8 @@ class XamPulseControllerTenantTest {
         r.add(get(api + "/containers/i-1/shop/connections?accountId=" + f));
         r.add(get(api + "/containers/i-1/shop/processes?accountId=" + f + "&" + window()));
         r.add(get(api + "/containers/i-1/shop/memory?accountId=" + f + "&" + window()));
+        r.add(get(api + "/containers/i-1/shop/disk?accountId=" + f + "&" + window()));
+        r.add(get(api + "/containers/i-1/shop/requests?accountId=" + f + "&" + window()));
         r.add(json(post(api + "/archive-searches"), "{\"scope\":" + scope(f) + ",\"query\":\"error\"}"));
         r.add(get(api + "/overview?accountIds=" + f + "&" + window()));
         r.add(get(api + "/health-score").param("accountId", String.valueOf(f)));

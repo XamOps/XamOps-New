@@ -10,7 +10,7 @@ import { XpApiError } from './xampulseErrors';
 
 export { XpApiError };
 import type {
-  XpAccountRef, XpChange, XpConnections, XpContainerMemory, XpContainerProcesses, XpDiskFleet, XpCloudWatchView, XpContainerSummary, XpEc2Facts, XpErrorEnvelope, XpEvent, XpForecast, XpHealthScore, XpHostDisk, XpHostDiskPerf, XpHostJvms, XpHostLimits, XpHostMemory, XpHostNetHealth, XpHostRow, XpHostSummary,
+  XpAccountRef, XpChange, XpConnections, XpContainerCosts, XpContainerDisk, XpContainerMemory, XpContainerProcesses, XpContainerRequests, XpDiskFleet, XpCloudWatchView, XpContainerSummary, XpEc2Facts, XpErrorEnvelope, XpEvent, XpForecast, XpHealthScore, XpHostDisk, XpHostDiskPerf, XpHostJvms, XpHostLimits, XpHostMemory, XpHostNetHealth, XpHostRow, XpHostSummary,
   XpInsight, XpLogContextResponse, XpLogFacetsRequest, XpLogFacetsResponse, XpLogHistogramRequest,
   XpLogHistogramResponse, XpLogNoise, XpScope, XpExplain, XpApmOverview, XpApmServiceDetail, XpApmOperationDetail, XpApmOperationKey, XpApmTraceRow, XpApmTrace, XpApmTraceQuery, XpApmPeerCalls, XpApmServiceCalls, XpLogPatternsRequest, XpLogPatternsResponse, XpLogSearchRequest, XpLogSearchResponse,
   XpMetricCatalogEntry, XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow,
@@ -145,6 +145,12 @@ export const xampulseApi = {
   /** Where the container's memory goes: its processes' own memory, the rest of its usage, file cache, swap, Java heap. */
   containerMemory: (accountId: number, instanceId: string, name: string, from: string, to: string) =>
     xpGet<XpContainerMemory>(`/containers/${encodeURIComponent(instanceId)}/${encodeURIComponent(name)}/memory`, { accountId, from, to }),
+  /** What the container keeps on the host's disk: its writable layer and its log folder, and how they grew. */
+  containerDisk: (accountId: number, instanceId: string, name: string, from: string, to: string) =>
+    xpGet<XpContainerDisk>(`/containers/${encodeURIComponent(instanceId)}/${encodeURIComponent(name)}/disk`, { accountId, from, to }),
+  /** The requests and jobs that started in the container: rate, errors and latency, by service and operation. */
+  containerRequests: (accountId: number, instanceId: string, name: string, from: string, to: string) =>
+    xpGet<XpContainerRequests>(`/containers/${encodeURIComponent(instanceId)}/${encodeURIComponent(name)}/requests`, { accountId, from, to }),
   containerSummary: (accountId: number, instanceId: string, name: string, from: string, to: string) =>
     xpGet<XpContainerSummary>(`/containers/${encodeURIComponent(instanceId)}/${encodeURIComponent(name)}/summary`, { accountId, from, to }),
   /** Disk space across every host of the accounts: sizes, used and unused, hosts per status, fullest and least used. */
@@ -184,6 +190,9 @@ export const xampulseApi = {
     xpGet<XpExposure>(`/hosts/${encodeURIComponent(instanceId)}/exposure`, { accountId }),
   hostCost: (accountId: number, instanceId: string, from: string, to: string) =>
     xpGet<XpCostPerf>(`/hosts/${encodeURIComponent(instanceId)}/cost`, { accountId, from, to }),
+  /** The instance's price split over its containers by their average CPU and memory in the range. */
+  hostContainerCosts: (accountId: number, instanceId: string, from: string, to: string) =>
+    xpGet<XpContainerCosts>(`/hosts/${encodeURIComponent(instanceId)}/container-costs`, { accountId, from, to }),
   runbooks: () => xpGet<XpRunbookCatalog>('/runbooks'),
   runRunbook: (accountId: number, instanceId: string, runbookId: string) =>
     xpRequest<XpRunbookStarted>('POST', `/hosts/${encodeURIComponent(instanceId)}/runbooks/${encodeURIComponent(runbookId)}`, { query: { accountId } }),

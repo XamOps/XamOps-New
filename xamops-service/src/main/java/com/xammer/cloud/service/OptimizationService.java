@@ -261,6 +261,35 @@ public class OptimizationService {
         return label.toString();
     }
 
+    /**
+     * What an EBS recommendation changes, e.g. "Lower IOPS 6000 -> 3000; raise throughput 250 -> 253
+     * MiB/s". EBS findings carry no reason codes, only the label "NotOptimized", which told the
+     * reader nothing about what to change.
+     *
+     * @param fallback used when nothing differs, which should not happen for a real recommendation
+     */
+    static String volumeChangeReason(VolumeConfiguration current, VolumeConfiguration target, String fallback) {
+        if (current == null || target == null) {
+            return fallback;
+        }
+        List<String> changes = new ArrayList<>();
+        if (current.volumeType() != null && !current.volumeType().equals(target.volumeType())) {
+            changes.add("Change type " + current.volumeType() + " -> " + target.volumeType());
+        }
+        addChange(changes, "size", current.volumeSize(), target.volumeSize(), " GiB");
+        addChange(changes, "IOPS", current.volumeBaselineIOPS(), target.volumeBaselineIOPS(), "");
+        addChange(changes, "throughput", current.volumeBaselineThroughput(), target.volumeBaselineThroughput(),
+                " MiB/s");
+        return changes.isEmpty() ? fallback : String.join("; ", changes);
+    }
+
+    private static void addChange(List<String> changes, String what, Integer from, Integer to, String unit) {
+        if (from == null || to == null || from.equals(to)) {
+            return;
+        }
+        changes.add((to < from ? "Lower " : "Raise ") + what + " " + from + " -> " + to + unit);
+    }
+
     static ComputeOptimizerSelection.Saving instanceSaving(InstanceRecommendationOption opt) {
         var after = opt.savingsOpportunityAfterDiscounts();
         var onDemand = opt.savingsOpportunity();
@@ -660,7 +689,9 @@ public class OptimizationService {
                                     "EBS", r.volumeArn().split("/")[1],
                                     volumeLabel(r.currentConfiguration(), bestOption.configuration()),
                                     volumeLabel(bestOption.configuration(), r.currentConfiguration()),
-                                    savings, r.finding().toString(), currentCost, recommendedCost);
+                                    savings, volumeChangeReason(r.currentConfiguration(), bestOption.configuration(),
+                                            r.finding().toString()),
+                                    currentCost, recommendedCost);
                         })
                         .forEach(recommendations::add);
 

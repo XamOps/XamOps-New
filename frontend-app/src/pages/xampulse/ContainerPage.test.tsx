@@ -88,6 +88,26 @@ describe('Container 360 (demo)', () => {
     expect(await screen.findByRole('region', { name: 'Top error and warning patterns' }, WAIT)).toBeInTheDocument();
   }, 20_000);
 
+  it('shows the requests it served, the threads in it and what it keeps on disk', async () => {
+    renderAt('/xampulse/containers/i-demo0005/api?xpAccount=1');
+    const req = await screen.findByRole('region', { name: 'Requests it served' }, WAIT);
+    expect(within(req).getByRole('link', { name: 'orders-api' })).toHaveAttribute('href', expect.stringContaining('service=orders-api'));
+    expect(within(req).getByRole('table', { name: 'Its busiest operations by total time' })).toHaveTextContent('POST /api/orders');
+    // inventory-worker runs on this host outside any container: its requests are counted, not placed in this one.
+    expect(within(req).getByText(/requests on this host have spans that name no container/)).toBeInTheDocument();
+    const usage = screen.getByRole('region', { name: 'Resource usage' });
+    expect(within(usage).getByRole('img', { name: /^Threads\. Threads: min \d+/ })).toBeInTheDocument();
+    const disk = await screen.findByRole('region', { name: 'What it keeps on disk' }, WAIT);
+    expect(within(disk).getByText('Log file', { selector: '.xp-depth-tile__label' })).toBeInTheDocument();
+    expect(within(disk).getByText(/Its log grew/)).toBeInTheDocument();
+
+    cleanup();
+    renderAt('/xampulse/containers/i-demo0001/nginx?xpAccount=1');
+    const quiet = await screen.findByRole('region', { name: 'Requests it served' }, WAIT);
+    expect(within(quiet).getByText(/does not say which container a request ran in/)).toBeInTheDocument();
+    expect(within(quiet).getByRole('link', { name: 'Open APM' })).toBeInTheDocument();
+  }, 20_000);
+
   it('opens with Error+ selected from the containers list errors link', async () => {
     renderAt('/xampulse/containers/i-demo0005/api?xpAccount=1#errors');
     const logs = await screen.findByRole('region', { name: 'Logs' }, WAIT);

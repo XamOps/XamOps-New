@@ -219,4 +219,24 @@ class ThrottleRadarServiceTest {
         assertEquals("NOT_MEASURED", st.get("tcp_retransmits"), "5,000 segments is too few to call 8% a problem");
     }
 
+
+    @Test
+    void aRangeInThePastReadsTheLimitsAsTheyWereThen() {
+        var scope = new com.xammer.cloud.xampulse.service.query.QueryScope(List.of(7L), FROM, TO, List.of(), List.of("i-1"), List.of(), List.of());
+        List<com.xammer.cloud.xampulse.service.query.ScopedSql> seen = new java.util.ArrayList<>();
+        var executor = org.mockito.Mockito.mock(com.xammer.cloud.xampulse.service.query.ClickHouseExecutor.class);
+        org.mockito.Mockito.when(executor.query(org.mockito.ArgumentMatchers.any(com.xammer.cloud.xampulse.service.query.ScopedSql.class)))
+                .thenAnswer(inv -> {
+                    seen.add(inv.getArgument(0));
+                    return List.of();
+                });
+        new ThrottleRadarService(org.mockito.Mockito.mock(com.xammer.cloud.xampulse.service.query.QueryScopeFactory.class), executor).load(scope, "i-1");
+
+        List<com.xammer.cloud.xampulse.service.query.ScopedSql> latest = seen.stream().filter(q -> q.sql().startsWith("SELECT instance_id, metric, labels_key, argMaxMerge(last_state) AS v")).toList();
+        assertFalse(latest.isEmpty());
+        for (var q : latest) {
+            assertTrue(q.sql().contains("ts <= toDateTime(?, 'UTC')"), q.sql());
+            assertTrue(q.params().contains(TO.getEpochSecond()), q.params().toString());
+        }
+    }
 }

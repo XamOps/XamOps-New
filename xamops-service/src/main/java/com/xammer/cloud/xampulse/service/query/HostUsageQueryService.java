@@ -74,8 +74,8 @@ public class HostUsageQueryService {
         Instant to = range.to();
         Instant recentFrom = to.minus(MEMORY_RECENT);
         TenantScopedQueryBuilder.MetricPlan plan = TenantScopedQueryBuilder.planMetric(range, null);
-        List<Map<String, Object>> rows = executor.query(builder.latestMetrics(range.withRange(recentFrom, to),
-                recentFrom.getEpochSecond(), List.of(MEMORY_USAGE, MEMORY_SWAP, MEMORY_OWNER)));
+        List<Map<String, Object>> rows = executor.query(builder.latestMetricsBetween(range.withRange(recentFrom, to),
+                recentFrom.getEpochSecond(), to.getEpochSecond(), List.of(MEMORY_USAGE, MEMORY_SWAP, MEMORY_OWNER)));
         // Only the newest scrape of each metric: a container that stopped a few minutes ago is not in memory now.
         Map<String, Long> newest = newestPerMetric(rows);
         Map<String, Double> kinds = new HashMap<>();
@@ -177,7 +177,7 @@ public class HostUsageQueryService {
         Instant to = range.to();
         Instant fsFrom = to.minus(MEMORY_RECENT);
         DiskSpace space = new DiskSpace();
-        for (Map<String, Object> r : executor.query(builder.latestMetrics(range.withRange(fsFrom, to), fsFrom.getEpochSecond(),
+        for (Map<String, Object> r : executor.query(builder.latestMetricsBetween(range.withRange(fsFrom, to), fsFrom.getEpochSecond(), to.getEpochSecond(),
                 List.of("system.filesystem.usage")))) {
             space.add(Rows.s(r, "labels_key"), Rows.dOrNull(r, "v"));
         }
@@ -187,7 +187,7 @@ public class HostUsageQueryService {
         }
 
         Instant scanFrom = to.minus(DISK_RECENT);
-        List<Map<String, Object>> rows = executor.query(builder.latestMetrics(range.withRange(scanFrom, to), scanFrom.getEpochSecond(),
+        List<Map<String, Object>> rows = executor.query(builder.latestMetricsBetween(range.withRange(scanFrom, to), scanFrom.getEpochSecond(), to.getEpochSecond(),
                 List.of(DISK_DIR, DISK_SCAN, DOCKER_USAGE, DOCKER_ITEM, DOCKER_REPO_USAGE, DOCKER_REPO_IMAGES)));
         // A filesystem's newest scan is when its root (path = mount point) was last reported; a folder deleted since an
         // earlier scan is left out because its last report is older.

@@ -189,6 +189,43 @@ export interface XpContainerMemory {
 }
 
 /**
+ * What a container keeps on the host's disk, from the agent's Docker disk scan (agent 1.8.0 and later, every 15 minutes).
+ * writableBytes: its writable layer (files written outside its volumes); logBytes: its folder under Docker's data root,
+ * which holds its log file. underBytes: set when one of them is not among the 25 biggest items listed, which it is then
+ * smaller than. *AtStart: at the range's first scan, when that is an earlier one. series keys: writable, logs.
+ */
+export interface XpContainerDisk {
+  instanceId: string; container: string; scanned: boolean; at?: string | null; writableBytes?: number | null; logBytes?: number | null;
+  writableBytesAtStart?: number | null; logBytesAtStart?: number | null; underBytes?: number | null; stepSec: number;
+  series?: Record<string, [number, number][]> | null;
+}
+
+/**
+ * The requests and jobs that started in a container, as the APM pages count them. traced: any of its spans named it;
+ * hostTagged / hostUntagged: the host's requests whose spans do and do not name a container. series keys: rate (per
+ * second), error_pct, p95_ms.
+ */
+export interface XpContainerRequests {
+  instanceId: string; container: string; traced: boolean; hostTagged: number; hostUntagged: number; requests: number; errors: number;
+  p50Ms?: number | null; p95Ms?: number | null; p99Ms?: number | null;
+  services: { name: string; requests: number; errors: number; p95Ms?: number | null }[];
+  operations: { service: string; name: string; requests: number; errors: number; timeMs: number; p95Ms?: number | null }[];
+  stepSec: number; series?: Record<string, [number, number][]> | null;
+}
+
+/**
+ * The instance's price split over its containers by their average CPU and memory in the range (OpenCost's method).
+ * cpuWeight: the share of the price that pays for CPU. rest: host programs and unused capacity, so the rows add up to the
+ * price. monthlyUsd and the rows' monthlyUsd are absent when no price can be stated.
+ */
+export interface XpContainerCostRow { name: string; cores?: number | null; memoryBytes?: number | null; cpuPct?: number | null; memPct?: number | null; sharePct?: number | null; monthlyUsd?: number | null }
+export interface XpContainerCosts {
+  instanceId: string; instanceType?: string | null; vcpus?: number | null; memoryGiB?: number | null; hourlyUsd?: number | null; monthlyUsd?: number | null;
+  priceBasis?: 'ON_DEMAND_LIST' | 'SPOT_CURRENT' | null; cpuWeight?: number | null; coverage?: number | null;
+  containers: XpContainerCostRow[]; others?: XpContainerCostRow | null; othersCount: number; rest?: XpContainerCostRow | null; notes: string[];
+}
+
+/**
  * What fills a host's disks (agent 1.8.0 and later), from its newest scan (every 15 minutes). measuredBytes is what the
  * scan found, as du -x counts; notMeasuredBytes is the rest of df's used space (home folders and /tmp, which the agent may
  * not read, files deleted while still open). bytesAtStart is the size at the range's first scan.

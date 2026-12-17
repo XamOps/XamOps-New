@@ -5,6 +5,7 @@ import { Cell, PieChart, Pie, ResponsiveContainer } from 'recharts';
 import { fmtMoneyShort } from '../../utils/currency';
 import { resolveProviderLink } from '../../utils/providerRoutes';
 import { normaliseAlerts } from '../../hooks/useAlertsData';
+import { isActionableAwsRecommendation } from '../../utils/awsRightsizingFilter';
 
 interface SummaryCardsSectionProps {
   accountId: string | null;
@@ -240,12 +241,22 @@ interface RightsizingRec {
   instanceName?: string;
   resourceName?: string;
   resourceId?: string;
+  // AWS Compute Optimizer rows only.
+  currentType?: string;
+  recommendedType?: string;
+  recommendationReason?: string;
 }
 interface RightsizingSummary { total: number; totalSavings: number; byInstance: { label: string; v: number }[] }
 
-const computeRightsizingSummary = (raw: RightsizingRec[]): RightsizingSummary => {
+const computeRightsizingSummary = (all: RightsizingRec[]): RightsizingSummary => {
   const savingsOf = (r: RightsizingRec) => r.estimatedMonthlySavings ?? r.monthlySavings ?? 0;
-  const totalSavings = raw.reduce((s, r) => s + savingsOf(r), 0);
+  // AWS rows go through the same filter as the Rightsizing page, so the card counts what the
+  // page lists rather than zero-saving or no-change rows the page hides.
+  const raw = all.filter(r => r.recommendedType === undefined
+    || isActionableAwsRecommendation({ ...r, estimatedMonthlySavings: savingsOf(r) }));
+  // GCP performance recommendations carry a negative saving (an upgrade costs more); they are
+  // not savings and must not shrink the total.
+  const totalSavings = raw.reduce((s, r) => s + Math.max(0, savingsOf(r)), 0);
   const byInstance   = raw
     .map(r => ({ label: r.instanceName || r.resourceName || r.resourceId || 'Unknown instance', v: savingsOf(r) }))
     .filter(d => d.v > 0)

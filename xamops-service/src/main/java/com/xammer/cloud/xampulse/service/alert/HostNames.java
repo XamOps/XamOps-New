@@ -54,9 +54,12 @@ public class HostNames {
         this.clock = clock;
     }
 
-    /** The host's Name tag, or null: not an EC2 instance id, no Name tag, or EC2 could not be read. */
+    /**
+     * The host's Name tag, or null: not an EC2 instance id, no Name tag, or EC2 could not be read. EC2 only: the names
+     * come from the AWS topology, which knows nothing of Azure VMs.
+     */
     public String nameOf(Long accountId, String instanceId) {
-        if (accountId == null || !Notification.isInstanceId(instanceId)) {
+        if (accountId == null || !com.xammer.cloud.xampulse.service.platform.HostIds.isEc2(instanceId)) {
             return null;
         }
         try {

@@ -73,9 +73,10 @@ public class GcpCostInsightsService {
     /**
      * Rows below this round to zero on screen.
      *
-     * <p>Applied as a {@code HAVING} on net cost, so a charge fully offset by a credit drops out —
-     * which is correct here: the reader is looking for what to act on, and a line that cost
-     * nothing after discounts is not it.
+     * <p>Applied as a {@code HAVING} on consumed cost, so a charge fully offset by a discount drops
+     * out — which is correct here: the reader is looking for what to act on, and a line that cost
+     * nothing after discounts is not it. A line paid for by promotional credit stays, because it
+     * still cost what it cost; see {@link GcpBillingSql#CONSUMED_COST_SUM}.
      */
     private static final String MIN_COST = "0.001";
 
@@ -216,7 +217,7 @@ public class GcpCostInsightsService {
                 // Aliased total_cost, not cost. `cost` is also a column of the export, and a
                 // HAVING naming it would be ambiguous between the alias and the raw column — so
                 // every query in GcpCostService aliases total_cost, and this follows.
-                + " " + GcpBillingSql.NET_COST_SUM + " AS total_cost"
+                + " " + GcpBillingSql.CONSUMED_COST_SUM + " AS total_cost"
                 + " FROM `" + src.table() + "`"
                 + " WHERE " + GcpBillingSql.PROJECT_PREDICATE
                 + " AND " + GcpBillingSql.USAGE_DATE_PREDICATE
@@ -268,12 +269,13 @@ public class GcpCostInsightsService {
     // ── Effective savings rate ──────────────────────────────────────────────────
 
     /**
-     * What the project paid against what the same usage would have cost at list price.
+     * What the project's usage cost after discounts, against what it would have cost at list price.
      *
      * <p>The GCP equivalent of the AWS effective savings rate, and it measures rather more:
-     * sustained-use discounts, committed-use discounts, promotional credits and free tier all
-     * arrive as credits, so the gap between list and net is the whole of the discount a customer
-     * has earned — most of which they never had to negotiate.
+     * sustained-use discounts, committed-use discounts and free tier all arrive as credits, so the
+     * gap between list and consumed cost is the whole of the discount a customer has earned — most
+     * of which they never had to negotiate. Promotional credits are not in it: they pay for usage
+     * rather than lowering its price, so they would make a rate that ends the day the credits do.
      *
      * <p>Returns null when the export has no {@code cost_at_list} column, which older exports do
      * not. A rate computed without it would read as zero savings and be indistinguishable from a
@@ -296,19 +298,19 @@ public class GcpCostInsightsService {
         }
 
         String sql = "SELECT " + GcpBillingSql.LIST_COST_SUM + " AS list_cost,"
-                + " " + GcpBillingSql.NET_COST_SUM + " AS net_cost"
+                + " " + GcpBillingSql.CONSUMED_COST_SUM + " AS consumed_cost"
                 + " FROM `" + src.table() + "`"
                 + " WHERE " + GcpBillingSql.PROJECT_PREDICATE
                 + " AND " + GcpBillingSql.USAGE_DATE_PREDICATE;
 
         for (FieldValueList row : run(src, sql, gcpProjectId, month, Map.of())) {
             double list = number(row, "list_cost");
-            double net = number(row, "net_cost");
-            double savings = list - net;
+            double consumed = number(row, "consumed_cost");
+            double savings = list - consumed;
             // Guarded because a project with no usage has a zero denominator, and a project whose
             // credits exceed its list cost would otherwise report a rate above 1.
             double rate = list > 0 ? Math.max(0.0, Math.min(1.0, savings / list)) : 0.0;
-            return new SavingsRate(net, list, savings, rate);
+            return new SavingsRate(consumed, list, savings, rate);
         }
         return new SavingsRate(0, 0, 0, 0);
     }
@@ -320,7 +322,9 @@ public class GcpCostInsightsService {
      *
      * <p>The usual answer to "why doesn't this match my invoice": the gap is tax, an adjustment,
      * or a credit, and until now nothing on the GCP page could show which. Credits come out
-     * negative, as they do in the export, so the rows sum to the invoice figure.
+     * negative, as they do in the export, so the rows sum to the consumed cost the rest of the page
+     * reports. Promotional credits are left out, as they are from that figure — see
+     * {@link GcpBillingSql#CONSUMED_COST_SUM} — so the ledger reconciles to the tree above it.
      */
     public List<ChargeTypeAmount> getChargeTypeBreakdown(String gcpProjectId, YearMonth month,
                                                          boolean forceRefresh) {
@@ -355,6 +359,7 @@ public class GcpCostInsightsService {
                 + " FROM `" + src.table() + "`, UNNEST(credits) AS c"
                 + " WHERE " + GcpBillingSql.PROJECT_PREDICATE
                 + " AND " + GcpBillingSql.USAGE_DATE_PREDICATE
+                + " AND " + GcpBillingSql.DISCOUNT_CREDIT_PREDICATE
                 + " GROUP BY 1";
 
         List<ChargeTypeAmount> result = new ArrayList<>();
@@ -404,7 +409,7 @@ public class GcpCostInsightsService {
                 + " IFNULL(sku.id, '') AS usage_type,"
                 + " IFNULL(usage.pricing_unit, '') AS unit,"
                 + " SUM(CAST(IFNULL(usage.amount_in_pricing_units, 0) AS NUMERIC)) AS quantity,"
-                + " " + GcpBillingSql.NET_COST_SUM + " AS total_cost"
+                + " " + GcpBillingSql.CONSUMED_COST_SUM + " AS total_cost"
                 + " FROM `" + src.table() + "`"
                 + " WHERE " + GcpBillingSql.PROJECT_PREDICATE
                 + " AND " + GcpBillingSql.USAGE_DATE_PREDICATE
@@ -472,7 +477,7 @@ public class GcpCostInsightsService {
                 + " IFNULL(resource.name, '') AS resource_name,"
                 + " service.description AS service,"
                 + " IFNULL(location.region, 'global') AS region,"
-                + " " + GcpBillingSql.NET_COST_SUM + " AS total_cost"
+                + " " + GcpBillingSql.CONSUMED_COST_SUM + " AS total_cost"
                 + " FROM `" + src.table() + "`"
                 + " WHERE " + GcpBillingSql.PROJECT_PREDICATE
                 + " AND " + GcpBillingSql.USAGE_DATE_PREDICATE
@@ -563,7 +568,7 @@ public class GcpCostInsightsService {
                 + " IFNULL(location.region, 'global') AS region,"
                 + " IFNULL(resource.name, '') AS resource_name,"
                 + " IF(DATE(usage_start_time) >= @currentStart, 'current', 'prior') AS period,"
-                + " " + GcpBillingSql.NET_COST_SUM + " AS total_cost,"
+                + " " + GcpBillingSql.CONSUMED_COST_SUM + " AS total_cost,"
                 + " SUM(CAST(IFNULL(usage.amount_in_pricing_units, 0) AS NUMERIC)) AS quantity"
                 + " FROM `" + src.table() + "`"
                 + " WHERE " + GcpBillingSql.PROJECT_PREDICATE
@@ -660,7 +665,7 @@ public class GcpCostInsightsService {
     private List<DailyCost> dailyForResource(Source src, String gcpProjectId, String resourceId,
                                              YearMonth month, String resourceExpr) {
         String sql = "SELECT DATE(usage_start_time) AS day,"
-                + " " + GcpBillingSql.NET_COST_SUM + " AS total_cost"
+                + " " + GcpBillingSql.CONSUMED_COST_SUM + " AS total_cost"
                 + " FROM `" + src.table() + "`"
                 + " WHERE " + GcpBillingSql.PROJECT_PREDICATE
                 + " AND " + GcpBillingSql.USAGE_DATE_PREDICATE
@@ -720,7 +725,7 @@ public class GcpCostInsightsService {
         String sql = "SELECT service.description AS service,"
                 + " IF(DATE(usage_start_time) >= @currentStart, 'current', 'prior') AS period,"
                 // total_cost rather than cost, for the same name-collision reason as above.
-                + " " + GcpBillingSql.NET_COST_SUM + " AS total_cost,"
+                + " " + GcpBillingSql.CONSUMED_COST_SUM + " AS total_cost,"
                 + " SUM(CAST(IFNULL(usage.amount_in_pricing_units, 0) AS NUMERIC)) AS quantity"
                 + " FROM `" + src.table() + "`"
                 + " WHERE " + GcpBillingSql.PROJECT_PREDICATE

@@ -104,6 +104,11 @@ receivers:
   # that a host cannot provide simply reports nothing (logged once).
   xampulse_ec2:
     collection_interval: {{ .MetricsInterval }}
+{{- if .Azure }}
+    # An Azure VM: Azure Scheduled Events stand in for EC2's Spot and maintenance notices.
+    imds: false
+    azure_events: true
+{{- end }}
 {{- end }}
 {{- if and .Metrics .DockerEnabled }}
   docker_stats:
@@ -281,7 +286,7 @@ processors:
     limit_mib: {{ .MemoryLimitMiB }}
     spike_limit_mib: {{ .SpikeLimitMiB }}
   resourcedetection:
-    detectors: [ec2]
+    detectors: [{{ if .Azure }}azure{{ else }}ec2{{ end }}]
     timeout: 2s
     override: false
 {{- if .Redaction }}

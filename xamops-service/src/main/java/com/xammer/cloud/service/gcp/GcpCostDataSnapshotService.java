@@ -235,7 +235,7 @@ public class GcpCostDataSnapshotService {
     private double fetchMonthlyTotal(BigQuery bq, String table, String projectId,
                                      String start, String end) throws InterruptedException {
         String query = String.format(
-                "SELECT " + GcpBillingSql.NET_COST_SUM + " as total_cost FROM `%s` " +
+                "SELECT " + GcpBillingSql.CONSUMED_COST_SUM + " as total_cost FROM `%s` " +
                 "WHERE project.id = '%s' " +
                 "AND DATE(usage_start_time) >= '%s' AND DATE(usage_start_time) <= '%s'",
                 table, projectId, start, end);
@@ -248,7 +248,7 @@ public class GcpCostDataSnapshotService {
     private List<GcpCostDto> fetchBillingSvc(BigQuery bq, String table, String projectId,
                                               String start, String end) throws InterruptedException {
         String query = String.format(
-                "SELECT service.description as name, " + GcpBillingSql.NET_COST_SUM + " as amount " +
+                "SELECT service.description as name, " + GcpBillingSql.CONSUMED_COST_SUM + " as amount " +
                 "FROM `%s` " +
                 "WHERE project.id = '%s' " +
                 "AND DATE(usage_start_time) >= '%s' AND DATE(usage_start_time) <= '%s' " +

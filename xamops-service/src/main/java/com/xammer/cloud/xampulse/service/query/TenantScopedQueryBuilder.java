@@ -1573,6 +1573,92 @@ public final class TenantScopedQueryBuilder {
         return q.build(scope);
     }
 
+    // ---- APM per container: raw spans (the per-minute rollup has no container) ----
+
+    /** Operations listed per container, busiest by time first. */
+    public static final int CONTAINER_OPERATIONS = 10;
+
+    /**
+     * One container's requests and jobs per step: the entry spans that started in it (not held open by design, not a
+     * loopback health check, as on the APM pages), their errors and p95 in milliseconds. Columns {@code t, n_calls,
+     * n_errors, p95}. The step is a whole number of seconds written into the SQL; every other value is bound.
+     */
+    public ScopedSql containerRequestSeries(QueryScope scope, String instanceId, Collection<String> containerIds, int stepSec) {
+        if (stepSec <= 0) {
+            throw new IllegalArgumentException("step " + stepSec);
+        }
+        Q q = start("SELECT intDiv(toUnixTimestamp(ts), " + stepSec + ") * " + stepSec + " AS t, count() AS n_calls, "
+                + "countIf(status = 'ERROR') AS n_errors, quantileTDigest(0.95)(duration_ns / 1e6) AS p95 FROM xp_spans", scope);
+        containerSpans(q, scope, instanceId, containerIds);
+        q.add(" GROUP BY t ORDER BY t");
+        return q.build(scope);
+    }
+
+    /**
+     * The same requests per service, and (service '') all of them together: {@code service, n_calls, n_errors, t_ms,
+     * p50, p95, p99}. A real service is never named '' (spans without one are 'unknown_service').
+     */
+    public ScopedSql containerRequestServices(QueryScope scope, String instanceId, Collection<String> containerIds) {
+        Q q = start("SELECT service, count() AS n_calls, countIf(status = 'ERROR') AS n_errors, sum(duration_ns) / 1e6 AS t_ms, "
+                + "quantilesTDigest(0.5, 0.95, 0.99)(duration_ns / 1e6)[1] AS p50, quantilesTDigest(0.5, 0.95, 0.99)(duration_ns / 1e6)[2] AS p95, "
+                + "quantilesTDigest(0.5, 0.95, 0.99)(duration_ns / 1e6)[3] AS p99 FROM xp_spans", scope);
+        containerSpans(q, scope, instanceId, containerIds);
+        q.add(" GROUP BY service WITH ROLLUP ORDER BY n_calls DESC LIMIT 51");
+        return q.build(scope);
+    }
+
+    /** Its {@link #CONTAINER_OPERATIONS} busiest operations by time: {@code service, name, n_calls, n_errors, t_ms, p95}. */
+    public ScopedSql containerRequestOperations(QueryScope scope, String instanceId, Collection<String> containerIds) {
+        Q q = start("SELECT service, name, count() AS n_calls, countIf(status = 'ERROR') AS n_errors, sum(duration_ns) / 1e6 AS t_ms, "
+                + "quantileTDigest(0.95)(duration_ns / 1e6) AS p95 FROM xp_spans", scope);
+        containerSpans(q, scope, instanceId, containerIds);
+        q.add(" GROUP BY service, name ORDER BY t_ms DESC, n_calls DESC, service, name LIMIT " + CONTAINER_OPERATIONS);
+        return q.build(scope);
+    }
+
+    /**
+     * One host's requests in the range by whether their spans name a container: {@code tagged, untagged}. Tells "this
+     * container served none" from "this host's tracer does not say which container served a request".
+     */
+    public ScopedSql hostRequestContainers(QueryScope scope, String instanceId) {
+        requireInstance(instanceId);
+        Q q = start("SELECT countIf(container_id != '') AS tagged, countIf(container_id = '') AS untagged FROM xp_spans", scope);
+        q.add(" AND entry = 1 AND held = 0");
+        spanWindow(q, scope, 0);
+        q.add(" AND instance_id = ?", instanceId);
+        return q.build(scope);
+    }
+
+    /**
+     * Entry spans of one container on one host in the range. A span's container id is matched on its first 12
+     * characters (Docker's short id), so a tracer that sends the short form matches as well as one that sends the full.
+     */
+    private static void containerSpans(Q q, QueryScope scope, String instanceId, Collection<String> containerIds) {
+        requireInstance(instanceId);
+        List<String> shortIds = new ArrayList<>();
+        for (String id : containerIds == null ? List.<String>of() : containerIds) {
+            if (id == null || !CONTAINER_ID.matcher(id).matches()) {
+                throw XamPulseException.invalid("Invalid container.");
+            }
+            if (!shortIds.contains(id.substring(0, 12))) {
+                shortIds.add(id.substring(0, 12));
+            }
+        }
+        if (shortIds.isEmpty()) {
+            throw new IllegalArgumentException("container ids required");
+        }
+        q.add(" AND entry = 1 AND held = 0");
+        spanWindow(q, scope, 0);
+        q.add(" AND instance_id = ?", instanceId);
+        inList(q, "substring(container_id, 1, 12)", shortIds);
+    }
+
+    private static void requireInstance(String instanceId) {
+        if (instanceId == null || instanceId.isEmpty() || !INSTANCE.matcher(instanceId).matches()) {
+            throw XamPulseException.invalid("Invalid instance.");
+        }
+    }
+
     /** Per minute, the requests and jobs that started on one host, by service and operation (Explain the peak). */
     public ScopedSql apmHostOperations(QueryScope scope, String instanceId, long fromSec, long toSec) {
         if (instanceId == null || !INSTANCE.matcher(instanceId).matches()) {

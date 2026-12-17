@@ -21,6 +21,9 @@ type RenderOptions struct {
 	Conntrack bool
 	// EC2Receiver: the collector binary on this host includes xampulse_ec2 (see collectorHasComponent).
 	EC2Receiver bool
+	// Azure: the host is an Azure VM. Resource attributes come from Azure's metadata service instead of EC2's, and
+	// the receiver reads Azure Scheduled Events instead of EC2's Spot and maintenance notices.
+	Azure bool
 	// FilterProcessor: the collector binary includes the OpenTelemetry filter processor. Only then are significant
 	// processes (T1) and per-core CPU collected: both need datapoint filtering, and an older collector must never be
 	// handed a config it cannot load.

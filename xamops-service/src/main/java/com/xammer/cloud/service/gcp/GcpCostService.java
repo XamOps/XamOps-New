@@ -101,8 +101,9 @@ public class GcpCostService {
     // instead of depending on the nightly ingestion having pre-warmed the right cache key.
     //
     // NOTE: the reseller path sums cost_at_list, which is LIST price — before negotiated
-    // discounts and before credits. The standard-export path now reports net cost (see
-    // GcpBillingSql.NET_COST_SUM), so the two are not directly comparable, and a CSP project
+    // discounts and before credits. The standard-export path reports consumed cost — after
+    // discounts, before promotional credits (see GcpBillingSql.CONSUMED_COST_SUM) — so the two
+    // are not directly comparable, and a CSP project
     // will read higher than a direct project with identical usage. Correcting it needs a
     // business decision rather than a code change: whether a resold customer should see list
     // cost, Xammer's cost, or the repriced customer_cost depends on the reseller agreement,
@@ -265,7 +266,7 @@ public class GcpCostService {
                 "SELECT " +
                         "    service.description as service, " +
                         "    location.region as region, " +
-                        "    " + GcpBillingSql.NET_COST_SUM + " as total_cost " +
+                        "    " + GcpBillingSql.CONSUMED_COST_SUM + " as total_cost " +
                         "FROM `%s` " +
                         "WHERE project.id = '%s' AND DATE(usage_start_time) >= '%s' AND DATE(usage_start_time) <= '%s' " +
                         "GROUP BY 1, 2 " +
@@ -368,7 +369,7 @@ public class GcpCostService {
                 "SELECT %s AS name, %s AS total_cost, false AS is_anomaly"
                         + " FROM `%s` WHERE %s AND %s"
                         + " GROUP BY 1 ORDER BY total_cost DESC",
-                GcpBillingSql.labelValueExpr("labelKey"), GcpBillingSql.NET_COST_SUM,
+                GcpBillingSql.labelValueExpr("labelKey"), GcpBillingSql.CONSUMED_COST_SUM,
                 tableNameOpt.get(), GcpBillingSql.PROJECT_PREDICATE,
                 GcpBillingSql.USAGE_DATE_PREDICATE);
 
@@ -454,7 +455,7 @@ public class GcpCostService {
         LocalDate today = LocalDate.now();
         LocalDate startDate = today.withDayOfMonth(1);
         String query = String.format(
-                "SELECT " + GcpBillingSql.NET_COST_SUM + " as total_cost FROM `%s` WHERE project.id = '%s' AND DATE(usage_start_time) >= '%s' AND DATE(usage_start_time) <= '%s'",
+                "SELECT " + GcpBillingSql.CONSUMED_COST_SUM + " as total_cost FROM `%s` WHERE project.id = '%s' AND DATE(usage_start_time) >= '%s' AND DATE(usage_start_time) <= '%s'",
                 tableNameOpt.get(), gcpProjectId,
                 startDate.format(DateTimeFormatter.ISO_LOCAL_DATE),
                 today.format(DateTimeFormatter.ISO_LOCAL_DATE));
@@ -539,14 +540,16 @@ public class GcpCostService {
 
         LocalDate today = LocalDate.now();
         LocalDate startDate = today.withDayOfMonth(1);
-        // Net cost (cost + credits) divided by GCP's billed USD->local rate, per row, so the
-        // sum is a billed-rate USD total. Mirrors GcpBillingSql.NET_COST_SUM's credit sub-select.
-        String usdNetCostSum =
+        // Consumed cost (cost + discount credits, before promotional credits) divided by GCP's
+        // billed USD->local rate, per row, so the sum is a billed-rate USD total. Mirrors
+        // GcpBillingSql.CONSUMED_COST_SUM's credit sub-select, so the USD figure and the native
+        // one describe the same money.
+        String usdConsumedCostSum =
                 "(SUM(CAST(cost AS NUMERIC) / CAST(currency_conversion_rate AS NUMERIC)) "
                         + "+ SUM(IFNULL((SELECT SUM(CAST(c.amount AS NUMERIC) / CAST(currency_conversion_rate AS NUMERIC)) "
-                        + "FROM UNNEST(credits) AS c), 0)))";
+                        + "FROM UNNEST(credits) AS c WHERE " + GcpBillingSql.DISCOUNT_CREDIT_PREDICATE + "), 0)))";
         String query = String.format(
-                "SELECT " + usdNetCostSum + " as total_cost FROM `%s` WHERE project.id = '%s' AND DATE(usage_start_time) >= '%s' AND DATE(usage_start_time) <= '%s'",
+                "SELECT " + usdConsumedCostSum + " as total_cost FROM `%s` WHERE project.id = '%s' AND DATE(usage_start_time) >= '%s' AND DATE(usage_start_time) <= '%s'",
                 tableNameOpt.get(), gcpProjectId,
                 startDate.format(DateTimeFormatter.ISO_LOCAL_DATE),
                 today.format(DateTimeFormatter.ISO_LOCAL_DATE));
@@ -719,7 +722,7 @@ public class GcpCostService {
             String monthStart = today.withDayOfMonth(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
             String monthEnd   = today.format(DateTimeFormatter.ISO_LOCAL_DATE);
             String currentQuery = String.format(
-                    "SELECT " + GcpBillingSql.NET_COST_SUM + " as total_cost FROM `%s` WHERE project.id = '%s' " +
+                    "SELECT " + GcpBillingSql.CONSUMED_COST_SUM + " as total_cost FROM `%s` WHERE project.id = '%s' " +
                     "AND DATE(usage_start_time) >= '%s' AND DATE(usage_start_time) <= '%s'",
                     tableNameOpt.get(), gcpProjectId, monthStart, monthEnd);
             try {
@@ -745,7 +748,7 @@ public class GcpCostService {
             String startDate = today.minusMonths(6).withDayOfMonth(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
             String query = String.format(
                     "WITH MonthlyCosts AS (SELECT FORMAT_DATE('%%Y-%%m', DATE(usage_start_time)) as name, "
-                            + GcpBillingSql.NET_COST_SUM
+                            + GcpBillingSql.CONSUMED_COST_SUM
                             + " as total_cost FROM `%s` WHERE project.id = '%s' AND DATE(usage_start_time) >= '%s' AND DATE(usage_start_time) <= '%s' GROUP BY 1), "
                             + "MonthlyCostsWithLag AS (SELECT name, total_cost, LAG(total_cost, 1, 0) OVER (ORDER BY name) as prev_month_cost FROM MonthlyCosts) "
                             + "SELECT name, total_cost, (total_cost > prev_month_cost * 1.2 AND prev_month_cost > 10) as is_anomaly FROM MonthlyCostsWithLag ORDER BY name",
@@ -917,7 +920,7 @@ public class GcpCostService {
 
         String query = String.format(
                 "SELECT FORMAT_DATE('%%Y-%%m-%%d', DATE(usage_start_time)) as date, "
-                        + GcpBillingSql.NET_COST_SUM
+                        + GcpBillingSql.CONSUMED_COST_SUM
                         + " as cost FROM `%s` WHERE project.id = '%s' AND DATE(usage_start_time) >= '%s' AND DATE(usage_start_time) < '%s' %s GROUP BY 1 ORDER BY 1",
                 tableNameOpt.get(), gcpProjectId,
                 startDate.toString(),
@@ -1077,7 +1080,7 @@ public class GcpCostService {
             return Collections.emptyList();
 
         String query = String.format(
-                "SELECT COALESCE(%s, 'Uncategorized') as name, " + GcpBillingSql.NET_COST_SUM
+                "SELECT COALESCE(%s, 'Uncategorized') as name, " + GcpBillingSql.CONSUMED_COST_SUM
                         + " as total_cost, false as is_anomaly FROM `%s` WHERE project.id = '%s' AND DATE(usage_start_time) >= '%s' AND DATE(usage_start_time) <= '%s' GROUP BY 1 HAVING total_cost > 0 ORDER BY total_cost DESC",
                 dimension, tableNameOpt.get(), gcpProjectId, startDate.format(DateTimeFormatter.ISO_LOCAL_DATE),
                 endDate.format(DateTimeFormatter.ISO_LOCAL_DATE));
@@ -1387,7 +1390,7 @@ public class GcpCostService {
                     "SELECT %s AS labelValue, %s AS cost"
                             + " FROM `%s` WHERE %s AND %s"
                             + " GROUP BY 1 HAVING cost > 0.01 ORDER BY cost DESC",
-                    GcpBillingSql.labelValueExpr("labelKey"), GcpBillingSql.NET_COST_SUM,
+                    GcpBillingSql.labelValueExpr("labelKey"), GcpBillingSql.CONSUMED_COST_SUM,
                     tableNameOpt.get(), GcpBillingSql.PROJECT_PREDICATE,
                     GcpBillingSql.USAGE_DATE_PREDICATE);
 
@@ -1467,7 +1470,7 @@ public class GcpCostService {
                 "WITH DailyCosts AS (" +
                         "  SELECT DATE(usage_start_time) as cost_date, " +
                         "         service.description as service_name, " +
-                        "         " + GcpBillingSql.NET_COST_SUM + " as daily_cost " +
+                        "         " + GcpBillingSql.CONSUMED_COST_SUM + " as daily_cost " +
                         "  FROM `%s` " +
                         "  WHERE project.id = '%s' AND DATE(usage_start_time) >= '%s' AND DATE(usage_start_time) <= '%s' " +
                         "  GROUP BY 1, 2 " +

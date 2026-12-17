@@ -34,6 +34,7 @@ import * as soc2 from './soc2MockData';
 import * as war from './warMockData';
 import * as spot from './autospottingDemoData';
 import * as finops from './awsFinOpsMockData';
+import * as kytte from './kytteDemoData';
 
 /** Reads a query-string value off a URL that may be relative. */
 function param(url: string, name: string): string {
@@ -118,6 +119,36 @@ const LINEAGE_PUBLIC_FILE_LINEAGE =
 /** An Endpoint file drawer's resources (the Files page). */
 const ENDPOINT_FILE_RESOURCE = /^\/api\/dspm\/endpoint-files\/([0-9a-f-]{36})\/(overview|activity|lineage|copies)$/;
 
+const KYTTE_PREFIX = '/api/xamops/kytte';
+/**
+ * AIOps > Agent Observability reads (the Kytte proxy), answered from invented data for both demo roles.
+ * None may reach the backend: the proxy serves Xammer's own agent traces, and a demo session has no
+ * business seeing them. Anything this does not recognise is a 404, never the generic {} below, which
+ * would read as "ready, nothing to show".
+ */
+function routeKytte(url: string): Response {
+  const parsed = new URL(url, 'http://demo.invalid');
+  const path = parsed.pathname.slice(parsed.pathname.indexOf(KYTTE_PREFIX) + KYTTE_PREFIX.length).replace(/\/+$/, '');
+  const q = parsed.searchParams;
+  if (path === '/status') return makeResponse(kytte.demoKytteStatus());
+  if (path === '/traces') return makeResponse(kytte.demoKytteTraces(Number(q.get('page')) || 1, Number(q.get('page_size')) || 1000));
+  const spans = /^\/traces\/([A-Za-z0-9-]{1,64})\/spans$/.exec(path);
+  if (spans) {
+    const found = kytte.demoKytteSpans(spans[1]);
+    return found ? makeResponse(found) : makeResponse({ error: 'not_found' }, 404);
+  }
+  if (path === '/issues') return makeResponse(kytte.demoKytteIssues());
+  const issue = /^\/issues\/([A-Za-z0-9_-]{1,80})$/.exec(path);
+  if (issue) {
+    const found = kytte.demoKytteIssue(issue[1]);
+    return found ? makeResponse(found) : makeResponse({ error: 'not_found' }, 404);
+  }
+  if (path === '/clusters') {
+    const found = kytte.demoKytteClusters(q.get('view') ?? 'approach', q.get('window') ?? '30d');
+    return found ? makeResponse(found) : makeResponse({ error: 'bad_request' }, 400);
+  }
+  return makeResponse({ error: 'not_found' }, 404);
+}
 const AUTOSPOTTING_ADMIN_PREFIX = '/api/xamops/autospotting-admin/';
 
 /**
@@ -1705,6 +1736,9 @@ export function resolveDemoResponse(url: string, method = 'GET', body?: string):
 
   const role = getDemoRole();
   if (!role) return null;
+
+  // Before the per-role routers: neither demo role may ever reach the real Kytte proxy.
+  if (url.includes(`${KYTTE_PREFIX}/`) || url.endsWith(KYTTE_PREFIX)) return routeKytte(url);
 
   if (role === 'ROLE_XAMOPS')        return routeXamops(url, method, body);
   if (role === 'ROLE_BILLOPS_ADMIN') return routeBillopsAdmin(url, method, body);

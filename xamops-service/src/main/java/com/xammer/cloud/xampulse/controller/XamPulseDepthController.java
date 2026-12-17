@@ -25,7 +25,8 @@ import java.time.Instant;
 /**
  * The deeper sections of the host and container pages, each its own read so one that fails never blanks the page: a
  * host's disk latency and saturation, its network health, and what it talks to; a container's processes, where its
- * memory goes, and what it talks to. All read data the agent already sends; nothing calls AWS.
+ * memory goes, what it keeps on disk, the requests it served and what it talks to. All read data the agent already
+ * sends; nothing calls AWS.
  */
 @RestController("xpDepthController")
 @RequestMapping("/api/xamops/xampulse")
@@ -117,5 +118,27 @@ public class XamPulseDepthController {
                                                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
         requireContainer(instanceId, name);
         return containers.memory(user, accountId, instanceId, name, from, to);
+    }
+
+    /** What the container keeps on the host's disk: its writable layer and its log folder, and how they grew. */
+    @GetMapping("/containers/{instanceId}/{name}/disk")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public XpContainerInside.Disk containerDisk(@AuthenticationPrincipal ClientUserDetails user, @PathVariable String instanceId,
+                                                @PathVariable String name, @RequestParam Long accountId,
+                                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        requireContainer(instanceId, name);
+        return containers.disk(user, accountId, instanceId, name, from, to);
+    }
+
+    /** The requests and jobs that started in the container: rate, errors, latency, by service and operation. */
+    @GetMapping("/containers/{instanceId}/{name}/requests")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public XpContainerInside.Requests containerRequests(@AuthenticationPrincipal ClientUserDetails user, @PathVariable String instanceId,
+                                                        @PathVariable String name, @RequestParam Long accountId,
+                                                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                                                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        requireContainer(instanceId, name);
+        return containers.requests(user, accountId, instanceId, name, from, to);
     }
 }

@@ -212,7 +212,7 @@ public class ThrottleRadarService {
     /** The latest point of every label set of the metrics (one row per series, not one per metric). */
     private List<LatestAt> latestAll(QueryScope scope, List<String> metrics) {
         List<LatestAt> out = new ArrayList<>();
-        for (Map<String, Object> r : executor.query(builder.latestMetrics(scope, scope.from().getEpochSecond(), metrics))) {
+        for (Map<String, Object> r : executor.query(builder.latestMetricsBetween(scope, scope.from().getEpochSecond(), scope.to().getEpochSecond(), metrics))) {
             Double v = Rows.dOrNull(r, "v");
             if (v != null) {
                 out.add(new LatestAt(Rows.s(r, "metric"), v, labels(Rows.s(r, "labels_key")), Rows.l(r, "last_ts")));
@@ -242,7 +242,7 @@ public class ThrottleRadarService {
     private Map<String, Latest> latest(QueryScope scope, List<String> metrics) {
         Map<String, Latest> out = new HashMap<>();
         Map<String, Long> at = new HashMap<>();
-        for (Map<String, Object> r : executor.query(builder.latestMetrics(scope, scope.from().getEpochSecond(), metrics))) {
+        for (Map<String, Object> r : executor.query(builder.latestMetricsBetween(scope, scope.from().getEpochSecond(), scope.to().getEpochSecond(), metrics))) {
             String m = Rows.s(r, "metric");
             long ts = Rows.l(r, "last_ts");
             Double v = Rows.dOrNull(r, "v");

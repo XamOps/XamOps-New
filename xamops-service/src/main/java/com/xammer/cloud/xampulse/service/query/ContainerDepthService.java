@@ -20,8 +20,9 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Inside one container (by name on one host): the processes running in it and where its memory goes, at the end of the
- * page's range. Only what the agent measured is shown; a part it does not report is null, never 0.
+ * Inside one container (by name on one host): the processes running in it and where its memory goes at the end of the
+ * page's range, what it keeps on disk, and the requests it served. Only what was measured is shown; a part that is not
+ * reported is null, never 0.
  *
  * <p>Memory has three sources that overlap, so they are never added together: docker_stats' usage (what the limit
  * applies to: all memory charged to the container except file cache not touched lately), the agent's count of the
@@ -294,5 +295,211 @@ public class ContainerDepthService {
     private static Double value(Map<String, double[]> newest, String key) {
         double[] p = newest.get(key);
         return p == null ? null : p[1];
+    }
+
+    // ------------------------------------------------------------------ disk
+
+    static final String DOCKER_USAGE = HostUsageQueryService.DOCKER_USAGE, DOCKER_ITEM = HostUsageQueryService.DOCKER_ITEM;
+    /** The agent reports this many of Docker's biggest items (image, writable layer, log folder, volume), biggest first. */
+    static final int DOCKER_ITEMS = 25;
+
+    public XpContainerInside.Disk disk(ClientUserDetails user, Long accountId, String instanceId, String name, Instant from, Instant to) {
+        QueryScope range = hostScope(user, accountId, instanceId, name, from, to);
+        Instant at = end(to);
+        Instant scanFrom = at.minus(HostUsageQueryService.DISK_RECENT);
+        List<Map<String, Object>> latest = executor.query(builder.latestMetricsBetween(range.withRange(scanFrom, at),
+                scanFrom.getEpochSecond(), at.getEpochSecond(), List.of(DOCKER_USAGE, DOCKER_ITEM)));
+        TenantScopedQueryBuilder.MetricPlan plan = TenantScopedQueryBuilder.planMetric(range, null);
+        List<Map<String, Object>> firsts = executor.query(builder.firstInWindow(range, DOCKER_ITEM, plan));
+        List<Map<String, Object>> series = seriesRows(range, plan, new MetricSpec(DOCKER_ITEM, "max", List.of("kind"), List.of(
+                new MetricSpec.LabelFilter("item", "=", name), new MetricSpec.LabelFilter("kind", "=~", "container|logs"))));
+        return diskOf(instanceId, name, latest == null ? List.of() : latest, firsts == null ? List.of() : firsts, series, plan.stepSec());
+    }
+
+    /**
+     * Pure. {@code latest}: latestMetricsBetween rows of the Docker scan; {@code firsts}: firstInWindow rows of its items;
+     * {@code series}: metricSeries rows ({@code t, g0 = kind, v}). The scan is the newest Docker total. The agent leaves
+     * out items of 0 bytes, so with fewer than 25 items a container whose log folder is listed and whose writable layer
+     * is not wrote nothing; with 25, an item not listed is smaller than the smallest one listed.
+     */
+    static XpContainerInside.Disk diskOf(String instanceId, String name, List<Map<String, Object>> latest, List<Map<String, Object>> firsts,
+                                         List<Map<String, Object>> series, int stepSec) {
+        long scan = Long.MIN_VALUE;
+        for (Map<String, Object> r : latest) {
+            if (DOCKER_USAGE.equals(Rows.s(r, "metric"))) {
+                scan = Math.max(scan, Rows.l(r, "last_ts"));
+            }
+        }
+        if (scan == Long.MIN_VALUE) {
+            return new XpContainerInside.Disk(instanceId, name, false, null, null, null, null, null, null, stepSec, Map.of());
+        }
+        int items = 0;
+        double smallest = Double.POSITIVE_INFINITY;
+        Double writable = null;
+        Double logs = null;
+        for (Map<String, Object> r : latest) {
+            Double v = Rows.dOrNull(r, "v");
+            if (!DOCKER_ITEM.equals(Rows.s(r, "metric")) || Rows.l(r, "last_ts") != scan || v == null || !Double.isFinite(v)) {
+                continue;
+            }
+            items++;
+            smallest = Math.min(smallest, Math.max(0, v));
+            Map<String, String> l = ContainerQueryService.labels(Rows.s(r, "labels_key"));
+            if (name.equals(l.get("item"))) {
+                if ("container".equals(l.get("kind"))) {
+                    writable = Math.max(0, v);
+                } else if ("logs".equals(l.get("kind"))) {
+                    logs = Math.max(0, v);
+                }
+            }
+        }
+        boolean full = items >= DOCKER_ITEMS;
+        if (!full && writable == null && logs != null) {
+            writable = 0.0; // listed with its log folder, so it was in the scan: its writable layer had 0 bytes
+        }
+        Double under = full && (writable == null || logs == null) ? smallest : null;
+
+        // The first scan in the range, when it is an earlier one than the newest: what it was when the range began.
+        Map<String, double[]> first = new HashMap<>(); // kind -> {ts, bytes}
+        for (Map<String, Object> r : firsts) {
+            Map<String, String> l = ContainerQueryService.labels(Rows.s(r, "labels_key"));
+            Double v = Rows.dOrNull(r, "v");
+            String kind = l.get("kind");
+            if (!name.equals(l.get("item")) || v == null || !Double.isFinite(v) || !("container".equals(kind) || "logs".equals(kind))) {
+                continue;
+            }
+            long ts = Rows.l(r, "first_ts");
+            double[] prev = first.get(kind);
+            if (prev == null || ts < prev[0]) {
+                first.put(kind, new double[] {ts, Math.max(0, v)});
+            }
+        }
+        final long newestScan = scan;
+        java.util.function.Function<String, Double> atStart = kind -> {
+            double[] f = first.get(kind);
+            return f != null && f[0] < newestScan ? f[1] : null;
+        };
+
+        Map<String, List<double[]>> out = new LinkedHashMap<>();
+        for (String kind : List.of("container", "logs")) {
+            TreeMap<Long, Double> pts = new TreeMap<>();
+            for (Map<String, Object> r : series) {
+                Double v = Rows.dOrNull(r, "v");
+                if (kind.equals(Rows.s(r, "g0")) && v != null && Double.isFinite(v)) {
+                    pts.put(Rows.l(r, "t") * 1000L, Math.max(0, v));
+                }
+            }
+            if (!pts.isEmpty()) {
+                List<double[]> list = new ArrayList<>();
+                pts.forEach((t, v) -> list.add(new double[] {t, v}));
+                out.put("container".equals(kind) ? "writable" : "logs", list);
+            }
+        }
+        return new XpContainerInside.Disk(instanceId, name, true, Instant.ofEpochSecond(scan), writable, logs,
+                atStart.apply("container"), atStart.apply("logs"), under, stepSec, out);
+    }
+
+    // ------------------------------------------------------------------ requests
+
+    /** Its versions looked for, newest kept: Docker gives each redeploy a new id. */
+    static final int MAX_VERSIONS = 500;
+
+    public XpContainerInside.Requests requests(ClientUserDetails user, Long accountId, String instanceId, String name, Instant from, Instant to) {
+        QueryScope range = hostScope(user, accountId, instanceId, name, from, to);
+        TenantScopedQueryBuilder.MetricPlan plan = TenantScopedQueryBuilder.planMetric(range, null);
+        // Its ids in the range, from its Docker metrics (as the summary finds its versions).
+        List<String> ids = new ArrayList<>();
+        for (Map<String, Object> r : nonNull(executor.query(builder.seriesSpans(range, "container.cpu.utilization",
+                List.of(new MetricSpec.LabelFilter("container.name", "=", name)))))) {
+            String id = ContainerQueryService.labels(Rows.s(r, "labels_key")).get("container.id");
+            if (id != null && id.matches("^[0-9a-f]{12,64}$") && !ids.contains(id)) {
+                ids.add(id);
+            }
+        }
+        if (ids.size() > MAX_VERSIONS) {
+            ids = new ArrayList<>(ids.subList(ids.size() - MAX_VERSIONS, ids.size())); // seriesSpans is oldest first
+        }
+        List<Map<String, Object>> host = nonNull(executor.query(builder.hostRequestContainers(range, instanceId)));
+        if (ids.isEmpty()) {
+            return requestsOf(instanceId, name, host, List.of(), List.of(), List.of(), plan.stepSec());
+        }
+        return requestsOf(instanceId, name, host,
+                nonNull(executor.query(builder.containerRequestSeries(range, instanceId, ids, plan.stepSec()))),
+                nonNull(executor.query(builder.containerRequestServices(range, instanceId, ids))),
+                nonNull(executor.query(builder.containerRequestOperations(range, instanceId, ids))), plan.stepSec());
+    }
+
+    private static List<Map<String, Object>> nonNull(List<Map<String, Object>> rows) {
+        return rows == null ? List.of() : rows;
+    }
+
+    /**
+     * Pure. {@code host}: hostRequestContainers' one row; {@code series}: containerRequestSeries; {@code services}:
+     * containerRequestServices (service '' is all of them); {@code operations}: containerRequestOperations.
+     */
+    static XpContainerInside.Requests requestsOf(String instanceId, String name, List<Map<String, Object>> host, List<Map<String, Object>> series,
+                                                 List<Map<String, Object>> services, List<Map<String, Object>> operations, int stepSec) {
+        long tagged = host.isEmpty() ? 0 : Rows.l(host.get(0), "tagged");
+        long untagged = host.isEmpty() ? 0 : Rows.l(host.get(0), "untagged");
+        long requests = 0;
+        long errors = 0;
+        Double p50 = null;
+        Double p95 = null;
+        Double p99 = null;
+        List<XpContainerInside.Service> perService = new ArrayList<>();
+        for (Map<String, Object> r : services) {
+            long n = Rows.l(r, "n_calls");
+            if (Rows.s(r, "service").isEmpty()) {
+                requests = n;
+                errors = Rows.l(r, "n_errors");
+                p50 = finite(Rows.dOrNull(r, "p50"));
+                p95 = finite(Rows.dOrNull(r, "p95"));
+                p99 = finite(Rows.dOrNull(r, "p99"));
+            } else if (n > 0) {
+                perService.add(new XpContainerInside.Service(Rows.s(r, "service"), n, Rows.l(r, "n_errors"), finite(Rows.dOrNull(r, "p95"))));
+            }
+        }
+        perService.sort(Comparator.comparingLong((XpContainerInside.Service x) -> -x.requests()).thenComparing(XpContainerInside.Service::name));
+        List<XpContainerInside.Operation> ops = new ArrayList<>();
+        for (Map<String, Object> r : operations) {
+            long n = Rows.l(r, "n_calls");
+            if (n > 0) {
+                double t = Rows.d(r, "t_ms");
+                ops.add(new XpContainerInside.Operation(Rows.s(r, "service"), Rows.s(r, "name"), n, Rows.l(r, "n_errors"),
+                        Double.isFinite(t) ? Math.max(0, t) : 0, finite(Rows.dOrNull(r, "p95"))));
+            }
+        }
+        Map<String, List<double[]>> out = new LinkedHashMap<>();
+        List<double[]> rate = new ArrayList<>();
+        List<double[]> errorPct = new ArrayList<>();
+        List<double[]> p95s = new ArrayList<>();
+        TreeMap<Long, Map<String, Object>> byT = new TreeMap<>();
+        series.forEach(r -> byT.put(Rows.l(r, "t"), r));
+        byT.forEach((t, r) -> {
+            long n = Rows.l(r, "n_calls");
+            if (n <= 0) {
+                return;
+            }
+            double ms = t * 1000.0;
+            rate.add(new double[] {ms, (double) n / stepSec});
+            errorPct.add(new double[] {ms, Math.min(100, Rows.l(r, "n_errors") * 100.0 / n)});
+            Double p = finite(Rows.dOrNull(r, "p95"));
+            if (p != null) {
+                p95s.add(new double[] {ms, p});
+            }
+        });
+        if (!rate.isEmpty()) {
+            out.put("rate", rate);
+            out.put("error_pct", errorPct);
+        }
+        if (!p95s.isEmpty()) {
+            out.put("p95_ms", p95s);
+        }
+        return new XpContainerInside.Requests(instanceId, name, requests > 0, tagged, untagged, requests, errors,
+                requests > 0 ? p50 : null, requests > 0 ? p95 : null, requests > 0 ? p99 : null, List.copyOf(perService), List.copyOf(ops), stepSec, out);
+    }
+
+    private static Double finite(Double v) {
+        return v == null || !Double.isFinite(v) ? null : Math.max(0, v);
     }
 }

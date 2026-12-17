@@ -119,9 +119,16 @@ public class XamPulseStackWatcher {
         }
     }
 
-    /** Re-reads every region's stack for one account and advances the account state. Returns the statuses. */
+    /**
+     * Re-reads every region's stack for one account and advances the account state. Returns the statuses. Azure
+     * accounts are skipped: they have no CloudFormation stacks, and reading them would fail and mark them DEGRADED. Any
+     * other account is read as before, so an AWS account without an AWS account id still shows up as failing.
+     */
     @Transactional
     public List<XpStackStatus> refresh(CloudAccount account, Long accountId) {
+        if (com.xammer.cloud.xampulse.service.platform.XpClouds.isAzure(account)) {
+            return List.of();
+        }
         XpAccountConfig cfg = configs.findByCloudAccountIdForUpdate(accountId).orElse(null);
         if (cfg == null) {
             return List.of();

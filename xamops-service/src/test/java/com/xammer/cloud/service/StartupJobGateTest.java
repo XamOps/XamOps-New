@@ -117,10 +117,31 @@ class StartupJobGateTest {
 
             migration.flushGrossCostCachesOnce();
 
-            verify(redisCacheService, times(8)).evictByPattern(anyString());
+            verify(redisCacheService, times(11)).evictByPattern(anyString());
+            // Added in v2: caches holding cost figures that v1 never reached.
+            verify(redisCacheService).evictByPattern("gcp:unfiltered-mtd-spend-usd:*");
+            verify(redisCacheService).evictByPattern("gcp:cost-anomalies:*");
+            verify(redisCacheService).evictByPattern("gcp:cost-insight:*");
+            verify(cachedDataRepository).deleteByCacheKeyPrefix("gcp:unfiltered-mtd-spend-usd:");
             InOrder order = inOrder(cachedDataRepository);
-            order.verify(cachedDataRepository, times(18)).deleteByCacheKeyPrefix(anyString());
+            order.verify(cachedDataRepository, times(19)).deleteByCacheKeyPrefix(anyString());
             order.verify(cachedDataRepository).save(argThat((CachedData c) -> markerKey.equals(c.getCacheKey())));
+        }
+
+        @Test
+        void anEnvironmentThatRanV1FlushesAgainForPromotionalCredits() {
+            // UAT and prod hold the v1 marker. Their caches carry figures with promotional credit
+            // netted out — a fully credited project cached as zero — so v1 must not satisfy v2.
+            ReflectionTestUtils.setField(migration, "enabled", true);
+            when(cachedDataRepository.existsById("GCP_NET_COST_MIGRATION::v1-credits-netted")).thenReturn(true);
+            when(cachedDataRepository.existsById(markerKey)).thenReturn(false);
+
+            migration.flushGrossCostCachesOnce();
+
+            assertThat(markerKey).isNotEqualTo("GCP_NET_COST_MIGRATION::v1-credits-netted");
+            verify(redisCacheService).evictByPattern("gcp:billing-summary:*");
+            verify(cachedDataRepository).deleteByCacheKeyPrefix("GCP_MONTHLY_TOTAL::");
+            verify(cachedDataRepository).save(argThat((CachedData c) -> markerKey.equals(c.getCacheKey())));
         }
 
         @Test

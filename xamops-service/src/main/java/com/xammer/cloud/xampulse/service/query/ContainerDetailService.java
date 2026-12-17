@@ -92,6 +92,9 @@ public class ContainerDetailService {
         }
         put(series, "memory", series(scope, plan, new MetricSpec("container.memory.usage.total", "avg", List.of(), byName)));
         put(series, "memory_limit", series(scope, plan, new MetricSpec("container.memory.usage.limit", "max", List.of(), byName)));
+        // Tasks in its cgroup (docker stats' PIDS): processes and their threads, the highest in each step. A count that
+        // only climbs is a thread or process leak; the kernel refuses new ones at --pids-limit, or the host's pid_max.
+        put(series, "pids", series(scope, plan, new MetricSpec("container.pids.count", "max", List.of(), byName)));
         put(series, "network_rx", series(scope, plan, new MetricSpec("container.network.io.usage.rx_bytes", "rate", List.of(), byName)));
         put(series, "network_tx", series(scope, plan, new MetricSpec("container.network.io.usage.tx_bytes", "rate", List.of(), byName)));
         put(series, "disk_read", series(scope, plan, new MetricSpec("container.blockio.io_service_bytes_recursive", "rate", List.of(),

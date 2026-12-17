@@ -25,6 +25,7 @@ public class XamPulseProperties {
     private final Quota quota = new Quota();
     private final RemoteActions remoteActions = new RemoteActions();
     private final Release release = new Release();
+    private final Azure azure = new Azure();
     private String internalSecret = "";
     private String hotRegion = "";
 
@@ -43,6 +44,17 @@ public class XamPulseProperties {
     public Quota getQuota() { return quota; }
     public RemoteActions getRemoteActions() { return remoteActions; }
     public Release getRelease() { return release; }
+    public Azure getAzure() { return azure; }
+
+    /**
+     * XamPulse on Azure VMs (docs/superpowers/plans/2026-12-17-xampulse-on-azure.md). Off by default: while off, an
+     * Azure agent's challenge answers 400 and its enrolment 403, exactly as for any malformed request.
+     */
+    public static class Azure {
+        private boolean enabled = false;
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    }
 
     /**
      * Which agent release each server runs (staged rollout; see deploy/xampulse/release/README.md). Every server runs

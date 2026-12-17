@@ -117,6 +117,10 @@ class TenantScopedQueryBuilderTest {
         out.add(b.traceSummaries(s, List.of("0123456789abcdef0123456789abcdef")));
         out.add(b.trace(s, "0123456789abcdef0123456789abcdef"));
         out.add(b.apmHostOperations(s, "i-1", 1_700_000_000L, 1_700_003_600L));
+        out.add(b.containerRequestSeries(s, "i-1", List.of("a".repeat(64), "b".repeat(12)), 300));
+        out.add(b.containerRequestServices(s, "i-1", List.of("a".repeat(64))));
+        out.add(b.containerRequestOperations(s, "i-1", List.of("a".repeat(64))));
+        out.add(b.hostRequestContainers(s, "i-1"));
         return out;
     }
 
@@ -420,5 +424,24 @@ class TenantScopedQueryBuilderTest {
         assertTrue(q.sql().contains("ts >= toDateTime(?, 'UTC') AND ts <= toDateTime(?, 'UTC')"), q.sql());
         assertTrue(q.params().containsAll(List.of(1000L, 2000L, "system.network.conntrack.count")), String.valueOf(q.params()));
         ClickHouseExecutor.validate(q);
+    }
+
+    @Test
+    void aContainersRequestsMatchItsShortOrFullIdAndBindEveryValue() {
+        QueryScope s = QueryScope.of(List.of(5L), from, to);
+        String full = "0123456789ab" + "c".repeat(52);
+        ScopedSql q = b.containerRequestSeries(s, "i-9", List.of(full, "0123456789ab", "fedcba987654"), 300);
+        assertTrue(q.sql().contains("entry = 1 AND held = 0"), "requests as the APM pages count them");
+        assertTrue(q.sql().contains("substring(container_id, 1, 12) IN (?, ?)"), "the short id, once: " + q.sql());
+        assertTrue(q.params().containsAll(List.of("i-9", "0123456789ab", "fedcba987654")), String.valueOf(q.params()));
+        assertFalse(q.sql().contains("0123456789ab") || q.sql().contains("i-9"));
+        assertTrue(q.sql().contains("intDiv(toUnixTimestamp(ts), 300) * 300 AS t"));
+        ClickHouseExecutor.validate(q);
+
+        assertTrue(b.containerRequestServices(s, "i-9", List.of(full)).sql().contains("GROUP BY service WITH ROLLUP"));
+        assertThrows(RuntimeException.class, () -> b.containerRequestSeries(s, "i-9", List.of("abc' OR 1=1"), 300));
+        assertThrows(RuntimeException.class, () -> b.containerRequestSeries(s, "i-9", List.of(), 300));
+        assertThrows(RuntimeException.class, () -> b.containerRequestSeries(s, "i-9", List.of(full), 0));
+        assertThrows(RuntimeException.class, () -> b.hostRequestContainers(s, ""));
     }
 }

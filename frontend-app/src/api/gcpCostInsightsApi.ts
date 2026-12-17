@@ -74,7 +74,10 @@ export const fetchGcpNetworkCosts = (
 ): Promise<DataTransferBreakdown | null> =>
   read<DataTransferBreakdown>(withPeriod('network', projectId, period), hasFields(['charges', 'flows']));
 
-/** Net spend against list price. Measures sustained-use and committed-use discounts and credits. */
+/**
+ * Consumed cost against list price. Measures sustained-use, committed-use and free-tier discounts;
+ * promotional credits pay for usage rather than discounting it, so they are not in it.
+ */
 export const fetchGcpSavingsRate = (
   projectId: string,
   period?: string,

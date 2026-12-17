@@ -14,11 +14,14 @@ import java.time.ZoneId;
 import java.util.List;
 
 /**
- * Discards GCP cost caches computed before credits were netted, once.
+ * Discards GCP cost caches computed under an earlier definition of cost, once per definition.
  *
- * <p>Every GCP cost query now subtracts credits (see {@link GcpBillingSql#NET_COST_SUM}), but
- * the two cache layers are still full of the old gross figures. Without this, the result is
- * worse than either number on its own:
+ * <p>v1 flushed the gross figures left behind when credits were first netted. v2 flushes the
+ * net figures left behind when promotional credits stopped being netted: every GCP cost query
+ * now reports consumed cost (see {@link GcpBillingSql#CONSUMED_COST_SUM}), so a project running
+ * on promotional credit shows what it used rather than zero. Either way the two cache layers
+ * are still full of the old figures, and without this the result is worse than either number
+ * on its own:
  *
  * <ul>
  *   <li>Redis entries live up to 24h, so a dashboard would show some sections net and others
@@ -53,7 +56,7 @@ public class GcpNetCostCacheMigration {
      * Bump the suffix if a future change alters what a stored GCP cost figure means; that is
      * what makes this re-run.
      */
-    static final String MARKER_KEY = "GCP_NET_COST_MIGRATION::v1-credits-netted";
+    static final String MARKER_KEY = "GCP_NET_COST_MIGRATION::v2-promotions-not-netted";
 
     /**
      * Redis prefixes holding GCP cost figures.
@@ -65,6 +68,13 @@ public class GcpNetCostCacheMigration {
     private static final List<String> REDIS_PREFIXES = List.of(
             "gcp:cost-by-tag:",
             "gcp:unfiltered-mtd-spend:",
+            // Not covered by the prefix above: the glob is "gcp:unfiltered-mtd-spend:*", and
+            // this key continues "-usd:", so v1 left it stale.
+            "gcp:unfiltered-mtd-spend-usd:",
+            "gcp:cost-anomalies:",
+            // GcpCostInsightsService's sections — charges by service, the charge-type ledger,
+            // network, resources — held for six hours.
+            "gcp:cost-insight:",
             "gcp:billing-summary:",
             "gcp:historical-costs:",
             "gcp:cost-by-region:",
@@ -97,6 +107,7 @@ public class GcpNetCostCacheMigration {
             "GCP_MONTHLY_BILLING_SVC::",
             "gcp:billing-summary:",
             "gcp:unfiltered-mtd-spend:",
+            "gcp:unfiltered-mtd-spend-usd:",
             "gcp:historical-costs:",
             "gcp:cost-by-region:",
             "gcp:cost-by-tag:");
@@ -133,7 +144,7 @@ public class GcpNetCostCacheMigration {
             }
 
             log.info("[GCP net-cost migration] clearing GCP cost caches computed before "
-                    + "credits were netted");
+                    + "promotional credits were left out of cost ({})", MARKER_KEY);
 
             long redisRemoved = 0L;
             for (String prefix : REDIS_PREFIXES) {
@@ -158,14 +169,14 @@ public class GcpNetCostCacheMigration {
             markApplied();
 
             log.info("[GCP net-cost migration] done — {} Redis keys and {} DB snapshot rows "
-                    + "dropped. GCP cost figures now net credits and will be recomputed on "
-                    + "next read.", redisRemoved, dbRemoved);
+                    + "dropped. GCP cost figures are now consumed cost and will be recomputed "
+                    + "on next read.", redisRemoved, dbRemoved);
         } catch (Exception e) {
             // A cache flush must never stop the application from starting. Worst case the
             // marker is not written and the flush is retried on the next boot, which is
             // harmless because it is idempotent.
-            log.error("[GCP net-cost migration] failed — GCP cost figures may mix gross and "
-                    + "net values until caches expire or a force refresh is run", e);
+            log.error("[GCP net-cost migration] failed — GCP cost figures may mix old and "
+                    + "new definitions of cost until caches expire or a force refresh is run", e);
         }
     }
 

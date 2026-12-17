@@ -175,6 +175,21 @@ describe('XamPulsePage in demo mode', () => {
     expect(within(within(conns).getByRole('table', { name: 'Called by' })).getByRole('link', { name: 'demo-web-2' })).toHaveAttribute('href', expect.stringContaining('/xampulse/hosts/i-demo0002'));
   }, 20_000);
 
+  it('shows swapping on Memory, and the price split over the containers on AWS', async () => {
+    renderAt('/xampulse/hosts/i-demo0005#memory');
+    const swap = (await screen.findByRole('heading', { name: 'Swap activity' }, { timeout: 5000 })).closest('section') as HTMLElement;
+    expect(within(swap).getByRole('img', { name: /Read back from swap: min/ })).toBeInTheDocument();
+    expect(within(swap).getByRole('img', { name: /Written to swap: min/ })).toBeInTheDocument();
+
+    cleanup();
+    renderAt('/xampulse/hosts/i-demo0005#aws');
+    const costs = await screen.findByRole('region', { name: 'Cost per container' }, { timeout: 5000 });
+    const rows = within(within(costs).getByRole('table')).getAllByRole('row');
+    expect(within(rows[1]).getByRole('link', { name: 'api' })).toHaveAttribute('href', expect.stringContaining('/xampulse/containers/i-demo0005/api'));
+    expect(rows[2]).toHaveTextContent('Host programs and unused capacity');
+    expect(within(costs).getByText(/for CPU and .* for memory at OpenCost's default rates/)).toBeInTheDocument();
+  }, 20_000);
+
   it('opens Host 360 from the deep link, switches sections by click and arrow keys, and labels every control', async () => {
     renderAt('/xampulse/hosts/i-demo0006');
     expect(await screen.findByRole('heading', { level: 1, name: 'demo-db-1' })).toBeInTheDocument();

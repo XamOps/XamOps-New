@@ -301,6 +301,46 @@ class XamPulseOnboardingControllerTest {
         mvc.perform(json(post("/api/v1/agent/xampulse/enroll/challenge"), "{}")).andExpect(status().isBadRequest());
     }
 
+    @Test
+    void anAzureChallengeIsRefusedWhileAzureIsOffAndOtherwiseNeedsNoRegion() throws Exception {
+        when(enrollment.azureEnabled()).thenReturn(false);
+        mvc.perform(json(post("/api/v1/agent/xampulse/enroll/challenge"), "{\"provider\":\"azure\"}")).andExpect(status().isBadRequest());
+        verify(nonces, never()).issueAzure();
+        verify(nonces, never()).issueAzureDigits();
+
+        when(enrollment.azureEnabled()).thenReturn(true);
+        when(nonces.issueAzure()).thenReturn("fedcba9876543210fedcba9876543210");
+        when(nonces.issueAzureDigits()).thenReturn("0123456789");
+        mvc.perform(json(post("/api/v1/agent/xampulse/enroll/challenge"), "{\"provider\":\"azure\"}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.nonce").value("fedcba9876543210fedcba9876543210")).andExpect(jsonPath("$.expiresInSec").value(60));
+        mvc.perform(json(post("/api/v1/agent/xampulse/enroll/challenge"), "{\"provider\":\"azure\",\"nonceFormat\":\"digits\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nonce").value("0123456789"));
+        verify(nonces, never()).issue(any());
+        // An unknown provider is an AWS request and still needs an AWS region.
+        mvc.perform(json(post("/api/v1/agent/xampulse/enroll/challenge"), "{\"provider\":\"gcp\"}")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void anAzureEnrolmentReachesTheServiceWithItsProofAndAnAwsOneIsUnchanged() throws Exception {
+        org.mockito.ArgumentCaptor<com.xammer.cloud.xampulse.dto.agent.EnrollRequest> sent =
+                org.mockito.ArgumentCaptor.forClass(com.xammer.cloud.xampulse.dto.agent.EnrollRequest.class);
+        when(enrollment.enroll(sent.capture(), any())).thenReturn(new AgentEnrollmentService.Pending(new EnrollPending(60, "PENDING_VERIFICATION")));
+        mvc.perform(json(post("/api/v1/agent/xampulse/enroll"), "{\"provider\":\"azure\",\"nonce\":\"n\",\"attestation\":\"MIIKproof\","
+                        + "\"agentVersion\":\"1.9.0\",\"os\":\"linux\",\"arch\":\"amd64\",\"hostname\":\"h\"}"))
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.reason").value("PENDING_VERIFICATION"));
+        assertTrue(sent.getValue().azure());
+        assertEquals("MIIKproof", sent.getValue().attestation());
+        assertNull(sent.getValue().stsRequest());
+        assertEquals("1.9.0", sent.getValue().agentVersion());
+
+        mvc.perform(json(post("/api/v1/agent/xampulse/enroll"), ENROLL)).andExpect(status().isAccepted());
+        assertFalse(sent.getValue().azure());
+        assertNull(sent.getValue().provider());
+        assertNull(sent.getValue().attestation());
+        assertEquals("ap-south-1", sent.getValue().region());
+        assertEquals("https://sts.ap-south-1.amazonaws.com/", sent.getValue().stsRequest().url());
+    }
+
     private static final String ENROLL = "{\"nonce\":\"n\",\"region\":\"ap-south-1\",\"stsRequest\":{\"url\":\"https://sts.ap-south-1.amazonaws.com/\",\"method\":\"POST\","
             + "\"headers\":{},\"body\":\"b\"},\"agentVersion\":\"1\",\"os\":\"linux\",\"arch\":\"amd64\",\"hostname\":\"h\"}";
 

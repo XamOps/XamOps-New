@@ -25,6 +25,12 @@ type Agent struct {
 	PinnedKeyPath string
 	Uninstaller   Uninstaller
 	IMDS          Credentialer
+	// Azure is the Azure metadata service, used on an Azure VM instead of IMDS.
+	Azure AzureMetadata
+	// Cloud is where the agent runs; empty means detect it once (see DetectCloud).
+	Cloud Cloud
+	// AssetTagPath is read to detect Azure; empty means DMIAssetTagPath.
+	AssetTagPath string
 
 	started time.Time
 	mu      sync.Mutex
@@ -40,6 +46,28 @@ type Agent struct {
 
 func (a *Agent) store() TokenStore { return TokenStore{Dir: a.StateDir} }
 
+// cloud is where the agent runs, detected on first use and kept for the life of the process. An agent without an
+// Azure metadata client can only prove an EC2 identity, so it is AWS without looking (tests stay the same on any
+// host: CI runners are themselves Azure VMs).
+func (a *Agent) cloud() Cloud {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.Cloud == "" && a.Azure == nil {
+		a.Cloud = CloudAWS
+	}
+	if a.Cloud == "" {
+		path := a.AssetTagPath
+		if path == "" {
+			path = DMIAssetTagPath
+		}
+		a.Cloud = DetectCloud(path)
+		if a.Cloud == CloudAzure {
+			log.Printf("xampulse: running on an Azure VM")
+		}
+	}
+	return a.Cloud
+}
+
 func (a *Agent) queueDir() string   { return filepath.Join(a.StateDir, "queue") }
 func (a *Agent) configPath() string { return filepath.Join(a.StateDir, "collector.yaml") }
 
@@ -50,7 +78,7 @@ func (a *Agent) EnsureEnrolled(ctx context.Context) error {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	e := &Enroller{ServerURL: a.ServerURL, IMDS: a.IMDS, AgentVersion: a.Version}
+	e := &Enroller{ServerURL: a.ServerURL, Cloud: a.cloud(), IMDS: a.IMDS, Azure: a.Azure, AgentVersion: a.Version}
 	res, err := e.Enroll(ctx)
 	if err != nil {
 		return err
@@ -229,6 +257,7 @@ func (a *Agent) render(sup *Supervisor, cfg AgentConfig) error {
 		AccessTokenFile: a.store().AccessPath(),
 		Conntrack:       conntrackErr == nil,
 		EC2Receiver:     has(EC2ReceiverType),
+		Azure:           a.cloud() == CloudAzure,
 		FilterProcessor: has(FilterProcessorType),
 		Traces:          traces,
 	})
