@@ -6,6 +6,7 @@ import type { Account } from '../types/account';
 import type { Budget } from '../types/finops';
 import type { FlexComputeCapacity } from '../types/flexCompute';
 import type { ResourceChange, ResourceLineChange, DailyCost } from '../api/curInsightsApi';
+import { demoWasteData } from './awsFinOpsMockData';
 
 // ─── /api/xamops/account-manager/accounts ────────────────────────────────────
 export const demoAccounts: Account[] = [
@@ -214,15 +215,8 @@ export const demoCostForecast = {
   },
 };
 
-// ─── /api/xamops/waste ────────────────────────────────────────────────────────
-// WastedResource[] — matches the type in src/types/waste.ts
-export const demoWasteData = [
-  { resourceId: 'i-0abc1003', resourceName: 'prod-idle-01',   resourceType: 'EC2 Instance', region: 'us-east-1',  reason: 'Low CPU utilisation (<5%)',      monthlySavings: 420  },
-  { resourceId: 'snap-0def4001', resourceName: 'db-backup-jan', resourceType: 'Snapshot',    region: 'us-east-1',  reason: 'Orphaned snapshot',               monthlySavings: 18   },
-  { resourceId: 'vol-0ghi7001', resourceName: 'data-volume-01', resourceType: 'EBS Volume',  region: 'eu-west-1',  reason: 'Unattached EBS volume',           monthlySavings: 65   },
-  { resourceId: 'eip-0jkl0001', resourceName: '52.23.145.67',  resourceType: 'Elastic IP',  region: 'us-west-2',  reason: 'Unassociated Elastic IP',         monthlySavings: 3.6  },
-  { resourceId: 'i-0abc1004', resourceName: 'staging-web-02',  resourceType: 'EC2 Instance', region: 'ap-south-1', reason: 'Stopped instance (30+ days)',     monthlySavings: 280  },
-];
+// /api/xamops/waste, /api/xamops/rightsizing/* and /api/xamops/reservations/* live in
+// awsFinOpsMockData.ts, with the rest of the AWS FinOps pages' data.
 
 // /api/xamops/security/findings — hook does Array.isArray(data) ? data : (data.findings || data)
 // SecurityFinding type: resourceId, region, category, severity, description
@@ -233,13 +227,6 @@ export const demoSecurityData = [
   { resourceId: 'sg-0abc1001',        region: 'eu-west-1', category: 'Network',  severity: 'HIGH',     description: 'Security group allows 0.0.0.0/0 on SSH',  complianceFramework: 'CIS', controlId: '5.2'   },
   { resourceId: 'rds-xammer-001',     region: 'us-east-1', category: 'Database', severity: 'MEDIUM',   description: 'RDS instance not encrypted at rest',       complianceFramework: 'CIS', controlId: '2.3.1' },
   { resourceId: 'ec2-prod-web-01',    region: 'ap-south-1',category: 'Compute',  severity: 'LOW',      description: 'EC2 instance using IMDSv1',                complianceFramework: 'CIS', controlId: '5.6'   },
-];
-
-// /api/xamops/rightsizing/recommendations — AWSRecommendation[] (hook does Array.isArray check)
-export const demoRightsizingData = [
-  { resourceId: 'i-0abc1001', instanceName: 'prod-web-01',  service: 'EC2', currentType: 't3.large',   recommendedType: 't3.medium',  currentMonthlyCost: 840,  recommendedMonthlyCost: 420,  estimatedMonthlySavings: 420,  recommendationReason: 'CPU utilisation below 15% over 14 days', region: 'us-east-1' },
-  { resourceId: 'i-0abc1002', instanceName: 'prod-api-01',  service: 'EC2', currentType: 'm5.xlarge',  recommendedType: 'm5.large',   currentMonthlyCost: 1360, recommendedMonthlyCost: 680,  estimatedMonthlySavings: 680,  recommendationReason: 'Average CPU < 20%, memory headroom available', region: 'us-east-1' },
-  { resourceId: 'i-0abc1003', instanceName: 'prod-db-01',   service: 'EC2', currentType: 'r5.2xlarge', recommendedType: 'r5.xlarge',  currentMonthlyCost: 3480, recommendedMonthlyCost: 1740, estimatedMonthlySavings: 1740, recommendationReason: 'Memory utilisation consistently below 45%', region: 'eu-west-1' },
 ];
 
 // ─── /api/xamops/optimization/rightsizing/live — XamOpsRecommendation[] ──────
@@ -303,6 +290,16 @@ const XAMAI_SEEDS: XamAiSeed[] = [
   // A row nothing could be priced in-region — exercises the savingsUnknown branch.
   { instanceId: 'i-0abc1007', instanceName: 'prod-db-proxy',  currentInstance: 'r5.2xlarge', region: 'us-east-1', currentUtil: 'CPU 22%', loadRange: '14–33%', projectedMaxUtil: '47%', reason: 'Memory-bound proxy — a memory-optimised downsize is indicated, but live pricing was unavailable in this region',
     intelType: 'r6i.xlarge', intelUtil: 'proj. 45% CPU', amdType: 'r7g.xlarge', amdUtil: 'proj. 43% CPU', currentMonthlyCost: null, intelMonthlyCost: null, amdMonthlyCost: null },
+  // More worker and cache nodes the AWS tab does not reach.
+  { instanceId: 'i-0abc1023', instanceName: 'prod-worker-04',   currentInstance: 'c5.2xlarge', region: 'us-east-1', currentUtil: 'CPU 33%', loadRange: '19–48%', projectedMaxUtil: '57%', reason: 'Queue consumer peaks at half its vCPU — one size down keeps the peak under 60%',
+    intelType: 'c6i.xlarge', intelUtil: 'proj. 55% CPU', amdType: 'c7g.xlarge', amdUtil: 'proj. 52% CPU', currentMonthlyCost: 248.20, intelMonthlyCost: 124.10, amdMonthlyCost: 99.28, amdMigration: true },
+  { instanceId: 'i-0abc1024', instanceName: 'redis-sidecar-01', currentInstance: 'r5.xlarge',  region: 'us-east-1', currentUtil: 'CPU 14%', loadRange: '9–22%',  projectedMaxUtil: '41%', reason: 'Cache node holds its working set in under half its memory — a size down still fits it with headroom',
+    intelType: 'r6i.large',  intelUtil: 'proj. 39% CPU', amdType: 'r7g.large',  amdUtil: 'proj. 36% CPU', currentMonthlyCost: 183.96, intelMonthlyCost: 91.98, amdMonthlyCost: 78.18, amdMigration: true },
+  { instanceId: 'i-0abc1025', instanceName: 'eu-worker-02',     currentInstance: 'c5.xlarge',  region: 'eu-west-1', currentUtil: 'CPU 29%', loadRange: '15–41%', projectedMaxUtil: '62%', reason: 'Batch worker never uses more than 41% of four vCPUs — two vCPUs hold the peak',
+    intelType: 'c6i.large',  intelUtil: 'proj. 58% CPU', amdType: 'c7g.large',  amdUtil: 'proj. 55% CPU', currentMonthlyCost: 140.16, intelMonthlyCost: 70.08, amdMonthlyCost: 58.84, amdMigration: true },
+  // An AMD option on the same x86 architecture, so it applies in place and is the cheaper realizable saving.
+  { instanceId: 'i-0abc1026', instanceName: 'prod-batch-scheduler', currentInstance: 'm5.xlarge', region: 'us-east-1', currentUtil: 'CPU 21%', loadRange: '12–35%', projectedMaxUtil: '52%', reason: 'Scheduler is CPU-light — one size down on AMD EPYC runs it in place, no AMI rebuild',
+    intelType: 'm6i.large',  intelUtil: 'proj. 50% CPU', amdType: 'm6a.large',  amdUtil: 'proj. 52% CPU', currentMonthlyCost: 140.16, intelMonthlyCost: 70.08, amdMonthlyCost: 63.07 },
 ];
 
 export const demoXamOpsRightsizing = XAMAI_SEEDS.map((s) => {
@@ -540,42 +537,6 @@ export const demoGcpCostBreakdown = [
   { name: 'Cloud Storage',  amount: 840.00  },
   { name: 'GKE',            amount: 940.00  },
   { name: 'BigQuery',       amount: 700.00  },
-];
-
-// ─── /api/xamops/reservations ─────────────────────────────────────────────────
-export const demoReservationInventory = {
-  analysis: { utilizationPercentage: 78.4, coveragePercentage: 65.2 },
-  inventory: [
-    { reservationId: 'ri-0abc0001', instanceType: 'm5.large',  instanceCount: 5, scope: 'Region', utilizationPercentage: 82.3, state: 'active', start: '2024-01-01', end: '2025-01-01' },
-    { reservationId: 'ri-0abc0002', instanceType: 't3.medium', instanceCount: 3, scope: 'Region', utilizationPercentage: 94.1, state: 'active', start: '2024-06-01', end: '2025-06-01' },
-    { reservationId: 'ri-0abc0003', instanceType: 'r5.xlarge', instanceCount: 2, scope: 'Region', utilizationPercentage: 71.0, state: 'active', start: '2023-12-01', end: '2024-12-01' },
-  ],
-  savingsPlans: [
-    { savingsPlanId: 'sp-0abc0001', type: 'ComputeSavingsPlans', region: 'us-east-1', commitment: '0.50/hr', paymentOption: 'NoUpfront', state: 'active', start: '2024-01-01', end: '2026-01-01', utilizationPercentage: 84.6, usedCommitment: '0.42', unusedCommitment: '0.08', netSavings: '184.20' },
-    { savingsPlanId: 'sp-0abc0002', type: 'EC2InstanceSavingsPlans', region: 'eu-west-1', commitment: '0.20/hr', paymentOption: 'PartialUpfront', state: 'active', start: '2025-01-01', end: '2026-01-01', utilizationPercentage: 97.1, usedCommitment: '0.19', unusedCommitment: '0.01', netSavings: '68.40' },
-  ],
-  savingsPlanRecommendations: [
-    { savingsPlanType: 'COMPUTE_SP', region: null, instanceFamily: null, recommendedCommitment: '1.20', upfrontCost: '0.00', estimatedMonthlyCost: '876.00', estimatedMonthlySavings: '412.50', estimatedSavingsPercentage: '32.0', currentAverageHourlyOnDemandSpend: '1.77' },
-    { savingsPlanType: 'EC2_INSTANCE_SP', region: 'us-east-1', instanceFamily: 'm5', recommendedCommitment: '0.35', upfrontCost: '0.00', estimatedMonthlyCost: '255.50', estimatedMonthlySavings: '98.20', estimatedSavingsPercentage: '27.8', currentAverageHourlyOnDemandSpend: '0.48' },
-  ],
-  historicalData: {
-    labels: ['Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr'],
-    utilizationPercentages: [72, 75, 78, 81, 78, 82],
-    coveragePercentages:    [58, 61, 63, 65, 64, 67],
-  },
-};
-
-// /api/xamops/reservations/recommendations
-export const demoReservationRecommendations = [
-  { instanceFamily: 'm5', region: 'us-east-1', platform: 'Linux', recommendedInstances: 3, onDemandCost: 420, estimatedMonthlyCost: 280, monthlySavings: 140 },
-  { instanceFamily: 'r5', region: 'eu-west-1', platform: 'Linux', recommendedInstances: 2, onDemandCost: 680, estimatedMonthlyCost: 460, monthlySavings: 220 },
-  { instanceFamily: 't3', region: 'us-east-1', platform: 'Linux', recommendedInstances: 5, onDemandCost: 240, estimatedMonthlyCost: 165, monthlySavings: 75  },
-];
-
-// /api/xamops/reservations/sp-recommendations
-export const demoSpRecommendations = [
-  { savingsPlanType: 'COMPUTE_SP',      region: null,        instanceFamily: null, recommendedCommitment: '1.20', upfrontCost: '0.00', estimatedMonthlyCost: '876.00', estimatedMonthlySavings: '412.50', estimatedSavingsPercentage: '32.0', currentAverageHourlyOnDemandSpend: '1.77' },
-  { savingsPlanType: 'EC2_INSTANCE_SP', region: 'us-east-1', instanceFamily: 'm5', recommendedCommitment: '0.35', upfrontCost: '0.00', estimatedMonthlyCost: '255.50', estimatedMonthlySavings: '98.20',  estimatedSavingsPercentage: '27.8', currentAverageHourlyOnDemandSpend: '0.48' },
 ];
 
 // ─── /api/autospotting/* ──────────────────────────────────────────────────────
@@ -1102,41 +1063,8 @@ export const demoCicdJenkinsMetrics = {
   ],
 };
 
-// ─── /api/dev_ops_script ──────────────────────────────────────────────────────
-//
-// DevOps-in-the-Box script catalogue. Each script carries `cloudProviders` so the page can
-// brand it and — once the shelf is scoped to the selected account's provider — so a GCP project
-// shows GCP tooling instead of EC2/S3/RDS scripts. The catalogue used to be five AWS-only
-// scripts with no provider tag at all, which is why every account (GCP and Azure included) was
-// offered `EC2 Auto Shutdown` and `S3 Lifecycle Policy`.
-//
-// The three single-cloud shelves mirror each other: one bash shutdown, one terraform lifecycle,
-// one python backup validator, and one ansible identity auditor — so every category pill
-// (terraform / bash / python / ansible) is covered on each provider. `K8s Resource Limits` is
-// genuinely cloud-agnostic (it patches Kubernetes deployments, not a cloud API), so it is tagged
-// `multi-cloud` and surfaces on all three shelves.
-export const demoDevOpsScripts = [
-  // ── AWS ──
-  { id: 1, name: 'EC2 Auto Shutdown',       cloudProviders: ['aws'],   description: 'Automatically stop idle EC2 instances outside business hours to save cost',    category: 'bash',      code: '#!/bin/bash\nregion=${1:-us-east-1}\necho "Stopping idle EC2 in $region..."\naws ec2 stop-instances --region $region ...',              downloads: 142, lastUpdated: '2026-04-01', version: '1.2.0', usage: 'bash auto-shutdown.sh us-east-1'     },
-  { id: 2, name: 'S3 Lifecycle Policy',     cloudProviders: ['aws'],   description: 'Apply intelligent-tiering lifecycle policies to reduce long-term storage costs', category: 'terraform', code: 'resource "aws_s3_bucket_lifecycle_configuration" "example" {\n  bucket = var.bucket_id\n  rule { id = "tier" status = "Enabled" ... }\n}', downloads: 98,  lastUpdated: '2026-03-15', version: '2.0.1', usage: 'terraform apply -var bucket_id=my-bucket' },
-  { id: 3, name: 'RDS Backup Validator',    cloudProviders: ['aws'],   description: 'Validate that all RDS instances have automated backups enabled with 7-day retention', category: 'python', code: 'import boto3\n\ndef check_rds_backups(region="us-east-1"):\n    client = boto3.client("rds", region_name=region)\n    ...',        downloads: 76,  lastUpdated: '2026-04-10', version: '1.0.3', usage: 'python rds_backup_check.py'          },
-  { id: 4, name: 'IAM Policy Auditor',      cloudProviders: ['aws'],   description: 'Scan IAM policies for overly-permissive wildcards and generate a remediation report', category: 'ansible', code: '---\n- name: Audit IAM policies\n  hosts: localhost\n  tasks:\n    - name: List local policies ...',                            downloads: 120, lastUpdated: '2026-04-20', version: '1.3.1', usage: 'ansible-playbook iam-audit.yml'       },
-
-  // ── GCP ──
-  { id: 5, name: 'GCE Idle VM Shutdown',    cloudProviders: ['gcp'],   description: 'Stop idle Compute Engine VMs outside business hours to reduce spend',          category: 'bash',      code: '#!/bin/bash\nproject=${1:-xammer-analytics-prod}\necho "Stopping idle GCE VMs in $project..."\ngcloud compute instances stop ...',       downloads: 88,  lastUpdated: '2026-04-02', version: '1.1.0', usage: 'bash gce-idle-shutdown.sh xammer-analytics-prod' },
-  { id: 6, name: 'Cloud Storage Lifecycle', cloudProviders: ['gcp'],   description: 'Apply Nearline/Coldline lifecycle rules to GCS buckets to cut storage cost',     category: 'terraform', code: 'resource "google_storage_bucket" "example" {\n  name = var.bucket_name\n  lifecycle_rule { action { type = "SetStorageClass" ... } }\n}', downloads: 61, lastUpdated: '2026-03-18', version: '1.4.0', usage: 'terraform apply -var bucket_name=my-bucket' },
-  { id: 7, name: 'Cloud SQL Backup Validator', cloudProviders: ['gcp'], description: 'Confirm every Cloud SQL instance has automated backups with point-in-time recovery', category: 'python', code: 'from google.cloud import sql_v1\n\ndef check_cloudsql_backups(project):\n    client = sql_v1.SqlInstancesServiceClient()\n    ...',       downloads: 47,  lastUpdated: '2026-04-11', version: '1.0.2', usage: 'python cloudsql_backup_check.py'    },
-  { id: 8, name: 'IAM Role Auditor',        cloudProviders: ['gcp'],   description: 'Flag primitive roles and broad IAM bindings at the project level',               category: 'ansible',  code: '---\n- name: Audit GCP IAM bindings\n  hosts: localhost\n  tasks:\n    - name: Get IAM policy ...',                                   downloads: 72,  lastUpdated: '2026-04-21', version: '1.2.0', usage: 'ansible-playbook gcp-iam-audit.yml'   },
-
-  // ── Azure ──
-  { id: 9,  name: 'VM Auto Deallocate',     cloudProviders: ['azure'], description: 'Deallocate idle Azure VMs outside business hours so you stop paying for compute', category: 'bash',     code: '#!/bin/bash\nrg=${1:-xammer-prod}\necho "Deallocating idle VMs in $rg..."\naz vm deallocate --resource-group $rg ...',                downloads: 69,  lastUpdated: '2026-04-03', version: '1.1.0', usage: 'bash vm-auto-deallocate.sh xammer-prod' },
-  { id: 10, name: 'Blob Lifecycle Policy',  cloudProviders: ['azure'], description: 'Tier blobs to Cool/Archive on a schedule to reduce storage account cost',          category: 'terraform', code: 'resource "azurerm_storage_management_policy" "example" {\n  storage_account_id = var.account_id\n  rule { ... }\n}',                 downloads: 53,  lastUpdated: '2026-03-20', version: '1.3.0', usage: 'terraform apply -var account_id=...'   },
-  { id: 11, name: 'SQL Backup Validator',   cloudProviders: ['azure'], description: 'Validate that Azure SQL databases have long-term retention backups configured',   category: 'python',    code: 'from azure.mgmt.sql import SqlManagementClient\n\ndef check_sql_backups(subscription_id):\n    ...',                               downloads: 41,  lastUpdated: '2026-04-12', version: '1.0.1', usage: 'python sql_backup_check.py'        },
-  { id: 12, name: 'RBAC Role Auditor',      cloudProviders: ['azure'], description: 'Report Owner/Contributor assignments at the subscription scope for review',       category: 'ansible',  code: '---\n- name: Audit Azure RBAC assignments\n  hosts: localhost\n  tasks:\n    - name: List role assignments ...',                     downloads: 58,  lastUpdated: '2026-04-22', version: '1.1.0', usage: 'ansible-playbook azure-rbac-audit.yml' },
-
-  // ── Multi-cloud (Kubernetes is the same API on every cloud) ──
-  { id: 13, name: 'K8s Resource Limits',    cloudProviders: ['multi-cloud'], description: 'Enforce CPU and memory resource limits on all Kubernetes deployments via Ansible', category: 'ansible', code: '---\n- name: Apply K8s Resource Limits\n  hosts: localhost\n  tasks:\n    - name: Patch deployments ...',                        downloads: 54,  lastUpdated: '2026-02-28', version: '1.1.0', usage: 'ansible-playbook k8s-limits.yml'      },
-];
+// /api/dev_ops_script is answered from devOpsScriptsDemo.ts: the live site's catalogue, loaded
+// in its own chunk.
 
 // ─── CI/CD run detail (/api/cicd/github/runs/{owner}/{repo}/{runId}/...) ─────
 // The pipeline modal's three tabs. These are keyed by run id so the one failing run in

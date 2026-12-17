@@ -33,6 +33,7 @@ import type { DspmSurface } from '../hooks/useDspmData';
 import * as soc2 from './soc2MockData';
 import * as war from './warMockData';
 import * as spot from './autospottingDemoData';
+import * as finops from './awsFinOpsMockData';
 
 /** Reads a query-string value off a URL that may be relative. */
 function param(url: string, name: string): string {
@@ -60,6 +61,26 @@ function makeResponse(data: unknown, status = 200): Response {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
+}
+
+/**
+ * A 200 JSON response for a fixture kept in its own chunk, so it stays out of the entry bundle
+ * every user downloads. The router must answer synchronously, so the body is a stream that fills
+ * once `load` resolves; `json()` and `text()` wait for it, so callers see an ordinary response.
+ * A failed load errors the body, which callers handle like any failed read.
+ */
+function makeDeferredResponse(load: () => Promise<unknown>): Response {
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        controller.enqueue(new TextEncoder().encode(JSON.stringify(await load())));
+        controller.close();
+      } catch (err) {
+        controller.error(err);
+      }
+    },
+  });
+  return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
 /** A DSPM error body, `{code, message}`, as the backend's DSPM routes answer one. */
@@ -430,7 +451,7 @@ function routeXamops(url: string, method = 'GET', body?: string): Response | nul
   if (url.includes('/api/xamops/finops/rightsizing'))
     return makeResponse([]);
   if (url.includes('/api/xamops/finops/wasted-resources'))
-    return makeResponse(xamops.demoWasteData);
+    return makeResponse(finops.demoWasteData);
   if (url.includes('/api/xamops/finops/cost-anomalies'))
     return makeResponse([]);
   if (url.includes('/api/xamops/finops'))
@@ -446,13 +467,26 @@ function routeXamops(url: string, method = 'GET', body?: string): Response | nul
   if (url.includes('/api/xamops/sonarqube'))
     return makeResponse(xamops.demoSonarQubeProjects);
 
+  // Cost Optimization Hub (the Rightsizing page's third tab). Must precede the legacy route
+  // below: '/api/xamops/cost' is a prefix of '/api/xamops/cost-optimization-hub', so the Hub's
+  // status call used to get {} and the tab read it as "not enabled".
+  if (url.includes('/api/xamops/cost-optimization-hub/status'))
+    return makeResponse({ enabled: true });
+  const cohDetail = /\/api\/xamops\/cost-optimization-hub\/recommendations\/([^/?]+)/.exec(url);
+  if (cohDetail) {
+    const detail = finops.demoCohRecommendationDetail(decodeURIComponent(cohDetail[1]));
+    return detail ? makeResponse(detail) : makeNotFound();
+  }
+  if (url.includes('/api/xamops/cost-optimization-hub/recommendations'))
+    return makeResponse(finops.demoCohRecommendations);
+
   // Legacy /api/xamops/cost (singular)
   if (url.includes('/api/xamops/cost'))
     return makeResponse(xamops.demoGenericEmpty);
 
   // Waste — raw WastedResource[] array
   if (url.includes('/api/xamops/waste'))
-    return makeResponse(xamops.demoWasteData);
+    return makeResponse(finops.demoWasteData);
 
   // ComplianceOps — the page reads a server-aggregated report rather than raw scanner
   // output, so the report is derived from the same OCSF fixtures the prowler routes serve.
@@ -514,9 +548,14 @@ function routeXamops(url: string, method = 'GET', body?: string): Response | nul
   if (url.includes('/api/xamops/cloudguard/alerts') || url.includes('/api/xamops/alerts'))
     return makeResponse(xamops.demoAlertsData);
 
-  // AWS Rightsizing — raw array (hook does Array.isArray check)
+  // AWS Rightsizing. Realized savings must precede the catch-all, which answered it with the
+  // recommendations array; the panel rejected that shape and showed $0.00 for the month.
+  if (url.includes('/api/xamops/rightsizing/realized'))
+    return makeResponse(finops.demoRealizedRightsizing());
+  // Recommendations, and anything else under the prefix (the Apply POST), get the raw array the
+  // hook checks with Array.isArray.
   if (url.includes('/api/xamops/rightsizing'))
-    return makeResponse(xamops.demoRightsizingData);
+    return makeResponse(finops.demoRightsizingData);
 
   // XamOps optimization / live rightsizing. The XamAi Recommendations tab's live endpoint must
   // precede the generic /optimization catch-all, which returned [] and left the tab on its
@@ -526,13 +565,24 @@ function routeXamops(url: string, method = 'GET', body?: string): Response | nul
   if (url.includes('/api/xamops/optimization'))
     return makeResponse([]);
 
-  // Reservations — specific patterns before generic catch-all
+  // Reservations — specific patterns before generic catch-all. Both recommendation tables send
+  // their filters in the query string and refetch when one changes, so the rows follow them.
   if (url.includes('/api/xamops/reservations/sp-recommendations'))
-    return makeResponse(xamops.demoSpRecommendations);
+    return makeResponse(finops.demoSpPurchaseRecommendations({
+      spType: param(url, 'spType'),
+      term: param(url, 'term'),
+      paymentOption: param(url, 'paymentOption'),
+      lookback: param(url, 'lookback'),
+    }));
   if (url.includes('/api/xamops/reservations/recommendations'))
-    return makeResponse(xamops.demoReservationRecommendations);
+    return makeResponse(finops.demoRiPurchaseRecommendations({
+      term: param(url, 'term'),
+      paymentOption: param(url, 'paymentOption'),
+      lookback: param(url, 'lookback'),
+      offeringClass: param(url, 'offeringClass'),
+    }));
   if (url.includes('/api/xamops/reservations'))
-    return makeResponse(xamops.demoReservationInventory);
+    return makeResponse(finops.demoReservationData());
   if (url.includes('/api/xamops/risp'))
     return makeResponse(xamops.demoGenericEmpty);
 
@@ -1006,9 +1056,10 @@ function routeXamops(url: string, method = 'GET', body?: string): Response | nul
   if (url.includes('/api/cicd/'))
     return makeResponse([]);
 
-  // DevOps-in-the-Box scripts
+  // DevOps-in-the-Box scripts: the live site's seeded catalogue. Its script bodies (about 310 KB
+  // minified, 68 KB gzipped) load in their own chunk, only when the page asks for them.
   if (url.includes('/api/dev_ops_script'))
-    return makeResponse(xamops.demoDevOpsScripts);
+    return makeDeferredResponse(() => import('./devOpsScriptsDemo').then((m) => m.demoDevOpsScripts));
 
   // XamOps Agent — status/config endpoints used by DbOps Query Stats tab
   if (url.includes('/api/v1/agent/install-info'))
