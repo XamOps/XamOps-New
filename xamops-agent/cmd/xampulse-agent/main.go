@@ -42,6 +42,7 @@ func main() {
 		CollectorPath:  *otelcol,
 		ReleaseBaseURL: *release,
 		IMDS:           &xampulse.IMDS{},
+		Azure:          &xampulse.AzureIMDS{},
 		Uninstaller: xampulse.Uninstaller{
 			StateDir:   *stateDir,
 			InstallDir: "/opt/xampulse",

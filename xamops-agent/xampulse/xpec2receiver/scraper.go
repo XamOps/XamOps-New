@@ -48,6 +48,15 @@ type sources struct {
 	now      func() time.Time
 }
 
+// noticeSource is where Spot and maintenance notices come from: Azure Scheduled Events on an Azure VM, EC2's
+// metadata service otherwise.
+func noticeSource(c *Config) imdsReader {
+	if c.AzureEvents {
+		return newAzureEventsClient(c.IMDSEndpoint, c.IMDSTimeout)
+	}
+	return newIMDSClient(c.IMDSEndpoint, c.IMDSTimeout)
+}
+
 func defaultSources(c *Config) sources {
 	docker := newDockerClient(c.DockerEndpoint)
 	return sources{
@@ -59,7 +68,7 @@ func defaultSources(c *Config) sources {
 		memory:   func(procRoot string) (memorySample, error) { return readMemory(procRoot, docker.containers()) },
 		disk:     func(ctx context.Context) diskResult { return scanDisk(ctx, defaultDiskEnv(c, docker)) },
 		stats:    defaultStatsSource(),
-		imds:     newIMDSClient(c.IMDSEndpoint, c.IMDSTimeout),
+		imds:     noticeSource(c),
 		bootTime: readBootTime,
 		now:      time.Now,
 	}
@@ -148,7 +157,7 @@ func (s *ec2Scraper) scrape(ctx context.Context) (pmetric.Metrics, error) {
 	if s.cfg.ENA {
 		s.scrapeENA(sm, now)
 	}
-	if s.cfg.IMDS {
+	if s.cfg.IMDS || s.cfg.AzureEvents {
 		s.scrapeIMDS(ctx, sm, now)
 	}
 	var procByInode map[string]string
@@ -396,16 +405,24 @@ func (s *ec2Scraper) scrapeENA(sm pmetric.ScopeMetrics, now pcommon.Timestamp) {
 }
 
 func (s *ec2Scraper) scrapeIMDS(ctx context.Context, sm pmetric.ScopeMetrics, now pcommon.Timestamp) {
+	source, service := "imds", "instance metadata service"
+	if s.cfg.AzureEvents {
+		source, service = "scheduled_events", "Azure metadata service"
+	}
 	st, err := s.src.imds.state(ctx)
 	if errors.Is(err, errNotEC2) {
-		s.report("imds", "unavailable: instance metadata service did not answer", nil)
+		s.report(source, "unavailable: "+service+" did not answer", nil)
+		return
+	}
+	if errors.Is(err, errAzureEventsStarting) {
+		s.report(source, "unavailable: Azure is turning on Scheduled Events for this VM (the first request takes up to two minutes)", nil)
 		return
 	}
 	if err != nil {
-		s.report("imds", "error: "+err.Error(), err)
+		s.report(source, "error: "+err.Error(), err)
 		return
 	}
-	s.report("imds", "ok", nil)
+	s.report(source, "ok", nil)
 	g := newGauge(sm, MetricSpotInterruption, "1", "1 while EC2 has issued a Spot interruption notice for this instance.")
 	dp := g.Gauge().DataPoints().AppendEmpty()
 	dp.SetTimestamp(now)

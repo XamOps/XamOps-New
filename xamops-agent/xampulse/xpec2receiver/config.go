@@ -23,6 +23,9 @@ type Config struct {
 	IMDS         bool          `mapstructure:"imds"`
 	IMDSEndpoint string        `mapstructure:"imds_endpoint"`
 	IMDSTimeout  time.Duration `mapstructure:"imds_timeout"`
+	// AzureEvents reads Azure Scheduled Events from the same metadata address instead (an Azure VM), and reports
+	// them as the same notices: Spot evictions, and reboots, redeploys, freezes and deletions as maintenance.
+	AzureEvents bool `mapstructure:"azure_events"`
 	// Listen reads the listening sockets from /proc/net (for the exposure check: what a security group could expose).
 	Listen bool `mapstructure:"listen"`
 	// Connections reads the established TCP connections of every network namespace (containers too) and the
@@ -75,7 +78,10 @@ func defaultConfig() *Config {
 
 // Validate rejects configurations that could never work, so a bad rendered config fails at start-up, not silently.
 func (c *Config) Validate() error {
-	if c.IMDS {
+	if c.IMDS && c.AzureEvents {
+		return errors.New("imds and azure_events are for different clouds: enable one")
+	}
+	if c.IMDS || c.AzureEvents {
 		u, err := url.Parse(c.IMDSEndpoint)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			return errors.New("imds_endpoint must be an http(s) URL")
