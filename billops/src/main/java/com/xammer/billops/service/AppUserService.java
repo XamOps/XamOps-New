@@ -398,6 +398,9 @@ public class AppUserService {
      * {@link ClientNotEmptyException} whenever either count is non-zero, naming both, so the only
      * client that can be removed here is one that is genuinely empty.
      *
+     * <p>Its users' login and page-visit history is kept, but unlinked from the client first
+     * ({@link #detachActivityHistory}), since those rows would otherwise block the delete.
+     *
      * <p>Mirrors {@code BillOpsAdminController.deleteClient} in xamops-service, including the
      * cache eviction: the admin client list is cached under {@code billops:admin:clients} plus a
      * per-sub-admin {@code :sub:{id}} key, and leaving those would keep the deleted client on
@@ -423,11 +426,26 @@ public class AppUserService {
                     userCount, accountCount);
         }
 
+        detachActivityHistory(clientId);
         clientRepository.delete(client);
         redisCacheService.evictByPrefix(ADMIN_CLIENTS_CACHE_PREFIX);
 
         // Deliberately at info: the audit trail for who removed a client and when.
         log.info("Client {} ('{}') deleted by admin", clientId, client.getName());
+    }
+
+    /**
+     * Unlinks the client's login events and page visits from it. Call this right before the
+     * client itself is deleted, in the same transaction, and nowhere else. Both tables reference
+     * {@code client(id)} with no ON DELETE rule, so without it the delete fails with
+     * {@code user_activity_event_client_id_fkey} (or the {@code user_page_view} equivalent) for
+     * any client whose users ever signed in. The rows themselves stay as user activity history.
+     */
+    private void detachActivityHistory(Long clientId) {
+        int events = appUserRepository.detachActivityEventsFromClient(clientId);
+        int pageViews = appUserRepository.detachPageViewsFromClient(clientId);
+        log.info("Unlinked {} login event(s) and {} page visit(s) from client {} before deleting it",
+                events, pageViews, clientId);
     }
 
     public AppUser getUserById(Long id) {
@@ -653,6 +671,7 @@ public class AppUserService {
         if (clientChanged && oldClientId != null && appUserRepository.countByClientId(oldClientId) == 0) {
             long remainingAccounts = cloudAccountRepository.countByClientId(oldClientId);
             if (remainingAccounts == 0) {
+                detachActivityHistory(oldClientId);
                 clientRepository.deleteById(oldClientId);
                 log.info("Removed now-empty client {} after moving its last user(s)", oldClientId);
             } else {
@@ -714,11 +733,24 @@ public class AppUserService {
         // Use direct JPQL delete to bypass Hibernate entity lifecycle nullability checks
         appUserRepository.deleteByIdDirect(id);
 
-        // Check if any other users are still using this client
+        // Check if any other users are still using this client. If none are, remove the client
+        // too, under the same cloud-account guard as moveUserToClient: Client cascades to its
+        // cloud accounts and on to their invoices, so deleting a client that still owns accounts
+        // would wipe that billing history. Such a client is kept and stays on the user manager,
+        // where it can only be removed through the guarded deleteClient.
         if (clientId != null) {
             long usersWithClient = appUserRepository.findByClientId(clientId).size();
             if (usersWithClient == 0) {
-                clientRepository.deleteById(clientId);
+                long remainingAccounts = cloudAccountRepository.countByClientId(clientId);
+                if (remainingAccounts == 0) {
+                    detachActivityHistory(clientId);
+                    clientRepository.deleteById(clientId);
+                    log.info("Removed now-empty client {} after deleting its last user {}", clientId, id);
+                } else {
+                    log.info("Client {} has no users left after deleting user {} but still owns {} cloud account(s), "
+                            + "so it was kept; delete it explicitly once its accounts are gone",
+                            clientId, id, remainingAccounts);
+                }
             }
         }
     }

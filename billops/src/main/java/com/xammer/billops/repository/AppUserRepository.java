@@ -47,6 +47,22 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     void deleteSonarqubeProjectsByUserId(@Param("id") Long id);
 
     /**
+     * Unlinks a client's login events and page visits from it, so the client row can be deleted.
+     * Both tables are owned by xamops-service (shared database) and reference {@code client(id)}
+     * with no ON DELETE rule, so PostgreSQL refuses to delete any client whose users ever signed
+     * in or opened a page. The rows are kept: they are activity history looked up by
+     * {@code user_id}, and only the link to the client being deleted is cleared. Native because
+     * billops does not map {@code user_page_view}.
+     */
+    @Modifying
+    @Query(value = "UPDATE user_activity_event SET client_id = NULL WHERE client_id = :clientId", nativeQuery = true)
+    int detachActivityEventsFromClient(@Param("clientId") Long clientId);
+
+    @Modifying
+    @Query(value = "UPDATE user_page_view SET client_id = NULL WHERE client_id = :clientId", nativeQuery = true)
+    int detachPageViewsFromClient(@Param("clientId") Long clientId);
+
+    /**
      * Unlinks the user's Google and Microsoft sign-ins. Call this when an admin changes the
      * user's email: xamops-service matches social logins by these ids before it looks at the
      * email, so a link left over from the old address would keep logging that old account in
