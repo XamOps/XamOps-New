@@ -24,6 +24,10 @@ import com.xammer.cloud.xampulse.service.setup.InstanceCandidateService;
 import com.xammer.cloud.xampulse.service.stream.TicketStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -107,7 +111,7 @@ class AzureEnrollmentFlowTest {
         plan.setTargetInstanceIdsJson("[\"" + HOST + "\"]");
         when(regions.findByCloudAccountId(7L)).thenAnswer(i -> List.of(plan));
         when(sources.findByCloudAccountId(anyLong())).thenReturn(List.of());
-        when(vms.find(any(), anyString())).thenReturn(Optional.of(vm(LOCATION)));
+        when(vms.lookup(any(), anyString())).thenReturn(new AzureVmDirectory.Found(vm(LOCATION)));
 
         when(agents.findByCloudAccountIdAndInstanceId(anyLong(), anyString())).thenAnswer(i ->
                 agentRows.stream().filter(x -> x.getCloudAccountId().equals(i.getArgument(0)) && x.getInstanceId().equals(i.getArgument(1))).findFirst());
@@ -247,6 +251,32 @@ class AzureEnrollmentFlowTest {
     }
 
     @Test
+    void aTenDigitNonceNeverReplacesOneThatIsStillOutstanding() {
+        Map<String, String> held = new HashMap<>();
+        int[] tries = {0};
+        int[] collisions = {1};
+        TicketStore colliding = new TicketStore() {
+            public void put(String k, String v, Duration ttl) { held.put(k, v); }
+            public Optional<String> getAndDelete(String k) { return Optional.ofNullable(held.remove(k)); }
+            public Optional<String> get(String k) { return Optional.ofNullable(held.get(k)); }
+            public boolean putIfAbsent(String k, String v, Duration ttl) {
+                tries[0]++;
+                if (collisions[0]-- > 0) {
+                    return false; // another agent holds this one
+                }
+                return held.putIfAbsent(k, v) == null;
+            }
+        };
+        EnrollmentNonceService n = new EnrollmentNonceService(colliding);
+        String nonce = n.issueAzureDigits();
+        assertEquals(2, tries[0], "a repeat is drawn again, not overwritten");
+        assertTrue(n.consume(nonce, EnrollmentNonceService.AZURE));
+
+        collisions[0] = Integer.MAX_VALUE;
+        assertThrows(IllegalStateException.class, n::issueAzureDigits, "never loops forever");
+    }
+
+    @Test
     void aNonceWorksOnce() {
         String n = nonces.issueAzure();
         assertInstanceOf(AgentEnrollmentService.Success.class, enrollment.enroll(azure(n), "ip"));
@@ -304,25 +334,90 @@ class AzureEnrollmentFlowTest {
 
     @Test
     void aVmInAnotherRegionThanThePlanIsA403() {
-        when(vms.find(any(), anyString())).thenReturn(Optional.of(vm("westeurope")));
+        when(vms.lookup(any(), anyString())).thenReturn(new AzureVmDirectory.Found(vm("westeurope")));
         assertInstanceOf(AgentEnrollmentService.Rejected.class, enroll());
         assertTrue(agentRows.isEmpty());
     }
 
     @Test
-    void azureNotListingTheVmYetOrNotAnsweringMeansTryAgain() {
-        when(vms.find(any(), anyString())).thenReturn(Optional.empty());
+    void whileAzureIsStillBeingAskedTheAgentTriesAgain() {
+        when(vms.lookup(any(), anyString())).thenReturn(new AzureVmDirectory.NotYet());
         var p = assertInstanceOf(AgentEnrollmentService.Pending.class, enroll());
         assertEquals("PENDING_AZURE_SYNC", p.body().reason());
-        when(vms.find(any(), anyString())).thenThrow(new AzureVmDirectory.Unavailable("Reader removed"));
-        assertInstanceOf(AgentEnrollmentService.Pending.class, enroll());
+        assertTrue(agentRows.isEmpty() && credRows.isEmpty());
+    }
+
+    @Test
+    void aVmAzureDoesNotListInTheSubscriptionIsA403() {
+        when(vms.lookup(any(), anyString())).thenReturn(new AzureVmDirectory.Missing());
+        assertInstanceOf(AgentEnrollmentService.Rejected.class, enroll());
         assertTrue(agentRows.isEmpty() && credRows.isEmpty());
     }
 
     @Test
     void theLookupIsForTheProvenVmInTheMatchingAccount() {
         assertInstanceOf(AgentEnrollmentService.Success.class, enroll());
-        verify(vms).find(same(account), eq(VM));
+        verify(vms).lookup(same(account), eq(VM));
+    }
+
+    // ------------------------------------------------------------------ transactions
+
+    /** Records whether a transaction was open at each step. */
+    private final List<String> steps = new ArrayList<>();
+    private final boolean[] open = {false};
+
+    private void recordTransactions() {
+        enrollment.setTransactionManager(new PlatformTransactionManager() {
+            public TransactionStatus getTransaction(TransactionDefinition d) {
+                open[0] = true;
+                return new SimpleTransactionStatus();
+            }
+            public void commit(TransactionStatus st) { open[0] = false; }
+            public void rollback(TransactionStatus st) { open[0] = false; }
+        });
+    }
+
+    @Test
+    void theProofAndTheVmLookupRunOutsideTheTransactionAndTheWritesInsideIt() {
+        recordTransactions();
+        when(azureVerifier.verify(anyString(), anyString())).thenAnswer(i -> {
+            steps.add("verify in transaction: " + open[0]);
+            return new AzureAttestationVerifier.Identity(VM, SUB, "server");
+        });
+        when(vms.lookup(any(), anyString())).thenAnswer(i -> {
+            steps.add("lookup in transaction: " + open[0]);
+            return new AzureVmDirectory.Found(vm(LOCATION));
+        });
+        when(accounts.findAllByAzureSubscriptionIdIgnoreCase(anyString())).thenAnswer(i -> {
+            steps.add("accounts read");
+            return List.of(account);
+        });
+        doAnswer(i -> {
+            steps.add("agent saved in transaction: " + open[0]);
+            XpAgent x = i.getArgument(0);
+            x.setId(ids.incrementAndGet());
+            agentRows.add(x);
+            return x;
+        }).when(agents).save(any());
+
+        assertInstanceOf(AgentEnrollmentService.Success.class, enroll());
+        assertEquals(List.of("verify in transaction: false", "accounts read", "lookup in transaction: false",
+                "agent saved in transaction: true"), steps, "a certificate fetch never holds a database connection");
+        assertFalse(open[0], "committed");
+    }
+
+    @Test
+    void theAwsPathStillRunsInOneTransaction() {
+        recordTransactions();
+        when(sts.verify(any())).thenAnswer(i -> {
+            steps.add("sts in transaction: " + open[0]);
+            throw new StsIdentityVerifier.Rejected("not this test's concern");
+        });
+        EnrollRequest awsReq = new EnrollRequest(nonces.issue("ap-south-1"), "ap-south-1",
+                new StsRequest("https://sts.ap-south-1.amazonaws.com/", "POST", Map.of(), "b"), "1.8.1", "linux", "amd64", "h");
+        assertInstanceOf(AgentEnrollmentService.Rejected.class, enrollment.enroll(awsReq, "ip"));
+        assertEquals(List.of("sts in transaction: true"), steps);
+        assertFalse(open[0]);
     }
 
     private static <T> T eq(T v) {

@@ -178,12 +178,55 @@ class AzureAttestationVerifierTest {
         var s = pki.signer(NOW, evil, "metadata.azure.com");
         assertRejected(s.sign(doc(NONCE)), NONCE);
         assertTrue(fetched.isEmpty(), "only Microsoft's certificate hosts are fetched from");
-        for (String bad : List.of("http://www.microsoft.com:8080/x.crt", "http://user@www.microsoft.com/x.crt",
-                "ftp://www.microsoft.com/x.crt", "file:///etc/passwd", "http://www.microsoft.com.attacker.example/x.crt")) {
+        for (String bad : List.of("http://www.microsoft.com:8080/pkiops/certs/x.crt", "http://user@www.microsoft.com/pkiops/certs/x.crt",
+                "ftp://www.microsoft.com/pkiops/certs/x.crt", "file:///etc/passwd",
+                "http://www.microsoft.com.attacker.example/pkiops/certs/x.crt",
+                // Microsoft's hosts, but not a certificate file: a forged signer must not make the server fetch pages
+                "http://www.microsoft.com/en-us/", "http://www.microsoft.com/pkiops/certs/x.html",
+                "http://www.microsoft.com/pkiops/certs/x.crt?a=1", "http://www.microsoft.com/pkiops/certs/x.crt#f",
+                "http://www.microsoft.com/pkiops/certs/../../x.crt", "http://www.microsoft.com/pkiops/certs/a%2F..%2Fx.crt")) {
             var t = pki.signer(NOW, bad, "metadata.azure.com");
             assertTrue(AzureIssuerCertificates.caIssuersUri(t.cert()).isEmpty(), bad);
         }
         assertTrue(AzureIssuerCertificates.caIssuersUri(good.cert()).isPresent());
+        // The addresses Azure's real chain named on 2026-12-17 stay allowed.
+        for (String real : List.of("http://www.microsoft.com/pkiops/certs/Microsoft%20TLS%20G2%20RSA%20CA%20OCSP%2010.crt",
+                "http://caissuers.microsoft.com/pkiops/certs/Microsoft%20TLS%20RSA%20Root%20G2%20-%20xsign.crt")) {
+            var t = pki.signer(NOW, real, "metadata.azure.com");
+            assertTrue(AzureIssuerCertificates.caIssuersUri(t.cert()).isPresent(), real);
+        }
+    }
+
+    @Test
+    void forgedProofsCannotMakeTheServerFetchWithoutLimit() throws Exception {
+        Instant[] t = {NOW};
+        Clock moving = new Clock() {
+            public java.time.ZoneId getZone() { return ZoneOffset.UTC; }
+            public Clock withZone(java.time.ZoneId z) { return this; }
+            public Instant instant() { return t[0]; }
+        };
+        AzureIssuerCertificates issuers = new AzureIssuerCertificates(uri -> {
+            fetched.add(uri);
+            byte[] b = served.get(uri.toString());
+            if (b == null) {
+                throw new IOException("HTTP 404");
+            }
+            return b;
+        }, moving);
+        AzureAttestationVerifier v = new AzureAttestationVerifier(issuers, Set.of(new TrustAnchor(pki.root, null)), Clock.fixed(NOW, ZoneOffset.UTC));
+        // Everything before the chain check is the caller's own: a self-made signer that names the metadata service.
+        String forged = otherPki.signer(NOW, "http://www.microsoft.com/pkiops/certs/Nothing%20Here.crt", "metadata.azure.com").sign(doc(NONCE));
+        for (int i = 0; i < AzureIssuerCertificates.FETCH_BUDGET; i++) {
+            assertThrows(AzureIssuerCertificates.Unavailable.class, () -> v.verify(forged, NONCE));
+        }
+        assertEquals(AzureIssuerCertificates.FETCH_BUDGET, fetched.size());
+        assertThrows(AzureIssuerCertificates.Unavailable.class, () -> v.verify(forged, NONCE));
+        String real = good.sign(doc(NONCE));
+        assertThrows(AzureIssuerCertificates.Unavailable.class, () -> v.verify(real, NONCE), "a spent budget makes a real proof wait too");
+        assertEquals(AzureIssuerCertificates.FETCH_BUDGET, fetched.size(), "nothing more was fetched");
+        t[0] = NOW.plus(AzureIssuerCertificates.FETCH_WINDOW);
+        assertEquals(VM, v.verify(real, NONCE).vmId(), "the next window fetches again");
+        assertEquals(AzureIssuerCertificates.FETCH_BUDGET + 1, fetched.size());
     }
 
     @Test

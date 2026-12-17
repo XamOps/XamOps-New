@@ -27,7 +27,9 @@ import java.security.KeyStore;
 import java.security.cert.CertificateFactory;
 import java.security.cert.TrustAnchor;
 import java.security.cert.X509Certificate;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -42,8 +44,11 @@ import java.util.Set;
  * Information Access extension) and cached for a day. On 2026-12-17 the chain was: signer, "Microsoft TLS G2 RSA CA OCSP
  * 10", "Microsoft TLS RSA Root G2" (cross-signed), then "DigiCert Global Root G2", which the JDK trusts.
  *
- * <p>Only Microsoft's own certificate hosts are fetched from: a forged signer cannot make this server request anything
- * else. A fetched certificate is kept only when it really issued the certificate that linked to it, so a wrong answer
+ * <p>Only certificate files on Microsoft's own certificate hosts are fetched ({@code /pkiops/certs/*.crt}, as Azure's
+ * chain names them): a forged signer cannot make this server request anything else. Every check before this one uses
+ * data a caller controls, so the server fetches at most {@link #FETCH_BUDGET} files per {@link #FETCH_WINDOW}, whoever
+ * asks; past that, a proof that needs a fetch is answered "try again later". Azure's real chain needs two fetches a day.
+ * A fetched certificate is kept only when it really issued the certificate that linked to it, so a wrong answer
  * cannot block Azure enrolment for the day. Even then it is only a candidate: {@link AzureAttestationVerifier} still
  * builds and checks the whole path to a trusted root.
  */
@@ -58,6 +63,9 @@ public class AzureIssuerCertificates {
     static final int MAX_FETCHES = 3;
     static final int MAX_BYTES = 16 * 1024;
     static final Duration TIMEOUT = Duration.ofSeconds(5);
+    static final String CERT_PATH = "/pkiops/certs/";
+    static final int FETCH_BUDGET = 20;
+    static final Duration FETCH_WINDOW = Duration.ofMinutes(10);
 
     /** Something that cannot be checked right now (a fetch failed). The agent is told to try again later. */
     public static class Unavailable extends RuntimeException {
@@ -73,21 +81,30 @@ public class AzureIssuerCertificates {
     }
 
     private final Fetcher fetcher;
+    private final Clock clock;
     private final Cache<String, X509Certificate> cache = Caffeine.newBuilder()
             .expireAfterWrite(Duration.ofHours(24)).maximumSize(64).build();
+    private Instant windowStart = Instant.EPOCH;
+    private int fetchesInWindow;
+    private boolean warnedInWindow;
 
     public AzureIssuerCertificates() {
-        this(httpFetcher());
+        this(httpFetcher(), Clock.systemUTC());
     }
 
     public AzureIssuerCertificates(Fetcher fetcher) {
+        this(fetcher, Clock.systemUTC());
+    }
+
+    public AzureIssuerCertificates(Fetcher fetcher, Clock clock) {
         this.fetcher = fetcher;
+        this.clock = clock;
     }
 
     /**
      * The issuers above {@code signer}, nearest first, stopping at the first one a trust anchor issued.
      *
-     * @throws Unavailable when a certificate the chain needs could not be fetched
+     * @throws Unavailable when a certificate the chain needs could not be fetched, or this window's fetches are spent
      */
     public List<X509Certificate> issuersOf(X509Certificate signer, Set<TrustAnchor> anchors) {
         Set<String> anchorSubjects = new HashSet<>();
@@ -109,6 +126,9 @@ public class AzureIssuerCertificates {
             String key = uri.get().toString();
             X509Certificate issuer = cache.getIfPresent(key);
             if (issuer == null) {
+                if (!takeFetch()) {
+                    throw new Unavailable("too many issuer certificate fetches; try again later");
+                }
                 issuer = fetch(uri.get());
                 if (!issued(issuer, current)) {
                     // Not the certificate the link promised (a forged signer pointing at another real one, or a bad
@@ -125,6 +145,26 @@ public class AzureIssuerCertificates {
         return out;
     }
 
+    /** One fetch from the budget, or false when this window's budget is spent (logged once per window). */
+    private synchronized boolean takeFetch() {
+        Instant now = clock.instant();
+        if (!now.isBefore(windowStart.plus(FETCH_WINDOW))) {
+            windowStart = now;
+            fetchesInWindow = 0;
+            warnedInWindow = false;
+        }
+        if (fetchesInWindow >= FETCH_BUDGET) {
+            if (!warnedInWindow) {
+                warnedInWindow = true;
+                log.warn("XamPulse: {} Azure issuer certificate fetches in {} minutes; more wait for the next window",
+                        FETCH_BUDGET, FETCH_WINDOW.toMinutes());
+            }
+            return false;
+        }
+        fetchesInWindow++;
+        return true;
+    }
+
     /** {@code issuer} is named as {@code child}'s issuer and its key verifies {@code child}'s signature. */
     static boolean issued(X509Certificate issuer, X509Certificate child) {
         if (!issuer.getSubjectX500Principal().equals(child.getIssuerX500Principal())) {
@@ -138,7 +178,7 @@ public class AzureIssuerCertificates {
         }
     }
 
-    /** The first "CA issuers" address on an allowed Microsoft host, http or https. */
+    /** The first "CA issuers" address that is a certificate file on an allowed Microsoft host, http or https. */
     static Optional<URI> caIssuersUri(X509Certificate cert) {
         byte[] ext = cert.getExtensionValue(Extension.authorityInfoAccess.getId());
         if (ext == null) {
@@ -154,8 +194,11 @@ public class AzureIssuerCertificates {
                 URI uri = URI.create(ASN1IA5String.getInstance(d.getAccessLocation().getName()).getString());
                 String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
                 String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+                String path = uri.getRawPath() == null ? "" : uri.getRawPath().toLowerCase(Locale.ROOT);
                 if ((scheme.equals("http") || scheme.equals("https")) && ALLOWED_HOSTS.contains(host)
-                        && uri.getUserInfo() == null && (uri.getPort() == -1 || uri.getPort() == 80 || uri.getPort() == 443)) {
+                        && uri.getUserInfo() == null && (uri.getPort() == -1 || uri.getPort() == 80 || uri.getPort() == 443)
+                        && path.startsWith(CERT_PATH) && path.endsWith(".crt") && !path.contains("..") && !path.contains("%2f")
+                        && uri.getRawQuery() == null && uri.getRawFragment() == null) {
                     return Optional.of(uri);
                 }
             }

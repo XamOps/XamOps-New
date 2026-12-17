@@ -50,11 +50,18 @@ public class EnrollmentNonceService {
         return issue(AZURE);
     }
 
-    /** The documented 10-digit form of an Azure nonce (see the class comment). */
+    /**
+     * The documented 10-digit form of an Azure nonce (see the class comment). Ten digits can repeat within a minute, so
+     * an outstanding nonce is never overwritten: a repeat is drawn again.
+     */
     public String issueAzureDigits() {
-        String nonce = String.format("%010d", (random.nextLong() & Long.MAX_VALUE) % 10_000_000_000L);
-        store.put(PREFIX + nonce, AZURE, TTL);
-        return nonce;
+        for (int attempt = 0; attempt < 8; attempt++) {
+            String nonce = String.format("%010d", (random.nextLong() & Long.MAX_VALUE) % 10_000_000_000L);
+            if (store.putIfAbsent(PREFIX + nonce, AZURE, TTL)) {
+                return nonce;
+            }
+        }
+        throw new IllegalStateException("no free 10-digit enrolment nonce");
     }
 
     /** True exactly once per issued nonce, and only for what it was issued for (the region, or {@link #AZURE}). */

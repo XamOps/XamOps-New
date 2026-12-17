@@ -29,7 +29,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -46,6 +47,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 /**
  * Turns an identity proof into per-instance credentials, or says no. The answers are deliberately thin: success,
@@ -87,6 +89,17 @@ public class AgentEnrollmentService {
     private AzureAttestationVerifier azureVerifier;
     private AzureVmDirectory azureVms;
     private XamPulseProperties properties;
+    private TransactionTemplate transactions;
+
+    /**
+     * Enrolment writes in a transaction it opens itself, not one around the whole call: an Azure enrolment checks its
+     * proof (which can fetch a certificate from Microsoft) before it touches the database. Absent in unit tests, which
+     * then run without one.
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setTransactionManager(PlatformTransactionManager transactionManager) {
+        this.transactions = new TransactionTemplate(transactionManager);
+    }
 
     /** Azure VM enrolment; it answers only while {@code xampulse.azure.enabled} is on. Absent in some tests. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -133,11 +146,15 @@ public class AgentEnrollmentService {
         this.clock = clock;
     }
 
-    @Transactional
     public Result enroll(EnrollRequest req, String ip) {
         if (req != null && req.azure()) {
             return enrollAzure(req, ip);
         }
+        return inTransaction(() -> enrollAws(req, ip));
+    }
+
+    /** An EC2 instance, all in one transaction as before Azure came. */
+    private Result enrollAws(EnrollRequest req, String ip) {
         if (req == null || req.region() == null || !req.region().matches("^[a-z]{2}(-[a-z]+)+-\\d$")) {
             return new Rejected();
         }
@@ -171,7 +188,9 @@ public class AgentEnrollmentService {
     /**
      * An Azure VM: the attested document from its metadata service proves the vmId and subscription, and the VM must be
      * one the account's plan names ({@code az-<vmId>}) in the region Azure says it is in. Azure is asked only after the
-     * proof checks out and only for an account whose plan names this VM.
+     * proof checks out and only for an account whose plan names this VM. Nothing here waits on Azure while it holds a
+     * database connection: the proof is checked before the first query, the VM lookup only reads a list that is kept
+     * up to date in the background, and only the writes run in a transaction.
      */
     private Result enrollAzure(EnrollRequest req, String ip) {
         if (!azureEnabled()) {
@@ -205,7 +224,11 @@ public class AgentEnrollmentService {
         if (d.outcome() == Outcome.PENDING) {
             return new Pending(new EnrollPending(60, "PENDING_AZURE_SYNC"));
         }
-        return admit(d.account(), instanceId, d.region(), req, ip);
+        return inTransaction(() -> admit(d.account(), instanceId, d.region(), req, ip));
+    }
+
+    private Result inTransaction(Supplier<Result> work) {
+        return transactions == null ? work.get() : transactions.execute(status -> work.get());
     }
 
     /** Creates or reactivates the agent row and issues fresh credentials; the instance is already proven and in scope. */
@@ -306,8 +329,8 @@ public class AgentEnrollmentService {
 
     /**
      * First connected Azure account of this subscription whose plan names the VM, in the region Azure lists it in.
-     * Pending when Azure cannot be asked now or does not list the VM yet (it was just created); out when no plan names
-     * it, or every plan that does is for another region.
+     * Pending while the VM list is being read or cannot be read; out when no plan names the VM, Azure does not list it
+     * in the subscription, or every plan that names it is for another region.
      */
     AzureDecision decideAzure(String subscriptionId, String instanceId, String vmId) {
         boolean pending = false;
@@ -326,21 +349,17 @@ public class AgentEnrollmentService {
             if (rows.isEmpty()) {
                 continue;
             }
-            Optional<AzureVmDirectory.AzureVm> vm;
-            try {
-                vm = azureVms.find(a, vmId);
-            } catch (AzureVmDirectory.Unavailable e) {
-                pending = true;
-                pendingAccount = a;
+            AzureVmDirectory.Lookup found = azureVms.lookup(a, vmId);
+            if (found instanceof AzureVmDirectory.Missing) {
                 continue;
             }
-            if (vm.isEmpty() || vm.get().location() == null) {
+            if (!(found instanceof AzureVmDirectory.Found f) || f.vm().location() == null) {
                 pending = true;
                 pendingAccount = a;
                 continue;
             }
             for (XpAccountRegion r : rows) {
-                if (vm.get().location().equalsIgnoreCase(r.getRegion())) {
+                if (f.vm().location().equalsIgnoreCase(r.getRegion())) {
                     return new AzureDecision(Outcome.IN, a, r.getRegion());
                 }
             }

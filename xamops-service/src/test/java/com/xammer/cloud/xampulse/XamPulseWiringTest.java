@@ -136,8 +136,6 @@ class XamPulseWiringTest {
         // Alert email recipients: who has been granted each account.
         @Bean com.xammer.cloud.repository.UserCloudAccountAccessRepository grants() { return mock(com.xammer.cloud.repository.UserCloudAccountAccessRepository.class); }
         @Bean software.amazon.awssdk.services.sts.StsClient stsClient() { return mock(software.amazon.awssdk.services.sts.StsClient.class); }
-        // Azure VM enrolment reads the subscription's VMs with the account's own credential.
-        @Bean com.xammer.cloud.service.azure.AzureClientProvider azureClients() { return mock(com.xammer.cloud.service.azure.AzureClientProvider.class); }
     }
 
     private ApplicationContextRunner runner() {

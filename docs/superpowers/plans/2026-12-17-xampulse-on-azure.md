@@ -1,6 +1,7 @@
 # XamPulse on Azure: plan
 
-Date: 2026-12-17. Status: proposal, nothing built yet. Based on `main` at `2524e28be`.
+Date: 2026-12-17. Status: P1a is on `main` behind `xampulse.azure.enabled` (off); P1b's code is built and tested,
+not released; P1c onwards not started. Based on `main` at `2524e28be`.
 
 ## Goal
 
@@ -264,13 +265,48 @@ So the work is:
 Each step ends with a check on UAT and your OK before the next.
 
 1. **P1a backend:** verifier, nonces, enrolment, `HostIds`, and the hide-on-Azure guards, behind the flag, with tests.
-   - Status 2026-12-17: built, not yet committed. Includes `AzureAttestationVerifier`, `AzureIssuerCertificates`,
-     `AzureVmDirectory` (a cached ARM VM list, not Resource Graph, so no new dependency), the Azure branch of
-     `AgentEnrollmentService`, the Azure challenge, `HostIds`, `XpClouds`, and `xp_agent.instance_id` widened to 64.
-     The stack watcher and archive job skip Azure accounts.
-   - Moved to P1c: `IncidentHostLifecycleJob` (Azure gone-detection needs the VM list), the `XamPulseAccessGuard`
-     listing, and desired state.
+   - Status 2026-12-17: on `main` (`7753bfb31`), flag off. Includes `AzureAttestationVerifier`,
+     `AzureIssuerCertificates`, `AzureVmDirectory` (an ARM VM list, not Resource Graph, so no new dependency), the Azure
+     branch of `AgentEnrollmentService`, the Azure challenge, `HostIds`, `XpClouds`, and `xp_agent.instance_id`
+     widened to 64. The stack watcher and archive job skip Azure accounts.
+   - After `/code-review high`:
+     - Azure enrolment no longer runs inside one transaction. The proof is checked before the first query, and only
+       the writes are in a transaction, so a certificate fetch never holds a database connection.
+     - The VM list is read on a background thread, at most once a minute per account, with that account's own service
+       principal. The platform's Azure client is keyed by subscription, so two connections of one subscription would
+       share a credential.
+     - A VM is "missing" (403) once a complete list, read at least a minute after the VM was first asked about, still
+       lacks it. It then stays missing for ten minutes without further reads.
+     - Certificate fetches: only `/pkiops/certs/*.crt` on Microsoft's two hosts, and at most 20 per 10 minutes per
+       server.
+     - A 10-digit nonce never overwrites one that is still outstanding.
+     - The stack watcher and archive job skip only Azure accounts, so a broken AWS row still fails visibly.
+   - Moved to P1c:
+     - `IncidentHostLifecycleJob` (Azure gone-detection needs the VM list);
+     - the `XamPulseAccessGuard` listing;
+     - desired state;
+     - the EC2-only id checks in `SetupPlanValidator`, `DesiredStateService`, `ReleaseRolloutService` and
+       `XamPulseSetupService`. Until then no plan can name an `az-` host, so Azure enrolment can only answer 403 even
+       with the flag on. `insight/Ec2StateEventProjection` stays EC2-only; its Azure twin is Phase 3's Activity Log.
 2. **P1b agent:** cloud detection, Azure enrolment, Scheduled Events, then release 1.9.0.
+   - Status 2026-12-17: code and tests done, not released.
+     - Cloud detection reads the chassis asset tag Microsoft documents for Azure VMs
+       (`7783-7084-3265-9085-8269-3286-77`): a local file, so an EC2 server does exactly what it did before, and an
+       Azure VM never calls AWS's metadata paths.
+     - Azure enrolment: `provider=azure` challenge, attested document for the nonce, and the nonce inside is compared
+       (asked again twice, 2 s apart, if the metadata service hands back a cached one). No proxy and `Metadata: true`
+       on every call.
+     - On Azure the collector config uses the `azure` resource detector instead of `ec2`. The `xampulse_ec2` receiver
+       reads Azure Scheduled Events (`azure_events: true`, `imds: false`) and reports them as the same gauges.
+       Preempt is a Spot interruption, action `evict`; Freeze, Reboot, Redeploy and Terminate are maintenance. Only
+       events naming this VM count. The first request, which turns the feature on and can take two minutes, runs in
+       the background.
+     - Network-card counters stay EC2-only: they are read only for the `ena` driver, so Azure NICs (`hv_netvsc`,
+       `mlx5`) report nothing.
+   - The release is the user's call. Publishing 1.9.0 and its canary also reach the prod EC2 servers (the canary is by
+     AWS account), so it waits for an OK, as 1.8.2 does.
+   - For P1c: ThrottleRadar and the alert wording say "AWS will … this Spot instance" and "EC2 issued …". Azure hosts
+     need their own wording ("Azure will evict this Spot VM").
 3. **P1c installer and screens:** installer branch, reconcile timer, desired state, Setup "Add Azure VMs", host screens.
 4. **P1d verification:** real VMs on UAT, screenshots, then the flag on in prod.
 5. **Phases 2, 3 and 4**, in that order unless you choose otherwise.

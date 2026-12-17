@@ -1013,7 +1013,7 @@ class OnboardingServicesTest {
     }
 
     @Test
-    void watcherNeverAsksAwsAboutAnAzureAccount() {
+    void watcherNeverAsksAwsAboutAnAzureAccountButStillReadsABrokenAwsOne() {
         StackReader reader = mock(StackReader.class);
         XamPulseStackWatcher watcher = new XamPulseStackWatcher(configs, regions, agents, mock(CloudAccountRepository.class), reader,
                 mock(SchedulingEnvironmentConfig.class), t -> TelemetryProbe.Landed.unavailable());
@@ -1025,6 +1025,12 @@ class OnboardingServicesTest {
         assertEquals(List.of(), watcher.refresh(azure, 8L));
         verifyNoInteractions(reader);
         verify(configs, never()).findByCloudAccountIdForUpdate(any());
+
+        com.xammer.cloud.domain.CloudAccount brokenAws = new com.xammer.cloud.domain.CloudAccount();
+        brokenAws.setId(8L);
+        brokenAws.setProvider("AWS"); // no AWS account id: a broken onboarding must keep failing where it shows
+        watcher.refresh(brokenAws, 8L);
+        verify(configs).findByCloudAccountIdForUpdate(8L);
     }
 
     @Test
