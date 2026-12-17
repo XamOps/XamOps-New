@@ -46,10 +46,15 @@ type Agent struct {
 
 func (a *Agent) store() TokenStore { return TokenStore{Dir: a.StateDir} }
 
-// cloud is where the agent runs, detected on first use and kept for the life of the process.
+// cloud is where the agent runs, detected on first use and kept for the life of the process. An agent without an
+// Azure metadata client can only prove an EC2 identity, so it is AWS without looking (tests stay the same on any
+// host: CI runners are themselves Azure VMs).
 func (a *Agent) cloud() Cloud {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.Cloud == "" && a.Azure == nil {
+		a.Cloud = CloudAWS
+	}
 	if a.Cloud == "" {
 		path := a.AssetTagPath
 		if path == "" {

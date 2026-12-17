@@ -291,12 +291,23 @@ func TestAgentDetectsTheCloudOnce(t *testing.T) {
 	if err := os.WriteFile(tag, []byte(AzureAssetTag), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a := &Agent{AssetTagPath: tag}
+	a := &Agent{AssetTagPath: tag, Azure: &AzureIMDS{}}
 	if a.cloud() != CloudAzure {
 		t.Fatal("detected")
 	}
 	_ = os.Remove(tag)
 	if a.cloud() != CloudAzure {
 		t.Fatal("kept for the life of the process")
+	}
+}
+
+func TestAnAgentWithoutAnAzureClientIsAnEc2AgentEvenOnAnAzureHost(t *testing.T) {
+	tag := filepath.Join(t.TempDir(), "tag")
+	if err := os.WriteFile(tag, []byte(AzureAssetTag), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := &Agent{AssetTagPath: tag, IMDS: fakeIMDS{}}
+	if a.cloud() != CloudAWS {
+		t.Fatal("with only EC2's metadata client the agent proves an EC2 identity, as before")
 	}
 }
