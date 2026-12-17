@@ -84,7 +84,8 @@ class XamPulseWiringTest {
 
     private static org.springframework.core.env.StandardEnvironment enabledEnvironment() {
         var env = new org.springframework.core.env.StandardEnvironment();
-        env.getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource("t", Map.of("xampulse.enabled", "true")));
+        env.getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource("t",
+                Map.of("xampulse.enabled", "true", "xampulse.azure.enabled", "true")));
         return env;
     }
 
@@ -135,6 +136,8 @@ class XamPulseWiringTest {
         // Alert email recipients: who has been granted each account.
         @Bean com.xammer.cloud.repository.UserCloudAccountAccessRepository grants() { return mock(com.xammer.cloud.repository.UserCloudAccountAccessRepository.class); }
         @Bean software.amazon.awssdk.services.sts.StsClient stsClient() { return mock(software.amazon.awssdk.services.sts.StsClient.class); }
+        // Azure VM enrolment reads the subscription's VMs with the account's own credential.
+        @Bean com.xammer.cloud.service.azure.AzureClientProvider azureClients() { return mock(com.xammer.cloud.service.azure.AzureClientProvider.class); }
     }
 
     private ApplicationContextRunner runner() {
@@ -201,6 +204,24 @@ class XamPulseWiringTest {
             assertEquals(0, ctx.getBeanNamesForType(com.xammer.cloud.xampulse.service.archive.ArchiveSearchJobStore.class).length);
             assertEquals(0, ctx.getBeanNamesForType(com.xammer.cloud.xampulse.service.archive.ArchiveSearchExecutor.class).length);
             assertEquals(0, ctx.getBeanNamesForType(com.xammer.cloud.xampulse.service.archive.ArchiveFailureAlerter.class).length);
+        });
+    }
+
+    @Test
+    void azureEnrolmentBeansExistOnlyWhenTheAzureFlagIsOn() {
+        runner().withPropertyValues(ENABLED).run(ctx -> {
+            assertNull(ctx.getStartupFailure());
+            assertEquals(0, ctx.getBeanNamesForType(com.xammer.cloud.xampulse.service.azure.AzureAttestationVerifier.class).length);
+            assertEquals(0, ctx.getBeanNamesForType(com.xammer.cloud.xampulse.service.azure.AzureIssuerCertificates.class).length);
+            assertEquals(0, ctx.getBeanNamesForType(com.xammer.cloud.xampulse.service.azure.AzureVmDirectory.class).length);
+            assertFalse(ctx.getBean(com.xammer.cloud.xampulse.service.agent.AgentEnrollmentService.class).azureEnabled());
+        });
+        runner().withPropertyValues(with("xampulse.azure.enabled=true")).run(ctx -> {
+            assertNull(ctx.getStartupFailure());
+            assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.service.azure.AzureAttestationVerifier.class));
+            assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.service.azure.AzureIssuerCertificates.class));
+            assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.service.azure.AzureVmDirectory.class));
+            assertTrue(ctx.getBean(com.xammer.cloud.xampulse.service.agent.AgentEnrollmentService.class).azureEnabled());
         });
     }
 

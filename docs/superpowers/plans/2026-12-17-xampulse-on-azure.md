@@ -1,0 +1,276 @@
+# XamPulse on Azure: plan
+
+Date: 2026-12-17. Status: proposal, nothing built yet. Based on `main` at `2524e28be`.
+
+## Goal
+
+Azure Linux VMs get the same XamPulse experience EC2 servers have today: hosts, processes, containers, JVM, logs and
+live tail, APM and the flow map, alerts and emails, baselines and insights. Then come the Azure versions of the
+AWS-only cards. Verify everything on real Azure VMs connected to UAT before prod, as for AWS.
+
+## Why most of XamPulse needs no change
+
+- **Storage is cloud-neutral.** Telemetry is labelled with its tenant and server by nginx, from the agent's own token
+  (`IngestAuthorizer` → `X-Xp-Tenant` / `X-Xp-Instance`). ClickHouse, the gateway, rollups, alerts and every query
+  already work for any server that holds a valid token.
+- **The agent's collection is cloud-neutral.** It covers host metrics, processes, containers, JVM, logs, the Beyla
+  tracer and DNS names. It has only three AWS-only parts: enrolment (`internal/xampulse/identity.go`, `enroll.go`), the
+  network-card counters (`xpec2receiver/ena*.go`), and the interruption and maintenance notices
+  (`xpec2receiver/imds.go`).
+- **XamOps already has Azure accounts.** `CloudAccount` has `azureTenantId`, `azureSubscriptionId`, the service
+  principal fields and `provider`. `AzureClientProvider` returns a client per subscription. The connection script
+  (`scripts/azure/setup-xamops-connection.ps1`) grants **Reader** on the subscription, which is enough to list VMs, read
+  tags, read Azure Monitor metrics and read the Activity Log. It is not enough to install anything.
+
+So the work is:
+1. how an Azure VM proves who it is (enrolment);
+2. how the agent gets onto the VM (install);
+3. the places that only accept EC2 IDs;
+4. the Setup and host screens;
+5. later, the AWS-only cards.
+
+## Decisions to confirm (recommended default first)
+
+| # | Decision | Recommended | Why |
+|---|---|---|---|
+| D1 | Operating systems | Linux first | The published agent (1.8.1) has Linux builds only |
+| D2 | How VMs are chosen | Phase 1: pick VMs in Setup. Phase 2: by tag | Same as AWS instance-ID mode, and no write access needed in the customer's subscription |
+| D3 | Host ID for Azure VMs | `az-<vmId>` (lower-case GUID) | Stable across stop/deallocate, short, never collides with `i-…`, and the prefix makes the cloud obvious |
+| D4 | Archive to the customer's Blob Storage | Phase 4 | Retention in ClickHouse works the same meanwhile |
+| D5 | Clouds | Public Azure only | Government and China clouds sign with other domains and need separate testing |
+| D6 | New dependency | `org.bouncycastle:bcpkix-jdk18on` | Azure signs the identity document as PKCS#7, and the JDK has no public API to verify that |
+| D7 | Test subscription | **Needed before Phase 1 can be verified**: 2–3 Linux VMs, one of them B-series, connected to UAT XamOps | Real data only |
+| D8 | Stopped/deallocated VMs | Same as a stopped EC2 server today; a deleted VM is "gone", like a terminated one | Parity with AWS; changing it is a separate decision for both clouds |
+
+## Phase 1: Azure Linux VMs enrol and send data
+
+### 1.1 Agent (`xamops-agent`)
+
+- **Detect the cloud once at start, and cache the answer.**
+  - AWS: IMDSv2 token PUT.
+  - Azure: `GET http://169.254.169.254/metadata/instance?api-version=…` with header `Metadata: true`.
+  - Never call the other cloud's paths.
+  - Always bypass proxies for 169.254.169.254, as Microsoft's docs require.
+  - Azure limits its metadata service to 5 requests per second per VM, so read sparingly.
+- **Azure identity (display and region hint only).** Read `vmId`, `subscriptionId`, `location`, `name`, `vmSize` and
+  `osType` from `/metadata/instance`. This document is unsigned, so the server never trusts it for access.
+- **Enrolment.**
+  - The challenge answers with a 32-hex nonce for `provider=azure` (`nonceFormat=digits` gives the documented
+    10-digit form instead).
+  - The agent fetches `/metadata/attested/document?api-version=…&nonce=<nonce>`.
+  - Microsoft warns that the metadata service may return a cached document with an earlier nonce. The agent decodes the
+    signed JSON (no check needed) and, if the nonce is not the one it asked for, waits and asks again before sending.
+  - It sends `{provider: "azure", nonce, attested signature, location hint, hostname, os, arch, agentVersion}`.
+  - Token refresh and heartbeat stay as they are, since they use the agent's own token.
+- **Notices (`imds.go`).**
+  - On Azure, read Scheduled Events (`/metadata/scheduledevents`).
+  - `Preempt` (Spot eviction) maps to today's spot notice.
+  - `Freeze`, `Reboot`, `Redeploy` and `Terminate` map to the maintenance notice.
+  - On Azure, no AWS calls and no error noise.
+- **Network-card counters (`ena*.go`).** These stay AWS-only. Confirm they report nothing, and no errors, on Azure NICs
+  (`hv_netvsc`, `mlx5`).
+- **Tests.**
+  - A fake Azure metadata service.
+  - Golden collector configs for Azure.
+  - Enrolment tests: wrong nonce, unreachable service, and a 429 from Azure.
+
+### 1.2 Installer
+
+- **Azure branch in `install-linux.sh`.**
+  - Read the identity from Azure's metadata service.
+  - Ask desired state with `provider=azure&subscriptionId=…&vmId=…`.
+  - Keep the same release signature check, the same systemd unit and the same sandbox.
+  - Served at `/agentinstall/xampulse.sh`, as now.
+- **How it runs.**
+  - Setup generates an Azure Cloud Shell command for the chosen VMs: `az vm run-command invoke … --command-id RunShellScript`.
+  - It also offers a one-line `curl` for a single VM.
+  - The customer runs it, so XamOps keeps Reader only.
+- **Staying in step without SSM.**
+  - On AWS, the SSM association re-runs the installer, which handles updates, the tracer on/off and removal.
+  - On Azure, the installer leaves a local reconcile script plus a systemd timer (at boot, then daily).
+  - The reconcile script is installed once and never downloaded again. It only fetches signed release files and the
+    INSTALL/SKIP answers, so the customer reviews one fixed script.
+  - Removing a VM from the plan then uninstalls the agent there, as on AWS.
+
+### 1.3 Backend (`xamops-service`)
+
+- **Signature check: new class `AzureAttestationVerifier`.**
+  - Decode the base64 PKCS#7 and verify the signature with the signer certificate it contains.
+  - Build the chain to a root in the JDK trust store. Fetch and cache intermediates if needed, and don't pin them
+    (Microsoft's guidance).
+  - Require the signer's SAN to be `metadata.azure.com` or `*.metadata.azure.com`.
+  - Parse the signed JSON and require:
+    - `nonce` equals the issued nonce;
+    - `timeStamp.createdOn` is within the last 10 minutes (5 minutes ahead allowed for clock skew) and `expiresOn`
+      is in the future. Format `MM/dd/yy HH:mm:ss -0000`, as seen on 2026-12-17;
+    - `vmId` and `subscriptionId` are GUIDs.
+  - The content checks run before the chain check, so a proof that fails them never makes the server fetch anything.
+  - Intermediates are fetched only from `www.microsoft.com` and `caissuers.microsoft.com`. A fetch failure answers
+    202 (try again), not 403.
+  - Every failure answers 403 with no reason, as today; the reason is logged only.
+- **Nonces (`EnrollmentNonceService`).**
+  - Azure gets a 32-hex nonce (128 bits), as AWS does. The probe on 2026-12-17 showed the metadata service signs it
+    unchanged, although the docs describe a 10-digit nonce. The 10-digit form stays available
+    (`nonceFormat=digits`) in case Azure starts enforcing the documented format.
+  - Same rules as AWS: single use, 60 seconds, bound to `azure`. An AWS nonce never works for Azure, or the reverse.
+  - Per-IP challenge rate limits: not built. The AWS challenge has none either, and `X-Forwarded-For` is
+    client-controlled here. Do it for both clouds at the edge.
+- **Enrolment (`AgentEnrollmentService.decide`).**
+  1. Find Azure accounts whose `azureSubscriptionId` equals the signed `subscriptionId`.
+  2. Look up the VM by `vmId` through XamOps's Reader access. Use Azure Resource Graph, which is a new
+     `azure-resourcemanager-resourcegraph` dependency, or a cached VM list per subscription. Cache for 5 minutes and cap
+     per account.
+  3. The lookup gives the authoritative location, name, resource group, tags, size and power state. The location then
+     selects the `XpAccountRegion` row.
+  4. Check scope against the plan, using the same rules as AWS ID mode.
+  5. Answer 202 (pending) while Azure doesn't show a new VM yet, and 403 when the VM is out of scope.
+  6. Store the agent as `XpAgent(cloudAccountId, instanceId = "az-<vmId>")` and issue the token unchanged.
+- **Desired state.** `/desired-state` accepts `provider=azure`, `subscriptionId` and `vmId`. It gives the same
+  INSTALL/SKIP and feature answers, and reveals nothing more, as today.
+- **One helper for host IDs: `HostIds`.** Replace the scattered `^i-[0-9a-f]{8,17}$` checks. AWS-only features keep
+  accepting only `i-…`.
+  - `alert/channel/Notification.isInstanceId` must accept Azure IDs. Without that, Azure alerts lose their host label
+    and link.
+  - `alert/IncidentHostLifecycleJob` must accept Azure IDs. Without that, incidents for deleted VMs never auto-resolve,
+    and "Host down" emails keep coming.
+  - Also: `setup/SetupPlanValidator` and `insight/Ec2StateEventProjection` (both patterns).
+  - Unchanged: the `i-demo` checks in `query/OverviewService` and `alert/NotificationRouter` (demo data stays EC2-shaped).
+  - AWS-only: `platform/RunbookService` (SSM), `controller/XamPulseEc2Controller` (CloudWatch), and
+    `query/ObservedConnections`, which names peers from the AWS inventory. Azure peers come in Phase 3.
+- **Which accounts XamPulse lists (`XamPulseAccessGuard`).** Today it lists AWS accounts only. Add Azure accounts that
+  have a subscription ID, behind the flag `xampulse.azure.enabled` (env `XAMPULSE_AZURE_ENABLED`, default off). Turn it
+  on in UAT first. In prod it goes into `backend.env`, which means a new `docker run`.
+- **Azure Setup: new controller and service.**
+  - List VMs with name, resource group, location, size, power state and OS.
+  - Save the plan: `XpAccountConfig`, plus `XpAccountRegion` rows per location in ID mode.
+  - Generate the install and uninstall commands.
+  - State: `PLANNED`, then `CONNECTED` at the first enrolment. There is no CloudFormation, so no `DEPLOYING`.
+  - Disconnect works like `DisconnectService`, without the stack.
+  - If XamOps can't read the subscription (an expired service-principal secret), say so in Setup instead of leaving
+    agents pending.
+- **Lifecycle (D8).**
+  - A VM missing from a complete VM listing becomes `gone_at`; its incidents resolve and "Host down" stops.
+  - A stopped or deallocated VM behaves as a stopped EC2 server does today.
+- **AWS-only cards must hide on Azure hosts, not fail or show 0:**
+  - the CloudWatch panel;
+  - cost per container (no EC2 price; show "not available for Azure yet", never ₹0);
+  - ThrottleRadar's AWS limits;
+  - runbooks;
+  - archive search;
+  - exposure (security groups);
+  - "AWS capped the instance" in investigations.
+  - Every `"AWS".equalsIgnoreCase(provider)` guard listed by `git grep 'equalsIgnoreCase("AWS")' -- '*xampulse*'` gets a
+    test for an Azure account.
+
+### 1.4 Frontend (`frontend-app/src/components/XamPulse`)
+
+- **Account picker.** Shows Azure accounts when the flag is on.
+- **Setup: a new "Add Azure VMs" flow.**
+  - The VM list with checkboxes.
+  - The generated Cloud Shell command, plus a one-VM `curl`.
+  - Per-VM status from the existing install report.
+  - The uninstall command.
+  - A link to the VM in the Azure portal.
+  - `setupLogic.ts INSTANCE_RE` becomes provider-aware.
+- **Hosts.**
+  - Show the VM name plus an "Azure VM" label.
+  - Link to the portal instead of the EC2 console.
+  - Hide `AwsPanel` for `az-` hosts (it already checks `startsWith('i-')`; make that explicit).
+- **Quality.** Light and dark mode, empty and error states, and unit tests for every new screen.
+
+### 1.5 Verification (before any prod change)
+
+- **Unit tests for the verifier.** Use fixtures signed by a throwaway test CA, made in the test itself. **The repo is
+  public:** never commit a real subscription ID, `vmId` or captured attested document.
+- **Negative cases:**
+  - wrong SAN;
+  - self-signed signer;
+  - expired or old document;
+  - wrong nonce and reused nonce;
+  - edited content;
+  - subscription not connected;
+  - VM not in the plan;
+  - VM in another customer's subscription;
+  - Reader access revoked.
+- **ClickHouse round trip.** A `ClickHouseRoundTripIT` case for an `az-` host, also run under the IST time zone.
+- **On real VMs in UAT.**
+  1. Install with the generated command.
+  2. Check data on every tab.
+  3. Fire an alert and check the email carries the VM name.
+  4. Deallocate a VM: behaviour per D8.
+  5. Delete a VM: its incident auto-resolves and emails stop.
+  6. Remove a VM from the plan: the agent uninstalls.
+  7. Take screenshots in light and dark mode.
+- **Release.** Agent 1.9.0 goes through the usual release flow: built here, and the user publishes it. Its rollout
+  follows the staged rollout settings.
+- `/code-review high` on the enrolment and verifier changes before merge.
+
+## Phase 2: install by tag, and Scale Sets
+
+- **"Deploy to Azure" template (Bicep/ARM)**, kept in the public template bucket and versioned like the AWS ones. It
+  creates:
+  - a user-assigned managed identity;
+  - an Azure Policy definition and assignment, "deploy if not exists", that adds the Custom Script extension to Linux
+    VMs tagged `xampulse=on`;
+  - a remediation task for existing VMs.
+- **Tag mode on the backend.** Read VM tags with Reader, the same rules as AWS tag mode. Removing the tag makes the
+  reconcile script get SKIP, which uninstalls the agent.
+- **Scale Sets.** The signed identity works on Scale Set instances. Instances of a Uniform scale set aren't returned by
+  the plain VM listing, so look them up through the Scale Set VM API. Flexible scale sets list as VMs.
+
+## Phase 3: the Azure versions of the AWS-only cards
+
+| AWS card today | Azure version (Reader is enough) |
+|---|---|
+| Server facts (vCPU, memory) | VM size from the resource SKUs API |
+| Cost per container (EC2 price) | Azure Retail Prices API (public, pay-as-you-go), per region, size and OS |
+| CloudWatch panel | Azure Monitor panel: CPU, available memory, disk and network, and B-series CPU credits |
+| ThrottleRadar: CPU credits, EBS and network allowances | CPU credits remaining (B-series); "Data/OS disk IOPS and bandwidth consumed %"; "VM cached/uncached IOPS and bandwidth consumed %". Azure exposes no network-allowance counters |
+| EC2 start/stop on the timeline | Activity Log: start, stop, deallocate, resize, redeploy |
+| Exposure (security groups) | Network security group rules (the platform already reads Azure networking) |
+| Flow map names peers from the AWS inventory (`ObservedConnections`) | Map peer IPs to Azure VMs and NICs |
+| "AWS capped the instance" | "Azure capped the VM", from the signals above |
+
+## Phase 4: archive to Azure Blob Storage
+
+- **The customer's storage account and container**, created by the Deploy-to-Azure template:
+  - lifecycle Cool → Cold → Archive, and expiry;
+  - optionally the customer's own key;
+  - "Storage Blob Data Contributor" for XamOps, on that container only.
+- **Backend.** A Blob backend for `ArchiveWriterJob`, and archive search reading it back. The access check is the Azure
+  twin of `AwsArchiveAccessVerifier`.
+
+## Not planned
+
+- **AWS-only, no Azure equivalent:** the network-card allowance counters and EBS-specific details.
+- **Not now:**
+  - SSM-style runbooks (Azure Run Command could do it later, off by default like on AWS);
+  - Windows, until a Windows agent is published;
+  - Government and China clouds;
+  - AKS.
+
+## Risks
+
+- **Enrolment is the security gate.** A mistake lets one server send data as another customer's server. Mitigations:
+  the negative tests above, a review, and the flag off until UAT has passed.
+- **Azure's read limits.** XamOps reads Azure with one service principal per subscription, and Azure throttles reads.
+  Cache VM lookups, and treat throttling as pending, never as refused.
+- **Proxies and hardened images.** Some VMs route all HTTP through a proxy or block the metadata address. The installer
+  and agent must bypass the proxy for 169.254.169.254 and give a clear install report when they can't reach it.
+- **Prod ClickHouse box size.** A t3.medium. More monitored hosts, from any cloud, means watching its CPU and disk.
+
+## Order of work
+
+Each step ends with a check on UAT and your OK before the next.
+
+1. **P1a backend:** verifier, nonces, enrolment, `HostIds`, and the hide-on-Azure guards, behind the flag, with tests.
+   - Status 2026-12-17: built, not yet committed. Includes `AzureAttestationVerifier`, `AzureIssuerCertificates`,
+     `AzureVmDirectory` (a cached ARM VM list, not Resource Graph, so no new dependency), the Azure branch of
+     `AgentEnrollmentService`, the Azure challenge, `HostIds`, `XpClouds`, and `xp_agent.instance_id` widened to 64.
+     The stack watcher and archive job skip Azure accounts.
+   - Moved to P1c: `IncidentHostLifecycleJob` (Azure gone-detection needs the VM list), the `XamPulseAccessGuard`
+     listing, and desired state.
+2. **P1b agent:** cloud detection, Azure enrolment, Scheduled Events, then release 1.9.0.
+3. **P1c installer and screens:** installer branch, reconcile timer, desired state, Setup "Add Azure VMs", host screens.
+4. **P1d verification:** real VMs on UAT, screenshots, then the flag on in prod.
+5. **Phases 2, 3 and 4**, in that order unless you choose otherwise.

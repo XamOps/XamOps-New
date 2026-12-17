@@ -1,7 +1,8 @@
 package com.xammer.cloud.xampulse.service.alert.channel;
 
+import com.xammer.cloud.xampulse.service.platform.HostIds;
+
 import java.time.Instant;
-import java.util.regex.Pattern;
 
 /**
  * What a channel sends. Contains no secrets and no raw log lines.
@@ -12,8 +13,6 @@ import java.util.regex.Pattern;
 public record Notification(String kind, String title, String body, String severity, Long accountId,
                            String instanceId, Long incidentId, String deepLink, Instant at, String hostName) {
 
-    /** An EC2 instance id. A custom rule can also group by service or peer, which is not a host. */
-    private static final Pattern INSTANCE_ID = Pattern.compile("^i-[0-9a-f]{8,17}$");
 
     /** A notification without a host name: the instance id alone names the host. */
     public Notification(String kind, String title, String body, String severity, Long accountId,
@@ -21,8 +20,9 @@ public record Notification(String kind, String title, String body, String severi
         this(kind, title, body, severity, accountId, instanceId, incidentId, deepLink, at, null);
     }
 
+    /** A host id of either cloud (EC2 or Azure). A custom rule can also group by service or peer, which is not a host. */
     public static boolean isInstanceId(String id) {
-        return id != null && INSTANCE_ID.matcher(id).matches();
+        return HostIds.isHost(id);
     }
 
     /** "Name (instance-id)", or the instance id alone without a name. */

@@ -213,4 +213,31 @@ class ArchiveWriterJobTest {
         assertEquals("DEGRADED", cfg.getState());
         verify(purge).extendHold(cfg);
     }
+
+    @Test
+    void theScheduledRunArchivesAwsAccountsAndNeverReachesAnAzureOne() {
+        SchedulingEnvironmentConfig scheduling = mock(SchedulingEnvironmentConfig.class);
+        when(scheduling.isSchedulingEnabled()).thenReturn(true);
+        CloudAccountRepository accounts = mock(CloudAccountRepository.class);
+        com.xammer.cloud.domain.CloudAccount azure = new com.xammer.cloud.domain.CloudAccount();
+        azure.setId(7L);
+        azure.setProvider("Azure");
+        azure.setAzureSubscriptionId("11111111-2222-4333-8444-555555555555");
+        when(accounts.findById(7L)).thenReturn(Optional.of(azure));
+        when(configs.findAll()).thenReturn(List.of(cfg));
+        ArchiveWriterJob job = new ArchiveWriterJob(configs, regions, accounts, exporter, store, new ArchiveManifestService(store), purge,
+                scheduling, props, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        job.runAll();
+        assertTrue(exportCalls.isEmpty(), "an Azure account has no S3 archive");
+        assertTrue(store.fileKeys.isEmpty() && store.texts.isEmpty());
+
+        com.xammer.cloud.domain.CloudAccount aws = new com.xammer.cloud.domain.CloudAccount();
+        aws.setId(7L);
+        aws.setProvider("AWS");
+        aws.setAwsAccountId("123456789012");
+        when(accounts.findById(7L)).thenReturn(Optional.of(aws));
+        job.runAll();
+        assertEquals(3, exportCalls.size(), "AWS accounts are archived as before");
+    }
 }

@@ -105,7 +105,10 @@ public class ArchiveWriterJob {
                 continue;
             }
             try {
-                accounts.findById(cfg.getCloudAccountId()).ifPresent(a -> runForAccount(cfg, a.getAwsAccountId()));
+                // The archive is an S3 bucket in the customer's AWS account; Azure accounts have none (yet).
+                accounts.findById(cfg.getCloudAccountId())
+                        .filter(com.xammer.cloud.xampulse.service.platform.XpClouds::isAws)
+                        .ifPresent(a -> runForAccount(cfg, a.getAwsAccountId()));
             } catch (RuntimeException e) {
                 log.warn("XamPulse archive run failed for account {}: {}", cfg.getCloudAccountId(), e.getClass().getSimpleName());
             }

@@ -47,10 +47,28 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+
+            <!-- One BouncyCastle release for every bc*-jdk18on jar: spring-cloud-starter already brings
+                 bcprov-jdk18on 1.85.2, and this BOM pairs it with bcpkix/bcutil 1.85 (there is no bcpkix 1.85.2). -->
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bc-jdk18on-bom</artifactId>
+                <version>1.85.2</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
     <dependencies>
+        <!-- XamPulse on Azure: verifies the PKCS#7 signature on the Azure VM's attested identity document
+             (AzureAttestationVerifier); the JDK has no public API for that. Declared first so its classes come
+             before the older bcpkix-jdk15on 1.70 that itext7 still pulls in. -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcpkix-jdk18on</artifactId>
+        </dependency>
+
         <!-- Records which customer IAM actions are being denied, so pages can explain
              empty data instead of silently showing nothing. -->
         <dependency>

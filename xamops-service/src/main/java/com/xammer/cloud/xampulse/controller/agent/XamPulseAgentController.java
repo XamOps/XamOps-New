@@ -71,6 +71,14 @@ public class XamPulseAgentController {
 
     @PostMapping("/enroll/challenge")
     public ResponseEntity<EnrollChallengeResponse> challenge(@RequestBody EnrollChallengeRequest body) {
+        if (body != null && "azure".equals(body.provider())) {
+            // An Azure VM signs the nonce into its attested document; the region comes from Azure, not the agent.
+            if (!enrollment.azureEnabled()) {
+                return ResponseEntity.badRequest().build();
+            }
+            String nonce = "digits".equals(body.nonceFormat()) ? nonces.issueAzureDigits() : nonces.issueAzure();
+            return ResponseEntity.ok(new EnrollChallengeResponse(nonce, (int) EnrollmentNonceService.TTL.toSeconds()));
+        }
         if (body == null || body.region() == null || !body.region().matches("^[a-z]{2}(-[a-z]+)+-\\d$")) {
             return ResponseEntity.badRequest().build();
         }
