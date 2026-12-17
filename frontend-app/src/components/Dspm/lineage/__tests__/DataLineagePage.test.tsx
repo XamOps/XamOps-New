@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { DspmStatus } from '../../../../types/dspm';
@@ -158,6 +158,10 @@ const STEP1 = '/xamlens/data-lineage?category=SENSITIVE_FINDINGS';
 const policyNodes = () => screen.queryAllByRole('button').filter(b => b.getAttribute('data-node-level') === 'policy');
 
 afterEach(() => {
+  // Unmount first. Vitest runs this hook before Testing Library's own cleanup, so the page is still
+  // mounted here, and a request its effects start late on a slow runner would get undefined from the
+  // reset mock ("Cannot read properties of undefined (reading 'then')" in useKeyedResource).
+  cleanup();
   vi.useRealTimers();
   get.mockReset();
 });
