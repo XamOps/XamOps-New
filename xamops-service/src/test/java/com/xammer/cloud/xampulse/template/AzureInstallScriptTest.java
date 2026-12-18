@@ -28,6 +28,7 @@ class AzureInstallScriptTest {
     private static final String EC2_IDENTITY = "instance identity from IMDSv2 only (no IMDSv1 fallback)";
     private static final String AZURE_IDENTITY = "VM identity from Azure's instance metadata";
     private static final String RECHECK = "re-check every 30 minutes (Azure has no Systems Manager)";
+    private static final String GROUPS = "groups that appeared after the agent was installed";
 
     /** Title to text of each "# --- title ---" section, in order; key "" is the part before the first. */
     static Map<String, String> sections(String script) {
@@ -55,7 +56,7 @@ class AzureInstallScriptTest {
             assertEquals(ec2.get(t), azure.get(t), "section '" + t + "' differs from the EC2 installer's");
         }
         assertEquals(List.of("", "release signature", "what this run did, for Setup", "application tracing (Grafana Beyla, eBPF)",
-                        IMAGE, AZURE_IDENTITY, RECHECK, "ask the server whether this instance should have the agent (desired state)",
+                        IMAGE, AZURE_IDENTITY, RECHECK, GROUPS, "ask the server whether this instance should have the agent (desired state)",
                         "platform", "which release (staged rollout)", "install"),
                 List.copyOf(azure.keySet()), "a renamed or new section would escape the check above");
         Set<String> ec2Only = new java.util.HashSet<>(ec2.keySet());
@@ -123,6 +124,26 @@ class AzureInstallScriptTest {
                 assertFalse(top.contains(write), "section '" + before + "' writes outside a function before the lock: " + write);
             }
         }
+    }
+
+    @Test
+    void groupsThatAppearAfterTheInstallReachARunningAgent() {
+        // Docker installed after the agent: every later run found the agent up to date and stopped before the install
+        // added its user to the docker group, so the agent never got the Docker socket (seen on the first real VMs).
+        String groups = sections(AZURE).get(GROUPS);
+        String loop = "for g in adm systemd-journal docker; do";
+        assertTrue(sections(AZURE).get("install").contains(loop), "the groups the install adds");
+        assertTrue(groups.contains(loop), "the same groups as the install");
+        assertTrue(groups.contains("if id xampulse >/dev/null 2>&1; then"), "nothing to do before the agent's user exists");
+        assertTrue(groups.contains("! id -nG xampulse | tr ' ' '\\n' | grep -qx \"${g}\""), "a whole group name, not a prefix");
+        assertTrue(groups.contains("usermod -a -G \"${g}\" xampulse"), "added to, never replacing, the user's groups");
+        int joined = groups.indexOf("if [ -n \"${JOINED}\" ]; then");
+        int restart = groups.indexOf("systemctl try-restart xampulse-agent.service");
+        assertTrue(joined > 0 && restart > joined, "restarted only when a group was added");
+        assertFalse(groups.contains("systemctl restart"), "try-restart: an agent that is stopped stays stopped");
+        int section = AZURE.indexOf("# --- " + GROUPS);
+        assertTrue(AZURE.indexOf("flock -w 900 9") < section && section < AZURE.indexOf("\nANSWER=\"$(curl"),
+                "after the lock, and before a run that finds the agent up to date stops");
     }
 
     /** The lines of a section outside function bodies (a body runs only when called, after the lock). */

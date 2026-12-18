@@ -374,6 +374,29 @@ UNIT
   fi
 fi
 
+# --- groups that appeared after the agent was installed --------------------------------------------
+# The install below adds the agent's user to adm, systemd-journal and docker when those groups exist, but a run that
+# finds the agent up to date stops before that. Docker installed after the agent therefore left the agent without the
+# Docker socket (no container figures and no container logs) until the next release changed the agent. Every run adds
+# what is missing and restarts a running agent, which takes up its groups only when it starts; a stopped agent stays
+# stopped.
+if id xampulse >/dev/null 2>&1; then
+  JOINED=""
+  for g in adm systemd-journal docker; do
+    if getent group "${g}" >/dev/null 2>&1 && ! id -nG xampulse | tr ' ' '\n' | grep -qx "${g}"; then
+      if usermod -a -G "${g}" xampulse; then
+        JOINED="${JOINED} ${g}"
+      else
+        log "could not add the agent's user to the ${g} group"
+      fi
+    fi
+  done
+  if [ -n "${JOINED}" ]; then
+    log "the agent's user joined${JOINED}; restarting the agent so it can use them"
+    systemctl try-restart xampulse-agent.service >/dev/null 2>&1 || log "could not restart the agent"
+  fi
+fi
+
 # --- ask the server whether this instance should have the agent (desired state) --------------
 ANSWER="$(curl -fsS --max-time 10 -G "${DESIRED_STATE_URL}" \
   --data-urlencode "accountId=${ACCOUNT_ID}" --data-urlencode "instanceId=${INSTANCE_ID}" 2>/dev/null | tr -d '[:space:]' || true)"
