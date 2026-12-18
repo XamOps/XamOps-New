@@ -1,7 +1,8 @@
 # XamPulse on Azure: plan
 
-Date: 2026-12-17. Status: P1a and P1b are on `main` behind `xampulse.azure.enabled` (off); agent 1.9.0 is not
-released. P1c's backend, installer and screens are on `main` (flag off); P1d is next. Based on `main` at `2524e28be`.
+Date: 2026-12-17. Status: P1a, P1b and P1c are on `main` behind `xampulse.azure.enabled`, which is off in prod and
+on in UAT since 2026-12-18. Agent 1.9.0 is published (`releases/1.9.0`, not `latest`) and only Azure VMs install it.
+P1d is under way on two UAT test VMs. Based on `main` at `2524e28be`.
 
 ## Goal
 
@@ -343,4 +344,16 @@ Each step ends with a check on UAT and your OK before the next.
      - Screens: Setup has an Azure branch (no Storage or Trust), Hosts and Host 360 label Azure VMs, link the portal and
        have no AWS section, and the Overview timeline and plain-English search take `az-` hosts.
 4. **P1d verification:** real VMs on UAT, screenshots, then the flag on in prod.
+   - 2026-12-18, setup: UAT has `XAMPULSE_AZURE_ENABLED=true` and `XAMPULSE_RELEASE_AZURE_VERSION=1.9.0`. Two Ubuntu
+     22.04 test VMs are in the plan. The VM list, plan and Cloud Shell command worked as built.
+   - Found on the first install: every real proof was refused (`signature does not verify or is not PKCS#7`). Azure's
+     PKCS#7 has no signed attributes and puts `sha256WithRSAEncryption` in the digest algorithm fields, and
+     BouncyCastle cannot make a digest from that. The verifier now checks such a signature itself, as RSA with SHA-2
+     over the content (RFC 5652, 5.4). Signatures with signed attributes keep BouncyCastle's check. `AzureTestPki`
+     builds Azure's exact layout. `AzureAttestationRealDocumentTest` passes on a real capture (kept out of the
+     repository). The refusal is a 403, so the agent turned itself off. The re-check clears the marker on INSTALL.
+   - Also found: the installer started the re-check timer with `OnBootSec=2min`, which fires at once on a VM that has
+     been up longer than that. A second run then raced the first on `/opt/xampulse/*.new` and both failed. The
+     installer now takes a lock (`flock` on `/run/xampulse-install.lock`; a second run waits up to 15 minutes). The
+     timer's first run is 30 minutes after it starts (`OnActiveSec`), and the timer version is 2, so VMs rewrite it.
 5. **Phases 2, 3 and 4**, in that order unless you choose otherwise.

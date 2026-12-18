@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xammer.cloud.xampulse.service.platform.HostIds;
 import org.bouncycastle.asn1.cms.CMSObjectIdentifiers;
+import org.bouncycastle.asn1.nist.NISTObjectIdentifiers;
+import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
 import org.bouncycastle.cms.CMSException;
@@ -14,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
+import java.security.Signature;
 import java.security.cert.CertPathBuilder;
 import java.security.cert.CertStore;
 import java.security.cert.CollectionCertStoreParameters;
@@ -33,6 +36,7 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -40,7 +44,8 @@ import java.util.Set;
  * ({@code /metadata/attested/document?nonce=...}), a base64 PKCS#7 SignedData that carries the signed JSON.
  * The checks, in order, all must pass:
  * <ol>
- *   <li>one signer, whose certificate is in the signature, and the signature over the content verifies with it;</li>
+ *   <li>one signer, whose certificate is in the signature, and the signature over the content verifies with it (Azure
+ *       lays its signature out unusually, see {@link #signatureVerifies});</li>
  *   <li>that certificate names {@code metadata.azure.com} or a subdomain of it (public Azure; Microsoft's guidance);</li>
  *   <li>the signed nonce is the one this server issued, the document was created within the last ten minutes (five
  *       minutes of clock skew allowed) and has not expired;</li>
@@ -123,7 +128,7 @@ public class AzureAttestationVerifier {
                 throw new Rejected("signer certificate not in the signature");
             }
             signer = new JcaX509CertificateConverter().getCertificate(matches.iterator().next());
-            if (!si.verify(new JcaSimpleSignerInfoVerifierBuilder().build(signer))) {
+            if (!signatureVerifies(si, content, signer)) {
                 throw new Rejected("signature does not verify");
             }
         } catch (Rejected e) {
@@ -142,6 +147,44 @@ public class AzureAttestationVerifier {
         checkPath(signer);
         return identity;
     }
+
+    /**
+     * Whether the signer's signature over the content verifies with its certificate.
+     *
+     * <p>Azure's documents carry no signed attributes, and their SignerInfo names the signature algorithm
+     * ({@code sha256WithRSAEncryption}) where PKCS#7 names the digest ({@code sha256}), with {@code rsaEncryption} as the
+     * signature algorithm. BouncyCastle cannot make a digest from a signature algorithm and throws, so every real Azure
+     * proof was refused. Without signed attributes PKCS#7 signs the content itself (RFC 5652, section 5.4), so such a
+     * signature is checked here, as RSA with the named SHA-2 digest over the content. Any other algorithm is refused. A
+     * signature with signed attributes goes through BouncyCastle's standard check.
+     */
+    static boolean signatureVerifies(SignerInformation si, byte[] content, X509Certificate signer) throws Exception {
+        if (si.getSignedAttributes() != null) {
+            return si.verify(new JcaSimpleSignerInfoVerifierBuilder().build(signer));
+        }
+        String digest = si.getDigestAlgOID();
+        String algorithm = RSA_BY_DIGEST.getOrDefault(digest, RSA_BY_SIGNATURE.get(digest));
+        String encryption = si.getEncryptionAlgOID();
+        if (algorithm == null || !(RSA_ENCRYPTION.equals(encryption) || algorithm.equals(RSA_BY_SIGNATURE.get(encryption)))) {
+            throw new Rejected("unsupported signature algorithm " + digest + " / " + encryption);
+        }
+        Signature check = Signature.getInstance(algorithm);
+        check.initVerify(signer.getPublicKey());
+        check.update(content);
+        return check.verify(si.getSignature());
+    }
+
+    private static final String RSA_ENCRYPTION = PKCSObjectIdentifiers.rsaEncryption.getId();
+    /** A SignerInfo's digest algorithm, as PKCS#7 names it, to the RSA signature that uses it. */
+    private static final Map<String, String> RSA_BY_DIGEST = Map.of(
+            NISTObjectIdentifiers.id_sha256.getId(), "SHA256withRSA",
+            NISTObjectIdentifiers.id_sha384.getId(), "SHA384withRSA",
+            NISTObjectIdentifiers.id_sha512.getId(), "SHA512withRSA");
+    /** The RSA signature algorithms, as Azure names them in the digest field. */
+    private static final Map<String, String> RSA_BY_SIGNATURE = Map.of(
+            PKCSObjectIdentifiers.sha256WithRSAEncryption.getId(), "SHA256withRSA",
+            PKCSObjectIdentifiers.sha384WithRSAEncryption.getId(), "SHA384withRSA",
+            PKCSObjectIdentifiers.sha512WithRSAEncryption.getId(), "SHA512withRSA");
 
     /** The signer certificate's DNS names include metadata.azure.com or a subdomain of it. */
     static boolean namesMetadataService(X509Certificate cert) {

@@ -1,19 +1,33 @@
 package com.xammer.cloud.xampulse.service.azure;
 
 import org.bouncycastle.asn1.ASN1EncodableVector;
+import org.bouncycastle.asn1.ASN1Encoding;
+import org.bouncycastle.asn1.ASN1ObjectIdentifier;
+import org.bouncycastle.asn1.ASN1Set;
+import org.bouncycastle.asn1.DERNull;
+import org.bouncycastle.asn1.DEROctetString;
 import org.bouncycastle.asn1.DERSet;
 import org.bouncycastle.asn1.cms.Attribute;
 import org.bouncycastle.asn1.cms.AttributeTable;
 import org.bouncycastle.asn1.cms.CMSAttributes;
+import org.bouncycastle.asn1.cms.CMSObjectIdentifiers;
+import org.bouncycastle.asn1.cms.ContentInfo;
+import org.bouncycastle.asn1.cms.IssuerAndSerialNumber;
+import org.bouncycastle.asn1.cms.SignedData;
+import org.bouncycastle.asn1.cms.SignerIdentifier;
+import org.bouncycastle.asn1.cms.SignerInfo;
 import org.bouncycastle.asn1.cms.Time;
+import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.AccessDescription;
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.asn1.x509.AuthorityInformationAccess;
 import org.bouncycastle.asn1.x509.BasicConstraints;
 import org.bouncycastle.asn1.x509.Extension;
 import org.bouncycastle.asn1.x509.GeneralName;
 import org.bouncycastle.asn1.x509.GeneralNames;
 import org.bouncycastle.asn1.x509.KeyUsage;
+import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.X509v3CertificateBuilder;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder;
@@ -31,6 +45,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.PrivateKey;
+import java.security.Signature;
 import java.security.cert.X509Certificate;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -102,6 +117,37 @@ final class AzureTestPki {
         String sign(String json) throws Exception {
             return Base64.getEncoder().encodeToString(signDer(json.getBytes(StandardCharsets.UTF_8), true, this));
         }
+
+        /**
+         * The same, laid out exactly as Azure's metadata service lays it out (checked against a real document): no
+         * signed attributes, {@code sha256WithRSAEncryption} in both digest fields and {@code rsaEncryption} as the
+         * signature algorithm, the RSA signature made over the JSON itself.
+         */
+        String signAsAzure(String json) throws Exception {
+            return Base64.getEncoder().encodeToString(signWithoutAttributes(json.getBytes(StandardCharsets.UTF_8),
+                    PKCSObjectIdentifiers.sha256WithRSAEncryption, "SHA256withRSA", key, cert));
+        }
+    }
+
+    /**
+     * A SignedData with one SignerInfo and no signed attributes: {@code digestField} is written in both digest algorithm
+     * fields, and the signature is {@code algorithm} by {@code key} over the content, as for Azure's documents.
+     */
+    static byte[] signWithoutAttributes(byte[] content, ASN1ObjectIdentifier digestField, String algorithm, PrivateKey key,
+                                        X509Certificate cert) throws Exception {
+        Signature s = Signature.getInstance(algorithm);
+        s.initSign(key);
+        s.update(content);
+        AlgorithmIdentifier digest = new AlgorithmIdentifier(digestField, DERNull.INSTANCE);
+        X509CertificateHolder holder = new JcaX509CertificateHolder(cert);
+        SignerInfo signerInfo = new SignerInfo(
+                new SignerIdentifier(new IssuerAndSerialNumber(holder.getIssuer(), holder.getSerialNumber())),
+                digest, (ASN1Set) null, new AlgorithmIdentifier(PKCSObjectIdentifiers.rsaEncryption, DERNull.INSTANCE),
+                new DEROctetString(s.sign()), (ASN1Set) null);
+        SignedData signedData = new SignedData(new DERSet(digest),
+                new ContentInfo(CMSObjectIdentifiers.data, new DEROctetString(content)),
+                new DERSet(holder.toASN1Structure()), null, new DERSet(signerInfo));
+        return new ContentInfo(CMSObjectIdentifiers.signedData, signedData).getEncoded(ASN1Encoding.DER);
     }
 
     static byte[] signDer(byte[] content, boolean encapsulate, Signer... signers) throws Exception {

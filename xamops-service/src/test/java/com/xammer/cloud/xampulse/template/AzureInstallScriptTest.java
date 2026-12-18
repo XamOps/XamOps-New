@@ -94,11 +94,53 @@ class AzureInstallScriptTest {
         assertFalse(section.contains("curl"), "the copy it keeps is never replaced from the network");
         assertTrue(section.contains("install -m 0700 \"${SELF}\" \"${RECHECK}.new\""), "root-only copy of this very script");
         assertTrue(section.contains("OnUnitActiveSec=30min"), "the same cadence as the EC2 association");
-        assertTrue(section.contains("OnBootSec=2min"));
+        assertTrue(section.contains("OnActiveSec=30min"), "the first re-check comes 30 minutes after the timer starts");
+        // OnBootSec fires at once when the timer starts on a VM that has been up longer than that: the first re-check
+        // then ran while the command in Setup was still installing, and both runs failed (seen on the first real VMs).
+        assertFalse(section.contains("\nOnBootSec="), "starting the timer must not start a re-check");
+        assertTrue(section.contains("RECHECK_VERSION=\"2\""), "VMs set up with the old timer rewrite it");
+        assertTrue(section.contains("systemctl restart xampulse-recheck.timer"), "a rewritten timer is restarted, or the old schedule stays");
         assertTrue(section.contains("grep -qxF '# XamPulse agent installer for Azure VMs (Linux).'"),
                 "only a file that is this installer is kept");
         String skip = sections(AZURE).get("ask the server whether this instance should have the agent (desired state)");
         assertFalse(skip.contains("xampulse-recheck"), "SKIP removes the agent and keeps the re-check, so the VM can be added back");
+    }
+
+    @Test
+    void onlyOneRunInstallsAtATime() {
+        // Two runs at once (the re-check and the command in Setup) each removed the other's new files under /opt/xampulse.
+        String section = sections(AZURE).get(RECHECK);
+        int lock = section.indexOf("flock -w 900 9");
+        assertTrue(section.contains("exec 9>\"${INSTALL_LOCK}\""), "the lock is held on fd 9 until the script ends");
+        assertTrue(AZURE.contains("INSTALL_LOCK=\"/run/xampulse-install.lock\""));
+        assertTrue(lock > 0 && lock < section.indexOf("mkdir -p \"${RECHECK_DIR}\""), "taken before this run writes anything");
+        assertTrue(AZURE.indexOf("# --- " + RECHECK) < AZURE.indexOf("\nANSWER=\"$(curl"), "and before the install");
+        assertEquals(1, count(AZURE, "9>"), "fd 9 is used for nothing else");
+        for (String before : List.of("", "release signature", "what this run did, for Setup", "application tracing (Grafana Beyla, eBPF)",
+                IMAGE, AZURE_IDENTITY)) {
+            String top = topLevel(sections(AZURE).get(before));
+            for (String write : List.of("mkdir ", "install -m", "mv -f", "rm -f", "rm -rf", "cat >", ": >", "systemctl ")) {
+                assertFalse(top.contains(write), "section '" + before + "' writes outside a function before the lock: " + write);
+            }
+        }
+    }
+
+    /** The lines of a section outside function bodies (a body runs only when called, after the lock). */
+    private static String topLevel(String section) {
+        StringBuilder out = new StringBuilder();
+        boolean inFunction = false;
+        for (String line : section.split("\n", -1)) {
+            if (!inFunction && line.matches("^[a-z_]+\\(\\) \\{.*")) {
+                inFunction = !line.matches("^[a-z_]+\\(\\) \\{.*}\\s*$");
+                continue;
+            }
+            if (inFunction) {
+                inFunction = !line.equals("}");
+                continue;
+            }
+            out.append(line).append('\n');
+        }
+        return out.toString();
     }
 
     @Test

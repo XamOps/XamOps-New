@@ -297,15 +297,32 @@ INSTANCE_ID="az-${VM_ID}"
 # --- re-check every 30 minutes (Azure has no Systems Manager) -------------------------------------
 # On EC2 a Systems Manager association runs the installer again every 30 minutes: that is how a server gets a new
 # release, the tracer switch and removal from the plan. On an Azure VM this script keeps a copy of itself and a systemd
-# timer that runs the copy at boot and then every 30 minutes. The copy is never downloaded again: it fetches only
-# release files signed by XamOps and the INSTALL/SKIP answers, so what runs here is the script that was run here
-# first. Running a newer script by hand (the command in Setup) replaces it. Set up before the desired-state question,
-# so a VM that is added to the plan later installs the agent within 30 minutes.
+# timer that runs the copy every 30 minutes, the first time 30 minutes after the timer starts (at boot, or when this
+# script sets it up). The copy is never downloaded again: it fetches only release files signed by XamOps and the
+# INSTALL/SKIP answers, so what runs here is the script that was run here first. Running a newer script by hand (the
+# command in Setup) replaces it. Set up before the desired-state question, so a VM that is added to the plan later
+# installs the agent within 30 minutes.
+#
+# One run at a time. Every run writes the same files under INSTALL_DIR, so a re-check that started while the command
+# in Setup was still installing made both runs fail (each removed the other's new files). A second run waits for the
+# first, up to 15 minutes, and otherwise stops: the next re-check tries again. Everything above only reads.
+INSTALL_LOCK="/run/xampulse-install.lock"
+if command -v flock >/dev/null 2>&1; then
+  exec 9>"${INSTALL_LOCK}"
+  if ! flock -w 900 9; then
+    log "another XamPulse install has been running for 15 minutes; this run stops and the next re-check tries again"
+    exit 0
+  fi
+else
+  log "flock is not installed, so two runs at the same time are not kept apart"
+fi
 RECHECK_DIR="/usr/local/lib/xampulse"
 RECHECK="${RECHECK_DIR}/xampulse-azure-install.sh"
 RECHECK_UNIT="/etc/systemd/system/xampulse-recheck.service"
 RECHECK_TIMER="/etc/systemd/system/xampulse-recheck.timer"
-RECHECK_VERSION="1"
+# 2: the timer no longer fires as soon as it starts (it had OnBootSec=2min, which fires at once on a VM that has been up
+# longer than that, so the first re-check raced the run that set it up).
+RECHECK_VERSION="2"
 SELF="${BASH_SOURCE[0]:-$0}"
 if [ ! -f "${SELF}" ] || ! head -n 2 "${SELF}" | grep -qxF '# XamPulse agent installer for Azure VMs (Linux).'; then
   log "the 30-minute re-check is not set up: run this script from a file (the command in Setup), not through a pipe"
@@ -318,8 +335,10 @@ else
     install -m 0700 "${SELF}" "${RECHECK}.new"
     mv -f "${RECHECK}.new" "${RECHECK}"
   fi
+  RECHECK_CHANGED=""
   if ! grep -qx "# xampulse-recheck-version: ${RECHECK_VERSION}" "${RECHECK_UNIT}" 2>/dev/null \
      || ! grep -qx "# xampulse-recheck-version: ${RECHECK_VERSION}" "${RECHECK_TIMER}" 2>/dev/null; then
+    RECHECK_CHANGED="yes"
     cat > "${RECHECK_UNIT}" <<UNIT
 # xampulse-recheck-version: ${RECHECK_VERSION}
 [Unit]
@@ -334,10 +353,10 @@ UNIT
     cat > "${RECHECK_TIMER}" <<UNIT
 # xampulse-recheck-version: ${RECHECK_VERSION}
 [Unit]
-Description=XamPulse re-check at boot and every 30 minutes
+Description=XamPulse re-check every 30 minutes
 
 [Timer]
-OnBootSec=2min
+OnActiveSec=30min
 OnUnitActiveSec=30min
 RandomizedDelaySec=5min
 
@@ -346,7 +365,13 @@ WantedBy=timers.target
 UNIT
     systemctl daemon-reload
   fi
-  systemctl enable --now xampulse-recheck.timer >/dev/null 2>&1 || log "could not start the re-check timer"
+  systemctl enable xampulse-recheck.timer >/dev/null 2>&1 || true
+  if [ -n "${RECHECK_CHANGED}" ]; then
+    # A timer that was already running keeps its old schedule until it is restarted.
+    systemctl restart xampulse-recheck.timer >/dev/null 2>&1 || log "could not start the re-check timer"
+  else
+    systemctl start xampulse-recheck.timer >/dev/null 2>&1 || log "could not start the re-check timer"
+  fi
 fi
 
 # --- ask the server whether this instance should have the agent (desired state) --------------
