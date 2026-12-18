@@ -6,6 +6,7 @@ import com.xammer.cloud.xampulse.domain.XpAccountConfig;
 import com.xammer.cloud.xampulse.dto.XpAccountRef;
 import com.xammer.cloud.xampulse.dto.XpAccountState;
 import com.xammer.cloud.xampulse.repository.XpAccountConfigRepository;
+import com.xammer.cloud.xampulse.service.platform.XpClouds;
 import com.xammer.cloud.xampulse.service.query.XamPulseAccessGuard;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -19,7 +20,10 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** AWS accounts the caller can use, with their XamPulse state. Numeric ids, so the UI never guesses them. */
+/**
+ * Accounts the caller can use (AWS, and Azure while it is on), with their XamPulse state. Numeric ids, so the UI never
+ * guesses them.
+ */
 @RestController("xpAccountsController")
 @RequestMapping("/api/xamops/xampulse")
 @ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
@@ -36,12 +40,17 @@ public class XamPulseAccountsController {
     @GetMapping("/accounts")
     @PreAuthorize(XamPulseRoles.VIEWER)
     public List<XpAccountRef> accounts(@AuthenticationPrincipal ClientUserDetails user) {
-        List<CloudAccount> accounts = guard.accessibleAwsAccounts(user);
+        List<CloudAccount> accounts = guard.accessibleAccounts(user);
         Map<Long, XpAccountConfig> byId = configs.findByCloudAccountIdIn(accounts.stream().map(CloudAccount::getId).toList())
                 .stream().collect(Collectors.toMap(XpAccountConfig::getCloudAccountId, Function.identity()));
         return accounts.stream().map(a -> {
             XpAccountConfig c = byId.get(a.getId());
             XpAccountState state = c == null ? XpAccountState.NOT_SET_UP : parse(c.getState());
+            if (XpClouds.isAzure(a)) {
+                String sub = a.getAzureSubscriptionId();
+                return new XpAccountRef(a.getId(), null, a.getAccountName() == null ? sub : a.getAccountName(), state, false,
+                        XpAccountRef.AZURE, sub);
+            }
             return new XpAccountRef(a.getId(), a.getAwsAccountId(), a.getAccountName() == null ? a.getAwsAccountId() : a.getAccountName(),
                     state, false);
         }).toList();

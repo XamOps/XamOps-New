@@ -132,6 +132,20 @@ class ThrottleRadarServiceTest {
     }
 
     @Test
+    void anAzureSpotEvictionSaysAzureAndNeverEc2() {
+        Inputs in = new Inputs(Map.of(), Map.of(), Map.of(), null, Map.of(), Map.of(), null, null,
+                new Latest(1, Map.of("action", "evict", "time", "2026-12-17T10:02:00Z")), null, Map.of(), Map.of(), null);
+        XpHostLimits l = ThrottleRadarService.evaluate("az-0a1b2c3d-0000-4000-8000-00000000abcd", FROM, TO, in, null);
+        Finding spot = only(l, "spot_interruption");
+        assertEquals("Azure will evict this Spot VM at 2026-12-17T10:02:00Z", spot.title());
+        assertEquals("AZURE", spot.source());
+        assertFalse(spot.title().contains("AWS") || spot.detail().contains("EC2"), spot.detail());
+        assertEquals("LIMITED", states(l).get("spot"));
+        XpHostLimits none = ThrottleRadarService.evaluate("az-0a1b2c3d-0000-4000-8000-00000000abcd", FROM, TO, empty(), null);
+        assertTrue(none.signals().stream().filter(sg -> sg.code().equals("spot")).findFirst().orElseThrow().note().contains("Scheduled Events"));
+    }
+
+    @Test
     void ebsSaysWhetherTheInstanceOrTheVolumeIsTheCap() {
         Instant fetched = Instant.parse("2026-11-12T10:55:00Z");
         Inputs in = new Inputs(Map.of(), Map.of(), Map.of(), null, Map.of(), Map.of(), null, null, null, null,

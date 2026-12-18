@@ -325,7 +325,11 @@ public class PredefinedHostSignals {
         return out;
     }
 
-    /** EC2's notices from instance metadata: a Spot interruption, a rebalance recommendation, scheduled maintenance. */
+    /**
+     * EC2's notices from instance metadata: a Spot interruption, a rebalance recommendation, scheduled maintenance. On an
+     * Azure VM the agent reports Azure Scheduled Events as the same series: Preempt as the Spot notice (action
+     * {@code evict}), Freeze, Reboot, Redeploy and Terminate as scheduled maintenance.
+     */
     static List<Hit> ec2Events(List<Map<String, Object>> rows) {
         Map<String, List<String>> byHost = new TreeMap<>();
         for (Map<String, Object> r : rows) {
@@ -334,8 +338,11 @@ public class PredefinedHostSignals {
                 continue;
             }
             Map<String, String> l = labels(Rows.s(r, "labels_key"));
+            boolean azure = com.xammer.cloud.xampulse.service.platform.HostIds.isAzure(Rows.s(r, "instance_id"));
             String what = switch (Rows.s(r, "metric")) {
-                case "xp.ec2.spot.interruption" -> "Spot interruption notice" + (l.containsKey("action") ? " (" + l.get("action")
+                case "xp.ec2.spot.interruption" -> azure
+                        ? "Spot eviction notice" + (l.containsKey("time") ? " (evicted at " + l.get("time") + ")" : "")
+                        : "Spot interruption notice" + (l.containsKey("action") ? " (" + l.get("action")
                         + (l.containsKey("time") ? " at " + l.get("time") : "") + ")" : "");
                 case "xp.ec2.rebalance_recommendation" -> "rebalance recommendation (elevated Spot interruption risk)";
                 case "xp.ec2.maintenance.scheduled" -> Math.round(v) + " scheduled maintenance event" + (Math.round(v) == 1 ? "" : "s");
@@ -346,7 +353,9 @@ public class PredefinedHostSignals {
             }
         }
         List<Hit> out = new ArrayList<>();
-        byHost.forEach((host, what) -> out.add(new Hit(PredefinedAlertCatalog.EC2_EVENT, host, "EC2 notice: " + String.join("; ", what) + ".")));
+        byHost.forEach((host, what) -> out.add(new Hit(PredefinedAlertCatalog.EC2_EVENT, host,
+                (com.xammer.cloud.xampulse.service.platform.HostIds.isAzure(host) ? "Azure notice: " : "EC2 notice: ")
+                        + String.join("; ", what) + ".")));
         return out;
     }
 

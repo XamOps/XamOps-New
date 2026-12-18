@@ -142,7 +142,7 @@ class AzureEnrollmentFlowTest {
     }
 
     private static AzureVmDirectory.AzureVm vm(String location) {
-        return new AzureVmDirectory.AzureVm(VM, "xp-web-1", "rg", location, "Standard_B2s", "Linux", "/subscriptions/s/vm", Map.of());
+        return new AzureVmDirectory.AzureVm(VM, "xp-web-1", "rg", location, "Standard_B2s", "Linux", "/subscriptions/s/vm", Map.of(), "running");
     }
 
     private static EnrollRequest azure(String nonce) {

@@ -10,10 +10,14 @@ import com.xammer.cloud.xampulse.dto.XpAgentInfo;
 import com.xammer.cloud.xampulse.dto.XpInstanceCandidate;
 import com.xammer.cloud.xampulse.repository.XpAccountRegionRepository;
 import com.xammer.cloud.xampulse.repository.XpAgentRepository;
+import com.xammer.cloud.xampulse.service.azure.AzureVmDirectory;
+import com.xammer.cloud.xampulse.service.platform.HostIds;
+import com.xammer.cloud.xampulse.service.platform.XpClouds;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.ec2.Ec2Client;
@@ -31,12 +35,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
  * EC2 instances an account could observe, grouped by region. Reads the existing inventory plane (honouring
  * {@code isFresh}) and falls back to a live describe through the connection role when the plane is stale. Adds
- * the SSM-managed flag, whether the plan covers the instance, and the agent's last-seen state.
+ * the SSM-managed flag, whether the plan covers the instance, and the agent's last-seen state. For an Azure account the
+ * candidates are the subscription's VMs as Azure lists them ({@link AzureVmDirectory}), with host ids {@code az-<vmId>}.
  */
 @Service("xpInstanceCandidateService")
 @ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
@@ -59,6 +65,14 @@ public class InstanceCandidateService {
     private final AwsClientProvider aws;
     private final XpAgentRepository agents;
     private final XpAccountRegionRepository regions;
+
+    private AzureVmDirectory azureVms;
+
+    /** Present only while {@code xampulse.azure.enabled} is on. */
+    @Autowired(required = false)
+    public void setAzureVms(AzureVmDirectory azureVms) {
+        this.azureVms = azureVms;
+    }
 
     public InstanceCandidateService(InventoryProjectionService inventory, AwsClientProvider aws, XpAgentRepository agents,
                                     XpAccountRegionRepository regions) {
@@ -227,6 +241,9 @@ public class InstanceCandidateService {
 
     /** All candidates for an account with scope and agent state, sorted by region then name. */
     public List<XpInstanceCandidate> candidates(CloudAccount account) {
+        if (XpClouds.isAzure(account)) {
+            return azureCandidates(account);
+        }
         Snapshot s = snapshot(account);
         Map<String, XpAgent> agentById = new HashMap<>();
         agents.findByCloudAccountId(account.getId()).forEach(a -> agentById.put(a.getInstanceId(), a));
@@ -244,6 +261,70 @@ public class InstanceCandidateService {
         out.sort(Comparator.comparing(XpInstanceCandidate::region, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(XpInstanceCandidate::name, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
         return out;
+    }
+
+    /**
+     * The subscription's VMs as last listed, never read on this thread (empty until the first list arrives, and while
+     * Azure is off). The state is the VM's power state ({@code running}, {@code stopped}, {@code deallocated}, ...),
+     * {@code unknown} when Azure did not say. Systems Manager does not apply, so {@code ssmManaged} is null.
+     */
+    private List<XpInstanceCandidate> azureCandidates(CloudAccount account) {
+        if (azureVms == null) {
+            return List.of();
+        }
+        Map<String, XpAgent> agentById = new HashMap<>();
+        agents.findByCloudAccountId(account.getId()).forEach(a -> agentById.put(a.getInstanceId(), a));
+        Map<String, XpAccountRegion> regionRows = new HashMap<>();
+        regions.findByCloudAccountId(account.getId()).forEach(r -> regionRows.put(r.getRegion(), r));
+        Instant now = Instant.now();
+        List<XpInstanceCandidate> out = new ArrayList<>();
+        Set<String> listed = new HashSet<>();
+        for (AzureVmDirectory.AzureVm vm : azureVms.list(account).vms()) {
+            if (!HostIds.isGuid(vm.vmId())) {
+                continue;
+            }
+            String hostId = HostIds.forAzureVm(vm.vmId());
+            listed.add(hostId);
+            XpAgent a = agentById.get(hostId);
+            Seen seen = new Seen(hostId, vm.name() == null ? hostId : vm.name(), vm.location(),
+                    vm.powerState() == null ? "unknown" : vm.powerState(), vm.tags(), azurePlatform(vm.osType()));
+            out.add(new XpInstanceCandidate(hostId, seen.name(), seen.region(), seen.platform(), seen.state(), seen.tags(),
+                    null, inScope(regionRows.get(vm.location()), seen, false), levelOf(a), agentInfo(a, now)));
+        }
+        // VMs the plan names or that have an agent, but that the list does not show (not read yet, the read failing, or
+        // the VM deleted in Azure): still rows, so Agents shows them and their collection level can be changed.
+        TreeMap<String, String> unlisted = new TreeMap<>();
+        for (XpAccountRegion row : regionRows.values()) {
+            for (String id : targetIds(row)) {
+                if (HostIds.isAzure(id) && !listed.contains(id)) {
+                    unlisted.put(id, row.getRegion());
+                }
+            }
+        }
+        agentById.forEach((id, a) -> {
+            if (HostIds.isAzure(id) && !listed.contains(id)) {
+                unlisted.putIfAbsent(id, a.getRegion());
+            }
+        });
+        unlisted.forEach((hostId, location) -> {
+            XpAgent a = agentById.get(hostId);
+            Seen seen = new Seen(hostId, hostId, location, "unknown", Map.of(), null);
+            out.add(new XpInstanceCandidate(hostId, hostId, location, null, "unknown", Map.of(), null,
+                    inScope(regionRows.get(location), seen, false), levelOf(a), agentInfo(a, now)));
+        });
+        return out; // listed VMs by location, then name; the unlisted ones after them, by id
+    }
+
+    private static String levelOf(XpAgent a) {
+        return a == null || a.getCollectionLevel() == null ? "T1" : a.getCollectionLevel();
+    }
+
+    /** LINUX or WINDOWS from Azure's osType; null when Azure did not say. */
+    static String azurePlatform(String osType) {
+        if (osType == null) {
+            return null;
+        }
+        return "windows".equalsIgnoreCase(osType) ? "WINDOWS" : "linux".equalsIgnoreCase(osType) ? "LINUX" : null;
     }
 
     /** Whether the plan on this region row covers the instance. */

@@ -860,13 +860,15 @@
                 <directory>src/main/resources</directory>
             </resource>
             <!-- XamPulse: ship the onboarding templates and install snippets so the backend reads the real files
-                 (template hash, trust panel grants, served install script) and they cannot drift from the repo. -->
+                 (template hash, trust panel grants, served install scripts for EC2 and Azure) and they cannot drift
+                 from the repo. -->
             <resource>
                 <directory>../cloudformation</directory>
                 <includes>
                     <include>xamops-xampulse*.yml</include>
                     <include>xamops-readonly-role.yml</include>
                     <include>xampulse/ssm-snippets/*</include>
+                    <include>xampulse/azure/*</include>
                 </includes>
                 <targetPath>xampulse/templates</targetPath>
             </resource>

@@ -22,6 +22,6 @@ public class XamPulseStatusController {
 
     @GetMapping("/status")
     public XpStatus status() {
-        return new XpStatus(props.isEnabled(), false);
+        return new XpStatus(props.isEnabled(), false, props.isEnabled() && props.getAzure().isEnabled());
     }
 }

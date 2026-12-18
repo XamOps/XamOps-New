@@ -1023,9 +1023,9 @@ class OnboardingServicesTest {
         azure.setAzureSubscriptionId("11111111-2222-4333-8444-555555555555");
         clearInvocations(configs);
         assertEquals(List.of(), watcher.refresh(azure, 8L));
-        verifyNoInteractions(reader);
-        verify(configs, never()).findByCloudAccountIdForUpdate(any());
+        verifyNoInteractions(reader); // its state follows its agents: AzureAccountStateTest
 
+        clearInvocations(configs);
         com.xammer.cloud.domain.CloudAccount brokenAws = new com.xammer.cloud.domain.CloudAccount();
         brokenAws.setId(8L);
         brokenAws.setProvider("AWS"); // no AWS account id: a broken onboarding must keep failing where it shows

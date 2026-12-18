@@ -76,6 +76,17 @@ class PredefinedHostSignalsTest {
         assertEquals("EC2 notice: 2 scheduled maintenance events.", hits.get(1).text());
     }
 
+    @Test
+    void anAzureVmsScheduledEventsAreWordedForAzure() {
+        String vm = "az-0a1b2c3d-0000-4000-8000-00000000abcd";
+        List<PredefinedHostSignals.Hit> hits = PredefinedHostSignals.ec2Events(List.of(
+                latest(vm, "xp.ec2.spot.interruption", "action=evict,time=2026-12-17T10:02:00Z", 1),
+                latest(vm, "xp.ec2.maintenance.scheduled", "", 1)));
+        assertEquals(1, hits.size());
+        assertEquals("Azure notice: Spot eviction notice (evicted at 2026-12-17T10:02:00Z); 1 scheduled maintenance event.",
+                hits.get(0).text(), "never \"EC2\" for an Azure VM");
+    }
+
     private static Map<String, Object> group(String instance, String jvm, Object... kv) {
         Map<String, Object> r = new HashMap<>();
         r.put("g0", instance);

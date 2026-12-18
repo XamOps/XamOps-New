@@ -307,7 +307,7 @@ public class IncidentService {
     }
 
     private XpIncident find(ClientUserDetails user, Long id) {
-        List<Long> accessible = guard.accessibleAwsAccounts(user).stream().map(a -> a.getId()).toList();
+        List<Long> accessible = guard.accessibleAccounts(user).stream().map(a -> a.getId()).toList();
         return incidents.findByIdAndCloudAccountIdIn(id, accessible).orElseThrow(XamPulseException::notFound);
     }
 

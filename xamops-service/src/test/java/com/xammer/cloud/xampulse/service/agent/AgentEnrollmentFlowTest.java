@@ -452,6 +452,11 @@ class AgentEnrollmentFlowTest {
         assertEquals("UPGRADE", r.command());
         assertEquals("1.1.0", r.upgradeTo());
         assertEquals("NONE", withLatest.heartbeat(agent, hb("1.1.0")).command());
+        // An Azure VM installs the release named for Azure, never the latest one: an older latest cannot enrol there.
+        String ec2 = agent.getInstanceId();
+        agent.setInstanceId("az-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        assertEquals("NONE", withLatest.heartbeat(agent, hb("1.0.0")).command());
+        agent.setInstanceId(ec2);
         // Once the staged rollout names a stable release, the install document alone moves agents between versions.
         props.getRelease().setStableVersion("1.0.0");
         assertEquals("NONE", withLatest.heartbeat(agent, hb("1.0.0")).command());

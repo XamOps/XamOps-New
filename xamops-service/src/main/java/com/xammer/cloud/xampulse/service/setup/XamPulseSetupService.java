@@ -121,7 +121,9 @@ public class XamPulseSetupService {
                 .map(c -> new XpBucketRef(c.getBucketName(), c.getBucketRegion(), c.getBucketMode())).orElse(null);
         return new XpSetupOverview(state, false, cfg.map(XpAccountConfig::getHomeRegion).orElse(null), bucket, regionOut,
                 new XpSetupInstances(total, ssm, inScope, enrolled, reporting, notCovered), coverage, last,
-                archiveStatus(cfg.orElse(null)), cfg.map(XamPulseSetupService::appTracingOf).orElse(true),
+                com.xammer.cloud.xampulse.service.platform.XpClouds.isAzure(account)
+                        ? new XpSetupOverview.XpArchiveStatus("OFF", 0, null, null) // S3 only; Azure Blob is planned
+                        : archiveStatus(cfg.orElse(null)), cfg.map(XamPulseSetupService::appTracingOf).orElse(true),
                 cfg.map(XamPulseSetupService::traceHeadersOf).orElse(false));
     }
 
@@ -524,7 +526,8 @@ public class XamPulseSetupService {
     @Transactional
     public XpInstanceCandidate updateCollection(CloudAccount account, String instanceId, XpCollectionUpdate update,
                                                 ClientUserDetails user, String ip) {
-        if (instanceId == null || !SetupPlanValidator.INSTANCE_ID.matcher(instanceId).matches()) {
+        // An EC2 instance or an Azure VM: the collection level and the pause work the same on both.
+        if (!com.xammer.cloud.xampulse.service.platform.HostIds.isHost(instanceId)) {
             throw XamPulseException.notFound();
         }
         if (update == null || (update.level() != null && !Set.of("T0", "T1", "T2").contains(update.level()))) {

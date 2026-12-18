@@ -4,6 +4,7 @@ import com.xammer.cloud.xampulse.config.XamPulseProperties;
 import com.xammer.cloud.xampulse.domain.XpReleaseHalt;
 import com.xammer.cloud.xampulse.repository.XpAgentRepository;
 import com.xammer.cloud.xampulse.repository.XpReleaseHaltRepository;
+import com.xammer.cloud.xampulse.service.platform.HostIds;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -33,6 +34,8 @@ import java.util.regex.Pattern;
  *       servers are sent back to the stable release on their next install run. Scale-ins and terminations fall on both
  *       groups alike, because the cohort is a random split; the canary accounts are left out of the comparison for that
  *       reason (one Auto Scaling group scaling in would look like a failure).</li>
+ *   <li>Azure VMs are not part of the staged rollout: they install {@link #azureVersion}, because only agents from
+ *       {@link #MIN_AZURE_AGENT} on can enrol on Azure. They are left out of the comparison too.</li>
  * </ul>
  */
 @Service("xpReleaseRolloutService")
@@ -42,11 +45,14 @@ public class ReleaseRolloutService {
     public static final String UNKNOWN = "UNKNOWN";
     /** The same rule as the installer's: a plain name that is safe in a URL path, never a path itself. */
     static final Pattern VERSION = Pattern.compile("^[A-Za-z0-9._-]{1,32}$");
+    private static final Pattern NUMBERED = Pattern.compile("^(\\d{1,6})\\.(\\d{1,6})\\.(\\d{1,6})(?:[-+.].*)?$");
     /** Servers that reported within this window are compared; older silence predates the release. */
     static final Duration WINDOW = Duration.ofHours(6);
     /** Agents heartbeat every minute: 15 minutes without one is a server that stopped reporting. */
     static final Duration SILENT_AFTER = Duration.ofMinutes(15);
     private static final Duration HALT_CACHE = Duration.ofMinutes(1);
+    /** The first agent release that can enrol on an Azure VM. */
+    public static final String MIN_AZURE_AGENT = "1.9.0";
     private static final Logger log = LoggerFactory.getLogger(ReleaseRolloutService.class);
 
     private final XamPulseProperties.Release cfg;
@@ -71,19 +77,66 @@ public class ReleaseRolloutService {
 
     /** The release folder this server should install, or {@code UNKNOWN} when no release is pinned. */
     public String versionFor(String awsAccountId, String instanceId) {
+        if (HostIds.isAzure(instanceId)) {
+            String azure = azureVersion();
+            return azure == null ? UNKNOWN : azure;
+        }
         String stable = validVersion(cfg.getStableVersion());
         if (stable == null) {
             return UNKNOWN;
         }
         String candidate = validVersion(cfg.getCandidateVersion());
         if (candidate == null || candidate.equals(stable) || awsAccountId == null || !awsAccountId.matches("^\\d{12}$")
-                || instanceId == null || !SetupPlanValidator.INSTANCE_ID.matcher(instanceId).matches()) {
+                || !HostIds.isEc2(instanceId)) {
             return stable;
         }
         if (!inCohort(awsAccountId, instanceId, candidate) || halted(candidate)) {
             return stable;
         }
         return candidate;
+    }
+
+    /**
+     * The release Azure VMs install: {@code xampulse.release.azure-version} when it is set, otherwise the stable release
+     * once that is {@link #MIN_AZURE_AGENT} or later. Null when neither names one: Azure installers then install
+     * nothing, since latest/ may hold an agent that cannot enrol on Azure.
+     */
+    public String azureVersion() {
+        String pinned = validVersion(cfg.getAzureVersion());
+        if (pinned != null) {
+            return pinned;
+        }
+        String stable = validVersion(cfg.getStableVersion());
+        return stable != null && atLeast(stable, MIN_AZURE_AGENT) ? stable : null;
+    }
+
+    /**
+     * True when version {@code v} is {@code min} or later, compared as dot-separated numbers ("1.10.0" is after
+     * "1.9.0"). A version that does not start with three numbers (a test build's name) is never "later".
+     */
+    static boolean atLeast(String v, String min) {
+        int[] a = numbers(v);
+        int[] b = numbers(min);
+        if (a == null || b == null) {
+            return false;
+        }
+        for (int i = 0; i < 3; i++) {
+            if (a[i] != b[i]) {
+                return a[i] > b[i];
+            }
+        }
+        // The same three numbers: a pre-release (1.9.0-rc1) comes before its release, as in semver.
+        return a[3] == 0 || b[3] == 1;
+    }
+
+    /** major, minor, patch, and 1 for a pre-release ({@code -} suffix); null when {@code v} is not a version. */
+    private static int[] numbers(String v) {
+        java.util.regex.Matcher m = NUMBERED.matcher(v == null ? "" : v);
+        if (!m.matches()) {
+            return null;
+        }
+        boolean pre = v.length() > m.end(3) && v.charAt(m.end(3)) == '-';
+        return new int[]{Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)), pre ? 1 : 0};
     }
 
     boolean inCohort(String awsAccountId, String instanceId, String candidate) {
@@ -131,8 +184,8 @@ public class ReleaseRolloutService {
         Instant silentBefore = now.minus(SILENT_AFTER);
         int cohort = 0, cohortSilent = 0, rest = 0, restSilent = 0;
         for (XpAgentRepository.RolloutSample s : samples) {
-            if (s.getInstanceId() == null || s.getLastSeenAt() == null || cfg.getCanaryAwsAccounts().contains(s.getAwsAccountId())) {
-                continue;
+            if (!HostIds.isEc2(s.getInstanceId()) || s.getLastSeenAt() == null || cfg.getCanaryAwsAccounts().contains(s.getAwsAccountId())) {
+                continue; // Azure VMs run azureVersion(), not the candidate
             }
             boolean silent = s.getLastSeenAt().isBefore(silentBefore);
             if (inPercentCohort(s.getInstanceId(), candidate)) {

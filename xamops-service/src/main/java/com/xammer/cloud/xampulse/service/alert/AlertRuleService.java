@@ -89,7 +89,7 @@ public class AlertRuleService {
     }
 
     private XpAlertRule find(ClientUserDetails user, Long id) {
-        List<Long> accessible = guard.accessibleAwsAccounts(user).stream().map(a -> a.getId()).toList();
+        List<Long> accessible = guard.accessibleAccounts(user).stream().map(a -> a.getId()).toList();
         return repo.findByIdAndCloudAccountIdIn(id, accessible).orElseThrow(XamPulseException::notFound);
     }
 

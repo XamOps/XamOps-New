@@ -1,7 +1,7 @@
 # XamPulse on Azure: plan
 
-Date: 2026-12-17. Status: P1a is on `main` behind `xampulse.azure.enabled` (off); P1b's code is built and tested,
-not released; P1c onwards not started. Based on `main` at `2524e28be`.
+Date: 2026-12-17. Status: P1a and P1b are on `main` behind `xampulse.azure.enabled` (off); agent 1.9.0 is not
+released. P1c's backend, installer and screens are on `main` (flag off); P1d is next. Based on `main` at `2524e28be`.
 
 ## Goal
 
@@ -77,20 +77,26 @@ So the work is:
 
 ### 1.2 Installer
 
-- **Azure branch in `install-linux.sh`.**
-  - Read the identity from Azure's metadata service.
-  - Ask desired state with `provider=azure&subscriptionId=…&vmId=…`.
-  - Keep the same release signature check, the same systemd unit and the same sandbox.
-  - Served at `/agentinstall/xampulse.sh`, as now.
+- **A separate `install-linux-azure.sh`** (changed in P1c from "a branch in `install-linux.sh`").
+  - The AWS installer is embedded byte for byte in four CloudFormation templates, and each account's template hash is
+    stored. Any edit to it would flag every AWS stack as out of date, so it stays untouched.
+  - The Azure file shares every section with it except the header, the identity and the login-owner check, plus a new
+    re-check section. A test fails if a shared section drifts.
+  - Identity from Azure's metadata service (`subscriptionId`, `vmId`; no proxy, `Metadata: true`).
+  - Desired state is asked with the same parameters as on AWS: `accountId=<subscription>&instanceId=az-<vmId>`.
+  - Same release signature check, systemd unit and sandbox.
+  - Served at `/agentinstall/xampulse-azure.sh`, only while the flag is on (404 otherwise).
 - **How it runs.**
   - Setup generates an Azure Cloud Shell command for the chosen VMs: `az vm run-command invoke … --command-id RunShellScript`.
   - It also offers a one-line `curl` for a single VM.
   - The customer runs it, so XamOps keeps Reader only.
 - **Staying in step without SSM.**
   - On AWS, the SSM association re-runs the installer, which handles updates, the tracer on/off and removal.
-  - On Azure, the installer leaves a local reconcile script plus a systemd timer (at boot, then daily).
-  - The reconcile script is installed once and never downloaded again. It only fetches signed release files and the
-    INSTALL/SKIP answers, so the customer reviews one fixed script.
+  - On Azure, the installer copies itself to `/usr/local/lib/xampulse/xampulse-azure-install.sh` and adds a systemd
+    timer (2 minutes after boot, then every 30 minutes, up to 5 minutes' jitter). Changed in P1c from "daily", so
+    a tracer switch or a removal from the plan lands within the half hour, as SSM's does on AWS.
+  - The copy is never downloaded again. It only fetches signed release files and the INSTALL/SKIP answers, so the
+    customer reviews one fixed script. A SKIP answer leaves the timer in place, so adding the VM back later works.
   - Removing a VM from the plan then uninstalls the agent there, as on AWS.
 
 ### 1.3 Backend (`xamops-service`)
@@ -308,5 +314,33 @@ Each step ends with a check on UAT and your OK before the next.
    - For P1c: ThrottleRadar and the alert wording say "AWS will … this Spot instance" and "EC2 issued …". Azure hosts
      need their own wording ("Azure will evict this Spot VM").
 3. **P1c installer and screens:** installer branch, reconcile timer, desired state, Setup "Add Azure VMs", host screens.
+   - Status 2026-12-18: backend, installer and screens on `main`, flag off.
+     - The installer is a separate file (see 1.2), with a 30-minute re-check.
+     - Desired state answers `UNKNOWN` (the installer changes nothing) for an `az-` host while the flag is off or no
+       Azure release is named, never `SKIP`, so turning the flag off never uninstalls anything.
+     - The Azure release is its own setting, `xampulse.release.azure-version` (`XAMPULSE_RELEASE_AZURE_VERSION`). With
+       it empty, Azure VMs get the stable release only if it is 1.9.0 or later. The auto-halt compares EC2 servers
+       only, and the heartbeat never offers an Azure VM the AWS upgrade.
+     - Azure setup: `GET /accounts/{id}/azure/setup` and `PUT /azure/plan`. The plan takes VM ids, keeps one
+       `INSTANCES` row per location, refuses non-Linux VMs and ids Azure did not list, and answers 409 until the first
+       VM list has been read. The commands are a Cloud Shell loop over `az vm run-command invoke`, a one-VM `curl`, and an
+       uninstall. Names outside Azure's resource-group and VM-name rules are left out of the command, not quoted.
+     - The account state comes from the agents (no stack): PLANNED, VERIFYING, then CONNECTED or DEGRADED.
+     - A deleted VM's incidents close after three complete lists that lack it.
+     - Spot and maintenance wording on Azure hosts says Azure and Scheduled Events, never EC2.
+     - Read errors from Azure are shown as SIGN_IN, ACCESS, THROTTLED or UNAVAILABLE with XamOps' own text, never
+       Azure's message.
+     - Not yet checked against real Azure: the power-state read (`statusOnly` list). P1d checks it.
+   - After `/code-review high`:
+     - Throttle Radar answers for Azure VMs (`/hosts/{id}/limits`), from the agent's data only; the AWS view and
+       CloudWatch routes stay EC2-only.
+     - Agents lists planned and enrolled Azure VMs even while the VM list is missing, so a collection change never 404s.
+     - A plan that only keeps or drops planned VMs needs no VM list, so it can be trimmed while Azure cannot be read.
+     - The Cloud Shell command can be absent; Setup then says so, and it names the planned VMs the command leaves out.
+     - A deleted VM's miss counts once per read of the list (the list is kept while reads fail), so three misses are
+       three reads.
+     - A pre-release of 1.9.0 (`1.9.0-rc1`) is not 1.9.0 or later.
+     - Screens: Setup has an Azure branch (no Storage or Trust), Hosts and Host 360 label Azure VMs, link the portal and
+       have no AWS section, and the Overview timeline and plain-English search take `az-` hosts.
 4. **P1d verification:** real VMs on UAT, screenshots, then the flag on in prod.
 5. **Phases 2, 3 and 4**, in that order unless you choose otherwise.

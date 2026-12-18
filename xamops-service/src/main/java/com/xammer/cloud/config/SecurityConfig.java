@@ -207,6 +207,7 @@ public class SecurityConfig {
                                                 // WebSocket (single-use ticket checked in the handshake interceptor).
                                                 // /api/v1/agent/xampulse/** is already covered by /api/v1/agent/**.
                                                 .requestMatchers(PATH.matcher("/agentinstall/xampulse.*")).permitAll()
+                                                .requestMatchers(PATH.matcher("/agentinstall/xampulse-azure.sh")).permitAll()
                                                 .requestMatchers(PATH.matcher("/internal/xampulse/auth")).permitAll()
                                                 .requestMatchers(PATH.matcher("/xampulse-ws/tail")).permitAll()
 

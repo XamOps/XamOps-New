@@ -69,7 +69,7 @@ class ArmAzureVmDirectoryTest {
     }
 
     private static AzureVmDirectory.AzureVm vm(String id) {
-        return new AzureVmDirectory.AzureVm(id, "web-1", "rg", "centralindia", "Standard_B2s", "Linux", "/subscriptions/x/vm", Map.of());
+        return new AzureVmDirectory.AzureVm(id, "web-1", "rg", "centralindia", "Standard_B2s", "Linux", "/subscriptions/x/vm", Map.of(), "running");
     }
 
     private void runBackground() {
@@ -220,5 +220,82 @@ class ArmAzureVmDirectoryTest {
         noSubscription.setId(11L);
         assertInstanceOf(Missing.class, directory.lookup(noSubscription, VM));
         assertTrue(background.isEmpty());
+    }
+
+    // ------------------------------------------------------------------ the whole list, for Setup
+
+    @Test
+    void setupGetsTheListOnceItIsReadAndNeverWaitsForIt() {
+        AzureVmDirectory.VmList first = directory.list(account);
+        assertTrue(first.vms().isEmpty());
+        assertNull(first.readAt(), "no list yet");
+        assertNull(first.problem());
+        assertEquals(1, background.size(), "the read runs in the background");
+        runBackground();
+        AzureVmDirectory.VmList read = directory.list(account);
+        assertEquals(List.of(VM), read.vms().stream().map(AzureVmDirectory.AzureVm::vmId).toList());
+        assertEquals(now[0], read.readAt());
+        assertTrue(read.complete());
+        assertTrue(background.isEmpty(), "a fresh list is not read again");
+    }
+
+    @Test
+    void aFailedReadSaysWhyAndKeepsTheOlderList() {
+        directory.list(account);
+        runBackground();
+        later(Duration.ofMinutes(6));
+        failure = new RuntimeException("boom");
+        directory.list(account);
+        runBackground();
+        AzureVmDirectory.VmList afterFailure = directory.list(account);
+        assertEquals(1, afterFailure.vms().size(), "the older list is still shown");
+        assertEquals("UNAVAILABLE", afterFailure.problem().code());
+        failure = null;
+        later(Duration.ofSeconds(61));
+        directory.list(account);
+        runBackground();
+        assertNull(directory.list(account).problem(), "a read that works clears the problem");
+    }
+
+    @Test
+    void theProblemNamesWhatTheCustomerCanFixWithoutRepeatingAzuresMessage() {
+        Instant at = Instant.parse("2026-12-17T08:00:00Z");
+        assertEquals("SIGN_IN", ArmAzureVmDirectory.problemOf(
+                new com.azure.core.exception.ClientAuthenticationException("AADSTS7000222: secret expired for tenant t-123", null), at).code());
+        assertEquals("SIGN_IN", ArmAzureVmDirectory.problemOf(http(401), at).code());
+        AzureVmDirectory.ReadProblem denied = ArmAzureVmDirectory.problemOf(new RuntimeException("wrapped", http(403)), at);
+        assertEquals("ACCESS", denied.code(), "the cause is looked at too");
+        assertTrue(denied.message().contains("Reader"));
+        assertEquals("THROTTLED", ArmAzureVmDirectory.problemOf(http(429), at).code());
+        assertEquals("UNAVAILABLE", ArmAzureVmDirectory.problemOf(http(500), at).code());
+        AzureVmDirectory.ReadProblem signIn = ArmAzureVmDirectory.problemOf(
+                new com.azure.core.exception.ClientAuthenticationException("AADSTS7000222: secret expired for tenant t-123", null), at);
+        assertFalse(signIn.message().contains("t-123"), "Azure's own text can name the tenant: never shown");
+        assertEquals(at, signIn.at());
+    }
+
+    private static com.azure.core.exception.HttpResponseException http(int status) {
+        com.azure.core.http.HttpResponse response = org.mockito.Mockito.mock(com.azure.core.http.HttpResponse.class);
+        org.mockito.Mockito.when(response.getStatusCode()).thenReturn(status);
+        return new com.azure.core.exception.HttpResponseException("status " + status, response);
+    }
+
+    @Test
+    void thePowerStateComesFromTheStatusListAzureReturns() throws Exception {
+        assertEquals("running", ArmAzureVmDirectory.powerState(inner(
+                "[{\"code\":\"ProvisioningState/succeeded\"},{\"code\":\"PowerState/running\",\"displayStatus\":\"VM running\"}]")));
+        assertEquals("deallocated", ArmAzureVmDirectory.powerState(inner("[{\"code\":\"PowerState/Deallocated\"}]")));
+        assertNull(ArmAzureVmDirectory.powerState(inner("[{\"code\":\"ProvisioningState/succeeded\"}]")));
+        assertNull(ArmAzureVmDirectory.powerState(inner(null)), "no instance view: no power state");
+    }
+
+    /** A VM as Resource Manager's list answers it, read by the SDK's own deserializer. */
+    private static com.azure.resourcemanager.compute.fluent.models.VirtualMachineInner inner(String statuses) throws Exception {
+        String json = "{\"id\":\"/subscriptions/s/resourceGroups/rg/providers/Microsoft.Compute/virtualMachines/web-1\","
+                + "\"location\":\"centralindia\",\"properties\":{\"vmId\":\"" + VM + "\""
+                + (statuses == null ? "" : ",\"instanceView\":{\"statuses\":" + statuses + "}") + "}}";
+        return com.azure.core.management.serializer.SerializerFactory.createDefaultManagementSerializerAdapter()
+                .deserialize(json, com.azure.resourcemanager.compute.fluent.models.VirtualMachineInner.class,
+                        com.azure.core.util.serializer.SerializerEncoding.JSON);
     }
 }

@@ -80,19 +80,30 @@ public class XamPulseSetupController {
         ticker.shutdownNow();
     }
 
-    /** Authorises the account and makes sure it is an AWS account; both failures look like "not found". */
+    /**
+     * Authorises the account and makes sure it is an AWS account; both failures look like "not found". For the
+     * CloudFormation, S3 and EC2 setup steps.
+     */
     private CloudAccount account(ClientUserDetails user, Long accountId) {
         CloudAccount a = guard.require(user, accountId);
-        if (a.getAwsAccountId() == null || (a.getProvider() != null && !"AWS".equalsIgnoreCase(a.getProvider()))) {
+        if (!XamPulseAccessGuard.isAws(a)) {
             throw XamPulseException.notFound();
         }
         return a;
     }
 
+    /**
+     * An AWS account, or an Azure one while Azure is on: for the steps that work the same on both clouds (overview,
+     * agents and their collection level, sources, tracing, disconnect).
+     */
+    private CloudAccount anyCloud(ClientUserDetails user, Long accountId) {
+        return guard.requireWatchable(user, accountId);
+    }
+
     @GetMapping("/setup")
     @PreAuthorize(XamPulseRoles.VIEWER)
     public XpSetupOverview overview(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId) {
-        return setup.overview(account(user, accountId));
+        return setup.overview(anyCloud(user, accountId));
     }
 
     @GetMapping("/instances")
@@ -100,7 +111,7 @@ public class XamPulseSetupController {
     public XpPage<XpInstanceCandidate> instances(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId,
                                                  @RequestParam(required = false) String q, @RequestParam(required = false) String state,
                                                  @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
-        List<XpInstanceCandidate> all = instances.candidates(account(user, accountId));
+        List<XpInstanceCandidate> all = instances.candidates(anyCloud(user, accountId));
         String needle = q == null ? "" : q.toLowerCase(Locale.ROOT).trim();
         List<XpInstanceCandidate> filtered = all.stream()
                 .filter(c -> state == null || state.isBlank() || state.equalsIgnoreCase(c.state()))
@@ -199,7 +210,7 @@ public class XamPulseSetupController {
     @PreAuthorize(XamPulseRoles.ADMIN)
     public XpInstanceCandidate collection(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId,
                                           @PathVariable String instanceId, @RequestBody XpCollectionUpdate body, HttpServletRequest request) {
-        return setup.updateCollection(account(user, accountId), instanceId, body, user, XamPulseControllerSupport.ip(request));
+        return setup.updateCollection(anyCloud(user, accountId), instanceId, body, user, XamPulseControllerSupport.ip(request));
     }
 
     @PostMapping("/regions/{region}/plan")
@@ -229,7 +240,7 @@ public class XamPulseSetupController {
     @PreAuthorize(XamPulseRoles.ADMIN)
     public XpDisconnectResponse disconnect(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId,
                                            @RequestBody XpDisconnectRequest body, HttpServletRequest request) {
-        return disconnect.disconnect(account(user, accountId), body, user, XamPulseControllerSupport.ip(request));
+        return disconnect.disconnect(anyCloud(user, accountId), body, user, XamPulseControllerSupport.ip(request));
     }
 
     @PutMapping("/setup/app-tracing")
@@ -239,7 +250,7 @@ public class XamPulseSetupController {
         if (body == null || body.enabled() == null) {
             throw XamPulseException.invalid("enabled is required");
         }
-        return setup.setAppTracing(account(user, accountId), body.enabled(), user, XamPulseControllerSupport.ip(request));
+        return setup.setAppTracing(anyCloud(user, accountId), body.enabled(), user, XamPulseControllerSupport.ip(request));
     }
 
     @PutMapping("/setup/trace-headers")
@@ -249,19 +260,19 @@ public class XamPulseSetupController {
         if (body == null || body.enabled() == null) {
             throw XamPulseException.invalid("enabled is required");
         }
-        return setup.setTraceHeaders(account(user, accountId), body.enabled(), user, XamPulseControllerSupport.ip(request));
+        return setup.setTraceHeaders(anyCloud(user, accountId), body.enabled(), user, XamPulseControllerSupport.ip(request));
     }
 
     @GetMapping("/sources")
     @PreAuthorize(XamPulseRoles.ADMIN)
     public List<XpLogSourceView> sources(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId) {
-        return sources.list(account(user, accountId).getId());
+        return sources.list(anyCloud(user, accountId).getId());
     }
 
     @PutMapping("/sources")
     @PreAuthorize(XamPulseRoles.ADMIN)
     public List<XpLogSourceView> putSources(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId,
                                             @RequestBody List<XpLogSourceView> body) {
-        return sources.replace(account(user, accountId).getId(), body);
+        return sources.replace(anyCloud(user, accountId).getId(), body);
     }
 }

@@ -61,8 +61,11 @@ public class XamPulseProperties {
      * {@code stableVersion}, except a candidate's cohort: servers in the canary AWS accounts and {@code candidatePercent}
      * of the others, picked by a hash of the instance ID. A candidate whose servers stop reporting is halted for good
      * (xp_release_halt) and its servers go back to the stable release. Blank stable version: servers use latest/.
+     * Azure VMs take {@code azureVersion} instead (only agents from 1.9.0 on can enrol on Azure); blank means the stable
+     * version once it is 1.9.0 or later, and until then Azure VMs install nothing.
      */
     public static class Release {
+        private String azureVersion = "";
         private String stableVersion = "";
         private String candidateVersion = "";
         private int candidatePercent = 0;
@@ -70,6 +73,8 @@ public class XamPulseProperties {
         private boolean autoHalt = true;
         private int haltMinServers = 5;
         private int haltMarginPercent = 20;
+        public String getAzureVersion() { return azureVersion; }
+        public void setAzureVersion(String v) { this.azureVersion = v == null ? "" : v.trim(); }
         public String getStableVersion() { return stableVersion; }
         public void setStableVersion(String v) { this.stableVersion = v == null ? "" : v.trim(); }
         public String getCandidateVersion() { return candidateVersion; }

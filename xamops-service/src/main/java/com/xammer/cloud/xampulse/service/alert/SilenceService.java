@@ -61,7 +61,7 @@ public class SilenceService {
     }
 
     public void delete(ClientUserDetails user, Long id) {
-        List<Long> accessible = guard.accessibleAwsAccounts(user).stream().map(a -> a.getId()).toList();
+        List<Long> accessible = guard.accessibleAccounts(user).stream().map(a -> a.getId()).toList();
         com.xammer.cloud.xampulse.domain.XpSilence s = repo.findByIdAndCloudAccountIdIn(id, accessible)
                 .orElseThrow(XamPulseException::notFound);
         repo.delete(s);

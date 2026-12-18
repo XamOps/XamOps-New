@@ -221,4 +221,65 @@ class ReleaseRolloutServiceTest {
         assertNull(rollout.evaluate(fleet(100, 19, 0), "1.7.0", NOW), "19% is under the 20-point margin");
         assertNotNull(rollout.evaluate(fleet(100, 20, 0), "1.7.0", NOW));
     }
+
+    // ------------------------------------------------------------------ Azure VMs
+
+    private static final String SUBSCRIPTION = "11111111-2222-4333-8444-555555555555";
+    private static String vm(int n) {
+        return String.format("az-0a1b2c3d-0000-4000-8000-%012x", n);
+    }
+
+    @Test
+    void azureVmsInstallTheReleaseNamedForAzureAndNeverTheStagedOne() {
+        props.getRelease().setStableVersion("1.8.1");
+        props.getRelease().setCandidateVersion("1.8.2");
+        props.getRelease().setCandidatePercent(100);
+        assertEquals("UNKNOWN", rollout.versionFor(SUBSCRIPTION, vm(1)),
+                "1.8.1 cannot enrol on Azure, and latest/ may hold it: Azure VMs are told nothing");
+        assertEquals("1.8.2", rollout.versionFor(ACCOUNT, instance(1)), "EC2 servers follow the staged rollout as before");
+        props.getRelease().setAzureVersion("1.9.0");
+        for (int n = 0; n < 50; n++) {
+            assertEquals("1.9.0", rollout.versionFor(SUBSCRIPTION, vm(n)));
+        }
+        assertEquals("1.8.2", rollout.versionFor(ACCOUNT, instance(1)), "naming an Azure release changes nothing on EC2");
+    }
+
+    @Test
+    void withoutAnAzureReleaseTheStableOneIsUsedOnceItCanEnrolOnAzure() {
+        assertNull(rollout.azureVersion());
+        props.getRelease().setStableVersion("1.8.9");
+        assertNull(rollout.azureVersion());
+        props.getRelease().setStableVersion("1.9.0");
+        assertEquals("1.9.0", rollout.azureVersion());
+        props.getRelease().setStableVersion("1.10.0");
+        assertEquals("1.10.0", rollout.azureVersion(), "versions compare as numbers, not text");
+        props.getRelease().setStableVersion("dev-build");
+        assertNull(rollout.azureVersion(), "a name that is not a version is never trusted for Azure");
+        props.getRelease().setAzureVersion("../latest");
+        assertNull(rollout.azureVersion(), "a path is never a release");
+    }
+
+    @Test
+    void versionsCompareByTheirNumbers() {
+        assertTrue(ReleaseRolloutService.atLeast("1.9.0", "1.9.0"));
+        assertTrue(ReleaseRolloutService.atLeast("2.0.0", "1.9.0"));
+        assertTrue(ReleaseRolloutService.atLeast("1.9.1-rc1", "1.9.0"));
+        assertFalse(ReleaseRolloutService.atLeast("1.9.0-rc1", "1.9.0"), "a pre-release of 1.9.0 predates it");
+        assertTrue(ReleaseRolloutService.atLeast("1.9.0+build7", "1.9.0"), "build metadata is not a pre-release");
+        assertFalse(ReleaseRolloutService.atLeast("1.8.12", "1.9.0"));
+        assertFalse(ReleaseRolloutService.atLeast("1.9", "1.9.0"));
+        assertFalse(ReleaseRolloutService.atLeast(null, "1.9.0"));
+    }
+
+    @Test
+    void azureVmsAreLeftOutOfTheHaltComparison() {
+        props.getRelease().setStableVersion("1.6.0");
+        props.getRelease().setCandidateVersion("1.7.0");
+        props.getRelease().setCandidatePercent(10);
+        List<XpAgentRepository.RolloutSample> fleet = new ArrayList<>(fleet(1000, 0, 0));
+        for (int n = 0; n < 500; n++) {
+            fleet.add(sample(null, vm(n), NOW.minus(Duration.ofHours(2)))); // every Azure VM silent
+        }
+        assertNull(rollout.evaluate(fleet, "1.7.0", NOW), "Azure VMs do not run the candidate, so they say nothing about it");
+    }
 }
