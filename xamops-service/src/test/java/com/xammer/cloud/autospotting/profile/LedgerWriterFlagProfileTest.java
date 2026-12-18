@@ -28,6 +28,10 @@ class LedgerWriterFlagProfileTest {
             "autospotting.aws.v2-mutations-enabled",
             "autospotting.gcp.v2-mutations-enabled");
 
+    private static final List<String> UAT_AWS_LIFTED = List.of(
+            "autospotting.aws.conversions-enabled",
+            "autospotting.aws.v2-mutations-enabled");
+
     private static Properties load(String profile) throws Exception {
         String file = "base".equals(profile) ? "application.properties" : "application-" + profile + ".properties";
         // The shipped files, read from src/main/resources: the test classpath has its own application.properties.
@@ -64,6 +68,11 @@ class LedgerWriterFlagProfileTest {
         for (String profile : ALL_PROFILES) {
             Properties p = load(profile);
             for (String flag : OTHER_FLAGS) {
+                // UAT-only: AWS conversions and v2 mutations are on (user approval 2026-12-18). GCP stays off.
+                if ("uat".equals(profile) && UAT_AWS_LIFTED.contains(flag)) {
+                    assertThat(p.getProperty(flag)).as("%s in profile uat", flag).isEqualTo("true");
+                    continue;
+                }
                 assertThat(p.getProperty(flag)).as("%s in profile %s", flag, profile).isIn(null, "false");
             }
         }

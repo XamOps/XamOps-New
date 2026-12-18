@@ -86,16 +86,28 @@ class ProfileDefaultsTest {
                     .isIn(null, "false");
         }
         for (String profile : List.of("uat", "prod")) {
+            // UAT record-only is lifted to false (user approval 2026-12-18); prod stays record-only.
+            String recordOnly = "uat".equals(profile) ? "false" : "true";
             Properties p = load("application-" + profile + ".properties");
             assertThat(p.getProperty("autospotting.aws.events.enabled")).isEqualTo("true");
-            assertThat(p.getProperty("autospotting.aws.events.record-only")).isEqualTo("true");
+            assertThat(p.getProperty("autospotting.aws.events.record-only")).as(profile).isEqualTo(recordOnly);
         }
         // The base value (true) is not checked here: src/test/resources/application.properties shadows the main one
         // on the test classpath. AwsEventProperties defaults record-only to true in code.
         for (String profile : List.of("", "-local", "-uat", "-preprod", "-prod")) {
             Properties p = load("application" + profile + ".properties");
+            if ("-uat".equals(profile)) {
+                // UAT-only lift, approved by the user on 2026-12-18: all accounts, no allowlist, real mutations.
+                assertThat(p.getProperty("autospotting.aws.v2-mutations-enabled")).as(profile).isEqualTo("true");
+                assertThat(p.getProperty("autospotting.aws.conversions-enabled")).as(profile).isEqualTo("true");
+                assertThat(p.getProperty("autospotting.aws.conversions-allowlist-only")).as(profile).isEqualTo("false");
+                assertThat(p.getProperty("autospotting.mutations.dry-run")).as(profile).isEqualTo("false");
+                continue;
+            }
             assertThat(p.getProperty("autospotting.aws.v2-mutations-enabled")).as(profile).isIn(null, "false");
             assertThat(p.getProperty("autospotting.aws.conversions-enabled")).as(profile).isIn(null, "false");
+            assertThat(p.getProperty("autospotting.aws.conversions-allowlist-only")).as(profile).isIn(null, "true");
+            assertThat(p.getProperty("autospotting.mutations.dry-run")).as(profile).isIn(null, "false");
         }
     }
 }
