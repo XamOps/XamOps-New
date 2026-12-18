@@ -133,6 +133,22 @@ const TraceHeadersSwitch: React.FC<{ accountId: number; o: XpSetupOverview | und
   );
 };
 
+/** What a source collects, for the kinds that have no paths of their own to show. */
+const KIND_HINT: Partial<Record<XpLogSource['kind'], string>> = {
+  SYSTEM: 'System logs and journald',
+  DOCKER: 'Docker container logs and container metrics',
+};
+
+/**
+ * The sources as the agent applies them: with nothing saved it collects SYSTEM (AgentConfigService), and the Docker
+ * row is always offered. Only the EC2 wizard saves a Docker row (ticked or not); an Azure subscription, or an EC2
+ * account planned without the wizard's sources, has none, and nothing else here could add one.
+ */
+function withOfferedSources(saved: XpLogSource[]): XpLogSource[] {
+  const list = saved.length === 0 ? [{ kind: 'SYSTEM' as const, paths: [], enabled: true, redaction: [] }] : saved;
+  return list.some((s) => s.kind === 'DOCKER') ? list : [...list, { kind: 'DOCKER', paths: [], enabled: false, redaction: [] }];
+}
+
 const SourcesView: React.FC<{ accountId: number; admin: boolean }> = ({ accountId, admin }) => {
   const q = useSources(accountId, admin);
   const client = useQueryClient();
@@ -143,20 +159,18 @@ const SourcesView: React.FC<{ accountId: number; admin: boolean }> = ({ accountI
   return (
     <QueryBoundary query={q} skeleton={<SkeletonBlock height={200} />}>
       {(sources) => {
-        const list = draft ?? sources;
+        const list = draft ?? withOfferedSources(sources);
         return (
           <Card title="Log sources" id="xp-src" actions={draft && <button type="button" className="xp-btn xp-btn--primary" disabled={save.isPending} onClick={() => save.mutate(draft)}>Save changes</button>}>
             <p className="xp-muted" style={{ marginTop: 0 }}>Only these paths are read. Sensitive values such as tokens and card numbers are masked before storage.</p>
-            {list.length === 0 ? <EmptyState title="No sources" body="Add a path to start collecting logs." /> : (
-              <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
-                {list.map((s, i) => (
-                  <li key={`${s.kind}-${i}`} className="xp-lane xp-row">
-                    <input type="checkbox" aria-label={`Enable ${s.kind} source ${s.paths.join(', ')}`} checked={s.enabled} disabled={!admin} onChange={(e) => setDraft(list.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x)))} />
-                    <strong>{s.kind}</strong><span className="xp-mono">{s.paths.join(', ')}</span>{s.parser && <span className="xp-pill xp-pill--info">{s.parser}</span>}{s.redaction && <span className="xp-status-line">{s.redaction.length} redaction rule{s.redaction.length === 1 ? '' : 's'}</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
+              {list.map((s, i) => (
+                <li key={`${s.kind}-${i}`} className="xp-lane xp-row">
+                  <input type="checkbox" aria-label={`Enable ${s.kind} source${s.paths.length ? ` ${s.paths.join(', ')}` : ''}`} checked={s.enabled} disabled={!admin} onChange={(e) => setDraft(list.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x)))} />
+                  <strong>{s.kind}</strong>{s.paths.length ? <span className="xp-mono">{s.paths.join(', ')}</span> : KIND_HINT[s.kind] && <span className="xp-muted">{KIND_HINT[s.kind]}</span>}{s.parser && <span className="xp-pill xp-pill--info">{s.parser}</span>}{s.redaction && <span className="xp-status-line">{s.redaction.length} redaction rule{s.redaction.length === 1 ? '' : 's'}</span>}
+                </li>
+              ))}
+            </ul>
             {admin && (
               <div className="xp-row" style={{ marginTop: 12 }}>
                 <label className="xp-sr" htmlFor="src-path">Log path</label>

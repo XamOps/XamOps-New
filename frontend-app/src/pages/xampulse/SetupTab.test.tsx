@@ -1,15 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SetupTab from './SetupTab';
-import type { XpSetupOverview } from '../../types/xampulse';
+import { xampulseSetupApi } from '../../api/xampulseSetupApi';
+import type { XpLogSource, XpSetupOverview } from '../../types/xampulse';
 
 const mocks = vi.hoisted(() => ({
   accountId: vi.fn(),
   admin: vi.fn(),
   setup: vi.fn(),
   azure: vi.fn(),
+  sources: vi.fn(),
 }));
 
 vi.mock('../../api/xampulseApi', () => ({ isXpDemo: () => false }));
@@ -31,7 +33,7 @@ vi.mock('../../hooks/xampulse/useXamPulseQueries', () => ({
   useUsage: () => ({ data: undefined, isLoading: false, error: null }),
   useAudit: () => ({ data: undefined, isLoading: false, error: null }),
   useInstanceCandidates: () => ({ data: undefined, isLoading: false, error: null }),
-  useSources: () => ({ data: undefined, isLoading: false, error: null }),
+  useSources: () => mocks.sources(),
 }));
 vi.mock('../../components/XamPulse/setup/AddEc2Flow', () => ({
   AddEc2Flow: ({ accountId, overview, preselect, onClose }: { accountId: number; overview: XpSetupOverview; preselect: string[]; onClose: () => void }) => <section aria-label="Add EC2 flow"><span>{overview.instances.inScope} retained</span><span data-testid="add-preselect">{preselect.join(',')}</span><label>Account draft<input aria-label="Add account draft" defaultValue={accountId} /></label><button type="button" onClick={onClose}>Close add</button></section>,
@@ -67,6 +69,8 @@ beforeEach(() => {
   mocks.admin.mockReturnValue(true);
   mocks.azure.mockReturnValue(false);
   mocks.setup.mockReturnValue({ data: overview(), isLoading: false, error: null, refetch: vi.fn() });
+  mocks.sources.mockReturnValue({ data: undefined, isLoading: false, error: null, refetch: vi.fn() });
+  vi.mocked(xampulseSetupApi.saveSources).mockReset().mockResolvedValue([]);
 });
 afterEach(() => cleanup());
 
@@ -210,5 +214,57 @@ describe('SetupTab for an Azure subscription', () => {
     mocks.azure.mockReturnValue(true);
     draw();
     expect(screen.getByText('Choose an AWS account or Azure subscription in the bar above.')).toBeInTheDocument();
+  });
+});
+
+describe('SetupTab log sources', () => {
+  const saved = (list: XpLogSource[]) => mocks.sources.mockReturnValue({ data: list, isLoading: false, error: null, refetch: vi.fn() });
+  const SYSTEM: XpLogSource = { id: 1, kind: 'SYSTEM', paths: [], enabled: true, redaction: [] };
+
+  it('offers Docker to an Azure subscription, whose plan saves only SYSTEM, and saves it switched on', async () => {
+    mocks.accountId.mockReturnValue(44);
+    saved([SYSTEM]);
+    draw('/xampulse/setup?view=sources');
+
+    const docker = await screen.findByRole('checkbox', { name: 'Enable DOCKER source' });
+    expect(docker).not.toBeChecked();
+    expect(screen.getByText('Docker container logs and container metrics')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+
+    fireEvent.click(docker);
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(xampulseSetupApi.saveSources).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(xampulseSetupApi.saveSources).mock.calls[0]).toEqual([44, [
+      SYSTEM,
+      { kind: 'DOCKER', paths: [], enabled: true, redaction: [] },
+    ]]);
+  });
+
+  it('shows a saved Docker source once, as it was saved', async () => {
+    saved([SYSTEM, { id: 2, kind: 'DOCKER', paths: [], enabled: true, redaction: [] }]);
+    draw('/xampulse/setup?view=sources');
+
+    expect(await screen.findByRole('checkbox', { name: 'Enable DOCKER source' })).toBeChecked();
+    expect(screen.getAllByRole('checkbox', { name: /^Enable DOCKER/ })).toHaveLength(1);
+  });
+
+  it('with nothing saved shows SYSTEM on, as the agent collects it, so switching Docker on keeps system logs', async () => {
+    saved([]);
+    draw('/xampulse/setup?view=sources');
+
+    expect(await screen.findByRole('checkbox', { name: 'Enable SYSTEM source' })).toBeChecked();
+    expect(screen.getByText('System logs and journald')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Enable DOCKER source' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(xampulseSetupApi.saveSources).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(xampulseSetupApi.saveSources).mock.calls[0][1].map((s) => [s.kind, s.enabled])).toEqual([['SYSTEM', true], ['DOCKER', true]]);
+  });
+
+  it('keeps showing the paths of a custom source', async () => {
+    saved([SYSTEM, { id: 3, kind: 'CUSTOM', paths: ['/var/log/app/*.log'], enabled: true, redaction: [] }]);
+    draw('/xampulse/setup?view=sources');
+
+    expect(await screen.findByRole('checkbox', { name: 'Enable CUSTOM source /var/log/app/*.log' })).toBeChecked();
+    expect(screen.getByText('/var/log/app/*.log')).toBeInTheDocument();
   });
 });
