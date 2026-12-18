@@ -5,6 +5,7 @@ import { useHostProcesses, useHostSummary } from '../../../hooks/xampulse/useXam
 import { Card, Drawer, DemoPill, ErrorState, SkeletonBlock, StatusPill } from '../ui/ui';
 import { QueryBoundary } from '../ui/QueryBoundary';
 import { AwsPanel } from './AwsPanel';
+import { isAzureHost } from '../../../utils/xampulse/hostIds';
 import { TimeSeriesChart, type ChartSeries } from '../charts/TimeSeriesChart';
 import { Sparkline } from '../charts/Visuals';
 import { formatAgo, formatBytes, formatClock, formatPct, formatRate } from '../../../utils/xampulse/format';
@@ -149,7 +150,9 @@ export const Resource360Drawer: React.FC<{ accountId: number; instanceId: string
       <h3 style={{ margin: '18px 0 8px', fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--xp-muted)' }}>From the XamPulse agent</h3>
       {q.isLoading && <><SkeletonBlock height={90} /><SkeletonBlock height={190} /><SkeletonBlock height={190} /></>}
       {q.error && (q.error.status === 404
-        ? <p className="xp-muted" style={{ margin: 0 }}>No XamPulse agent reports from this instance, so only the AWS view above is available. Add it in Setup &amp; Storage to get OS, process and log data.</p>
+        ? <p className="xp-muted" style={{ margin: 0 }}>{isAzureHost(instanceId)
+          ? 'No XamPulse agent reports from this VM yet. Add it in Setup and run the install command to get OS, process and log data.'
+          : <>No XamPulse agent reports from this instance, so only the AWS view above is available. Add it in Setup &amp; Storage to get OS, process and log data.</>}</p>
         : <ErrorState error={q.error} onRetry={() => { void q.refetch(); }} />)}
       {q.data && <Body s={q.data} />}
     </Drawer>

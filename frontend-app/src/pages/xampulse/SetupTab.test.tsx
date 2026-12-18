@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   accountId: vi.fn(),
   admin: vi.fn(),
   setup: vi.fn(),
+  azure: vi.fn(),
 }));
 
 vi.mock('../../api/xampulseApi', () => ({ isXpDemo: () => false }));
@@ -23,9 +24,10 @@ vi.mock('../../hooks/xampulse/useXamPulseQueries', () => ({
   useXpAccounts: () => ({ data: [
     { cloudAccountId: 42, awsAccountId: '111122223333', name: 'Production', state: 'CONNECTED', demo: false },
     { cloudAccountId: 43, awsAccountId: '444455556666', name: 'Development', state: 'CONNECTED', demo: false },
+    { cloudAccountId: 44, name: 'Azure prod', state: 'PLANNED', demo: false, provider: 'AZURE', azureSubscriptionId: '11111111-2222-3333-4444-555555555555' },
   ] }),
   useSetupOverview: () => mocks.setup(),
-  useXpStatus: () => ({ data: { enabled: true, demoAvailable: false } }),
+  useXpStatus: () => ({ data: { enabled: true, demoAvailable: false, azure: mocks.azure() } }),
   useUsage: () => ({ data: undefined, isLoading: false, error: null }),
   useAudit: () => ({ data: undefined, isLoading: false, error: null }),
   useInstanceCandidates: () => ({ data: undefined, isLoading: false, error: null }),
@@ -36,6 +38,9 @@ vi.mock('../../components/XamPulse/setup/AddEc2Flow', () => ({
 }));
 vi.mock('../../components/XamPulse/setup/ManageExistingEc2', () => ({
   ManageExistingEc2: ({ accountId, onClose }: { accountId: number; onClose: () => void }) => <section aria-label="Manage existing flow"><label>Account draft<input aria-label="Manage account draft" defaultValue={accountId} /></label><button type="button" onClick={onClose}>Close manage</button></section>,
+}));
+vi.mock('../../components/XamPulse/setup/AzureSetup', () => ({
+  AzureSetup: ({ account }: { account: { cloudAccountId: number } }) => <section aria-label="Azure setup">{account.cloudAccountId}</section>,
 }));
 vi.mock('../../components/XamPulse/setup/OnboardingWizard', () => ({
   OnboardingWizard: ({ preselect }: { preselect: string[] }) => <section aria-label="First-time onboarding"><span data-testid="wizard-preselect">{preselect.join(',')}</span></section>,
@@ -60,6 +65,7 @@ function draw(path = '/xampulse/setup?view=connect') {
 beforeEach(() => {
   mocks.accountId.mockReturnValue(42);
   mocks.admin.mockReturnValue(true);
+  mocks.azure.mockReturnValue(false);
   mocks.setup.mockReturnValue({ data: overview(), isLoading: false, error: null, refetch: vi.fn() });
 });
 afterEach(() => cleanup());
@@ -166,5 +172,43 @@ describe('SetupTab EC2 target actions', () => {
     expect(screen.getByRole('button', { name: 'Manage existing' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeDisabled();
     expect(screen.queryByRole('region', { name: 'Add EC2 flow' })).toBeNull();
+  });
+});
+
+describe('SetupTab for an Azure subscription', () => {
+  it('shows the Azure setup instead of the AWS onboarding, without Storage or Trust', async () => {
+    mocks.accountId.mockReturnValue(44);
+    draw('/xampulse/setup?view=connect&enable=i-00000000000000007');
+
+    expect(await screen.findByRole('region', { name: 'Azure setup' })).toHaveTextContent('44');
+    expect(screen.queryByRole('region', { name: 'First-time onboarding' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Add EC2 flow' })).toBeNull();
+    const sections = screen.getByRole('group', { name: 'Setup sections' });
+    expect(sections).not.toHaveTextContent('Storage');
+    expect(sections).not.toHaveTextContent('Trust');
+    expect(sections).toHaveTextContent('Agents');
+  });
+
+  it('falls back to Connect when a link asks an Azure subscription for an AWS-only section', async () => {
+    mocks.accountId.mockReturnValue(44);
+    draw('/xampulse/setup?view=storage');
+    expect(await screen.findByRole('region', { name: 'Azure setup' })).toBeInTheDocument();
+  });
+
+  it('keeps every section for an AWS account', async () => {
+    draw();
+    const sections = await screen.findByRole('group', { name: 'Setup sections' });
+    expect(sections).toHaveTextContent('Storage');
+    expect(sections).toHaveTextContent('Trust');
+  });
+
+  it('names Azure subscriptions in the account hint only while the server has Azure on', () => {
+    mocks.accountId.mockReturnValue(99);
+    draw();
+    expect(screen.getByText('Choose an AWS account in the bar above.')).toBeInTheDocument();
+    cleanup();
+    mocks.azure.mockReturnValue(true);
+    draw();
+    expect(screen.getByText('Choose an AWS account or Azure subscription in the bar above.')).toBeInTheDocument();
   });
 });

@@ -7,7 +7,7 @@ import type {
   XpAccountRef, XpAlertRule, XpChange, XpDiskFleet, XpPredefinedAlert, XpRecipientCandidate, XpChannel, XpConnections, XpContainerCosts, XpContainerDisk, XpContainerMemory, XpContainerProcesses, XpContainerRequests, XpContainerRow, XpContainerSummary, XpForecast, XpHostDisk, XpHostDiskPerf, XpHostJvms, XpHostLimits, XpHostMemory, XpHostNetHealth, XpHostRow, XpHostSummary, XpIncident, XpInsight,
   XpLogFacetsResponse, XpLogHistogramResponse, XpLogNoise, XpExplain, XpLogPatternsResponse, XpLogSearchResponse, XpMetricCatalogEntry,
   XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow, XpScope, XpSilence, XpStatus,
-  XpTrustPanel, XpUsage, XpSetupOverview, XpInstanceCandidate, XpBucketCandidate, XpLogSource, XpAuditEntry, XpEvent, XpInvestigation, XpExposure, XpCostPerf, XpInfrastructure,
+  XpTrustPanel, XpUsage, XpSetupOverview, XpAzureSetup, XpInstanceCandidate, XpBucketCandidate, XpLogSource, XpAuditEntry, XpEvent, XpInvestigation, XpExposure, XpCostPerf, XpInfrastructure,
   XpApmOverview, XpApmServiceDetail, XpApmOperationDetail, XpApmOperationKey, XpApmTrace, XpApmTraceQuery, XpApmTraceRow, XpApmPeerCalls, XpApmServiceCalls,
 } from '../../types/xampulse';
 
@@ -435,6 +435,16 @@ export function useChannels(accountId: number | undefined, enabled: boolean): Us
 export function useSetupOverview(accountId: number | undefined): UseQueryResult<XpSetupOverview, XpApiError> {
   return useQuery<XpSetupOverview, XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'setup', accountId], enabled: accountId !== undefined, queryFn: () => xampulseSetupApi.overview(accountId as number),
+  });
+}
+/**
+ * An Azure connection's setup. Setup polls it every 30 s, so the VM list (read by the server in the background) and
+ * each VM's install result appear without a reload; the host page reads it once for the portal link.
+ */
+export function useAzureSetup(accountId: number | undefined, poll = true): UseQueryResult<XpAzureSetup, XpApiError> {
+  return useQuery<XpAzureSetup, XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'azure-setup', accountId], enabled: accountId !== undefined,
+    queryFn: () => xampulseSetupApi.azureSetup(accountId as number), refetchInterval: poll ? 30_000 : false,
   });
 }
 export function useInstanceCandidates(accountId: number | undefined): UseQueryResult<XpPage<XpInstanceCandidate>, XpApiError> {

@@ -3,12 +3,17 @@ import type {
   XpAuditEntry, XpBucketCandidate, XpChecklistCheck, XpDemoStatus, XpDisconnectRequest, XpDisconnectResponse,
   XpInstanceCandidate, XpLogSource, XpPage, XpSetupOverview, XpSetupPlanRequest, XpSetupPlanResponse,
   XpStackLink, XpStackStatus, XpVerifyResponse, XpCollectionUpdate, XpRegionPlanRequest,
-  XpAddInstancesRequest, XpAddInstancesResponse, XpStackApplyResult,
+  XpAddInstancesRequest, XpAddInstancesResponse, XpStackApplyResult, XpAzureSetup,
 } from '../types/xampulse';
 
 /** Setup, onboarding and storage endpoints (contract 2.9). Admin-only calls are enforced server-side. */
 export const xampulseSetupApi = {
   overview: (accountId: number) => xpGet<XpSetupOverview>(`/accounts/${accountId}/setup`),
+  /** Azure connections only: the subscription's VMs, the plan and the install commands. */
+  azureSetup: (accountId: number) => xpGet<XpAzureSetup>(`/accounts/${accountId}/azure/setup`),
+  /** Replaces the Azure plan with exactly these VMs (Azure vmIds). */
+  azurePlan: (accountId: number, vmIds: string[]) =>
+    xpRequest<XpAzureSetup>('PUT', `/accounts/${accountId}/azure/plan`, { body: { vmIds } }),
   instances: (accountId: number, q: { q?: string; state?: string; page?: number; size?: number } = {}) =>
     xpGet<XpPage<XpInstanceCandidate>>(`/accounts/${accountId}/instances`, q),
   buckets: (accountId: number) => xpGet<XpBucketCandidate[]>(`/accounts/${accountId}/buckets`),

@@ -8,6 +8,7 @@ import { Card, Drawer, EmptyState, KpiTile, LoadingGrid, PageHead, SkeletonBlock
 import { formatAgo, formatBytes, formatCount, formatDateTime, formatPct } from '../../utils/xampulse/format';
 import { XP_ACCOUNT_PARAM, xamPulseHostPath } from '../../constants/xampulseTabs';
 import type { XpAttentionItem, XpEvent, XpHealth, XpOverview } from '../../types/xampulse';
+import { isAzureHost } from '../../utils/xampulse/hostIds';
 
 const SEV_TONE: Record<XpAttentionItem['severity'], 'crit' | 'warn' | 'info'> = { CRITICAL: 'crit', HIGH: 'crit', MEDIUM: 'warn', LOW: 'info' };
 const KIND_ICON: Record<XpEvent['kind'], LucideIcon> = { DEPLOY: Rocket, EC2_STATE: Power, ALERT: Bell, ANOMALY: Activity, AGENT: Cpu, CONFIG: Settings2 };
@@ -151,7 +152,7 @@ const Changed: React.FC<{ accountName: (id: number) => string }> = ({ accountNam
                       </span>
                     </>
                   );
-                  return <li key={`${event.ts}-${event.title}`}><span className="xp-timeline__ic" aria-hidden="true"><Icon size={12} /></span>{event.resource.startsWith('i-') ? <Link to={ctx.link(xamPulseHostPath(event.resource, event.accountId))}>{content}</Link> : <span>{content}</span>}</li>;
+                  return <li key={`${event.ts}-${event.title}`}><span className="xp-timeline__ic" aria-hidden="true"><Icon size={12} /></span>{event.resource.startsWith('i-') || isAzureHost(event.resource) ? <Link to={ctx.link(xamPulseHostPath(event.resource, event.accountId))}>{content}</Link> : <span>{content}</span>}</li>;
                 })}
               </ul>
               {pages > 1 && (

@@ -18,7 +18,8 @@ export const REQUIRED_KEYS: Record<string, string[]> = {
   XpTrustPanel: ['collected', 'neverCollected', 'redaction', 'where', 'access', 'controls', 'permissionsDiff'],
   XpSetupOverview: ['state', 'demo', 'regions', 'instances', 'coveragePct', 'lastDataAt'],
   XpUsage: ['range', 'byDay', 'bySource', 'hotBytes', 'archiveBytes'],
-  XpAccountRef: ['cloudAccountId', 'awsAccountId', 'name', 'state', 'demo'],
+  // awsAccountId is absent for an Azure subscription, which carries provider and azureSubscriptionId instead.
+  XpAccountRef: ['cloudAccountId', 'name', 'state', 'demo'],
   // Only always-present keys: rows/truncated (DONE), errorCode (FAILED) and finishedAt are state-dependent.
   XpArchiveSearchJob: ['id', 'state', 'estimate', 'filesDone', 'filesTotal', 'createdAt'],
   XpAgentFleet: ['counts', 'agents'],

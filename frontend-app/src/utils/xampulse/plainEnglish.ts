@@ -25,7 +25,8 @@ export function presetFor(ms: number): RangePreset {
 }
 
 const FIELD_WORDS: Record<string, string> = { service: 'service', app: 'service', application: 'service', container: 'container', region: 'region', source: 'source' };
-const INSTANCE = /^i-[0-9a-f]{8,17}$/;
+/** An EC2 instance id, or an Azure VM's host id (az-<vmId>). */
+const INSTANCE = /^(?:i-[0-9a-f]{8,17}|az-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 const REGION = /^[a-z]{2}(-gov)?-[a-z]+-\d$/;
 const NAME = /^[A-Za-z0-9][\w.-]{0,63}$/;
 const BREAK = new Set(['from', 'in', 'on', 'of', 'for', 'last', 'past', 'not', 'without', 'excluding', 'except', 'containing', 'with', 'matching',

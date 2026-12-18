@@ -19,10 +19,14 @@ import { formatAgo, formatDateTime, formatPct } from '../../utils/xampulse/forma
 import { TRACING } from '../../components/XamPulse/setup/tracing';
 import type { XpCollectionLevel, XpInstanceCandidate, XpLogSource, XpSetupOverview, XpSetupPlanResponse } from '../../types/xampulse';
 import { TraceSetupHelp } from '../../components/XamPulse/apm/TraceSetupHelp';
+import { AzureSetup } from '../../components/XamPulse/setup/AzureSetup';
+import { isAzureAccount, isAzureHost } from '../../utils/xampulse/hostIds';
 
 type Sub = 'connect' | 'sources' | 'agents' | 'storage' | 'trust' | 'usage' | 'audit';
 type ConnectAction = 'summary' | 'add' | 'manage' | 'reconnect';
 const SUBS: [Sub, string][] = [['connect', 'Connect'], ['sources', 'Sources'], ['agents', 'Agents'], ['storage', 'Storage'], ['trust', 'Trust'], ['usage', 'Usage'], ['audit', 'Audit']];
+/** Storage (the S3 archive) and Trust (the AWS role and stacks) are AWS-only: an Azure connection has neither yet. */
+const AZURE_SUBS = SUBS.filter(([id]) => id !== 'storage' && id !== 'trust');
 const AGENT_PILL = { ACTIVE: 'ok', PENDING: 'info', STALE: 'warn', REVOKED: 'crit', NONE: 'nodata' } as const;
 const cloudFormationConsoleUrl = (region: string): string | undefined => /^[a-z]{2}(?:-gov)?-[a-z]+-\d$/.test(region)
   ? `https://${region}.console.aws.amazon.com/cloudformation/home?region=${encodeURIComponent(region)}#/stacks` : undefined;
@@ -234,9 +238,9 @@ const AgentsView: React.FC<{ accountId: number; admin: boolean }> = ({ accountId
             return (
               <tr key={i.instanceId}>
                 <td><span className="xp-cell-name">{i.name}</span><span className="xp-cell-sub">{i.instanceId} · {i.region} · {i.platform ?? 'platform unknown'}</span></td>
-                <td>{i.inScope ? 'In scope' : 'Out of scope'}<span className="xp-cell-sub">{i.ssmManaged === true ? 'SSM managed' : i.ssmManaged === false ? 'Not SSM managed' : 'SSM status unknown'}</span></td>
+                <td>{i.inScope ? 'In scope' : 'Out of scope'}<span className="xp-cell-sub">{isAzureHost(i.instanceId) ? 'Azure VM' : i.ssmManaged === true ? 'SSM managed' : i.ssmManaged === false ? 'Not SSM managed' : 'SSM status unknown'}</span></td>
                 <td><span className={`xp-pill xp-pill--${AGENT_PILL[i.agent.status]}`}>{i.agent.status.toLowerCase()}</span></td>
-                <td>{i.agent.version ?? '—'}{i.agent.install?.result === 'failed' && <span className="xp-cell-sub xp-install-failed">Last install failed: {i.agent.install.detail ?? 'see the install document\'s output'}</span>}</td>
+                <td>{i.agent.version ?? '—'}{i.agent.install?.result === 'failed' && <span className="xp-cell-sub xp-install-failed">Last install failed: {i.agent.install.detail ?? (isAzureHost(i.instanceId) ? 'see the installer\'s output on the VM' : 'see the install document\'s output')}</span>}</td>
                 <td>{formatAgo(i.agent.lastSeenAt)}</td>
                 <td>{i.agent.tracing ? (
                   <><span className={`xp-pill xp-pill--${TRACING[i.agent.tracing.state]?.tone ?? 'nodata'}`}>{TRACING[i.agent.tracing.state]?.label ?? i.agent.tracing.state}</span>
@@ -322,7 +326,9 @@ const SetupTab: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const requested = params.get('view');
-  const sub: Sub = SUBS.some(([id]) => id === requested) ? requested as Sub : 'connect';
+  const azure = isAzureAccount(account);
+  const subs = azure ? AZURE_SUBS : SUBS;
+  const sub: Sub = subs.some(([id]) => id === requested) ? requested as Sub : 'connect';
   const selectSub = (next: Sub) => setParams((current) => {
     const copy = new URLSearchParams(current);
     copy.set('view', next);
@@ -340,7 +346,7 @@ const SetupTab: React.FC = () => {
   const status = useXpStatus();
   const seed = useMutation({ mutationFn: (id: number) => xampulseSetupApi.seedDemo(id), onSuccess: () => { void client.invalidateQueries({ queryKey: ['xp'] }); } });
   const usage = useUsage(sub === 'usage' ? account?.cloudAccountId : undefined);
-  if (!account) return <EmptyState title="Pick an account" body="Choose an AWS account in the bar above." />;
+  if (!account) return <EmptyState title="Pick an account" body={`Choose ${status.data?.azure ? 'an AWS account or Azure subscription' : 'an AWS account'} in the bar above.`} />;
   const firstTimeSetup = setup.data !== undefined && (setup.data.state === 'NOT_SET_UP' || setup.data.state === 'PLANNED');
   const disconnected = setup.data?.state === 'DISCONNECTED';
   const additiveState = setup.data !== undefined && (setup.data.state === 'CONNECTED' || setup.data.state === 'DEGRADED' || setup.data.state === 'VERIFYING');
@@ -363,17 +369,19 @@ const SetupTab: React.FC = () => {
 
   return (
     <>
-      <PageHead sub="Connect AWS accounts, choose what is collected, and decide where logs live and for how long."
-        extra={<div className="xp-seg" role="group" aria-label="Setup sections">{SUBS.map(([id, label]) => <button key={id} type="button" aria-pressed={sub === id} onClick={() => selectSub(id)}>{label}</button>)}</div>} />
+      <PageHead sub={azure ? 'Choose the Azure VMs XamPulse watches, install the agent, and choose what is collected.'
+        : 'Connect AWS accounts, choose what is collected, and decide where logs live and for how long.'}
+        extra={<div className="xp-seg" role="group" aria-label="Setup sections">{subs.map(([id, label]) => <button key={id} type="button" aria-pressed={sub === id} onClick={() => selectSub(id)}>{label}</button>)}</div>} />
       {isXpDemo() && <div className="xp-banner" role="note">DEMO: this account shows generated sample data. Deploy links do not create anything.</div>}
-      {sub === 'connect' && firstTimeSetup && admin && status.data?.demoAvailable && !isXpDemo() && (
+      {sub === 'connect' && !azure && firstTimeSetup && admin && status.data?.demoAvailable && !isXpDemo() && (
         <div className="xp-banner" role="note">
           <strong>Just exploring?</strong> Load clearly labelled sample data into this account to see XamPulse with six demo hosts. Remove it any time.{' '}
           <button type="button" className="xp-btn" disabled={seed.isPending} onClick={() => seed.mutate(account.cloudAccountId)}>{seed.isPending ? 'Loading' : 'Load demo data'}</button>
           {seed.error && <span className="xp-err" role="alert"> {friendlyError(seed.error)}</span>}
         </div>
       )}
-      {sub === 'connect' && (setup.isLoading ? <SkeletonBlock height={300} /> : setup.error ? <ErrorState error={setup.error} onRetry={() => { void setup.refetch(); }} /> : firstTimeSetup || visibleAction === 'reconnect'
+      {sub === 'connect' && azure && <AzureSetup key={account.cloudAccountId} account={account} admin={admin} onDisconnect={() => setDisconnecting(true)} />}
+      {sub === 'connect' && !azure && (setup.isLoading ? <SkeletonBlock height={300} /> : setup.error ? <ErrorState error={setup.error} onRetry={() => { void setup.refetch(); }} /> : firstTimeSetup || visibleAction === 'reconnect'
         ? <OnboardingWizard account={account} onPlanned={setPlan} preselect={enableIds} onConnected={() => { void client.invalidateQueries({ queryKey: ['xp'] }); }} />
         : setup.data && visibleAction === 'add'
           ? <AddEc2Flow key={account.cloudAccountId} accountId={account.cloudAccountId} overview={setup.data} preselect={enableIds} onClose={closeTargetFlow} />

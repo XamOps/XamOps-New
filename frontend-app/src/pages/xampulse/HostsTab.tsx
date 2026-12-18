@@ -11,6 +11,7 @@ import { formatAgo, formatRate } from '../../utils/xampulse/format';
 import type { XpHealth, XpHostRow } from '../../types/xampulse';
 import { DISK_STATUS, diskLine } from '../../utils/xampulse/disk';
 import { DiskFleetCard } from '../../components/XamPulse/hosts/DiskFleetCard';
+import { isAzureHost } from '../../utils/xampulse/hostIds';
 
 type SortKey = 'name' | 'health' | 'cpuPct' | 'memPct' | 'diskPct' | 'lastSeenAt';
 type ColKey = 'disk' | 'net' | 'load' | 'type';
@@ -104,7 +105,7 @@ const HostsTab: React.FC = () => {
               <caption className="xp-sr">Hosts, with account, location, health, live utilization and collection freshness</caption>
               <thead><tr>{header('name', 'Host')}{header('health', 'Health')}<th scope="col">Location</th>{header('cpuPct', 'CPU', true)}{header('memPct', 'Memory', true)}{cols.disk && header('diskPct', 'Disk', true)}{cols.net && <th scope="col" className="xp-num">Network in / out</th>}{cols.load && <th scope="col" className="xp-num">Load 1m</th>}<th scope="col">CPU 1h</th><th scope="col">Agent</th>{header('lastSeenAt', 'Last seen')}{cols.type && <th scope="col">Type</th>}</tr></thead>
               <tbody>{result.items.map((row) => <tr key={`${row.accountId}-${row.instanceId}`}>
-                <td><Link className="xp-cell-name" to={ctx.link(xamPulseHostPath(row.instanceId, row.accountId))}>{row.name}</Link>{row.instanceId.startsWith('i-demo') && <> <DemoPill /></>}{row.state && row.state !== 'running' && <> <TonePill tone={row.state === 'stopped' || row.state === 'terminated' ? 'crit' : 'warn'}>{row.state}</TonePill></>}<span className="xp-cell-sub">{row.instanceId}</span>{tagLine(row.tags)}</td>
+                <td><Link className="xp-cell-name" to={ctx.link(xamPulseHostPath(row.instanceId, row.accountId))}>{row.name}</Link>{row.instanceId.startsWith('i-demo') && <> <DemoPill /></>}{isAzureHost(row.instanceId) && <> <TonePill tone="info">Azure VM</TonePill></>}{row.state && row.state !== 'running' && <> <TonePill tone={row.state === 'stopped' || row.state === 'terminated' ? 'crit' : 'warn'}>{row.state}</TonePill></>}<span className="xp-cell-sub">{row.instanceId}</span>{tagLine(row.tags)}</td>
                 <td><StatusPill health={row.health} />{row.reason && <span className="xp-cell-sub xp-cell-sub--wrap">{row.reason}</span>}</td>
                 <td>{row.region}<span className="xp-cell-sub">{accountName(row.accountId)} · {row.platform}</span></td>
                 <td className="xp-num"><BarMeter pct={row.cpuPct} label="CPU" /></td><td className="xp-num"><BarMeter pct={row.memPct} label="Memory" /></td>{cols.disk && <td className="xp-num"><BarMeter pct={row.diskPct} label="Disk" />{diskLine(row.diskUsedBytes, row.diskSizeBytes) && <span className="xp-cell-sub">{diskLine(row.diskUsedBytes, row.diskSizeBytes)}</span>}{row.diskStatus && row.diskStatus !== 'OK' && <span className="xp-cell-sub" title={DISK_STATUS[row.diskStatus].hint}><TonePill tone={DISK_STATUS[row.diskStatus].tone}>{DISK_STATUS[row.diskStatus].label}</TonePill></span>}</td>}
