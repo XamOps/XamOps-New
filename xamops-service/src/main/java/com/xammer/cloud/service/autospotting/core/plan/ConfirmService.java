@@ -266,8 +266,11 @@ public class ConfirmService {
         // and a non-PLANNED ENABLE plan is refused whatever the switch says.
         boolean dryRunConfirm = plan.isDryRun() || cmd.dryRunRequested();
         if (plan.getKind() == OperationKind.ENABLE && !dryRunConfirm && state != GroupState.PLANNED) {
-            throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_GROUP_NOT_PLANNED",
-                    "This group isn't waiting for this enable any more. Review a fresh plan.");
+            // A plan for a group with no row (its checks couldn't finish when it was made) says so, instead
+            // of claiming the group stopped waiting (D-23d-01).
+            throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_GROUP_NOT_PLANNED", group == null
+                    ? "XamOps couldn't finish the checks for this group when the plan was made. Create a new plan and try again."
+                    : "This group isn't waiting for this enable any more. Review a fresh plan.");
         }
         // The op's first mutation moves the group to its start state (APPLYING / REVERTING). When the group's state
         // has no edge there, every such transition would miss, so refuse now instead of accepting a doomed op.

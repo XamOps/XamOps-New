@@ -218,8 +218,13 @@ public class PlanService {
             group = insertUnmanaged(account, provider, ref, body.providerStableId());
             state = group.getState();
         }
-        if (eligibility == null) {
-            eligibility = body.eligibility() != null ? body.eligibility() : EligibilityResult.eligible(List.of(), List.of());
+        // One eligibility result feeds both the stored warning_ids and the serialized warning text: the plan body's
+        // (createPlan evaluates again), so a read that failed once and succeeded the second time can't leave an
+        // acknowledgment id with no matching warning.
+        if (body.eligibility() != null) {
+            eligibility = body.eligibility();
+        } else if (eligibility == null) {
+            eligibility = EligibilityResult.eligible(List.of(), List.of());
         }
 
         String feeBasis = feeBasisResolver.resolve(account.getId(), switches);
@@ -361,12 +366,21 @@ public class PlanService {
         return group != null ? group.getId() : UUID.randomUUID();
     }
 
-    /** True when the provider's plan says the group is gone or could not be read: no row is created then. */
+    /** Check ids a provider emits when the group itself (or its project) could not be read. */
+    private static final java.util.Set<String> GROUP_READ_FAILURE_IDS = java.util.Set.of(
+            "b-CHECK_FAILED-GROUP_READ", "b-CHECK_FAILED-MIG_READ", "b-CHECK_FAILED-ACCOUNT",
+            "b-CHECK_FAILED-ACCOUNT_READ");
+
+    /**
+     * True when the provider's plan says the group is gone or the group itself could not be read: no row is
+     * created then. A failed read of an unrelated signal (Cost Explorer, quotas, ...) is not a reason: the
+     * group exists, the row is needed so the plan can be confirmed, and op step 0 repeats the check (D-23d-01).
+     */
     private static boolean groupMissingOrUnread(PlanBody body) {
         return body.eligibility() != null && body.eligibility().blockers().stream().anyMatch(c ->
-                "GCP_MIG_NOT_FOUND".equals(c.code()) || "GROUP_NOT_FOUND".equals(c.code()) || c.errorKind() != null);
+                "GCP_MIG_NOT_FOUND".equals(c.code()) || "GROUP_NOT_FOUND".equals(c.code())
+                        || c.errorKind() != null && GROUP_READ_FAILURE_IDS.contains(c.id()));
     }
-
     /**
      * The group's UNMANAGED row, inserted if absent. Race-safe: two concurrent first plans for one group
      * both insert with ON CONFLICT DO NOTHING on {@code ux_spot_group_identity}, then read back the single

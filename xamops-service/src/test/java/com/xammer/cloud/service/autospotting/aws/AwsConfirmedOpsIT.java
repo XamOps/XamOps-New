@@ -582,6 +582,32 @@ class AwsConfirmedOpsIT {
     }
 
 
+    /**
+     * D-23d-01: the Cost Explorer read (COMMITMENT_UTILIZATION) fails for the plan and for the op. The plan carries no
+     * stored blocker for it, ConfirmService accepts the PLANNED group's plan, and the real runner enables the group.
+     */
+    @Test
+    void anEnableSucceedsWhenTheCostExplorerReadFailsAtPlanAndAtTheOp() {
+        try (AwsOpsHarness h = new AwsOpsHarness(FakeAws.asg("web-asg").build(), GroupState.UNMANAGED, "MANAGED", null,
+                null, null, null)) {
+            org.mockito.Mockito.when(h.f.commitments.utilization(org.mockito.ArgumentMatchers.any()))
+                    .thenThrow(new IllegalStateException("AccessDenied: ce:GetReservationUtilization"));
+            toPlanned(h);
+            PlanRequest enable = new PlanRequest(asgRef(), OperationKind.ENABLE, new Profile("aggressive", null),
+                    optionsFor(h, null));
+            var plan = h.provider.createPlan(enable, h.f.aws.view());
+            assertThat(plan.eligibility().blockers()).as("a Cost Explorer failure blocks nothing").isEmpty();
+            assertThat(plan.eligibility().warnings()).extracting(w -> w.code()).contains("COMMITMENT_UTILIZATION");
+            for (int i = 1; i <= 3; i++) {
+                h.f.spotInstances.add("i-" + (5 - i));
+            }
+            UUID op = h.planAndConfirm(enable);
+            assertThat(h.runToEnd(op)).as("enable error " + h.jdbc.queryForList(
+                    "SELECT error_code FROM spot_operation WHERE id = ?", String.class, op)).isEqualTo("SUCCEEDED");
+            assertThat(h.groupState()).isEqualTo("ACTIVE");
+            assertThat(h.f.updates).as("the group was converted").isNotEmpty();
+        }
+    }
     private static GroupRef asgRef() {
         return new GroupRef(Provider.AWS, 7L, FakeAws.REGION + "/web-asg", null);
     }

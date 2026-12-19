@@ -278,7 +278,9 @@ final class AwsOpsHarness implements AutoCloseable {
             body.set("revertPath", f.json(p.revertPathJson()));
         }
         var blockers = body.putObject("eligibility").putArray("blockers");
-        p.eligibility().blockers().forEach(b -> blockers.addObject().put("code", b.code()).put("text", b.text()));
+        // As PlanService.eligibilityJson stores it: a failed read (errorKind set) is re-checked at op step 0, not stored.
+        p.eligibility().blockers().stream().filter(b -> b.errorKind() == null)
+                .forEach(b -> blockers.addObject().put("code", b.code()).put("text", b.text()));
         StringBuilder warnings = new StringBuilder("[");
         List<String> warningIds = new java.util.ArrayList<>();
         for (var w : p.eligibility().warnings()) {
