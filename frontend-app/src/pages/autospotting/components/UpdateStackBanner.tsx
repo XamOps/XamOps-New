@@ -16,12 +16,16 @@ interface Props {
 const UpdateStackBanner: React.FC<Props> = ({ capabilities, onUpdate, consoleHref }) => {
   if (!capabilities || !capabilities.applicable || !capabilities.updateRequired) return null;
   const version = capabilities.templateVersion ?? 'not recorded';
+  // The wording follows what is missing: a conversion is only held back by a capability it needs (23b Low 6).
+  const blocksConversion = capabilities.missing.some(m => m.requiredForConversion !== false);
   return (
     <Notice tone="warning" icon="mdi:layers-outline" role="status" aria-label="Update stack">
       <p className="font-semibold">Update stack</p>
       <p className="mt-1">
         {`The XamOps stack in this account (version ${version}) is missing: ${capabilities.missing.map(m => m.label).join(', ')}. `}
-        {`Update it to ${capabilities.latestVersion} to convert groups. Listing, status, revert and fallback keep working.`}
+        {blocksConversion
+          ? `Update it to ${capabilities.latestVersion} to convert groups. Listing, status, revert and fallback keep working.`
+          : `Update it to ${capabilities.latestVersion} to add it. Converting groups, listing, status, revert and fallback keep working.`}
       </p>
       <div className="mt-3 flex items-center gap-4">
         <button type="button" onClick={onUpdate} className={BTN_PRIMARY}>

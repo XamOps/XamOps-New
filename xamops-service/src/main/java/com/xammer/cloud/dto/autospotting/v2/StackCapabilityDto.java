@@ -7,7 +7,7 @@ import java.util.List;
  */
 public record StackCapabilityDto(boolean applicable, String templateVersion, String latestVersion,
                                  boolean updateRequired, List<Missing> missing) {
-    /** One capability the conversion needs and the stack lacks. */
-    public record Missing(String code, String label) {
+    /** One capability the stack lacks; {@code requiredForConversion} is false when a conversion works without it. */
+    public record Missing(String code, String label, boolean requiredForConversion) {
     }
 }

@@ -25,6 +25,7 @@ class StackCapabilityControllerTest {
         StackCapabilityDto dto = StackCapabilityController.describe(account("read-write", "rw-2026.11.1"));
         assertThat(dto.updateRequired()).isTrue();
         assertThat(dto.missing()).extracting(StackCapabilityDto.Missing::code).containsExactly("AS_EVENTS_TAG_LOOKUP");
+        assertThat(dto.missing()).extracting(StackCapabilityDto.Missing::requiredForConversion).containsExactly(false);
     }
     @Test
     void aCurrentStackNeedsNoUpdate() {

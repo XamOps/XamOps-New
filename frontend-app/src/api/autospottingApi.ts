@@ -490,6 +490,8 @@ export interface Potential {
 export interface StackCapability {
   code: string;
   label: string;
+  /** False for a capability a conversion does not need (an absent value is read as needed). */
+  requiredForConversion?: boolean;
 }
 /** What the account's stack lacks for AutoSpotting (design-aws.md §10.1). */
 export interface StackCapabilities {

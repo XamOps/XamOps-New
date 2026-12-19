@@ -45,7 +45,7 @@ public class StackCapabilityController {
             return new StackCapabilityDto(false, version, latest, false, List.of());
         }
         List<StackCapabilityDto.Missing> missing = StackCapabilities.missingForUpdate(version).stream()
-                .map(c -> new StackCapabilityDto.Missing(c.name(), c.label())).toList();
+                .map(c -> new StackCapabilityDto.Missing(c.name(), c.label(), c.requiredForConversion())).toList();
         return new StackCapabilityDto(true, version, latest, !missing.isEmpty(), missing);
     }
 }
