@@ -37,8 +37,7 @@ public class AwsCommitmentUtilization {
     private final AwsClientProvider clients;
     private final Clock clock;
     private final double thresholdPercent;
-    private final Cache<String, Optional<Double>> cache = Caffeine.newBuilder()
-            .maximumSize(10_000).expireAfterWrite(TTL).build();
+    private final Cache<String, Optional<Double>> cache;
 
     @Autowired
     public AwsCommitmentUtilization(AwsClientProvider clients,
@@ -47,6 +46,12 @@ public class AwsCommitmentUtilization {
     }
 
     AwsCommitmentUtilization(AwsClientProvider clients, double thresholdPercent, Clock clock) {
+        this(clients, thresholdPercent, clock, com.github.benmanes.caffeine.cache.Ticker.systemTicker());
+    }
+    /** The cache's clock is a parameter so a test can move past the 24 h TTL. */
+    AwsCommitmentUtilization(AwsClientProvider clients, double thresholdPercent, Clock clock,
+                             com.github.benmanes.caffeine.cache.Ticker ticker) {
+        this.cache = Caffeine.newBuilder().maximumSize(10_000).expireAfterWrite(TTL).ticker(ticker).build();
         this.clients = clients;
         this.thresholdPercent = thresholdPercent;
         this.clock = clock;
