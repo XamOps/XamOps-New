@@ -59,4 +59,17 @@ describe('UpdateStackBanner', () => {
     rerender(<UpdateStackBanner capabilities={undefined} onUpdate={() => {}} consoleHref="/x" />);
     expect(container).toBeEmptyDOMElement();
   });
+  it('says it is checking, and does not say to update, when the version is not recorded and the stack was not read (D-23d-03)', () => {
+    render(
+      <UpdateStackBanner
+        capabilities={{ ...old, templateVersion: null, updateRequired: false, missing: [], versionStatus: 'UNVERIFIED' }}
+        onUpdate={() => {}}
+        consoleHref="/x"
+      />,
+    );
+    const text = screen.getByRole('status', { name: 'Checking stack version' }).textContent ?? '';
+    expect(text).toContain('not recorded');
+    expect(text).toContain('checking');
+    expect(screen.queryByRole('button', { name: 'Update stack' })).toBeNull();
+  });
 });

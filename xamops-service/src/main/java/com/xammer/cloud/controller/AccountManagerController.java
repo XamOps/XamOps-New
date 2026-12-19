@@ -174,8 +174,10 @@ public class AccountManagerController {
         // exactly as before and has its id discovered later from the role it created.
         String stackId = payload.get("stackId");
         try {
-            awsAccountService.connectViaCallback(externalId, awsAccountId, roleArn, stackId,
-                    payload.get("templateVersion"));
+            CloudAccount connected = awsAccountService.connectViaCallback(externalId, awsAccountId, roleArn, stackId);
+            // The endpoint is public: a templateVersion in the payload is never stored or trusted. The version is
+            // only what the stack's TemplateVersion output says when read with the connected role.
+            recordStackVersion(connected);
             logger.info("EventBridge callback succeeded for externalId={}", externalId);
             return ResponseEntity.ok(Map.of("message", "Account connected successfully"));
         } catch (Exception e) {
@@ -402,11 +404,35 @@ public class AccountManagerController {
         return ResponseEntity.ok(stackDiagnosisService.diagnose(account));
     }
 
+    /**
+     * D-23d-03: a connect that did not carry the stack's {@code TemplateVersion} (the manual verify-account form, or a
+     * callback from a template that doesn't send it) reads it from the stack's outputs now. Best effort: a stack that
+     * can't be read yet leaves the version null and the AutoSpotting page refreshes it on load.
+     */
+    private void recordStackVersion(CloudAccount account) {
+        // A stored version is not trusted on a reconnect (the row may be an older stack's).
+        if (account == null
+                || account.getProvider() != null && !"AWS".equalsIgnoreCase(account.getProvider())
+                || !"CONNECTED".equals(account.getStatus())) {
+            return;
+        }
+        try {
+            // Clear first: diagnose only writes a version it read, so an unreadable or versionless stack would
+            // otherwise keep the previous stack's value.
+            account.setStackTemplateVersion(null);
+            cloudAccountRepository.save(account);
+            stackDiagnosisService.diagnose(account);
+        } catch (RuntimeException e) {
+            logger.warn("Could not record the stack version for account {}: {}", account.getAwsAccountId(),
+                    e.toString());
+        }
+    }
     @PostMapping("/verify-account")
     public ResponseEntity<?> verifyAccount(@RequestBody VerifyAccountRequest request,
             @AuthenticationPrincipal ClientUserDetails userDetails) {
         try {
             CloudAccount verifiedAccount = awsAccountService.verifyAccount(request);
+            recordStackVersion(verifiedAccount);
             if (userDetails != null) {
                 grantSubUserAccess(userDetails, verifiedAccount);
             }

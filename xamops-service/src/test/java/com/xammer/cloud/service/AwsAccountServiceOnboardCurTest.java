@@ -240,6 +240,101 @@ class AwsAccountServiceOnboardCurTest {
 
     // ---------- helpers ----------
 
+    // ---------- D-23d-03: the callback is public, so it never writes a stack version ----------
+    @Test
+    void lateCallbackOnAConnectedAccountChangesNothing() {
+        CloudAccount connected = pendingAccount(AwsBillingSource.COST_EXPLORER_ONLY);
+        connected.setStatus("CONNECTED");
+        connected.setAwsAccountId("111122223333");
+        connected.setRoleArn("arn:aws:iam::111122223333:role/R");
+        when(cloudAccountRepository.findByExternalId("ext-9")).thenReturn(Optional.of(connected));
+        service.connectViaCallback("ext-9", "111122223333", "arn:aws:iam::111122223333:role/Other",
+                "arn:aws:cloudformation:ap-south-1:111122223333:stack/Forged/abc");
+        assertThat(connected.getStackId()).isNull();
+        assertThat(connected.getStackTemplateVersion()).isNull();
+        verify(cloudAccountRepository, never()).save(any(CloudAccount.class));
+    }
+
+    // ---------- reconnect under another identity drops the old stack ----------
+    private CloudAccount failedAccountWithOldStack() {
+        CloudAccount a = pendingAccount(AwsBillingSource.COST_EXPLORER_ONLY);
+        a.setStatus("FAILED");
+        a.setAwsAccountId("111122223333");
+        a.setRoleArn("arn:aws:iam::111122223333:role/OldRole");
+        a.setStackId("arn:aws:cloudformation:ap-south-1:111122223333:stack/Old/abc");
+        a.setStackName("Old");
+        a.setStackRegion("ap-south-1");
+        a.setStackTemplateVersion("rw-2026.11.2");
+        return a;
+    }
+
+    @Test
+    void manualReconnectWithADifferentRoleClearsTheOldStack() {
+        stubConnectRegionsSucceed();
+        CloudAccount account = failedAccountWithOldStack();
+        when(cloudAccountRepository.findByExternalId("ext-r1")).thenReturn(Optional.of(account));
+        VerifyAccountRequest request = new VerifyAccountRequest();
+        request.setExternalId("ext-r1");
+        request.setAwsAccountId("111122223333");
+        request.setRoleName("NewRole");
+        CloudAccount result = service.verifyAccount(request);
+        assertThat(result.getRoleArn()).isEqualTo("arn:aws:iam::111122223333:role/NewRole");
+        assertThat(result.getStackId()).isNull();
+        assertThat(result.getStackName()).isNull();
+        assertThat(result.getStackRegion()).isNull();
+        assertThat(result.getStackTemplateVersion()).isNull();
+    }
+
+    @Test
+    void manualReconnectWithADifferentAccountClearsTheOldStack() {
+        stubConnectRegionsSucceed();
+        CloudAccount account = failedAccountWithOldStack();
+        when(cloudAccountRepository.findByExternalId("ext-r2")).thenReturn(Optional.of(account));
+        VerifyAccountRequest request = new VerifyAccountRequest();
+        request.setExternalId("ext-r2");
+        request.setAwsAccountId("999988887777");
+        request.setRoleName("OldRole");
+        CloudAccount result = service.verifyAccount(request);
+        assertThat(result.getStackId()).isNull();
+        assertThat(result.getStackName()).isNull();
+    }
+
+    @Test
+    void manualReconnectWithTheSameRoleKeepsTheStack() {
+        stubConnectRegionsSucceed();
+        CloudAccount account = failedAccountWithOldStack();
+        when(cloudAccountRepository.findByExternalId("ext-r3")).thenReturn(Optional.of(account));
+        VerifyAccountRequest request = new VerifyAccountRequest();
+        request.setExternalId("ext-r3");
+        request.setAwsAccountId("111122223333");
+        request.setRoleName("OldRole");
+        CloudAccount result = service.verifyAccount(request);
+        assertThat(result.getStackName()).isEqualTo("Old");
+    }
+
+    @Test
+    void callbackReconnectWithADifferentRoleAndNoStackIdClearsTheOldStack() {
+        stubConnectRegionsSucceed();
+        CloudAccount account = failedAccountWithOldStack();
+        when(cloudAccountRepository.findByExternalId("ext-r4")).thenReturn(Optional.of(account));
+        CloudAccount result = service.connectViaCallback("ext-r4", "111122223333",
+                "arn:aws:iam::111122223333:role/NewRole", null);
+        assertThat(result.getStackId()).isNull();
+        assertThat(result.getStackName()).isNull();
+        assertThat(result.getStackRegion()).isNull();
+    }
+
+    @Test
+    void callbackReconnectWithADifferentRoleTakesTheNewStackId() {
+        stubConnectRegionsSucceed();
+        CloudAccount account = failedAccountWithOldStack();
+        when(cloudAccountRepository.findByExternalId("ext-r5")).thenReturn(Optional.of(account));
+        CloudAccount result = service.connectViaCallback("ext-r5", "111122223333",
+                "arn:aws:iam::111122223333:role/NewRole",
+                "arn:aws:cloudformation:us-east-1:111122223333:stack/New/def");
+        assertThat(result.getStackName()).isEqualTo("New");
+        assertThat(result.getStackRegion()).isEqualTo("us-east-1");
+    }
     private CloudAccount savedAccount() {
         ArgumentCaptor<CloudAccount> captor = ArgumentCaptor.forClass(CloudAccount.class);
         verify(cloudAccountRepository, atLeastOnce()).save(captor.capture());

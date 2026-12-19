@@ -14,7 +14,20 @@ interface Props {
  * revert and fallback keep working, so the page below stays usable.
  */
 const UpdateStackBanner: React.FC<Props> = ({ capabilities, onUpdate, consoleHref }) => {
-  if (!capabilities || !capabilities.applicable || !capabilities.updateRequired) return null;
+  if (!capabilities || !capabilities.applicable) return null;
+  if (capabilities.versionStatus === 'UNVERIFIED' && !capabilities.updateRequired) {
+    // D-23d-03: a stack whose version isn't recorded yet is being checked; telling the customer to update a current stack was wrong.
+    return (
+      <Notice tone="info" icon="mdi:layers-outline" role="status" aria-label="Checking stack version">
+        <p className="font-semibold">Checking the stack version</p>
+        <p className="mt-1">
+          The version of the XamOps stack in this account is not recorded yet, so XamOps is checking it. Nothing needs updating until
+          that finishes. Listing, status, revert and fallback keep working.
+        </p>
+      </Notice>
+    );
+  }
+  if (!capabilities.updateRequired) return null;
   const version = capabilities.templateVersion ?? 'not recorded';
   // The wording follows what is missing: a conversion is only held back by a capability it needs (23b Low 6).
   const blocksConversion = capabilities.missing.some(m => m.requiredForConversion !== false);

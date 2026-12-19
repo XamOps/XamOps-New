@@ -500,6 +500,8 @@ export interface StackCapabilities {
   latestVersion: string;
   updateRequired: boolean;
   missing: StackCapability[];
+  /** UNVERIFIED: no version is recorded and the stack could not be read yet (never "update"). Absent from an older backend. */
+  versionStatus?: 'RECORDED' | 'UNVERIFIED' | 'LEGACY';
 }
 export const getStackCapabilities = (accountId: number): Promise<StackCapabilities> =>
   request('GET', `${V2}/accounts/${accountId}/stack-capabilities`);
