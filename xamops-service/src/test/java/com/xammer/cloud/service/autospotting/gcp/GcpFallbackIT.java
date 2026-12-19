@@ -69,7 +69,8 @@ class GcpFallbackIT {
     }
 
     private static FallbackEnqueuer enqueuer(GcpOpsHarness h) {
-        return new FallbackEnqueuer(h.ctx.getBean(SpotOperationRepository.class), h.ctx.getBean(PreemptionService.class),
+        return new FallbackEnqueuer(h.ctx.getBean(SpotOperationRepository.class),
+                h.ctx.getBean(com.xammer.cloud.repository.autospotting.SpotGroupRepository.class), h.ctx.getBean(PreemptionService.class),
                 h.store, FallbackProperties.defaults(), h.ctx.getBean(AutoSpottingAuditWriter.class),
                 h.ctx.getBean(AutoSpottingMetrics.class), h.ctx.getBean(SwitchService.class));
     }

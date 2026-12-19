@@ -8,6 +8,7 @@ import com.xammer.cloud.domain.autospotting.OperationStatus;
 import com.xammer.cloud.domain.autospotting.PauseReason;
 import com.xammer.cloud.domain.autospotting.SpotGroup;
 import com.xammer.cloud.domain.autospotting.SpotOperation;
+import com.xammer.cloud.repository.autospotting.SpotGroupRepository;
 import com.xammer.cloud.repository.autospotting.SpotOperationRepository;
 import com.xammer.cloud.service.autospotting.core.FallbackBackoff;
 import com.xammer.cloud.service.autospotting.core.FallbackCap;
@@ -56,6 +57,7 @@ public class FallbackEnqueuer {
     public enum Result { ENQUEUED, BUSY, NOT_ELIGIBLE, TOO_EARLY, CAPPED, NO_TARGET, FROZEN }
 
     private final SpotOperationRepository operations;
+    private final SpotGroupRepository groups;
     private final PreemptionService preemption;
     private final OperationStore store;
     private final FallbackProperties props;
@@ -63,10 +65,11 @@ public class FallbackEnqueuer {
     private final AutoSpottingMetrics metrics;
     private final SwitchService switches;
 
-    public FallbackEnqueuer(SpotOperationRepository operations, PreemptionService preemption, OperationStore store,
+    public FallbackEnqueuer(SpotOperationRepository operations, SpotGroupRepository groups, PreemptionService preemption, OperationStore store,
                             FallbackProperties props, AutoSpottingAuditWriter auditWriter,
                             AutoSpottingMetrics metrics, SwitchService switches) {
         this.operations = operations;
+        this.groups = groups;
         this.preemption = preemption;
         this.store = store;
         this.props = props;
@@ -92,9 +95,15 @@ public class FallbackEnqueuer {
         return s == GroupState.APPLYING; // a mutated CONFIG_APPLY, PROFILE_CHANGE or FALLBACK_EXIT (preemption decides)
     }
 
+    /** The group's row as it is now; the caller's copy when the row can't be read (it is then refused downstream). */
+    private SpotGroup fresh(SpotGroup caller) {
+        return groups.findById(caller.getId()).orElse(caller);
+    }
     /** Enqueue a SAFETY FALLBACK_ENTER, preempting what the rules let it preempt. Never throws for a busy group. */
     @Transactional
-    public Result enqueueEnter(SpotGroup group, String reasonCode) {
+    public Result enqueueEnter(SpotGroup caller, String reasonCode) {
+        // D-23d-02: the caller's copy may predate a pause made earlier in the same sweep. Decide on the row as it is now.
+        SpotGroup group = fresh(caller);
         if (!enterStateAllowed(group)) {
             return Result.NOT_ELIGIBLE;
         }
@@ -128,7 +137,8 @@ public class FallbackEnqueuer {
 
     /** Enqueue a FALLBACK_EXIT when the dwell, the backoff and the daily cap allow it. */
     @Transactional
-    public Result enqueueExit(SpotGroup group, Instant now) {
+    public Result enqueueExit(SpotGroup caller, Instant now) {
+        SpotGroup group = fresh(caller);
         if (group.getState() != GroupState.FALLBACK || group.getConfigMode() != ConfigMode.FALLBACK) {
             return Result.NOT_ELIGIBLE;
         }

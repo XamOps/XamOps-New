@@ -158,7 +158,36 @@ public class OperationRunner {
             }
             return;
         }
+        if (refusedFallbackStart(op, group)) {
+            return;
+        }
         drive(handle, op, group, provider.get());
+    }
+
+    /**
+     * D-23d-02: a FALLBACK_ENTER or FALLBACK_EXIT that has not mutated yet starts only if the group, read now, is in a
+     * state design-core 2.1 lets it start from (never PAUSED for DRIFT or FREEZE). It may have been queued from a stale
+     * copy or before the group was paused. Nothing was changed, so the op ends CANCELLED.
+     */
+    private boolean refusedFallbackStart(SpotOperation op, SpotGroup group) {
+        boolean enter = op.getKind() == com.xammer.cloud.domain.autospotting.OperationKind.FALLBACK_ENTER;
+        boolean exit = op.getKind() == com.xammer.cloud.domain.autospotting.OperationKind.FALLBACK_EXIT;
+        if (op.isDryRun() || !(enter || exit) || op.getPhase() != OperationPhase.FORWARD
+                || op.getFirstMutationSeq() != null) {
+            return false;
+        }
+        SpotGroup fresh = groups.findById(group.getId()).orElse(group);
+        boolean allowed = enter
+                ? com.xammer.cloud.service.autospotting.core.reconcile.FallbackEnqueuer.enterStateAllowed(fresh)
+                : fresh.getState() == GroupState.FALLBACK
+                        && fresh.getConfigMode() == com.xammer.cloud.domain.autospotting.ConfigMode.FALLBACK;
+        if (allowed) {
+            return false;
+        }
+        store.finishCancelled(op.getId(), "GROUP_STATE_NOT_ALLOWED");
+        log.warn("op {} {} cancelled before it started: group {} is {} ({}), which it may not start from",
+                op.getId(), op.getKind(), group.getId(), fresh.getState(), fresh.getPauseReason());
+        return true;
     }
 
     private void drive(LeaseHandle handle, SpotOperation op, SpotGroup group, SpotProvider provider) {

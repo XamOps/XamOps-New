@@ -331,8 +331,14 @@ public class SpotReconciler {
 
         // Drift is classified only for groups with an owned fingerprint (§5.2), and never while an op
         // is in flight (handled by the lease-held branch).
-        if (DriftClassifier.classifiable(group)) {
-            classifyAndRecordDrift(handle, group, status, permissionError, now);
+        if (DriftClassifier.classifiable(group)
+                && classifyAndRecordDrift(handle, group, status, permissionError, now)) {
+            // D-23d-02: paused for drift this sweep. `group` is the pre-pause copy, so no health or fallback
+            // action may run from it (design-core 2.1: DRIFT allows no automation).
+            reconcilerStore.writeRuntime(group.getId(), status.healthJson(), status.capacityJson(), now);
+            metrics.reconcileGroup(GroupState.PAUSED.name(), group.getDriftStatus() == null ? "NONE"
+                    : group.getDriftStatus().name());
+            return;
         }
 
         // Step 5: health transitions / fallback via provider.reconcile (never mutate inline). The
@@ -347,7 +353,8 @@ public class SpotReconciler {
                 group.getDriftStatus() == null ? "NONE" : group.getDriftStatus().name());
     }
 
-    private void classifyAndRecordDrift(LeaseHandle handle, SpotGroup group, GroupStatus status,
+    /** Returns true when this call paused the group for drift. */
+    private boolean classifyAndRecordDrift(LeaseHandle handle, SpotGroup group, GroupStatus status,
                                         boolean permissionError, Instant now) {
         DriftClassifier.Classification c = driftClassifier.classify(group, status, permissionError,
                 false, false, false, false, false);
@@ -355,7 +362,7 @@ public class SpotReconciler {
             if (group.getDriftStatus() != DriftStatus.NONE) {
                 reconcilerStore.writeDrift(group.getId(), DriftStatus.NONE, null, now);
             }
-            return;
+            return false;
         }
         reconcilerStore.writeDrift(group.getId(), c.materiality(),
                 "{\"code\":\"" + c.code().name() + "\"}", now);
@@ -367,7 +374,9 @@ public class SpotReconciler {
                     .of(GroupState.PAUSED, c.code().name(), Actor.system(), group.getCurrentOperationId(), now)
                     .withPause(PauseReason.DRIFT, group.getState());
             lifecycle.transition(handle, group, req);
+            return groups.findById(group.getId()).map(g -> g.getState() == GroupState.PAUSED).orElse(false);
         }
+        return false;
     }
 
     private void applyReconcileActions(LeaseHandle handle, SpotGroup group, GroupStatus status,
