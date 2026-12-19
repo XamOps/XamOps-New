@@ -76,6 +76,10 @@ export function disabledReason(
   provider: string,
 ): string | null {
   if (action.kind === 'legacyDisable') return null;
+  // D-23d-05: GCP has no Accept as baseline operation yet; the backend refuses the plan (AS_KIND_NOT_SUPPORTED).
+  if (action.planKind === 'ACCEPT_BASELINE' && provider.toUpperCase() === 'GCP') {
+    return 'Accept as baseline is not available for Google Cloud yet. Re-apply or revert instead.';
+  }
   const p = config?.providers?.[provider];
   if (!p || !p.enabled) return `AutoSpotting changes for ${provider} aren't available yet.`;
   if (action.conversion) {

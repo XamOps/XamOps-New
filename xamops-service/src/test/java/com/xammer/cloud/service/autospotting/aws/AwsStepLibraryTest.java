@@ -508,11 +508,10 @@ class AwsStepLibraryTest {
     @Test
     void theFallbackKindsAreNotBuiltHere() {
         AwsConversionFixture f = enableFixture();
-        for (OperationKind kind : List.of(OperationKind.FALLBACK_ENTER, OperationKind.FALLBACK_EXIT,
-                OperationKind.ACCEPT_BASELINE)) {
+        for (OperationKind kind : List.of(OperationKind.FALLBACK_ENTER, OperationKind.FALLBACK_EXIT)) {
             assertThatThrownBy(() -> f.library.program(f.context(kind, "{}", null)))
                     .isInstanceOfSatisfying(AutoSpottingApiException.class,
-                            e -> assertThat(e.getCode()).isEqualTo("AS_PROVIDER_NOT_READY"));
+                            e -> assertThat(e.getCode()).isEqualTo("AS_KIND_NOT_SUPPORTED"));
         }
         assertThat(new ArrayList<>(f.writeCalls())).isEmpty();
     }

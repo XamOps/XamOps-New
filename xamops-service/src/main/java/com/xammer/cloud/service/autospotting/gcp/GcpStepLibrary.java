@@ -67,8 +67,8 @@ public class GcpStepLibrary {
     /** The program for a forward leg or a PRIOR_CONFIG compensation leg. */
     public StepProgram program(OperationContext op) {
         if (!supports(op.kind())) {
-            throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_PROVIDER_NOT_READY",
-                    "This GCP operation is not available yet.");
+            throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_KIND_NOT_SUPPORTED",
+                    "This GCP operation is not available.");
         }
         SpotGroup g = op.group();
         boolean compensating = op.phase() == OperationPhase.COMPENSATING;

@@ -142,6 +142,11 @@ public class PlanService {
             throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_KIND_NOT_SUPPORTED",
                     "This plan kind is not supported for this cloud.");
         }
+        // GCP has no ACCEPT_BASELINE program yet (D-23d-05): refuse it here instead of queueing an op that can't run.
+        if (provider == Provider.GCP && cmd.kind() == OperationKind.ACCEPT_BASELINE) {
+            throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_KIND_NOT_SUPPORTED",
+                    "Accept as baseline is not available for Google Cloud yet. Re-apply or revert instead.");
+        }
         // 0b. Plan options are AWS-only (design-core.md §7.3): any option on GCP is refused before any row or cloud read.
         if (provider == Provider.GCP && cmd.allowBurstable() != null) {
             throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "OPTION_NOT_APPLICABLE",
@@ -197,6 +202,9 @@ public class PlanService {
                 && group.getPauseReason() == com.xammer.cloud.domain.autospotting.PauseReason.DRIFT
                 && (cmd.profileId() == null || cmd.profileId().isBlank()) && cmd.customJson() == null) {
             // D-23d-04: "Re-apply" sends only the kind; its target is the group's own stored config, not a default profile.
+            options = options.asReapply(group.getConfigMode());
+        } else if (cmd.kind() == OperationKind.ACCEPT_BASELINE && group != null) {
+            // The provider needs the config_mode to know which stored configuration the live one replaces (5.2).
             options = options.asReapply(group.getConfigMode());
         }
         EligibilityResult eligibility = cmd.kind() == OperationKind.REVERT || policyChange ? null

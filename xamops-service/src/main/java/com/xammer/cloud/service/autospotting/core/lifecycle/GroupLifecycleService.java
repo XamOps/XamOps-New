@@ -157,6 +157,10 @@ public class GroupLifecycleService {
     public void clearDrift(LeaseHandle handle, SpotGroup group) {
         fencedTx.run(handle, () -> lifecycle.clearDrift(group.getId()));
     }
+    /** Write {@code accepted_fields} (ACCEPT_BASELINE, design-core.md 5.2) in its own fenced transaction. */
+    public void acceptFields(LeaseHandle handle, SpotGroup group, String acceptedFieldsJson) {
+        fencedTx.run(handle, () -> lifecycle.setAcceptedFields(group.getId(), acceptedFieldsJson));
+    }
 
     /**
      * The plan-driven exceptions of §2.3 (PLANNED on plan creation and on plan expiry): a group with

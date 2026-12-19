@@ -146,6 +146,83 @@ public class AwsSpotProvider implements SpotProvider {
     }
     /** Blockers of the default profile that say nothing about a re-apply, whose target is the group's stored config. */
     private static final java.util.Set<String> PROFILE_BLOCKERS = java.util.Set.of("PROFILE_NO_SPOT", "DESIRED_TOO_SMALL");
+    private static EligibilityResult withoutProfileBlockers(EligibilityResult r) {
+        return new EligibilityResult(r.blockers().stream().filter(b -> !PROFILE_BLOCKERS.contains(b.code())).toList(),
+                r.warnings(), r.deferred());
+    }
+    /** Target key carrying the owned fields an ACCEPT_BASELINE takes from the customer; the core moves it to accepted_fields. */
+    public static final String ACCEPTED_FIELDS_KEY = "acceptedFields";
+    /**
+     * The ACCEPT_BASELINE target (design-core.md 5.2, D-23d-05): the live configuration as the new baseline. With
+     * config_mode MANAGED it is the live owned fields; with FALLBACK it is desired_config with the accepted non-Spot
+     * fields (launch template, instance types, a customer maintenance policy) taken from the group, its Spot settings unchanged for the next FALLBACK_EXIT. Every
+     * owned field whose live value differs from the stored target is listed under {@link #ACCEPTED_FIELDS_KEY}.
+     */
+    static ObjectNode baselineTarget(AwsGroupFacts g, PlanOptions options) {
+        if (g == null || !g.mixedInstancesPolicy()) {
+            return null;
+        }
+        JsonNode stored = null;
+        try {
+            stored = options == null || options.desiredConfigJson() == null ? null
+                    : JSON.readTree(options.desiredConfigJson());
+        } catch (JsonProcessingException ignored) {
+            // treated as nothing stored
+        }
+        boolean fallback = options != null && options.reapplyConfigMode()
+                == com.xammer.cloud.domain.autospotting.ConfigMode.FALLBACK;
+        ObjectNode liveSpec = spec(g.launchTemplate());
+        boolean livePolicyOwned = java.util.Objects.equals(g.minHealthyPercentage(), AwsMaintenancePolicy.OWNED_MIN)
+                && java.util.Objects.equals(g.maxHealthyPercentage(), AwsMaintenancePolicy.OWNED_MAX);
+        ArrayNode accepted = JSON.createArrayNode();
+        ObjectNode target;
+        if (fallback && stored instanceof ObjectNode o && o.path("instancesDistribution").isObject()) {
+            target = o.deepCopy();
+            if (!java.util.Objects.equals(stored.get("launchTemplate"), liveSpec)) {
+                accepted.addObject().put("field", "launchTemplate").set("value", liveSpec);
+            }
+            target.set("launchTemplate", liveSpec);
+            // Every accepted non-Spot field, as in MANAGED: the next FALLBACK_EXIT writes desired_config whole.
+            JsonNode liveOverrides = strings(g.overrideTypes());
+            if (!java.util.Objects.equals(stored.get("overrides"), liveOverrides)) {
+                accepted.addObject().put("field", "overrides").set("value", liveOverrides);
+            }
+            target.set("overrides", liveOverrides);
+            if (AwsMaintenancePolicy.owns(stored) && !livePolicyOwned) {
+                // The customer changed XamOps' 100/200: the policy is theirs, so the exit no longer sends it.
+                target.remove(AwsMaintenancePolicy.KEY);
+                accepted.addObject().put("field", AwsMaintenancePolicy.KEY).set("value", JSON.createObjectNode()
+                        .put("min", g.minHealthyPercentage()).put("max", g.maxHealthyPercentage()));
+            }
+        } else {
+            target = currentNode(g, false);
+            target.remove("min");
+            target.remove("max");
+            target.remove("desired");
+            if (stored != null) {
+                if (!java.util.Objects.equals(stored.get("launchTemplate"), liveSpec)) {
+                    accepted.addObject().put("field", "launchTemplate").set("value", liveSpec);
+                }
+                if (!java.util.Objects.equals(stored.get("overrides"), target.get("overrides"))) {
+                    accepted.addObject().put("field", "overrides").set("value", target.get("overrides"));
+                }
+                if (stored.has("options")) {
+                    target.set("options", stored.get("options"));
+                }
+            }
+            if (AwsMaintenancePolicy.owns(stored) && livePolicyOwned) {
+                target.set(AwsMaintenancePolicy.KEY, AwsMaintenancePolicy.ownedNode());
+            } else if (AwsMaintenancePolicy.owns(stored)) {
+                // The customer changed XamOps' 100/200: the live policy is theirs from now on, and revert keeps it.
+                accepted.addObject().put("field", AwsMaintenancePolicy.KEY).set("value", JSON.createObjectNode()
+                        .put("min", g.minHealthyPercentage()).put("max", g.maxHealthyPercentage()));
+            }
+        }
+        target.remove(PlanOptions.CONFIG_ON_GROUP);
+        target.remove(PlanOptions.CONFIG_ON_GROUP_REASON);
+        target.set(ACCEPTED_FIELDS_KEY, accepted);
+        return target;
+    }
     /** A drift re-apply is judged on its own target, not on the default profile (D-23d-04). */
     static EligibilityResult reapplyEligibility(EligibilityResult r, PlanOptions options) {
         if (options == null || !options.reapply() || r == null) {
@@ -222,7 +299,8 @@ public class AwsSpotProvider implements SpotProvider {
         List<String> chosenTypes = customTypes(profile, ev);
         ObjectNode target = targetNode(g, ev, params, allowBurstable, ownsPolicy,
                 options.storedBurstableAdded(), chosenTypes);
-        ObjectNode reapply = req.kind() == OperationKind.CONFIG_APPLY ? reapplyTarget(options) : null;
+        ObjectNode reapply = req.kind() == OperationKind.CONFIG_APPLY ? reapplyTarget(options)
+                : req.kind() == OperationKind.ACCEPT_BASELINE ? baselineTarget(g, options) : null;
         if (reapply != null) {
             // D-23d-04: re-apply puts back what XamOps stored for the group's config_mode, not a default profile.
             target = reapply;
@@ -249,7 +327,9 @@ public class AwsSpotProvider implements SpotProvider {
                 .put("method", "RESTORE_SNAPSHOT")
                 .put("exact", snapshot.exact()));
         EligibilityResult eligibility = req.kind() == OperationKind.ENABLE || req.kind() == OperationKind.ADOPT
-                ? withConfigStillOnGroup(ev.result(), options) : reapplyEligibility(ev.result(), options);
+                ? withConfigStillOnGroup(ev.result(), options)
+                : req.kind() == OperationKind.ACCEPT_BASELINE ? withoutProfileBlockers(ev.result())
+                : reapplyEligibility(ev.result(), options);
         return new PlanBody(current, write(target), diff, snapshot, AwsMaintenancePolicy.withoutOwnedBlocker(eligibility, ownsPolicy), rollout, estimates, floor, null, revert,
                 g.arn()).withOptions(optionsJson(allowBurstable, ev));
     }

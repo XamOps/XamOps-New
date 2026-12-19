@@ -46,8 +46,10 @@ public final class OperationOutcomes {
             case FALLBACK_EXIT -> GroupState.ACTIVE;
             case FALLBACK_ENTER -> GroupState.FALLBACK;
             case REVERT -> GroupState.REVERTED;
-            // ACCEPT_BASELINE / MIG_POLICY_UPDATE make no lifecycle change (§2.2.1); null signals that.
-            case ACCEPT_BASELINE, MIG_POLICY_UPDATE -> null;
+            // ACCEPT_BASELINE ends the drift pause in the state of the config_mode (D-23d-05, like a re-apply).
+            case ACCEPT_BASELINE -> configMode == ConfigMode.FALLBACK ? GroupState.FALLBACK : GroupState.ACTIVE;
+            // MIG_POLICY_UPDATE makes no lifecycle change (§2.2.1); null signals that.
+            case MIG_POLICY_UPDATE -> null;
         };
     }
 
