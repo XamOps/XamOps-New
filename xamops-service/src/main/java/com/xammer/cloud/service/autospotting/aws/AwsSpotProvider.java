@@ -233,11 +233,15 @@ public class AwsSpotProvider implements SpotProvider {
      * Applied by plans, by checkEligibility and by the group list and detail rows (one rule, review #1).
      */
     EligibilityResult withConfigStillOnGroup(EligibilityResult r, PlanOptions options) {
+        return withConfigStillOnGroup(r, options, revertPrograms::originalReadable);
+    }
+    private EligibilityResult withConfigStillOnGroup(EligibilityResult r, PlanOptions options,
+                                                     java.util.function.Predicate<java.util.UUID> readable) {
         if (r == null || options == null || !options.configOnGroup()) {
             return r;
         }
         String text = configStillOnGroupText(options.configOnGroupReason(),
-                options.originalLinked() && revertPrograms.originalReadable(options.groupId()));
+                options.originalLinked() && readable.test(options.groupId()));
         // First, so the row's enableBlockedBy and a confirm refusal name it (review #4).
         List<EligibilityResult.Check> blockers = new ArrayList<>(r.blockers());
         blockers.add(0, EligibilityResult.Check.of("b-" + CONFIG_STILL_ON_GROUP, CONFIG_STILL_ON_GROUP, text));
@@ -263,6 +267,20 @@ public class AwsSpotProvider implements SpotProvider {
     /** The row-level blockers a group row shows (list and detail): the same CONFIG_STILL_ON_GROUP rule as plans. */
     public EligibilityResult withRowBlockers(EligibilityResult r, SpotGroup row) {
         return row == null ? r : withConfigStillOnGroup(r, PlanOptions.forGroup(null, row));
+    }
+    /**
+     * The groups among {@code rows} whose original is readable, read once for a whole list. Only rows that show the
+     * CONFIG_STILL_ON_GROUP blocker with a linked original need the answer (23b Low 7).
+     */
+    public java.util.Set<java.util.UUID> readableOriginals(java.util.Collection<SpotGroup> rows) {
+        java.util.List<java.util.UUID> ids = rows.stream().map(r -> PlanOptions.forGroup(null, r))
+                .filter(o -> o.configOnGroup() && o.originalLinked()).map(PlanOptions::groupId).toList();
+        return ids.isEmpty() ? java.util.Set.of() : revertPrograms.readableOriginals(ids);
+    }
+    /** {@link #withRowBlockers(EligibilityResult, SpotGroup)} with the readable originals of the whole list. */
+    public EligibilityResult withRowBlockers(EligibilityResult r, SpotGroup row,
+                                             java.util.Set<java.util.UUID> readableOriginals) {
+        return row == null ? r : withConfigStillOnGroup(r, PlanOptions.forGroup(null, row), readableOriginals::contains);
     }
 
     /** The customer choices and what they can still choose (AD-09): the dialog's burstable control reads it. */

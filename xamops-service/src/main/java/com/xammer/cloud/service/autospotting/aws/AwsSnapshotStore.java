@@ -46,6 +46,22 @@ public class AwsSnapshotStore {
                 + " JOIN spot_group g ON g.snapshot_id = s.id WHERE g.id = ?", groupId);
     }
 
+    /** The linked snapshots of several groups in one query, keyed by group id (a group with none is absent). */
+    public java.util.Map<UUID, Stored> findLinked(java.util.Collection<UUID> groupIds) {
+        java.util.Map<UUID, Stored> out = new java.util.HashMap<>();
+        if (groupIds == null || groupIds.isEmpty()) {
+            return out;
+        }
+        String marks = String.join(",", java.util.Collections.nCopies(groupIds.size(), "?"));
+        jdbc.query("SELECT s.id, s.group_id, s.exact, s.payload::text, s.payload_sha256 FROM spot_group_snapshot s"
+                        + " JOIN spot_group g ON g.snapshot_id = s.id WHERE g.id IN (" + marks + ")",
+                rs -> {
+                    out.put((UUID) rs.getObject(2), new Stored((UUID) rs.getObject(1), (UUID) rs.getObject(2),
+                            rs.getBoolean(3), rs.getString(4), rs.getString(5)));
+                }, groupIds.toArray());
+        return out;
+    }
+
     /**
      * Persist {@code payload} for {@code operationId} and link it to the group, in one fenced
      * transaction. Idempotent: a second call for the same operation returns the first row.

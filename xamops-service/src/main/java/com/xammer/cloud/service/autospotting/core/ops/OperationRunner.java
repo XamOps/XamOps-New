@@ -670,7 +670,9 @@ public class OperationRunner {
 
     /** The target of the group's most recent conversion op (ENABLE, ADOPT, CONFIG_APPLY, PROFILE_CHANGE), or null. */
     private String latestConversionTarget(java.util.UUID groupId) {
-        return OperationFacts.latestConversionTarget(operations.findByGroupId(groupId));
+        return operations.findFirstByGroupIdAndKindInAndTargetConfigIsNotNullAndFirstMutationSeqIsNotNullOrderByCreatedAtDesc(
+                groupId, OperationFacts.CONVERSION_KINDS).map(com.xammer.cloud.domain.autospotting.SpotOperation::getTargetConfig)
+                .orElse(null);
     }
     private static String sha256(String text) {
         try {

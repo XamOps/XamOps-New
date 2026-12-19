@@ -24,6 +24,13 @@ public interface SpotOperationRepository extends JpaRepository<SpotOperation, UU
 
     List<SpotOperation> findByGroupId(UUID groupId);
 
+    /**
+     * The group's newest operation of the given kinds that has a target and recorded a first mutation, as one row
+     * (an operation that failed before it touched the cloud put nothing on the group).
+     */
+    Optional<SpotOperation> findFirstByGroupIdAndKindInAndTargetConfigIsNotNullAndFirstMutationSeqIsNotNullOrderByCreatedAtDesc(
+            UUID groupId, java.util.Collection<com.xammer.cloud.domain.autospotting.OperationKind> kinds);
+
     Optional<SpotOperation> findByPlanId(UUID planId);
 
     Optional<SpotOperation> findByCloudAccountIdAndIdempotencyKey(Long cloudAccountId, String idempotencyKey);

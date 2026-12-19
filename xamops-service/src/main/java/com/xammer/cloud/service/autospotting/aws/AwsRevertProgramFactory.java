@@ -27,4 +27,14 @@ public interface AwsRevertProgramFactory {
      * CONFIG_STILL_ON_GROUP text recommends Revert only then. No default (review #6): every implementation answers.
      */
     boolean originalReadable(java.util.UUID groupId);
+
+    /**
+     * The groups of {@code groupIds} whose linked original is readable, for a list that would otherwise ask
+     * {@link #originalReadable} once per row (23b Low 7). The default asks per group; the real program batches.
+     */
+    default java.util.Set<java.util.UUID> readableOriginals(java.util.Collection<java.util.UUID> groupIds) {
+        java.util.Set<java.util.UUID> out = new java.util.HashSet<>();
+        groupIds.stream().filter(this::originalReadable).forEach(out::add);
+        return out;
+    }
 }

@@ -448,7 +448,12 @@ public class PlanService {
         if (group != null) {
             // Ownership comes from the plan's target, not the row's old desired_config (a first enable has none).
             String fp = body == null ? null : provider.liveFingerprintFor(group, body.targetJson(), view);
-            return fp != null ? fp : provider.getStatus(group, view).liveFingerprint();
+            if (fp == null) {
+                fp = provider.getStatus(group, view).liveFingerprint();
+            }
+            // A group that no longer exists in the cloud has no live fingerprint; the plan is blocked, so a stable marker
+            // keeps the NOT NULL column satisfied (23b Low 8).
+            return fp != null ? fp : "fp:absent";
         }
         // No row: derive a stable fingerprint from the plan body's current config so confirm's re-read
         // can compare. The provider's getStatus needs a row; for a rowless plan the body's current is

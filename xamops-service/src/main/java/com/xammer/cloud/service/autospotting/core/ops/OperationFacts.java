@@ -1,5 +1,6 @@
 package com.xammer.cloud.service.autospotting.core.ops;
 
+import com.xammer.cloud.domain.autospotting.OperationKind;
 import com.xammer.cloud.domain.autospotting.SpotOperation;
 import com.xammer.cloud.domain.autospotting.SpotOperationStep;
 import com.xammer.cloud.domain.autospotting.SpotPlan;
@@ -65,22 +66,13 @@ public class OperationFacts {
         if (groupId == null) {
             return Optional.empty();
         }
-        return Optional.ofNullable(latestConversionTarget(operations.findByGroupId(groupId)));
+        return operations.findFirstByGroupIdAndKindInAndTargetConfigIsNotNullAndFirstMutationSeqIsNotNullOrderByCreatedAtDesc(
+                groupId, CONVERSION_KINDS).map(SpotOperation::getTargetConfig);
     }
-    /**
-     * The newest conversion target among {@code groupOperations} that recorded a first mutation: an operation that
-     * failed before it touched the cloud put nothing on the group, so it must not outrank one that did.
-     */
-    public static String latestConversionTarget(java.util.List<SpotOperation> groupOperations) {
-        return groupOperations.stream()
-                .filter(o -> o.getTargetConfig() != null && o.getFirstMutationSeq() != null && switch (o.getKind()) {
-                    case ENABLE, ADOPT, CONFIG_APPLY, PROFILE_CHANGE -> true;
-                    default -> false;
-                })
-                .max(java.util.Comparator.comparing(
-                        (SpotOperation o) -> o.getCreatedAt() == null ? java.time.Instant.EPOCH : o.getCreatedAt()))
-                .map(SpotOperation::getTargetConfig).orElse(null);
-    }
+
+    /** The operation kinds that put XamOps' configuration on a group. */
+    public static final java.util.List<OperationKind> CONVERSION_KINDS = java.util.List.of(OperationKind.ENABLE,
+            OperationKind.ADOPT, OperationKind.CONFIG_APPLY, OperationKind.PROFILE_CHANGE);
     /**
      * The target configuration of the CONFIG_APPLY / PROFILE_CHANGE that FALLBACK_ENTER {@code fallbackOpId}
      * preempted, or empty. It becomes {@code desired_config} when the fallback lands, so the fallback program

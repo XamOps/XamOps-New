@@ -473,12 +473,54 @@ class AwsRestoreProgramTest {
         f.spotInstances.add("i-1");
         PlanBody stuck = plan(f, GroupState.REVERTED);
         assertThat(stuck.eligibility().blockers()).extracting(c -> c.code()).containsExactly("REVERT_SPOT_STUCK");
-        assertThat(stuck.eligibility().blockers().get(0).text()).contains("still running at 100% On-Demand")
-                .contains("then plan again");
+        assertThat(stuck.eligibility().blockers().get(0).text()).isEqualTo("Spot instances are still running while "
+                + "this group is at 100% On-Demand, and Auto Scaling won't replace them on its own. Revert becomes "
+                + "available once they end; you can also replace them yourself.");
         f.spotInstances.clear();
         PlanBody clear = plan(f, GroupState.REVERTED);
         assertThat(clear.eligibility().blockers()).isEmpty();
         assertThat(json(clear.targetJson()).path("mode").asText()).isEqualTo("RESTORE_ONLY");
+    }
+    /** Scope-6 decision (2026-11-27): the blocker also applies to FALLBACK and a hand-set ACTIVE at share 100. */
+    @Test
+    void fallbackAndAHandSetActiveGroupAtShare100WithSpotRunningAreBlockedToo() throws IOException {
+        for (GroupState state : List.of(GroupState.FALLBACK, GroupState.ACTIVE)) {
+            AwsConversionFixture f = fixture(drainedGroup(), FakeAws.asg("web-asg").build());
+            f.spotInstances.add("i-1");
+            PlanBody stuck = plan(f, state);
+            assertThat(stuck.eligibility().blockers()).as(state.name()).extracting(c -> c.code())
+                    .containsExactly("REVERT_SPOT_STUCK");
+            f.spotInstances.clear();
+            assertThat(plan(f, state).eligibility().blockers()).as(state + " once Spot has ended").isEmpty();
+        }
+    }
+    /** 23b Low 5: an unknown Spot count is not shown as 0 instances to replace. */
+    @Test
+    void anUnreadableSpotCountIsNotShownAsZeroInTheOriginalUnavailablePlan() {
+        AwsConversionFixture f = fixture(converted(), FakeAws.asg("web-asg").build());
+        f.snapshots.linked = null;
+        doThrow(AwsServiceException.builder().statusCode(500).build()).when(f.aws.asg).describeScalingActivities(
+                any(software.amazon.awssdk.services.autoscaling.model.DescribeScalingActivitiesRequest.class));
+        PlanBody body = plan(f, GroupState.ACTIVE);
+        assertThat(body.eligibility().warnings()).extracting(c -> c.id()).contains("ORIGINAL_UNAVAILABLE");
+        assertThat(body.rollout().instancesToReplace()).as("unknown, not 0").isNull();
+        doReturn(software.amazon.awssdk.services.autoscaling.model.DescribeScalingActivitiesResponse.builder()
+                .activities(List.of()).build()).when(f.aws.asg).describeScalingActivities(
+                any(software.amazon.awssdk.services.autoscaling.model.DescribeScalingActivitiesRequest.class));
+        f.spotInstances.add("i-1");
+        assertThat(plan(f, GroupState.ACTIVE).rollout().instancesToReplace()).isEqualTo(1);
+    }
+    /** 23b Low 8: a blocked revert of a FAILED group still carries REVERT_FROM_FAILED when the group is gone. */
+    @Test
+    void aBlockedRevertOfAFailedGroupWhoseAsgIsGoneCarriesRevertFromFailed() {
+        AwsConversionFixture f = fixture(converted(), FakeAws.asg("web-asg").build());
+        doReturn(software.amazon.awssdk.services.autoscaling.model.DescribeAutoScalingGroupsResponse.builder()
+                .autoScalingGroups(List.of()).build()).when(f.aws.asg).describeAutoScalingGroups(
+                any(software.amazon.awssdk.services.autoscaling.model.DescribeAutoScalingGroupsRequest.class));
+        PlanBody body = plan(f, GroupState.FAILED);
+        assertThat(body.eligibility().blockers()).extracting(c -> c.code()).containsExactly("GROUP_NOT_FOUND");
+        assertThat(body.eligibility().warnings()).extracting(c -> c.id()).containsExactly("REVERT_FROM_FAILED");
+        assertThat(plan(f, GroupState.ACTIVE).eligibility().warnings()).isEmpty();
     }
     @Test
     void anUnchangedDrainStartsNoReplacementInTheFake() {
