@@ -120,24 +120,49 @@ class AutoSpottingPermissionCoverageTest {
         assertThat(unmapped).as("AwsReadOnlyView client accessors missing from READ_CLIENTS").isEmpty();
         assertThat(readActions()).contains("events:DescribeRule");
     }
-    /** Scoped grants must stay scoped: presence of the action alone is not coverage. */
+    /** The exact Resource and Condition each scoped action must carry (null: no Condition), as the template parses. */
+    private static final Map<String, String[]> SCOPED = Map.of(
+            "iam:PassRole", new String[] {
+                    "{\"Fn::If\":[\"HasPassRoleScope\",{\"Ref\":\"AutoSpottingPassRoleArns\"},"
+                            + "{\"Fn::Sub\":\"arn:${AWS::Partition}:iam::${AWS::AccountId}:role/*\"}]}",
+                    "{\"StringEquals\":{\"iam:PassedToService\":\"ec2.amazonaws.com\"}}"},
+            "ec2:RunInstances", new String[] {"\"*\"",
+                    "{\"ArnLike\":{\"ec2:LaunchTemplate\":{\"Fn::Sub\":"
+                            + "\"arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:launch-template/*\"}}}"},
+            "ec2:CreateTags", new String[] {
+                    "{\"Fn::Sub\":\"arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:*/*\"}",
+                    "{\"StringEquals\":{\"ec2:CreateAction\":\"RunInstances\"}}"},
+            "iam:GetRole", new String[] {
+                    "{\"Fn::Sub\":\"arn:${AWS::Partition}:iam::${AWS::AccountId}:role/xamops-as-events-fwd-role*\"}",
+                    null});
+    /**
+     * Scoped grants must stay scoped: presence of the action alone is not coverage, and neither is any non-null
+     * Condition. Every Allow statement that grants one of these actions (by name or by wildcard) must carry exactly
+     * the Resource and Condition below (phase-23b Medium 4).
+     */
     @ParameterizedTest
     @EnumSource(Variant.class)
-    void scopedActionsAreGrantedOnlyWithTheirScope(Variant variant) {
+    void scopedActionsAreGrantedOnlyWithTheirScope(Variant variant) throws IOException {
         CfnTemplate template = CfnTemplate.load(CLOUDFORMATION.resolve(variant.file));
         List<Statement> statements = statementsOf(template.properties("XamOpsAutoSpottingPolicy").get("PolicyDocument"),
                 "XamOpsAutoSpottingPolicy");
-        for (String action : List.of("iam:PassRole", "ec2:RunInstances", "ec2:CreateTags")) {
+        for (Map.Entry<String, String[]> scoped : SCOPED.entrySet()) {
+            String action = scoped.getKey();
             List<Statement> granting = statements.stream().filter(st -> st.isAllow() && st.matchesAction(action)).toList();
-            assertThat(granting).as(variant.file + " " + action).isNotEmpty();
-            assertThat(granting).as(variant.file + " " + action + " must carry a Condition")
-                    .allMatch(st -> st.condition() != null);
+            assertThat(granting).as(variant.file + " " + action).hasSize(1);
+            Statement st = granting.get(0);
+            assertThat(JSON.readTree(CfnTemplate.canonical(st.body().get("Resource"))))
+                    .as(variant.file + " " + action + " Resource").isEqualTo(JSON.readTree(scoped.getValue()[0]));
+            if (scoped.getValue()[1] == null) {
+                assertThat(st.condition()).as(variant.file + " " + action + " Condition").isNull();
+            } else {
+                assertThat(st.condition()).as(variant.file + " " + action + " Condition").isNotNull();
+                assertThat(JSON.readTree(CfnTemplate.canonical(st.condition())))
+                        .as(variant.file + " " + action + " Condition").isEqualTo(JSON.readTree(scoped.getValue()[1]));
+            }
         }
-        List<Statement> getRole = statements.stream().filter(st -> st.isAllow() && st.matchesAction("iam:GetRole")).toList();
-        assertThat(getRole).isNotEmpty();
-        assertThat(getRole).as(variant.file + " iam:GetRole must be limited to the forwarder role")
-                .allMatch(st -> !"\"*\"".equals(CfnTemplate.canonical(st.body().get("Resource"))));
     }
+
     @Test
     void theScanFindsTheCallsItIsMeantToCheck() {
         assertThat(readActions()).contains("autoscaling:DescribeAutoScalingGroups", "ec2:DescribeInstances",
