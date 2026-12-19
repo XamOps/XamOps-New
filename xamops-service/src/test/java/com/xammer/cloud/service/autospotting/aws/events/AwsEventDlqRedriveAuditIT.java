@@ -28,12 +28,13 @@ class AwsEventDlqRedriveAuditIT {
             FakeSqsClient sqs = new FakeSqsClient();
             AwsEventDlqService service = new AwsEventDlqService(sqs,
                     new AwsEventProperties(false, true, FakeSqsClient.QUEUE_URL, true), new ObjectMapper(),
-                    ctx.getBean(AutoSpottingAuditWriter.class), ctx.getBean(PlatformTransactionManager.class));
+                    ctx.getBean(AutoSpottingAuditWriter.class), ctx.getBean(PlatformTransactionManager.class),
+                    org.mockito.Mockito.mock(AwsEventProcessor.class), null);
 
             AwsEventDlqService.RedriveResult result = service.redrive("replay after the template fix",
                     Actor.operator(100L, "ROLE_ADMIN"));
 
-            assertThat(result.mode()).isEqualTo("MOVE_TASK");
+            assertThat(result.mode()).isEqualTo("REPLAY");
             assertThat(jdbc.queryForObject("SELECT count(*) FROM autospotting_audit WHERE action = 'DLQ_REDRIVE'"
                     + " AND outcome = 'SUCCESS'", Integer.class)).as("the redrive audit row").isEqualTo(1);
             assertThat(jdbc.queryForObject("SELECT details::text FROM autospotting_audit WHERE action = 'DLQ_REDRIVE'",

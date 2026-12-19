@@ -15,7 +15,7 @@ Events are hints. Every decision comes from the reconciler's polling, so a messa
 ## Look first
 
 1. `/autospotting-admin`, tab **DLQ**. It shows the depth and, for up to ten messages, the detail type, the customer account, the send time and the receive count. Message bodies are never shown.
-2. In the logs, search for `AutoSpotting event left for retry` and `forwarder role lookup failed` around the send time.
+2. In the logs, search for `AutoSpotting event left for retry`, `forwarder role lookup failed` and `sender mismatch` (WARN, with the message id, the event id and the expected and actual sender role ids) around the send time.
 3. For cause 2, run the coverage job for the account (it stores `AutoSpottingForwarderRoleId` from the stack outputs) or ask the customer to update the stack.
 
 ## Replay
@@ -23,8 +23,8 @@ Events are hints. Every decision comes from the reconciler's polling, so a messa
 1. Fix the cause first, or the messages return to the DLQ after 5 more receives.
 2. On the DLQ tab, enter a reason and click **Replay**. The API is `POST /api/xamops/autospotting-admin/events/dlq/redrive?provider=aws` with `{"reason": "..."}`, the intent header and an `Idempotency-Key`. Super admin or XamOps admin only; impersonated sessions are refused. Every replay writes an `OPERATOR_EVENTS_DLQ` audit record with the reason.
 3. One replay at a time per queue. A second request while one runs returns 409 `REDRIVE_IN_PROGRESS`.
-4. Mode `MOVE_TASK`: SQS `StartMessageMoveTask` moves the messages back to the source queue. Mode `RESEND`: used when SQS refuses move tasks for this FIFO pair (V-AWS-14); the service receives each message, re-sends it with its original message group and a fresh deduplication id, then deletes it from the DLQ.
-
+4. Mode `REPLAY`: the service receives each message from the DLQ and processes it there, with the `SenderId` the forwarder gave it, then deletes it from the DLQ once it is applied, a duplicate or otherwise acknowledged. A message that can't be processed yet (for example a sender lookup that fails) stays in the DLQ and the result reports it as `kept`. Nothing is moved or re-sent.
+5. Do not use the SQS console's **Start DLQ redrive** (`StartMessageMoveTask`) or re-send messages by hand. SQS gives a moved or re-sent message the `SenderId` of whoever moved it, so the listener's sender check fails, logs `AutoSpotting event dropped, sender mismatch` and drops the event (D-23d-06). While a console move task runs, the XamOps replay returns 409 `REDRIVE_IN_PROGRESS`.
 Replays are safe. The inbox (`autospotting_event_inbox`, keyed by the EventBridge event id) turns an event that was already applied into a duplicate, so nothing is recorded twice.
 
 ## Do not

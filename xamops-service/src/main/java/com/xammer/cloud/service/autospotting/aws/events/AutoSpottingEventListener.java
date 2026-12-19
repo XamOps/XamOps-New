@@ -192,7 +192,7 @@ public class AutoSpottingEventListener {
                     continue; // keep the group's order: leave it for redelivery behind the failed message
                 }
                 String senderId = message.attributes().get(MessageSystemAttributeName.SENDER_ID);
-                AwsEventProcessor.Outcome outcome = processor.process(message.body(), senderId);
+                AwsEventProcessor.Outcome outcome = processor.process(message.body(), senderId, message.messageId());
                 if (outcome.acknowledge()) {
                     delete(message);
                 } else if (group != null) {

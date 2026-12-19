@@ -2,6 +2,8 @@ package com.xammer.cloud.service.autospotting.aws.events;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xammer.cloud.config.SchedulingEnvironmentConfig;
+import com.xammer.cloud.config.multitenancy.TenantContext;
 import com.xammer.cloud.service.autospotting.core.AutoSpottingApiException;
 import com.xammer.cloud.service.autospotting.core.audit.AutoSpottingAuditWriter;
 import com.xammer.cloud.service.autospotting.core.audit.AutoSpottingAuditWriter.Actor;
@@ -19,20 +21,17 @@ import software.amazon.awssdk.services.sqs.model.DeleteMessageRequest;
 import software.amazon.awssdk.services.sqs.model.GetQueueAttributesRequest;
 import software.amazon.awssdk.services.sqs.model.ListMessageMoveTasksRequest;
 import software.amazon.awssdk.services.sqs.model.ListMessageMoveTasksResultEntry;
+import software.amazon.awssdk.services.sqs.model.SqsException;
 import software.amazon.awssdk.services.sqs.model.Message;
 import software.amazon.awssdk.services.sqs.model.MessageSystemAttributeName;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
 import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
-import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
-import software.amazon.awssdk.services.sqs.model.SqsException;
-import software.amazon.awssdk.services.sqs.model.StartMessageMoveTaskRequest;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -42,12 +41,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   <li>{@link #summary()}: the depth and up to ten messages, each as detail type, account, group, sent time
  *       and receive count. <strong>Never a message body.</strong> The messages are peeked with a zero
  *       visibility timeout, so the listing leaves them where they are.</li>
- *   <li>{@link #redrive}: SQS {@code StartMessageMoveTask} from the DLQ back to the source queue. One at a time
- *       per queue: a running task is 409 {@code REDRIVE_IN_PROGRESS}. If SQS rejects the move task for a FIFO
- *       queue (V-AWS-14, ap-south-1), the service receives from the DLQ and re-sends each message to the
- *       source queue with its original group id and a fresh deduplication id, then deletes it from the DLQ.
- *       Either way a replay is safe: the inbox ({@code autospotting_event_inbox}) turns a message that was
- *       already applied into a duplicate.</li>
+ *   <li>{@link #redrive}: receives from the DLQ and processes each message there with its original
+ *       {@code SenderId}, deleting it only once processed (D-23d-06). One at a time per queue: a replay or a
+ *       move task already running is 409 {@code REDRIVE_IN_PROGRESS}. A replay is safe: the inbox
+ *       ({@code autospotting_event_inbox}) turns a message that was already applied into a duplicate.</li>
  * </ul>
  * The environment guard applies: a queue the listener refuses (blank, or production in a non-prod profile) is
  * never listed or replayed. Each redrive writes an {@code OPERATOR} audit record with its reason.
@@ -68,8 +65,11 @@ public class AwsEventDlqService {
     public record Summary(boolean configured, String queue, long depth, List<Entry> messages, boolean redriveRunning) {
     }
 
-    /** What a redrive did: {@code MOVE_TASK} (SQS moves them) or {@code RESEND} (re-sent one by one). */
-    public record RedriveResult(String mode, String taskHandle, int moved) {
+    /**
+     * What a redrive did. {@code mode} is {@code REPLAY} (processed from the DLQ); {@code moved} messages were
+     * processed and deleted, {@code kept} were left in the DLQ for retry. {@code taskHandle} is always null now.
+     */
+    public record RedriveResult(String mode, String taskHandle, int moved, int kept) {
     }
 
     private final SqsClient sqs;
@@ -78,10 +78,15 @@ public class AwsEventDlqService {
     private final AutoSpottingAuditWriter audit;
     private final TransactionTemplate auditTx;
     private final AtomicBoolean resending = new AtomicBoolean(false);
+    private final AwsEventProcessor processor;
+    private final SchedulingEnvironmentConfig environment;
 
     public AwsEventDlqService(SqsClient sqs, AwsEventProperties properties,
                               @Qualifier("objectMapper") ObjectMapper mapper,
-                              AutoSpottingAuditWriter audit, PlatformTransactionManager txManager) {
+                              AutoSpottingAuditWriter audit, PlatformTransactionManager txManager,
+                              AwsEventProcessor processor, SchedulingEnvironmentConfig environment) {
+        this.processor = processor;
+        this.environment = environment;
         this.sqs = sqs;
         this.properties = properties;
         this.mapper = mapper;
@@ -117,7 +122,13 @@ public class AwsEventDlqService {
         }
     }
 
-    /** Replay the DLQ into the source queue. */
+    /**
+     * Replay the DLQ (D-23d-06). Each message is received from the DLQ, where its {@code SenderId} is still the
+     * forwarder's, and processed in place by {@link AwsEventProcessor} with that sender, so the sender check and the
+     * inbox dedupe apply exactly as on the live queue. A message is deleted from the DLQ only after an acknowledging
+     * outcome; one left for retry stays in the DLQ. SQS {@code StartMessageMoveTask} and a re-send are not used: both
+     * replace the sender with the principal that moves the message, so every replayed event failed the sender check.
+     */
     public RedriveResult redrive(String reason, Actor actor) {
         if (!properties.enabled() || properties.refusal().isPresent()) {
             throw new AutoSpottingApiException(HttpStatus.CONFLICT, "EVENTS_QUEUE_UNAVAILABLE",
@@ -126,11 +137,11 @@ public class AwsEventDlqService {
         RedriveResult result;
         try {
             Dlq dlq = dlq();
-            String sourceArn = attribute(properties.queueUrl(), QueueAttributeName.QUEUE_ARN, null);
+            // A move task started outside XamOps (the console) is still a replay in progress.
             if (moveTaskRunning(dlq.arn()) || resending.get()) {
                 throw inProgress();
             }
-            result = start(dlq, sourceArn);
+            result = replay(dlq);
         } catch (AutoSpottingApiException e) {
             throw e;
         } catch (RuntimeException e) {
@@ -142,54 +153,60 @@ public class AwsEventDlqService {
         writeAudit(actor, reason, "SUCCESS", null, result);
         return result;
     }
-
-    private RedriveResult start(Dlq dlq, String sourceArn) {
-        try {
-            String handle = sqs.startMessageMoveTask(StartMessageMoveTaskRequest.builder()
-                    .sourceArn(dlq.arn()).destinationArn(sourceArn).build()).taskHandle();
-            return new RedriveResult("MOVE_TASK", handle, 0);
-        } catch (SqsException e) {
-            // A 400 means the move task cannot run for this queue pair (V-AWS-14). Only the status is read, never
-            // the error body (FR-SEC-06). A missing queue would fail the re-send too, so nothing is hidden.
-            if (com.xammer.cloud.service.autospotting.aws.AwsErrors.classify(e)
-                    == com.xammer.cloud.service.autospotting.spi.ErrorKind.VALIDATION) {
-                // V-AWS-14: message move tasks do not support this FIFO pair. Re-send instead.
-                return resend(dlq);
-            }
-            throw e;
-        }
-    }
-
-    /** Receive from the DLQ and re-send with the original group id and a fresh deduplication id. */
-    private RedriveResult resend(Dlq dlq) {
+    /** How long a replayed message stays hidden in the DLQ; one left for retry reappears after it. */
+    static final int REPLAY_VISIBILITY_SECONDS = 60;
+    private RedriveResult replay(Dlq dlq) {
         if (!resending.compareAndSet(false, true)) {
             throw inProgress();
         }
+        String previousTenant = TenantContext.getCurrentTenant();
+        if (environment != null) {
+            TenantContext.setCurrentTenant(environment.getCurrentTenantId()); // as the listener does
+        }
         try {
-            int moved = 0;
-            while (moved < RESEND_CAP) {
+            int replayed = 0;
+            int kept = 0;
+            int received = 0;
+            while (received < RESEND_CAP) {
                 List<Message> batch = sqs.receiveMessage(ReceiveMessageRequest.builder().queueUrl(dlq.url())
-                        .maxNumberOfMessages(10).waitTimeSeconds(0)
+                        .maxNumberOfMessages(10).waitTimeSeconds(0).visibilityTimeout(REPLAY_VISIBILITY_SECONDS)
                         .messageSystemAttributeNames(MessageSystemAttributeName.ALL).build()).messages();
                 if (batch.isEmpty()) {
                     break;
                 }
                 for (Message m : batch) {
-                    String group = m.attributes().get(MessageSystemAttributeName.MESSAGE_GROUP_ID);
-                    sqs.sendMessage(SendMessageRequest.builder().queueUrl(properties.queueUrl())
-                            .messageBody(m.body()).messageGroupId(group == null ? "replay" : group)
-                            .messageDeduplicationId(UUID.randomUUID().toString()).build());
-                    sqs.deleteMessage(DeleteMessageRequest.builder().queueUrl(dlq.url())
-                            .receiptHandle(m.receiptHandle()).build());
-                    moved++;
+                    received++;
+                    String sender = m.attributes().get(MessageSystemAttributeName.SENDER_ID);
+                    try {
+                        AwsEventProcessor.Outcome outcome = processor.process(m.body(), sender, m.messageId());
+                        if (outcome.acknowledge()) {
+                            sqs.deleteMessage(DeleteMessageRequest.builder().queueUrl(dlq.url())
+                                    .receiptHandle(m.receiptHandle()).build());
+                            replayed++;
+                        } else {
+                            kept++;
+                        }
+                    } catch (RuntimeException e) {
+                        // One poison message must not stop the rest. It stays in the DLQ (reappears after the
+                        // visibility timeout); a replayed-but-undeleted one is a duplicate in the inbox next time.
+                        kept++;
+                        log.warn("DLQ replay: message {} left in the DLQ: {}", m.messageId(), e.toString());
+                    }
                 }
             }
-            return new RedriveResult("RESEND", null, moved);
+            if (kept > 0) {
+                log.warn("DLQ replay left {} message(s) in the DLQ for retry", kept);
+            }
+            return new RedriveResult("REPLAY", null, replayed, kept);
         } finally {
+            if (previousTenant == null) {
+                TenantContext.clear();
+            } else {
+                TenantContext.setCurrentTenant(previousTenant);
+            }
             resending.set(false);
         }
     }
-
     private boolean moveTaskRunning(String dlqArn) {
         try {
             for (ListMessageMoveTasksResultEntry t : sqs.listMessageMoveTasks(
@@ -263,7 +280,8 @@ public class AwsEventDlqService {
                     .provider("AWS")
                     .errorCode(errorCode)
                     .details("{\"reason\":" + mapper.writeValueAsString(reason == null ? "" : reason)
-                            + (result == null ? "" : ",\"mode\":\"" + result.mode() + "\",\"moved\":" + result.moved())
+                            + (result == null ? "" : ",\"mode\":\"" + result.mode() + "\",\"moved\":" + result.moved()
+                                    + ",\"kept\":" + result.kept())
                             + "}");
             AuditRecord record = b.build();
             auditTx.executeWithoutResult(status -> audit.write(record));

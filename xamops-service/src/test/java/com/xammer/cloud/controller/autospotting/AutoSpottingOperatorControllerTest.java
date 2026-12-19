@@ -358,11 +358,11 @@ class AutoSpottingOperatorControllerTest {
         when(dlqService.summary()).thenReturn(new com.xammer.cloud.service.autospotting.aws.events.AwsEventDlqService.Summary(
                 true, "q-dlq.fifo", 2, List.of(), false));
         when(dlqService.redrive(eq("replay"), any())).thenReturn(
-                new com.xammer.cloud.service.autospotting.aws.events.AwsEventDlqService.RedriveResult("MOVE_TASK", "t1", 0));
+                new com.xammer.cloud.service.autospotting.aws.events.AwsEventDlqService.RedriveResult("REPLAY", null, 2, 0));
         mvc.perform(get("/api/xamops/autospotting-admin/events/dlq?provider=aws").with(as(role)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.depth").value(2));
         mvc.perform(redrive("{\"reason\":\"replay\"}", true).with(as(role)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("MOVE_TASK"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("REPLAY"));
     }
     @Test
     void dlq_rulesAndGates() throws Exception {

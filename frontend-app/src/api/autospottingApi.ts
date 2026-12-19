@@ -672,9 +672,12 @@ export interface DlqSummary {
   redriveRunning: boolean;
 }
 export interface DlqRedriveResult {
-  mode: 'MOVE_TASK' | 'RESEND';
+  /** REPLAY: processed from the DLQ with the original sender (D-23d-06). The older modes are kept for an older backend. */
+  mode: 'REPLAY' | 'MOVE_TASK' | 'RESEND';
   taskHandle: string | null;
   moved: number;
+  /** Messages left in the DLQ for retry (REPLAY only). */
+  kept?: number;
 }
 export const getEventsDlq = (): Promise<DlqSummary> => request('GET', `${ADMIN}/events/dlq?provider=aws`);
 export const redriveEventsDlq = (

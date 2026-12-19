@@ -57,7 +57,13 @@ const DlqPanel: React.FC = () => {
     setNotice(null);
     try {
       const r = await redriveEventsDlq(reason.trim(), keyRef.current);
-      setNotice(r.mode === 'RESEND' ? `Replayed ${r.moved} messages.` : 'Replay started.');
+      setNotice(
+        r.mode === 'REPLAY'
+          ? `Replayed ${r.moved} messages.${r.kept ? ` ${r.kept} could not be processed yet and stay in the dead-letter queue.` : ''}`
+          : r.mode === 'RESEND'
+            ? `Replayed ${r.moved} messages.`
+            : 'Replay started.',
+      );
       setReason('');
       keyRef.current = newIdempotencyKey();
       await load();

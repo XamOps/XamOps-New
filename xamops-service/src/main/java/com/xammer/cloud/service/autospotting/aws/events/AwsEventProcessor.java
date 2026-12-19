@@ -103,9 +103,13 @@ public class AwsEventProcessor {
 
     /** Process one message body with the SQS {@code SenderId}; counts the outcome and never throws. */
     public Outcome process(String body, String senderId) {
+        return process(body, senderId, null);
+    }
+    /** As above; {@code messageId} (the SQS message id) only names the message in a log line. */
+    public Outcome process(String body, String senderId, String messageId) {
         Outcome outcome;
         try {
-            outcome = processInternal(body, senderId);
+            outcome = processInternal(body, senderId, messageId);
         } catch (RuntimeException e) {
             log.warn("AutoSpotting event left for retry: {}", e.toString());
             outcome = Outcome.RETRY;
@@ -118,7 +122,7 @@ public class AwsEventProcessor {
         return outcome;
     }
 
-    private Outcome processInternal(String body, String senderId) {
+    private Outcome processInternal(String body, String senderId, String messageId) {
         Optional<AwsEventEnvelope> parsed = AwsEventEnvelope.parse(mapper, body);
         if (parsed.isEmpty()) {
             return Outcome.UNPARSEABLE;
@@ -133,6 +137,10 @@ public class AwsEventProcessor {
         CloudAccount account = matches.get(0);
         switch (sender.verify(account, senderId, event.region())) {
             case MISMATCH:
+                // Dropped on purpose, but never silently (D-23d-06): ids only, never the body.
+                log.warn("AutoSpotting event dropped, sender mismatch: message {} event {} account {} expected sender {}"
+                                + " actual sender {}", messageId, event.id(), account.getId(),
+                        account.getAsForwarderRoleId(), EventSenderVerifier.roleIdOf(senderId));
                 return Outcome.SENDER_MISMATCH;
             case RETRY:
                 return Outcome.RETRY;
