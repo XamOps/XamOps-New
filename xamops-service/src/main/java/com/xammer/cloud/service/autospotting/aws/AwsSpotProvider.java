@@ -141,8 +141,48 @@ public class AwsSpotProvider implements SpotProvider {
         boolean allowBurstable = options != null && options.effectiveAllowBurstable();
         AwsEligibilityEvaluator.Evaluation ev = evaluator.evaluate(account.get(), ref.groupKey(), profile, mode,
                 allowBurstable, allowBurstable || options == null ? List.of() : options.storedBurstableAdded());
-        EligibilityResult result = withConfigStillOnGroup(ev.result(), options);
+        EligibilityResult result = withConfigStillOnGroup(reapplyEligibility(ev.result(), options), options);
         return AwsMaintenancePolicy.withoutOwnedBlocker(result, ownsPolicy(options, ev.group()));
+    }
+    /** Blockers of the default profile that say nothing about a re-apply, whose target is the group's stored config. */
+    private static final java.util.Set<String> PROFILE_BLOCKERS = java.util.Set.of("PROFILE_NO_SPOT", "DESIRED_TOO_SMALL");
+    /** A drift re-apply is judged on its own target, not on the default profile (D-23d-04). */
+    static EligibilityResult reapplyEligibility(EligibilityResult r, PlanOptions options) {
+        if (options == null || !options.reapply() || r == null) {
+            return r;
+        }
+        java.util.List<EligibilityResult.Check> blockers = new java.util.ArrayList<>(
+                r.blockers().stream().filter(b -> !PROFILE_BLOCKERS.contains(b.code())).toList());
+        if (reapplyTarget(options) == null) {
+            // Nothing stored to put back: refuse, rather than fall through to a default profile (D-23d-04).
+            blockers.add(EligibilityResult.Check.of("b-NO_STORED_CONFIG", "NO_STORED_CONFIG",
+                    "XamOps has no stored configuration for this group to re-apply. Accept the current settings as the baseline, or pick a profile."));
+        }
+        return new EligibilityResult(blockers, r.warnings(), r.deferred());
+    }
+    /**
+     * The target of a drift re-apply (design-core 2.2 notes): {@code desired_config} for MANAGED, and for FALLBACK the
+     * fallback configuration derived from it (100% On-Demand above base, design-aws 6.4). Null when nothing is stored.
+     */
+    static ObjectNode reapplyTarget(PlanOptions options) {
+        if (options == null || !options.reapply() || options.desiredConfigJson() == null) {
+            return null;
+        }
+        try {
+            JsonNode stored = JSON.readTree(options.desiredConfigJson());
+            if (!(stored instanceof ObjectNode o) || !o.path("instancesDistribution").isObject()) {
+                return null;
+            }
+            ObjectNode target = o.deepCopy();
+            target.remove(PlanOptions.CONFIG_ON_GROUP);
+            target.remove(PlanOptions.CONFIG_ON_GROUP_REASON);
+            if (options.reapplyConfigMode() == com.xammer.cloud.domain.autospotting.ConfigMode.FALLBACK) {
+                ((ObjectNode) target.get("instancesDistribution")).put("onDemandPercentageAboveBaseCapacity", 100);
+            }
+            return target;
+        } catch (JsonProcessingException e) {
+            return null;
+        }
     }
 
     // ---- plan ----
@@ -182,6 +222,16 @@ public class AwsSpotProvider implements SpotProvider {
         List<String> chosenTypes = customTypes(profile, ev);
         ObjectNode target = targetNode(g, ev, params, allowBurstable, ownsPolicy,
                 options.storedBurstableAdded(), chosenTypes);
+        ObjectNode reapply = req.kind() == OperationKind.CONFIG_APPLY ? reapplyTarget(options) : null;
+        if (reapply != null) {
+            // D-23d-04: re-apply puts back what XamOps stored for the group's config_mode, not a default profile.
+            target = reapply;
+            JsonNode d = reapply.path("instancesDistribution");
+            int base = d.path("onDemandBaseCapacity").asInt(params.base());
+            int pct = d.path("onDemandPercentageAboveBaseCapacity").asInt(params.percentAboveBase());
+            params = new AwsProfiles.ProfileParams(params.name(), base, pct, base == 0 && pct == 0);
+            spotTarget = g.desired() <= 1 ? 0 : AwsProfiles.spotCount(g.desired(), base, pct);
+        }
         String diff = write(diffNode(g, target));
 
         SnapshotPayload snapshot = snapshotFor(g, ev);
@@ -199,7 +249,7 @@ public class AwsSpotProvider implements SpotProvider {
                 .put("method", "RESTORE_SNAPSHOT")
                 .put("exact", snapshot.exact()));
         EligibilityResult eligibility = req.kind() == OperationKind.ENABLE || req.kind() == OperationKind.ADOPT
-                ? withConfigStillOnGroup(ev.result(), options) : ev.result();
+                ? withConfigStillOnGroup(ev.result(), options) : reapplyEligibility(ev.result(), options);
         return new PlanBody(current, write(target), diff, snapshot, AwsMaintenancePolicy.withoutOwnedBlocker(eligibility, ownsPolicy), rollout, estimates, floor, null, revert,
                 g.arn()).withOptions(optionsJson(allowBurstable, ev));
     }

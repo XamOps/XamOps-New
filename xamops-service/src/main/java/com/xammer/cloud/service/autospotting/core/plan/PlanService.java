@@ -192,6 +192,13 @@ public class PlanService {
         // AD-09: the customer's burstable choice for this plan, and the group's last confirmed one (desired_config).
         // D-23b-01: ownership markers in desired_config count only while XamOps' configuration is on the group.
         PlanOptions options = PlanOptions.forGroup(cmd.allowBurstable(), group);
+        if (cmd.kind() == OperationKind.CONFIG_APPLY && !policyChange && group != null
+                && group.getState() == GroupState.PAUSED
+                && group.getPauseReason() == com.xammer.cloud.domain.autospotting.PauseReason.DRIFT
+                && (cmd.profileId() == null || cmd.profileId().isBlank()) && cmd.customJson() == null) {
+            // D-23d-04: "Re-apply" sends only the kind; its target is the group's own stored config, not a default profile.
+            options = options.asReapply(group.getConfigMode());
+        }
         EligibilityResult eligibility = cmd.kind() == OperationKind.REVERT || policyChange ? null
                 : spotProvider.checkEligibility(ref, view, profile, EvalMode.PLAN, options);
         com.xammer.cloud.service.autospotting.spi.PlanRequest planRequest =

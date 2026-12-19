@@ -95,19 +95,26 @@ public class GcpStepLibrary {
                 ? target.path("customerUpdatePolicy") : customerPolicy(g, target.path("customerUpdatePolicy"));
         GcpProgram p = new GcpProgram(op.operationId(), op.kind(), g.getId(), g.getCloudAccountId(), g.getGroupKey(),
                 op.planId(), target, customer, false);
+        // A FALLBACK-mode drift re-apply (D-23d-04) puts the fallback version back: no Spot template is created, and
+        // nothing is retired, so the Spot copy stays for the exit (as FALLBACK_ENTER).
+        boolean fallbackReapply = GcpTargets.isFallbackReapply(target);
         List<Step> steps = new ArrayList<>();
         steps.add(new VerifyPreconditionsStep(services, p));
         if (op.kind() == OperationKind.ENABLE || op.kind() == OperationKind.ADOPT) {
             steps.add(new PersistSnapshotStep(services, p));
         }
-        steps.add(new CreateSpotTemplateStep(services, p));
-        steps.add(new WaitTemplateOperationStep(services, p));
+        if (!fallbackReapply) {
+            steps.add(new CreateSpotTemplateStep(services, p));
+            steps.add(new WaitTemplateOperationStep(services, p));
+        }
         steps.add(new PatchMigStep(services, p));
         steps.add(new WaitPatchOperationStep(services, p));
         steps.add(new WaitRolloutStep(services, p));
         steps.add(new VerifyInstancesStep(services, p));
         steps.add(new RestoreUpdatePolicyStep(services, p));
-        steps.add(new FinalizeStep(services, p));
+        if (!fallbackReapply) {
+            steps.add(new FinalizeStep(services, p));
+        }
         return new StepProgram(steps);
     }
 

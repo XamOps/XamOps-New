@@ -24,7 +24,26 @@ import com.xammer.cloud.domain.autospotting.SpotGroup;
  * with {@link #forGroup} or {@link #none()}, so the pre-fix reading cannot come back through a convenience call.
  */
 public record PlanOptions(Boolean allowBurstable, String desiredConfigJson, boolean underManagement,
-                          boolean originalLinked, java.util.UUID groupId) {
+                          boolean originalLinked, java.util.UUID groupId,
+                          com.xammer.cloud.domain.autospotting.ConfigMode reapplyConfigMode) {
+    /** Options that are not a drift re-apply. */
+    public PlanOptions(Boolean allowBurstable, String desiredConfigJson, boolean underManagement,
+                       boolean originalLinked, java.util.UUID groupId) {
+        this(allowBurstable, desiredConfigJson, underManagement, originalLinked, groupId, null);
+    }
+    /**
+     * These options as a drift re-apply (design-core 2.2 notes, D-23d-04): a CONFIG_APPLY from PAUSED(DRIFT) with no
+     * profile or edit. Its target is the stored configuration of {@code configMode} (desired_config for MANAGED, the
+     * fallback configuration derived from it for FALLBACK), never a default profile.
+     */
+    public PlanOptions asReapply(com.xammer.cloud.domain.autospotting.ConfigMode configMode) {
+        return new PlanOptions(allowBurstable, desiredConfigJson, underManagement, originalLinked, groupId,
+                configMode == null ? com.xammer.cloud.domain.autospotting.ConfigMode.MANAGED : configMode);
+    }
+    /** True for a drift re-apply ({@link #asReapply}). */
+    public boolean reapply() {
+        return reapplyConfigMode != null;
+    }
 
     private static final ObjectMapper JSON = new ObjectMapper();
 

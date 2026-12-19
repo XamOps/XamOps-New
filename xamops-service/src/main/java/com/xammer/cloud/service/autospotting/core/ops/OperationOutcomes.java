@@ -1,6 +1,7 @@
 package com.xammer.cloud.service.autospotting.core.ops;
 
 import com.xammer.cloud.domain.autospotting.CompensationTarget;
+import com.xammer.cloud.domain.autospotting.ConfigMode;
 import com.xammer.cloud.domain.autospotting.GroupState;
 import com.xammer.cloud.domain.autospotting.OperationKind;
 import com.xammer.cloud.domain.autospotting.OperationPhase;
@@ -29,12 +30,19 @@ public final class OperationOutcomes {
      *                   state, e.g. a drift re-apply back to PAUSED)
      */
     public static GroupState forwardSuccess(OperationKind kind, GroupState priorState) {
+        return forwardSuccess(kind, priorState, ConfigMode.MANAGED);
+    }
+    /**
+     * As above, with the group's {@code config_mode}. A drift re-apply from PAUSED(DRIFT) ends in the state of its
+     * config_mode, ACTIVE for MANAGED or FALLBACK for FALLBACK, with the pause cleared (design-core 2.2 notes and
+     * 2.2.1, PO decision of 2026-12-19 on D-23d-04): staying PAUSED left the group no way out of the pause.
+     */
+    public static GroupState forwardSuccess(OperationKind kind, GroupState priorState, ConfigMode configMode) {
         return switch (kind) {
             case ENABLE -> GroupState.ACTIVE;
             case ADOPT -> GroupState.LEGACY_UNCONFIRMED;
-            case CONFIG_APPLY, PROFILE_CHANGE ->
-                    // From ACTIVE → ACTIVE; a drift re-apply from PAUSED(DRIFT) → PAUSED (§2.2.1).
-                    priorState == GroupState.PAUSED ? GroupState.PAUSED : GroupState.ACTIVE;
+            case CONFIG_APPLY, PROFILE_CHANGE -> priorState == GroupState.PAUSED && configMode == ConfigMode.FALLBACK
+                    ? GroupState.FALLBACK : GroupState.ACTIVE;
             case FALLBACK_EXIT -> GroupState.ACTIVE;
             case FALLBACK_ENTER -> GroupState.FALLBACK;
             case REVERT -> GroupState.REVERTED;

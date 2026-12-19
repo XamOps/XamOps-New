@@ -583,9 +583,11 @@ public class OperationRunner {
     private void finishSuccess(LeaseHandle handle, SpotOperation op, SpotGroup group) {
         GroupState target = op.getPhase() == OperationPhase.COMPENSATING
                 ? OperationOutcomes.compensationSuccess(op)
-                : OperationOutcomes.forwardSuccess(op.getKind(), op.getPriorState());
-
+                : OperationOutcomes.forwardSuccess(op.getKind(), op.getPriorState(), currentConfigMode(group));
         boolean forward = op.getPhase() == OperationPhase.FORWARD;
+        boolean driftReapply = forward && op.getPriorState() == GroupState.PAUSED
+                && (op.getKind() == com.xammer.cloud.domain.autospotting.OperationKind.CONFIG_APPLY
+                || op.getKind() == com.xammer.cloud.domain.autospotting.OperationKind.PROFILE_CHANGE);
         if (forward && op.getKind() == com.xammer.cloud.domain.autospotting.OperationKind.FALLBACK_ENTER) {
             // The state change of a fallback enter happened at VERIFY_FALLBACK_APPLIED (and WAIT_CAPACITY may
             // have moved it to DEGRADED): finishing the op must not move it again.
@@ -613,6 +615,17 @@ public class OperationRunner {
             log.warn("op {} {} FAILED: success transition {} -> {} missed", op.getId(), op.getKind(), from, target);
             return;
         }
+        if (driftReapply && target != null) {
+            // The re-applied config is the baseline again: the drift is resolved, and on FALLBACK the live hash is
+            // the fallback fingerprint the next sweep compares (D-23d-04).
+            if (target == GroupState.FALLBACK) {
+                String fp = liveFingerprint(group);
+                if (fp != null) {
+                    lifecycle.refreshFallbackFingerprint(handle, group, fp);
+                }
+            }
+            lifecycle.clearDrift(handle, group);
+        }
         store.finishSucceeded(op.getId());
         audit(handle, op, group, "OP_SUCCEEDED", "SUCCESS",
                 op.getPhase() == OperationPhase.COMPENSATING ? "COMPENSATED" : "SUCCEEDED");
@@ -621,6 +634,22 @@ public class OperationRunner {
         }
     }
 
+    private com.xammer.cloud.domain.autospotting.ConfigMode currentConfigMode(SpotGroup group) {
+        return groups.findById(group.getId()).map(SpotGroup::getConfigMode).orElse(group.getConfigMode());
+    }
+    /** The group's live managed-field fingerprint, or null when it can't be read. */
+    private String liveFingerprint(SpotGroup group) {
+        try {
+            com.xammer.cloud.service.autospotting.spi.ReadOnlyCloudView readOnly =
+                    new com.xammer.cloud.service.autospotting.spi.ReadOnlyCloudView() {
+                    };
+            return providers.find(group.getProvider()).map(p -> p.getStatus(group, readOnly).liveFingerprint())
+                    .orElse(null);
+        } catch (RuntimeException e) {
+            log.warn("group {}: could not read the live fingerprint: {}", group.getId(), e.getClass().getSimpleName());
+            return null;
+        }
+    }
     /**
      * The §2.4 write point 1: the success transition of ENABLE, ADOPT, CONFIG_APPLY and PROFILE_CHANGE
      * writes {@code target_config} to {@code desired_config}, with the live managed-field fingerprint as

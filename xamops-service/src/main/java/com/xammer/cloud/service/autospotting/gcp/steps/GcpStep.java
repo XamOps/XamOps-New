@@ -206,6 +206,18 @@ abstract class GcpStep implements Step {
             return services.registry().latestSpot(program.groupId()).filter(r -> original != null)
                     .map(r -> GcpTargets.versions(program, original, r.selfLink())).orElse(null);
         }
+        if (!program.compensation() && GcpTargets.isFallbackReapply(program.target())) {
+            String original = null;
+            for (com.fasterxml.jackson.databind.JsonNode v : program.target().path("versions")) {
+                if (GcpMigFacts.STANDARD_VERSION.equals(v.path("name").asText())) {
+                    original = v.path("instanceTemplate").asText(null);
+                }
+            }
+            if (original == null || original.isBlank()) {
+                original = originalTemplate(g);
+            }
+            return original == null ? null : GcpTargets.fallbackVersions(original);
+        }
         if (program.compensation()) {
             return com.xammer.cloud.service.autospotting.gcp.GcpTargets.versions(program, null, null);
         }

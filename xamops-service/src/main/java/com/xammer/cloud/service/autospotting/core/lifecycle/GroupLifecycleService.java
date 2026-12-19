@@ -153,6 +153,10 @@ public class GroupLifecycleService {
     public void refreshFallbackFingerprint(LeaseHandle handle, SpotGroup group, String fallbackFingerprint) {
         fencedTx.run(handle, () -> lifecycle.setFallbackFingerprint(group.getId(), fallbackFingerprint));
     }
+    /** Clear {@code drift_status}/{@code drift_detail} after a drift is resolved by an op (re-apply, accept baseline). */
+    public void clearDrift(LeaseHandle handle, SpotGroup group) {
+        fencedTx.run(handle, () -> lifecycle.clearDrift(group.getId()));
+    }
 
     /**
      * The plan-driven exceptions of §2.3 (PLANNED on plan creation and on plan expiry): a group with
