@@ -47,8 +47,9 @@ import java.util.Set;
  *   <li>It does nothing when the pipeline is off or {@link AwsEventProperties#refusal()} names a reason, so a
  *       non-prod profile can never rewrite the production queue's policy.</li>
  * </ul>
- * The queue stack deliberately creates no policy: two writers would fight. V-AWS-05: record the live policy
- * before cutover.
+ * The queue stack ships only a minimal bootstrap policy that authorises the backend; this class REPLACES it
+ * with the full customer-authorising policy, so a stack update reverts to the bootstrap until the next sync
+ * (xamops-autospotting-queue.yaml, EventsQueuePolicy). V-AWS-05: record the live policy before cutover.
  */
 @Service
 public class AutoSpottingQueueAuthorizer {

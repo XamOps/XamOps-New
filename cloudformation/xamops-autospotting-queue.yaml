@@ -14,6 +14,17 @@ Parameters:
       prod creates xamops-autospotting-events.fifo, uat creates xamops-autospotting-events-uat.fifo.
       The suffix matches the customer template's ResourceSuffix convention (empty for prod, -uat for UAT),
       and the listener refuses the unsuffixed queue in any non-prod profile.
+  BackendPrincipalArn:
+    Type: String
+    AllowedPattern: '^arn:aws[a-z0-9-]*:iam::\d{12}:(role|user)/.+$'
+    Description: >
+      ARN of the IAM role the XamOps backend for THIS environment runs as (its EC2 instance role).
+      The bootstrap queue policies below grant it the consume actions and sqs:SetQueueAttributes so
+      AutoSpottingQueueAuthorizer can install the customer-authorising policy (D-23e-01); without that
+      grant every customer forwarder's SendMessage is denied and the pipeline never starts. Required,
+      with NO default on purpose: a default pointing at a production role would let a UAT deploy silently
+      grant the prod principal. Pass the UAT backend role ARN when Environment=uat and the prod backend
+      role ARN when Environment=prod (e.g. arn:aws:iam::605134457560:role/XamOps-App-EC2-Role for prod).
 Conditions:
   IsProd: !Equals [!Ref Environment, prod]
 Resources:
@@ -45,8 +56,9 @@ Resources:
   # Deduplication and throughput are scoped to the message group, so a poison message in one account's
   # group delays only that group, for about maxReceiveCount x visibility timeout (5 x 60 s).
   # ContentBasedDeduplication is off: the event id is the idempotency key, not the body hash.
-  # No queue policy is created here: AutoSpottingQueueAuthorizer rebuilds the policy from the connected
-  # accounts, and two writers would fight.
+  # A minimal bootstrap policy is attached below (EventsQueuePolicy). It authorises ONLY the backend,
+  # never customer accounts: AutoSpottingQueueAuthorizer rebuilds the full policy from the connected
+  # accounts and REPLACES this one (see the bootstrap-policy comment below for why both exist).
   EventsQueue:
     Type: AWS::SQS::Queue
     DeletionPolicy: Retain
@@ -74,6 +86,78 @@ Resources:
           Value: !Ref Environment
         - Key: ManagedBy
           Value: CloudFormation
+  # ===========================================================================
+  # Bootstrap queue policies
+  #
+  # Intentionally minimal: they authorise only the backend, and say nothing about
+  # customer accounts. AutoSpottingQueueAuthorizer in xamops-service then rewrites
+  # the events queue's policy from the database, adding every CONNECTED AWS account
+  # (design-aws.md section 9.5). Customer authorisation is deliberately NOT expressed
+  # here, as in xamops-inventory-engine.yaml: a parameter listing account ids does not
+  # survive hundreds of customers, and deriving the list from the accounts table
+  # authorises a new customer as a side effect of onboarding.
+  #
+  # Why the backend grant must live here at all: without sqs:SetQueueAttributes the
+  # backend cannot install the policy that authorises customers, so every customer
+  # forwarder's SendMessage is denied and the pipeline never starts (D-23e-01). The
+  # backend instance role's own identity policy should also carry these actions (see
+  # prod-readiness.md, D-23e-01); this bootstrap makes the first sync succeed even
+  # before that identity grant is in place, exactly as the inventory stack does.
+  #
+  # IMPORTANT, read before changing the Sid or Principal: AutoSpottingQueueAuthorizer
+  # REPLACES the events queue policy, it does not merge. The Sid and Principal shape
+  # here match the backend-consume statement the authorizer emits
+  # (XamOpsAutoSpottingBackendConsume, Principal.AWS = the backend ARN), so a sync is
+  # idempotent IF autospotting.aws.events.backend-principal-arn is set in the backend
+  # config. That property is NOT set in UAT/prod today, so the authorizer drops this
+  # statement on its next sync (startup or hourly) and the backend then relies on its
+  # identity policy for the consume actions and SetQueueAttributes. A stack update
+  # reverts the events queue to this bootstrap statement until the next sync restores
+  # the full customer-authorising one (within the hour, or immediately on restart).
+  # The DLQ policy below is never touched by the authorizer, so its grant is durable.
+  # ===========================================================================
+  EventsQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref EventsQueue
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: XamOpsAutoSpottingBackendConsume
+            Effect: Allow
+            Principal:
+              AWS: !Ref BackendPrincipalArn
+            Action:
+              - 'sqs:ReceiveMessage'
+              - 'sqs:DeleteMessage'
+              - 'sqs:ChangeMessageVisibility'
+              - 'sqs:GetQueueAttributes'
+              - 'sqs:SetQueueAttributes'
+              - 'sqs:GetQueueUrl'
+            Resource: !GetAtt EventsQueue.Arn
+  # The DLQ bootstrap grant. AwsEventDlqService replays dead-lettered messages in place
+  # (ReceiveMessage, then DeleteMessage once processed) and reads the DLQ depth and URL
+  # (D-23d-06). It deliberately does NOT use StartMessageMoveTask or re-send (both replace
+  # the SenderId and would fail the sender check), so no send/move grant belongs here.
+  EventsDlqPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref EventsDlq
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: XamOpsAutoSpottingBackendDlq
+            Effect: Allow
+            Principal:
+              AWS: !Ref BackendPrincipalArn
+            Action:
+              - 'sqs:ReceiveMessage'
+              - 'sqs:DeleteMessage'
+              - 'sqs:GetQueueAttributes'
+              - 'sqs:GetQueueUrl'
+            Resource: !GetAtt EventsDlq.Arn
 Outputs:
   QueueUrl:
     Description: URL for autospotting.aws.events.queue-url in the matching application profile

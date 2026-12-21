@@ -31,7 +31,7 @@ Replays are safe. The inbox (`autospotting_event_inbox`, keyed by the EventBridg
 
 - Do not purge the DLQ to silence the alarm. Messages expire after 14 days on their own.
 - Do not point a non-prod environment at the prod queue to inspect it. The listener, the policy sync and the DLQ endpoints all refuse a production queue outside the prod profile.
-- Do not edit the queue policy by hand. `AutoSpottingQueueAuthorizer` rewrites it from the connected accounts within an hour.
+- Do not edit the queue policy by hand. The stack ships a minimal bootstrap policy (`EventsQueuePolicy`) that authorises only the backend; `AutoSpottingQueueAuthorizer` then replaces it with the full customer-authorising policy from the connected accounts within an hour. A stack update reverts the events queue to the bootstrap until the next sync (startup or hourly). The DLQ policy (`EventsDlqPolicy`) is never touched by the authorizer. See `prod-readiness.md` D-23e-01 for the backend-role IAM grant these depend on.
 
 ## Verify
 
