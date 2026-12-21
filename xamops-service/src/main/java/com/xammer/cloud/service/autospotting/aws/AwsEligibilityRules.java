@@ -451,7 +451,7 @@ public final class AwsEligibilityRules {
         return Check.of("b-" + code, code, text);
     }
 
-    private static Check warning(String code, String text, String detail) {
+    static Check warning(String code, String text, String detail) {
         String hash = AwsFingerprint.sha256(code + "|" + detail).substring(0, 8);
         return Check.of("w-" + code.toLowerCase(Locale.ROOT).replace('_', '-') + "-" + hash, code, text);
     }

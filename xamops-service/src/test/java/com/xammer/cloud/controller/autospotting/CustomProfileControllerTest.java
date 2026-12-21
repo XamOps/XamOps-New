@@ -132,4 +132,50 @@ class CustomProfileControllerTest {
                 + "\"onDemandPercentageAboveBase\":10,\"instanceTypes\":[\"not a type\"]}}").andExpect(status().isBadRequest());
         org.mockito.Mockito.verifyNoInteractions(planService);
     }
+
+    @Test
+    void chosenTypesOnAStandardProfileReachThePlanServiceAndChangeTheHash() throws Exception {
+        post("{\"kind\":\"ENABLE\"," + REF + ",\"profileId\":\"balanced\",\"options\":{\"instanceTypes\":[\"m5.large\",\"m6i.large\"]}}")
+                .andExpect(status().isCreated());
+        post("{\"kind\":\"ENABLE\"," + REF + ",\"profileId\":\"balanced\",\"options\":{\"instanceTypes\":[\"m5.large\",\"m5a.large\"]}}")
+                .andExpect(status().isCreated());
+        ArgumentCaptor<PlanService.CreateCommand> cmd = ArgumentCaptor.forClass(PlanService.CreateCommand.class);
+        verify(planService, org.mockito.Mockito.times(2)).createPlan(any(), any(), cmd.capture());
+        assertThat(cmd.getAllValues().get(0).customJson()).isEqualTo("{\"instanceTypes\":[\"m5.large\",\"m6i.large\"]}");
+        assertThat(cmd.getAllValues().get(0).requestSha256()).isNotEqualTo(cmd.getAllValues().get(1).requestSha256());
+    }
+    @Test
+    void anEmptyTypeListIsPassedOnSoThePlanCanForgetTheRememberedChoice() throws Exception {
+        post("{\"kind\":\"PROFILE_CHANGE\"," + REF + ",\"profileId\":\"balanced\",\"options\":{\"instanceTypes\":[]}}")
+                .andExpect(status().isCreated());
+        ArgumentCaptor<PlanService.CreateCommand> cmd = ArgumentCaptor.forClass(PlanService.CreateCommand.class);
+        verify(planService).createPlan(any(), any(), cmd.capture());
+        assertThat(cmd.getValue().customJson()).isEqualTo("{\"instanceTypes\":[]}");
+    }
+    @Test
+    void forTheCustomProfileItsOwnTypesWinAndTheOptionIsTheFallback() throws Exception {
+        post("{\"kind\":\"ENABLE\"," + REF + ",\"profileId\":\"custom\",\"custom\":{\"onDemandBase\":1,"
+                + "\"onDemandPercentageAboveBase\":0,\"instanceTypes\":[\"m5.large\",\"m5a.large\"]},"
+                + "\"options\":{\"instanceTypes\":[\"m5.large\",\"m6i.large\"]}}").andExpect(status().isCreated());
+        post("{\"kind\":\"ENABLE\"," + REF + ",\"profileId\":\"custom\",\"custom\":{\"onDemandBase\":1,"
+                + "\"onDemandPercentageAboveBase\":0},\"options\":{\"instanceTypes\":[\"m5.large\",\"m6i.large\"]}}")
+                .andExpect(status().isCreated());
+        ArgumentCaptor<PlanService.CreateCommand> cmd = ArgumentCaptor.forClass(PlanService.CreateCommand.class);
+        verify(planService, org.mockito.Mockito.times(2)).createPlan(any(), any(), cmd.capture());
+        assertThat(cmd.getAllValues().get(0).customJson()).contains("m5a.large").doesNotContain("m6i.large");
+        assertThat(cmd.getAllValues().get(1).customJson()).contains("m6i.large");
+    }
+    @Test
+    void typesOnAnyKindButEnableAndProfileChangeAreRefused() {
+        assertRefused("{\"kind\":\"REVERT\"," + REF + ",\"options\":{\"instanceTypes\":[\"m5.large\",\"m5a.large\"]}}",
+                "INSTANCE_TYPES_INVALID");
+        assertRefused("{\"kind\":\"CONFIG_APPLY\"," + REF + ",\"profileId\":\"balanced\",\"options\":{\"instanceTypes\":[\"m5.large\",\"m5a.large\"]}}",
+                "INSTANCE_TYPES_INVALID");
+    }
+    @Test
+    void malformedInstanceTypesInOptionsAreRejectedByValidation() throws Exception {
+        post("{\"kind\":\"ENABLE\"," + REF + ",\"profileId\":\"balanced\",\"options\":{\"instanceTypes\":[\"not a type\"]}}")
+                .andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoInteractions(planService);
+    }
 }

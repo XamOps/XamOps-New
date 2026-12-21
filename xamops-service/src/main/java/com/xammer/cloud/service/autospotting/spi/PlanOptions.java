@@ -175,6 +175,23 @@ public record PlanOptions(Boolean allowBurstable, String desiredConfigJson, bool
         }
         return out;
     }
+    /**
+     * The instance types the customer chose in the last confirmed plan (desired_config.options.instanceTypes), or empty
+     * when the group is not under management (a revert removed them; the overrides there now are the customer's).
+     */
+    public java.util.List<String> storedInstanceTypes() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (!underManagement || desiredConfigJson == null || desiredConfigJson.isBlank()) {
+            return out;
+        }
+        try {
+            JSON.readTree(desiredConfigJson).path("options").path("instanceTypes")
+                    .forEach(n -> out.add(n.asText()));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            out.clear();
+        }
+        return out;
+    }
     /** Request value, else the stored choice, else false. */
     public boolean effectiveAllowBurstable() {
         return allowBurstable != null ? allowBurstable : storedAllowBurstable();

@@ -296,7 +296,7 @@ public class AwsSpotProvider implements SpotProvider {
         int spotTarget = g.desired() <= 1 ? 0 : AwsProfiles.spotCount(g.desired(), params.base(), params.percentAboveBase());
 
         String current = write(currentNode(g, ownsPolicy));
-        List<String> chosenTypes = customTypes(profile, ev);
+        List<String> chosenTypes = chosenTypes(profile, options, ev, req.kind());
         ObjectNode target = targetNode(g, ev, params, allowBurstable, ownsPolicy,
                 options.storedBurstableAdded(), chosenTypes);
         ObjectNode reapply = req.kind() == OperationKind.CONFIG_APPLY ? reapplyTarget(options)
@@ -330,8 +330,14 @@ public class AwsSpotProvider implements SpotProvider {
                 ? withConfigStillOnGroup(ev.result(), options)
                 : req.kind() == OperationKind.ACCEPT_BASELINE ? withoutProfileBlockers(ev.result())
                 : reapplyEligibility(ev.result(), options);
+        if (chosenTypes != null && reapply == null && chosenTypes.size() < AwsTypeSelector.CHOSEN_WARN_BELOW) {
+            java.util.List<EligibilityResult.Check> warnings = new ArrayList<>(eligibility.warnings());
+            warnings.add(AwsEligibilityRules.warning("FEW_TYPES_CHOSEN", "Only " + chosenTypes.size()
+                    + " instance types are selected. Spot capacity is lower with fewer types.", String.join(",", chosenTypes)));
+            eligibility = new EligibilityResult(eligibility.blockers(), warnings, eligibility.deferred());
+        }
         return new PlanBody(current, write(target), diff, snapshot, AwsMaintenancePolicy.withoutOwnedBlocker(eligibility, ownsPolicy), rollout, estimates, floor, null, revert,
-                g.arn()).withOptions(optionsJson(allowBurstable, ev));
+                g.arn()).withOptions(optionsJson(account, allowBurstable, ev, overridesOf(target)));
     }
 
 
@@ -413,19 +419,80 @@ public class AwsSpotProvider implements SpotProvider {
         return row == null ? r : withConfigStillOnGroup(r, PlanOptions.forGroup(null, row), readableOriginals::contains);
     }
 
-    /** The customer choices and what they can still choose (AD-09): the dialog's burstable control reads it. */
-    private static String optionsJson(boolean allowBurstable, AwsEligibilityEvaluator.Evaluation ev) {
+    private static List<String> overridesOf(ObjectNode target) {
+        List<String> out = new ArrayList<>();
+        target.path("overrides").forEach(n -> out.add(n.asText()));
+        return out;
+    }
+    /** Total time the per-type On-Demand price lookups may take for one plan; later types are "Not priced". */
+    private static final long TYPE_PRICE_BUDGET_NANOS = 8_000_000_000L;
+    /** The customer choices and what they can still choose (AD-09): the dialog's burstable control and type picker read it. */
+    private String optionsJson(CloudAccount account, boolean allowBurstable, AwsEligibilityEvaluator.Evaluation ev,
+                               List<String> targetOverrides) {
         ObjectNode o = JSON.createObjectNode();
         o.put("allowBurstable", allowBurstable);
         boolean applicable = ev.typePlan() != null && ev.typePlan().originalBurstable();
         o.put("burstableApplicable", applicable);
         o.set("burstableAlternatives", strings(ev.typePlan() == null ? List.of() : ev.typePlan().burstableAlternatives()));
         o.set("burstableAdded", strings(ev.typePlan() == null ? List.of() : ev.typePlan().burstableSelected()));
-        o.set("selectableTypes", strings(selectableTypes(ev.group(), ev)));
-        o.put("originalType", ev.launch() == null ? null : ev.launch().instanceType());
+        List<String> selectable = selectableTypes(ev.group(), ev);
+        o.set("selectableTypes", strings(selectable));
+        String original = ev.launch() == null ? null : ev.launch().instanceType();
+        o.put("originalType", original);
+        o.set("typeChoices", typeChoices(account, ev, selectable, targetOverrides, original));
         return write(o);
     }
-
+    /** One entry per selectable type: facts, Spot and On-Demand price (null = not priced), and whether it is picked. */
+    private ArrayNode typeChoices(CloudAccount account, AwsEligibilityEvaluator.Evaluation ev, List<String> selectable,
+                                  List<String> targetOverrides, String original) {
+        ArrayNode out = JSON.createArrayNode();
+        java.util.Map<String, AwsPlanReader.TypeOption> facts = new java.util.HashMap<>();
+        if (ev.typePlan() != null) {
+            ev.typePlan().eligible().forEach(t -> facts.put(t.type(), t));
+        }
+        List<String> live = ev.group() == null ? List.of() : ev.group().overrideTypes();
+        EstimatePriceService.Platform platform = ev.launch() == null ? null
+                : AwsEstimatePriceService.platformOf(ev.launch().platformDetails());
+        long deadline = System.nanoTime() + TYPE_PRICE_BUDGET_NANOS;
+        int priced = 0;
+        for (String type : selectable) {
+            AwsPlanReader.TypeOption f = facts.get(type);
+            ObjectNode n = out.addObject();
+            n.put("type", type);
+            if (f == null) {
+                n.putNull("vcpu").putNull("memoryMib").putNull("architecture").putNull("burstable");
+            } else {
+                n.put("vcpu", f.vcpu()).put("memoryMib", f.memoryMib()).put("architecture", f.architecture())
+                        .put("burstable", f.burstable());
+            }
+            if (f == null || f.spotMedianPerHour() == null) {
+                n.putNull("spotPerHour");
+            } else {
+                n.put("spotPerHour", f.spotMedianPerHour());
+            }
+            BigDecimal od = null;
+            if (platform != null && ev.group() != null && priced < AwsTypeSelector.MAX_TYPES
+                    && System.nanoTime() < deadline) {
+                priced++;
+                try {
+                    PricedRate r = prices.onDemand(account,
+                            new PriceKey(ev.group().region(), null, type, platform, "Shared"));
+                    od = r != null && r.priced() ? r.ratePerHour() : null;
+                } catch (RuntimeException e) {
+                    od = null;
+                }
+            }
+            if (od == null) {
+                n.putNull("onDemandPerHour");
+            } else {
+                n.put("onDemandPerHour", od);
+            }
+            n.put("selected", targetOverrides.contains(type));
+            n.put("current", live.contains(type));
+            n.put("original", type.equals(original));
+        }
+        return out;
+    }
     private static ObjectNode currentNode(AwsGroupFacts g, boolean ownsPolicy) {
         ObjectNode n = JSON.createObjectNode();
         n.put("shape", g.mixedInstancesPolicy() ? "MIXED_INSTANCES_POLICY" : "LAUNCH_TEMPLATE");
@@ -506,6 +573,9 @@ public class AwsSpotProvider implements SpotProvider {
         // AD-09: remembered in desired_config.options, so the next plan starts from this choice.
         ObjectNode opts = n.putObject("options");
         opts.put("allowBurstable", allowBurstable);
+        if (chosenTypes != null) {
+            opts.set("instanceTypes", strings(chosenTypes));
+        }
         if (!burstableAdded.isEmpty()) {
             opts.set("burstableAdded", strings(burstableAdded));
         }
@@ -517,10 +587,11 @@ public class AwsSpotProvider implements SpotProvider {
         return n;
     }
 
-    /** The types a custom plan can choose from: the selector's own list plus the group's current overrides. */
+    /** The types a plan can choose from: every type the selector would accept, its own list and the group's current overrides. */
     static List<String> selectableTypes(AwsGroupFacts g, AwsEligibilityEvaluator.Evaluation ev) {
         java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
         if (ev.typePlan() != null) {
+            ev.typePlan().eligible().forEach(t -> all.add(t.type()));
             all.addAll(ev.typePlan().selection().types());
         }
         if (g != null) {
@@ -529,50 +600,77 @@ public class AwsSpotProvider implements SpotProvider {
         return new ArrayList<>(all);
     }
     /**
-     * The custom profile's instance types, or null when the customer did not choose any (the selector's list applies).
-     * The choice must come from the offered types, keep the original type (the On-Demand priority type) and have at
-     * least {@link AwsTypeSelector#MIN_TYPES} entries and at most {@link AwsTypeSelector#MAX_TYPES}.
+     * The instance types the customer chose, or null when the selector's list applies. They come from the profile's
+     * {@code instanceTypes} parameter (any profile) or, for a plan that does not say, from the choice remembered in
+     * {@code desired_config.options} while the group is under management (Change profile only). An empty list means
+     * "back to the selector's list". The choice must come from the selectable types, keep the original type (the
+     * On-Demand priority type) and have between {@link AwsTypeSelector#MIN_TYPES} and {@link AwsTypeSelector#MAX_TYPES}
+     * entries; the error code is CUSTOM_TYPES_INVALID for the custom profile and INSTANCE_TYPES_INVALID otherwise.
      */
-    private static List<String> customTypes(Profile profile, AwsEligibilityEvaluator.Evaluation ev) {
-        if (profile == null || profile.parametersJson() == null
-                || !"custom".equalsIgnoreCase(profile.id().trim())) {
+    private static List<String> chosenTypes(Profile profile, PlanOptions options,
+                                            AwsEligibilityEvaluator.Evaluation ev, OperationKind kind) {
+        if (profile == null) {
             return null;
         }
+        boolean custom = profile.id() != null && "custom".equalsIgnoreCase(profile.id().trim());
+        String code = custom ? "CUSTOM_TYPES_INVALID" : "INSTANCE_TYPES_INVALID";
         List<String> chosen = new ArrayList<>();
-        try {
-            JsonNode types = JSON.readTree(profile.parametersJson()).path("instanceTypes");
-            if (!types.isArray()) {
+        JsonNode types = null;
+        if (profile.parametersJson() != null) {
+            try {
+                types = JSON.readTree(profile.parametersJson()).path("instanceTypes");
+            } catch (java.io.IOException e) {
+                throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CUSTOM_PROFILE_INVALID",
+                        "The custom settings could not be read.");
+            }
+        }
+        String original = ev.launch() == null ? null : ev.launch().instanceType();
+        List<String> offered = selectableTypes(ev.group(), ev);
+        if (types == null || !types.isArray()) {
+            if (kind != OperationKind.PROFILE_CHANGE || options == null || options.storedInstanceTypes().isEmpty()) {
                 return null;
             }
-            types.forEach(t -> {
-                if (!chosen.contains(t.asText())) {
-                    chosen.add(t.asText());
-                }
-            });
-        } catch (java.io.IOException e) {
-            throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CUSTOM_PROFILE_INVALID",
-                    "The custom settings could not be read.");
+            // Remembered choice: types no longer selectable drop out; a list that became unusable falls back silently.
+            options.storedInstanceTypes().stream().filter(offered::contains).filter(t -> !chosen.contains(t))
+                    .forEach(chosen::add);
+            if (chosen.size() < AwsTypeSelector.MIN_TYPES || (original != null && !chosen.contains(original))) {
+                return null;
+            }
+            return originalFirst(chosen, original);
         }
-        List<String> offered = selectableTypes(ev.group(), ev);
-        String original = ev.launch() == null ? null : ev.launch().instanceType();
-        if (!offered.containsAll(chosen)) {
-            throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CUSTOM_TYPES_INVALID",
-                    "Choose instance types from the ones offered for this group.");
+        types.forEach(t -> {
+            if (!chosen.contains(t.asText())) {
+                chosen.add(t.asText());
+            }
+        });
+        if (chosen.isEmpty()) {
+            return null;
+        }
+        List<String> rejected = chosen.stream().filter(t -> !offered.contains(t)).toList();
+        if (!rejected.isEmpty()) {
+            throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, code,
+                    "These instance types do not fit this group (same vCPU, memory 1x to 2x, same architecture, "
+                            + "Spot offered in its zones): " + String.join(", ", rejected) + ".");
         }
         if (original != null && !chosen.contains(original)) {
-            throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CUSTOM_TYPES_INVALID",
+            throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, code,
                     "Keep the group's current instance type (" + original + "); it stays the On-Demand type.");
         }
         if (chosen.size() < AwsTypeSelector.MIN_TYPES || chosen.size() > AwsTypeSelector.MAX_TYPES) {
-            throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CUSTOM_TYPES_INVALID",
+            throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, code,
                     "Choose between " + AwsTypeSelector.MIN_TYPES + " and " + AwsTypeSelector.MAX_TYPES
                             + " instance types.");
         }
+        return originalFirst(chosen, original);
+    }
+    /** The original first, as the selector does (prioritized On-Demand type). */
+    private static List<String> originalFirst(List<String> chosen, String original) {
+        List<String> out = new ArrayList<>(chosen);
         if (original != null) {
-            chosen.remove(original);
-            chosen.add(0, original); // original first, as the selector does (prioritized On-Demand type)
+            out.remove(original);
+            out.add(0, original);
         }
-        return chosen;
+        return out;
     }
     /** Strategy preservation (FR-AWS-01): keep capacity-optimized-prioritized and lowest-price; change the rest. */
     static String preservedStrategy(AwsGroupFacts g) {

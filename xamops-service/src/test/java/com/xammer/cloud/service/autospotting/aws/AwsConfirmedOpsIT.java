@@ -758,4 +758,71 @@ class AwsConfirmedOpsIT {
             assertThat(AwsSpotProvider.ownsPolicy(optionsFor(h, null), facts)).as("and in planning").isFalse();
         }
     }
+
+    // ---- instance types chosen for a standard profile reach the cloud (types-instances) ----
+    private static PlanRequest typedRequest(OperationKind kind, String profile, String typesJson, String desired) {
+        return new PlanRequest(new GroupRef(Provider.AWS, 7L, FakeAws.REGION + "/web-asg", null), kind,
+                new Profile(profile, typesJson == null ? null : "{\"instanceTypes\":" + typesJson + "}"),
+                new PlanOptions(null, desired, true));
+    }
+    private static List<String> types(List<LaunchTemplateOverrides> overrides) {
+        return overrides.stream().map(LaunchTemplateOverrides::instanceType).toList();
+    }
+    private static void addSpot(AwsOpsHarness h) {
+        for (int i = 1; i <= 3; i++) {
+            h.f.spotInstances.add("i-" + (5 - i));
+        }
+    }
+    @Test
+    void editedStandardProfileTypesReachUpdateAutoScalingGroup() {
+        String desired = desiredWith(List.of("m5.large"), "");
+        try (AwsOpsHarness h = new AwsOpsHarness(converted(List.of(CUSTOMER_PLAIN), null), GroupState.ACTIVE, "MANAGED",
+                desired, null, null, null)) {
+            addSpot(h);
+            UUID op = h.planAndConfirm(typedRequest(OperationKind.PROFILE_CHANGE, "aggressive",
+                    "[\"m6a.large\",\"m5.large\",\"r5.large\"]", desired));
+            assertThat(h.runToEnd(op)).as("steps " + h.jdbc.queryForList("SELECT seq || ':' || name || ':' || status FROM spot_operation_step WHERE operation_id = ? ORDER BY seq", String.class, op) + h.f.log + h.jdbc.queryForList(
+                    "SELECT status||':'||phase||':'||coalesce(wait_reason,'')||':'||coalesce(error_code,'') FROM spot_operation WHERE id = ?", String.class, op)).isEqualTo("SUCCEEDED");
+            List<UpdateAutoScalingGroupRequest> withTypes = h.f.updates.stream().filter(r -> sentOverrides(r) != null).toList();
+            assertThat(withTypes).hasSize(1);
+            assertThat(types(sentOverrides(withTypes.get(0)))).containsExactly("m5.large", "m6a.large", "r5.large");
+            assertThat(types(h.f.group().mixedInstancesPolicy().launchTemplate().overrides()))
+                    .containsExactly("m5.large", "m6a.large", "r5.large");
+            assertThat(h.jdbc.queryForObject("SELECT desired_config->'options'->'instanceTypes'::text FROM spot_group"
+                    + " WHERE id = ?", String.class, h.f.groupId)).contains("m6a.large").contains("r5.large");
+        }
+    }
+    @Test
+    void aRuleBreakingTypeIsRefusedAndNothingIsSent() {
+        String desired = desiredWith(List.of("m5.large"), "");
+        try (AwsOpsHarness h = new AwsOpsHarness(converted(List.of(CUSTOMER_PLAIN), null), GroupState.ACTIVE, "MANAGED",
+                desired, null, null, null)) {
+            addSpot(h);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> h.planAndConfirm(typedRequest(
+                            OperationKind.PROFILE_CHANGE, "conservative", "[\"m5.large\",\"c5.large\"]", desired)))
+                    .isInstanceOfSatisfying(com.xammer.cloud.service.autospotting.core.AutoSpottingApiException.class,
+                            e -> {
+                                assertThat(e.getCode()).isEqualTo("INSTANCE_TYPES_INVALID");
+                                assertThat(e.getMessage()).contains("c5.large");
+                            });
+            assertThat(h.f.updates).isEmpty();
+        }
+    }
+    @Test
+    void profileChangeWithoutTypesSendsTheRememberedList() {
+        String desired = desiredWith(List.of("m5.large"),
+                ",\"options\":{\"instanceTypes\":[\"m5.large\",\"m6a.large\",\"m5a.large\"]}");
+        try (AwsOpsHarness h = new AwsOpsHarness(converted(List.of(CUSTOMER_PLAIN), null), GroupState.ACTIVE, "MANAGED",
+                desired, null, null, null)) {
+            addSpot(h);
+            UUID op = h.planAndConfirm(typedRequest(OperationKind.PROFILE_CHANGE, "balanced", null, desired));
+            assertThat(h.runToEnd(op)).as("op error " + h.jdbc.queryForList(
+                    "SELECT error_code FROM spot_operation WHERE id = ?", String.class, op)).isEqualTo("SUCCEEDED");
+            List<UpdateAutoScalingGroupRequest> withTypes = h.f.updates.stream().filter(r -> sentOverrides(r) != null).toList();
+            assertThat(withTypes).hasSize(1);
+            assertThat(types(sentOverrides(withTypes.get(0)))).containsExactly("m5.large", "m6a.large", "m5a.large");
+        }
+    }
+    /** A plain override of the original type (no weight), the group's own single override. */
+    private static final LaunchTemplateOverrides CUSTOMER_PLAIN = override("m5.large", null);
 }

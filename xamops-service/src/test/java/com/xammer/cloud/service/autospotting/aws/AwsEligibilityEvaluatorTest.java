@@ -337,4 +337,29 @@ class AwsEligibilityEvaluatorTest {
         assertThat(ev.typePlan().selection().types()).startsWith("m5.large").hasSizeLessThanOrEqualTo(12)
                 .doesNotContain("t3.large", "c5.large");
     }
+
+    @Test
+    void theTypePlanListsEveryEligibleTypeWithFactsAndSpotPriceAndLeavesOutTheRest() {
+        setUp(group(FakeAws.asg("web-asg")));
+        var ev = evaluator.evaluate(account, "ap-south-1/web-asg", conservative, EvalMode.PLAN);
+        var eligible = ev.typePlan().eligible();
+        assertThat(eligible).extracting(AwsPlanReader.TypeOption::type).startsWith("m5.large")
+                .contains("m5a.large", "m6i.large", "m5n.large", "m6a.large", "r5.large")
+                .doesNotContain("c5.large", "t3.large");
+        AwsPlanReader.TypeOption r5 = eligible.stream().filter(t -> t.type().equals("r5.large")).findFirst().orElseThrow();
+        assertThat(r5.vcpu()).isEqualTo(2);
+        assertThat(r5.memoryMib()).isEqualTo(16384);
+        assertThat(r5.architecture()).isEqualTo("x86_64");
+        assertThat(r5.burstable()).isFalse();
+        assertThat(r5.spotMedianPerHour()).isNotNull();
+    }
+    @Test
+    void aBurstableTypeIsEligibleOnlyWithTheOptionOn() {
+        setUp(true, new FakeAws().happyPath(FakeAws.asg("web-asg").build()).burstableWorld());
+        var off = evaluator.evaluate(account, "ap-south-1/web-asg", conservative, EvalMode.PLAN);
+        assertThat(off.typePlan().eligible()).extracting(AwsPlanReader.TypeOption::type).containsExactly("t3.micro");
+        var on = evaluator.evaluate(account, "ap-south-1/web-asg", conservative, EvalMode.PLAN, true, java.util.List.of());
+        assertThat(on.typePlan().eligible()).extracting(AwsPlanReader.TypeOption::type)
+                .contains("t3.micro", "t3a.micro", "t3a.small").doesNotContain("t2.micro", "t4g.micro");
+    }
 }

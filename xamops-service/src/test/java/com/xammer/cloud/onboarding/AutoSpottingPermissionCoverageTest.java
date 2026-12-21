@@ -228,4 +228,17 @@ class AutoSpottingPermissionCoverageTest {
         }
         return out;
     }
+
+    /** The group instances endpoint uses only these two reads: already in the templates and the READ session policy. */
+    @Test
+    void theInstancesReaderNeedsNoNewIamAction() throws IOException {
+        String reader = source(SOURCES.resolve("aws").resolve("AwsGroupInstancesReader.java"))
+                + source(SOURCES.resolve("aws").resolve("AwsGroupStatusReader.java"));
+        assertThat(reader).contains("view.ec2().describeInstances(").contains("view.autoScaling().describeAutoScalingGroups(");
+        assertThat(readActions()).contains("ec2:DescribeInstances", "autoscaling:DescribeAutoScalingGroups");
+        Set<String> readGranted = allowedActions(new AwsSessionPolicies("arn:aws:iam::111122223333:role/XamOpsReadWriteRole")
+                .serialize(AwsSessionPolicies.Mode.READ));
+        assertThat(granted(readGranted, "ec2:DescribeInstances")).isTrue();
+        assertThat(granted(readGranted, "autoscaling:DescribeAutoScalingGroups")).isTrue();
+    }
 }

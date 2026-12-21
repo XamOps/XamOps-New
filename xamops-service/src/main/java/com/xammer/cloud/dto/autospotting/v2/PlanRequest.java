@@ -30,7 +30,7 @@ public record PlanRequest(
         @AsgName String groupRef,
         @Size(max = 64) String profileId,
         java.util.Map<String, Object> policyEdit,
-        Options options,
+        @jakarta.validation.Valid Options options,
         @jakarta.validation.Valid Custom custom) {
     /** The request without custom parameters. */
     public PlanRequest(String kind, UUID groupId, String groupRef, String profileId,
@@ -62,14 +62,20 @@ public record PlanRequest(
     /**
      * Customer choices for the plan (AWS only, design-aws.md AD-09). {@code allowBurstable} lets a burstable group
      * gain other burstable types; null means "not said", so the group's last confirmed choice applies.
+     * {@code instanceTypes} is the override list the customer chose for any profile (null: not said, so the remembered
+     * choice or the type selector's list applies; empty: go back to the selector's list).
      */
     public record Options(Boolean allowBurstable,
+                          @Size(max = 40) java.util.List<@jakarta.validation.constraints.Pattern(regexp = "^[a-z0-9-]{1,20}\\.[a-z0-9]{1,20}$") String> instanceTypes,
                           @com.fasterxml.jackson.annotation.JsonIgnore java.util.Map<String, Object> unknown) {
         public Options {
             unknown = unknown == null ? new java.util.LinkedHashMap<>() : unknown;
         }
         public Options(Boolean allowBurstable) {
-            this(allowBurstable, null);
+            this(allowBurstable, null, null);
+        }
+        public Options(Boolean allowBurstable, java.util.List<String> instanceTypes) {
+            this(allowBurstable, instanceTypes, null);
         }
         /** Collects any key the request carried that this record does not name; the controller refuses it (OPTION_UNKNOWN). */
         @com.fasterxml.jackson.annotation.JsonAnySetter

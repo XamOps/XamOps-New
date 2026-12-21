@@ -75,6 +75,9 @@ class AwsSpotProviderPlanTest {
     }
 
     private void setUp(AutoScalingGroup g) {
+        setUp(g, 12);
+    }
+    private void setUp(AutoScalingGroup g, int targetTypes) {
         aws = new FakeAws().happyPath(g);
         AwsViewSource views = (a, r) -> aws.view();
         AwsEstimatePriceService prices = new AwsEstimatePriceService(pricing, views);
@@ -87,7 +90,7 @@ class AwsSpotProviderPlanTest {
             public boolean covered(CloudAccount a, String region) {
                 return true;
             }
-        }, mock(GroupLookup.class), new AutoSpottingMetrics(new SimpleMeterRegistry()), 12);
+        }, mock(GroupLookup.class), new AutoSpottingMetrics(new SimpleMeterRegistry()), targetTypes);
         CloudAccountRepository accounts = mock(CloudAccountRepository.class);
         when(accounts.findById(7L)).thenReturn(Optional.of(account));
         provider = new AwsSpotProvider(accounts, views, evaluator, new AwsGroupStatusReader(), prices, switches,
@@ -576,5 +579,142 @@ class AwsSpotProviderPlanTest {
                 new com.xammer.cloud.service.autospotting.spi.EligibilityResult(java.util.List.of(), java.util.List.of(),
                         java.util.List.of()), reapply);
         assertThat(out.blockers()).extracting(b -> b.code()).containsExactly("NO_STORED_CONFIG");
+    }
+
+    // ---- instance types for every profile (AutoSpotting types-instances) ----
+    private PlanBody typedPlan(String profile, String typesJson, OperationKind kind, PlanOptions options) {
+        return provider.createPlan(new PlanRequest(ref(), kind,
+                new Profile(profile, "{\"instanceTypes\":" + typesJson + "}"), options), aws.view());
+    }
+    private PlanBody typedPlan(String profile, String typesJson) {
+        return typedPlan(profile, typesJson, OperationKind.ENABLE, PlanOptions.none());
+    }
+    @Test
+    void aStandardProfileUsesTheChosenTypesOriginalFirstAndKeepsItsName() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        PlanBody body = typedPlan("conservative", "[\"m6i.large\",\"m5.large\",\"m5a.large\"]");
+        JsonNode target = JSON.readTree(body.targetJson());
+        assertThat(target.path("overrides")).extracting(JsonNode::asText).containsExactly("m5.large", "m6i.large", "m5a.large");
+        assertThat(target.at("/instancesDistribution/onDemandBaseCapacity").asInt()).isEqualTo(1);
+        assertThat(target.at("/instancesDistribution/onDemandPercentageAboveBaseCapacity").asInt()).isEqualTo(50);
+        assertThat(target.at("/options/instanceTypes")).extracting(JsonNode::asText)
+                .containsExactly("m5.large", "m6i.large", "m5a.large");
+        assertThat(JSON.readTree(body.diffJson()).toString()).contains("m6i.large");
+        assertThat(body.eligibility().warnings()).extracting(c -> c.code()).doesNotContain("FEW_TYPES_CHOSEN");
+        assertThat(JSON.readTree(body.onDemandFloorJson()).path("profile").asText()).isEqualTo("CONSERVATIVE");
+    }
+    @Test
+    void aTypeOutsideTheEligibleSetIsRefusedByName() {
+        setUp(FakeAws.asg("web-asg").build());
+        assertThatThrownBy(() -> typedPlan("balanced", "[\"m5.large\",\"c5.large\",\"x1e.32xlarge\"]"))
+                .hasMessageContaining("c5.large").hasMessageContaining("x1e.32xlarge")
+                .extracting("code").isEqualTo("INSTANCE_TYPES_INVALID");
+    }
+    @Test
+    void aListWithoutTheOriginalOrWithTooFewTypesIsRefused() {
+        setUp(FakeAws.asg("web-asg").build());
+        assertThatThrownBy(() -> typedPlan("conservative", "[\"m6i.large\",\"m5a.large\"]"))
+                .hasMessageContaining("m5.large").extracting("code").isEqualTo("INSTANCE_TYPES_INVALID");
+        assertThatThrownBy(() -> typedPlan("conservative", "[\"m5.large\"]"))
+                .extracting("code").isEqualTo("INSTANCE_TYPES_INVALID");
+    }
+    @Test
+    void fewerThanThreeTypesIsAnAcknowledgedWarningAndThreeIsNot() {
+        setUp(FakeAws.asg("web-asg").build());
+        PlanBody two = typedPlan("conservative", "[\"m5.large\",\"m6i.large\"]");
+        assertThat(two.eligibility().warnings()).extracting(c -> c.code()).contains("FEW_TYPES_CHOSEN");
+        assertThat(two.eligibility().warnings()).filteredOn(c -> c.code().equals("FEW_TYPES_CHOSEN"))
+                .allSatisfy(c -> assertThat(c.id()).startsWith("w-few-types-chosen-"));
+        PlanBody three = typedPlan("conservative", "[\"m5.large\",\"m6i.large\",\"m5a.large\"]");
+        assertThat(three.eligibility().warnings()).extracting(c -> c.code()).doesNotContain("FEW_TYPES_CHOSEN");
+    }
+    @Test
+    void aTypeBeyondTheSelectorsListIsAcceptedWhenItPassesTheRules() throws IOException {
+        setUp(FakeAws.asg("web-asg").build(), 2); // the selector keeps 2 types, five more are eligible
+        JsonNode selector = JSON.readTree(plan("conservative").targetJson()).path("overrides");
+        assertThat(selector.size()).isEqualTo(2);
+        PlanBody body = typedPlan("conservative", "[\"m5.large\",\"m6a.large\",\"r5.large\",\"m5n.large\"]");
+        assertThat(JSON.readTree(body.targetJson()).path("overrides")).extracting(JsonNode::asText)
+                .containsExactly("m5.large", "m6a.large", "r5.large", "m5n.large");
+    }
+    @Test
+    void aBurstableTypeIsOnlyEligibleWithTheBurstableOption() {
+        setUp(FakeAws.asg("web-asg").build());
+        assertThatThrownBy(() -> typedPlan("conservative", "[\"m5.large\",\"t3.large\"]"))
+                .hasMessageContaining("t3.large").extracting("code").isEqualTo("INSTANCE_TYPES_INVALID");
+    }
+    @Test
+    void changeProfileReusesTheRememberedTypesAndEmptyResetsThem() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        String stored = "{\"options\":{\"allowBurstable\":false,\"instanceTypes\":[\"m5.large\",\"m6a.large\",\"r5.large\"]}}";
+        PlanOptions managed = new PlanOptions(null, stored, true);
+        PlanBody reused = provider.createPlan(new PlanRequest(ref(), OperationKind.PROFILE_CHANGE,
+                new Profile("balanced", null), managed), aws.view());
+        assertThat(JSON.readTree(reused.targetJson()).path("overrides")).extracting(JsonNode::asText)
+                .containsExactly("m5.large", "m6a.large", "r5.large");
+        PlanBody reset = typedPlan("balanced", "[]", OperationKind.PROFILE_CHANGE, managed);
+        JsonNode resetTarget = JSON.readTree(reset.targetJson());
+        assertThat(resetTarget.path("overrides").size()).isGreaterThan(3);
+        assertThat(resetTarget.at("/options").has("instanceTypes")).isFalse();
+        PlanBody notManaged = provider.createPlan(new PlanRequest(ref(), OperationKind.PROFILE_CHANGE,
+                new Profile("balanced", null), new PlanOptions(null, stored, false)), aws.view());
+        assertThat(JSON.readTree(notManaged.targetJson()).path("overrides").size()).isGreaterThan(3);
+    }
+    @Test
+    void aRememberedTypeThatIsNoLongerEligibleIsDroppedSilently() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        String stored = "{\"options\":{\"instanceTypes\":[\"m5.large\",\"m6a.large\",\"m1.gone\",\"r5.large\"]}}";
+        PlanBody body = provider.createPlan(new PlanRequest(ref(), OperationKind.PROFILE_CHANGE,
+                new Profile("balanced", null), new PlanOptions(null, stored, true)), aws.view());
+        assertThat(JSON.readTree(body.targetJson()).path("overrides")).extracting(JsonNode::asText)
+                .containsExactly("m5.large", "m6a.large", "r5.large");
+    }
+    @Test
+    void aConfigApplyReapplyPutsBackTheStoredEditedOverrides() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        String stored = "{\"shape\":\"MIXED_INSTANCES_POLICY\",\"overrides\":[\"m5.large\",\"m6a.large\"],"
+                + "\"instancesDistribution\":{\"onDemandBaseCapacity\":1,\"onDemandPercentageAboveBaseCapacity\":50},"
+                + "\"options\":{\"instanceTypes\":[\"m5.large\",\"m6a.large\"]}}";
+        PlanOptions reapply = new PlanOptions(null, stored, true).asReapply(com.xammer.cloud.domain.autospotting.ConfigMode.MANAGED);
+        PlanBody body = provider.createPlan(new PlanRequest(ref(), OperationKind.CONFIG_APPLY,
+                new Profile("conservative", null), reapply), aws.view());
+        assertThat(JSON.readTree(body.targetJson()).path("overrides")).extracting(JsonNode::asText)
+                .containsExactly("m5.large", "m6a.large");
+    }
+    @Test
+    void typeChoicesCarryFactsPricesAndTheSelection() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        JsonNode options = JSON.readTree(typedPlan("conservative", "[\"m5.large\",\"m6i.large\"]").optionsJson());
+        JsonNode choices = options.path("typeChoices");
+        assertThat(choices.size()).isGreaterThanOrEqualTo(5);
+        JsonNode original = null;
+        JsonNode picked = null;
+        JsonNode unpicked = null;
+        for (JsonNode c : choices) {
+            if (c.path("type").asText().equals("m5.large")) {
+                original = c;
+            } else if (c.path("type").asText().equals("m6i.large")) {
+                picked = c;
+            } else if (c.path("type").asText().equals("m5a.large")) {
+                unpicked = c;
+            }
+        }
+        assertThat(original.path("original").asBoolean()).isTrue();
+        assertThat(original.path("vcpu").asInt()).isEqualTo(2);
+        assertThat(original.path("memoryMib").asLong()).isEqualTo(8192);
+        assertThat(original.path("architecture").asText()).isEqualTo("x86_64");
+        assertThat(original.path("onDemandPerHour").decimalValue()).isEqualByComparingTo("0.096");
+        assertThat(picked.path("spotPerHour").isNumber()).isTrue();
+        assertThat(picked.path("selected").asBoolean()).isTrue();
+        assertThat(unpicked.path("selected").asBoolean()).isFalse();
+        assertThat(choices).extracting(c -> c.path("type").asText()).doesNotContain("t3.large", "c5.large");
+    }
+    @Test
+    void aTypeWhosePriceFailsIsNotPricedNeverZero() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        when(pricing.getProducts(any(GetProductsRequest.class))).thenThrow(new RuntimeException("pricing down"));
+        JsonNode choices = JSON.readTree(plan("conservative").optionsJson()).path("typeChoices");
+        assertThat(choices.size()).isGreaterThan(0);
+        choices.forEach(c -> assertThat(c.path("onDemandPerHour").isNull()).isTrue());
     }
 }

@@ -82,17 +82,28 @@ public class AwsPlanReader {
     /** Selected types plus the figures plan creation needs. */
     public record TypePlan(AwsTypeSelector.Selection selection, boolean xenToNitro, int originalVcpu,
                            Map<String, BigDecimal> spotMedianByType, boolean originalBurstable,
-                           List<String> burstableAlternatives, List<String> burstableSelected) {
+                           List<String> burstableAlternatives, List<String> burstableSelected,
+                           List<TypeOption> eligible) {
         public TypePlan {
+            eligible = eligible == null ? List.of() : List.copyOf(eligible);
             burstableAlternatives = burstableAlternatives == null ? List.of() : List.copyOf(burstableAlternatives);
             burstableSelected = burstableSelected == null ? List.of() : List.copyOf(burstableSelected);
         }
 
         public TypePlan(AwsTypeSelector.Selection selection, boolean xenToNitro, int originalVcpu,
                         Map<String, BigDecimal> spotMedianByType) {
-            this(selection, xenToNitro, originalVcpu, spotMedianByType, false, List.of(), List.of());
+            this(selection, xenToNitro, originalVcpu, spotMedianByType, false, List.of(), List.of(), List.of());
+        }
+        public TypePlan(AwsTypeSelector.Selection selection, boolean xenToNitro, int originalVcpu,
+                        Map<String, BigDecimal> spotMedianByType, boolean originalBurstable,
+                        List<String> burstableAlternatives, List<String> burstableSelected) {
+            this(selection, xenToNitro, originalVcpu, spotMedianByType, originalBurstable, burstableAlternatives,
+                    burstableSelected, List.of());
         }
     }
+    /** A type the customer may pick for this group: facts and the median Spot price (null when unpriced). */
+    public record TypeOption(String type, int vcpu, long memoryMib, String architecture, boolean burstable,
+                             BigDecimal spotMedianPerHour) { }
 
     // ---- launch template and AMI ----
 
@@ -486,7 +497,16 @@ public class AwsPlanReader {
         }
         List<String> burstableSelected = sel.types().stream().filter(t -> !t.equals(original))
                 .filter(t -> byName.get(t) != null && byName.get(t).burstable()).toList();
-        return new TypePlan(sel, xenToNitro, o.vcpu(), medians, o.burstable(), alternatives, burstableSelected);
+        List<TypeOption> eligible = new ArrayList<>();
+        for (String t : survivors) {
+            AwsTypeSelector.TypeFacts f = t.equals(original) ? oWithAz : byName.get(t);
+            if (f == null) {
+                continue;
+            }
+            eligible.add(new TypeOption(t, f.vcpu(), f.memoryMib(), launchArch, f.burstable(), medians.get(t)));
+        }
+        return new TypePlan(sel, xenToNitro, o.vcpu(), medians, o.burstable(), alternatives, burstableSelected,
+                eligible);
     }
 
     private static AwsTypeSelector.TypeFacts withAz(AwsTypeSelector.TypeFacts t, Set<String> azs, double price) {

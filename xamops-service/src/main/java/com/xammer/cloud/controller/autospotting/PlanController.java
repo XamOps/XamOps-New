@@ -85,6 +85,7 @@ public class PlanController {
             throw new AutoSpottingApiException(HttpStatus.BAD_REQUEST, "OPTION_UNKNOWN", "This option is not known.");
         }
         checkCustom(kind, request);
+        checkInstanceTypes(kind, request);
         try (AutoSpottingMdc.Scope ignored = AutoSpottingMdc.builder()
                 .cloudAccountId(account.getId()).open()) {
             String canonical = canonicalPlanBody(kind, request);
@@ -162,7 +163,8 @@ public class PlanController {
                 + ",\"groupRef\":" + json(r.groupRef()) + ",\"profileId\":" + json(r.profileId())
                 + (r.policyEdit() == null ? "" : ",\"policyEdit\":" + policyEditJson(r))
                 + (allowBurstable(r) == null ? "" : ",\"allowBurstable\":" + allowBurstable(r))
-                + (r.custom() == null ? "" : ",\"custom\":" + customJson(r)) + "}";
+                + (r.custom() == null ? "" : ",\"custom\":" + customJson(r))
+                + (optionTypes(r) == null ? "" : ",\"instanceTypes\":" + optionTypes(r)) + "}";
     }
     /** The profile id that selects the custom profile. */
     static final String CUSTOM_PROFILE = "custom";
@@ -187,16 +189,35 @@ public class PlanController {
                     "Keep at least 1 On-Demand instance as the base, or set base 0 and percentage 0 for 100% Spot.");
         }
     }
-    /** The custom parameters as the JSON the AWS provider reads ({@code base}, {@code percentAboveBase}, {@code instanceTypes}), or null. */
+    /** The instance types the request names in {@code options} (any profile), or null when it does not say. */
+    private static java.util.List<String> optionTypes(PlanRequest r) {
+        return r.options() == null ? null : r.options().instanceTypes();
+    }
+    /** Instance types travel with Enable and Change profile only (like custom settings). */
+    private static void checkInstanceTypes(OperationKind kind, PlanRequest r) {
+        if (optionTypes(r) != null && kind != OperationKind.ENABLE && kind != OperationKind.PROFILE_CHANGE) {
+            throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INSTANCE_TYPES_INVALID",
+                    "Instance types apply to Enable and Change profile only.");
+        }
+    }
+    /**
+     * The profile parameters as the JSON the AWS provider reads ({@code base}, {@code percentAboveBase},
+     * {@code instanceTypes}), or null. A standard profile carries only {@code instanceTypes} (from the options); the
+     * custom profile's own list wins, with the options' list as the fallback.
+     */
     private static String customJson(PlanRequest r) {
-        if (r.custom() == null) {
+        if (r.custom() == null && optionTypes(r) == null) {
             return null;
         }
         java.util.Map<String, Object> m = new java.util.TreeMap<>();
-        m.put("base", r.custom().onDemandBase());
-        m.put("percentAboveBase", r.custom().onDemandPercentageAboveBase());
-        if (r.custom().instanceTypes() != null) {
+        if (r.custom() != null) {
+            m.put("base", r.custom().onDemandBase());
+            m.put("percentAboveBase", r.custom().onDemandPercentageAboveBase());
+        }
+        if (r.custom() != null && r.custom().instanceTypes() != null) {
             m.put("instanceTypes", r.custom().instanceTypes());
+        } else if (optionTypes(r) != null) {
+            m.put("instanceTypes", optionTypes(r));
         }
         try {
             return POLICY_JSON.writeValueAsString(m);

@@ -23,6 +23,8 @@ public final class AwsTypeSelector {
     public static final int FEW_TYPES_THRESHOLD = 4;
     /** Fewer than this (the original alone) is {@code NO_COMPATIBLE_TYPES} (§4.4). */
     public static final int MIN_TYPES = 2;
+    /** A customer's chosen list shorter than this gets an acknowledged {@code FEW_TYPES_CHOSEN} warning (Spot capacity drops). */
+    public static final int CHOSEN_WARN_BELOW = 3;
 
     private final int targetCount;
     private final boolean allowBurstable;
