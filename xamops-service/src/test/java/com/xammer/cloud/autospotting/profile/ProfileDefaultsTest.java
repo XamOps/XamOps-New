@@ -10,8 +10,9 @@ import java.util.Properties;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * AC-SPN-11 / XC-11 (plan-phase-05.md task 5.2): no profile except prod sets
- * {@code autospotting.enabled=true}, and no non-prod profile names the prod SQS queue URL. Reads the
+ * AC-SPN-11 / XC-11 (plan-phase-05.md task 5.2): no profile except prod and uat (the latter approved on
+ * 2026-12-18, applied 2026-12-21) sets {@code autospotting.enabled=true}, and no non-prod profile names
+ * the prod SQS queue URL. Reads the
  * real {@code application*.properties} on the classpath, so a future edit that re-adds the flag or
  * the queue to a non-prod profile fails this test.
  */
@@ -28,21 +29,24 @@ class ProfileDefaultsTest {
     }
 
     @Test
-    void onlyProdEnablesTheGlobalFlag() throws Exception {
-        // Base must not set it (it moved to prod).
+    void onlyProdAndUatEnableTheGlobalFlag() throws Exception {
+        // Base must not set it (it lives in prod and, since 2026-12-21, uat).
         assertThat(load("application.properties").getProperty("autospotting.enabled"))
                 .as("base profile must not set autospotting.enabled").isNull();
-
-        for (String profile : NON_PROD_PROFILES) {
+        for (String profile : List.of("local", "preprod")) {
             String value = load("application-" + profile + ".properties").getProperty("autospotting.enabled");
             assertThat(value)
-                    .as("profile %s must not set autospotting.enabled=true", profile)
+                    .as("profile %s must not set autospotting.enabled=true (only prod and uat may)", profile)
                     .isIn(null, "false");
         }
-
-        // Prod sets it true.
+        // The test profile, if present, must not set it either.
+        assertThat(load("application-test.properties").getProperty("autospotting.enabled"))
+                .as("profile test must not set autospotting.enabled=true").isIn(null, "false");
+        // Prod and UAT set it true (UAT approved by the user on 2026-12-18, applied 2026-12-21).
         assertThat(load("application-prod.properties").getProperty("autospotting.enabled"))
                 .as("prod enables the global flag").isEqualTo("true");
+        assertThat(load("application-uat.properties").getProperty("autospotting.enabled"))
+                .as("uat enables the global flag").isEqualTo("true");
     }
 
     @Test
