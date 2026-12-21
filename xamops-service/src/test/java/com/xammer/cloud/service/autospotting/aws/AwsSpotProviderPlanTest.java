@@ -666,6 +666,39 @@ class AwsSpotProviderPlanTest {
         assertThatThrownBy(() -> typedPlan("conservative", "[\"m5.large\",\"c5.large\",\"m6i.large\"]"))
                 .hasMessageContaining("c5.large").extracting("code").isEqualTo("INSTANCE_TYPES_INVALID");
     }
+    private void mixedPolicyWithOverrides(String... types) {
+        setUp(FakeAws.asg("web-asg").launchTemplate((software.amazon.awssdk.services.autoscaling.model.LaunchTemplateSpecification) null)
+                .mixedInstancesPolicy(software.amazon.awssdk.services.autoscaling.model.MixedInstancesPolicy.builder()
+                        .launchTemplate(software.amazon.awssdk.services.autoscaling.model.LaunchTemplate.builder()
+                                .launchTemplateSpecification(software.amazon.awssdk.services.autoscaling.model.LaunchTemplateSpecification.builder()
+                                        .launchTemplateId("lt-0abc").version("$Default").build())
+                                .overrides(java.util.stream.Stream.of(types)
+                                        .map(t -> software.amazon.awssdk.services.autoscaling.model.LaunchTemplateOverrides.builder().instanceType(t).build())
+                                        .toList()).build()).build()).build());
+    }
+    private void typelessLaunchTemplate() {
+        org.mockito.Mockito.doReturn(software.amazon.awssdk.services.ec2.model.DescribeLaunchTemplateVersionsResponse.builder()
+                .launchTemplateVersions(software.amazon.awssdk.services.ec2.model.LaunchTemplateVersion.builder()
+                        .versionNumber(7L).launchTemplateData(software.amazon.awssdk.services.ec2.model.ResponseLaunchTemplateData
+                                .builder().imageId("ami-0aaa").build()).build()).build())
+                .when(aws.ec2).describeLaunchTemplateVersions(
+                        any(software.amazon.awssdk.services.ec2.model.DescribeLaunchTemplateVersionsRequest.class));
+    }
+    @Test
+    void anExplicitListEqualToAnIncompatibleLiveSetIsRefused() {
+        mixedPolicyWithOverrides("m5.large", "c5.large");
+        assertThatThrownBy(() -> typedPlan("conservative", "[\"m5.large\",\"c5.large\"]"))
+                .hasMessageContaining("c5.large").extracting("code").isEqualTo("INSTANCE_TYPES_INVALID");
+    }
+    @Test
+    void aTypelessMixedPolicyLocksTheFirstOrderedOverrideNotTheFirstRunningInstance() throws IOException {
+        mixedPolicyWithOverrides("m6i.large", "m5.large");
+        typelessLaunchTemplate();
+        JsonNode options = JSON.readTree(typedPlan("conservative", "[\"m6i.large\",\"m5a.large\",\"m5n.large\"]").optionsJson());
+        assertThat(options.path("originalType").asText()).isEqualTo("m6i.large");
+        assertThatThrownBy(() -> typedPlan("conservative", "[\"m5a.large\",\"m5n.large\",\"m6a.large\"]"))
+                .hasMessageContaining("m6i.large").extracting("code").isEqualTo("INSTANCE_TYPES_INVALID");
+    }
     @Test
     void aBurstableTypeIsOnlyEligibleWithTheBurstableOption() {
         setUp(FakeAws.asg("web-asg").build());

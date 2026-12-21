@@ -668,9 +668,7 @@ public class AwsSpotProvider implements SpotProvider {
             return null;
         }
         List<String> rejected = chosen.stream().filter(t -> !offered.contains(t)).toList();
-        List<String> live = ev.group() == null ? List.of() : ev.group().overrideTypes();
-        boolean unchangedLive = new java.util.HashSet<>(chosen).equals(new java.util.HashSet<>(live));
-        if (!rejected.isEmpty() && !unchangedLive) {
+        if (!rejected.isEmpty()) {
             throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, code,
                     "These instance types do not fit this group (same vCPU, memory 1x to 2x, same architecture, "
                             + "Spot offered in its zones): " + String.join(", ", rejected) + ".");
