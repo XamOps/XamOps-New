@@ -34,18 +34,32 @@ const distributionText = (d: unknown): string | null => {
   return parts.length ? parts.join(', ') : null;
 };
 
-const Field: React.FC<{ label: string; value: string | null }> = ({ label, value }) => (
+const Field: React.FC<{ label: string; value: string | null; list?: string[] | null }> = ({ label, value, list }) => (
   <div className="flex justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] py-2 text-[13px]">
-    <dt className="text-[rgba(0,0,0,0.55)]">{label}</dt>
-    <dd className="text-right font-medium text-[rgba(0,0,0,0.88)]">{value ?? NOT_READ}</dd>
+    <dt className="shrink-0 text-[rgba(0,0,0,0.55)]">{label}</dt>
+    <dd className="min-w-0 break-words text-right font-medium text-[rgba(0,0,0,0.88)] [overflow-wrap:anywhere]">
+      {list && list.length > 0 ? (
+        <ul className="flex flex-wrap justify-end gap-1">
+          {list.map(t => (
+            <li key={t} className="rounded border border-[rgba(0,0,0,0.12)] bg-white px-1.5 py-0.5 text-[12px]">
+              {t}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        value ?? NOT_READ
+      )}
+    </dd>
   </div>
 );
+const listOf = (v: unknown): string[] | null => (Array.isArray(v) ? v.map(String) : null);
 
 export const awsAdapter: ProviderAdapter = {
   provider: 'AWS',
   icon: AWS_SERVICE_ICONS['Auto Scaling Group'],
   groupNoun: 'Auto Scaling Group',
   locationLabel: 'Region',
+  supportsInstances: true,
   columns: [{ id: 'instanceType', header: 'Instance type', render: row => row.instanceType ?? '--' }],
 
   ConfigFields: ({ group, current }) => {
@@ -54,7 +68,7 @@ export const awsAdapter: ProviderAdapter = {
       <dl>
         <Field label="Launch template and version" value={launchTemplateText(c.launchTemplate)} />
         <Field label="Distribution" value={distributionText(c.instancesDistribution)} />
-        <Field label="Instance type overrides" value={str(c.overrides)} />
+        <Field label="Instance type overrides" value={str(c.overrides)} list={listOf(c.overrides)} />
         <Field
           label="Capacity Rebalancing"
           value={c.capacityRebalance === undefined ? null : c.capacityRebalance ? 'On' : 'Off'}
@@ -71,7 +85,7 @@ export const awsAdapter: ProviderAdapter = {
       <dl>
         <Field label="Launch template and version" value={launchTemplateText(t.launchTemplate)} />
         <Field label="Distribution" value={distributionText(t.instancesDistribution)} />
-        <Field label="Instance type overrides" value={str(t.overrides)} />
+        <Field label="Instance type overrides" value={str(t.overrides)} list={listOf(t.overrides)} />
         <Field
           label="Capacity Rebalancing"
           value={t.capacityRebalance === undefined ? null : t.capacityRebalance ? 'On' : 'Off'}

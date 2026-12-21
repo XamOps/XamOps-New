@@ -6,6 +6,7 @@ import {
   confirmPlan,
   createPlan,
   disableLegacyGroup,
+  getGroupInstances,
   listGroups,
   mapProblem,
   newIdempotencyKey,
@@ -82,6 +83,22 @@ describe('autospottingApi headers', () => {
   });
 });
 
+describe('getGroupInstances', () => {
+  it('asks by encoded group key and sends no-cache on refresh', async () => {
+    const body = { groupKey: 'us-east-1/web asg', asOf: 'x', summary: { total: 0, onDemand: 0, spot: 0, unknown: 0 }, items: [] };
+    const { calls } = installFetch([{ match: /\/groups\/instances\?/, responses: [{ body }] }]);
+    expect(await getGroupInstances(7, 'us-east-1/web asg')).toEqual(body);
+    expect(calls[0].url).toBe('/api/autospotting/v2/accounts/7/groups/instances?groupKey=us-east-1%2Fweb%20asg');
+    expect(calls[0].headers['Cache-Control']).toBeUndefined();
+    await getGroupInstances(7, 'us-east-1/web asg', { noCache: true });
+    expect(calls[1].headers['Cache-Control']).toBe('no-cache');
+  });
+  it('maps a 502 problem to AutoSpottingApiError', async () => {
+    installFetch([{ match: /\/groups\/instances\?/, responses: [{ status: 502, body: { code: 'CLOUD_READ_FAILED', detail: 'down' } }] }]);
+    await expect(getGroupInstances(7, 'us-east-1/web')).rejects.toMatchObject({ status: 502, code: 'CLOUD_READ_FAILED' });
+    await expect(getGroupInstances(7, 'us-east-1/web')).rejects.toBeInstanceOf(AutoSpottingApiError);
+  });
+});
 describe('problem+json mapping', () => {
   it('maps code, switch, retryable, detail and fieldErrors', () => {
     const e = mapProblem(503, {

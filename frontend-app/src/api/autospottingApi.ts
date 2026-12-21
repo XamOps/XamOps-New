@@ -156,6 +156,28 @@ export interface CustomSettings {
 export interface PlanOptions {
   /** Let a burstable group (t2, t3, t3a) gain other burstable instance types. Off unless the customer turns it on. */
   allowBurstable?: boolean;
+  /**
+   * The instance types to use, for any profile. Left out: the group's remembered choice or the type selector's list.
+   * An empty list goes back to the selector's list and forgets the remembered choice.
+   */
+  instanceTypes?: string[];
+}
+
+/** One instance type the plan can use, with its facts and prices (null: not priced or not known). */
+export interface TypeChoice {
+  type: string;
+  vcpu: number | null;
+  memoryMib: number | null;
+  architecture: string | null;
+  burstable: boolean | null;
+  spotPerHour: number | null;
+  onDemandPerHour: number | null;
+  /** In the plan's target list. */
+  selected: boolean;
+  /** In the group's live list. */
+  current: boolean;
+  /** The group's own type: it stays the On-Demand type and cannot be removed. */
+  original: boolean;
 }
 
 /** What the plan says about the options: the value used, whether they apply, and what they would add. */
@@ -168,6 +190,8 @@ export interface PlanOptionsDoc {
   selectableTypes?: string[];
   /** The group's current type: it stays the On-Demand type and cannot be unchecked. */
   originalType?: string | null;
+  /** Every type the plan can use, with facts and prices, for the type picker. */
+  typeChoices?: TypeChoice[];
 }
 
 export interface ConfirmRequest {
@@ -379,6 +403,32 @@ export const listGroups = (accountId: number, opts: { noCache?: boolean } = {}):
 export const getGroup = (accountId: number, groupId: string): Promise<GroupDetail> =>
   request('GET', `${V2}/accounts/${accountId}/groups/${encodeURIComponent(groupId)}`);
 
+/** One instance of a group, live from AWS. `lifecycle` is SPOT, ON_DEMAND or UNKNOWN (EC2 did not return it). */
+export interface GroupInstance {
+  instanceId: string;
+  instanceType: string | null;
+  lifecycle: 'SPOT' | 'ON_DEMAND' | 'UNKNOWN';
+  availabilityZone: string | null;
+  lifecycleState: string | null;
+  healthStatus: string | null;
+  launchTime: string | null;
+  protectedFromScaleIn: boolean | null;
+}
+export interface GroupInstances {
+  groupKey: string;
+  asOf: string;
+  summary: { total: number; onDemand: number; spot: number; unknown: number };
+  items: GroupInstance[];
+}
+/** The instances of a group by its key (works for groups with no row yet). AWS only. */
+export const getGroupInstances = (
+  accountId: number,
+  groupKey: string,
+  opts: { noCache?: boolean } = {},
+): Promise<GroupInstances> =>
+  request('GET', `${V2}/accounts/${accountId}/groups/instances?groupKey=${encodeURIComponent(groupKey)}`, {
+    noCache: opts.noCache,
+  });
 export const createPlan = (
   accountId: number,
   req: PlanRequest,

@@ -206,14 +206,28 @@ function routeAutoSpottingV2(url: string, method: string, body?: string): Respon
   const cloud = spot.demoProviderOf(/^\/accounts\/([^/]+)/.exec(path)?.[1]);
   if (/^\/accounts\/[^/]+\/groups\/potential$/.test(path) && m === 'GET') return makeResponse(spot.demoPotential(cloud));
   if (/^\/accounts\/[^/]+\/groups$/.test(path) && m === 'GET') return makeResponse(spot.demoGroupList(cloud));
+  if (/^\/accounts\/[^/]+\/groups\/instances$/.test(path) && m === 'GET') {
+    if (cloud === 'GCP') {
+      return makeResponse({ code: 'AS_INSTANCES_NOT_SUPPORTED', detail: 'Instances are not shown for Google Cloud groups yet.' }, 409);
+    }
+    const found = spot.demoGroupInstances(param(url, 'groupKey'));
+    return found ? makeResponse(found) : makeResponse({ code: 'NOT_FOUND', detail: 'Group not found.' }, 404);
+  }
   const group = /^\/accounts\/[^/]+\/groups\/([^/]+)$/.exec(path);
   if (group && m === 'GET') {
     const detail = spot.demoGroupDetail(decodeURIComponent(group[1]));
     return detail ? makeResponse(detail) : makeResponse({ code: 'NOT_FOUND', detail: 'Group not found.' }, 404);
   }
   if (/^\/accounts\/[^/]+\/plans$/.test(path) && m === 'POST') {
-    const req = parseJson(body) as { kind?: string; groupId?: string | null; groupRef?: string | null };
-    return makeResponse(spot.demoCreatePlan(req.groupId ?? req.groupRef ?? null, req.kind ?? 'ENABLE'), 201);
+    const req = parseJson(body) as {
+      kind?: string;
+      groupId?: string | null;
+      groupRef?: string | null;
+      options?: { instanceTypes?: string[] };
+      custom?: { instanceTypes?: string[] | null };
+    };
+    const types = req.custom?.instanceTypes ?? req.options?.instanceTypes ?? null;
+    return makeResponse(spot.demoCreatePlan(req.groupId ?? req.groupRef ?? null, req.kind ?? 'ENABLE', types), 201);
   }
   const plan = /^\/accounts\/[^/]+\/plans\/([^/]+)$/.exec(path);
   if (plan && m === 'GET') {

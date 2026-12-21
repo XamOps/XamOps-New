@@ -6,7 +6,7 @@
  * Ships behind `autospotting.ui.shell-enabled` (see AutoSpottingRoute); with it false the legacy
  * pages render as before.
  */
-import React, { useCallback, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAccounts } from '../../contexts/AccountContext';
@@ -34,6 +34,7 @@ import ActivityView from './views/ActivityView';
 import CommitmentsView from './views/CommitmentsView';
 import PlanDialog from './components/PlanDialog';
 import RevertDialog from './components/RevertDialog';
+import { DrawerViewContext } from './components/AsDialog';
 import {
   EmptyPanel,
   LoadErrorPanel,
@@ -47,6 +48,12 @@ import AutoSpottingHeader from './components/AutoSpottingHeader';
 import { EmptyState, Notice } from './components/theme';
 
 const ADAPTERS: Record<string, ProviderAdapter> = { AWS: awsAdapter, GCP: gcpAdapter };
+
+/**
+ * The group drawer's width from `lg` up: wider than the XamLens drawer, so plan tables and the instance list fit.
+ * Below `lg` the drawer is a full-width sheet (DrawerShell's own `w-full`).
+ */
+export const AS_DRAWER_WIDTH = 'lg:w-[min(960px,92vw)]';
 
 type DialogState =
   | { type: 'plan'; kind: string; row: GroupRow; policyEdit?: Record<string, unknown> }
@@ -127,6 +134,9 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
   const detailQuery = useSpotGroup(accountId, selectedRow?.id ?? null);
 
   const drawerTitleId = useId();
+  const planTitleId = useId();
+  /** The action that opened the plan view, focused again when the view goes back to the details. */
+  const returnAction = useRef<string | null>(null);
   const drawerClose = useRef<HTMLButtonElement>(null);
   /** The row control that opened the drawer; focused again on close. */
   const opener = useRef<HTMLElement | null>(null);
@@ -142,7 +152,8 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
   );
   const refreshGroupsFn = groups.refresh;
   const refreshGroups = useCallback(() => void refreshGroupsFn(), [refreshGroupsFn]);
-  // A plan or revert dialog above the drawer owns Escape and outside clicks; the drawer stays open behind it.
+  // While the plan or revert view is shown in the drawer, Escape goes back to the details (the view's Escape-stack
+  // entry) and an outside click does nothing, so a plan being reviewed is never lost.
   const dialogOpen = useRef(false);
   dialogOpen.current = dialog !== null;
   const closePanel = () => {
@@ -164,6 +175,7 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
   const onAction = async (action: PanelAction) => {
     if (!selectedRow) return;
     setActionError(null);
+    returnAction.current = action.label;
     if (action.kind === 'plan' && action.planKind) {
       setDialog({ type: 'plan', kind: action.planKind, row: selectedRow });
     } else if (action.kind === 'revert') {
@@ -186,7 +198,53 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
     setDialog(null);
     setTab('progress');
     void groups.refetch();
+    if (selectedRow?.id) void detailQuery.refetch();
   };
+
+  // Back from the plan view: focus the action that opened it, else the drawer's close X.
+  const hadDialog = useRef(false);
+  useEffect(() => {
+    if (dialog) {
+      hadDialog.current = true;
+      return;
+    }
+    if (!hadDialog.current) return;
+    hadDialog.current = false;
+    const label = returnAction.current;
+    returnAction.current = null;
+    const target = label ? document.querySelector<HTMLElement>(`[data-as-action="${CSS.escape(label)}"]`) : null;
+    (target && !(target as HTMLButtonElement).disabled ? target : drawerClose.current)?.focus();
+  }, [dialog]);
+
+  const dialogView: React.ReactNode =
+    dialog?.type === 'plan' ? (
+      <PlanDialog
+        accountId={accountId}
+        row={dialog.row}
+        kind={dialog.kind}
+        policyEdit={dialog.policyEdit}
+        adapter={adapter}
+        dryRun={config?.dryRun}
+        onClose={() => setDialog(null)}
+        onConfirmed={onConfirmed}
+        onViewProgress={() => {
+          setDialog(null);
+          setTab('progress');
+        }}
+      />
+    ) : dialog?.type === 'revert' ? (
+      <RevertDialog
+        accountId={accountId}
+        row={dialog.row}
+        adapter={adapter}
+        onClose={() => setDialog(null)}
+        onConfirmed={onConfirmed}
+        onViewProgress={() => {
+          setDialog(null);
+          setTab('progress');
+        }}
+      />
+    ) : null;
 
   if (!adapter) {
     return (
@@ -236,30 +294,39 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
             />
           )}
         </div>
-        {selectedRow && (
+        {(selectedRow || dialog) && (
           <DrawerShell
             label={undefined}
-            labelledBy={drawerTitleId}
+            labelledBy={dialog ? planTitleId : drawerTitleId}
             onClose={closePanel}
             initialFocus={drawerClose}
-            widthClass="lg:w-[40rem] lg:max-w-[90vw]"
+            widthClass={AS_DRAWER_WIDTH}
           >
-            <DetailPanel
-              row={selectedRow}
-              detail={detailQuery.data}
-              detailError={detailQuery.isError}
-              adapter={adapter}
-              config={config}
-              accountId={accountId}
-              activeOperationId={activeOp && activeOp.key === rowKey(selectedRow) ? activeOp.operationId : null}
-              tab={tab}
-              onTab={setTab}
-              onAction={a => void onAction(a)}
-              onEditPolicy={(kind, policyEdit) => setDialog({ type: 'plan', kind, row: selectedRow, policyEdit })}
-              onClose={closePanel}
-              closeRef={drawerClose}
-              titleId={drawerTitleId}
-            />
+            {dialog ? (
+              <DrawerViewContext.Provider value={{ titleId: planTitleId }}>{dialogView}</DrawerViewContext.Provider>
+            ) : (
+              selectedRow && (
+                <DetailPanel
+                  row={selectedRow}
+                  detail={detailQuery.data}
+                  detailError={detailQuery.isError}
+                  adapter={adapter}
+                  config={config}
+                  accountId={accountId}
+                  activeOperationId={activeOp && activeOp.key === rowKey(selectedRow) ? activeOp.operationId : null}
+                  tab={tab}
+                  onTab={setTab}
+                  onAction={a => void onAction(a)}
+                  onEditPolicy={(kind, policyEdit) => {
+                    returnAction.current = null;
+                    setDialog({ type: 'plan', kind, row: selectedRow, policyEdit });
+                  }}
+                  onClose={closePanel}
+                  closeRef={drawerClose}
+                  titleId={drawerTitleId}
+                />
+              )
+            )}
           </DrawerShell>
         )}
       </>
@@ -315,35 +382,6 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
         </>
       )}
       </motion.div>
-      {dialog?.type === 'plan' && (
-        <PlanDialog
-          accountId={accountId}
-          row={dialog.row}
-          kind={dialog.kind}
-          policyEdit={dialog.policyEdit}
-          adapter={adapter}
-          dryRun={config?.dryRun}
-          onClose={() => setDialog(null)}
-          onConfirmed={onConfirmed}
-          onViewProgress={() => {
-            setDialog(null);
-            setTab('progress');
-          }}
-        />
-      )}
-      {dialog?.type === 'revert' && (
-        <RevertDialog
-          accountId={accountId}
-          row={dialog.row}
-          adapter={adapter}
-          onClose={() => setDialog(null)}
-          onConfirmed={onConfirmed}
-          onViewProgress={() => {
-            setDialog(null);
-            setTab('progress');
-          }}
-        />
-      )}
     </main>
   );
 };

@@ -200,20 +200,92 @@ export function demoGroupDetail(groupId: string): GroupDetail | null {
 const PRICE_SOURCE = { source: 'AWS Price List', version: 'demo', asOf: '2026-11-01' };
 const GCP_PRICE_SOURCE = { source: 'gcp-billing-catalog', version: 'gcp-sku-match-v1', asOf: '2026-11-01' };
 
-const plans = new Map<string, { groupId: string | null; kind: string }>();
+const plans = new Map<string, { groupId: string | null; kind: string; types: string[] | null }>();
 let planSeq = 0;
 
 /** Creates a plan (all three profiles priced, FR-PLN-02) and remembers it for the read and the confirm. */
-export function demoCreatePlan(groupId: string | null, kind: string): Plan {
+export function demoCreatePlan(groupId: string | null, kind: string, instanceTypes: string[] | null = null): Plan {
   planSeq += 1;
   const planId = `demo-plan-${planSeq}`;
-  plans.set(planId, { groupId, kind });
-  return buildPlan(planId, groupId, kind);
+  const types = instanceTypes && instanceTypes.length > 0 ? instanceTypes : null;
+  plans.set(planId, { groupId, kind, types });
+  return buildPlan(planId, groupId, kind, types);
 }
-
 export function demoGetPlan(planId: string): Plan | null {
   const p = plans.get(planId);
-  return p ? buildPlan(planId, p.groupId, p.kind) : null;
+  return p ? buildPlan(planId, p.groupId, p.kind, p.types) : null;
+}
+
+/** Same-size candidates per demo type family: [type, vCPU, memory MiB, Spot per hour, On-Demand per hour]. */
+type Candidate = [string, number, number, number, number];
+function candidatesFor(original: string): Candidate[] {
+  const [family, size] = original.split('.');
+  const big = size === 'xlarge';
+  const vcpu = big ? 4 : 2;
+  const mem = family.startsWith('r') ? (big ? 32768 : 16384) : family.startsWith('c') ? (big ? 8192 : 4096) : big ? 16384 : 8192;
+  const od = big ? 0.192 : 0.096;
+  const others = family.startsWith('c')
+    ? ['c5a', 'c6i', 'c6a', 'c5n', 'm5', 'm6i', 'c7i']
+    : family.startsWith('r')
+      ? ['r5a', 'r6i', 'r6a', 'r5n', 'r7i']
+      : ['m5a', 'm6i', 'm6a', 'm5n', 'r5', 'm7i', 'm5d'];
+  const out: Candidate[] = [[original, vcpu, mem, +(od * 0.34).toFixed(4), od]];
+  others.forEach((f, i) => {
+    const m = f.startsWith('r') && !family.startsWith('r') ? mem * 2 : f.startsWith('m') && family.startsWith('c') ? mem * 2 : mem;
+    out.push([`${f}.${size}`, vcpu, m, +(od * (0.3 + 0.02 * i)).toFixed(4), +(od * (1 + 0.04 * i)).toFixed(4)]);
+  });
+  return out;
+}
+/** The demo type picker: the first five candidates are the selector's list, the rest can be added. */
+function typeOptions(seed: Seed | undefined, chosen: string[] | null) {
+  const original = seed?.instanceType ?? 'm5.large';
+  const all = candidatesFor(original);
+  const recommended = all.slice(0, 5).map(c => c[0]);
+  const picked = chosen ?? recommended;
+  return {
+    picked,
+    options: {
+      allowBurstable: false,
+      burstableApplicable: false,
+      selectableTypes: all.map(c => c[0]),
+      originalType: original,
+      typeChoices: all.map(([type, vcpu, memoryMib, spotPerHour, onDemandPerHour]) => ({
+        type, vcpu, memoryMib, architecture: 'x86_64', burstable: false, spotPerHour, onDemandPerHour,
+        selected: picked.includes(type), current: type === original, original: type === original,
+      })),
+    },
+  };
+}
+
+/** The demo instances of an AWS group: unmanaged groups run On-Demand only, managed ones a Spot majority. */
+export function demoGroupInstances(groupKey: string) {
+  const seed = SEEDS.find(s => keyOf(s) === groupKey);
+  if (!seed) return null;
+  const state = stateOverride.get(keyOf(seed)) ?? seed.state;
+  const managed = state !== 'UNMANAGED' || seed.blocker?.code === 'EXTERNAL_SPOT';
+  const n = seed.desired ?? 2;
+  const onDemandCount = managed ? Math.max(1, Math.ceil(n * 0.3)) : n;
+  const types = candidatesFor(seed.instanceType ?? 'm5.large').map(c => c[0]);
+  const items = Array.from({ length: n }, (_, i) => {
+    const spotInstance = i >= onDemandCount;
+    return {
+      instanceId: `i-0${(0xa1b2c3 + i * 7919 + seed.name.length * 131).toString(16)}demo`,
+      instanceType: spotInstance ? types[(i % (types.length - 1)) + 1] : types[0],
+      lifecycle: spotInstance ? 'SPOT' : 'ON_DEMAND',
+      availabilityZone: `${seed.location}${'abc'[i % 3]}`,
+      lifecycleState: i === n - 1 && managed ? 'Pending' : 'InService',
+      healthStatus: 'Healthy',
+      launchTime: iso(-(i + 1) * 3 * HOUR),
+      protectedFromScaleIn: false,
+    };
+  });
+  const spotCount = items.filter(i => i.lifecycle === 'SPOT').length;
+  return {
+    groupKey,
+    asOf: iso(0),
+    summary: { total: n, onDemand: n - spotCount, spot: spotCount, unknown: 0 },
+    items,
+  };
 }
 
 /** The GCP plan body: the two-version MIG floor (design-gcp.md 5.2), Option A, no pre-GA native mix. */
@@ -258,7 +330,7 @@ function gcpBody(seed: Seed): string {
   });
 }
 
-function buildPlan(planId: string, groupId: string | null, kind: string): Plan {
+function buildPlan(planId: string, groupId: string | null, kind: string, types: string[] | null = null): Plan {
   const seed = groupId ? findSeed(groupId) : undefined;
   const desired = seed?.desired ?? 4;
   if (seed?.project) {
@@ -267,6 +339,8 @@ function buildPlan(planId: string, groupId: string | null, kind: string): Plan {
       requiresFullSpotOptin: false, warningIds: '[]', dryRun: false, expiresAt: iso(15 * 60_000), createdAt: iso(0), batchId: null,
     };
   }
+  const typed = typeOptions(seed, types);
+  const original = seed?.instanceType ?? 'm5.large';
   return {
     planId,
     groupId,
@@ -275,9 +349,11 @@ function buildPlan(planId: string, groupId: string | null, kind: string): Plan {
     version: 1,
     liveFingerprint: 'demo-fingerprint',
     body: JSON.stringify({
-      current: { desired, onDemandBaseCapacity: desired, spotPercentage: 0 },
-      target: { onDemandBaseCapacity: 1, spotPercentage: 70 },
+      current: { desired, onDemandBaseCapacity: desired, spotPercentage: 0, overrides: [original] },
+      target: { onDemandBaseCapacity: 1, spotPercentage: 70, overrides: typed.picked },
+      options: typed.options,
       diff: [
+        { field: 'overrides', from: original, to: typed.picked.join(',') },
         { field: 'onDemandBaseCapacity', from: String(desired), to: '1' },
         { field: 'onDemandPercentageAboveBaseCapacity', from: '100', to: '30' },
       ],

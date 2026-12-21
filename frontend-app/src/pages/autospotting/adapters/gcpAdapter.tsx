@@ -79,8 +79,8 @@ const floorMechanismText = (mechanism: unknown): string | null => {
 
 const Field: React.FC<{ label: string; value: string | null }> = ({ label, value }) => (
   <div className="flex justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] py-2 text-[13px]">
-    <dt className="text-[rgba(0,0,0,0.55)]">{label}</dt>
-    <dd className="text-right font-medium text-[rgba(0,0,0,0.88)]">{value ?? NOT_READ}</dd>
+    <dt className="shrink-0 text-[rgba(0,0,0,0.55)]">{label}</dt>
+    <dd className="min-w-0 break-words text-right font-medium text-[rgba(0,0,0,0.88)] [overflow-wrap:anywhere]">{value ?? NOT_READ}</dd>
   </div>
 );
 
@@ -88,6 +88,8 @@ export const gcpAdapter: ProviderAdapter = {
   provider: 'GCP',
   icon: '/icons/gcp-compute-engine.png',
   groupNoun: 'Managed Instance Group',
+  /** The MIG reader has no cheap, exact per-instance Spot flag, so the Instances tab is not shown. */
+  supportsInstances: false,
   locationLabel: 'Location',
   columns: [{ id: 'instanceType', header: 'Machine type', render: row => row.instanceType ?? '--' }],
 

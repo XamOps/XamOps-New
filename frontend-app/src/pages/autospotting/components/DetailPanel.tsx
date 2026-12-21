@@ -9,13 +9,15 @@ import ProgressTab from './ProgressTab';
 import HistoryTab from './HistoryTab';
 import SavingsTab from './SavingsTab';
 import AuditTab from './AuditTab';
+import InstancesTab from './InstancesTab';
 import ErrorPanel from './ErrorPanel';
 import { PAUSED_REASON } from './reasons';
 import { BTN_PRIMARY, BTN_SECONDARY, MUTED, Notice } from './theme';
 
-export type TabId = 'config' | 'progress' | 'history' | 'savings' | 'audit';
+export type TabId = 'config' | 'instances' | 'progress' | 'history' | 'savings' | 'audit';
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: 'config', label: 'Config' },
+  { id: 'instances', label: 'Instances' },
   { id: 'progress', label: 'Progress' },
   { id: 'history', label: 'History' },
   { id: 'savings', label: 'Savings' },
@@ -143,6 +145,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   const actions = actionsFor(row, { v2MutationsEnabled: providerCfg?.v2MutationsEnabled ?? false, drift });
   const operationId = activeOperationId ?? effective.currentOperation?.operationId ?? null;
   const showError = row.state === 'FAILED' || drift;
+  const tabs = TABS.filter(t => t.id !== 'instances' || adapter.supportsInstances);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-6 text-[13px] text-[rgba(0,0,0,0.88)] [overflow-wrap:anywhere]">
@@ -177,6 +180,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                   disabled={reason !== null}
                   aria-describedby={reason ? reasonId : undefined}
                   title={reason ?? undefined}
+                  data-as-action={a.label}
                   onClick={() => onAction(a)}
                   className={i === 0 && a.kind === 'plan' ? BTN_PRIMARY : BTN_SECONDARY}
                 >
@@ -203,7 +207,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
       {/* The AriaTabGroup underline style, spanning the drawer width. */}
       <Tabs selectedKey={tab} onSelectionChange={k => onTab(String(k) as TabId)}>
         <TabList aria-label="Group details" className="-mx-6 mt-4 flex gap-0.5 overflow-x-auto overflow-y-hidden border-b border-gray-200 px-4">
-          {TABS.map(t => (
+          {tabs.map(t => (
             <Tab
               key={t.id}
               id={t.id}
@@ -239,6 +243,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           </div>
         )}
         {tab === 'config' && <ConfigTab detail={effective} adapter={adapter} current={current} onEditPolicy={onEditPolicy} />}
+        {tab === 'instances' && adapter.supportsInstances && <InstancesTab accountId={accountId} groupKey={row.groupKey} />}
         {tab === 'progress' && (
           <ProgressTab
             accountId={accountId}

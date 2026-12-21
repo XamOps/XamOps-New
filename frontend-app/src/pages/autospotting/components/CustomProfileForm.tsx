@@ -1,6 +1,7 @@
 import React from 'react';
-import type { CustomSettings } from '../../../api/autospottingApi';
-import { BTN_SECONDARY, CHECKBOX, FIELD_LABEL, INPUT, MUTED } from './theme';
+import type { CustomSettings, TypeChoice } from '../../../api/autospottingApi';
+import { BTN_SECONDARY, FIELD_LABEL, INPUT, MUTED } from './theme';
+import InstanceTypePicker, { choicesFrom, selectedFrom } from './InstanceTypePicker';
 
 export const MIN_CUSTOM_TYPES = 2;
 
@@ -46,6 +47,10 @@ export function validateCustom(
   };
 }
 
+/** The list the Custom form starts from: the plan's own selection when it has type facts, else every offered type. */
+export const defaultCustomTypes = (choices: TypeChoice[] | undefined, offered: string[]): string[] =>
+  choices && choices.length > 0 ? selectedFrom(choices) : offered;
+
 export const sameCustom = (a: CustomSettings | null, b: CustomSettings | null): boolean =>
   !!a && !!b &&
   a.onDemandBase === b.onDemandBase &&
@@ -56,6 +61,8 @@ interface Props {
   values: CustomFormValues;
   onChange: (v: CustomFormValues) => void;
   offeredTypes: string[];
+  /** The plan's type facts and prices, when it has them. */
+  typeChoices?: TypeChoice[];
   originalType: string | null | undefined;
   error: string | null;
   reviewed: boolean;
@@ -64,12 +71,8 @@ interface Props {
 }
 
 /** The Custom profile's settings (design-ux-ops.md 3.x): they are reviewed as a plan, never applied directly. */
-export const CustomProfileForm: React.FC<Props> = ({ values, onChange, offeredTypes, originalType, error, reviewed, busy, onReview }) => {
-  const chosen = values.types ?? offeredTypes;
-  const toggleType = (t: string) => {
-    if (t === originalType) return;
-    onChange({ ...values, types: chosen.includes(t) ? chosen.filter(x => x !== t) : [...chosen, t] });
-  };
+export const CustomProfileForm: React.FC<Props> = ({ values, onChange, offeredTypes, typeChoices, originalType, error, reviewed, busy, onReview }) => {
+  const chosen = values.types ?? defaultCustomTypes(typeChoices, offeredTypes);
   return (
     <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3" aria-label="Custom profile settings" role="group">
       <div className="grid grid-cols-2 gap-3">
@@ -100,19 +103,15 @@ export const CustomProfileForm: React.FC<Props> = ({ values, onChange, offeredTy
       {offeredTypes.length > 0 && (
         <fieldset className="mt-3">
           <legend className={FIELD_LABEL}>Instance types</legend>
-          <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-            {offeredTypes.map(t => (
-              <label key={t} className="flex cursor-pointer items-center gap-2 text-[13px]">
-                <input
-                  type="checkbox"
-                  checked={chosen.includes(t)}
-                  disabled={t === originalType}
-                  onChange={() => toggleType(t)}
-                  className={CHECKBOX}
-                />
-                <span>{t === originalType ? `${t} (current, stays On-Demand)` : t}</span>
-              </label>
-            ))}
+          <div className="mt-1.5">
+            <InstanceTypePicker
+              choices={choicesFrom(typeChoices, offeredTypes, originalType)}
+              selected={chosen}
+              onChange={types => onChange({ ...values, types })}
+              originalType={originalType}
+              disabled={busy}
+              caption="Custom profile instance types"
+            />
           </div>
         </fieldset>
       )}

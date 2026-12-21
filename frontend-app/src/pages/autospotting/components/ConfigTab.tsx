@@ -16,17 +16,17 @@ export const ConfigTab: React.FC<{
     <div className="space-y-4 text-[13px]">
       <dl>
         <div className="flex justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] py-2">
-          <dt className={MUTED}>Capacity (min / desired / max)</dt>
-          <dd className="text-right font-medium">{`${g.min ?? '--'} / ${g.desired ?? '--'} / ${g.max ?? '--'}`}</dd>
+          <dt className={`shrink-0 ${MUTED}`}>Capacity (min / desired / max)</dt>
+          <dd className="min-w-0 break-words text-right font-medium [overflow-wrap:anywhere]">{`${g.min ?? '--'} / ${g.desired ?? '--'} / ${g.max ?? '--'}`}</dd>
         </div>
         <div className="flex justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] py-2">
-          <dt className={MUTED}>Configuration mode</dt>
-          <dd className="text-right font-medium">{detail.configMode ?? 'Not set'}</dd>
+          <dt className={`shrink-0 ${MUTED}`}>Configuration mode</dt>
+          <dd className="min-w-0 break-words text-right font-medium [overflow-wrap:anywhere]">{detail.configMode ?? 'Not set'}</dd>
         </div>
         {detail.driftStatus && (
           <div className="flex justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] py-2">
-            <dt className={MUTED}>Drift</dt>
-            <dd className="text-right font-medium">{detail.driftStatus}</dd>
+            <dt className={`shrink-0 ${MUTED}`}>Drift</dt>
+            <dd className="min-w-0 break-words text-right font-medium [overflow-wrap:anywhere]">{detail.driftStatus}</dd>
           </div>
         )}
       </dl>

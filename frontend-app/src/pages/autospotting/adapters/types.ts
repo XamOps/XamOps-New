@@ -23,6 +23,8 @@ export interface ProviderAdapter {
   icon: string;
   /** 'Auto Scaling Group' | 'Managed Instance Group' */
   groupNoun: string;
+  /** Whether the drawer shows the Instances tab (a live list with Spot or On-Demand per instance). */
+  supportsInstances: boolean;
   /** 'Region' | 'Location' */
   locationLabel: string;
   /** Extra provider columns, appended after the shared ones. */

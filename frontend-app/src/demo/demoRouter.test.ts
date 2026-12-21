@@ -1987,6 +1987,28 @@ describe('demo router — AutoSpotting shell (ROLE_XAMOPS)', () => {
     expect(web.state).toBe('ACTIVE');
   });
 
+  it('lists a group\'s instances: On-Demand only before Enable, a Spot majority on a managed group', async () => {
+    const web = await call(`${A}/groups/instances?groupKey=${encodeURIComponent('us-east-1/web-asg')}`);
+    expect(web.status).toBe(200);
+    expect(web.body.summary).toMatchObject({ total: 6, onDemand: 6, spot: 0 });
+    const api = (await call(`${A}/groups/instances?groupKey=${encodeURIComponent('us-east-1/api-asg')}`)).body;
+    expect(api.summary.spot).toBeGreaterThan(0);
+    expect(api.summary.onDemand).toBeGreaterThan(0);
+    expect(api.items.map((i: { lifecycle: string }) => i.lifecycle)).toContain('SPOT');
+    expect((await call(`${A}/groups/instances?groupKey=${encodeURIComponent('us-east-1/nope')}`)).status).toBe(404);
+  });
+  it('offers type choices in an AWS plan and uses the chosen list', async () => {
+    const first = JSON.parse((await call(`${A}/plans`, 'POST', { kind: 'ENABLE', groupRef: 'us-east-1/web-asg' })).body.body);
+    expect(first.options.originalType).toBe('m5.large');
+    expect(first.options.typeChoices.length).toBeGreaterThan(5);
+    expect(first.options.typeChoices[0]).toMatchObject({ type: 'm5.large', vcpu: 2, original: true, selected: true });
+    const chosen = ['m5.large', 'm6i.large'];
+    const second = JSON.parse((await call(`${A}/plans`, 'POST', {
+      kind: 'ENABLE', groupRef: 'us-east-1/web-asg', profileId: 'balanced', options: { instanceTypes: chosen },
+    })).body.body);
+    expect(second.target.overrides).toEqual(chosen);
+    expect(second.options.typeChoices.filter((c: { selected: boolean }) => c.selected).map((c: { type: string }) => c.type)).toEqual(chosen);
+  });
   it('reverts a managed group', async () => {
     const created = await call(`${A}/plans`, 'POST', { kind: 'REVERT', groupId: 'demo-grp-api' });
     const confirmed = await call(`${A}/plans/${created.body.planId}/confirm`, 'POST', { planVersion: 1, acknowledgedWarningIds: [], fullSpotOptIn: false });
@@ -2033,6 +2055,11 @@ describe('demo router — AutoSpotting shell for GCP (ROLE_XAMOPS)', () => {
   const V2 = '/api/autospotting/v2';
   const G = `${V2}/accounts/9101`;
 
+  it('does not list MIG instances (the Instances tab is AWS only)', async () => {
+    const r = await call(`${G}/groups/instances?groupKey=${encodeURIComponent('gcp-analytics-demo/us-central1/web-mig')}`);
+    expect(r.status).toBe(409);
+    expect(r.body.code).toBe('AS_INSTANCES_NOT_SUPPORTED');
+  });
   it('gives the demo GCP project a XamOps account id and lists GCP in the config', async () => {
     expect(demoAccounts.find(a => a.provider === 'GCP')?.dbId).toBe(9101);
     const { body } = await call(`${V2}/config`);

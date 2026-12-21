@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { installFetch, renderWithProviders, row } from './helpers';
 
 vi.mock('../../../contexts/AccountContext', () => ({
@@ -62,5 +63,19 @@ describe('AutoSpottingPage with GCP preselected', () => {
     expect(fn).toHaveBeenCalled();
     expect(calls.some(c => /\/accounts\/7\//.test(c.url))).toBe(false);
     expect(calls.some(c => /stack-capabilities|region-coverage/.test(c.url))).toBe(false);
+  });
+  it('shows no Instances tab for a MIG and never asks for instances', async () => {
+    const { calls } = installFetch([
+      { match: /\/v2\/config$/, responses: [{ body: config }] },
+      { match: /\/accounts\/11\/groups$/, responses: [{ body: { items: [mig], partial: false, failedLocations: [], asOf: '2026-11-19T00:00:00Z' } }] },
+    ]);
+    renderWithProviders(<AutoSpottingPage preselect="GCP" />, '/gcp-autospotting');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'web-mig' }));
+    const drawer = await screen.findByRole('dialog', { name: 'web-mig' });
+    expect(within(drawer).getAllByRole('tab').map(t => t.textContent)).toEqual([
+      'Config', 'Progress', 'History', 'Savings', 'Audit',
+    ]);
+    expect(calls.some(c => c.url.includes('/groups/instances'))).toBe(false);
   });
 });

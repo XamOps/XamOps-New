@@ -11,7 +11,16 @@ import { MAINTENANCE_POLICY_FIELD, MAINTENANCE_POLICY_HELP, POLICY_UNCHANGED } f
 import { Icon } from '@iconify/react';
 import { BTN_PRIMARY, BTN_SECONDARY, CHECKBOX, FIELD_LABEL, INPUT, MUTED, Notice } from './theme';
 import { BuildingPlan, DiffTable, Outcome } from './dialogParts';
-import CustomProfileForm, { DEFAULT_CUSTOM_FORM, sameCustom, validateCustom, type CustomFormValues } from './CustomProfileForm';
+import CustomProfileForm, {
+  DEFAULT_CUSTOM_FORM,
+  defaultCustomTypes,
+  sameCustom,
+  validateCustom,
+  type CustomFormValues,
+} from './CustomProfileForm';
+import InstanceTypePicker, { choicesFrom, sameTypes, selectedFrom } from './InstanceTypePicker';
+
+export const REVIEW_TYPES_FIRST = 'Review the selected instance types first.';
 
 export const BURSTABLE_LABEL = 'Allow burstable alternatives (for example t3a for t3)';
 export const BURSTABLE_HELP =
@@ -102,6 +111,8 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
   // Custom (AWS): picked here, reviewed as its own plan. Nothing is applied from the form.
   const [customPicked, setCustomPicked] = useState(false);
   const [customForm, setCustomForm] = useState<CustomFormValues>(DEFAULT_CUSTOM_FORM);
+  /** The customer's edit of a standard profile's type list; null until they change it. */
+  const [typesEdit, setTypesEdit] = useState<string[] | null>(null);
   const { plan, body } = flow;
   const remaining = useCountdown(plan?.expiresAt);
   const expired = remaining !== null && remaining <= 0;
@@ -115,7 +126,18 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
   const namedProfile = flow.profile && conservativeBlocked && flow.profile === 'conservative' ? null : flow.profile;
   const selectedProfile = customPicked ? 'custom' : namedProfile;
   const offeredTypes = body?.options?.selectableTypes ?? [];
-  const custom = validateCustom(customForm, desired, offeredTypes, body?.options?.originalType);
+  const typeChoices = body?.options?.typeChoices;
+  const custom = validateCustom(customForm, desired, defaultCustomTypes(typeChoices, offeredTypes), body?.options?.originalType);
+  // Standard profiles (AWS): the plan's type list is editable; an edit is reviewed as its own plan, like Custom.
+  const originalType = body?.options?.originalType ?? null;
+  const showTypePicker =
+    usesProfile && adapter.provider === 'AWS' && !customPicked && (typeChoices?.length ?? 0) > 0;
+  const choices = choicesFrom(typeChoices, offeredTypes, originalType);
+  const planTypes = selectedFrom(choices);
+  const shownTypes = typesEdit ?? planTypes;
+  const typesPending = showTypePicker && typesEdit !== null && !sameTypes(typesEdit, planTypes);
+  /** The list a re-plan carries over: an edit, else the list the current plan was made with. */
+  const carriedTypes = typesEdit ?? flow.typesUsed;
   const customReviewed = flow.profile === 'custom' && sameCustom(flow.customUsed, custom.settings);
   const selectedBlocked = selectedProfile
     ? isProfileBlocked(estimates.find(e => e.profile.toLowerCase() === selectedProfile))
@@ -152,6 +174,7 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
   if (blockers.length > 0) reasons.push('This group has an eligibility blocker.');
   if (usesProfile && !selectedProfile) reasons.push('Choose a profile.');
   if (customPicked && !customReviewed) reasons.push('Review the custom plan first.');
+  if (typesPending) reasons.push(REVIEW_TYPES_FIRST);
   if (selectedBlocked) reasons.push('The chosen profile is blocked at this size.');
   if (!allAcked) reasons.push('Tick every acknowledgment.');
   if (fullSpotNeeded && !flow.fullSpot) reasons.push('Opt in to 100% Spot.');
@@ -175,6 +198,7 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
       summary={`${adapter.groupNoun} in ${row.location}. Review the changes, then confirm.`}
       onClose={onClose}
       busy={flow.confirming}
+      maxWidth="max-w-4xl"
       footer={
         <>
           {!canConfirm && (
@@ -274,7 +298,7 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
                   <p>This group can convert if you allow burstable alternatives.</p>
                   <button
                     type="button"
-                    onClick={() => void flow.selectAllowBurstable(true)}
+                    onClick={() => void flow.selectAllowBurstable(true, carriedTypes)}
                     disabled={flow.creating || flow.confirming}
                     className={`mt-2 ${BTN_PRIMARY}`}
                   >
@@ -300,15 +324,44 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
             </Section>
           )}
 
-          {burstable?.burstableApplicable && (
+          {showTypePicker && (
             <Section title="Instance types">
+              <p className={`mb-2 ${MUTED}`}>
+                {`Spot can run on any ticked type. ${originalType ?? 'The current type'} stays the On-Demand type.`}
+              </p>
+              <InstanceTypePicker
+                choices={choices}
+                selected={shownTypes}
+                onChange={setTypesEdit}
+                originalType={originalType}
+                disabled={flow.creating || flow.confirming}
+                onReset={() => {
+                  setTypesEdit(null);
+                  void flow.reviewTypes([]);
+                }}
+              />
+              {typesPending && (
+                <button
+                  type="button"
+                  onClick={() => typesEdit && void flow.reviewTypes(typesEdit)}
+                  disabled={flow.creating || flow.confirming}
+                  className={`mt-3 ${BTN_PRIMARY}`}
+                >
+                  Review selection
+                </button>
+              )}
+            </Section>
+          )}
+
+          {burstable?.burstableApplicable && (
+            <Section title={showTypePicker ? 'Burstable types' : 'Instance types'}>
               <div className="rounded-xl border border-[rgba(0,0,0,0.1)] p-3">
                 {!burstableOffer && (
                   <label className="flex cursor-pointer items-start gap-2 font-medium">
                     <input
                       type="checkbox"
                       checked={burstableOn}
-                      onChange={e => void flow.selectAllowBurstable(e.target.checked)}
+                      onChange={e => void flow.selectAllowBurstable(e.target.checked, carriedTypes)}
                       disabled={flow.creating || flow.confirming}
                       className={CHECKBOX}
                     />
@@ -356,7 +409,7 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
                     return;
                   }
                   setCustomPicked(false);
-                  void flow.selectProfile(id);
+                  void flow.selectProfile(id, carriedTypes);
                 }}
               />
               {customPicked && (
@@ -364,6 +417,7 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
                   values={customForm}
                   onChange={setCustomForm}
                   offeredTypes={offeredTypes}
+                  typeChoices={typeChoices}
                   originalType={body?.options?.originalType}
                   error={custom.error}
                   reviewed={customReviewed}

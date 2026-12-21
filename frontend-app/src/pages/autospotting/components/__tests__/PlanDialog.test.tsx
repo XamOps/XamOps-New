@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { installFetch, last, planDto, renderWithProviders, row } from '../../__tests__/helpers';
 import { awsAdapter } from '../../adapters/awsAdapter';
@@ -333,7 +333,7 @@ describe('PlanDialog', () => {
       await user.clear(base);
       await user.type(base, '4');
       expect(screen.getByRole('alert')).toHaveTextContent(/every instance On-Demand/);
-      expect(screen.getByRole('checkbox', { name: /m5\.large \(current/ })).toBeDisabled();
+      expect(screen.getByRole('checkbox', { name: /m5\.large current, stays On-Demand/ })).toBeDisabled();
     });
     it('is not offered on GCP', async () => {
       installFetch([{ method: 'POST', match: /\/plans$/, responses: [{ status: 201, body: named }] }]);
@@ -344,6 +344,99 @@ describe('PlanDialog', () => {
       );
       await screen.findByRole('radio', { name: /Conservative/ });
       expect(screen.queryByRole('radio', { name: /Custom/ })).not.toBeInTheDocument();
+    });
+  });
+  describe('instance types on a standard profile', () => {
+    const tc = (type: string, selected: boolean, over: Record<string, unknown> = {}) => ({
+      type, vcpu: 1, memoryMib: 2048, architecture: 'arm64', burstable: false, spotPerHour: 0.012,
+      onDemandPerHour: 0.0363, selected, current: type === 'c7g.medium', original: type === 'c7g.medium', ...over,
+    });
+    const choices = (picked: string[]) =>
+      ['c7g.medium', 'c6g.medium', 'c6gd.medium', 'm6g.medium', 'c8g.medium'].map(t => tc(t, picked.includes(t)));
+    const opts = (picked: string[]) => ({
+      allowBurstable: false,
+      burstableApplicable: false,
+      selectableTypes: ['c7g.medium', 'c6g.medium', 'c6gd.medium', 'm6g.medium', 'c8g.medium'],
+      originalType: 'c7g.medium',
+      typeChoices: choices(picked),
+    });
+    const RECOMMENDED = ['c7g.medium', 'c6g.medium', 'c6gd.medium', 'm6g.medium'];
+    const first = planDto({ body: bodyWith({ options: opts(RECOMMENDED) }) });
+    const typesSetup = (responses: Array<{ status?: number; body: unknown }>) => {
+      const fx = installFetch([
+        { method: 'POST', match: /\/plans$/, responses: [{ status: 201, body: first }, ...responses] },
+        { method: 'POST', match: /\/confirm/, responses: [{ status: 202, body: { operationId: 'op-9', status: 'QUEUED' } }] },
+      ]);
+      renderWithProviders(
+        <PlanDialog accountId={7} row={row()} kind="ENABLE" adapter={awsAdapter} onClose={vi.fn()}
+          onConfirmed={vi.fn()} retryDelayMs={0} />,
+      );
+      return fx;
+    };
+    const plans = (fx: ReturnType<typeof installFetch>) => fx.calls.filter(c => /\/plans$/.test(c.url));
+    it('shows the picker for Conservative with the selector\'s types ticked and the extra eligible type unticked', async () => {
+      typesSetup([]);
+      await screen.findByText('What changes');
+      expect(screen.getByRole('heading', { name: 'Instance types' })).toBeInTheDocument();
+      for (const t of ['c6g.medium', 'c6gd.medium', 'm6g.medium']) expect(screen.getByRole('checkbox', { name: t })).toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'c8g.medium' })).not.toBeChecked();
+      expect(screen.getByRole('checkbox', { name: /c7g\.medium current, stays On-Demand/ })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled();
+    });
+    it('unticking a type and reviewing sends options.instanceTypes without it and no custom; Confirm waits for the review', async () => {
+      const user = userEvent.setup();
+      const reviewed = planDto({ planId: 'p-2', version: 2, body: bodyWith({ options: opts(['c7g.medium', 'c6g.medium', 'c6gd.medium']) }) });
+      const fx = typesSetup([{ status: 201, body: reviewed }]);
+      await screen.findByText('What changes');
+      await user.click(screen.getByRole('checkbox', { name: 'm6g.medium' }));
+      expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+      expect(screen.getByText('Review the selected instance types first.')).toBeInTheDocument();
+      expect(plans(fx)).toHaveLength(1);
+      await user.click(screen.getByRole('button', { name: 'Review selection' }));
+      await waitFor(() => expect(plans(fx)).toHaveLength(2));
+      const req = last(plans(fx)).body as Record<string, unknown>;
+      expect(req.profileId).toBe('conservative');
+      expect(req.custom).toBeUndefined();
+      expect(req.options).toEqual({ instanceTypes: ['c7g.medium', 'c6g.medium', 'c6gd.medium'] });
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled());
+      expect(screen.queryByRole('button', { name: 'Review selection' })).not.toBeInTheDocument();
+    });
+    it('adds a type the selector left out, and a profile switch carries the edited list', async () => {
+      const user = userEvent.setup();
+      const fx = typesSetup([{ status: 201, body: planDto({ planId: 'p-2', version: 2, body: bodyWith({ options: opts([...RECOMMENDED, 'c8g.medium']) }) }) }]);
+      await screen.findByText('What changes');
+      await user.click(screen.getByRole('checkbox', { name: 'c8g.medium' }));
+      await user.click(screen.getByRole('radio', { name: /Balanced/ }));
+      await waitFor(() => expect(plans(fx)).toHaveLength(2));
+      const req = last(plans(fx)).body as Record<string, unknown>;
+      expect(req.profileId).toBe('balanced');
+      expect(req.options).toEqual({ instanceTypes: [...RECOMMENDED, 'c8g.medium'] });
+    });
+    it('Reset to recommended sends an empty list', async () => {
+      const user = userEvent.setup();
+      const fx = typesSetup([{ status: 201, body: first }]);
+      await screen.findByText('What changes');
+      await user.click(screen.getByRole('button', { name: 'Reset to recommended' }));
+      await waitFor(() => expect(plans(fx)).toHaveLength(2));
+      expect((last(plans(fx)).body as Record<string, unknown>).options).toEqual({ instanceTypes: [] });
+    });
+    it('shows the server\'s 422 when a type breaks the rules', async () => {
+      const user = userEvent.setup();
+      typesSetup([{ status: 422, body: { code: 'INSTANCE_TYPES_INVALID', detail: 'These instance types do not fit this group: c8g.medium.' } }]);
+      await screen.findByText('What changes');
+      await user.click(screen.getByRole('checkbox', { name: 'c8g.medium' }));
+      await user.click(screen.getByRole('button', { name: 'Review selection' }));
+      expect(await screen.findByText(/do not fit this group: c8g\.medium/)).toBeInTheDocument();
+    });
+    it('is replaced by the Custom form\'s own picker when Custom is chosen', async () => {
+      const user = userEvent.setup();
+      typesSetup([]);
+      await screen.findByText('What changes');
+      await user.click(screen.getByRole('radio', { name: /Custom/ }));
+      expect(screen.queryByRole('heading', { name: 'Instance types' })).not.toBeInTheDocument();
+      const form = screen.getByRole('group', { name: 'Custom profile settings' });
+      expect(within(form).getByRole('checkbox', { name: 'c8g.medium' })).not.toBeChecked();
+      expect(within(form).getByRole('checkbox', { name: 'c6g.medium' })).toBeChecked();
     });
   });
   it('requires the 100% Spot opt-in before Confirm', async () => {
