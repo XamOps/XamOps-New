@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { WATCHES, defaults, fromCondition, sendsEmail, simpleName, simpleSentence, toCondition, withEmail } from './watches';
-import type { XpAlertRule, XpChannel } from '../../../types/xampulse';
+import { WATCHES, defaultRecipients, defaults, fromCondition, sendsEmail, simpleName, simpleSentence, toCondition, withEmail } from './watches';
+import type { XpAlertRule, XpChannel, XpRecipientCandidate } from '../../../types/xampulse';
 
 describe('the simple rule form says what the server will compare', () => {
   it('reads CPU busy above 90% as idle below 0.10, the way the Hosts page computes CPU', () => {
@@ -86,5 +86,16 @@ describe('email on a rule', () => {
     expect(sendsEmail(rule([1, 2]), channels)).toBe(true);
     expect(withEmail(rule([1, 2]), channels, false).channelIds).toEqual([1]);
     expect(withEmail(rule([]), [], true, 7).channelIds).toEqual([7]);
+  });
+
+  it('names the primary user as who gets an alert nobody chose recipients for, else the alert email', () => {
+    const me: XpRecipientCandidate = { userId: 2, name: 'me', email: 'me@x.com', you: true, primary: false };
+    const boss: XpRecipientCandidate = { userId: 1, name: 'boss', email: 'boss@x.com', you: false, primary: true };
+    expect(defaultRecipients([me, boss], 'o***@x.com')).toBe('the primary user, boss (boss@x.com)');
+    expect(defaultRecipients([{ ...boss, name: 'boss@x.com' }])).toBe('the primary user, boss@x.com');
+    expect(defaultRecipients([boss, { ...boss, userId: 3, name: 'ceo', email: 'ceo@x.com' }])).toBe('the primary users, boss (boss@x.com) and ceo (ceo@x.com)');
+    expect(defaultRecipients([me], 'o***@x.com')).toBe('o***@x.com');
+    expect(defaultRecipients([me])).toBeUndefined();
+    expect(defaultRecipients(undefined, 'o***@x.com')).toBe('the primary user');
   });
 });

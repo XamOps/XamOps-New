@@ -36,7 +36,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** Who an alert emails when it has its own list: who can be picked, what is saved, and where it is sent. */
+/**
+ * Who an alert emails: its own list (who can be picked, what is saved, where it is sent) and, without one, the
+ * account's primary user.
+ */
 class AlertRecipientServiceTest {
 
     private static final long ACCOUNT = 7L;
@@ -100,7 +103,7 @@ class AlertRecipientServiceTest {
         assertEquals(List.of(1L, 2L), r.userIds());
         assertEquals(List.of("ops@company.com", "client@other.com"), r.emails());
         assertNull(service.normalize(ACCOUNT, new XpEmailRecipients(List.of(), List.of(" "))),
-                "nobody on the list puts the alert back on the account's alert email");
+                "nobody on the list puts the alert back on its default, the primary user");
     }
 
     @Test
@@ -123,7 +126,7 @@ class AlertRecipientServiceTest {
     }
 
     @Test
-    void storedListRoundTrips_andUnreadableFallsBackToTheAccountEmail() {
+    void storedListRoundTrips_andUnreadableFallsBackToTheDefault() {
         XpEmailRecipients r = new XpEmailRecipients(List.of(1L), List.of("ops@company.com"));
         assertEquals(r, AlertRecipientService.read(mapper, AlertRecipientService.write(mapper, r)));
         assertNull(AlertRecipientService.read(mapper, null));
@@ -175,7 +178,26 @@ class AlertRecipientServiceTest {
     }
 
     @Test
-    void withoutOwnRecipientsTheEmailChannelIsUsedAsBefore() {
+    void withoutOwnRecipientsARulesEmailGoesToThePrimaryUserInPlaceOfTheEmailChannels() {
+        ChannelService channels = mock(ChannelService.class);
+        Recorder email = new Recorder("EMAIL");
+        when(channels.kindOf(10L, ACCOUNT)).thenReturn("EMAIL");
+        when(channels.load(10L, ACCOUNT)).thenReturn(new ChannelConfig(List.of("alerts@account.com"), null));
+        when(channels.kindOf(12L, ACCOUNT)).thenReturn("EMAIL");
+        when(channels.load(12L, ACCOUNT)).thenReturn(new ChannelConfig(List.of("team@account.com"), null));
+        when(channels.sender("EMAIL")).thenReturn(email);
+        NotificationRouter router = new NotificationRouter(channels);
+        router.setRecipients(service);
+
+        NotificationRouter.Result res = router.route(ACCOUNT, 5L, "i-1", Duration.ofMinutes(15), List.of(10L, 12L), null,
+                fired(), false, Instant.now());
+
+        assertEquals(List.of(List.of("akshay@gmail.com")), email.to, "the primary user, once; neither email channel");
+        assertEquals(1, res.delivered());
+    }
+
+    @Test
+    void theEmailChannelIsUsedWithoutAPrimaryUserWithAnAddress_andAlwaysForArchiveAlerts() {
         ChannelService channels = mock(ChannelService.class);
         Recorder email = new Recorder("EMAIL");
         when(channels.kindOf(10L, ACCOUNT)).thenReturn("EMAIL");
@@ -184,8 +206,41 @@ class AlertRecipientServiceTest {
         NotificationRouter router = new NotificationRouter(channels);
         router.setRecipients(service);
 
-        router.route(ACCOUNT, 5L, "i-1", Duration.ofMinutes(15), List.of(10L), fired(), false, Instant.now());
+        // An archive alert (no recipients argument) goes to the channels as they are, even with a primary user.
+        router.route(ACCOUNT, 0L, "archive", Duration.ofHours(24), List.of(10L), fired(), false, Instant.now());
         assertEquals(List.of(List.of("alerts@account.com")), email.to);
+
+        akshay.setEmail(null); // and the username "akshay" is not an address: no primary user can be emailed
+        router.route(ACCOUNT, 5L, "i-1", Duration.ofMinutes(15), List.of(10L), null, fired(), false, Instant.now());
+        assertEquals(List.of(List.of("alerts@account.com"), List.of("alerts@account.com")), email.to);
+    }
+
+    @Test
+    void aRuleWithNoEmailChannelAndNoRecipientsEmailsNobody() {
+        ChannelService channels = mock(ChannelService.class);
+        Recorder email = new Recorder("EMAIL");
+        Recorder slack = new Recorder("SLACK");
+        when(channels.kindOf(11L, ACCOUNT)).thenReturn("SLACK");
+        when(channels.load(11L, ACCOUNT)).thenReturn(new ChannelConfig(null, "https://hooks.slack.com/x"));
+        when(channels.sender("EMAIL")).thenReturn(email);
+        when(channels.sender("SLACK")).thenReturn(slack);
+        NotificationRouter router = new NotificationRouter(channels);
+        router.setRecipients(service);
+
+        router.route(ACCOUNT, 5L, "i-1", Duration.ofMinutes(15), List.of(11L), null, fired(), false, Instant.now());
+
+        assertTrue(email.to.isEmpty(), "email is off for this rule, so the primary user is not emailed either");
+        assertEquals(1, slack.to.size());
+    }
+
+    @Test
+    void thePrimaryUserIsTheDefaultOnlyWhileTheyCanSeeTheAccount() {
+        assertEquals(List.of("akshay@gmail.com"), service.primaryAddresses(ACCOUNT));
+        assertEquals(List.of(), service.primaryAddresses(99L), "an unknown account has nobody");
+        // Explicit grants that leave this account out mean the primary user cannot see it, so is not its default.
+        when(grants.findUserIdAndAccountIdsByUserIdIn(anyList())).thenReturn(List.of(
+                new Object[] {1L, OTHER_ACCOUNT}, new Object[] {2L, ACCOUNT}));
+        assertEquals(List.of(), service.primaryAddresses(ACCOUNT));
     }
 
     // ---------------- where the list is kept ----------------
@@ -210,7 +265,7 @@ class AlertRecipientServiceTest {
     }
 
     @Test
-    void builtInAlertKeepsItsOwnList_andAnEmptyListGoesBackToTheAccountEmail() {
+    void builtInAlertKeepsItsOwnList_andAnEmptyListGoesBackToTheDefault() {
         XpPredefinedAlertSettingRepository repo = mock(XpPredefinedAlertSettingRepository.class);
         XpPredefinedAlertSetting[] row = new XpPredefinedAlertSetting[1];
         when(repo.findByCloudAccountIdAndConditionKey(eq(ACCOUNT), any())).thenAnswer(i -> Optional.ofNullable(row[0]));

@@ -31,6 +31,7 @@ import java.util.regex.Pattern;
 
 /**
  * Who an alert emails, when it has its own list: people of the account's team, picked by user id, and other addresses.
+ * Without one, its email goes to the account's primary user ({@link #primaryAddresses}).
  *
  * <p>A person can be picked when they are a user of the account's client who can see the account (the same rule as
  * {@code CloudAccountAccessService.canAccess}: an explicit grant list is exhaustive, otherwise only the primary user
@@ -75,7 +76,7 @@ public class AlertRecipientService {
 
     /**
      * Checks a list for one account before it is saved, and tidies it: no repeats, addresses trimmed. Returns null when
-     * nobody is on it, which puts the alert back on the account's alert email.
+     * nobody is on it, which puts the alert back on its default, the account's primary user.
      */
     @Transactional(readOnly = true)
     public XpEmailRecipients normalize(Long accountId, XpEmailRecipients in) {
@@ -156,6 +157,30 @@ public class AlertRecipientService {
         return new ArrayList<>(out.values());
     }
 
+    /**
+     * Who an alert with no list of its own emails: the account's primary user (the client's user who is not a sub-user,
+     * the one marked primary among the candidates) when they can see the account and have an address. Empty when there
+     * is nobody like that, and the alert then uses the account's alert email. Never throws, as {@link #addresses}.
+     */
+    @Transactional(readOnly = true)
+    public List<String> primaryAddresses(Long accountId) {
+        Map<String, String> out = new LinkedHashMap<>();
+        try {
+            CloudAccount account = accountId == null ? null : accounts.findById(accountId).orElse(null);
+            if (account != null) {
+                eligible(account).stream()
+                        .filter(u -> u.getCreatedBy() == null)
+                        .sorted(Comparator.comparing(User::getId))
+                        .map(AlertRecipientService::addressOf)
+                        .filter(Objects::nonNull)
+                        .forEach(a -> out.putIfAbsent(a.toLowerCase(Locale.ROOT), a));
+            }
+        } catch (RuntimeException e) {
+            log.warn("XamPulse primary user could not be resolved for account {}: {}", accountId, e.getClass().getSimpleName());
+        }
+        return new ArrayList<>(out.values());
+    }
+
     public String write(XpEmailRecipients r) {
         return write(mapper, r);
     }
@@ -176,7 +201,7 @@ public class AlertRecipientService {
         }
     }
 
-    /** Reads email_recipients_enc back; null when empty or unreadable (the alert then uses the account's alert email). */
+    /** Reads email_recipients_enc back; null when empty or unreadable (the alert then emails the account's primary user). */
     static XpEmailRecipients read(ObjectMapper mapper, String json) {
         if (json == null || json.isBlank()) {
             return null;

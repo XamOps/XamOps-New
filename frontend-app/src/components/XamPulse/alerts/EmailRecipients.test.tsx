@@ -18,9 +18,10 @@ import { sendsEmail, withEmail } from './watches';
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
+// As the server lists the team: the signed-in user first (Priya, a sub-user), then the primary user, then by name.
 const TEAM: XpRecipientCandidate[] = [
-  { userId: 1, name: 'akshay', email: 'akshay@gmail.com', you: true, primary: true },
-  { userId: 2, name: 'priya', email: 'priya@company.com', you: false, primary: false },
+  { userId: 2, name: 'priya', email: 'priya@company.com', you: true, primary: false },
+  { userId: 1, name: 'akshay', email: 'akshay@gmail.com', you: false, primary: true },
   { userId: 3, name: 'rahul@company.com', email: 'rahul@company.com', you: false, primary: false },
 ];
 const wrap = (ui: React.ReactElement) => render(
@@ -28,14 +29,15 @@ const wrap = (ui: React.ReactElement) => render(
 );
 
 describe('choosing who an alert emails', () => {
-  it('lists the team with the signed-in user ticked, adds other addresses and refuses bad ones', async () => {
+  it('starts with the primary user ticked and the signed-in sub-user not, adds other addresses and refuses bad ones', async () => {
     api.recipients.mockResolvedValue(TEAM);
     const onSave = vi.fn();
     wrap(<EmailRecipientsDialog accountId={1} title="Who gets the email" onSave={onSave} onClose={() => undefined} />);
 
     const dialog = await screen.findByRole('dialog', { name: 'Who gets the email' });
-    await waitFor(() => expect(within(dialog).getByLabelText(/akshay \(you\)/)).toBeChecked());
-    expect(within(dialog).getByLabelText(/priya/)).not.toBeChecked();
+    await waitFor(() => expect(within(dialog).getByLabelText(/akshay \(primary\)/)).toBeChecked());
+    expect(within(dialog).getByLabelText(/priya \(you\)/)).not.toBeChecked();
+    expect(within(dialog).getByText(/Nobody has been chosen yet, so it goes to the primary user \(ticked below\)\./)).toBeInTheDocument();
     expect(api.recipients).toHaveBeenCalledWith(1);
 
     fireEvent.click(within(dialog).getByLabelText(/priya/));
@@ -53,21 +55,37 @@ describe('choosing who an alert emails', () => {
     expect(onSave).toHaveBeenCalledWith({ userIds: [1, 2], emails: ['ops@company.com', 'client@other.com'] });
   });
 
-  it('opens an existing list as saved, removes an address, and can go back to the account alert email', async () => {
+  it('opens an existing list as saved, removes an address, and can go back to the default', async () => {
     api.recipients.mockResolvedValue(TEAM);
     const onSave = vi.fn();
     wrap(<EmailRecipientsDialog accountId={1} title="Recipients" initial={{ userIds: [2], emails: ['ops@company.com'] }} onSave={onSave} onClose={() => undefined} />);
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(within(dialog).getByLabelText(/priya/)).toBeChecked());
     expect(within(dialog).getByLabelText(/akshay/)).not.toBeChecked();
+    expect(within(dialog).queryByText(/Nobody has been chosen yet/)).toBeNull();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove ops@company.com' }));
     fireEvent.click(within(dialog).getByLabelText(/priya/));
     expect(within(dialog).getByRole('button', { name: 'Save recipients' })).toBeDisabled();
     expect(within(dialog).getByText('Pick at least one person or add an address.')).toBeInTheDocument();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Use the account alert email instead' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Go back to the default (primary user)' }));
     expect(onSave).toHaveBeenCalledWith(null);
+  });
+
+  it('marks a signed-in primary user as both, and ticks nobody when no primary user can receive the email', async () => {
+    api.recipients.mockResolvedValue([{ ...TEAM[1], you: true }, TEAM[2]]);
+    wrap(<EmailRecipientsDialog accountId={1} title="Recipients" onSave={() => undefined} onClose={() => undefined} />);
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(within(dialog).getByLabelText(/akshay \(you, primary\)/)).toBeChecked());
+
+    cleanup();
+    api.recipients.mockResolvedValue([TEAM[0], TEAM[2]]);
+    wrap(<EmailRecipientsDialog accountId={1} title="Recipients" onSave={() => undefined} onClose={() => undefined} />);
+    const other = await screen.findByRole('dialog');
+    expect(await within(other).findByText(/so it goes to the account alert email, if one is set\./)).toBeInTheDocument();
+    expect(within(other).getByLabelText(/priya \(you\)/)).not.toBeChecked();
+    expect(within(other).getByRole('button', { name: 'Save recipients' })).toBeDisabled();
   });
 
   it('saves a rule with its own recipients instead of the account alert email channel', async () => {
@@ -77,10 +95,10 @@ describe('choosing who an alert emails', () => {
     wrap(<RuleEditor initial={blankRule(1)} channels={[email]} onSaved={() => undefined} onCancel={() => undefined} onReload={() => undefined} />);
 
     expect(screen.getByRole('button', { name: 'Choose recipients' })).toBeDisabled();
-    fireEvent.click(screen.getByLabelText('Email me when this alert fires'));
+    fireEvent.click(screen.getByLabelText('Send an email when this alert fires'));
     fireEvent.click(screen.getByRole('button', { name: 'Choose recipients' }));
     const dialog = await screen.findByRole('dialog');
-    await waitFor(() => expect(within(dialog).getByLabelText(/akshay \(you\)/)).toBeChecked());
+    await waitFor(() => expect(within(dialog).getByLabelText(/akshay \(primary\)/)).toBeChecked());
     fireEvent.click(within(dialog).getByLabelText(/priya/));
     fireEvent.change(within(dialog).getByLabelText('Other email addresses'), { target: { value: 'ops@company.com' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save recipients' }));
@@ -96,13 +114,14 @@ describe('choosing who an alert emails', () => {
   });
 
   it('needs no account alert email when the rule has its own recipients, and drops them when email is turned off', async () => {
+    api.recipients.mockResolvedValue(TEAM);
     api.updateRule.mockResolvedValue({});
     const rule: XpAlertRule = { ...blankRule(1), id: 9, version: 1, routing: { channelIds: [], createTicket: false, emailRecipients: { userIds: [2], emails: [] } } };
     wrap(<RuleEditor initial={rule} channels={[]} onSaved={() => undefined} onCancel={() => undefined} onReload={() => undefined} />);
-    expect(screen.getByLabelText('Email me when this alert fires')).toBeChecked();
+    expect(screen.getByLabelText('Send an email when this alert fires')).toBeChecked();
     expect(screen.queryByLabelText('Send to')).toBeNull();
 
-    fireEvent.click(screen.getByLabelText('Email me when this alert fires'));
+    fireEvent.click(screen.getByLabelText('Send an email when this alert fires'));
     fireEvent.click(screen.getByRole('button', { name: 'Save rule' }));
     await waitFor(() => expect(api.updateRule).toHaveBeenCalledTimes(1));
     expect((api.updateRule.mock.calls[0][0] as XpAlertRule).routing.emailRecipients).toBeUndefined();
@@ -114,11 +133,14 @@ describe('choosing who an alert emails', () => {
     api.predefined.mockResolvedValue([cpu]);
     api.recipients.mockResolvedValue(TEAM);
     api.updatePredefined.mockResolvedValue({ ...cpu, customized: true, emailRecipients: { userIds: [1, 3], emails: [] } });
-    wrap(<PredefinedAlerts emailTo="a***@gmail.com" />);
+    wrap(<PredefinedAlerts emailTo="the primary user, akshay (akshay@gmail.com)" />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Email recipients for High CPU usage' }));
+    const button = await screen.findByRole('button', { name: 'Email recipients for High CPU usage' });
+    expect(button).toHaveAttribute('title', 'Emails go to the primary user, akshay (akshay@gmail.com). Choose who gets them.');
+    expect(screen.getByText('the primary user, akshay (akshay@gmail.com)').tagName).toBe('STRONG');
+    fireEvent.click(button);
     const dialog = await screen.findByRole('dialog');
-    await waitFor(() => expect(within(dialog).getByLabelText(/akshay \(you\)/)).toBeChecked());
+    await waitFor(() => expect(within(dialog).getByLabelText(/akshay \(primary\)/)).toBeChecked());
     fireEvent.click(within(dialog).getByLabelText(/rahul@company\.com/));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save recipients' }));
 

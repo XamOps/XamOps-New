@@ -199,14 +199,18 @@ public class PredefinedAlertEvaluator {
         if (!signal.email()) {
             return; // email switched off for this predefined alert: the incident is still opened and shown
         }
-        if (signal.recipients() != null) {
-            // Recipients chosen for this alert: they get the email instead of the account's alert email.
-            List<String> to = router.recipientAddresses(accountId, signal.recipients());
+        // The recipients chosen for this alert, or without them the account's primary user, get the email instead of
+        // the account's alert email.
+        List<String> to = signal.recipients() != null
+                ? router.recipientAddresses(accountId, signal.recipients())
+                : router.primaryAddresses(accountId);
+        if (signal.recipients() != null || !to.isEmpty()) {
             if (!to.isEmpty() && incidents.claimPredefinedEmail(accountId, incident.getId(), now)) {
                 router.routePredefinedTo(to, notification(accountId, incident, signal, text, hostName, now));
             }
             return;
         }
+        // No recipients chosen and no primary user with an address: the account's alert email, as before.
         channels.firstEmailChannelId(accountId).ifPresent(channelId -> {
             if (incidents.claimPredefinedEmail(accountId, incident.getId(), now)) {
                 router.routePredefined(accountId, channelId, notification(accountId, incident, signal, text, hostName, now));

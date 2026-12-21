@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { XpAlertRule, XpChannel } from '../../../types/xampulse';
+import type { XpAlertRule, XpChannel, XpRecipientCandidate } from '../../../types/xampulse';
 
-const api = vi.hoisted(() => ({ createChannel: vi.fn(), createRule: vi.fn(), updateRule: vi.fn(), preview: vi.fn() }));
+const api = vi.hoisted(() => ({ recipients: vi.fn(), createChannel: vi.fn(), createRule: vi.fn(), updateRule: vi.fn(), preview: vi.fn() }));
 vi.mock('../../../api/xampulseAlertsApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../api/xampulseAlertsApi')>();
   return { ...actual, xampulseAlertsApi: { ...actual.xampulseAlertsApi, ...api } };
@@ -17,6 +17,13 @@ vi.mock('../../../api/xampulseApi', async (importOriginal) => {
 
 import { RuleEditor, blankRule } from './RuleEditor';
 
+// The account's team: the signed-in user is a sub-user; boss is the primary user.
+const TEAM: XpRecipientCandidate[] = [
+  { userId: 2, name: 'me', email: 'me@x.com', you: true, primary: false },
+  { userId: 1, name: 'boss', email: 'boss@x.com', you: false, primary: true },
+];
+
+beforeEach(() => { api.recipients.mockResolvedValue(TEAM); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const renderEditor = (initial: XpAlertRule, channels: XpChannel[], userEmail?: string) => render(
@@ -26,8 +33,8 @@ const renderEditor = (initial: XpAlertRule, channels: XpChannel[], userEmail?: s
 );
 
 describe('creating an alert rule with dropdowns', () => {
-  it('builds memory above 85% from choices, names it, and emails the user', async () => {
-    api.createChannel.mockResolvedValue({ id: 42, accountId: 1, kind: 'EMAIL', name: 'Alert emails', configured: true, summary: 'me@x.com' });
+  it('builds memory above 85% from choices, names it, and emails the primary user', async () => {
+    api.createChannel.mockResolvedValue({ id: 42, accountId: 1, kind: 'EMAIL', name: 'Alert emails', configured: true, summary: 'b***@x.com' });
     api.createRule.mockResolvedValue({});
     renderEditor(blankRule(1), [], 'me@x.com');
 
@@ -37,33 +44,45 @@ describe('creating an alert rule with dropdowns', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('Memory used above 85%');
     expect(screen.getByRole('status')).toHaveTextContent('memory used is above 85% (averaged over 5 minutes) for 10 minutes on all hosts');
 
-    fireEvent.click(screen.getByLabelText('Email me when this alert fires'));
-    expect(screen.getByLabelText('Send to')).toHaveValue('me@x.com');
+    fireEvent.click(screen.getByLabelText('Send an email when this alert fires'));
+    expect(await screen.findByText('Sent to the primary user, boss (boss@x.com), unless you choose recipients for this rule.')).toBeInTheDocument();
+    expect(api.recipients).toHaveBeenCalledWith(1);
+    // Not the signed-in user's address, and no address to type: the primary user's goes into the new email channel.
+    expect(screen.queryByLabelText('Send to')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save rule' }));
 
     await waitFor(() => expect(api.createRule).toHaveBeenCalledTimes(1));
-    expect(api.createChannel).toHaveBeenCalledWith({ accountId: 1, kind: 'EMAIL', name: 'Alert emails', config: { to: ['me@x.com'] } });
+    expect(api.createChannel).toHaveBeenCalledWith({ accountId: 1, kind: 'EMAIL', name: 'Alert emails', config: { to: ['boss@x.com'] } });
     const saved = api.createRule.mock.calls[0][0] as XpAlertRule;
     expect(saved.name).toBe('Memory used above 85%');
     expect(saved.condition).toMatchObject({ metric: 'system.memory.utilization', op: '>', value: 0.85, filters: [{ k: 'state', op: '=', v: 'used' }] });
     expect(saved.routing.channelIds).toEqual([42]);
   });
 
-  it('uses the account\'s alert email when there is one, and asks for an address when there is none', async () => {
+  it('names the primary user over the account\'s alert email, the alert email only without one, and asks for an address without either', async () => {
     api.createRule.mockResolvedValue({});
     const email: XpChannel = { id: 2, accountId: 1, kind: 'EMAIL', name: 'Alert emails', configured: true, summary: 'o***@x.com' };
     renderEditor(blankRule(1), [email]);
-    fireEvent.click(screen.getByLabelText('Email me when this alert fires'));
-    expect(screen.getByText(/Sent to o\*\*\*@x\.com/)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Send an email when this alert fires'));
+    expect(await screen.findByText(/Sent to the primary user, boss \(boss@x\.com\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/o\*\*\*@x\.com/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save rule' }));
     await waitFor(() => expect(api.createRule).toHaveBeenCalledTimes(1));
     expect(api.createChannel).not.toHaveBeenCalled();
     expect((api.createRule.mock.calls[0][0] as XpAlertRule).routing.channelIds).toEqual([2]);
 
+    // No primary user can receive it: the account's alert email does.
+    cleanup();
+    api.recipients.mockResolvedValue([TEAM[0]]);
+    renderEditor(blankRule(1), [email]);
+    fireEvent.click(screen.getByLabelText('Send an email when this alert fires'));
+    expect(await screen.findByText(/Sent to o\*\*\*@x\.com/)).toBeInTheDocument();
+
+    // Neither: an address has to be typed in.
     cleanup();
     renderEditor(blankRule(1), []);
-    fireEvent.click(screen.getByLabelText('Email me when this alert fires'));
-    expect(screen.getByText('Enter the email address alerts should go to.')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Send an email when this alert fires'));
+    expect(await screen.findByText('Enter the email address alerts should go to.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save rule' })).toBeDisabled();
   });
 

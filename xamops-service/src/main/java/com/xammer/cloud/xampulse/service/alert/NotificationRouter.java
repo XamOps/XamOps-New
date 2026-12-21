@@ -18,8 +18,9 @@ import java.util.List;
  * Decides whether and where a notification goes. Silences suppress delivery (the incident still exists), repeats of
  * the same firing inside the dedupe window are dropped, and demo-data alerts never reach external channels.
  *
- * <p>An alert with its own email recipients emails them instead of the account's email channels; its Slack, Teams and
- * webhook channels are unaffected.
+ * <p>An alert's email goes to the recipients chosen for it, or without them to the account's primary user, in place of
+ * the account's email channels; those are used only when the account has no primary user with an address. Its Slack,
+ * Teams and webhook channels are unaffected.
  */
 @Service("xpNotificationRouter")
 public class NotificationRouter {
@@ -45,14 +46,25 @@ public class NotificationRouter {
         this.recipients = recipients;
     }
 
+    /** Sends to channelIds as they are, email channels included (the archive alerts, which nobody picks recipients for). */
     public Result route(Long accountId, Long ruleId, String groupKey, Duration dedupe, List<Long> channelIds,
                         Notification n, boolean silenced, Instant now) {
-        return route(accountId, ruleId, groupKey, dedupe, channelIds, null, n, silenced, now);
+        return deliver(accountId, ruleId, groupKey, dedupe, channelIds, null, false, n, silenced, now);
     }
 
-    /** As above; emailRecipients, when set, replace the email channels among channelIds. */
+    /**
+     * For an alert rule. Its email goes to emailRecipients when set, else to the account's primary user; either takes
+     * the place of the email channels among channelIds, which are used only when there is no primary user with an
+     * address. A rule with no email channel and no recipients of its own sends no email.
+     */
     public Result route(Long accountId, Long ruleId, String groupKey, Duration dedupe, List<Long> channelIds,
                         XpEmailRecipients emailRecipients, Notification n, boolean silenced, Instant now) {
+        return deliver(accountId, ruleId, groupKey, dedupe, channelIds, emailRecipients, true, n, silenced, now);
+    }
+
+    private Result deliver(Long accountId, Long ruleId, String groupKey, Duration dedupe, List<Long> channelIds,
+                           XpEmailRecipients emailRecipients, boolean primaryByDefault, Notification n,
+                           boolean silenced, Instant now) {
         if (silenced) {
             return new Result(Status.SUPPRESSED_SILENCED, 0, 0);
         }
@@ -74,11 +86,23 @@ public class NotificationRouter {
         }
         int ok = 0;
         int bad = 0;
+        // Looked up once, at the first email channel: who a rule without recipients of its own emails instead.
+        List<String> primary = null;
         for (Long id : noChannels ? List.<Long>of() : channelIds) {
             try {
                 String kind = channels.kindOf(id, accountId);
-                if (emailRecipients != null && "EMAIL".equals(kind)) {
-                    continue; // the rule's own recipients take the place of the account's email channel
+                if ("EMAIL".equals(kind)) {
+                    if (emailRecipients != null) {
+                        continue; // the rule's own recipients take the place of the account's email channel
+                    }
+                    if (primaryByDefault) {
+                        if (primary == null) {
+                            primary = primaryAddresses(accountId);
+                        }
+                        if (!primary.isEmpty()) {
+                            continue; // without them, the account's primary user does
+                        }
+                    }
                 }
                 ChannelConfig cfg = channels.load(id, accountId);
                 if (kind == null || cfg == null) {
@@ -92,6 +116,9 @@ public class NotificationRouter {
                 // No destination or payload in the log line.
                 log.warn("XamPulse notification failed rule={} channel={} reason={}", ruleId, id, e.getClass().getSimpleName());
             }
+        }
+        if (emailRecipients == null && primary != null && !primary.isEmpty()) {
+            emailTo = primary;
         }
         int[] sent = email(emailTo, n, "rule=" + ruleId);
         ok += sent[0];
@@ -137,6 +164,11 @@ public class NotificationRouter {
     /** The addresses an alert's own recipient list points at now; empty for no list. */
     public List<String> recipientAddresses(Long accountId, XpEmailRecipients emailRecipients) {
         return emailRecipients == null || recipients == null ? List.of() : recipients.addresses(accountId, emailRecipients);
+    }
+
+    /** Who an alert without recipients of its own emails: the account's primary user; empty when there is none. */
+    public List<String> primaryAddresses(Long accountId) {
+        return recipients == null ? List.of() : recipients.primaryAddresses(accountId);
     }
 
     /** One email per address, so a refused address does not stop the others. Returns {delivered, failed}. */

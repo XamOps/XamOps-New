@@ -88,7 +88,7 @@ public class PredefinedAlertSettingsService {
                 throw XamPulseException.invalid(d.title() + ": the threshold must be between " + fmt(t.min()) + " and " + fmt(t.max()) + " " + t.unit() + ".");
             }
         }
-        // An empty list (nobody picked) puts the alert back on the account's alert email.
+        // An empty list (nobody picked) puts the alert back on its default, the account's primary user.
         XpEmailRecipients own = null;
         if (change.emailRecipients() != null) {
             if (recipients == null) {

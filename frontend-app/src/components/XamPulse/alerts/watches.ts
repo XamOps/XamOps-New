@@ -1,4 +1,4 @@
-import type { XpAlertRule, XpChannel, XpEmailRecipients } from '../../../types/xampulse';
+import type { XpAlertRule, XpChannel, XpEmailRecipients, XpRecipientCandidate } from '../../../types/xampulse';
 
 /**
  * The simple rule form: what to watch, picked from a list, turned into the condition the server evaluates.
@@ -200,6 +200,21 @@ export function recipientSummary(r: XpEmailRecipients): string {
   const other = r.emails.length;
   const parts = [people ? `${people} ${people === 1 ? 'person' : 'people'}` : '', other ? `${other} other ${other === 1 ? 'address' : 'addresses'}` : ''].filter(Boolean);
   return parts.join(' and ');
+}
+
+/** "uat.admin (admin@company.com)", or the address alone when it is also the name. */
+export const personLabel = (p: XpRecipientCandidate): string => (p.email && p.email !== p.name ? `${p.name} (${p.email})` : p.name);
+
+/**
+ * Who an alert's email goes to while nobody is chosen for it, for a sentence. The server sends it to the account's
+ * primary user, or to the account's alert email when there is no primary user with an address; undefined when there is
+ * neither. Until the team has loaded: "the primary user".
+ */
+export function defaultRecipients(team: XpRecipientCandidate[] | undefined, alertEmail?: string): string | undefined {
+  if (!team) return 'the primary user';
+  const primary = team.filter((p) => p.primary);
+  if (primary.length > 0) return `the primary user${primary.length > 1 ? 's' : ''}, ${primary.map(personLabel).join(' and ')}`;
+  return alertEmail || undefined;
 }
 
 /** Whether the rule sends email: it has its own recipients, or one of its channels is an email channel. */

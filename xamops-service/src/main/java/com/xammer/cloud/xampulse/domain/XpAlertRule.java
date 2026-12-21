@@ -33,7 +33,7 @@ public class XpAlertRule {
 
     @Column(name = "definition_json", columnDefinition = "text")
     private String definitionJson;
-    /** Who the rule emails (XpEmailRecipients as JSON), encrypted; null: the account's alert email. */
+    /** Who the rule emails (XpEmailRecipients as JSON), encrypted; null: the account's primary user. */
     @Column(name = "email_recipients_enc", columnDefinition = "text")
     @Convert(converter = EncryptedStringConverter.class)
     private String emailRecipientsEnc;

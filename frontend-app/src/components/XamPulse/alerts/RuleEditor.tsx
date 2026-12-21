@@ -2,14 +2,14 @@ import React, { useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { XpApiError } from '../../../api/xampulseErrors';
 import { describeRule, xampulseAlertsApi } from '../../../api/xampulseAlertsApi';
-import { useApmServices, useHosts } from '../../../hooks/xampulse/useXamPulseQueries';
+import { useAlertRecipients, useApmServices, useHosts } from '../../../hooks/xampulse/useXamPulseQueries';
 import { outsideKey } from '../../../utils/xampulse/apm';
 import type { XpAlertRule, XpChannel, XpConditionType, XpEmailRecipients } from '../../../types/xampulse';
 import { Card, ErrorState, friendlyError } from '../ui/ui';
 import { BacktestPanel } from './BacktestPanel';
 import { EmailRecipientsDialog } from './EmailRecipientsDialog';
 import {
-  EMAIL_PATTERN, HOLDS, WATCHES, WINDOWS, defaults, emailChannelIds, fromCondition, recipientCount, recipientSummary, sendsEmail, simpleName, toCondition, watchById, withEmail,
+  EMAIL_PATTERN, HOLDS, WATCHES, WINDOWS, defaultRecipients, defaults, emailChannelIds, fromCondition, recipientCount, recipientSummary, sendsEmail, simpleName, toCondition, watchById, withEmail,
   type Direction, type Simple, type WatchId,
 } from './watches';
 
@@ -51,7 +51,7 @@ export function validateSimple(s: Simple): string[] {
 
 interface Props {
   initial: XpAlertRule; channels: XpChannel[]; onSaved: () => void; onCancel: () => void; onReload: () => void;
-  /** Where "Email me" sends when the account has no email channel yet (the signed-in user's address). */
+  /** The address offered when the account has no email channel and no primary user with an address (the signed-in user's). */
   userEmail?: string;
 }
 
@@ -63,8 +63,11 @@ export const RuleEditor: React.FC<Props> = ({ initial, channels, onSaved, onCanc
   const [nameTouched, setNameTouched] = useState(initial.id !== undefined);
   const [emailOn, setEmailOn] = useState(() => sendsEmail(initial, channels));
   const [emailTo, setEmailTo] = useState(userEmail ?? '');
-  // The rule's own recipients (chosen in the pop-up); null: the account's alert email.
+  // The rule's own recipients (chosen in the pop-up); null: the default, the account's primary user.
   const [recipients, setRecipients] = useState<XpEmailRecipients | null>(() => (recipientCount(initial.routing.emailRecipients) > 0 ? initial.routing.emailRecipients! : null));
+  // The account's team, loaded once email is on: who the email goes to without recipients of the rule's own.
+  const team = useAlertRecipients(emailOn ? rule.scope.accountIds[0] : undefined);
+  const primaryEmail = team.data?.find((p) => p.primary)?.email;
   const [picking, setPicking] = useState(false);
   const [pickServers, setPickServers] = useState((initial.scope.instanceIds?.length ?? 0) > 0);
   const [serverFilter, setServerFilter] = useState('');
@@ -89,7 +92,10 @@ export const RuleEditor: React.FC<Props> = ({ initial, channels, onSaved, onCanc
 
   const emailChannels = channels.filter((ch) => ch.kind === 'EMAIL');
   const otherChannels = channels.filter((ch) => ch.kind !== 'EMAIL');
-  const needAddress = emailOn && emailChannels.length === 0 && !recipients;
+  // Email on, with no recipients of the rule's own and no email channel in the account to send by: one is made on
+  // save, with the primary user's address, or with an address typed in when there is no primary user to send to.
+  const needChannel = emailOn && emailChannels.length === 0 && !recipients;
+  const needAddress = needChannel && !team.isLoading && !primaryEmail;
 
   const applySimple = (s: Simple) => {
     setSimple(s);
@@ -110,8 +116,9 @@ export const RuleEditor: React.FC<Props> = ({ initial, channels, onSaved, onCanc
   const save = useMutation({
     mutationFn: async () => {
       let createdEmail: number | undefined;
-      if (needAddress) {
-        const ch = await xampulseAlertsApi.createChannel({ accountId: rule.scope.accountIds[0], kind: 'EMAIL', name: 'Alert emails', config: { to: [emailTo.trim()] } });
+      const to = needAddress ? emailTo.trim() : primaryEmail;
+      if (needChannel && to) {
+        const ch = await xampulseAlertsApi.createChannel({ accountId: rule.scope.accountIds[0], kind: 'EMAIL', name: 'Alert emails', config: { to: [to] } });
         createdEmail = ch.id;
       }
       const withRecipients = { ...rule, routing: { ...rule.routing, emailRecipients: emailOn && recipients ? recipients : undefined } };
@@ -259,14 +266,17 @@ export const RuleEditor: React.FC<Props> = ({ initial, channels, onSaved, onCanc
 
       <div className="xp-rule-email">
         <div className="xp-row" style={{ gap: 10 }}>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={emailOn} onChange={(e) => setEmailOn(e.target.checked)} /> Email me when this alert fires</label>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={emailOn} onChange={(e) => setEmailOn(e.target.checked)} /> Send an email when this alert fires</label>
           <button type="button" className="xp-btn xp-btn--sm" disabled={!emailOn} onClick={() => setPicking(true)}
             title={emailOn ? 'Choose the team members and other addresses this alert emails' : 'Turn email on to choose who gets it'}>Choose recipients</button>
         </div>
         {emailOn && recipients && (
           <span className="xp-muted">Sent to {recipientSummary(recipients)} chosen for this rule.</span>
         )}
-        {emailOn && !recipients && emailChannels.length > 0 && (
+        {emailOn && !recipients && primaryEmail && (
+          <span className="xp-muted">Sent to {defaultRecipients(team.data)}, unless you choose recipients for this rule.</span>
+        )}
+        {emailOn && !recipients && !primaryEmail && !team.isLoading && emailChannels.length > 0 && (
           <span className="xp-muted">Sent to {emailChannels[0].summary || emailChannels[0].name}. Change the address in Channels, or choose recipients for this rule.</span>
         )}
         {picking && (
@@ -319,7 +329,7 @@ export const RuleEditor: React.FC<Props> = ({ initial, channels, onSaved, onCanc
       )}
       {save.error && !conflict && <div style={{ marginTop: 12 }}><ErrorState error={save.error} compact /></div>}
       <div className="xp-row" style={{ marginTop: 16 }}>
-        <button type="button" className="xp-btn xp-btn--primary" disabled={errs.length > 0 || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving' : 'Save rule'}</button>
+        <button type="button" className="xp-btn xp-btn--primary" disabled={errs.length > 0 || save.isPending || (needChannel && team.isLoading)} onClick={() => save.mutate()}>{save.isPending ? 'Saving' : 'Save rule'}</button>
         <button type="button" className="xp-btn" disabled={errs.length > 0 || dry.isPending || c.type === 'METRIC_ANOMALY' || c.type === 'FORECAST'} onClick={() => dry.mutate(rule)}
           title={c.type === 'METRIC_ANOMALY' || c.type === 'FORECAST' ? 'Anomaly and forecast rules depend on baselines rebuilt over time and cannot be replayed exactly' : undefined}>
           {dry.isPending ? 'Replaying' : 'Backtest on the last 24 hours'}</button>

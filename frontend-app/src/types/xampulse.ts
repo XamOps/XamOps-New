@@ -515,12 +515,15 @@ export interface XpAlertRule {
     for: string; noData: 'ALERT' | 'OK' | 'KEEP'; forecastDays?: number;
   };
   grouping: { by: string[]; dedupeWindow: string };
-  /** emailRecipients: who the rule's email goes to instead of the account's alert email. */
+  /** emailRecipients: who the rule's email goes to instead of its default, the account's primary user. */
   routing: { channelIds: number[]; createTicket: boolean; runbookUrl?: string; emailRecipients?: XpEmailRecipients };
 }
 /** Who one alert emails: team members by user id (their current address is used) and other addresses. */
 export interface XpEmailRecipients { userIds: number[]; emails: string[] }
-/** A team member who can be picked to receive an account's alert email. you: the signed-in user. */
+/**
+ * A team member who can be picked to receive an account's alert email. you: the signed-in user. primary: the account's
+ * primary user, who gets an alert's email while nobody is chosen for it.
+ */
 export interface XpRecipientCandidate { userId: number; name: string; email: string; you: boolean; primary: boolean }
 /**
  * One firing in a backtest. from: first breaching evaluation; firedAt: when it fired (after "for"); to: recovery, or
@@ -764,8 +767,8 @@ export interface XpInfraProblem { resourceKey: string; incidentId: number; title
 export interface XpPredefinedAlert {
   accountId: number; key: string; title: string; description: string; severity: string; enabled: boolean; email: boolean;
   threshold: number | null; defaultThreshold: number | null; unit: string | null; min: number | null; max: number | null; customized: boolean;
-  /** Who the alert's email goes to, when chosen for it; absent or null: the account's alert email. */
+  /** Who the alert's email goes to, when chosen for it; absent or null: the account's primary user. */
   emailRecipients?: XpEmailRecipients | null;
 }
-/** emailRecipients with nobody on it puts the alert back on the account's alert email. */
+/** emailRecipients with nobody on it puts the alert back on its default, the account's primary user. */
 export interface XpPredefinedAlertUpdate { enabled?: boolean; email?: boolean; threshold?: number; emailRecipients?: XpEmailRecipients }

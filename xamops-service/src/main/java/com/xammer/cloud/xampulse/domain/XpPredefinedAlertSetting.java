@@ -33,7 +33,7 @@ public class XpPredefinedAlertSetting {
 
     @Column(name = "email", nullable = false)
     private boolean email = true;
-    /** Who the alert emails (XpEmailRecipients as JSON), encrypted; null: the account's alert email. */
+    /** Who the alert emails (XpEmailRecipients as JSON), encrypted; null: the account's primary user. */
     @Column(name = "email_recipients_enc", columnDefinition = "text")
     @Convert(converter = EncryptedStringConverter.class)
     private String emailRecipientsEnc;

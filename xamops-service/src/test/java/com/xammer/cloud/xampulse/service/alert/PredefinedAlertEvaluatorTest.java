@@ -92,6 +92,8 @@ class PredefinedAlertEvaluatorTest {
                 });
         when(incidents.claimPredefinedEmail(eq(7L), eq(42L), any())).thenAnswer(invocation ->
                 "OPEN".equals(incident.getState()) && claimed.compareAndSet(false, true));
+        // No primary user with an address unless a test gives one, so the account's alert email (channel 5) is used.
+        when(router.primaryAddresses(7L)).thenReturn(List.of());
         when(channels.firstEmailChannelId(7L)).thenReturn(Optional.of(5L));
         when(router.routePredefined(eq(7L), eq(5L), any())).thenReturn(
                 new NotificationRouter.Result(NotificationRouter.Status.SENT, 1, 0));
@@ -286,9 +288,8 @@ class PredefinedAlertEvaluatorTest {
         verify(router).routePredefined(eq(7L), eq(5L), argThat(n -> "batch-7".equals(n.hostName())));
     }
 
-    @Test
-    void recipientsChosenForAnAlertGetItsEmailInsteadOfTheAccountAlertEmail() {
-        cpuIdle = 0.04; // 96% busy: opens at once
+    /** An evaluator whose CPU alert has its own recipients, {"userIds":[1],"emails":["ops@company.com"]}. */
+    private PredefinedAlertEvaluator evaluatorWithChosenRecipients() {
         com.xammer.cloud.xampulse.domain.XpPredefinedAlertSetting own = setting(PredefinedAlertCatalog.CPU_USAGE, true, null, true);
         own.setEmailRecipientsEnc("{\"userIds\":[1],\"emails\":[\"ops@company.com\"]}");
         com.xammer.cloud.xampulse.repository.XpPredefinedAlertSettingRepository repo = mock(com.xammer.cloud.xampulse.repository.XpPredefinedAlertSettingRepository.class);
@@ -297,16 +298,49 @@ class PredefinedAlertEvaluatorTest {
         settings.setRecipients(new AlertRecipientService(mock(com.xammer.cloud.repository.UserRepository.class),
                 mock(com.xammer.cloud.repository.UserCloudAccountAccessRepository.class), mock(com.xammer.cloud.repository.CloudAccountRepository.class),
                 mock(com.xammer.cloud.xampulse.service.query.XamPulseAccessGuard.class), new com.fasterxml.jackson.databind.ObjectMapper()));
-        com.xammer.cloud.xampulse.dto.XpEmailRecipients chosen = new com.xammer.cloud.xampulse.dto.XpEmailRecipients(List.of(1L), List.of("ops@company.com"));
-        when(router.recipientAddresses(7L, chosen)).thenReturn(List.of("akshay@gmail.com", "ops@company.com"));
         PredefinedAlertEvaluator e = evaluator();
         e.setSettings(settings);
+        return e;
+    }
 
-        e.evaluateAll(start);
+    private static final com.xammer.cloud.xampulse.dto.XpEmailRecipients CHOSEN =
+            new com.xammer.cloud.xampulse.dto.XpEmailRecipients(List.of(1L), List.of("ops@company.com"));
+
+    @Test
+    void recipientsChosenForAnAlertGetItsEmailInsteadOfTheAccountAlertEmail() {
+        cpuIdle = 0.04; // 96% busy: opens at once
+        when(router.recipientAddresses(7L, CHOSEN)).thenReturn(List.of("akshay@gmail.com", "ops@company.com"));
+
+        evaluatorWithChosenRecipients().evaluateAll(start);
 
         verify(router, times(1)).routePredefinedTo(eq(List.of("akshay@gmail.com", "ops@company.com")), argThat(n -> "CRITICAL".equals(n.severity())));
         verify(router, never()).routePredefined(anyLong(), anyLong(), any());
         verify(incidents, times(1)).claimPredefinedEmail(eq(7L), eq(42L), any());
+    }
+
+    @Test
+    void withoutChosenRecipientsThePrimaryUserGetsTheEmailInsteadOfTheAccountAlertEmail() {
+        cpuIdle = 0.04; // 96% busy: opens at once
+        when(router.primaryAddresses(7L)).thenReturn(List.of("boss@company.com"));
+
+        evaluator().evaluateAll(start);
+
+        verify(router, times(1)).routePredefinedTo(eq(List.of("boss@company.com")), argThat(n -> "CRITICAL".equals(n.severity())));
+        verify(router, never()).routePredefined(anyLong(), anyLong(), any());
+        verify(incidents, times(1)).claimPredefinedEmail(eq(7L), eq(42L), any());
+    }
+
+    @Test
+    void aChosenListWhoseMembersAllLostTheAccountSendsNothing_notThePrimaryUsersDefault() {
+        cpuIdle = 0.04; // 96% busy: opens at once
+        when(router.recipientAddresses(7L, CHOSEN)).thenReturn(List.of());
+        when(router.primaryAddresses(7L)).thenReturn(List.of("boss@company.com"));
+
+        evaluatorWithChosenRecipients().evaluateAll(start);
+
+        verify(router, never()).routePredefinedTo(any(), any());
+        verify(router, never()).routePredefined(anyLong(), anyLong(), any());
+        verify(incidents, never()).claimPredefinedEmail(anyLong(), anyLong(), any());
     }
 
     private PredefinedAlertEvaluator evaluator() {

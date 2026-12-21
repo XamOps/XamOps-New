@@ -5,12 +5,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { describeRule, xampulseAlertsApi, type IncidentVerb } from '../../api/xampulseAlertsApi';
 import { isXpDemo } from '../../api/xampulseApi';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
-import { useChannels, useIncident, useIncidents, useRules, useSilences } from '../../hooks/xampulse/useXamPulseQueries';
+import { useAlertRecipients, useChannels, useIncident, useIncidents, useRules, useSilences } from '../../hooks/xampulse/useXamPulseQueries';
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { Card, EmptyState, ErrorState, SkeletonBlock, friendlyError, TonePill, PageHead } from '../../components/XamPulse/ui/ui';
 import { PredefinedAlerts } from '../../components/XamPulse/alerts/PredefinedAlerts';
 import { RuleEditor, blankRule } from '../../components/XamPulse/alerts/RuleEditor';
-import { emailChannelIds, recipientCount, recipientSummary, sendsEmail, withEmail } from '../../components/XamPulse/alerts/watches';
+import { defaultRecipients, emailChannelIds, recipientCount, recipientSummary, sendsEmail, withEmail } from '../../components/XamPulse/alerts/watches';
 import { useAuth } from '../../contexts/AuthContext';
 import { useIsXpAdmin } from '../../components/XamPulse/shell/useXamTabAccess';
 import { xamPulseHostPath, xamPulseServicePath } from '../../constants/xampulseTabs';
@@ -151,26 +151,29 @@ const RulesView: React.FC<{ initialPrefill: Partial<XpAlertRule['condition']> | 
   // A rule's email state needs the channel list as well as the rule. Until that list has arrived the state is unknown,
   // so the Email column shows no switch rather than an "off" that may be wrong and that a click would act on.
   const channelsReady = channels.data !== undefined;
-  // Email on or off for one rule. The first time, with no email channel in the account, the signed-in user's address
-  // becomes the account's alert email; without one the rule opens in the editor to ask for it.
+  // The account's team: a rule or built-in alert without recipients of its own emails the primary user.
+  const team = useAlertRecipients(ctx.effectiveAccountIds[0]);
+  const primaryEmail = team.data?.find((p) => p.primary)?.email;
+  // Email on or off for one rule. The first time, with no email channel in the account, one is made with the primary
+  // user's address; without a primary user with an address the rule opens in the editor to ask for one.
   const email = useMutation({
     mutationFn: async (r: XpAlertRule) => {
       const on = !sendsEmail(r, channelList);
       let created: number | undefined;
-      if (on && emailChannelIds(channelList).length === 0 && userEmail) {
-        created = (await xampulseAlertsApi.createChannel({ accountId: r.scope.accountIds[0] ?? accountId, kind: 'EMAIL', name: 'Alert emails', config: { to: [userEmail] } })).id;
+      if (on && emailChannelIds(channelList).length === 0 && primaryEmail) {
+        created = (await xampulseAlertsApi.createChannel({ accountId: r.scope.accountIds[0] ?? accountId, kind: 'EMAIL', name: 'Alert emails', config: { to: [primaryEmail] } })).id;
       }
       return xampulseAlertsApi.updateRule({ ...r, routing: withEmail(r, channelList, on, created) });
     },
     onSuccess: () => { void refresh(); void channels.refetch(); },
   });
-  const emailTo = channelList.find((ch) => ch.kind === 'EMAIL');
+  const emailTo = defaultRecipients(team.data, channelList.find((ch) => ch.kind === 'EMAIL')?.summary);
   const del = useMutation({ mutationFn: (id: number) => xampulseAlertsApi.deleteRule(id), onSuccess: () => { void refresh(); } });
   return (
     <>
       {editing && <RuleEditor key={editing.id ?? 'new'} initial={editing} channels={channelList} userEmail={userEmail} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); void refresh(); }} onReload={() => { void rules.refetch().then((r) => { const fresh = r.data?.find((x) => x.id === editing.id); setEditing(fresh ?? null); }); }} />}
       {email.error && <p className="xp-err" role="alert">{friendlyError(email.error)}</p>}
-      {!editing && <PredefinedAlerts emailTo={emailTo?.summary} />}
+      {!editing && <PredefinedAlerts emailTo={emailTo} />}
       <h3 style={{ margin: '16px 0 8px', fontSize: 14 }}>Your rules</h3>
       <QueryBoundary query={rules} skeleton={<SkeletonBlock height={200} />}>
         {(list) => list.length === 0 ? <Card><EmptyState title="No alert rules yet" body="Start with a rule for high CPU or a host that stops reporting." action={<button type="button" className="xp-btn xp-btn--primary" onClick={() => setEditing(blankRule(accountId))}>Create a rule</button>} /></Card> : (
@@ -194,8 +197,8 @@ const RulesView: React.FC<{ initialPrefill: Partial<XpAlertRule['condition']> | 
                     disabled={email.isPending}
                     title={!sendsEmail(r, channelList) ? 'Send an email when this rule fires'
                       : r.routing.emailRecipients && recipientCount(r.routing.emailRecipients) > 0 ? `Emails go to the ${recipientSummary(r.routing.emailRecipients)} chosen for this rule`
-                        : `Emails go to ${emailTo?.summary ?? 'the alert email'}`}
-                    onClick={() => { if (!sendsEmail(r, channelList) && emailChannelIds(channelList).length === 0 && !userEmail) { setEditing(r); return; } email.mutate(r); }}>
+                        : `Emails go to ${emailTo ?? 'the alert email'}`}
+                    onClick={() => { if (!sendsEmail(r, channelList) && emailChannelIds(channelList).length === 0 && !primaryEmail) { setEditing(r); return; } email.mutate(r); }}>
                     <span className="xp-sr">{sendsEmail(r, channelList) ? 'On' : 'Off'}</span>
                   </button>
                   )}
