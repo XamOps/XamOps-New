@@ -77,6 +77,8 @@ public class InfrastructureService {
             Map.entry("EKS Cluster", "EKS_CLUSTER"), Map.entry("ECS Cluster", "ECS_CLUSTER"), Map.entry("ECS Service", "ECS_SERVICE"));
     static final String SSM_TYPE = "SSM Managed Instance";
     static final Set<String> OFFLINE_STATES = Set.of("stopped", "stopping", "shutting-down");
+    /** Azure's power states for a VM that is not running (an Azure VM's state comes from the subscription's VM list). */
+    static final Set<String> AZURE_OFFLINE_STATES = Set.of("stopped", "stopping", "deallocated", "deallocating");
 
     /** Category of each resource type, for coverage rows that never mix denominators. */
     static final Map<String, String> CATEGORY = Map.ofEntries(
@@ -583,11 +585,12 @@ public class InfrastructureService {
         boolean reporting = host != null && host.lastSeenAt() != null && Duration.between(host.lastSeenAt(), in.now()).compareTo(LIVE_WINDOW) <= 0
                 && (host.cpuPct() != null || host.memPct() != null);
         String agentState = agent == null ? null : String.valueOf(agent.getState());
-        if (state != null && OFFLINE_STATES.contains(state)) {
+        boolean azureVm = com.xammer.cloud.xampulse.service.platform.HostIds.isAzure(instanceId);
+        if (state != null && (azureVm ? AZURE_OFFLINE_STATES : OFFLINE_STATES).contains(state)) {
             v = Visibility.OFFLINE;
             // A stopped instance cannot report; its agent (if any) is waiting, not broken.
             agentStatus = agent == null ? "NOT_INSTALLED" : "REVOKED".equals(agentState) ? "REMOVED" : "STALE";
-            why = "AWS reports the instance " + state + ".";
+            why = (azureVm ? "Azure reports the VM " : "AWS reports the instance ") + state + ".";
         } else if (agent == null || "REVOKED".equals(agentState)) {
             agentStatus = agent == null ? "NOT_INSTALLED" : "REMOVED";
             if (state == null && agent == null) {
@@ -621,7 +624,7 @@ public class InfrastructureService {
         boolean monitored = v == Visibility.MONITORED;
         List<String> telemetry = new ArrayList<>();
         List<String> missing = new ArrayList<>();
-        telemetry.add("AWS metadata (type, state, network, tags)");
+        telemetry.add(azureVm ? "Azure VM details (size, power state, tags)" : "AWS metadata (type, state, network, tags)");
         String level = agent == null ? null : agent.getCollectionLevel();
         if (monitored) {
             telemetry.add("Host metrics (CPU, memory, disk, network)");

@@ -356,4 +356,21 @@ Each step ends with a check on UAT and your OK before the next.
      been up longer than that. A second run then raced the first on `/opt/xampulse/*.new` and both failed. The
      installer now takes a lock (`flock` on `/run/xampulse-install.lock`; a second run waits up to 15 minutes). The
      timer's first run is 30 minutes after it starts (`OnActiveSec`), and the timer version is 2, so VMs rewrite it.
+   - With both fixed (`1550c9803`), the two VMs enrolled and reported on 1.9.0.
+   - Found: no Docker source. Only the EC2 wizard saves a Docker row, the Azure plan saves SYSTEM only, and Sources
+     could not add one, so container figures and container logs never ran. Sources now offers DOCKER whenever an
+     account has none, and shows SYSTEM on when nothing is saved, as the agent collects it (`dd8e25acb`).
+   - Found: Docker installed after the agent. The agent reaches Docker only through the `docker` group, which the
+     install adds only when the group already exists, and a run that finds the agent up to date stops before that.
+     The Azure installer now adds groups that appeared since, after the lock, and try-restarts a running agent
+     (`fb7b6ef76`). Containers then showed the test container. **EC2 keeps this gap**: its installer is embedded in
+     the CloudFormation templates, so the fix there is a separate change.
+   - Found: Azure VMs were named by their host id everywhere (Hosts showed `az-<vmId>` twice) and alert emails would
+     not have named the VM, because names, sizes, states and tags came only from the EC2 inventory. `AzureHostFacts`
+     reads them from the cached VM list. Host rows (Hosts, host page, Overview, Infrastructure, the name lookups of
+     Logs and Containers) and `HostNames` (alerts) use it, Hosts marks `deallocated` like EC2's `stopped`, and the
+     infrastructure map says "Azure reports the VM ..." for one that is not running. Containers names the host
+     (both clouds).
+   - Still to check: the infrastructure map lists an Azure VM as an EC2 instance (`EC2_INSTANCE`, the EC2
+     category).
 5. **Phases 2, 3 and 4**, in that order unless you choose otherwise.

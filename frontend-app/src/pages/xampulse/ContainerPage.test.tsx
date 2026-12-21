@@ -130,7 +130,7 @@ describe('Containers list', () => {
     expect(await screen.findByRole('columnheader', { name: 'Status' }, WAIT)).toBeInTheDocument();
     expect(await screen.findByText('Critical', {}, WAIT)).toBeInTheDocument();
     expect(screen.getAllByText('Healthy').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText(/1 needs attention: api on i-demo0005/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 needs attention: api on demo-api-2 \(/, undefined, WAIT)).toBeInTheDocument();
     const filter = screen.getByRole('group', { name: 'Show containers' });
     fireEvent.click(within(filter).getByRole('button', { name: /Needs attention/ }));
     const table = screen.getByRole('table');

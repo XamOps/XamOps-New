@@ -33,7 +33,7 @@ export function memoryCell(c: XpContainerRow): React.ReactNode {
 }
 
 /** The header line: how many, where, and the one container to look at first, in words. */
-function summary(page: XpPage<XpContainerRow>, rows: Row[]): string {
+export function summary(page: XpPage<XpContainerRow>, rows: Row[], hostNames?: Readonly<Record<string, string>>): string {
   const hosts = new Set(rows.map((r) => r.c.instanceId)).size;
   const where = page.total > rows.length
     ? `${plural(page.total, 'container')}; ${rows.length} on this page`
@@ -42,7 +42,7 @@ function summary(page: XpPage<XpContainerRow>, rows: Row[]): string {
   if (!bad.length) return `${where}. None need attention.`;
   const w = bad[0];
   const lead = bad.length === 1 ? '1 needs attention:' : `${bad.length} need attention; worst is`;
-  return `${where}. ${lead} ${w.c.name} on ${w.c.instanceId} (${w.h.reasons.join(', ')}).`;
+  return `${where}. ${lead} ${w.c.name} on ${hostNames?.[w.c.instanceId] ?? w.c.instanceId} (${w.h.reasons.join(', ')}).`;
 }
 
 const ListSkeleton: React.FC = () => (
@@ -94,7 +94,7 @@ const ContainersTab: React.FC = () => {
   return (
     <div className="xp-ct">
       <PageHead
-        sub={query.data ? summary(query.data, rows) : 'Docker containers on your hosts: CPU, memory against its limit, restarts and errors, newest data first.'} />
+        sub={query.data ? summary(query.data, rows, hostNames.data) : 'Docker containers on your hosts: CPU, memory against its limit, restarts and errors, newest data first.'} />
 
       <section className="xp-ct-panel" aria-label="Containers">
         <div className="xp-ct-toolbar">
@@ -150,7 +150,11 @@ const ContainersTab: React.FC = () => {
                           {h.reasons.length > 0 && <span className="xp-sr">: {h.reasons.join(', ')}</span>}
                         </td>
                         <td>
-                          <Link className="xp-ct-host" to={ctx.link(xamPulseHostPath(c.instanceId, c.accountId))}>{c.instanceId}</Link>
+                          {/* The host's name (EC2 Name tag, Azure VM name) with its id under it; the id alone when it has none. */}
+                          {hostNames.data?.[c.instanceId]
+                            ? <><Link className="xp-ct-host xp-ct-host--name" to={ctx.link(xamPulseHostPath(c.instanceId, c.accountId))}>{hostNames.data[c.instanceId]}</Link>
+                              <span className="xp-ct-sub">{c.instanceId}</span></>
+                            : <Link className="xp-ct-host" to={ctx.link(xamPulseHostPath(c.instanceId, c.accountId))}>{c.instanceId}</Link>}
                           {multiAccount && <span className="xp-ct-sub xp-ct-sub--sans">{accountName(c.accountId)}</span>}
                         </td>
                         <td className="xp-num">

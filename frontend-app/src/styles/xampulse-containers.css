@@ -51,6 +51,7 @@
 .xp-ct-sub--sans { font-family: var(--xp-font); font-size: 11.5px; }
 .xp-ct-host { font-family: var(--xp-mono); font-size: 12px; color: var(--xp-text2); text-decoration: none; }
 .xp-ct-host:hover { color: var(--xp-text); text-decoration: underline; text-underline-offset: 3px; }
+.xp-ct-host--name { font-family: var(--xp-font); font-size: 13px; color: var(--xp-text); }
 .xp-ct-n { font-family: var(--xp-mono); font-size: 12px; color: var(--xp-text2); font-variant-numeric: tabular-nums; }
 .xp-ct-n[data-zero='true'] { color: var(--xp-muted); }
 .xp-ct-n[data-tone='warn'], a.xp-ct-n[data-tone='warn'] { color: var(--xp-warn); font-weight: 600; }
