@@ -479,4 +479,14 @@ class InfrastructureServiceTest {
         assertEquals(Visibility.MONITORED, r.get(on).visibility());
         assertFalse(r.get(on).telemetry().stream().anyMatch(t -> t.startsWith("AWS")));
     }
+
+    @Test
+    void theHostRowIsNamedForTheHostsItCounts() {
+        XpAgent vm = agent("az-a1c2da5e-6fb0-4ee5-9686-f36de5768f6d", "ACTIVE", NOW.minusSeconds(20));
+        XpAgent ec2 = agent("i-mon", "ACTIVE", NOW.minusSeconds(20));
+        assertEquals("Azure VMs", cat(run(List.of(), List.of(vm), List.of(), List.of(), List.of()), "EC2").label());
+        assertEquals("EC2 instances", cat(run(List.of(), List.of(ec2), List.of(), List.of(), List.of()), "EC2").label());
+        assertEquals("Servers (EC2 instances and Azure VMs)", cat(run(List.of(), List.of(vm, ec2), List.of(), List.of(), List.of()), "EC2").label());
+        assertEquals("EC2 instances", cat(run(List.of(), List.of(), List.of(), List.of(), List.of()), "EC2").label(), "no hosts yet");
+    }
 }

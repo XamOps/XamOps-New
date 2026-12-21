@@ -371,6 +371,8 @@ Each step ends with a check on UAT and your OK before the next.
      Logs and Containers) and `HostNames` (alerts) use it, Hosts marks `deallocated` like EC2's `stopped`, and the
      infrastructure map says "Azure reports the VM ..." for one that is not running. Containers names the host
      (both clouds).
-   - Still to check: the infrastructure map lists an Azure VM as an EC2 instance (`EC2_INSTANCE`, the EC2
-     category).
+   - Found: the infrastructure map called an Azure VM an EC2 instance. Every host stays an `EC2_INSTANCE` inside the
+     map (that type keys its containers, processes and connections), but the screen now says "Azure VM", the host
+     coverage row is "Azure VMs" (or "Servers (EC2 instances and Azure VMs)"), the detail says "State (Azure)", and
+     the Systems Manager "Enable deep monitoring" is never offered for an Azure VM.
 5. **Phases 2, 3 and 4**, in that order unless you choose otherwise.

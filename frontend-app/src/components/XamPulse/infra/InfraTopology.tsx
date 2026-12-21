@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, ChevronDown, ChevronRight, Network, Radar } from 'lucide-react';
 import { StatusPill, VisibilityBadge } from '../ui/ui';
-import { AGENT_LABEL, TYPE_LABEL, enableable, formatPct1, networkModel, networkSummaries, type HostCard, type NetworkSummary } from '../../../utils/xampulse/infra';
+import { AGENT_LABEL, enableable, formatPct1, networkModel, networkSummaries, type HostCard, type NetworkSummary, typeLabel } from '../../../utils/xampulse/infra';
 import { formatPct } from '../../../utils/xampulse/format';
 import type { XpInfraResource, XpInfrastructure } from '../../../types/xampulse';
 
@@ -155,7 +155,7 @@ const NetworkView: React.FC<{ x: XpInfrastructure; resources: XpInfraResource[];
                   <button type="button" className="xp-host-card__name" onClick={() => onSelect(r.key)}>{r.name}</button>
                   <VisibilityBadge v={r.visibility} />
                 </div>
-                <div className="xp-host-card__meta">{[TYPE_LABEL[r.resourceType] ?? r.resourceType, r.details?.Engine, r.instanceType].filter(Boolean).join(' · ')}</div>
+                <div className="xp-host-card__meta">{[typeLabel(r), r.details?.Engine, r.instanceType].filter(Boolean).join(' · ')}</div>
                 <div className="xp-host-card__none"><span>{r.missing[0] ?? 'AWS metadata only.'}</span></div>
               </li>
             ))}
