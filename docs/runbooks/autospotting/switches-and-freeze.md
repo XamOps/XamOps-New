@@ -116,3 +116,8 @@ database connectivity rather than forcing a switch.
 Engage and release `CONVERSIONS:aws`, then engage and release `FREEZE`, through the operator API in
 UAT, reading `GET /switches` before and after each change and confirming the audit rows. The
 walk-through result is recorded in the Phase 10 exit report (plan-phase-10.md 10.5, 10.6).
+
+## Authorization modes (`autospotting.authz.mode`)
+- `DEFAULT` (code default, PO-14): owners confirm; sub-users and Login-As read only; platform admins revert only, with a reason.
+- `PO14_RECOMMENDED` (unlifted, needs PO sign-off): see design-core.md §11.
+- `OPEN_TEST` (PO-14a, UAT only, user-approved 2026-12-21): any user who passes the account access check may confirm any plan. Login-As and unauthenticated callers stay refused. Set only in `application-uat.properties`; startup fails under the prod or preprod profile. Confirms carry `authzMode` and `actorUserId` in the `PLAN_CONFIRMED` audit details. Revert: delete the property line.

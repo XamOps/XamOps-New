@@ -142,6 +142,11 @@ public class PlanService {
             throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_KIND_NOT_SUPPORTED",
                     "This plan kind is not supported for this cloud.");
         }
+        // GCP has no ACCEPT_BASELINE program yet (D-23d-05): refuse it here instead of queueing an op that can't run.
+        if (provider == Provider.GCP && cmd.kind() == OperationKind.ACCEPT_BASELINE) {
+            throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_KIND_NOT_SUPPORTED",
+                    "Accept as baseline is not available for Google Cloud yet. Re-apply or revert instead.");
+        }
         // 0b. Plan options are AWS-only (design-core.md §7.3): any option on GCP is refused before any row or cloud read.
         if (provider == Provider.GCP && cmd.allowBurstable() != null) {
             throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "OPTION_NOT_APPLICABLE",
@@ -192,6 +197,16 @@ public class PlanService {
         // AD-09: the customer's burstable choice for this plan, and the group's last confirmed one (desired_config).
         // D-23b-01: ownership markers in desired_config count only while XamOps' configuration is on the group.
         PlanOptions options = PlanOptions.forGroup(cmd.allowBurstable(), group);
+        if (cmd.kind() == OperationKind.CONFIG_APPLY && !policyChange && group != null
+                && group.getState() == GroupState.PAUSED
+                && group.getPauseReason() == com.xammer.cloud.domain.autospotting.PauseReason.DRIFT
+                && (cmd.profileId() == null || cmd.profileId().isBlank()) && cmd.customJson() == null) {
+            // D-23d-04: "Re-apply" sends only the kind; its target is the group's own stored config, not a default profile.
+            options = options.asReapply(group.getConfigMode());
+        } else if (cmd.kind() == OperationKind.ACCEPT_BASELINE && group != null) {
+            // The provider needs the config_mode to know which stored configuration the live one replaces (5.2).
+            options = options.asReapply(group.getConfigMode());
+        }
         EligibilityResult eligibility = cmd.kind() == OperationKind.REVERT || policyChange ? null
                 : spotProvider.checkEligibility(ref, view, profile, EvalMode.PLAN, options);
         com.xammer.cloud.service.autospotting.spi.PlanRequest planRequest =
@@ -218,8 +233,13 @@ public class PlanService {
             group = insertUnmanaged(account, provider, ref, body.providerStableId());
             state = group.getState();
         }
-        if (eligibility == null) {
-            eligibility = body.eligibility() != null ? body.eligibility() : EligibilityResult.eligible(List.of(), List.of());
+        // One eligibility result feeds both the stored warning_ids and the serialized warning text: the plan body's
+        // (createPlan evaluates again), so a read that failed once and succeeded the second time can't leave an
+        // acknowledgment id with no matching warning.
+        if (body.eligibility() != null) {
+            eligibility = body.eligibility();
+        } else if (eligibility == null) {
+            eligibility = EligibilityResult.eligible(List.of(), List.of());
         }
 
         String feeBasis = feeBasisResolver.resolve(account.getId(), switches);
@@ -361,12 +381,21 @@ public class PlanService {
         return group != null ? group.getId() : UUID.randomUUID();
     }
 
-    /** True when the provider's plan says the group is gone or could not be read: no row is created then. */
+    /** Check ids a provider emits when the group itself (or its project) could not be read. */
+    private static final java.util.Set<String> GROUP_READ_FAILURE_IDS = java.util.Set.of(
+            "b-CHECK_FAILED-GROUP_READ", "b-CHECK_FAILED-MIG_READ", "b-CHECK_FAILED-ACCOUNT",
+            "b-CHECK_FAILED-ACCOUNT_READ");
+
+    /**
+     * True when the provider's plan says the group is gone or the group itself could not be read: no row is
+     * created then. A failed read of an unrelated signal (Cost Explorer, quotas, ...) is not a reason: the
+     * group exists, the row is needed so the plan can be confirmed, and op step 0 repeats the check (D-23d-01).
+     */
     private static boolean groupMissingOrUnread(PlanBody body) {
         return body.eligibility() != null && body.eligibility().blockers().stream().anyMatch(c ->
-                "GCP_MIG_NOT_FOUND".equals(c.code()) || "GROUP_NOT_FOUND".equals(c.code()) || c.errorKind() != null);
+                "GCP_MIG_NOT_FOUND".equals(c.code()) || "GROUP_NOT_FOUND".equals(c.code())
+                        || c.errorKind() != null && GROUP_READ_FAILURE_IDS.contains(c.id()));
     }
-
     /**
      * The group's UNMANAGED row, inserted if absent. Race-safe: two concurrent first plans for one group
      * both insert with ON CONFLICT DO NOTHING on {@code ux_spot_group_identity}, then read back the single
@@ -448,7 +477,12 @@ public class PlanService {
         if (group != null) {
             // Ownership comes from the plan's target, not the row's old desired_config (a first enable has none).
             String fp = body == null ? null : provider.liveFingerprintFor(group, body.targetJson(), view);
-            return fp != null ? fp : provider.getStatus(group, view).liveFingerprint();
+            if (fp == null) {
+                fp = provider.getStatus(group, view).liveFingerprint();
+            }
+            // A group that no longer exists in the cloud has no live fingerprint; the plan is blocked, so a stable marker
+            // keeps the NOT NULL column satisfied (23b Low 8).
+            return fp != null ? fp : "fp:absent";
         }
         // No row: derive a stable fingerprint from the plan body's current config so confirm's re-read
         // can compare. The provider's getStatus needs a row; for a rowless plan the body's current is

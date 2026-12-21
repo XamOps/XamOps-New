@@ -5,6 +5,8 @@ import { EscapeStack, useEscapeStack, useSidePanel } from './EscapeStack';
 interface DrawerShellProps {
   /** The dialog's accessible name (the datastore's name). */
   label: string | undefined;
+  /** Id of the element that names the dialog; used instead of `label` when given. */
+  labelledBy?: string;
   onClose: () => void;
   /** Focused when the drawer opens: the header's close X. */
   initialFocus: RefObject<HTMLElement | null>;
@@ -23,7 +25,7 @@ interface DrawerShellProps {
  * there. The stack is provided to everything inside, nested drawers included.
  */
 export const DrawerShell: React.FC<DrawerShellProps> = ({
-  label, onClose, initialFocus, widthClass = 'lg:w-[55vw]', children,
+  label, labelledBy, onClose, initialFocus, widthClass = 'lg:w-[55vw]', children,
 }) => {
   const aside = useRef<HTMLElement>(null);
   const escapeStack = useEscapeStack(aside);
@@ -46,7 +48,8 @@ export const DrawerShell: React.FC<DrawerShellProps> = ({
         ref={aside}
         role="dialog"
         aria-modal="true"
-        aria-label={label}
+        aria-label={labelledBy ? undefined : label}
+        aria-labelledby={labelledBy}
         tabIndex={-1}
         className={`fixed inset-y-0 right-0 z-50 flex w-full flex-col bg-white shadow-2xl focus:outline-none ${widthClass}`}
       >

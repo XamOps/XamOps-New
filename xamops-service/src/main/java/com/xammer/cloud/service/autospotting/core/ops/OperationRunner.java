@@ -158,7 +158,36 @@ public class OperationRunner {
             }
             return;
         }
+        if (refusedFallbackStart(op, group)) {
+            return;
+        }
         drive(handle, op, group, provider.get());
+    }
+
+    /**
+     * D-23d-02: a FALLBACK_ENTER or FALLBACK_EXIT that has not mutated yet starts only if the group, read now, is in a
+     * state design-core 2.1 lets it start from (never PAUSED for DRIFT or FREEZE). It may have been queued from a stale
+     * copy or before the group was paused. Nothing was changed, so the op ends CANCELLED.
+     */
+    private boolean refusedFallbackStart(SpotOperation op, SpotGroup group) {
+        boolean enter = op.getKind() == com.xammer.cloud.domain.autospotting.OperationKind.FALLBACK_ENTER;
+        boolean exit = op.getKind() == com.xammer.cloud.domain.autospotting.OperationKind.FALLBACK_EXIT;
+        if (op.isDryRun() || !(enter || exit) || op.getPhase() != OperationPhase.FORWARD
+                || op.getFirstMutationSeq() != null) {
+            return false;
+        }
+        SpotGroup fresh = groups.findById(group.getId()).orElse(group);
+        boolean allowed = enter
+                ? com.xammer.cloud.service.autospotting.core.reconcile.FallbackEnqueuer.enterStateAllowed(fresh)
+                : fresh.getState() == GroupState.FALLBACK
+                        && fresh.getConfigMode() == com.xammer.cloud.domain.autospotting.ConfigMode.FALLBACK;
+        if (allowed) {
+            return false;
+        }
+        store.finishCancelled(op.getId(), "GROUP_STATE_NOT_ALLOWED");
+        log.warn("op {} {} cancelled before it started: group {} is {} ({}), which it may not start from",
+                op.getId(), op.getKind(), group.getId(), fresh.getState(), fresh.getPauseReason());
+        return true;
     }
 
     private void drive(LeaseHandle handle, SpotOperation op, SpotGroup group, SpotProvider provider) {
@@ -554,9 +583,13 @@ public class OperationRunner {
     private void finishSuccess(LeaseHandle handle, SpotOperation op, SpotGroup group) {
         GroupState target = op.getPhase() == OperationPhase.COMPENSATING
                 ? OperationOutcomes.compensationSuccess(op)
-                : OperationOutcomes.forwardSuccess(op.getKind(), op.getPriorState());
-
+                : OperationOutcomes.forwardSuccess(op.getKind(), op.getPriorState(), currentConfigMode(group));
         boolean forward = op.getPhase() == OperationPhase.FORWARD;
+        boolean acceptBaseline = forward
+                && op.getKind() == com.xammer.cloud.domain.autospotting.OperationKind.ACCEPT_BASELINE;
+        boolean driftReapply = forward && (acceptBaseline || op.getPriorState() == GroupState.PAUSED
+                && (op.getKind() == com.xammer.cloud.domain.autospotting.OperationKind.CONFIG_APPLY
+                || op.getKind() == com.xammer.cloud.domain.autospotting.OperationKind.PROFILE_CHANGE));
         if (forward && op.getKind() == com.xammer.cloud.domain.autospotting.OperationKind.FALLBACK_ENTER) {
             // The state change of a fallback enter happened at VERIFY_FALLBACK_APPLIED (and WAIT_CAPACITY may
             // have moved it to DEGRADED): finishing the op must not move it again.
@@ -568,9 +601,20 @@ public class OperationRunner {
         // D-23b-01: a restore program that ends (a REVERT, or an ENABLE compensated to its snapshot) rewrites
         // desired_config from what it actually did; every other success writes the conversion target.
         boolean restoreEnded = target == GroupState.REVERTED;
+        // The fingerprint FINALIZE_BASELINE verified against the reviewed plan is the only one stored. A second cloud
+        // read here could pair the plan's config with a later, unreviewed edit and clear its drift; without a verified
+        // fingerprint the baseline is not recorded and the drift stays.
+        String verifiedFp = acceptBaseline ? verifiedBaselineFingerprint(op) : null;
+        if (acceptBaseline && verifiedFp == null) {
+            store.finishFailed(op.getId(), "BASELINE_NOT_VERIFIED",
+                    "The accepted configuration could not be confirmed. Review a fresh plan.");
+            audit(handle, op, group, "OP_FAILED", "FAILED", "BASELINE_NOT_VERIFIED");
+            return;
+        }
         String[] configWrite = null;
         if (target != null) {
-            configWrite = restoreEnded ? configWriteAfterRestore(op, group) : desiredConfigWrite(op, group);
+            configWrite = restoreEnded ? configWriteAfterRestore(op, group)
+                    : acceptBaseline ? baselineConfigWrite(op, group, verifiedFp) : desiredConfigWrite(op, group);
         }
         if (target != null
                 && !transitionTo(handle, group, target, successReason(op), op.getId(), configWrite)) {
@@ -584,6 +628,31 @@ public class OperationRunner {
             log.warn("op {} {} FAILED: success transition {} -> {} missed", op.getId(), op.getKind(), from, target);
             return;
         }
+        if (driftReapply && target != null) {
+            // The re-applied config is the baseline again: the drift is resolved, and on FALLBACK the live hash is
+            // the fallback fingerprint the next sweep compares (D-23d-04).
+            if (target == GroupState.FALLBACK) {
+                String fp = acceptBaseline ? verifiedFp : liveFingerprint(group);
+                if (fp != null) {
+                    lifecycle.refreshFallbackFingerprint(handle, group, fp);
+                }
+            }
+            if (acceptBaseline) {
+                lifecycle.acceptFields(handle, group, mergedAcceptedFields(op, group));
+                // The old values go in the audit before_state (design-core.md 5.2).
+                String before = group.getDesiredConfig();
+                String after = configWrite == null ? null : configWrite[0];
+                fencedTx.run(handle, () -> auditWriter.write(
+                        AuditRecord.builder("BASELINE_ACCEPTED", Actor.system(), op.getKind().name(), "SUCCESS")
+                                .operationId(op.getId()).planId(op.getPlanId())
+                                .provider(group.getProvider() == null ? null : group.getProvider().name())
+                                .clientId(group.getClientId()).cloudAccountId(group.getCloudAccountId())
+                                .groupId(group.getId()).groupKey(group.getGroupKey())
+                                .beforeState(before).afterState(after)
+                                .build()));
+            }
+            lifecycle.clearDrift(handle, group);
+        }
         store.finishSucceeded(op.getId());
         audit(handle, op, group, "OP_SUCCEEDED", "SUCCESS",
                 op.getPhase() == OperationPhase.COMPENSATING ? "COMPENSATED" : "SUCCEEDED");
@@ -592,6 +661,108 @@ public class OperationRunner {
         }
     }
 
+    /**
+     * ACCEPT_BASELINE (design-core.md 5.2): desired_config becomes the plan's target without the accepted-field list.
+     * MANAGED: desired_fingerprint is the live hash. FALLBACK: desired_fingerprint is kept (the stored Spot settings are
+     * not live); the live hash becomes fallback_fingerprint in finishSuccess.
+     */
+    private String[] baselineConfigWrite(SpotOperation op, SpotGroup group, String fp) {
+        String config = withoutAcceptedFields(op.getTargetConfig());
+        if (config == null) {
+            return null;
+        }
+        if (currentConfigMode(group) == com.xammer.cloud.domain.autospotting.ConfigMode.FALLBACK) {
+            String kept = groups.findById(group.getId()).map(SpotGroup::getDesiredFingerprint).orElse(null);
+            return new String[] {config, kept};
+        }
+        return new String[] {config, fp};
+    }
+    private String verifiedBaselineFingerprint(SpotOperation op) {
+        try {
+            return store.doneStepOutput(op.getId(), "FINALIZE_BASELINE")
+                    .map(j -> {
+                        try {
+                            com.fasterxml.jackson.databind.JsonNode n = BASELINE_JSON.readTree(j).path("fingerprint");
+                            return n.isTextual() && !n.asText().isBlank() ? n.asText() : null;
+                        } catch (Exception e) {
+                            return null;
+                        }
+                    }).orElse(null);
+        } catch (RuntimeException e) {
+            log.warn("op {} could not read the verified baseline fingerprint: {}", op.getId(),
+                    e.getClass().getSimpleName());
+            return null;
+        }
+    }
+    private static final com.fasterxml.jackson.databind.ObjectMapper BASELINE_JSON =
+            new com.fasterxml.jackson.databind.ObjectMapper();
+    private static final String ACCEPTED_FIELDS_KEY = "acceptedFields";
+    private static String withoutAcceptedFields(String targetJson) {
+        if (targetJson == null) {
+            return null;
+        }
+        try {
+            com.fasterxml.jackson.databind.JsonNode n = BASELINE_JSON.readTree(targetJson);
+            if (n instanceof com.fasterxml.jackson.databind.node.ObjectNode o) {
+                o.remove(ACCEPTED_FIELDS_KEY);
+                return BASELINE_JSON.writeValueAsString(o);
+            }
+            return targetJson;
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return null;
+        }
+    }
+    /**
+     * The group's accepted_fields after this baseline: each field the plan accepted replaces an earlier entry for the
+     * same field, with the time and the plan id (2.4). Revert keeps every field listed (FR-REV-02).
+     */
+    private String mergedAcceptedFields(SpotOperation op, SpotGroup group) {
+        com.fasterxml.jackson.databind.node.ArrayNode out = BASELINE_JSON.createArrayNode();
+        try {
+            com.fasterxml.jackson.databind.JsonNode accepted = op.getTargetConfig() == null ? null
+                    : BASELINE_JSON.readTree(op.getTargetConfig()).path(ACCEPTED_FIELDS_KEY);
+            java.util.Set<String> fields = new java.util.HashSet<>();
+            if (accepted != null && accepted.isArray()) {
+                accepted.forEach(a -> fields.add(a.path("field").asText()));
+            }
+            String existing = groups.findById(group.getId()).map(SpotGroup::getAcceptedFields).orElse(null);
+            if (existing != null && !existing.isBlank()) {
+                BASELINE_JSON.readTree(existing).forEach(e -> {
+                    if (!fields.contains(e.path("field").asText())) {
+                        out.add(e);
+                    }
+                });
+            }
+            if (accepted != null && accepted.isArray()) {
+                String now = Instant.now().toString();
+                accepted.forEach(a -> {
+                    com.fasterxml.jackson.databind.node.ObjectNode e = a.deepCopy();
+                    e.put("acceptedAt", now);
+                    e.put("planId", op.getPlanId() == null ? null : op.getPlanId().toString());
+                    out.add(e);
+                });
+            }
+            return BASELINE_JSON.writeValueAsString(out);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return group.getAcceptedFields();
+        }
+    }
+    private com.xammer.cloud.domain.autospotting.ConfigMode currentConfigMode(SpotGroup group) {
+        return groups.findById(group.getId()).map(SpotGroup::getConfigMode).orElse(group.getConfigMode());
+    }
+    /** The group's live managed-field fingerprint, or null when it can't be read. */
+    private String liveFingerprint(SpotGroup group) {
+        try {
+            com.xammer.cloud.service.autospotting.spi.ReadOnlyCloudView readOnly =
+                    new com.xammer.cloud.service.autospotting.spi.ReadOnlyCloudView() {
+                    };
+            return providers.find(group.getProvider()).map(p -> p.getStatus(group, readOnly).liveFingerprint())
+                    .orElse(null);
+        } catch (RuntimeException e) {
+            log.warn("group {}: could not read the live fingerprint: {}", group.getId(), e.getClass().getSimpleName());
+            return null;
+        }
+    }
     /**
      * The §2.4 write point 1: the success transition of ENABLE, ADOPT, CONFIG_APPLY and PROFILE_CHANGE
      * writes {@code target_config} to {@code desired_config}, with the live managed-field fingerprint as
@@ -670,7 +841,9 @@ public class OperationRunner {
 
     /** The target of the group's most recent conversion op (ENABLE, ADOPT, CONFIG_APPLY, PROFILE_CHANGE), or null. */
     private String latestConversionTarget(java.util.UUID groupId) {
-        return OperationFacts.latestConversionTarget(operations.findByGroupId(groupId));
+        return operations.findFirstByGroupIdAndKindInAndTargetConfigIsNotNullAndFirstMutationSeqIsNotNullOrderByCreatedAtDesc(
+                groupId, OperationFacts.CONVERSION_KINDS).map(com.xammer.cloud.domain.autospotting.SpotOperation::getTargetConfig)
+                .orElse(null);
     }
     private static String sha256(String text) {
         try {
@@ -760,6 +933,15 @@ public class OperationRunner {
         try {
             return deriveProgram(op, group, provider);
         } catch (com.xammer.cloud.service.autospotting.core.AutoSpottingApiException e) {
+            if ("AS_KIND_NOT_SUPPORTED".equals(e.getCode())) {
+                // The provider has no program for this kind: no switch can make one appear, so parking it as
+                // SWITCH would leave it waiting forever (D-23d-05). Nothing ran; fail it plainly.
+                store.finishFailed(op.getId(), "AS_KIND_NOT_SUPPORTED", "The " + group.getProvider() + " provider has no "
+                        + op.getKind() + " operation. Nothing was changed.");
+                log.warn("op {} {} FAILED: the {} provider has no program for it", op.getId(), op.getKind(),
+                        group.getProvider());
+                return null;
+            }
             if (!"AS_PROVIDER_NOT_READY".equals(e.getCode())) {
                 throw e;
             }

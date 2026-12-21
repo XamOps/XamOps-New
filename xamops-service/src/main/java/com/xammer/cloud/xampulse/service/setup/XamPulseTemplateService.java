@@ -120,6 +120,25 @@ public class XamPulseTemplateService {
         return script.replace("{{ ReleaseBaseUrl }}", shellSafe(releaseBaseUrl)).replace("{{ DesiredStateUrl }}", shellSafe(desiredStateUrl));
     }
 
+    /**
+     * The Azure VM install script with the same two URLs filled in, for GET /agentinstall/xampulse-azure.sh. It is a
+     * file of its own: the EC2 script is embedded byte for byte in the CloudFormation templates, so changing it would
+     * change every AWS customer's template.
+     */
+    public String azureInstallScript(String releaseBaseUrl, String desiredStateUrl) {
+        String script = read(BASE + "xampulse/azure/install-linux-azure.sh");
+        return script.replace("{{ ReleaseBaseUrl }}", shellSafe(releaseBaseUrl)).replace("{{ DesiredStateUrl }}", shellSafe(desiredStateUrl));
+    }
+
+    /** Where Azure VMs download the install script from: the public XamOps API address. */
+    public String azureInstallScriptUrl() {
+        String api = props.getSetup().getApiBaseUrl();
+        if (api == null || api.isBlank()) {
+            throw XamPulseException.conflict("xampulse.setup.api-base-url is not configured.");
+        }
+        return shellSafe(api.replaceAll("/+$", "") + "/agentinstall/xampulse-azure.sh");
+    }
+
     public String windowsPlaceholderScript() {
         return read(BASE + "xampulse/ssm-snippets/install-windows.ps1");
     }

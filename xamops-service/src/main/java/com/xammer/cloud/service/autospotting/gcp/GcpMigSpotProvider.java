@@ -22,6 +22,7 @@ import com.xammer.cloud.service.autospotting.spi.GroupRef;
 import com.xammer.cloud.service.autospotting.spi.GroupStatus;
 import com.xammer.cloud.service.autospotting.spi.OperationContext;
 import com.xammer.cloud.service.autospotting.spi.PlanBody;
+import com.xammer.cloud.service.autospotting.spi.PlanOptions;
 import com.xammer.cloud.service.autospotting.spi.PlanRequest;
 import com.xammer.cloud.service.autospotting.spi.Profile;
 import com.xammer.cloud.service.autospotting.spi.ReadOnlyCloudView;
@@ -156,7 +157,15 @@ public class GcpMigSpotProvider implements SpotProvider {
                 || (req.kind() == OperationKind.CONFIG_APPLY && GcpPolicyPlans.isPolicyEdit(req.profile()))) {
             return policyPlan(req, account, view);
         }
-        Profile profile = req.profile() == null ? new Profile("conservative", null) : req.profile();
+        // D-23d-04: "Re-apply" (a CONFIG_APPLY from PAUSED(DRIFT) with no profile) targets the stored configuration
+        // of the group's config_mode, never a default profile.
+        PlanOptions options = req.options();
+        boolean reapply = req.kind() == OperationKind.CONFIG_APPLY && options != null && options.reapply();
+        boolean fallbackReapply = reapply
+                && options.reapplyConfigMode() == com.xammer.cloud.domain.autospotting.ConfigMode.FALLBACK;
+        ObjectNode stored = reapply ? storedConversion(options.desiredConfigJson()) : null;
+        Profile profile = stored != null ? storedProfile(stored)
+                : req.profile() == null ? new Profile("conservative", null) : req.profile();
         GcpReadOnlyView v;
         GcpEligibilityEvaluator.Evaluation ev;
         try {
@@ -172,6 +181,14 @@ public class GcpMigSpotProvider implements SpotProvider {
         if (g == null || ev.templates().isEmpty()) {
             return new PlanBody(null, null, null, null, ev.result(), null, List.of(), null, null, null);
         }
+        if (reapply) {
+            EligibilityResult result = reapplyEligibility(ev.result(), stored != null, fallbackReapply);
+            if (stored == null) {
+                return new PlanBody(null, null, null, null, result, null, List.of(), null, null, null);
+            }
+            ev = new GcpEligibilityEvaluator.Evaluation(result, ev.group(), ev.autoscaler(), ev.templates(), ev.shape(),
+                    ev.region(), ev.fingerprint(), ev.planHash());
+        }
         GcpProfiles.ProfileName name = GcpProfiles.parse(profile.id());
         if (name == null) {
             name = GcpProfiles.preselectedDefault();
@@ -180,18 +197,119 @@ public class GcpMigSpotProvider implements SpotProvider {
         Integer min = autoscalerBound(ev.autoscaler(), "minNumReplicas");
         Integer max = autoscalerBound(ev.autoscaler(), "maxNumReplicas");
         int t = g.targetSize();
-        GcpProfiles.Evaluated chosen = GcpProfiles.evaluate(name, t, customN, min, max);
+        GcpProfiles.Evaluated chosen = fallbackReapply ? allStandard(t, min, max)
+                : GcpProfiles.evaluate(name, t, customN, min, max);
         SnapshotPayload snapshot = GcpSnapshotCodec.encode(g, ev.autoscaler(), ev.templates(), false, List.of());
         ObjectNode current = currentNode(g, min, max);
-        ObjectNode target = targetNode(g, chosen);
-        String diff = write(diffNode(g, chosen));
+        ObjectNode target = fallbackReapply ? fallbackTarget(g, stored) : reapply ? stored : targetNode(g, chosen);
+        String diff = write(fallbackReapply ? fallbackDiff(g) : diffNode(g, chosen));
         PlanBody.Rollout rollout = rollout(g, ev, chosen);
         List<PlanBody.Estimate> estimates = estimates(account, g, ev);
-        String floor = write(floorNode(g, chosen));
+        String floor = write(fallbackReapply
+                ? JSON.createObjectNode().put("mechanism", "FALLBACK").put("profile", "FALLBACK").put("floorN", t)
+                        .put("fullSpot", false)
+                : floorNode(g, chosen));
         String revert = write(JSON.createObjectNode().put("program", "REVERT").put("method", "RESTORE_SNAPSHOT")
                 .put("exact", snapshot.exact()));
         return new PlanBody(write(current), write(target), diff, snapshot, ev.result(), rollout, estimates, floor, null,
                 revert, g.id());
+    }
+
+    /** Profile blockers that say nothing about a fallback target, which runs no Spot. */
+    private static final java.util.Set<String> FALLBACK_IRRELEVANT = java.util.Set.of("GCP_SIZE_TOO_SMALL",
+            "CUSTOM_FLOOR_INVALID");
+
+    /** A drift re-apply is judged on its own target: NO_STORED_CONFIG when nothing is stored (D-23d-04). */
+    static EligibilityResult reapplyEligibility(EligibilityResult r, boolean hasStored, boolean fallback) {
+        List<EligibilityResult.Check> blockers = new ArrayList<>(r.blockers().stream()
+                .filter(b -> !fallback || !FALLBACK_IRRELEVANT.contains(b.code())).toList());
+        if (!hasStored) {
+            blockers.add(EligibilityResult.Check.of("b-NO_STORED_CONFIG", "NO_STORED_CONFIG",
+                    "XamOps has no stored configuration for this group to re-apply. Accept the current settings as the baseline, or pick a profile."));
+        }
+        return new EligibilityResult(blockers, r.warnings(), r.deferred());
+    }
+
+    /** The stored conversion target (desired_config with a Spot version) without the restore markers, or null. */
+    static ObjectNode storedConversion(String desiredConfigJson) {
+        if (desiredConfigJson == null || desiredConfigJson.isBlank()) {
+            return null;
+        }
+        try {
+            JsonNode n = JSON.readTree(desiredConfigJson);
+            if (!(n instanceof ObjectNode o) || !o.path("versions").isArray()) {
+                return null;
+            }
+            boolean spot = false;
+            for (JsonNode version : o.path("versions")) {
+                spot |= GcpMigFacts.SPOT_VERSION.equals(version.path("name").asText());
+            }
+            if (!spot) {
+                return null;
+            }
+            ObjectNode copy = o.deepCopy();
+            copy.remove(PlanOptions.CONFIG_ON_GROUP);
+            copy.remove(PlanOptions.CONFIG_ON_GROUP_REASON);
+            return copy;
+        } catch (JsonProcessingException e) {
+            return null;
+        }
+    }
+
+    /** The profile the stored target was made with: its xas-standard floor N (Full Spot when there is none). */
+    private static Profile storedProfile(ObjectNode stored) {
+        int n = 0;
+        for (JsonNode version : stored.path("versions")) {
+            if (GcpMigFacts.STANDARD_VERSION.equals(version.path("name").asText())) {
+                n = version.path("targetSize").path("fixed").asInt(0);
+            }
+        }
+        return n == 0 ? new Profile("full_spot", null) : new Profile("custom", "{\"floor\":" + n + "}");
+    }
+
+    /** Every instance on the original template: what a fallback runs. */
+    private static GcpProfiles.Evaluated allStandard(int t, Integer min, Integer max) {
+        return new GcpProfiles.Evaluated(GcpProfiles.ProfileName.CUSTOM, t, false, null, false,
+                GcpProfiles.countsAt(Integer.MAX_VALUE, t), min == null ? null : GcpProfiles.countsAt(Integer.MAX_VALUE, min),
+                max == null ? null : GcpProfiles.countsAt(Integer.MAX_VALUE, max));
+    }
+
+    /**
+     * The FALLBACK-mode re-apply target (design-gcp.md 7.3): the single {@code xas-standard} version on the stored
+     * original template (the live one only when none is stored), the customer's stored update policy restored after the rollout. desired_config is not changed by it.
+     */
+    private static ObjectNode fallbackTarget(GcpMigFacts g, ObjectNode stored) {
+        String original = null;
+        for (JsonNode version : stored.path("versions")) {
+            if (GcpMigFacts.STANDARD_VERSION.equals(version.path("name").asText())) {
+                original = version.path("instanceTemplate").asText(null);
+            }
+        }
+        for (GcpMigFacts.Version version : g.versions()) {
+            if (original == null && GcpMigFacts.STANDARD_VERSION.equals(version.name()) && version.instanceTemplate() != null) {
+                original = version.instanceTemplate();
+            }
+        }
+        if (original == null) {
+            original = g.instanceTemplate();
+        }
+        ObjectNode n = JSON.createObjectNode();
+        n.put("shape", "MIG");
+        n.put("floorMechanism", "FALLBACK");
+        n.put(GcpTargets.FALLBACK_REAPPLY, true);
+        n.set("versions", GcpTargets.fallbackVersions(original));
+        if (stored.path("customerUpdatePolicy").isObject()) {
+            n.set("customerUpdatePolicy", stored.path("customerUpdatePolicy").deepCopy());
+        }
+        return n;
+    }
+
+    private static ArrayNode fallbackDiff(GcpMigFacts g) {
+        ArrayNode diff = JSON.createArrayNode();
+        addDiff(diff, "versions", String.valueOf(g.versions().size()), "1");
+        addDiff(diff, "spotVersion", GcpMigFacts.SPOT_VERSION, null);
+        addDiff(diff, "standardFloor", null, "all instances (fallback)");
+        return diff;
     }
 
     /** A policy-only plan (MIG_POLICY_UPDATE, or a CONFIG_APPLY that changes only the update policy): no template, no rollout. */

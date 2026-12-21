@@ -37,7 +37,9 @@ import java.util.UUID;
  *   <li>a send with a deduplication id seen before is dropped;</li>
  *   <li>the receive count rises on each receive, and a message received {@link #maxReceiveCount} times moves to
  *       the DLQ on the next visibility expiry;</li>
- *   <li>{@code SenderId} is whatever the test sets on the message.</li>
+ *   <li>{@code SenderId} is whatever the test sets on a message it puts on a queue. A message that SQS itself moves
+ *       ({@code StartMessageMoveTask}) or that the service re-sends carries the sender of the principal that moved
+ *       or sent it, {@link #MOVER_SENDER}, as real SQS does (D-23d-06, live evidence ev/s5/dlq2-moved-senderid.txt).</li>
  * </ul>
  * Every unlisted SQS call throws, so a test cannot reach an API it did not intend to.
  */
@@ -67,6 +69,8 @@ public final class FakeSqsClient implements SqsClient {
         }
     }
 
+    /** The SenderId SQS gives a message moved or sent by the XamOps backend role (not the customer's forwarder). */
+    public static final String MOVER_SENDER = "AROABACKENDROLE:xamops-app";
     public int maxReceiveCount = 5;
     public String policy;
     public final List<Msg> queue = new ArrayList<>();
@@ -154,7 +158,7 @@ public final class FakeSqsClient implements SqsClient {
     public SendMessageResponse sendMessage(SendMessageRequest request) {
         calls.add("send:" + request.queueUrl());
         sent.add(request);
-        send(request.messageBody(), request.messageGroupId(), request.messageDeduplicationId(), "AROAFAKEFORWARDER:replay");
+        send(request.messageBody(), request.messageGroupId(), request.messageDeduplicationId(), MOVER_SENDER);
         return SendMessageResponse.builder().messageId(UUID.randomUUID().toString()).build();
     }
 
@@ -211,9 +215,9 @@ public final class FakeSqsClient implements SqsClient {
                             .errorCode("InvalidParameterValue").build()).build();
         }
         moveTasksStarted++;
-        // The service moves every DLQ message back to the source queue, keeping group and body.
+        // SQS moves every DLQ message back to the source queue, keeping group and body; the sender becomes the mover.
         for (Msg m : new ArrayList<>(dlq)) {
-            queue.add(new Msg(m.body, m.group, null, m.sender));
+            queue.add(new Msg(m.body, m.group, null, MOVER_SENDER));
         }
         dlq.clear();
         return software.amazon.awssdk.services.sqs.model.StartMessageMoveTaskResponse.builder()

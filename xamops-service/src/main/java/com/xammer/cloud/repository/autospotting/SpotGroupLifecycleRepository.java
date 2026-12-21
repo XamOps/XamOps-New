@@ -82,6 +82,10 @@ public class SpotGroupLifecycleRepository {
     static final String SET_FALLBACK_FINGERPRINT =
             "UPDATE spot_group SET fallback_fingerprint = ? WHERE id = ?";
 
+    static final String SET_ACCEPTED_FIELDS =
+            "UPDATE spot_group SET accepted_fields = ?::jsonb WHERE id = ?";
+    static final String CLEAR_DRIFT =
+            "UPDATE spot_group SET drift_status = 'NONE', drift_detail = NULL WHERE id = ?";
     // The group's latest transition effective_at (by id), for the clamp. Null when none exists yet.
     static final String LATEST_EFFECTIVE_AT =
             "SELECT effective_at FROM spot_group_transition WHERE group_id = ? ORDER BY id DESC LIMIT 1";
@@ -182,6 +186,16 @@ public class SpotGroupLifecycleRepository {
                 operationId,
                 Timestamp.from(occurredAt),
                 Timestamp.from(effectiveAt));
+    }
+    /** Replace {@code accepted_fields}; runs inside the caller's fenced transaction. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void setAcceptedFields(UUID groupId, String acceptedFieldsJson) {
+        jdbc.update(SET_ACCEPTED_FIELDS, acceptedFieldsJson, groupId);
+    }
+    /** Mark the group's drift resolved; runs inside the caller's fenced transaction. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void clearDrift(UUID groupId) {
+        jdbc.update(CLEAR_DRIFT, groupId);
     }
     /** Set (or clear, with null) {@code fallback_fingerprint}; runs inside the caller's fenced transaction. */
     @Transactional(propagation = Propagation.MANDATORY)

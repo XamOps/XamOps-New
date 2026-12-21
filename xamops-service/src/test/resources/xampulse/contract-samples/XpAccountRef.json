@@ -3,5 +3,6 @@
   "awsAccountId" : "123456789012",
   "name" : "prod",
   "state" : "CONNECTED",
-  "demo" : false
+  "demo" : false,
+  "provider" : "AWS"
 }

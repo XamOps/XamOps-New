@@ -213,6 +213,9 @@ class XamPulseWiringTest {
             assertEquals(0, ctx.getBeanNamesForType(com.xammer.cloud.xampulse.service.azure.AzureIssuerCertificates.class).length);
             assertEquals(0, ctx.getBeanNamesForType(com.xammer.cloud.xampulse.service.azure.AzureVmDirectory.class).length);
             assertFalse(ctx.getBean(com.xammer.cloud.xampulse.service.agent.AgentEnrollmentService.class).azureEnabled());
+            assertEquals(0, ctx.getBeanNamesForType(com.xammer.cloud.xampulse.service.setup.AzureSetupService.class).length);
+            assertEquals(0, ctx.getBeanNamesForType(com.xammer.cloud.xampulse.controller.XamPulseAzureSetupController.class).length);
+            assertFalse(ctx.getBean(XamPulseStatusController.class).status().azure());
         });
         runner().withPropertyValues(with("xampulse.azure.enabled=true")).run(ctx -> {
             assertNull(ctx.getStartupFailure());
@@ -220,6 +223,9 @@ class XamPulseWiringTest {
             assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.service.azure.AzureIssuerCertificates.class));
             assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.service.azure.AzureVmDirectory.class));
             assertTrue(ctx.getBean(com.xammer.cloud.xampulse.service.agent.AgentEnrollmentService.class).azureEnabled());
+            assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.service.setup.AzureSetupService.class));
+            assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.controller.XamPulseAzureSetupController.class));
+            assertTrue(ctx.getBean(XamPulseStatusController.class).status().azure());
         });
     }
 

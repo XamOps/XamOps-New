@@ -120,13 +120,14 @@ public class XamPulseStackWatcher {
     }
 
     /**
-     * Re-reads every region's stack for one account and advances the account state. Returns the statuses. Azure
-     * accounts are skipped: they have no CloudFormation stacks, and reading them would fail and mark them DEGRADED. Any
-     * other account is read as before, so an AWS account without an AWS account id still shows up as failing.
+     * Re-reads every region's stack for one account and advances the account state. Returns the statuses. An Azure
+     * account has no CloudFormation stack, so nothing is read from AWS for it (see {@link #refreshAzure}). Any other
+     * account is read as before, so an AWS account without an AWS account id still shows up as failing.
      */
     @Transactional
     public List<XpStackStatus> refresh(CloudAccount account, Long accountId) {
         if (com.xammer.cloud.xampulse.service.platform.XpClouds.isAzure(account)) {
+            refreshAzure(accountId);
             return List.of();
         }
         XpAccountConfig cfg = configs.findByCloudAccountIdForUpdate(accountId).orElse(null);
@@ -169,6 +170,30 @@ public class XamPulseStackWatcher {
         }
         configs.save(cfg);
         return out;
+    }
+
+    /**
+     * The account state of an Azure connection, by the same rule as AWS with "the stack is up" read as "a VM has
+     * enrolled": PLANNED until the first VM's agent checks in, then VERIFYING until its data lands, then CONNECTED, and
+     * DEGRADED when every agent falls silent.
+     */
+    private void refreshAzure(Long accountId) {
+        XpAccountConfig cfg = configs.findByCloudAccountIdForUpdate(accountId).orElse(null);
+        if (cfg == null) {
+            return;
+        }
+        XpAccountState state = SetupStateMachine.parse(cfg.getState());
+        List<XpAgent> agentRows = agents.findByCloudAccountId(accountId);
+        Instant now = clock.instant();
+        boolean enrolled = agentRows.stream().anyMatch(a -> a.getLastSeenAt() != null && !"REVOKED".equals(a.getState()));
+        boolean needsData = enrolled && (state == XpAccountState.VERIFYING || state == XpAccountState.DEGRADED);
+        boolean dataLanded = needsData && TelemetryRules.dataLandedEverywhere(agentRows, probe.landed(accountId), now);
+        XpAccountState next = nextState(state, enrolled, false, agentRows, now, dataLanded);
+        if (next != state) {
+            cfg.setState(SetupStateMachine.move(state, next).name());
+            cfg.setUpdatedAt(now);
+            configs.save(cfg);
+        }
     }
 
     /**

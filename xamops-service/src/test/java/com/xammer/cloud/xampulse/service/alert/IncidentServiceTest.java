@@ -44,7 +44,7 @@ class IncidentServiceTest {
         guard = mock(XamPulseAccessGuard.class);
         CloudAccount account = new CloudAccount();
         account.setId(7L);
-        when(guard.accessibleAwsAccounts(any())).thenReturn(List.of(account));
+        when(guard.accessibleAccounts(any())).thenReturn(List.of(account));
         when(guard.requireAll(any(), anyList())).thenAnswer(invocation -> invocation.getArgument(1));
         user = new ClientUserDetails("alice", "x", List.of(), 1L, 2L, "tenant");
 

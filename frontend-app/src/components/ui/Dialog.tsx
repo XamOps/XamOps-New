@@ -29,6 +29,8 @@ interface DialogRootProps {
   maxWidth?: string;
   /** Esc does not close the dialog (e.g. while a request is in flight). */
   isKeyboardDismissDisabled?: boolean;
+  /** Stacking class of the overlay (default "z-50"); raise it to open above a drawer. */
+  layerClass?: string;
 }
 
 interface DialogPanelProps {
@@ -43,7 +45,7 @@ interface DialogPanelProps {
 
 /* ── DialogRoot ─────────────────────────────────────────────── */
 
-export function DialogRoot({ isOpen, onClose, children, maxWidth = 'max-w-lg', isKeyboardDismissDisabled }: DialogRootProps) {
+export function DialogRoot({ isOpen, onClose, children, maxWidth = 'max-w-lg', isKeyboardDismissDisabled, layerClass = 'z-50' }: DialogRootProps) {
   return (
     <ModalOverlay
       isOpen={isOpen}
@@ -53,7 +55,7 @@ export function DialogRoot({ isOpen, onClose, children, maxWidth = 'max-w-lg', i
          column, not the whole window. Centring on the viewport made wide panels
          (max-w-4xl and up) overhang the nav once the window got near the sidebar
          width + panel width. Below lg the sidebar is off-canvas, so this spans all of it. */
-      className="fixed inset-0 lg:left-[220px] z-50 flex items-center justify-center overflow-y-auto py-4"
+      className={`fixed inset-0 lg:left-[220px] ${layerClass} flex items-center justify-center overflow-y-auto py-4`}
     >
       {/* Scrim only — kept off the sidebar so the nav stays sharp while the content
           area behind the dialog dims and blurs. Matches the overlay's own inset. */}

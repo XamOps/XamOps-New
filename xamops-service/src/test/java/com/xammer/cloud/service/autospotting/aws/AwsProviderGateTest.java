@@ -105,7 +105,7 @@ class AwsProviderGateTest {
     }
 
     @Test
-    void noShippedProfileTurnsOnAnAwsMutationSwitch() throws IOException {
+    void onlyTheUatProfileTurnsOnAnAwsMutationSwitch() throws IOException {
         List<String> checked = new java.util.ArrayList<>();
         for (Resource r : new PathMatchingResourcePatternResolver().getResources("classpath*:application*.properties")) {
             Properties props = new Properties();
@@ -113,11 +113,13 @@ class AwsProviderGateTest {
                 props.load(in);
             }
             checked.add(String.valueOf(r.getFilename()));
+            // UAT-only, approved by the user on 2026-12-18; every other profile stays false.
+            String expected = "application-uat.properties".equals(r.getFilename()) ? "true" : "false";
             assertThat(props.getProperty("autospotting.aws.v2-mutations-enabled", "false").trim())
-                    .as("v2-mutations-enabled in %s", r.getFilename()).isEqualToIgnoringCase("false");
+                    .as("v2-mutations-enabled in %s", r.getFilename()).isEqualToIgnoringCase(expected);
             assertThat(props.getProperty("autospotting.aws.conversions-enabled", "false").trim())
-                    .as("conversions-enabled in %s", r.getFilename()).isEqualToIgnoringCase("false");
+                    .as("conversions-enabled in %s", r.getFilename()).isEqualToIgnoringCase(expected);
         }
-        assertThat(checked).contains("application.properties");
+        assertThat(checked).contains("application.properties", "application-uat.properties");
     }
 }

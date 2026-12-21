@@ -3,13 +3,14 @@
  * supports. Visibility (how XamPulse knows a resource) is never health: only a MONITORED resource has health.
  */
 import type { XpInfraRelation, XpInfraResource, XpInfrastructure, XpVisibility } from '../../types/xampulse';
+import { isAzureHost } from './hostIds';
 
 export const VISIBILITY: Record<XpVisibility, { label: string; tone: 'ok' | 'info' | 'nodata' | 'warn' | 'crit'; means: string }> = {
   MONITORED: { label: 'Monitored', tone: 'ok', means: 'An XamPulse agent is reporting telemetry.' },
   OBSERVED: { label: 'Observed', tone: 'info', means: 'Seen as a dependency of a monitored resource; no direct telemetry.' },
   DISCOVERED: { label: 'Discovered', tone: 'nodata', means: 'Known from AWS metadata only; no XamPulse telemetry.' },
   STALE: { label: 'Stale', tone: 'warn', means: 'Was reporting, and has stopped sending telemetry.' },
-  OFFLINE: { label: 'Offline', tone: 'crit', means: 'AWS reports it stopped or shutting down.' },
+  OFFLINE: { label: 'Offline', tone: 'crit', means: 'Its cloud reports it stopped, deallocated or shutting down.' },
   UNKNOWN: { label: 'Unknown', tone: 'nodata', means: 'Not enough information to tell.' },
 };
 
@@ -21,6 +22,22 @@ export const TYPE_LABEL: Record<string, string> = {
   NAT_GATEWAY: 'NAT gateway', INTERNET_GATEWAY: 'Internet gateway', LAMBDA_FUNCTION: 'Lambda function', EKS_CLUSTER: 'EKS cluster',
   ECS_CLUSTER: 'ECS cluster', ECS_SERVICE: 'ECS service', CONTAINER: 'Container', SERVICE: 'Detected service', PEER: 'Unknown peer',
 };
+
+/**
+ * A resource's type in words. Every host is an EC2_INSTANCE inside the map (that type keys its containers, processes
+ * and connections), so an Azure VM is told apart by its host id.
+ */
+export function typeLabel(r: Pick<XpInfraResource, 'resourceType' | 'resourceId'>): string {
+  return r.resourceType === 'EC2_INSTANCE' && isAzureHost(r.resourceId) ? 'Azure VM' : TYPE_LABEL[r.resourceType] ?? r.resourceType;
+}
+
+/** The type filter's words for a type, from the resources it would show: hosts are EC2 instances, Azure VMs or both. */
+export function typeOptionLabel(type: string, resources: Pick<XpInfraResource, 'resourceType' | 'resourceId'>[]): string {
+  if (type !== 'EC2_INSTANCE') return TYPE_LABEL[type] ?? type;
+  const hosts = resources.filter((r) => r.resourceType === type);
+  const azure = hosts.filter((r) => isAzureHost(r.resourceId)).length;
+  return azure === 0 ? TYPE_LABEL[type] : azure === hosts.length ? 'Azure VM' : 'Server (EC2 instance or Azure VM)';
+}
 
 export const AGENT_LABEL: Record<string, string> = {
   CONNECTED: 'Connected', CHECK_IN_LATE: 'Reporting, check-in late', STALE: 'Not reporting', PENDING: 'Enrolling', REMOVED: 'Removed', NOT_INSTALLED: 'Not installed',
@@ -58,7 +75,9 @@ export function statusCounts(rs: XpInfraResource[]): Record<InfraFilter, number>
 
 /** Discovered EC2 instances that can be onboarded now: running, no agent, Systems Manager online. */
 export function enableable(r: XpInfraResource): boolean {
-  return r.resourceType === 'EC2_INSTANCE' && r.awsState === 'running' && (r.agentStatus === 'NOT_INSTALLED' || r.agentStatus === 'REMOVED') && r.ssmOnline === true;
+  // Deep monitoring installs through AWS Systems Manager: an Azure VM gets its agent from Setup's Cloud Shell command.
+  return r.resourceType === 'EC2_INSTANCE' && !isAzureHost(r.resourceId) && r.awsState === 'running'
+    && (r.agentStatus === 'NOT_INSTALLED' || r.agentStatus === 'REMOVED') && r.ssmOnline === true;
 }
 
 /** Relations touching a resource, split by direction, with the other end resolved. */

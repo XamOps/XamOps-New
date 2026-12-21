@@ -10,6 +10,11 @@ describe('plain-English log search', () => {
     expect(t.understood).toEqual(['errors and worse', 'service api', 'instance i-0abc12345', 'last 1 hour', 'containing "connection reset"']);
   });
 
+  it('reads an Azure VM host id as an instance', () => {
+    const t = translate('errors on az-0a1b2c3d-0000-4000-8000-00000000abcd');
+    expect(t.query).toBe('severity:>=error instance:az-0a1b2c3d-0000-4000-8000-00000000abcd');
+  });
+
   it('keeps quoted phrases, negations, regions and "<name> service"', () => {
     expect(translate('show me warnings for checkout service in us-east-1 not healthcheck "slow query"').query)
       .toBe('severity:>=warn service:checkout region:us-east-1 -healthcheck "slow query"');

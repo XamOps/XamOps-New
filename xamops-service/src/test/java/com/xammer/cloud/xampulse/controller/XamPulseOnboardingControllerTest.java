@@ -92,7 +92,7 @@ class XamPulseOnboardingControllerTest {
                 mock(com.xammer.cloud.xampulse.service.setup.XamPulseStackApplyService.class));
         Object[] controllers = {setupController,
                 new XamPulseTrustController(guard, configs, new TrustPanelService(props), templates),
-                new XamPulseInstallController(templates),
+                new XamPulseInstallController(templates, true),
                 new XamPulseAgentController(nonces, enrollment, sessions, desired)};
         mvc = MockMvcBuilders.standaloneSetup(controllers)
                 .setControllerAdvice(new XamPulseExceptionHandler())
@@ -282,6 +282,28 @@ class XamPulseOnboardingControllerTest {
     void installScriptIsUnavailableUntilTheUrlsAreConfigured() throws Exception {
         props.getSetup().setReleaseBaseUrl("");
         mvc.perform(get("/agentinstall/xampulse.sh")).andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void theAzureInstallerIsServedLikeTheEc2OneWhileAzureIsOn() throws Exception {
+        String body = mvc.perform(get("/agentinstall/xampulse-azure.sh")).andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/x-shellscript"))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(body.startsWith("#!/bin/bash\n# XamPulse agent installer for Azure VMs (Linux)."));
+        assertTrue(body.contains("RELEASE_BASE_URL=\"https://releases.example.com/xampulse\""));
+        assertTrue(body.contains("DESIRED_STATE_URL=\"https://live.example.com/api/v1/agent/xampulse/desired-state\""));
+        assertFalse(body.contains("{{"));
+        assertFalse(SECRET.matcher(body).find());
+        props.getSetup().setReleaseBaseUrl("");
+        mvc.perform(get("/agentinstall/xampulse-azure.sh")).andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void theAzureInstallerDoesNotExistWhileAzureIsOff() throws Exception {
+        MockMvc off = MockMvcBuilders.standaloneSetup(new XamPulseInstallController(new XamPulseTemplateService(props), false)).build();
+        off.perform(get("/agentinstall/xampulse-azure.sh")).andExpect(status().isNotFound());
+        off.perform(get("/agentinstall/xampulse.sh")).andExpect(status().isOk());
     }
 
     @Test

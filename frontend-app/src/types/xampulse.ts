@@ -19,9 +19,17 @@ export interface XpScope {
   to: string;
   resource?: { instanceIds?: string[]; services?: string[]; containers?: string[] };
 }
-export interface XpAccountRef { cloudAccountId: number; awsAccountId: string; name: string; state: XpAccountState; demo: boolean }
+/**
+ * An account XamPulse can watch. An AWS account carries `awsAccountId`; an Azure one (listed only while the server has
+ * Azure on) carries `azureSubscriptionId` instead. Older servers send no `provider`, which means AWS.
+ */
+export interface XpAccountRef {
+  cloudAccountId: number; awsAccountId?: string; name: string; state: XpAccountState; demo: boolean;
+  provider?: 'AWS' | 'AZURE'; azureSubscriptionId?: string;
+}
 export interface XpPage<T> { items: T[]; page: number; size: number; total: number }
-export interface XpStatus { enabled: boolean; demoAvailable: boolean }
+/** `azure`: the server also watches Azure VMs (absent from older servers, which means no). */
+export interface XpStatus { enabled: boolean; demoAvailable: boolean; azure?: boolean }
 
 // ---- overview, hosts, events, usage ----
 export interface XpEvidence { kind: 'METRIC' | 'LOG' | 'EVENT' | 'ALERT'; label: string; deepLink: string }
@@ -95,7 +103,7 @@ export interface XpProcessRow {
  * NOT_MEASURED (this host cannot provide it; note says why). NOT_MEASURED is never shown as healthy.
  */
 export interface XpLimitFinding {
-  severity: 'CRITICAL' | 'WARNING' | 'INFO'; code: string; source: 'AWS' | 'KERNEL' | 'CONTAINER';
+  severity: 'CRITICAL' | 'WARNING' | 'INFO'; code: string; source: 'AWS' | 'AZURE' | 'KERNEL' | 'CONTAINER';
   title: string; detail: string; fix: string; evidence: Record<string, number>;
 }
 export interface XpLimitSignal { code: string; label: string; state: 'OK' | 'LIMITED' | 'NOT_MEASURED'; note?: string }
@@ -604,6 +612,27 @@ export interface XpInstanceCandidate {
     /** The last install run: its release, ok or failed, and what failed. */
     install?: { release?: string; result: 'ok' | 'failed'; detail?: string; at?: string };
   };
+}
+/** Why the last read of an Azure subscription's VM list failed, in XamOps' own words. */
+export interface XpAzureProblem { code: 'SIGN_IN' | 'ACCESS' | 'THROTTLED' | 'UNAVAILABLE'; message: string }
+/** One VM of an Azure subscription, as XamOps last listed it. A VM the plan names but Azure no longer lists has no name. */
+export interface XpAzureVm {
+  hostId: string; vmId: string; name?: string; resourceGroup?: string; location: string; size?: string;
+  osType?: string; powerState?: string; planned: boolean; collectionLevel?: XpCollectionLevel;
+  agent: XpInstanceCandidate['agent']; portalUrl?: string;
+}
+/**
+ * Setup for an Azure connection. `agentRelease` is null while this XamOps server names no release for Azure VMs (the
+ * installer then changes nothing); `commands` is absent until the plan names a VM.
+ */
+export interface XpAzureSetup {
+  state: XpAccountState; subscriptionId: string; listedAt?: string; listComplete: boolean; problem?: XpAzureProblem;
+  agentRelease?: string; vms: XpAzureVm[];
+  /**
+   * `cloudShell` is absent when no VM of the plan can be named in it; `notInCommand` names the planned VMs it leaves out
+   * (not in Azure's list yet, or names it cannot quote), which take `onVm` instead. Older servers send no `notInCommand`.
+   */
+  commands?: { scriptUrl: string; cloudShell?: string; onVm: string; uninstall: string; notInCommand?: string[] };
 }
 export interface XpBucketCandidate {
   name: string; region: string; encryption: 'NONE' | 'SSE_S3' | 'SSE_KMS' | 'UNKNOWN'; versioning: boolean | null; publicAccessBlocked: boolean | null;

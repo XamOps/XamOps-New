@@ -296,4 +296,98 @@ class IncidentHostLifecycleTest {
                 new XpCondition("HEARTBEAT_MISSING", null, null, null, null, "5m", null, null, "0m", "ALERT", null),
                 null, null);
     }
+
+    // ------------------------------------------------------------------ Azure VMs
+
+    private static final String AZ_GONE = "az-0a1b2c3d-0000-4000-8000-000000000000";
+    private static final String AZ_LIVE = "az-0a1b2c3d-0000-4000-8000-00000000abcd";
+
+    private static com.xammer.cloud.xampulse.service.azure.AzureVmDirectory.AzureVm azVm(String hostId, String power) {
+        return new com.xammer.cloud.xampulse.service.azure.AzureVmDirectory.AzureVm(hostId.substring(3), "web-1", "rg", "centralindia",
+                "Standard_B2s", "Linux", "/x", java.util.Map.of(), power);
+    }
+
+    private static com.xammer.cloud.xampulse.service.azure.AzureVmDirectory.VmList read(Instant at, boolean complete,
+            com.xammer.cloud.xampulse.service.azure.AzureVmDirectory.AzureVm... vms) {
+        return new com.xammer.cloud.xampulse.service.azure.AzureVmDirectory.VmList(List.of(vms), at, complete, null);
+    }
+
+    /** Account 7 as an Azure connection whose VM list answers {@code lists}, one per run (the last one repeats). */
+    private com.xammer.cloud.xampulse.service.azure.AzureVmDirectory azure(com.xammer.cloud.xampulse.service.azure.AzureVmDirectory.VmList first,
+            com.xammer.cloud.xampulse.service.azure.AzureVmDirectory.VmList... rest) {
+        com.xammer.cloud.domain.CloudAccount a = new com.xammer.cloud.domain.CloudAccount();
+        a.setId(7L);
+        a.setProvider("Azure");
+        a.setAzureSubscriptionId("11111111-2222-4333-8444-555555555555");
+        com.xammer.cloud.repository.CloudAccountRepository accounts = mock(com.xammer.cloud.repository.CloudAccountRepository.class);
+        when(accounts.findById(7L)).thenReturn(java.util.Optional.of(a));
+        com.xammer.cloud.xampulse.service.azure.AzureVmDirectory vms = mock(com.xammer.cloud.xampulse.service.azure.AzureVmDirectory.class);
+        when(vms.list(any())).thenReturn(first, rest);
+        job.setAzure(vms, accounts);
+        return vms;
+    }
+
+    @Test
+    void aDeletedAzureVmIsClosedAfterThreeReadsWithoutItAndAStoppedOneNever() {
+        XpIncident deleted = incident(1, "OPEN", "[\"" + AZ_GONE + "\"]");
+        XpIncident stopped = incident(2, "OPEN", "[\"" + AZ_LIVE + "\"]");
+        when(repo.findByCloudAccountIdAndStateIn(anyLong(), anyCollection())).thenReturn(List.of(deleted, stopped));
+        agent(AZ_GONE, now.minusSeconds(7200));
+        var live = azVm(AZ_LIVE, "deallocated");
+        azure(read(now.minusSeconds(900), true, live), read(now.minusSeconds(600), true, live), read(now.minusSeconds(300), true, live));
+        assertEquals(0, job.runForAccount(7L, now));
+        assertEquals(0, job.runForAccount(7L, now));
+        assertEquals(1, job.runForAccount(7L, now));
+        assertEquals("RESOLVED", deleted.getState());
+        assertEquals("OPEN", stopped.getState(), "a deallocated VM is still listed: it can start again");
+        assertEquals(now, agentRows.get(0).getGoneAt(), "marked gone, so Host down stops");
+        verify(inventory, never()).flatList(anyLong());
+    }
+
+    @Test
+    void theSameReadOfTheListCountsAsOneMissHoweverOftenItIsAsked() {
+        XpIncident open = incident(1, "OPEN", "[\"" + AZ_GONE + "\"]");
+        when(repo.findByCloudAccountIdAndStateIn(anyLong(), anyCollection())).thenReturn(List.of(open));
+        azure(read(now.minusSeconds(60), true));
+        for (int i = 0; i < 6; i++) {
+            assertEquals(0, job.runForAccount(7L, now));
+        }
+        assertEquals("OPEN", open.getState(), "one read, kept while Azure cannot be read again, is one miss");
+    }
+
+    @Test
+    void aVmListedAgainStartsTheCountOver() {
+        XpIncident open = incident(1, "OPEN", "[\"" + AZ_GONE + "\"]");
+        when(repo.findByCloudAccountIdAndStateIn(anyLong(), anyCollection())).thenReturn(List.of(open));
+        azure(read(now.minusSeconds(900), true), read(now.minusSeconds(800), true), read(now.minusSeconds(700), true, azVm(AZ_GONE, "running")),
+                read(now.minusSeconds(600), true), read(now.minusSeconds(500), true));
+        for (int i = 0; i < 5; i++) {
+            assertEquals(0, job.runForAccount(7L, now));
+        }
+        assertEquals("OPEN", open.getState());
+    }
+
+    @Test
+    void anAzureListThatIsMissingOrIncompleteClosesNothing() {
+        XpIncident open = incident(1, "OPEN", "[\"" + AZ_GONE + "\"]");
+        when(repo.findByCloudAccountIdAndStateIn(anyLong(), anyCollection())).thenReturn(List.of(open));
+        azure(read(null, false), read(now.minusSeconds(400), false), read(now.minusSeconds(300), false), read(now.minusSeconds(200), false));
+        for (int i = 0; i < 5; i++) {
+            assertEquals(0, job.runForAccount(7L, now));
+        }
+        assertEquals("OPEN", open.getState());
+    }
+
+    @Test
+    void anAzureVmWhoseAgentCheckedInRecentlyIsNeverAskedAbout() {
+        XpIncident open = incident(1, "OPEN", "[\"" + AZ_GONE + "\"]");
+        when(repo.findByCloudAccountIdAndStateIn(anyLong(), anyCollection())).thenReturn(List.of(open));
+        agent(AZ_GONE, now.minusSeconds(60));
+        var vms = azure(read(now.minusSeconds(60), true));
+        for (int i = 0; i < 4; i++) {
+            job.runForAccount(7L, now);
+        }
+        assertEquals("OPEN", open.getState());
+        verify(vms, never()).list(any());
+    }
 }

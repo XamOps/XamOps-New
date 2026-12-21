@@ -336,7 +336,7 @@ class GcpStepLibraryTest {
     void unsupportedKindsAreRefused() {
         GcpConversionFixture f = new GcpConversionFixture();
         assertThatThrownBy(() -> f.library.program(f.context(OperationKind.FALLBACK_ENTER, "{}", null, OperationPhase.FORWARD)))
-                .isInstanceOfSatisfying(AutoSpottingApiException.class, e -> assertThat(e.getCode()).isEqualTo("AS_PROVIDER_NOT_READY"));
+                .isInstanceOfSatisfying(AutoSpottingApiException.class, e -> assertThat(e.getCode()).isEqualTo("AS_KIND_NOT_SUPPORTED"));
     }
 
     /** Builds an evaluator over the fixture's fake Compute. */

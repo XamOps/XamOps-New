@@ -122,8 +122,9 @@ class AwsOpKindLifecycleIT {
     }
 
     /**
-     * A drift re-apply from PAUSED(DRIFT) goes PAUSED -> APPLYING -> PAUSED and must keep pause_reason and
-     * paused_from_state on both rows, or the reconciler loses the drift pause (review finding #2).
+     * A drift re-apply from PAUSED(DRIFT) goes PAUSED -> APPLYING -> ACTIVE (config_mode MANAGED). It keeps
+     * pause_reason and paused_from_state while APPLYING (review finding #2), and success clears them (D-23d-04, PO
+     * decision 2026-12-19: staying PAUSED left the group no way out).
      */
     @Test
     void aDriftPausedGroupKeepsItsPauseColumnsThroughAConfigApplyAndAProfileChange() {
@@ -147,9 +148,9 @@ class AwsOpKindLifecycleIT {
                         + " WHERE group_id = ? ORDER BY id", String.class, h.f.groupId);
                 String row = kind + ": status=" + h.opStatus() + " error=" + h.opError() + " final=" + h.groupState()
                         + " path=" + path + " pause=" + pauseColumns(h);
-                if (!"SUCCEEDED".equals(h.opStatus()) || !"PAUSED".equals(h.groupState())
-                        || !List.of("PAUSED>APPLYING", "APPLYING>PAUSED").equals(path)
-                        || !"DRIFT/ACTIVE".equals(pauseColumns(h))) {
+                if (!"SUCCEEDED".equals(h.opStatus()) || !"ACTIVE".equals(h.groupState())
+                        || !List.of("PAUSED>APPLYING", "APPLYING>ACTIVE").equals(path)
+                        || pauseColumns(h) != null) {
                     problems.add(row);
                 }
             }

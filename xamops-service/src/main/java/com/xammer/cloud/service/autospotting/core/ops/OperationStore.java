@@ -118,6 +118,13 @@ public class OperationStore {
         });
     }
 
+    /** The recorded output JSON of the op's DONE step called {@code name}, or empty. */
+    public java.util.Optional<String> doneStepOutput(java.util.UUID operationId, String name) {
+        return steps.findByOperationIdOrderBySeqAsc(operationId).stream()
+                .filter(st -> name.equals(st.getName()) && StepStatus.DONE.name().equals(String.valueOf(st.getStatus())))
+                .map(com.xammer.cloud.domain.autospotting.SpotOperationStep::getOutput)
+                .filter(java.util.Objects::nonNull).findFirst();
+    }
     /** When step {@code seq} of the op recorded its intent: the instant the mutation was decided (billing end of a fallback). */
     public java.util.Optional<Instant> stepIntentAt(java.util.UUID operationId, int seq) {
         return steps.findByOperationIdAndSeq(operationId, seq)

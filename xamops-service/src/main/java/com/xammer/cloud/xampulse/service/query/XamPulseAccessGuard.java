@@ -5,6 +5,8 @@ import com.xammer.cloud.repository.CloudAccountRepository;
 import com.xammer.cloud.security.ClientUserDetails;
 import com.xammer.cloud.security.CloudAccountAccessService;
 import com.xammer.cloud.xampulse.exception.XamPulseException;
+import com.xammer.cloud.xampulse.service.platform.XpClouds;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
@@ -22,10 +24,42 @@ public class XamPulseAccessGuard {
 
     private final CloudAccountAccessService access;
     private final CloudAccountRepository accounts;
+    private boolean azureEnabled;
 
     public XamPulseAccessGuard(CloudAccountAccessService access, CloudAccountRepository accounts) {
         this.access = access;
         this.accounts = accounts;
+    }
+
+    /** With {@code xampulse.azure.enabled} on, XamPulse also lists Azure accounts (those with a subscription id). */
+    @Value("${xampulse.azure.enabled:false}")
+    public void setAzureEnabled(boolean azureEnabled) {
+        this.azureEnabled = azureEnabled;
+    }
+
+    public boolean azureEnabled() {
+        return azureEnabled;
+    }
+
+    /**
+     * The account XamPulse can watch: an AWS account, or an Azure one while Azure is on. Anything else (GCP, or Azure
+     * while it is off) is the same 404 as an account that is not the caller's.
+     */
+    public CloudAccount requireWatchable(ClientUserDetails user, Long cloudAccountId) {
+        CloudAccount a = require(user, cloudAccountId);
+        if (isAws(a) || (azureEnabled && XpClouds.isAzure(a))) {
+            return a;
+        }
+        throw XamPulseException.notFound();
+    }
+
+    /**
+     * The XamPulse rule for an AWS account: an AWS account id, and no provider or the AWS one. It is the rule the account
+     * list and the AWS setup routes have always used, kept as it was so no AWS account changes; XpClouds.isAws, used by
+     * the jobs that call AWS, also refuses a blank id.
+     */
+    public static boolean isAws(CloudAccount a) {
+        return a.getAwsAccountId() != null && (a.getProvider() == null || "AWS".equalsIgnoreCase(a.getProvider()));
     }
 
     public CloudAccount require(ClientUserDetails user, Long cloudAccountId) {
@@ -52,8 +86,11 @@ public class XamPulseAccessGuard {
         return out;
     }
 
-    /** AWS accounts the caller may see, filtered through the same {@code canAccess} rule as every other check. */
-    public List<CloudAccount> accessibleAwsAccounts(ClientUserDetails user) {
+    /**
+     * Accounts XamPulse lists for the caller: AWS accounts, and Azure accounts while {@code xampulse.azure.enabled} is
+     * on, filtered through the same {@code canAccess} rule as every other check.
+     */
+    public List<CloudAccount> accessibleAccounts(ClientUserDetails user) {
         if (user == null) {
             return List.of();
         }
@@ -69,9 +106,8 @@ public class XamPulseAccessGuard {
         }
         List<CloudAccount> out = new ArrayList<>();
         for (CloudAccount a : candidates) {
-            boolean aws = a.getAwsAccountId() != null
-                    && (a.getProvider() == null || "AWS".equalsIgnoreCase(a.getProvider()));
-            if (aws && access.canAccess(user, a)) {
+            boolean watchable = isAws(a) || (azureEnabled && XpClouds.isAzure(a));
+            if (watchable && access.canAccess(user, a)) {
                 out.add(a);
             }
         }

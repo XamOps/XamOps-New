@@ -278,7 +278,9 @@ final class AwsOpsHarness implements AutoCloseable {
             body.set("revertPath", f.json(p.revertPathJson()));
         }
         var blockers = body.putObject("eligibility").putArray("blockers");
-        p.eligibility().blockers().forEach(b -> blockers.addObject().put("code", b.code()).put("text", b.text()));
+        // As PlanService.eligibilityJson stores it: a failed read (errorKind set) is re-checked at op step 0, not stored.
+        p.eligibility().blockers().stream().filter(b -> b.errorKind() == null)
+                .forEach(b -> blockers.addObject().put("code", b.code()).put("text", b.text()));
         StringBuilder warnings = new StringBuilder("[");
         List<String> warningIds = new java.util.ArrayList<>();
         for (var w : p.eligibility().warnings()) {
@@ -319,6 +321,10 @@ final class AwsOpsHarness implements AutoCloseable {
      * gate, NOT_MANAGED, AS_GROUP_BUSY, the provider plan, the stored body and fingerprint), as the API makes it.
      */
     com.xammer.cloud.domain.autospotting.SpotPlan planThroughService(OperationKind kind) {
+        return planThroughService(kind, "aggressive");
+    }
+    /** As above with {@code profileId} (null: the body the UI's "Re-apply" sends, kind and group only). */
+    com.xammer.cloud.domain.autospotting.SpotPlan planThroughService(OperationKind kind, String profileId) {
         var service = new com.xammer.cloud.service.autospotting.core.plan.PlanService(ctx.getBean(SpotPlanRepository.class),
                 ctx.getBean(SpotGroupRepository.class), ctx.getBean(SpotOperationRepository.class),
                 new ProviderRegistry(List.of(provider)),
@@ -332,7 +338,7 @@ final class AwsOpsHarness implements AutoCloseable {
         tx.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         return tx.execute(st -> service.createPlan(harnessAccount(), null,
                 new com.xammer.cloud.service.autospotting.core.plan.PlanService.CreateCommand(kind, f.groupId, null,
-                        "aggressive", false, null, "hash-" + UUID.randomUUID(), "tester")));
+                        profileId, false, null, "hash-" + UUID.randomUUID(), "tester")));
     }
 
     /** Confirm a stored plan through ConfirmService, acknowledging every warning it lists. Returns the op id. */

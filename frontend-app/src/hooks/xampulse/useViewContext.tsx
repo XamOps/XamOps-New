@@ -124,7 +124,8 @@ export const ViewContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
       .map((id) => sidebarAccounts.find((a) => a.id === id))
       .filter((a): a is NonNullable<typeof a> => !!a);
     return xp
-      .filter((x) => picked.some((a) => (a.dbId != null ? a.dbId === x.cloudAccountId : a.id === x.awsAccountId)))
+      .filter((x) => picked.some((a) => (a.dbId != null ? a.dbId === x.cloudAccountId
+        : a.id === (x.provider === 'AZURE' ? x.azureSubscriptionId : x.awsAccountId))))
       .map((x) => x.cloudAccountId);
   }, [accounts.data, selectedAccountIds, sidebarAccounts]);
 

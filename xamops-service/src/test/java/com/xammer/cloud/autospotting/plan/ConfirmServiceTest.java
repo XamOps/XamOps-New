@@ -319,6 +319,23 @@ class ConfirmServiceTest {
         verify(plans, never()).confirmIfOpen(any(), anyInt(), anyString(), any(), anyString(), any());
     }
 
+    /** D-23d-01: a plan made for a group with no row (its checks could not finish) says so when confirmed. */
+    @Test
+    void anEnableForAGroupWithNoRowIs409WithTheCouldntFinishTheChecksGuidance() {
+        SpotPlan enable = plan(OperationKind.ENABLE, UUID.randomUUID(), "[]", false);
+        when(plans.findById(enable.getId())).thenReturn(Optional.of(enable));
+        when(operations.findByPlanId(enable.getId())).thenReturn(Optional.empty());
+        when(groups.findById(enable.getGroupId())).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> confirm.confirm(account(), user(), enable.getId(), cmd(1, List.of(), false)))
+                .isInstanceOfSatisfying(AutoSpottingApiException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(ex.getCode()).isEqualTo("AS_GROUP_NOT_PLANNED");
+                    assertThat(ex.getMessage()).contains("couldn't finish the checks")
+                            .doesNotContain("isn't waiting for this enable");
+                });
+        verify(operationStore, never()).insertQueued(any());
+    }
+
     /** Finding #10: the global dry-run switch only makes the op dry-run; it does not exempt a non-PLANNED ENABLE. */
     @Test
     void aNonPlannedEnableIs409EvenWhenOnlyTheGlobalDryRunSwitchIsOn() {

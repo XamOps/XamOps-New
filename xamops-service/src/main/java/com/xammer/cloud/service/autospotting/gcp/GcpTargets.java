@@ -22,6 +22,16 @@ public final class GcpTargets {
 
     private GcpTargets() {
     }
+    /**
+     * Target key of a FALLBACK-mode drift re-apply (D-23d-04): the target is the fallback configuration (the single
+     * {@code xas-standard} version on the original template), so the program creates no Spot template and keeps the
+     * Spot copy for the exit.
+     */
+    public static final String FALLBACK_REAPPLY = "fallbackReapply";
+    /** True when {@code target} is a FALLBACK-mode drift re-apply target. */
+    public static boolean isFallbackReapply(JsonNode target) {
+        return target != null && target.path(FALLBACK_REAPPLY).asBoolean(false);
+    }
 
     /** The {@code versions[]} to PATCH. */
     public static ArrayNode versions(GcpProgram p, String originalTemplate, String spotTemplate) {

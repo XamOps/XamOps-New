@@ -238,7 +238,7 @@ const AutoSpottingAdminOverview: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {[
           { label: 'Total Savings',         value: fmt(metrics?.totalSavings || 0),                          sub: 'All-time cost reduction',  icon: 'mdi:piggy-bank-outline', iconColor: '#D97706', iconBg: '#D9770614' },
-          { label: 'Active Spot Instances', value: String(metrics?.activeSpotInstances || 0),                sub: 'Currently running',        icon: 'mdi:server-outline',     iconColor: '#8B5CF6', iconBg: '#8B5CF614' },
+          { label: 'Optimizations today', value: String(metrics?.activeSpotInstances || 0),                sub: 'Successful today',        icon: 'mdi:server-outline',     iconColor: '#8B5CF6', iconBg: '#8B5CF614' },
         ].map((kpi) => (
           <div key={kpi.label} className="bg-white border border-[rgba(0,0,0,0.12)] rounded-xl shadow-sm p-5 relative overflow-hidden">
             <div className="absolute top-0 right-0 w-full h-full pointer-events-none opacity-[0.07]">

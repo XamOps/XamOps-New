@@ -1,7 +1,8 @@
 # XamPulse on Azure: plan
 
-Date: 2026-12-17. Status: P1a is on `main` behind `xampulse.azure.enabled` (off); P1b's code is built and tested,
-not released; P1c onwards not started. Based on `main` at `2524e28be`.
+Date: 2026-12-17. Status: P1a, P1b and P1c are on `main` behind `xampulse.azure.enabled`, which is off in prod and
+on in UAT since 2026-12-18. Agent 1.9.0 is published (`releases/1.9.0`, not `latest`) and only Azure VMs install it.
+P1d is under way on two UAT test VMs. Based on `main` at `2524e28be`.
 
 ## Goal
 
@@ -77,20 +78,26 @@ So the work is:
 
 ### 1.2 Installer
 
-- **Azure branch in `install-linux.sh`.**
-  - Read the identity from Azure's metadata service.
-  - Ask desired state with `provider=azure&subscriptionId=…&vmId=…`.
-  - Keep the same release signature check, the same systemd unit and the same sandbox.
-  - Served at `/agentinstall/xampulse.sh`, as now.
+- **A separate `install-linux-azure.sh`** (changed in P1c from "a branch in `install-linux.sh`").
+  - The AWS installer is embedded byte for byte in four CloudFormation templates, and each account's template hash is
+    stored. Any edit to it would flag every AWS stack as out of date, so it stays untouched.
+  - The Azure file shares every section with it except the header, the identity and the login-owner check, plus a new
+    re-check section. A test fails if a shared section drifts.
+  - Identity from Azure's metadata service (`subscriptionId`, `vmId`; no proxy, `Metadata: true`).
+  - Desired state is asked with the same parameters as on AWS: `accountId=<subscription>&instanceId=az-<vmId>`.
+  - Same release signature check, systemd unit and sandbox.
+  - Served at `/agentinstall/xampulse-azure.sh`, only while the flag is on (404 otherwise).
 - **How it runs.**
   - Setup generates an Azure Cloud Shell command for the chosen VMs: `az vm run-command invoke … --command-id RunShellScript`.
   - It also offers a one-line `curl` for a single VM.
   - The customer runs it, so XamOps keeps Reader only.
 - **Staying in step without SSM.**
   - On AWS, the SSM association re-runs the installer, which handles updates, the tracer on/off and removal.
-  - On Azure, the installer leaves a local reconcile script plus a systemd timer (at boot, then daily).
-  - The reconcile script is installed once and never downloaded again. It only fetches signed release files and the
-    INSTALL/SKIP answers, so the customer reviews one fixed script.
+  - On Azure, the installer copies itself to `/usr/local/lib/xampulse/xampulse-azure-install.sh` and adds a systemd
+    timer (2 minutes after boot, then every 30 minutes, up to 5 minutes' jitter). Changed in P1c from "daily", so
+    a tracer switch or a removal from the plan lands within the half hour, as SSM's does on AWS.
+  - The copy is never downloaded again. It only fetches signed release files and the INSTALL/SKIP answers, so the
+    customer reviews one fixed script. A SKIP answer leaves the timer in place, so adding the VM back later works.
   - Removing a VM from the plan then uninstalls the agent there, as on AWS.
 
 ### 1.3 Backend (`xamops-service`)
@@ -308,5 +315,64 @@ Each step ends with a check on UAT and your OK before the next.
    - For P1c: ThrottleRadar and the alert wording say "AWS will … this Spot instance" and "EC2 issued …". Azure hosts
      need their own wording ("Azure will evict this Spot VM").
 3. **P1c installer and screens:** installer branch, reconcile timer, desired state, Setup "Add Azure VMs", host screens.
+   - Status 2026-12-18: backend, installer and screens on `main`, flag off.
+     - The installer is a separate file (see 1.2), with a 30-minute re-check.
+     - Desired state answers `UNKNOWN` (the installer changes nothing) for an `az-` host while the flag is off or no
+       Azure release is named, never `SKIP`, so turning the flag off never uninstalls anything.
+     - The Azure release is its own setting, `xampulse.release.azure-version` (`XAMPULSE_RELEASE_AZURE_VERSION`). With
+       it empty, Azure VMs get the stable release only if it is 1.9.0 or later. The auto-halt compares EC2 servers
+       only, and the heartbeat never offers an Azure VM the AWS upgrade.
+     - Azure setup: `GET /accounts/{id}/azure/setup` and `PUT /azure/plan`. The plan takes VM ids, keeps one
+       `INSTANCES` row per location, refuses non-Linux VMs and ids Azure did not list, and answers 409 until the first
+       VM list has been read. The commands are a Cloud Shell loop over `az vm run-command invoke`, a one-VM `curl`, and an
+       uninstall. Names outside Azure's resource-group and VM-name rules are left out of the command, not quoted.
+     - The account state comes from the agents (no stack): PLANNED, VERIFYING, then CONNECTED or DEGRADED.
+     - A deleted VM's incidents close after three complete lists that lack it.
+     - Spot and maintenance wording on Azure hosts says Azure and Scheduled Events, never EC2.
+     - Read errors from Azure are shown as SIGN_IN, ACCESS, THROTTLED or UNAVAILABLE with XamOps' own text, never
+       Azure's message.
+     - Not yet checked against real Azure: the power-state read (`statusOnly` list). P1d checks it.
+   - After `/code-review high`:
+     - Throttle Radar answers for Azure VMs (`/hosts/{id}/limits`), from the agent's data only; the AWS view and
+       CloudWatch routes stay EC2-only.
+     - Agents lists planned and enrolled Azure VMs even while the VM list is missing, so a collection change never 404s.
+     - A plan that only keeps or drops planned VMs needs no VM list, so it can be trimmed while Azure cannot be read.
+     - The Cloud Shell command can be absent; Setup then says so, and it names the planned VMs the command leaves out.
+     - A deleted VM's miss counts once per read of the list (the list is kept while reads fail), so three misses are
+       three reads.
+     - A pre-release of 1.9.0 (`1.9.0-rc1`) is not 1.9.0 or later.
+     - Screens: Setup has an Azure branch (no Storage or Trust), Hosts and Host 360 label Azure VMs, link the portal and
+       have no AWS section, and the Overview timeline and plain-English search take `az-` hosts.
 4. **P1d verification:** real VMs on UAT, screenshots, then the flag on in prod.
+   - 2026-12-18, setup: UAT has `XAMPULSE_AZURE_ENABLED=true` and `XAMPULSE_RELEASE_AZURE_VERSION=1.9.0`. Two Ubuntu
+     22.04 test VMs are in the plan. The VM list, plan and Cloud Shell command worked as built.
+   - Found on the first install: every real proof was refused (`signature does not verify or is not PKCS#7`). Azure's
+     PKCS#7 has no signed attributes and puts `sha256WithRSAEncryption` in the digest algorithm fields, and
+     BouncyCastle cannot make a digest from that. The verifier now checks such a signature itself, as RSA with SHA-2
+     over the content (RFC 5652, 5.4). Signatures with signed attributes keep BouncyCastle's check. `AzureTestPki`
+     builds Azure's exact layout. `AzureAttestationRealDocumentTest` passes on a real capture (kept out of the
+     repository). The refusal is a 403, so the agent turned itself off. The re-check clears the marker on INSTALL.
+   - Also found: the installer started the re-check timer with `OnBootSec=2min`, which fires at once on a VM that has
+     been up longer than that. A second run then raced the first on `/opt/xampulse/*.new` and both failed. The
+     installer now takes a lock (`flock` on `/run/xampulse-install.lock`; a second run waits up to 15 minutes). The
+     timer's first run is 30 minutes after it starts (`OnActiveSec`), and the timer version is 2, so VMs rewrite it.
+   - With both fixed (`1550c9803`), the two VMs enrolled and reported on 1.9.0.
+   - Found: no Docker source. Only the EC2 wizard saves a Docker row, the Azure plan saves SYSTEM only, and Sources
+     could not add one, so container figures and container logs never ran. Sources now offers DOCKER whenever an
+     account has none, and shows SYSTEM on when nothing is saved, as the agent collects it (`dd8e25acb`).
+   - Found: Docker installed after the agent. The agent reaches Docker only through the `docker` group, which the
+     install adds only when the group already exists, and a run that finds the agent up to date stops before that.
+     The Azure installer now adds groups that appeared since, after the lock, and try-restarts a running agent
+     (`fb7b6ef76`). Containers then showed the test container. **EC2 keeps this gap**: its installer is embedded in
+     the CloudFormation templates, so the fix there is a separate change.
+   - Found: Azure VMs were named by their host id everywhere (Hosts showed `az-<vmId>` twice) and alert emails would
+     not have named the VM, because names, sizes, states and tags came only from the EC2 inventory. `AzureHostFacts`
+     reads them from the cached VM list. Host rows (Hosts, host page, Overview, Infrastructure, the name lookups of
+     Logs and Containers) and `HostNames` (alerts) use it, Hosts marks `deallocated` like EC2's `stopped`, and the
+     infrastructure map says "Azure reports the VM ..." for one that is not running. Containers names the host
+     (both clouds).
+   - Found: the infrastructure map called an Azure VM an EC2 instance. Every host stays an `EC2_INSTANCE` inside the
+     map (that type keys its containers, processes and connections), but the screen now says "Azure VM", the host
+     coverage row is "Azure VMs" (or "Servers (EC2 instances and Azure VMs)"), the detail says "State (Azure)", and
+     the Systems Manager "Enable deep monitoring" is never offered for an Azure VM.
 5. **Phases 2, 3 and 4**, in that order unless you choose otherwise.

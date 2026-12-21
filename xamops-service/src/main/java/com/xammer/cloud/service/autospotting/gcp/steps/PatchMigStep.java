@@ -96,6 +96,10 @@ public final class PatchMigStep extends GcpStep {
 
     @Override
     public String describeIntent(StepContext ctx) {
+        if (!program.compensation() && GcpTargets.isFallbackReapply(program.target())) {
+            return "Point the instance group back at your original template only, as in fallback. New instances are "
+                    + "created first and old ones removed after, so capacity never drops.";
+        }
         return program.compensation()
                 ? "Point the instance group back at its previous template, replacing instances one batch at a time, "
                 + "new ones first, so capacity never drops."

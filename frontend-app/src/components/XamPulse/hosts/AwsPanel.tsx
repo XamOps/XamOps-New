@@ -156,7 +156,8 @@ export const AwsPanel: React.FC<{ accountId: number; instanceId: string }> = ({ 
     mutationFn: () => xampulseApi.refreshHostCloudWatch(accountId, instanceId, ctx.from, ctx.to),
     onSuccess: (v) => { client.setQueryData(cwKey, v); },
   });
-  if (!live) return null;
+  // Only EC2 instances have an AWS view; an Azure VM (az-…) has none.
+  if (!live || !instanceId.startsWith('i-')) return null;
   const v = refresh.data ?? stored.data;
   // Same rule as CloudWatchViewService.specs: 11 instance metrics, 4 more for burstable types, 10 per volume plus
   // BurstBalance only where it exists (gp2, st1, sc1).

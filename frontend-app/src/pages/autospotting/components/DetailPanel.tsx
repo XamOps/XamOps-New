@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type RefObject } from 'react';
 import { Icon } from '@iconify/react';
 import { Tab, TabList, Tabs } from 'react-aria-components';
 import type { AutoSpottingConfig, GroupDetail, GroupRow } from '../../../api/autospottingApi';
@@ -11,7 +11,7 @@ import SavingsTab from './SavingsTab';
 import AuditTab from './AuditTab';
 import ErrorPanel from './ErrorPanel';
 import { PAUSED_REASON } from './reasons';
-import { BTN_PRIMARY, BTN_SECONDARY, CARD, MUTED, Notice } from './theme';
+import { BTN_PRIMARY, BTN_SECONDARY, MUTED, Notice } from './theme';
 
 export type TabId = 'config' | 'progress' | 'history' | 'savings' | 'audit';
 const TABS: Array<{ id: TabId; label: string }> = [
@@ -76,6 +76,10 @@ export function disabledReason(
   provider: string,
 ): string | null {
   if (action.kind === 'legacyDisable') return null;
+  // D-23d-05: GCP has no Accept as baseline operation yet; the backend refuses the plan (AS_KIND_NOT_SUPPORTED).
+  if (action.planKind === 'ACCEPT_BASELINE' && provider.toUpperCase() === 'GCP') {
+    return 'Accept as baseline is not available for Google Cloud yet. Re-apply or revert instead.';
+  }
   const p = config?.providers?.[provider];
   if (!p || !p.enabled) return `AutoSpotting changes for ${provider} aren't available yet.`;
   if (action.conversion) {
@@ -101,6 +105,10 @@ interface DetailPanelProps {
   /** GCP: review a rolling-update policy edit as a plan. */
   onEditPolicy?: (kind: string, policyEdit: Record<string, unknown>) => void;
   onClose: () => void;
+  /** Attached to the close X so the drawer can focus it on open. */
+  closeRef?: RefObject<HTMLButtonElement | null>;
+  /** Id of the group name heading, which names the drawer dialog. */
+  titleId?: string;
   /** The current plan's `current` block, when a plan has been read. */
   current?: Record<string, unknown> | null;
 }
@@ -118,6 +126,8 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   onAction,
   onEditPolicy,
   onClose,
+  closeRef,
+  titleId,
   current,
 }) => {
   const providerCfg = config?.providers?.[adapter.provider];
@@ -135,16 +145,17 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   const showError = row.state === 'FAILED' || drift;
 
   return (
-    <aside aria-label={`${row.name} details`} className={`${CARD} p-5 text-[13px] text-[rgba(0,0,0,0.88)]`}>
+    <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-6 text-[13px] text-[rgba(0,0,0,0.88)] [overflow-wrap:anywhere]">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="truncate text-[15px] font-semibold">{row.name}</h2>
+          <h2 id={titleId} className="break-words text-[16px] font-semibold">{row.name}</h2>
           <div className="mt-1.5">
             <StateBadge row={row} />
           </div>
         </div>
         <button
           type="button"
+          ref={closeRef}
           onClick={onClose}
           aria-label="Close"
           title="Close"
@@ -189,9 +200,9 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
         <p className={`mt-2 text-[11px] ${MUTED}`}>Adopt and Revert are not available yet for converted groups.</p>
       )}
 
-      {/* The AriaTabGroup underline style, compacted to fit the panel width. */}
+      {/* The AriaTabGroup underline style, spanning the drawer width. */}
       <Tabs selectedKey={tab} onSelectionChange={k => onTab(String(k) as TabId)}>
-        <TabList aria-label="Group details" className="-mx-5 mt-4 flex gap-0.5 overflow-x-auto overflow-y-hidden border-b border-gray-200 px-3">
+        <TabList aria-label="Group details" className="-mx-6 mt-4 flex gap-0.5 overflow-x-auto overflow-y-hidden border-b border-gray-200 px-4">
           {TABS.map(t => (
             <Tab
               key={t.id}
@@ -240,7 +251,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
         {tab === 'savings' && <SavingsTab row={row} accountId={accountId} />}
         {tab === 'audit' && <AuditTab operationId={operationId} />}
       </div>
-    </aside>
+    </div>
   );
 };
 

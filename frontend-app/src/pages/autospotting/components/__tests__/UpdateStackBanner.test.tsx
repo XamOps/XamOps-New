@@ -8,7 +8,7 @@ const old: StackCapabilities = {
   templateVersion: 'rw-2026.10.1',
   latestVersion: 'rw-2026.11.1',
   updateRequired: true,
-  missing: [{ code: 'AS_EVENTS_MULTI_REGION', label: 'events from every region' }],
+  missing: [{ code: 'AS_EVENTS_MULTI_REGION', label: 'events from every region', requiredForConversion: true }],
 };
 
 describe('UpdateStackBanner', () => {
@@ -19,6 +19,23 @@ describe('UpdateStackBanner', () => {
     expect(screen.getByRole('status')).toHaveTextContent('rw-2026.11.1');
   });
 
+  it('says "to convert groups" only when a missing capability is needed to convert', () => {
+    render(<UpdateStackBanner capabilities={old} onUpdate={() => {}} consoleHref="/x" />);
+    expect(screen.getByRole('status')).toHaveTextContent('to convert groups');
+  });
+  it('does not say groups cannot convert when only a non-conversion capability is missing (23b Low 6)', () => {
+    const lookupOnly: StackCapabilities = {
+      ...old,
+      templateVersion: 'rw-2026.11.1',
+      latestVersion: 'rw-2026.11.2',
+      missing: [{ code: 'AS_EVENTS_TAG_LOOKUP', label: 'event lookup of terminated instances', requiredForConversion: false }],
+    };
+    render(<UpdateStackBanner capabilities={lookupOnly} onUpdate={() => {}} consoleHref="/x" />);
+    const text = screen.getByRole('status').textContent ?? '';
+    expect(text).toContain('event lookup of terminated instances');
+    expect(text).not.toContain('to convert groups');
+    expect(text).toContain('Converting groups');
+  });
   it('offers the change set path and the console path', () => {
     const onUpdate = vi.fn();
     render(<UpdateStackBanner capabilities={old} onUpdate={onUpdate} consoleHref="/account-manager" />);
@@ -41,5 +58,18 @@ describe('UpdateStackBanner', () => {
     expect(container).toBeEmptyDOMElement();
     rerender(<UpdateStackBanner capabilities={undefined} onUpdate={() => {}} consoleHref="/x" />);
     expect(container).toBeEmptyDOMElement();
+  });
+  it('says it is checking, and does not say to update, when the version is not recorded and the stack was not read (D-23d-03)', () => {
+    render(
+      <UpdateStackBanner
+        capabilities={{ ...old, templateVersion: null, updateRequired: false, missing: [], versionStatus: 'UNVERIFIED' }}
+        onUpdate={() => {}}
+        consoleHref="/x"
+      />,
+    );
+    const text = screen.getByRole('status', { name: 'Checking stack version' }).textContent ?? '';
+    expect(text).toContain('not recorded');
+    expect(text).toContain('checking');
+    expect(screen.queryByRole('button', { name: 'Update stack' })).toBeNull();
   });
 });

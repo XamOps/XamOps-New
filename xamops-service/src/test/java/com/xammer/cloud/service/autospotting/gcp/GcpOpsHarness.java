@@ -184,6 +184,76 @@ final class GcpOpsHarness implements AutoCloseable {
         return id;
     }
 
+    /** The account the harness plans and confirms for (id 3, client 1). */
+    com.xammer.cloud.domain.CloudAccount harnessAccount() {
+        com.xammer.cloud.domain.CloudAccount account = f.accounts.findById(3L).orElseThrow();
+        com.xammer.cloud.domain.Client client = new com.xammer.cloud.domain.Client();
+        client.setId(1L);
+        account.setClient(client);
+        return account;
+    }
+
+    /**
+     * A plan through the real {@link com.xammer.cloud.service.autospotting.core.plan.PlanService} as the API makes it;
+     * {@code profileId} null is the body the UI's "Re-apply" sends (kind and group only).
+     */
+    com.xammer.cloud.domain.autospotting.SpotPlan planThroughService(OperationKind kind, String profileId) {
+        var service = new com.xammer.cloud.service.autospotting.core.plan.PlanService(ctx.getBean(SpotPlanRepository.class),
+                ctx.getBean(SpotGroupRepository.class), ctx.getBean(SpotOperationRepository.class),
+                new ProviderRegistry(List.of(provider())),
+                org.mockito.Mockito.mock(com.xammer.cloud.service.autospotting.core.plan.FeeBasisResolver.class),
+                org.mockito.Mockito.mock(com.xammer.cloud.service.autospotting.core.plan.RevertPreconditions.class),
+                ctx.getBean(SwitchService.class),
+                org.mockito.Mockito.mock(com.xammer.cloud.service.autospotting.core.switches.AutoSpottingSwitchProperties.class),
+                ctx.getBean(GroupLifecycleService.class), Duration.ofMinutes(15));
+        var tx = new org.springframework.transaction.support.TransactionTemplate(
+                ctx.getBean(org.springframework.transaction.PlatformTransactionManager.class));
+        tx.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        return tx.execute(st -> service.createPlan(harnessAccount(), null,
+                new com.xammer.cloud.service.autospotting.core.plan.PlanService.CreateCommand(kind, f.groupId, null,
+                        profileId, false, null, "hash-" + UUID.randomUUID(), "tester")));
+    }
+
+    /** Confirm a stored plan through ConfirmService, acknowledging every warning it lists; the op becomes {@link #opId}. */
+    UUID confirmPlan(UUID planId) {
+        String ids = jdbc.queryForObject("SELECT warning_ids::text FROM spot_plan WHERE id = ?", String.class, planId);
+        List<String> warningIds = new java.util.ArrayList<>();
+        if (ids != null) {
+            try {
+                GcpConversionFixture.JSON.readTree(ids).forEach(n -> warningIds.add(n.asText()));
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        var authorization = org.mockito.Mockito.mock(com.xammer.cloud.service.autospotting.core.AutoSpottingAuthorization.class);
+        org.mockito.Mockito.when(authorization.authorizeConfirm(org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new com.xammer.cloud.service.autospotting.core.AutoSpottingAuthorization.Decision(true,
+                        com.xammer.cloud.service.autospotting.core.AutoSpottingAuthorization.Role.CLIENT_OWNER,
+                        AutoSpottingAuditWriter.Actor.user(100L, "ROLE_USER"), false, null, null, null));
+        var confirm = new com.xammer.cloud.service.autospotting.core.plan.ConfirmService(
+                ctx.getBean(SpotPlanRepository.class), ctx.getBean(SpotGroupRepository.class),
+                ctx.getBean(SpotOperationRepository.class), store,
+                ctx.getBean(com.xammer.cloud.service.autospotting.core.ops.PreemptionService.class), authorization,
+                new com.xammer.cloud.service.autospotting.core.plan.RevertPreconditions(
+                        org.mockito.Mockito.mock(com.xammer.cloud.service.autospotting.core.switches.AutoSpottingSwitchProperties.class)),
+                ctx.getBean(SwitchService.class),
+                org.mockito.Mockito.mock(com.xammer.cloud.service.autospotting.core.switches.AutoSpottingSwitchProperties.class),
+                new ProviderRegistry(List.of(provider())), ctx.getBean(AutoSpottingAuditWriter.class),
+                org.mockito.Mockito.mock(com.xammer.cloud.service.autospotting.notify.AutoSpottingNotificationService.class));
+        com.xammer.cloud.security.ClientUserDetails user = new com.xammer.cloud.security.ClientUserDetails("owner", "x",
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER")), 1L, 100L, "t");
+        var result = new org.springframework.transaction.support.TransactionTemplate(
+                ctx.getBean(org.springframework.transaction.PlatformTransactionManager.class))
+                .execute(status -> confirm.confirm(harnessAccount(), user, planId,
+                        new com.xammer.cloud.service.autospotting.core.plan.ConfirmService.ConfirmCommand(
+                                jdbc.queryForObject("SELECT version FROM spot_plan WHERE id = ?", Integer.class, planId),
+                                warningIds, false, null, false, "k-" + planId, "h-" + planId)));
+        opId = result.operationId();
+        return opId;
+    }
+
     void claimAndRun() {
         store.claimForRun(opId);
         runner.runClaimed(lease, opId);

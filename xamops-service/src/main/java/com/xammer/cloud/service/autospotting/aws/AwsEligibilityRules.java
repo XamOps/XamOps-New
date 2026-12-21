@@ -195,7 +195,13 @@ public final class AwsEligibilityRules {
                             String.valueOf(d)));
                 }
             });
-            sig("COMMITMENT_UTILIZATION", in.commitment(), blockers, deferred, c -> {
+            if (in.commitment() instanceof Sig.Failed<CommitmentInfo>) {
+                // Advisory only (D-23d-01): no Cost Explorer (never enabled, an SCP denying ce:*, throttling) must not
+                // stop a conversion. The customer is told and acknowledges; it is never read as "utilization is fine".
+                warnings.add(warning("COMMITMENT_UTILIZATION",
+                        "XamOps couldn't read Reserved Instance or Savings Plans utilization, so it can't tell whether"
+                                + " moving to Spot would leave commitments unused.", "unreadable"));
+            } else sig("COMMITMENT_UTILIZATION", in.commitment(), blockers, deferred, c -> {
                 if (c.utilizationPercent() != null && c.utilizationPercent() < c.thresholdPercent()) {
                     warnings.add(warning("COMMITMENT_UTILIZATION",
                             "Reserved Instance or Savings Plans utilization is below " + fmt(c.thresholdPercent())

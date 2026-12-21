@@ -13,17 +13,19 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.any;
 
-/** DLQ listing (no bodies), replay by move task, the FIFO re-send fallback and one replay at a time. */
+/** DLQ listing (no bodies), replay in place with the original sender (D-23d-06) and one replay at a time. */
 public class AwsEventDlqServiceTest {
 
     private final FakeSqsClient sqs = new FakeSqsClient();
     private final AutoSpottingAuditWriter audit = mock(AutoSpottingAuditWriter.class);
+    private final AwsEventProcessor processor = mock(AwsEventProcessor.class);
     private AwsEventDlqService service;
 
     @BeforeEach
     void setUp() {
         service = new AwsEventDlqService(sqs, new AwsEventProperties(false, true, FakeSqsClient.QUEUE_URL, true),
-                new ObjectMapper(), audit, txManager());
+                new ObjectMapper(), audit, txManager(), processor, null);
+        org.mockito.Mockito.when(processor.process(any(), any(), any())).thenReturn(AwsEventProcessor.Outcome.APPLIED);
         sqs.dlq.add(msg("e1", "acct-111111111111-ap-south-1"));
         sqs.dlq.add(msg("e2", "acct-222222222222-ap-south-1"));
     }
@@ -54,14 +56,35 @@ public class AwsEventDlqServiceTest {
     }
 
     @Test
-    void redriveStartsAMoveTaskAndAuditsTheReason() {
+    void redriveProcessesEachDlqMessageWithItsOriginalSenderDeletesItAndAudits() {
         AwsEventDlqService.RedriveResult r = service.redrive("replay after fix", Actor.system());
-        assertThat(r.mode()).isEqualTo("MOVE_TASK");
+        assertThat(r.mode()).isEqualTo("REPLAY");
+        assertThat(r.moved()).isEqualTo(2);
         assertThat(sqs.dlq).isEmpty();
-        assertThat(sqs.queue).hasSize(2);
+        assertThat(sqs.queue).as("nothing is moved or re-sent").isEmpty();
+        assertThat(sqs.calls).doesNotContain("startMoveTask").noneMatch(c -> c.startsWith("send:"));
+        verify(processor, org.mockito.Mockito.times(2)).process(any(), org.mockito.ArgumentMatchers.eq("AROAX:s"), any());
         verify(audit).write(any());
     }
-
+    @Test
+    void aMessageLeftForRetryStaysInTheDlq() {
+        org.mockito.Mockito.when(processor.process(any(), any(), any()))
+                .thenReturn(AwsEventProcessor.Outcome.APPLIED, AwsEventProcessor.Outcome.RETRY);
+        AwsEventDlqService.RedriveResult r = service.redrive("replay", Actor.system());
+        assertThat(r.moved()).isEqualTo(1);
+        assertThat(r.kept()).isEqualTo(1);
+        assertThat(sqs.dlq).hasSize(1);
+    }
+    @Test
+    void aMessageThatThrowsDoesNotStopTheReplayOfTheOthers() {
+        org.mockito.Mockito.when(processor.process(any(), any(), any()))
+                .thenThrow(new IllegalStateException("poison"))
+                .thenReturn(AwsEventProcessor.Outcome.APPLIED);
+        AwsEventDlqService.RedriveResult r = service.redrive("replay", Actor.system());
+        assertThat(r.moved()).isEqualTo(1);
+        assertThat(r.kept()).isEqualTo(1);
+        assertThat(sqs.dlq).hasSize(1);
+    }
     @Test
     void aRunningMoveTaskIs409RedriveInProgress() {
         sqs.moveTaskRunning = true;
@@ -69,24 +92,13 @@ public class AwsEventDlqServiceTest {
                 .isInstanceOfSatisfying(AutoSpottingApiException.class,
                         e -> assertThat(e.getCode()).isEqualTo("REDRIVE_IN_PROGRESS"));
         assertThat(sqs.moveTasksStarted).isZero();
+        assertThat(sqs.dlq).hasSize(2);
     }
-
-    @Test
-    void whenFifoMoveTasksAreUnsupportedItResendsWithTheOriginalGroupAndAFreshDedupId() {
-        sqs.moveTaskUnsupported = true;
-        AwsEventDlqService.RedriveResult r = service.redrive("v-aws-14", Actor.system());
-        assertThat(r.mode()).isEqualTo("RESEND");
-        assertThat(r.moved()).isEqualTo(2);
-        assertThat(sqs.dlq).isEmpty();
-        assertThat(sqs.sent).extracting(s -> s.messageGroupId())
-                .containsExactly("acct-111111111111-ap-south-1", "acct-222222222222-ap-south-1");
-        assertThat(sqs.sent).extracting(s -> s.messageDeduplicationId()).doesNotContain("e1", "e2");
-    }
-
     @Test
     void aRefusedQueueIsNeverListedOrReplayed() {
         AwsEventDlqService prodInUat = new AwsEventDlqService(sqs, new AwsEventProperties(false, true,
-                "https://sqs.ap-south-1.amazonaws.com/1/xamops-autospotting-events.fifo", true), new ObjectMapper(), audit, txManager());
+                "https://sqs.ap-south-1.amazonaws.com/1/xamops-autospotting-events.fifo", true), new ObjectMapper(), audit, txManager(),
+                processor, null);
         assertThat(prodInUat.summary().configured()).isFalse();
         assertThatThrownBy(() -> prodInUat.redrive("x", Actor.system())).isInstanceOf(AutoSpottingApiException.class);
         assertThat(sqs.calls).isEmpty();

@@ -10,6 +10,8 @@ import com.xammer.cloud.xampulse.exception.XamPulseException;
 import com.xammer.cloud.xampulse.service.aws.CloudWatchViewService;
 import com.xammer.cloud.xampulse.service.aws.Ec2FactsService;
 import com.xammer.cloud.xampulse.service.platform.AuditService;
+import com.xammer.cloud.xampulse.service.platform.HostIds;
+import com.xammer.cloud.xampulse.service.platform.XpClouds;
 import com.xammer.cloud.xampulse.service.query.QueryScope;
 import com.xammer.cloud.xampulse.service.query.QueryScopeFactory;
 import com.xammer.cloud.xampulse.service.query.XamPulseAccessGuard;
@@ -100,6 +102,14 @@ public class XamPulseEc2Controller {
                                @RequestParam Long accountId, @RequestParam(required = false) String region,
                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        if (HostIds.isAzure(instanceId)) {
+            // An Azure VM: the radar reads only what its agent sent (Scheduled Events, kernel and container limits).
+            // There are no EC2 facts to sharpen the wording, and AWS is never asked.
+            if (!XpClouds.isAzure(guard.requireWatchable(user, accountId))) {
+                throw XamPulseException.notFound();
+            }
+            return radar.limits(user, accountId, instanceId, from, to, Optional.empty());
+        }
         CloudAccount account = awsAccount(user, accountId, instanceId);
         Optional<XpEc2Facts> f;
         try {

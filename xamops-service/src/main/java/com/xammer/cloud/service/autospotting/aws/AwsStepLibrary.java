@@ -40,8 +40,8 @@ import java.util.Optional;
  * </pre>
  *
  * <p>Persisted {@code seq} equals the position in the list for the forward leg, so {@link WriteMarkerStep}
- * reads its own attempt count by position. The fallback kinds (FALLBACK_ENTER/EXIT) and
- * ACCEPT_BASELINE belong to later phases and are refused here.
+ * reads its own attempt count by position. The fallback kinds (FALLBACK_ENTER/EXIT) are built by
+ * {@link AwsFallbackPrograms}; ACCEPT_BASELINE is the one-step DB-only FINALIZE_BASELINE program.
  */
 @Component
 public class AwsStepLibrary {
@@ -57,6 +57,11 @@ public class AwsStepLibrary {
     /** The program for a conversion operation (forward leg or PRIOR_CONFIG compensation leg). */
     public StepProgram program(OperationContext op) {
         AwsProgram p = programOf(op);
+        if (op.kind() == OperationKind.ACCEPT_BASELINE) {
+            // DB only (design-core.md 5.2): one read-only step; the runner records the baseline when it ends.
+            return new StepProgram(List.of(new com.xammer.cloud.service.autospotting.aws.steps.FinalizeBaselineStep(
+                    services, p)));
+        }
         if (p.compensation() && !p.config().has("shape")) {
             return noPrior(p);
         }
@@ -83,13 +88,15 @@ public class AwsStepLibrary {
     /** True for the kinds this library builds a program for. */
     public static boolean supports(OperationKind kind) {
         return kind == OperationKind.ENABLE || kind == OperationKind.ADOPT
-                || kind == OperationKind.CONFIG_APPLY || kind == OperationKind.PROFILE_CHANGE;
+                || kind == OperationKind.CONFIG_APPLY || kind == OperationKind.PROFILE_CHANGE
+                || kind == OperationKind.ACCEPT_BASELINE;
     }
 
     private AwsProgram programOf(OperationContext op) {
         if (!supports(op.kind())) {
-            throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_PROVIDER_NOT_READY",
-                    "This AWS operation is not available yet.");
+            // Not "switched off": this kind has no AWS program, so waiting can never help (D-23d-05).
+            throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_KIND_NOT_SUPPORTED",
+                    "This AWS operation is not available.");
         }
         SpotGroup g = op.group();
         String[] parts = split(g.getGroupKey());

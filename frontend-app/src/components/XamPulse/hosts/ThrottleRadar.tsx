@@ -6,7 +6,7 @@ import type { XpHostLimits, XpLimitFinding, XpLimitSignal } from '../../../types
 import { ErrorState, SkeletonBlock } from '../ui/ui';
 import { formatBytes } from '../../../utils/xampulse/format';
 
-const SOURCE_LABEL: Record<XpLimitFinding['source'], string> = { AWS: 'AWS limit', KERNEL: 'Kernel', CONTAINER: 'Container limit' };
+const SOURCE_LABEL: Record<XpLimitFinding['source'], string> = { AWS: 'AWS limit', AZURE: 'Azure notice', KERNEL: 'Kernel', CONTAINER: 'Container limit' };
 
 /** Evidence values by their name: shares (0..1) as percent, *_pct already percent, rates per second, counts whole. */
 export function formatEvidence(key: string, v: number): string {
@@ -24,7 +24,7 @@ export const evidenceLabel = (key: string): string => key.replace(/_(pct|bytes)$
 export const LimitFinding: React.FC<{ f: XpLimitFinding }> = ({ f }) => (
   <div className={`xp-banner xp-banner--${f.severity === 'CRITICAL' ? 'crit' : f.severity === 'WARNING' ? 'warn' : 'info'} xp-radar__finding`} role={f.severity === 'CRITICAL' ? 'alert' : undefined}>
     <div className="xp-row" style={{ gap: 8, flexWrap: 'wrap' }}>
-      <span className={`xp-pill xp-pill--${f.source === 'AWS' ? 'info' : 'nodata'}`}>{SOURCE_LABEL[f.source]}</span>
+      <span className={`xp-pill xp-pill--${f.source === 'AWS' || f.source === 'AZURE' ? 'info' : 'nodata'}`}>{SOURCE_LABEL[f.source] ?? f.source}</span>
       <strong style={{ fontWeight: 600 }}>{f.title}</strong>
     </div>
     <div className="xp-muted" style={{ fontSize: 12.5, marginTop: 4 }}>{f.detail}</div>

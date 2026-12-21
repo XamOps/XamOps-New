@@ -46,6 +46,8 @@ class AwsGroupListerTest {
     private final FakeAws ireland = new FakeAws();
     private final FakeAws virginia = new FakeAws();
     private final PricingClient pricing = mock(PricingClient.class);
+    private final AwsRevertProgramFactory revert = mock(AwsRevertProgramFactory.class);
+    private final List<com.xammer.cloud.domain.autospotting.SpotGroup> spineRows = new java.util.ArrayList<>();
 
     private AwsGroupLister lister(Duration budget, AwsViewSource views) {
         when(pricing.getProducts(any(GetProductsRequest.class)))
@@ -55,7 +57,7 @@ class AwsGroupListerTest {
         when(commitments.thresholdPercent()).thenReturn(80.0);
         when(commitments.utilization(any())).thenReturn(Optional.empty());
         GroupLookup lookup = mock(GroupLookup.class);
-        when(lookup.forAccount(any(), any())).thenReturn(List.of());
+        when(lookup.forAccount(any(), any())).thenReturn(spineRows);
         AwsGroupStatusReader status = new AwsGroupStatusReader();
         AwsEligibilityEvaluator evaluator = new AwsEligibilityEvaluator(views, status, new AwsPlanReader(prices),
                 mock(EligibilityCache.class), commitments, new AwsRegionCoverage() {
@@ -68,7 +70,7 @@ class AwsGroupListerTest {
                 prices, mock(AutoSpottingSwitchProperties.class),
                 new AwsProviderGate(mock(AutoSpottingSwitchProperties.class),
                         new com.xammer.cloud.service.autospotting.AutoSpottingFeatureFlags(false, false, false, false)),
-                mock(AwsStepLibrary.class), mock(AwsRevertProgramFactory.class),
+                mock(AwsStepLibrary.class), revert,
                 new AwsRolloutEvaluator(AwsRolloutProperties.defaults()),
                 new AwsFallbackRules(com.xammer.cloud.service.autospotting.core.FallbackProperties.defaults()),
                 mock(AwsFallbackPrograms.class), mock(AwsLaunchEventRecorder.class));
@@ -120,6 +122,36 @@ class AwsGroupListerTest {
         assertThat(mumbai.calls("getServiceQuota")).isZero();
     }
 
+    /** A drain-only-reverted row: XamOps' configuration is still on the group and its original snapshot is linked. */
+    private static com.xammer.cloud.domain.autospotting.SpotGroup configOnGroupRow(String key) {
+        com.xammer.cloud.domain.autospotting.SpotGroup g = new com.xammer.cloud.domain.autospotting.SpotGroup();
+        g.setId(java.util.UUID.randomUUID());
+        g.setGroupKey(key);
+        g.setState(com.xammer.cloud.domain.autospotting.GroupState.REVERTED);
+        g.setDesiredConfig("{\"configOnGroup\":true,\"configOnGroupReason\":\"PASSROLE_DENIED\"}");
+        g.setSnapshotId(java.util.UUID.randomUUID());
+        return g;
+    }
+    @Test
+    void theOriginalSnapshotIsLookedUpOncePerListNotOncePerRow() {
+        mumbai.happyPath(FakeAws.asg("a-asg").build(), FakeAws.asg("b-asg").build(), FakeAws.asg("c-asg").build());
+        ireland.happyPath(FakeAws.asg("d-asg").build());
+        virginia.happyPath();
+        regions("ap-south-1", "eu-west-1");
+        List.of("ap-south-1/a-asg", "ap-south-1/b-asg", "ap-south-1/c-asg", "eu-west-1/d-asg")
+                .forEach(k -> spineRows.add(configOnGroupRow(k)));
+        AwsGroupLister lister = lister(Duration.ofSeconds(10), (a, region) -> switch (region) {
+            case "ap-south-1" -> mumbai.view();
+            case "eu-west-1" -> ireland.view();
+            default -> virginia.view();
+        });
+        GroupListDto list = lister.list(account);
+        assertThat(list.items()).hasSize(4).allSatisfy(r -> assertThat(r.blockers())
+                .extracting(b -> b.code()).contains("CONFIG_STILL_ON_GROUP"));
+        // One batched read for the whole list, never a snapshot query per row (23b Low 7).
+        org.mockito.Mockito.verify(revert, org.mockito.Mockito.atMost(1)).originalReadable(any());
+        org.mockito.Mockito.verify(revert, org.mockito.Mockito.times(1)).readableOriginals(any());
+    }
     @Test
     void aRegionPastTheBudgetIsATimeoutAndTheResponseIsPartial() {
         mumbai.happyPath(FakeAws.asg("web-asg").build());

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL, enableable, filterResources, matchesStatus, networkModel, networkSummaries, relationsOf, statusCounts } from './infra';
+import { ALL, enableable, filterResources, matchesStatus, networkModel, networkSummaries, relationsOf, statusCounts, typeLabel, typeOptionLabel } from './infra';
 import { defaultRegions } from '../../components/XamPulse/setup/setupLogic';
 import type { XpInfraResource, XpInfrastructure, XpInstanceCandidate } from '../../types/xampulse';
 
@@ -88,5 +88,25 @@ describe('Enable deep monitoring preselects in the setup wizard', () => {
   });
   it('without a preselection selects every running managed instance, as before', () => {
     expect(defaultRegions(items)['ap-south-1'].ids).toEqual(['i-mon', 'i-db', 'i-other']);
+  });
+});
+
+describe('host type words', () => {
+  const vm = r({ resourceId: 'az-a1c2da5e-6fb0-4ee5-9686-f36de5768f6d', name: 'xp-test-1', resourceType: 'EC2_INSTANCE', visibility: 'OFFLINE', awsState: 'deallocated', source: 'AGENT' });
+  it('calls an Azure VM an Azure VM, though every host is an EC2_INSTANCE inside the map', () => {
+    expect(typeLabel(vm)).toBe('Azure VM');
+    expect(typeLabel(web)).toBe('EC2 instance');
+    expect(typeLabel(vol)).toBe('EBS volume');
+    expect(typeLabel({ resourceType: 'SOMETHING_NEW', resourceId: 'x' })).toBe('SOMETHING_NEW');
+  });
+  it('names the host type filter for the hosts it would show', () => {
+    expect(typeOptionLabel('EC2_INSTANCE', [web, db])).toBe('EC2 instance');
+    expect(typeOptionLabel('EC2_INSTANCE', [vm])).toBe('Azure VM');
+    expect(typeOptionLabel('EC2_INSTANCE', [web, vm])).toBe('Server (EC2 instance or Azure VM)');
+    expect(typeOptionLabel('EBS_VOLUME', [vm, vol])).toBe('EBS volume');
+  });
+  it('enables deep monitoring through Systems Manager only for EC2 instances', () => {
+    expect(enableable({ ...vm, visibility: 'DISCOVERED', awsState: 'running', agentStatus: 'NOT_INSTALLED', ssmOnline: true })).toBe(false);
+    expect(enableable({ ...db, ssmOnline: true })).toBe(true);
   });
 });

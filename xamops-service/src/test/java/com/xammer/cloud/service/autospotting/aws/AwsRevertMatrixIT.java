@@ -167,9 +167,18 @@ class AwsRevertMatrixIT {
         // F2/F3: share 100 with Spot still running. Auto Scaling won't replace them on its own (an unchanged update
         // starts nothing, and AD-01 rules out an instance refresh), so the plan is blocked (review High #2, option A).
         r.add(new Row("F2", GroupState.FAILED, "", true, Snap.R, Perm.OK, "share 100, spot running",
-                failed(blocked("REVERT_SPOT_STUCK", "FAILED", null, "still running at 100% On-Demand"))));
+                failed(blocked("REVERT_SPOT_STUCK", "FAILED", null, "Revert becomes available once they end"))));
         r.add(new Row("F3", GroupState.FAILED, "", true, Snap.R, Perm.PR, "share 100, spot running",
-                failed(blocked("REVERT_SPOT_STUCK", "FAILED", null, "still running at 100% On-Demand"))));
+                failed(blocked("REVERT_SPOT_STUCK", "FAILED", null, "Revert becomes available once they end"))));
+        // F4/F5 (scope-6 decision, 2026-11-27): FALLBACK and a hand-set ACTIVE at share 100 with Spot running are
+        // blocked the same way, and the blocker clears once the Spot instances end.
+        r.add(new Row("F4", GroupState.FALLBACK, null, true, Snap.R, Perm.OK, "share 100, spot running",
+                blocked("REVERT_SPOT_STUCK", "FALLBACK", null, "Revert becomes available once they end")));
+        r.add(new Row("F5", GroupState.ACTIVE, null, true, Snap.R, Perm.OK, "share 100, spot running",
+                blocked("REVERT_SPOT_STUCK", "ACTIVE", null, "Revert becomes available once they end")));
+        // F6 (23b Low 8): the ASG is gone from AWS; a FAILED group's blocked plan still carries REVERT_FROM_FAILED.
+        r.add(new Row("F6", GroupState.FAILED, "", true, Snap.R, Perm.OK, "asg gone",
+                failed(blocked("GROUP_NOT_FOUND", "FAILED", null))));
         // D: not managed / busy.
         r.add(new Row("D1", GroupState.UNMANAGED, null, false, Snap.M, Perm.OK, null, refusedAtPlan("NOT_MANAGED", "UNMANAGED")));
         r.add(new Row("D2", GroupState.REVERTING, null, true, Snap.R, Perm.OK, null, refusedAtPlan("AS_GROUP_BUSY", "REVERTING")));
@@ -294,6 +303,11 @@ class AwsRevertMatrixIT {
             }).when(h.f.aws.asg).describeScalingActivities(any(
                     software.amazon.awssdk.services.autoscaling.model.DescribeScalingActivitiesRequest.class));
         }
+        if ("asg gone".equals(row.setup())) {
+            doReturn(software.amazon.awssdk.services.autoscaling.model.DescribeAutoScalingGroupsResponse.builder()
+                    .autoScalingGroups(List.of()).build()).when(h.f.aws.asg).describeAutoScalingGroups(any(
+                    software.amazon.awssdk.services.autoscaling.model.DescribeAutoScalingGroupsRequest.class));
+        }
         if (row.drainOpen()) {
             h.f.spotInstances.add("i-3");
             h.f.spotInstances.add("i-4");
@@ -366,7 +380,8 @@ class AwsRevertMatrixIT {
                 assertThat(h.planStatus(plan.getId())).as("a refused plan does not stay OPEN").isEqualTo("STALE");
                 assertThat(h.jdbc.queryForObject("SELECT count(*) FROM spot_operation WHERE kind = 'REVERT'",
                         Integer.class)).as("no revert op").isEqualTo(opsBefore);
-                assertAfter(h, e);
+                // A refused revert changes nothing: configOnGroup is whatever the row had before.
+                assertAfter(h, e, row.cog() != null);
                 return;
             }
             assertThat(e.confirmed()).as("confirm accepted").isTrue();
@@ -407,7 +422,7 @@ class AwsRevertMatrixIT {
                 assertThat(h.groupState()).isEqualTo(e.endState());
                 return;
             }
-            assertAfter(h, e);
+            assertAfter(h, e, e.markersKept());
         }
     }
 
@@ -430,7 +445,7 @@ class AwsRevertMatrixIT {
                 .singleElement().satisfies(w -> assertThat(w.text()).contains("Contact support"));
     }
 
-    private static void assertAfter(AwsOpsHarness h, Expect e) {
+    private static void assertAfter(AwsOpsHarness h, Expect e, boolean configOnGroup) {
         assertThat(h.groupState()).as("end state").isEqualTo(e.endState());
         AutoScalingGroup g = h.f.group();
         assertThat(g.mixedInstancesPolicy() != null).as("XamOps' mixed policy left").isEqualTo(e.mip());
@@ -454,7 +469,7 @@ class AwsRevertMatrixIT {
         PlanOptions o = PlanOptions.forGroup(null, row);
         assertThat(AwsMaintenancePolicy.owns(row.getDesiredConfig())).as("owned-policy marker kept")
                 .isEqualTo(e.markersKept());
-        assertThat(o.configOnGroup()).as("configOnGroup").isEqualTo(e.markersKept());
+        assertThat(o.configOnGroup()).as("configOnGroup").isEqualTo(configOnGroup);
         if (e.cogReason() != null) {
             assertThat(o.configOnGroupReason()).as("configOnGroup reason").isEqualTo(e.cogReason());
         }

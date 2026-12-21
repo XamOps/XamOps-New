@@ -99,6 +99,14 @@ public final class VerifyPreconditionsStep extends AwsStep {
         EligibilityResult eligibility = AwsMaintenancePolicy.withoutOwnedBlocker(services.evaluator().evaluate(
                 account.get(), program.groupKey(), profileOf(), EvalMode.CONFIRM, allowBurstable, removing).result(),
                 AwsMaintenancePolicy.owns(program.config()));
+        if (program.kind() == com.xammer.cloud.domain.autospotting.OperationKind.CONFIG_APPLY
+                && program.percentAboveBase() == 100) {
+            // A fallback-mode drift re-apply targets the fallback configuration, which by definition runs no Spot
+            // above base: "no Spot at this size" is what it asks for, not a reason to stop (D-23d-04).
+            eligibility = new EligibilityResult(eligibility.blockers().stream()
+                    .filter(b -> !"PROFILE_NO_SPOT".equals(b.code()) && !"DESIRED_TOO_SMALL".equals(b.code())).toList(),
+                    eligibility.warnings(), eligibility.deferred());
+        }
         if (!eligibility.blockers().isEmpty()) {
             EligibilityResult.Check first = eligibility.blockers().get(0);
             if (first.errorKind() != null) {

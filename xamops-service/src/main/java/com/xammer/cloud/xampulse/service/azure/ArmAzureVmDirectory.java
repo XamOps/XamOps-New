@@ -1,10 +1,15 @@
 package com.xammer.cloud.xampulse.service.azure;
 
 import com.azure.core.credential.TokenCredential;
+import com.azure.core.exception.ClientAuthenticationException;
+import com.azure.core.exception.HttpResponseException;
 import com.azure.core.management.AzureEnvironment;
 import com.azure.core.management.profile.AzureProfile;
 import com.azure.identity.ClientSecretCredentialBuilder;
+import com.azure.core.util.Context;
 import com.azure.resourcemanager.AzureResourceManager;
+import com.azure.resourcemanager.compute.fluent.models.VirtualMachineInner;
+import com.azure.resourcemanager.compute.models.InstanceViewStatus;
 import com.azure.resourcemanager.compute.models.VirtualMachine;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
@@ -24,6 +29,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
@@ -49,6 +55,7 @@ import java.util.concurrent.RejectedExecutionException;
  *       "missing" only when a complete list, started at least a minute after the VM was first asked about, still does
  *       not have it; it then stays missing for ten minutes without further reads.</li>
  *   <li>A list cut off at {@link #MAX_VMS} never rules a VM missing.</li>
+ *   <li>Setup reads the whole list ({@link #list}); a read that fails keeps the older list and says why.</li>
  * </ul>
  */
 @Component("xpAzureVmDirectory")
@@ -95,6 +102,7 @@ public class ArmAzureVmDirectory implements AzureVmDirectory, DisposableBean {
     private final Cache<String, Instant> lastRead = Caffeine.newBuilder().expireAfterWrite(USABLE).maximumSize(1_000).build();
     private final Cache<String, Instant> firstMiss = Caffeine.newBuilder().expireAfterWrite(USABLE).maximumSize(50_000).build();
     private final Cache<String, Instant> ruledMissing = Caffeine.newBuilder().expireAfterWrite(USABLE).maximumSize(50_000).build();
+    private final Cache<String, ReadProblem> problems = Caffeine.newBuilder().expireAfterWrite(USABLE).maximumSize(1_000).build();
     private final Set<String> reading = ConcurrentHashMap.newKeySet();
 
     @Autowired
@@ -124,7 +132,7 @@ public class ArmAzureVmDirectory implements AzureVmDirectory, DisposableBean {
                 || account.getAzureSubscriptionId() == null || account.getAzureSubscriptionId().isBlank()) {
             return new Missing();
         }
-        String key = account.getId() + "/" + account.getAzureSubscriptionId().toLowerCase(Locale.ROOT);
+        String key = key(account);
         String id = vmId.toLowerCase(Locale.ROOT);
         String vmKey = key + "/" + id;
         Instant now = clock.instant();
@@ -164,6 +172,35 @@ public class ArmAzureVmDirectory implements AzureVmDirectory, DisposableBean {
         return new NotYet();
     }
 
+    @Override
+    public VmList list(CloudAccount account) {
+        if (account == null || account.getId() == null
+                || account.getAzureSubscriptionId() == null || account.getAzureSubscriptionId().isBlank()) {
+            return new VmList(List.of(), null, false, null);
+        }
+        String key = key(account);
+        Instant now = clock.instant();
+        Snapshot s = lists.getIfPresent(key);
+        if (s != null && olderThan(s.readAt(), USABLE, now)) {
+            s = null;
+        }
+        if (s == null || olderThan(s.readAt(), KEEP, now)) {
+            read(Target.of(account), key, now);
+        }
+        ReadProblem problem = problems.getIfPresent(key);
+        if (s == null) {
+            return new VmList(List.of(), null, false, problem);
+        }
+        List<AzureVm> vms = new ArrayList<>(s.byVmId().values());
+        vms.sort(Comparator.comparing((AzureVm v) -> String.valueOf(v.location()))
+                .thenComparing(v -> String.valueOf(v.name()), String.CASE_INSENSITIVE_ORDER));
+        return new VmList(List.copyOf(vms), s.readAt(), s.complete(), problem);
+    }
+
+    private static String key(CloudAccount account) {
+        return account.getId() + "/" + account.getAzureSubscriptionId().toLowerCase(Locale.ROOT);
+    }
+
     private static boolean olderThan(Instant at, Duration age, Instant now) {
         return Duration.between(at, now).compareTo(age) > 0;
     }
@@ -180,12 +217,16 @@ public class ArmAzureVmDirectory implements AzureVmDirectory, DisposableBean {
         lastRead.put(key, now);
         try {
             executor.execute(() -> {
+                Instant started = clock.instant();
                 try {
-                    Instant started = clock.instant();
                     Listing listing = lister.list(target);
                     lists.put(key, snapshot(listing, started));
+                    problems.invalidate(key);
                 } catch (RuntimeException e) {
-                    log.warn("XamPulse: Azure VMs of account {} could not be listed: {}", target.accountId(), e.getClass().getSimpleName());
+                    ReadProblem p = problemOf(e, started);
+                    problems.put(key, p);
+                    log.warn("XamPulse: Azure VMs of account {} could not be listed ({}): {}", target.accountId(), p.code(),
+                            e.getClass().getSimpleName());
                 } finally {
                     reading.remove(key);
                 }
@@ -193,6 +234,36 @@ public class ArmAzureVmDirectory implements AzureVmDirectory, DisposableBean {
         } catch (RejectedExecutionException e) {
             reading.remove(key);
         }
+    }
+
+    /** Why a read failed, from the exception's type and HTTP status; never Azure's own message (it can name the tenant). */
+    static ReadProblem problemOf(Throwable e, Instant at) {
+        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof ClientAuthenticationException) {
+                return signIn(at);
+            }
+            if (t instanceof HttpResponseException h && h.getResponse() != null) {
+                int status = h.getResponse().getStatusCode();
+                if (status == 401) {
+                    return signIn(at);
+                }
+                if (status == 403) {
+                    return new ReadProblem("ACCESS", "Azure refused to list this subscription's VMs. Give the connection's service"
+                            + " principal the Reader role on the subscription.", at);
+                }
+                if (status == 429) {
+                    return new ReadProblem("THROTTLED", "Azure is limiting XamOps's requests to this subscription. XamOps reads"
+                            + " the list again within a minute.", at);
+                }
+            }
+        }
+        return new ReadProblem("UNAVAILABLE", "XamOps could not read this subscription's VMs from Azure. It tries again within"
+                + " a minute.", at);
+    }
+
+    private static ReadProblem signIn(Instant at) {
+        return new ReadProblem("SIGN_IN", "XamOps could not sign in to Azure with this connection's service principal. Its client"
+                + " secret may have expired: create a new secret in Azure and update the connection in XamOps.", at);
     }
 
     private static Snapshot snapshot(Listing listing, Instant readAt) {
@@ -230,6 +301,7 @@ public class ArmAzureVmDirectory implements AzureVmDirectory, DisposableBean {
             AzureResourceManager arm = AzureResourceManager.authenticate(credential, profile).withSubscription(t.subscriptionId());
             List<AzureVm> out = new ArrayList<>();
             boolean complete = true;
+            Map<String, String> power = powerStates(arm, t);
             for (VirtualMachine vm : arm.virtualMachines().list()) {
                 if (out.size() >= MAX_VMS) {
                     log.warn("XamPulse: account {} has more than {} Azure VMs; the rest are not listed", t.accountId(), MAX_VMS);
@@ -247,10 +319,49 @@ public class ArmAzureVmDirectory implements AzureVmDirectory, DisposableBean {
                         vm.size() == null ? null : vm.size().toString(),
                         vm.osType() == null ? null : vm.osType().toString(),
                         vm.id(),
-                        tags(vm.tags())));
+                        tags(vm.tags()),
+                        vm.id() == null ? null : power.get(vm.id().toLowerCase(Locale.ROOT))));
             }
             return new Listing(List.copyOf(out), complete);
         };
+    }
+
+    /**
+     * Each VM's power state by resource id (lower-cased), from one more list call that asks Azure for the run-time status
+     * ({@code statusOnly=true}): the plain list has no power state, and asking per VM would be one call per VM. Empty
+     * when that call fails: the VMs are then shown without a power state.
+     */
+    private static Map<String, String> powerStates(AzureResourceManager arm, Target t) {
+        Map<String, String> out = new HashMap<>();
+        try {
+            for (VirtualMachineInner vm : arm.virtualMachines().manager().serviceClient().getVirtualMachines()
+                    .list("true", null, null, Context.NONE)) {
+                if (out.size() >= MAX_VMS) {
+                    break;
+                }
+                String state = powerState(vm);
+                if (vm.id() != null && state != null) {
+                    out.put(vm.id().toLowerCase(Locale.ROOT), state);
+                }
+            }
+        } catch (RuntimeException e) {
+            log.info("XamPulse: power states of account {}'s Azure VMs could not be read: {}", t.accountId(), e.getClass().getSimpleName());
+        }
+        return out;
+    }
+
+    /** {@code running} from the status code {@code PowerState/running}; null when the VM has no power status. */
+    static String powerState(VirtualMachineInner vm) {
+        if (vm.instanceView() == null || vm.instanceView().statuses() == null) {
+            return null;
+        }
+        for (InstanceViewStatus s : vm.instanceView().statuses()) {
+            String code = s == null ? null : s.code();
+            if (code != null && code.regionMatches(true, 0, "PowerState/", 0, 11) && code.length() > 11) {
+                return code.substring(11).toLowerCase(Locale.ROOT);
+            }
+        }
+        return null;
     }
 
     private static String sha256(String s) {

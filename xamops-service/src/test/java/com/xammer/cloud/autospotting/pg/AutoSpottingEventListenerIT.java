@@ -95,7 +95,7 @@ class AutoSpottingEventListenerIT {
         when(sp.cloudEnabled(true)).thenReturn(true);
         listener = new AutoSpottingEventListener(sqs, props, processor, null, switches, sp, env, true);
         dlq = new AwsEventDlqService(sqs, props, new ObjectMapper(), mock(AutoSpottingAuditWriter.class),
-                com.xammer.cloud.service.autospotting.aws.events.AwsEventDlqServiceTest.txManager());
+                com.xammer.cloud.service.autospotting.aws.events.AwsEventDlqServiceTest.txManager(), processor, env);
     }
 
     @AfterEach
@@ -207,5 +207,54 @@ class AutoSpottingEventListenerIT {
         listener.pollOnce();
         assertThat(events()).isEqualTo(1);
         assertThat(count("autospotting.events", "outcome", "duplicate")).isEqualTo(1);
+    }
+    private int inbox(String eventId) {
+        return jdbc.queryForObject("SELECT count(*) FROM autospotting_event_inbox WHERE provider_event_id = ?", Integer.class,
+                eventId);
+    }
+    /** D-23d-06: a dead-lettered forwarder event is applied exactly once by a redrive, and a second redrive adds none. */
+    @Test
+    void aDeadLetteredEventIsAppliedOnceByARedriveAndASecondRedriveAddsNothing() {
+        sqs.send(launchFailed("ev-9", "111111111111", "web-asg"), "acct-111111111111-ap-south-1", "ev-9", FWD + ":s");
+        sqs.dlq.add(sqs.queue.remove(0)); // dead-lettered before it was ever processed
+        dlq.redrive("replay after the fix", AutoSpottingAuditWriter.Actor.system());
+        listener.pollOnce();
+        assertThat(inbox("ev-9")).as("one inbox row for the replayed event").isEqualTo(1);
+        assertThat(events()).isEqualTo(1);
+        assertThat(sqs.dlq).isEmpty();
+        sqs.send(launchFailed("ev-9", "111111111111", "web-asg"), "acct-111111111111-ap-south-1", "ev-9-dl2", FWD + ":s");
+        sqs.dlq.add(sqs.queue.remove(0));
+        dlq.redrive("again", AutoSpottingAuditWriter.Actor.system());
+        listener.pollOnce();
+        assertThat(inbox("ev-9")).as("the second redrive adds none").isEqualTo(1);
+        assertThat(events()).isEqualTo(1);
+        assertThat(count("autospotting.events.security", "reason", "sender_mismatch")).isZero();
+    }
+    /** D-23d-06: a genuinely mismatched sender in the DLQ is not applied by a redrive, and the drop is logged. */
+    @Test
+    void aMismatchedSenderInTheDlqIsNotAppliedAndIsLogged() {
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(
+                AwsEventProcessor.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            sqs.send(launchFailed("ev-10", "111111111111", "web-asg"), "acct-111111111111-ap-south-1", "ev-10",
+                    "AROAEVIL:s");
+            sqs.dlq.add(sqs.queue.remove(0));
+            dlq.redrive("replay", AutoSpottingAuditWriter.Actor.system());
+            listener.pollOnce();
+            assertThat(inbox("ev-10")).isZero();
+            assertThat(events()).isZero();
+            assertThat(count("autospotting.events.security", "reason", "sender_mismatch")).isEqualTo(1);
+            assertThat(appender.list).anySatisfy(e -> {
+                assertThat(e.getLevel()).isEqualTo(ch.qos.logback.classic.Level.WARN);
+                assertThat(e.getFormattedMessage()).contains("sender mismatch").contains("ev-10")
+                        .contains(FWD).contains("AROAEVIL").doesNotContain("StatusMessage");
+            });
+        } finally {
+            logger.detachAppender(appender);
+        }
     }
 }

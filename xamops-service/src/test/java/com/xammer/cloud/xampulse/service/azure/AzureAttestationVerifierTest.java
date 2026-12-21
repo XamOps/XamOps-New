@@ -1,5 +1,10 @@
 package com.xammer.cloud.xampulse.service.azure;
 
+import org.bouncycastle.asn1.ASN1ObjectIdentifier;
+import org.bouncycastle.asn1.nist.NISTObjectIdentifiers;
+import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
+import org.bouncycastle.cms.CMSSignedData;
+import org.bouncycastle.cms.SignerInformation;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -7,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyPair;
 import java.security.cert.TrustAnchor;
 import java.security.cert.X509Certificate;
 import java.time.Clock;
@@ -321,6 +327,67 @@ class AzureAttestationVerifierTest {
         Set<TrustAnchor> anchors = AzureIssuerCertificates.jdkTrustAnchors();
         assertTrue(anchors.stream().anyMatch(a -> a.getTrustedCert().getSubjectX500Principal().getName().contains("DigiCert Global Root G2")),
                 "Azure's chain ends at DigiCert Global Root G2 (seen 2026-12-17)");
+    }
+
+    // ------------------------------------------------------------------ Azure's own signature layout
+
+    @Test
+    void aProofLaidOutAsAzureLaysItOutIsAccepted() throws Exception {
+        // Every real proof was refused until 2026-12-18: BouncyCastle cannot verify this layout ("can't create digest
+        // calculator"), and the proofs above all carry signed attributes, which Azure's never do.
+        String proof = good.signAsAzure(doc(NONCE));
+        SignerInformation si = new CMSSignedData(Base64.getDecoder().decode(proof)).getSignerInfos().getSigners().iterator().next();
+        assertNull(si.getSignedAttributes(), "Azure signs the content itself");
+        assertEquals(PKCSObjectIdentifiers.sha256WithRSAEncryption.getId(), si.getDigestAlgOID(), "a signature algorithm in the digest field");
+        assertEquals(PKCSObjectIdentifiers.rsaEncryption.getId(), si.getEncryptionAlgOID());
+        AzureAttestationVerifier.Identity id = verifier.verify(proof, NONCE);
+        assertEquals(VM, id.vmId());
+        assertEquals(SUB, id.subscriptionId());
+    }
+
+    @Test
+    void azuresLayoutWithContentChangedAfterSigningIsRejected() throws Exception {
+        byte[] der = Base64.getDecoder().decode(good.signAsAzure(doc(NONCE)));
+        byte[] vm = VM.getBytes(StandardCharsets.US_ASCII);
+        int at = indexOf(der, vm);
+        assertTrue(at > 0);
+        der[at] = (byte) (der[at] == '0' ? '1' : '0');
+        assertRejected(Base64.getEncoder().encodeToString(der), NONCE);
+    }
+
+    @Test
+    void azuresLayoutSignedWithAKeyOtherThanTheCertificatesIsRejected() throws Exception {
+        KeyPair other = AzureTestPki.rsa();
+        byte[] der = AzureTestPki.signWithoutAttributes(doc(NONCE).getBytes(StandardCharsets.UTF_8),
+                PKCSObjectIdentifiers.sha256WithRSAEncryption, "SHA256withRSA", other.getPrivate(), good.cert());
+        assertRejected(Base64.getEncoder().encodeToString(der), NONCE);
+    }
+
+    @Test
+    void withoutSignedAttributesTheDigestFieldMayNameTheDigestOrTheSignature() throws Exception {
+        byte[] content = doc(NONCE).getBytes(StandardCharsets.UTF_8);
+        for (Object[] c : new Object[][] {
+                {NISTObjectIdentifiers.id_sha256, "SHA256withRSA"},
+                {NISTObjectIdentifiers.id_sha384, "SHA384withRSA"},
+                {PKCSObjectIdentifiers.sha384WithRSAEncryption, "SHA384withRSA"},
+                {PKCSObjectIdentifiers.sha512WithRSAEncryption, "SHA512withRSA"}}) {
+            byte[] der = AzureTestPki.signWithoutAttributes(content, (ASN1ObjectIdentifier) c[0], (String) c[1], good.key(), good.cert());
+            assertEquals(VM, verifier.verify(Base64.getEncoder().encodeToString(der), NONCE).vmId(), c[0] + " / " + c[1]);
+        }
+    }
+
+    @Test
+    void withoutSignedAttributesOnlySha2WithRsaIsAccepted() throws Exception {
+        byte[] content = doc(NONCE).getBytes(StandardCharsets.UTF_8);
+        byte[] sha1 = AzureTestPki.signWithoutAttributes(content, PKCSObjectIdentifiers.sha1WithRSAEncryption, "SHA1withRSA",
+                good.key(), good.cert());
+        AzureAttestationVerifier.Rejected r = assertThrows(AzureAttestationVerifier.Rejected.class,
+                () -> verifier.verify(Base64.getEncoder().encodeToString(sha1), NONCE));
+        assertTrue(r.getMessage().startsWith("unsupported signature algorithm"), r.getMessage());
+        // The field says SHA-384, the signature was made with SHA-256: the check uses what the field says, and fails.
+        byte[] mismatch = AzureTestPki.signWithoutAttributes(content, PKCSObjectIdentifiers.sha384WithRSAEncryption, "SHA256withRSA",
+                good.key(), good.cert());
+        assertRejected(Base64.getEncoder().encodeToString(mismatch), NONCE);
     }
 
     // ------------------------------------------------------------------ names

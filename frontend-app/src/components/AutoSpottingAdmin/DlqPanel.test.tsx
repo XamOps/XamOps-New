@@ -27,7 +27,7 @@ describe('DlqPanel', () => {
   it('replays with a required reason, the intent header and an idempotency key', async () => {
     const fx = installFetch([
       { match: /\/events\/dlq\?provider=aws$/, responses: [{ body: summary() }, { body: summary({ depth: 0, messages: [] }) }] },
-      { method: 'POST', match: /\/events\/dlq\/redrive/, responses: [{ body: { mode: 'MOVE_TASK', taskHandle: 't', moved: 0 } }] },
+      { method: 'POST', match: /\/events\/dlq\/redrive/, responses: [{ body: { mode: 'REPLAY', taskHandle: null, moved: 2, kept: 1 } }] },
     ]);
     renderWithProviders(<DlqPanel />);
     await screen.findByTestId('dlq-depth');
@@ -41,7 +41,7 @@ describe('DlqPanel', () => {
     expect(post.body).toEqual({ reason: 'Fixed the parser' });
     expect(post.headers['X-XamOps-Intent']).toBe('autospotting');
     expect(post.headers['Idempotency-Key']).toBeTruthy();
-    expect(await screen.findByRole('status')).toHaveTextContent('Replay started.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Replayed 2 messages. 1 could not be processed yet and stay in the dead-letter queue.');
   });
 
   it('names a replay already in progress', async () => {

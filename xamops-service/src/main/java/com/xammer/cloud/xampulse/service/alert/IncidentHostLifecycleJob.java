@@ -1,6 +1,8 @@
 package com.xammer.cloud.xampulse.service.alert;
 
 import com.xammer.cloud.config.SchedulingEnvironmentConfig;
+import com.xammer.cloud.domain.CloudAccount;
+import com.xammer.cloud.repository.CloudAccountRepository;
 import com.xammer.cloud.service.inventory.InventoryProjectionService;
 import com.xammer.cloud.xampulse.domain.XpAccountConfig;
 import com.xammer.cloud.xampulse.domain.XpAgent;
@@ -8,6 +10,9 @@ import com.xammer.cloud.xampulse.dto.XpAccountState;
 import com.xammer.cloud.xampulse.dto.XpIncident;
 import com.xammer.cloud.xampulse.repository.XpAccountConfigRepository;
 import com.xammer.cloud.xampulse.repository.XpAgentRepository;
+import com.xammer.cloud.xampulse.service.azure.AzureVmDirectory;
+import com.xammer.cloud.xampulse.service.platform.HostIds;
+import com.xammer.cloud.xampulse.service.platform.XpClouds;
 import com.xammer.cloud.xampulse.service.setup.SetupStateMachine;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,6 +36,11 @@ import org.springframework.stereotype.Component;
  * An incident is resolved only when all of its hosts are gone. Anything uncertain (stale or partial inventory,
  * no EC2 rows at all, hosts that are not EC2 instance ids, an agent that checked in recently) leaves the incident open.
  *
+ * <p>An Azure VM counts as gone when {@link #MISSES_REQUIRED} complete reads in a row of its subscription's VM list
+ * ({@link AzureVmDirectory#list}) do not have it. Each read counts once, however often this job sees it. A stopped or
+ * deallocated VM is still listed, so it is left alone, as a stopped EC2 server is. No list, or one that is not the
+ * whole subscription, changes nothing.
+ *
  * <p>Every host found gone is marked on its agent ({@code gone_at}) before any incident is resolved, and the alert
  * checks skip marked hosts (see {@link ConditionEvaluator#universe}). Without that, the every-minute "Host down" check
  * reopened the resolved incident for the deleted server, with a new email, after every run of this job.
@@ -52,6 +62,8 @@ public class IncidentHostLifecycleJob {
     private final XpAgentRepository agents;
     /** account -> (instance -> consecutive checks it was missing from the inventory). */
     private final Map<Long, Map<String, Integer>> misses = new ConcurrentHashMap<>();
+    /** Azure only: the VM-list read each host's last counted miss came from. */
+    private final Map<Long, Map<String, Instant>> azureMissReads = new ConcurrentHashMap<>();
 
     public IncidentHostLifecycleJob(XpAccountConfigRepository configs, IncidentService incidents,
                                     InventoryProjectionService inventory, SchedulingEnvironmentConfig scheduling,
@@ -61,6 +73,16 @@ public class IncidentHostLifecycleJob {
         this.inventory = inventory;
         this.scheduling = scheduling;
         this.agents = agents;
+    }
+
+    private AzureVmDirectory azureVms;
+    private CloudAccountRepository accounts;
+
+    /** Present only while {@code xampulse.azure.enabled} is on; without it Azure hosts are never closed as gone. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAzure(AzureVmDirectory azureVms, CloudAccountRepository accounts) {
+        this.azureVms = azureVms;
+        this.accounts = accounts;
     }
 
     /** Several backends run side by side in production: only the one holding the lease runs this job. */
@@ -95,6 +117,12 @@ public class IncidentHostLifecycleJob {
     }
 
     int runForAccount(Long accountId, Instant now) {
+        if (azureVms != null && accounts != null) {
+            CloudAccount account = accounts.findById(accountId).orElse(null);
+            if (XpClouds.isAzure(account)) {
+                return runForAzure(account, now);
+            }
+        }
         List<XpIncident> unresolved = incidents.unresolvedFor(accountId);
         Set<String> hosts = new HashSet<>();
         for (XpIncident i : unresolved) {
@@ -146,6 +174,62 @@ public class IncidentHostLifecycleJob {
             }
         }
         counts.keySet().retainAll(hosts);
+        return resolveGone(accountId, gone, counts, now);
+    }
+
+    /** The Azure twin of {@link #runForAccount}: the subscription's VM list says which VMs are gone. */
+    int runForAzure(CloudAccount account, Instant now) {
+        Long accountId = account.getId();
+        Set<String> hosts = new HashSet<>();
+        for (XpIncident i : incidents.unresolvedFor(accountId)) {
+            hosts.addAll(i.instanceIds());
+        }
+        hosts.removeIf(h -> !HostIds.isAzure(h));
+        if (!hosts.isEmpty()) {
+            Instant recent = now.minus(RECENTLY_SEEN);
+            for (XpAgent a : agents.findByCloudAccountId(accountId)) {
+                if (a.getLastSeenAt() != null && a.getLastSeenAt().isAfter(recent)) {
+                    hosts.remove(a.getInstanceId());
+                }
+            }
+        }
+        Map<String, Integer> counts = misses.computeIfAbsent(accountId, k -> new ConcurrentHashMap<>());
+        if (hosts.isEmpty()) {
+            counts.clear();
+            return 0;
+        }
+        AzureVmDirectory.VmList list = azureVms.list(account);
+        if (list.readAt() == null || !list.complete()) {
+            return 0; // no list, or not the whole subscription: cannot tell "gone" from "not listed", change nothing
+        }
+        Set<String> listed = new HashSet<>();
+        for (AzureVmDirectory.AzureVm vm : list.vms()) {
+            if (HostIds.isGuid(vm.vmId())) {
+                listed.add(HostIds.forAzureVm(vm.vmId()));
+            }
+        }
+        // A miss counts once per read of the list: the same list asked again (it is read at most once a minute, and
+        // kept while reads fail) is no new evidence, so three misses mean three reads that lacked the VM.
+        Map<String, Instant> counted = azureMissReads.computeIfAbsent(accountId, k -> new ConcurrentHashMap<>());
+        Set<String> gone = new HashSet<>();
+        for (String host : hosts) {
+            if (listed.contains(host)) {
+                counts.remove(host);
+                counted.remove(host);
+            } else if (!list.readAt().equals(counted.get(host))) {
+                counted.put(host, list.readAt());
+                if (counts.merge(host, 1, Integer::sum) >= MISSES_REQUIRED) {
+                    gone.add(host);
+                }
+            }
+        }
+        counts.keySet().retainAll(hosts);
+        counted.keySet().retainAll(hosts);
+        gone.forEach(counted::remove);
+        return resolveGone(accountId, gone, counts, now);
+    }
+
+    private int resolveGone(Long accountId, Set<String> gone, Map<String, Integer> counts, Instant now) {
         if (gone.isEmpty()) {
             return 0;
         }

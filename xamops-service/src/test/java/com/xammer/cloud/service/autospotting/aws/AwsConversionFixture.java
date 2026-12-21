@@ -154,6 +154,8 @@ final class AwsConversionFixture {
     final UUID opId = UUID.randomUUID();
     final UUID planId = UUID.randomUUID();
     AwsViewSource views;
+    /** The Cost Explorer read the evaluator uses; a test makes it throw to fail the COMMITMENT_UTILIZATION signal. */
+    final AwsCommitmentUtilization commitments;
     CloudAccountRepository accounts;
     AwsEligibilityEvaluator evaluator;
     AwsEstimatePriceService prices;
@@ -171,7 +173,7 @@ final class AwsConversionFixture {
                 .thenReturn(GetProductsResponse.builder().priceList(PRODUCT).build());
         views = (a, r) -> aws.view();
         prices = new AwsEstimatePriceService(pricing, views);
-        AwsCommitmentUtilization commitments = mock(AwsCommitmentUtilization.class);
+        commitments = mock(AwsCommitmentUtilization.class);
         when(commitments.thresholdPercent()).thenReturn(80.0);
         when(commitments.utilization(any())).thenReturn(Optional.empty());
         planReader = new AwsPlanReader(prices);

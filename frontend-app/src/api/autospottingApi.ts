@@ -490,6 +490,8 @@ export interface Potential {
 export interface StackCapability {
   code: string;
   label: string;
+  /** False for a capability a conversion does not need (an absent value is read as needed). */
+  requiredForConversion?: boolean;
 }
 /** What the account's stack lacks for AutoSpotting (design-aws.md §10.1). */
 export interface StackCapabilities {
@@ -498,6 +500,8 @@ export interface StackCapabilities {
   latestVersion: string;
   updateRequired: boolean;
   missing: StackCapability[];
+  /** UNVERIFIED: no version is recorded and the stack could not be read yet (never "update"). Absent from an older backend. */
+  versionStatus?: 'RECORDED' | 'UNVERIFIED' | 'LEGACY';
 }
 export const getStackCapabilities = (accountId: number): Promise<StackCapabilities> =>
   request('GET', `${V2}/accounts/${accountId}/stack-capabilities`);
@@ -668,9 +672,12 @@ export interface DlqSummary {
   redriveRunning: boolean;
 }
 export interface DlqRedriveResult {
-  mode: 'MOVE_TASK' | 'RESEND';
+  /** REPLAY: processed from the DLQ with the original sender (D-23d-06). The older modes are kept for an older backend. */
+  mode: 'REPLAY' | 'MOVE_TASK' | 'RESEND';
   taskHandle: string | null;
   moved: number;
+  /** Messages left in the DLQ for retry (REPLAY only). */
+  kept?: number;
 }
 export const getEventsDlq = (): Promise<DlqSummary> => request('GET', `${ADMIN}/events/dlq?provider=aws`);
 export const redriveEventsDlq = (

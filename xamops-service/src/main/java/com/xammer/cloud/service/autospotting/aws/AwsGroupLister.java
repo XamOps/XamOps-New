@@ -96,9 +96,11 @@ public class AwsGroupLister {
             failed.add(new GroupListDto.FailedLocation("regions", AwsErrors.classify(e).name()));
             return assemble(List.of(), failed, start);
         }
+        // One snapshot read for the whole list, not one per row (23b Low 7).
+        java.util.Set<java.util.UUID> readable = provider.readableOriginals(rows.values());
         Map<String, CompletableFuture<List<GroupRowDto>>> futures = new HashMap<>();
         for (String region : regions) {
-            futures.put(region, CompletableFuture.supplyAsync(() -> region(account, region, rows), executor));
+            futures.put(region, CompletableFuture.supplyAsync(() -> region(account, region, rows, readable), executor));
         }
         long deadline = System.nanoTime() + budget.toNanos();
         List<GroupRowDto> items = new ArrayList<>();
@@ -128,21 +130,22 @@ public class AwsGroupLister {
         if (raw.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(buildRow(account, view, parts[0], raw.get(), spineRow));
+        return Optional.of(buildRow(account, view, parts[0], raw.get(), spineRow, null));
     }
 
-    private List<GroupRowDto> region(CloudAccount account, String region, Map<String, SpotGroup> rows) {
+    private List<GroupRowDto> region(CloudAccount account, String region, Map<String, SpotGroup> rows,
+                                     java.util.Set<java.util.UUID> readable) {
         AwsReadOnlyView view = views.view(account, region);
         List<AutoScalingGroup> described = AwsGroupDiscovery.describeAll(view);
         List<GroupRowDto> out = new ArrayList<>();
         for (AutoScalingGroup raw : described) {
-            out.add(buildRow(account, view, region, raw, rows.get(region + "/" + raw.autoScalingGroupName())));
+            out.add(buildRow(account, view, region, raw, rows.get(region + "/" + raw.autoScalingGroupName()), readable));
         }
         return out;
     }
 
     private GroupRowDto buildRow(CloudAccount account, AwsReadOnlyView view, String region, AutoScalingGroup raw,
-                                 SpotGroup spineRow) {
+                                 SpotGroup spineRow, java.util.Set<java.util.UUID> readable) {
         AwsEligibilityEvaluator.Evaluation ev = evaluator.evaluate(account, region, raw.autoScalingGroupName(), raw,
                 null, EvalMode.LIST, view);
         AwsGroupFacts g = ev.group();
@@ -169,7 +172,8 @@ public class AwsGroupLister {
         boolean externalSpot = ev.result().blockers().stream().anyMatch(b -> "EXTERNAL_SPOT".equals(b.code()));
         String state = spineRow == null ? "UNMANAGED" : spineRow.getState().name();
         // The row shows the same CONFIG_STILL_ON_GROUP rule as plans and confirm (D-23b-03 review #1).
-        EligibilityResult eligibility = provider.withRowBlockers(ev.result(), spineRow);
+        EligibilityResult eligibility = readable == null ? provider.withRowBlockers(ev.result(), spineRow)
+                : provider.withRowBlockers(ev.result(), spineRow, readable);
         return GroupRowDto.of(spineRow == null ? null : spineRow.getId(), "AWS", region + "/" + raw.autoScalingGroupName(),
                 region, raw.autoScalingGroupName(), state, spineRow != null, externalSpot,
                 g == null ? null : g.desired(), g == null ? null : g.min(), g == null ? null : g.max(),

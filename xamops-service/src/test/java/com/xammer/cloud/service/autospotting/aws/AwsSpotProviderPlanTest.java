@@ -568,4 +568,13 @@ class AwsSpotProviderPlanTest {
                         InstancesDistribution.builder().spotAllocationStrategy(s).build()).build()).build();
         return AwsSpotProvider.preservedStrategy(AwsGroupFacts.from("ap-south-1", g));
     }
+    @Test
+    void aReapplyWithNoStoredConfigIsBlockedInsteadOfFallingBackToADefaultProfile() {
+        PlanOptions reapply = new PlanOptions(null, null, true, true, java.util.UUID.randomUUID())
+                .asReapply(com.xammer.cloud.domain.autospotting.ConfigMode.MANAGED);
+        com.xammer.cloud.service.autospotting.spi.EligibilityResult out = AwsSpotProvider.reapplyEligibility(
+                new com.xammer.cloud.service.autospotting.spi.EligibilityResult(java.util.List.of(), java.util.List.of(),
+                        java.util.List.of()), reapply);
+        assertThat(out.blockers()).extracting(b -> b.code()).containsExactly("NO_STORED_CONFIG");
+    }
 }

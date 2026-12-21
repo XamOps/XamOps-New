@@ -56,6 +56,13 @@ public final class VerifyPreconditionsStep extends GcpStep {
         if (planned.isEmpty() || !planned.get().equals(hash)) {
             return failed(ErrorKind.VALIDATION, "PLAN_STALE", "The group changed after this plan was made. Review a fresh plan.");
         }
+        if (com.xammer.cloud.service.autospotting.gcp.GcpTargets.isFallbackReapply(program.target())) {
+            // A FALLBACK-mode drift re-apply runs no Spot (D-23d-04): like a fallback enter it needs only the
+            // original template, not the Spot opt-in or the conversion eligibility.
+            return originalTemplate(g) == null
+                    ? failed(ErrorKind.VALIDATION, "ORIGINAL_TEMPLATE_MISSING", "The original template could not be determined.")
+                    : done("{\"planHash\":\"" + hash + "\",\"blockers\":0}");
+        }
         int n = program.floorN();
         if (n == 0 && !services.facts().planConfirmAcks(program.planId()).orElse("").contains("FULL_SPOT_OPTIN")) {
             return failed(ErrorKind.VALIDATION, "FULL_SPOT_NOT_CONFIRMED",

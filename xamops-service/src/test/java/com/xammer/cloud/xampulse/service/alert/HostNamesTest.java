@@ -3,6 +3,8 @@ package com.xammer.cloud.xampulse.service.alert;
 import com.xammer.cloud.xampulse.domain.XpAgent;
 import com.xammer.cloud.xampulse.repository.XpAgentRepository;
 import com.xammer.cloud.xampulse.service.aws.Ec2FactsService;
+import com.xammer.cloud.xampulse.service.azure.AzureHostFacts;
+import com.xammer.cloud.xampulse.service.azure.AzureVmDirectory;
 import com.xammer.cloud.xampulse.service.insight.TopologyService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -87,6 +89,37 @@ class HostNamesTest {
 
         assertThat(names.nameOf(7L, A)).isEqualTo("web prod");
         assertThat(names.nameOf(7L, B)).isNull();
+    }
+
+    @Test
+    void anAzureVm_isNamedFromTheSubscriptionsVmList() {
+        String vm = "az-a1c2da5e-6fb0-4ee5-9686-f36de5768f6d";
+        when(agents.findByCloudAccountId(9L)).thenReturn(List.of(agent(vm), agent("az-00000000-0000-0000-0000-000000000001")));
+        AzureHostFacts azure = mock(AzureHostFacts.class);
+        when(azure.byHostId(9L)).thenReturn(Map.of(
+                vm, new AzureVmDirectory.AzureVm("a1c2da5e-6fb0-4ee5-9686-f36de5768f6d", " xp-test-1 ", "RG", "centralindia",
+                        "Standard_B2s", "Linux", "/id", Map.of(), "running"),
+                "az-99999999-0000-0000-0000-000000000000", new AzureVmDirectory.AzureVm("99999999-0000-0000-0000-000000000000",
+                        "not-ours", "RG", "centralindia", "Standard_B2s", "Linux", "/id2", Map.of(), "running")));
+        names.setAzure(azure);
+
+        assertThat(names.nameOf(9L, vm)).isEqualTo("xp-test-1");
+        assertThat(names.nameOf(9L, "az-00000000-0000-0000-0000-000000000001")).as("no longer listed: the id is shown").isNull();
+        assertThat(names.nameOf(9L, "az-99999999-0000-0000-0000-000000000000")).as("only the account's own agents").isNull();
+        assertThat(HostNames.named("Host down is firing on " + vm, vm, "xp-test-1"))
+                .isEqualTo("Host down is firing on xp-test-1 (" + vm + ")");
+    }
+
+    @Test
+    void withAzureOff_anAzureVmHasNoName_andEc2NamesAreUnchanged() {
+        String vm = "az-a1c2da5e-6fb0-4ee5-9686-f36de5768f6d";
+        when(agents.findByCloudAccountId(9L)).thenReturn(List.of(agent(vm)));
+        assertThat(names.nameOf(9L, vm)).isNull();
+
+        when(topology.keys(eq(7L), anyCollection())).thenReturn(Map.of(A, new Ec2FactsService.PeerKey(A, "m5.large", null, "web-prod-1")));
+        names.setAzure(mock(AzureHostFacts.class));
+        assertThat(names.nameOf(7L, A)).isEqualTo("web-prod-1");
+        verify(topology, times(1)).keys(7L, List.of(A, B));
     }
 
     @Test

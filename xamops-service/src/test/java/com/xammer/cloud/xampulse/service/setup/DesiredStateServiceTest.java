@@ -249,4 +249,78 @@ class DesiredStateServiceTest {
         when(configs.findByCloudAccountId(8L)).thenReturn(Optional.empty());
         assertEquals("INSTALL", service.answer(AWS, INST));
     }
+
+    // ------------------------------------------------------------------ Azure VMs
+
+    private static final String SUB = "11111111-2222-4333-8444-555555555555";
+    private static final String VM = "az-0a1b2c3d-0000-4000-8000-00000000abcd";
+
+    /** An Azure connection (id 8) of SUB with VM in its plan, Azure on and an Azure release named. */
+    private ReleaseRolloutService azureOn(String release) {
+        CloudAccount az = new CloudAccount();
+        az.setId(8L);
+        az.setProvider("Azure");
+        az.setAzureSubscriptionId(SUB.toUpperCase());
+        when(accounts.findAllByAzureSubscriptionIdIgnoreCase(SUB)).thenReturn(List.of(az));
+        XpAccountConfig c = new XpAccountConfig();
+        c.setCloudAccountId(8L);
+        c.setState("PLANNED");
+        when(configs.findByCloudAccountId(8L)).thenReturn(Optional.of(c));
+        XpAccountRegion r = new XpAccountRegion();
+        r.setCloudAccountId(8L);
+        r.setRegion("centralindia");
+        r.setKind("AZURE");
+        r.setTargetMode("INSTANCES");
+        r.setTargetInstanceIdsJson("[\"" + VM + "\"]");
+        when(regions.findByCloudAccountId(8L)).thenReturn(List.of(r));
+        ReleaseRolloutService releases = mock(ReleaseRolloutService.class);
+        when(releases.azureVersion()).thenReturn(release);
+        service.setReleases(releases);
+        service.setAzureEnabled(true);
+        return releases;
+    }
+
+    @Test
+    void anAzureVmInThePlanInstallsAndOneOutsideItIsSkipped() {
+        azureOn("1.9.0");
+        assertEquals("INSTALL", service.answer(SUB, VM));
+        assertEquals("SKIP", service.answer(SUB, "az-0a1b2c3d-0000-4000-8000-00000000ffff"), "not in the plan");
+        assertEquals("SKIP", service.answer("22222222-2222-4333-8444-555555555555", VM), "another subscription");
+        assertEquals("SKIP", service.answer(AWS, VM), "an AWS account id never names an Azure VM");
+        assertEquals("SKIP", service.answer(SUB, INST), "a subscription never names an EC2 instance");
+        verify(candidates, never()).liveLookup(any(), any(), any(), anyBoolean());
+        verify(candidates, never()).inventoryLookup(any(), any());
+    }
+
+    @Test
+    void whileAzureIsOffOrHasNoReleaseAnAzureVmIsToldNothingSoNothingIsRemoved() {
+        azureOn(null);
+        assertEquals("UNKNOWN", service.answer(SUB, VM), "no agent release can enrol on Azure yet: install nothing, remove nothing");
+        azureOn("1.9.0");
+        service.setAzureEnabled(false);
+        assertEquals("UNKNOWN", service.answer(SUB, VM), "switching Azure off never uninstalls running agents");
+        assertEquals("OFF", service.tracing(SUB, VM));
+        assertEquals("INSTALL", service.answer(AWS, INST), "EC2 is untouched");
+    }
+
+    @Test
+    void aPausedAzureVmIsSkippedAndTracingFollowsTheAccountSwitch() {
+        azureOn("1.9.0");
+        assertEquals("ON", service.tracing(SUB, VM), "tracing is on by default");
+        XpAgent paused = new XpAgent();
+        paused.setState("PAUSED");
+        when(agents.findByCloudAccountIdAndInstanceId(8L, VM)).thenReturn(Optional.of(paused));
+        assertEquals("SKIP", service.answer(SUB, VM));
+        assertEquals("OFF", service.tracing(SUB, VM));
+    }
+
+    @Test
+    void aDisconnectedAzureConnectionSkipsItsVms() {
+        azureOn("1.9.0");
+        XpAccountConfig c = new XpAccountConfig();
+        c.setCloudAccountId(8L);
+        c.setState("DISCONNECTED");
+        when(configs.findByCloudAccountId(8L)).thenReturn(Optional.of(c));
+        assertEquals("SKIP", service.answer(SUB, VM), "the 30-minute re-check then removes the agent");
+    }
 }

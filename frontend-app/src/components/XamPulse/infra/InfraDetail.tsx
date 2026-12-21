@@ -4,7 +4,8 @@ import { ArrowUpRight, Radar } from 'lucide-react';
 import { Drawer, StatusPill, VisibilityBadge } from '../ui/ui';
 import { useViewContext } from '../../../hooks/xampulse/useViewContext';
 import { xamPulseContainerPath, xamPulseHostPath } from '../../../constants/xampulseTabs';
-import { AGENT_LABEL, TYPE_LABEL, enableable, relationsOf } from '../../../utils/xampulse/infra';
+import { AGENT_LABEL, enableable, relationsOf, typeLabel } from '../../../utils/xampulse/infra';
+import { isAzureHost } from '../../../utils/xampulse/hostIds';
 import { formatAgo, formatDateTime, formatPct } from '../../../utils/xampulse/format';
 import type { XpInfraResource, XpInfrastructure } from '../../../types/xampulse';
 
@@ -23,13 +24,13 @@ export const InfraDetail: React.FC<{ x: XpInfrastructure; r: XpInfraResource; ac
   const host = r.parentKey ? x.resources.find((p) => p.key === r.parentKey && p.resourceType === 'EC2_INSTANCE') : undefined;
   const identity: [string, React.ReactNode][] = [
     ['Resource ID', <span className="xp-mono">{r.resourceId}</span>],
-    ['Type', TYPE_LABEL[r.resourceType] ?? r.resourceType],
+    ['Type', typeLabel(r)],
     ['Account', `${accountName(r.accountId)}${r.awsAccountId ? ` · ${r.awsAccountId}` : ''}`],
     ...(r.region ? [['Region', r.region] as [string, React.ReactNode]] : []),
     ...(r.availabilityZone ? [['Zone', r.availabilityZone] as [string, React.ReactNode]] : []),
     ...(r.vpcId ? [['VPC', <span className="xp-mono">{r.vpcId}</span>] as [string, React.ReactNode]] : []),
     ...(r.instanceType ? [['Size', r.instanceType] as [string, React.ReactNode]] : []),
-    ...(r.awsState ? [['State (AWS)', r.awsState] as [string, React.ReactNode]] : []),
+    ...(r.awsState ? [[isAzureHost(r.resourceId) ? 'State (Azure)' : 'State (AWS)', r.awsState] as [string, React.ReactNode]] : []),
     ...(r.agentStatus ? [['Agent', AGENT_LABEL[r.agentStatus] ?? r.agentStatus] as [string, React.ReactNode]] : []),
     ...(r.lastSeen ? [['Last telemetry', `${formatAgo(r.lastSeen)} · ${formatDateTime(r.lastSeen)}`] as [string, React.ReactNode]] : []),
     ...(r.discoveredAt ? [['First discovered', formatDateTime(r.discoveredAt)] as [string, React.ReactNode]] : []),
@@ -79,7 +80,7 @@ export const InfraDetail: React.FC<{ x: XpInfrastructure; r: XpInfraResource; ac
               {related.map(({ rel, other, outgoing }) => (
                 <li key={`${rel.from}-${rel.to}-${rel.kind}`}>
                   <button type="button" className="xp-linkbtn" onClick={() => onSelect(other.key)}>{other.name}</button>
-                  <span className="xp-muted"> · {outgoing ? rel.kind : `${rel.kind} (from)`} · {TYPE_LABEL[other.resourceType] ?? other.resourceType}</span>
+                  <span className="xp-muted"> · {outgoing ? rel.kind : `${rel.kind} (from)`} · {typeLabel(other)}</span>
                   <VisibilityBadge v={other.visibility} />
                   <span className="xp-infra-src" title={rel.evidence}>{SOURCE_LABEL[rel.source]}</span>
                 </li>

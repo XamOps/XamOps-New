@@ -231,16 +231,27 @@ public class AwsRestoreProgram implements AwsRevertProgramFactory {
     }
 
     @Override
+    public Set<java.util.UUID> readableOriginals(java.util.Collection<java.util.UUID> groupIds) {
+        Set<java.util.UUID> out = new java.util.HashSet<>();
+        services.snapshots().findLinked(groupIds).forEach((id, stored) -> {
+            if (AwsSnapshotCodec.decodeOwned(stored.payload()).isPresent()) {
+                out.add(id);
+            }
+        });
+        return out;
+    }
+    @Override
     public PlanBody plan(PlanRequest req, CloudAccount account) {
         String[] parts = AwsEligibilityEvaluator.split(req.ref().groupKey());
         AwsReadOnlyView view = services.view(account, parts[0]);
+        // The row loads first so a blocked plan of a FAILED group still carries REVERT_FROM_FAILED (23b Low 8).
+        SpotGroup row = groups.live(Provider.AWS, account.getId(), req.ref().groupKey()).orElse(null);
         Optional<AutoScalingGroup> found = services.statusReader().describeGroup(view, parts[1]);
         if (found.isEmpty()) {
-            return blocked(null, check("GROUP_NOT_FOUND", "The Auto Scaling group no longer exists."));
+            return blocked(row, check("GROUP_NOT_FOUND", "The Auto Scaling group no longer exists."));
         }
         AutoScalingGroup raw = found.get();
         AwsGroupFacts live = AwsGroupFacts.from(parts[0], raw);
-        SpotGroup row = groups.live(Provider.AWS, account.getId(), req.ref().groupKey()).orElse(null);
         // GR-02: the exact restore only, never another drain, after a drain-only revert (REVERTED) and whenever the
         // row records that XamOps' configuration is still on the group, including a FAILED exact revert (review #2).
         Mode mode = row != null && (row.getState() == GroupState.REVERTED
@@ -271,10 +282,10 @@ public class AwsRestoreProgram implements AwsRevertProgramFactory {
         if (live.mixedInstancesPolicy() && shareDrained && spotRead > 0) {
             // Already at 100% On-Demand with Spot still running: re-sending the same drain starts no replacement, and
             // XamOps never starts an instance refresh (AD-01), so a revert would wait to its deadline (review High #2).
-            return blocked(row, check(REVERT_SPOT_STUCK, "Spot instances are still running at 100% On-Demand; Auto "
-                    + "Scaling won't replace them on its own. Replace them, or wait for them to end, then plan again."));
+            return blocked(row, check(REVERT_SPOT_STUCK, "Spot instances are still running while this group is at 100% "
+                    + "On-Demand, and Auto Scaling won't replace them on its own. Revert becomes available once they "
+                    + "end; you can also replace them yourself."));
         }
-        int spotNow = spotRead == null ? 0 : spotRead;
         // The drain is open while XamOps' mixed policy still allows Spot (share below 100); share 100 with Spot running
         // was blocked above.
         boolean drainOpen = live.mixedInstancesPolicy() && !shareDrained;
@@ -282,7 +293,7 @@ public class AwsRestoreProgram implements AwsRevertProgramFactory {
             if (live.mixedInstancesPolicy() && (drainOpen || !configOnGroup)) {
                 // Matrix Q-C (2026-11-26): the original can't be read, so the closest safe target is a drain to 100%
                 // On-Demand. It never claims a restore; configOnGroup records ORIGINAL_UNAVAILABLE.
-                return originalUnavailable(account, view, raw, live, row, spotNow);
+                return originalUnavailable(account, view, raw, live, row, spotRead);
             }
             return blocked(row, check("SNAPSHOT_MISSING", configOnGroup
                     ? "XamOps can't read the original configuration it saved for this group, so it can't restore it. "
@@ -436,7 +447,7 @@ public class AwsRestoreProgram implements AwsRevertProgramFactory {
      * {@code UpdateAutoScalingGroup} is needed, so no PassRole check.
      */
     private PlanBody originalUnavailable(CloudAccount account, AwsReadOnlyView view, AutoScalingGroup raw,
-                                         AwsGroupFacts live, SpotGroup row, int spotNow) {
+                                         AwsGroupFacts live, SpotGroup row, Integer spotNow) {
         AwsPlanReader.RevertPermissions perm = account.getRoleArn() == null
                 ? new AwsPlanReader.RevertPermissions(List.of("autoscaling:UpdateAutoScalingGroup"), false, false)
                 : services.reader().revertPermissions(view, account.getRoleArn(), live.arn(), null);

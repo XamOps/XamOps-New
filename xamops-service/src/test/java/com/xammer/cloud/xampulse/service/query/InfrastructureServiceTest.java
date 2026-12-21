@@ -456,4 +456,37 @@ class InfrastructureServiceTest {
         assertEquals("MySQL", InfrastructureService.Software.fromPort(3306).label());
         assertNull(InfrastructureService.Software.fromPort(8080));
     }
+
+    @Test
+    void anAzureVmThatAzureReportsNotRunningIsOfflineInAzuresWords() {
+        String off = "az-a1c2da5e-6fb0-4ee5-9686-f36de5768f6d";
+        String on = "az-00000000-0000-0000-0000-000000000002";
+        XpHostRow offRow = new XpHostRow(ACC, off, "xp-test-1", "centralindia", "linux", "Standard_B2s", "deallocated", XpHealth.NO_DATA,
+                null, null, null, null, null, null, null, null, List.of(), NOW.minusSeconds(7200), "STALE", "T1", Map.of());
+        XpHostRow onRow = new XpHostRow(ACC, on, "xp-test-2", "centralindia", "linux", "Standard_B2s", "running", XpHealth.OK, 95, null,
+                12.0, 40.0, 30.0, null, null, 0.2, List.of(), NOW.minusSeconds(20), "ACTIVE", "T1", Map.of());
+        XpAgent a1 = agent(off, "ACTIVE", NOW.minusSeconds(7200));
+        XpAgent a2 = agent(on, "ACTIVE", NOW.minusSeconds(20));
+        Map<String, Resource> r = byId(run(List.of(), List.of(a1, a2), List.of(offRow, onRow), List.of(), List.of()));
+
+        Resource vm = r.get(off);
+        assertEquals(Visibility.OFFLINE, vm.visibility(), "deallocated is Azure's stopped");
+        assertEquals("Azure reports the VM deallocated.", vm.why());
+        assertEquals("STALE", vm.agentStatus(), "its agent is waiting, not broken");
+        assertTrue(vm.telemetry().contains("Azure VM details (size, power state, tags)"));
+        assertFalse(vm.telemetry().stream().anyMatch(t -> t.startsWith("AWS")), "nothing about an Azure VM is said to come from AWS");
+        assertEquals("xp-test-1", vm.name());
+        assertEquals(Visibility.MONITORED, r.get(on).visibility());
+        assertFalse(r.get(on).telemetry().stream().anyMatch(t -> t.startsWith("AWS")));
+    }
+
+    @Test
+    void theHostRowIsNamedForTheHostsItCounts() {
+        XpAgent vm = agent("az-a1c2da5e-6fb0-4ee5-9686-f36de5768f6d", "ACTIVE", NOW.minusSeconds(20));
+        XpAgent ec2 = agent("i-mon", "ACTIVE", NOW.minusSeconds(20));
+        assertEquals("Azure VMs", cat(run(List.of(), List.of(vm), List.of(), List.of(), List.of()), "EC2").label());
+        assertEquals("EC2 instances", cat(run(List.of(), List.of(ec2), List.of(), List.of(), List.of()), "EC2").label());
+        assertEquals("Servers (EC2 instances and Azure VMs)", cat(run(List.of(), List.of(vm, ec2), List.of(), List.of(), List.of()), "EC2").label());
+        assertEquals("EC2 instances", cat(run(List.of(), List.of(), List.of(), List.of(), List.of()), "EC2").label(), "no hosts yet");
+    }
 }

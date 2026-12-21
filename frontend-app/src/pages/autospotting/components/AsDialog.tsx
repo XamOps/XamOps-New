@@ -51,7 +51,7 @@ export const AsDialog: React.FC<AsDialogProps> = ({ title, summary, onClose, bus
     }
   };
   return (
-    <DialogRoot isOpen onClose={onClose} maxWidth="max-w-2xl" isKeyboardDismissDisabled={busy}>
+    <DialogRoot isOpen onClose={onClose} maxWidth="max-w-2xl" isKeyboardDismissDisabled={busy} layerClass="z-[90]">
       <div
         ref={ref}
         role="dialog"

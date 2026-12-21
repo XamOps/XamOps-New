@@ -3,6 +3,8 @@ package com.xammer.cloud.xampulse.service.alert;
 import com.xammer.cloud.xampulse.domain.XpAgent;
 import com.xammer.cloud.xampulse.repository.XpAgentRepository;
 import com.xammer.cloud.xampulse.service.alert.channel.Notification;
+import com.xammer.cloud.xampulse.service.azure.AzureHostFacts;
+import com.xammer.cloud.xampulse.service.platform.HostIds;
 import com.xammer.cloud.xampulse.service.insight.TopologyService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,10 +24,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The EC2 Name tag of an alert's host, so alert text, incidents and every channel show "Name (instance-id)" like the
- * Hosts page. Read from the same cached EC2 lookup as the Hosts page ({@link TopologyService#keys}), asked for all of
- * the account's hosts at once so that lookup's cache is shared rather than replaced one host at a time. Any failure
- * gives no name, and the instance id is shown as before.
+ * The name of an alert's host, so alert text, incidents and every channel show "Name (host-id)" like the Hosts page:
+ * an EC2 server's Name tag, from the same cached EC2 lookup as the Hosts page ({@link TopologyService#keys}), asked
+ * for all of the account's hosts at once so that lookup's cache is shared rather than replaced one host at a time;
+ * an Azure VM's name, from the subscription's cached VM list ({@link AzureHostFacts}). Any failure gives no name, and
+ * the host id is shown as before.
  */
 @Component("xpHostNames")
 @ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
@@ -54,12 +57,20 @@ public class HostNames {
         this.clock = clock;
     }
 
+    /** Azure VM names; absent while XamPulse is off, and empty while Azure is off. */
+    private AzureHostFacts azure;
+
+    @Autowired(required = false)
+    public void setAzure(AzureHostFacts azure) {
+        this.azure = azure;
+    }
+
     /**
-     * The host's Name tag, or null: not an EC2 instance id, no Name tag, or EC2 could not be read. EC2 only: the names
-     * come from the AWS topology, which knows nothing of Azure VMs.
+     * The host's name, or null: not a host id, no Name tag (EC2), the VM list not read yet (Azure), or the lookup
+     * failed.
      */
     public String nameOf(Long accountId, String instanceId) {
-        if (accountId == null || !com.xammer.cloud.xampulse.service.platform.HostIds.isEc2(instanceId)) {
+        if (accountId == null || !HostIds.isHost(instanceId)) {
             return null;
         }
         try {
@@ -83,13 +94,23 @@ public class HostNames {
             return Map.of();
         }
         Map<String, String> out = new HashMap<>();
-        topology.keys(accountId, ids).forEach((id, key) -> {
-            String name = key == null || key.name() == null ? "" : key.name().replaceAll("\\p{Cntrl}", " ").strip();
-            if (!name.isEmpty() && !name.equals(id)) {
-                out.put(id, name);
-            }
-        });
+        // Every id, as the Hosts page asks, so the EC2 lookup's cache is shared (an Azure account has no EC2 names).
+        topology.keys(accountId, ids).forEach((id, key) -> put(out, id, key == null ? null : key.name()));
+        if (azure != null && ids.stream().anyMatch(HostIds::isAzure)) {
+            azure.byHostId(accountId).forEach((id, vm) -> {
+                if (ids.contains(id)) {
+                    put(out, id, vm.name());
+                }
+            });
+        }
         return Map.copyOf(out);
+    }
+
+    private static void put(Map<String, String> out, String id, String rawName) {
+        String name = rawName == null ? "" : rawName.replaceAll("\\p{Cntrl}", " ").strip();
+        if (!name.isEmpty() && !name.equals(id)) {
+            out.put(id, name);
+        }
     }
 
     /**

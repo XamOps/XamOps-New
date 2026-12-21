@@ -71,6 +71,11 @@ class SpotEventListenerProfileTest {
         boolean enabled = Boolean.parseBoolean(resolve(profile, "autospotting.enabled", DEFAULT_ENABLED));
         String queue = resolve(profile, "autospotting.sqs.queue-url", DEFAULT_QUEUE);
 
+        // uat (and only prod and uat) may set the global flag; no non-prod profile may name a queue.
+        assertThat(queue).as("profile %s must leave the legacy queue URL blank", profile).isEmpty();
+        if (!"uat".equals(profile)) {
+            assertThat(enabled).as("only prod and uat may enable the global flag (profile %s)", profile).isFalse();
+        }
         SqsClient sqs = mock(SqsClient.class);
         SpotEventListener listener = listenerFor(enabled, queue, sqs);
         listener.pollEvents();

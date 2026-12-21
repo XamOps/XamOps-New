@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { inPageState } from '../../utils/inPageNavigation';
-import { ArrowLeft, Search } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Search } from 'lucide-react';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
-import { useConnections, useHostChanges, useHostContainerCosts, useHostDisk, useHostDiskPerf, useHostJvms, useHostLimits, useHostMemory, useHostNetHealth, useHostProcesses, useHostSummary, useInvestigation, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
+import { useAzureSetup, useConnections, useHostChanges, useHostContainerCosts, useHostDisk, useHostDiskPerf, useHostJvms, useHostLimits, useHostMemory, useHostNetHealth, useHostProcesses, useHostSummary, useInvestigation, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { InvestigatePanel } from '../../components/XamPulse/hosts/InvestigatePanel';
 import { ExplainPanel } from '../../components/XamPulse/hosts/ExplainPanel';
 import { ExposureAndCost } from '../../components/XamPulse/hosts/ExposureCost';
@@ -32,6 +32,7 @@ import { formatAgo, formatBytes, formatClock, formatPct, formatRate } from '../.
 import { cpuVerdict } from '../../utils/xampulse/cpuVerdict';
 import { requestedXpAccount, xamPulseContainerPath } from '../../constants/xampulseTabs';
 import type { XpChange, XpHostSummary, XpLane } from '../../types/xampulse';
+import { isAzureHost } from '../../utils/xampulse/hostIds';
 
 const pct = (v: number): string => `${v.toFixed(v < 10 ? 1 : 0)}%`;
 /** Disk and network series are bytes per second (whole disks and real NICs only). */
@@ -60,6 +61,9 @@ export const SECTIONS = [
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
 const isSection = (s: string): s is SectionId => SECTIONS.some((x) => x.id === s);
+/** An Azure VM has no AWS section: its exposure, cost and CloudWatch cards are AWS's own. */
+export const sectionsFor = (hostId: string): readonly (typeof SECTIONS)[number][] =>
+  isAzureHost(hostId) ? SECTIONS.filter((x) => x.id !== 'aws') : SECTIONS;
 
 const SWAP_IO_MISSING = 'Swap reads and writes are not reported by this host\'s agent.';
 const PSI_MISSING = 'Pressure (PSI) is not reported by this host: the kernel has it disabled or the agent predates this check.';
@@ -418,7 +422,7 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
             <ChartCard title="I/O pressure" series={psiIo} format={pct} max={100} missing={PSI_MISSING}
               hint="All tasks stalled on I/O is the clearest sign that storage is the bottleneck." />
           </div>
-          <p className="xp-muted" style={{ fontSize: 12.5 }}>EBS volume and instance limits (IOPS, throughput, burst balance, exceeded checks) are in the AWS section.</p>
+          {!isAzureHost(s.host.instanceId) && <p className="xp-muted" style={{ fontSize: 12.5 }}>EBS volume and instance limits (IOPS, throughput, burst balance, exceeded checks) are in the AWS section.</p>}
         </>
       );
     case 'network':
@@ -427,8 +431,8 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
           <NetHealth accountId={accountId} instanceId={s.host.instanceId} />
           <div className="xp-grid xp-grid--2">
             <ChartCard title="Network" series={net} format={bytesPerSec} extras hint="The instance's own interfaces only (no loopback, bridges or container veths)." />
-            <ChartCard title="AWS network allowances exceeded" series={ena} format={perSec} missing={ENA_MISSING}
-              hint="Packets per second that EC2 queued or dropped because the instance went over an allowance. Any value above zero is a limit." />
+            {!isAzureHost(s.host.instanceId) && <ChartCard title="AWS network allowances exceeded" series={ena} format={perSec} missing={ENA_MISSING}
+              hint="Packets per second that EC2 queued or dropped because the instance went over an allowance. Any value above zero is a limit." />}
           </div>
           <HostConnections accountId={accountId} instanceId={s.host.instanceId} />
         </>
@@ -437,7 +441,7 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
       return (
         <>
           <Processes accountId={accountId} instanceId={s.host.instanceId} />
-          <RunbooksCard accountId={accountId} instanceId={s.host.instanceId} />
+          {!isAzureHost(s.host.instanceId) && <RunbooksCard accountId={accountId} instanceId={s.host.instanceId} />}
         </>
       );
     case 'activity':
@@ -487,8 +491,12 @@ const HostPage: React.FC = () => {
   const limits = useHostLimits(accountId, instanceId, ctx.from, ctx.to);
   const changes = useHostChanges(accountId, instanceId, ctx.from, ctx.to);
   const markers = useMemo(() => changeMarkers(changes.data), [changes.data]);
+  const azure = isAzureHost(instanceId);
+  const sections = sectionsFor(instanceId);
+  // The Azure portal link comes from Setup's VM list (read in the background by the server, so this is cheap).
+  const azureVm = useAzureSetup(azure ? accountId : undefined, false).data?.vms.find((v) => v.hostId === instanceId);
   const hash = location.hash.replace(/^#/, '');
-  const section: SectionId = isSection(hash) ? hash : 'overview';
+  const section: SectionId = isSection(hash) && sections.some((x) => x.id === hash) ? hash : 'overview';
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [explain, setExplain] = useState<'CPU' | 'MEMORY' | null>(null);
   const select = (id: SectionId) => navigate({ pathname: location.pathname, search: location.search, hash: id === 'overview' ? '' : id },
@@ -496,9 +504,9 @@ const HostPage: React.FC = () => {
   const onTabKey = (e: React.KeyboardEvent, i: number) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
     e.preventDefault();
-    const n = SECTIONS.length;
+    const n = sections.length;
     const next = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + n) % n;
-    select(SECTIONS[next].id);
+    select(sections[next].id);
     tabRefs.current[next]?.focus();
   };
 
@@ -512,6 +520,8 @@ const HostPage: React.FC = () => {
           <h1 className="xp-h1" style={{ margin: 0 }}>{h?.name ?? instanceId}</h1>
           {h && <StatusPill health={h.health} />}
           {instanceId.startsWith('i-demo') && <DemoPill />}
+          {azure && <span className="xp-pill xp-pill--info">Azure VM</span>}
+          {azureVm?.portalUrl && <a className="xp-btn xp-btn--ghost xp-btn--sm" href={azureVm.portalUrl} target="_blank" rel="noopener noreferrer">Azure portal <ExternalLink size={12} aria-hidden="true" /></a>}
           <span className="xp-spacer" />
           {summary.data && <ChartControls id="xp-host-compare" />}
           {summary.data && accountId !== undefined && section !== 'investigate' && (
@@ -530,7 +540,7 @@ const HostPage: React.FC = () => {
       {accountId !== undefined && !notFound && <ThrottleRadar q={limits} />}
 
       <div className="xp-seg xp-host__nav" role="tablist" aria-label="Host sections">
-        {SECTIONS.map((s, i) => (
+        {sections.map((s, i) => (
           <button key={s.id} ref={(el) => { tabRefs.current[i] = el; }} type="button" role="tab" id={`xp-tab-${s.id}`} aria-controls="xp-host-panel"
             aria-selected={section === s.id} tabIndex={section === s.id ? 0 : -1}
             onClick={() => select(s.id)} onKeyDown={(e) => onTabKey(e, i)}>{s.label}</button>
@@ -540,7 +550,9 @@ const HostPage: React.FC = () => {
       <div role="tabpanel" id="xp-host-panel" aria-labelledby={`xp-tab-${section}`} className="xp-host__panel">
         {accountId === undefined && accounts.isLoading && <SkeletonBlock height={200} label="Loading accounts" />}
         {summary.isLoading && <><SkeletonBlock height={90} /><SkeletonBlock height={190} /></>}
-        {notFound && (
+        {notFound && azure && <Card><EmptyState title="No XamPulse agent reports from this VM"
+          body="Add the VM in Setup and run the install command to get OS, process and log data." /></Card>}
+        {notFound && !azure && (
           section === 'aws' && accountId !== undefined
             ? <AwsPanel accountId={accountId} instanceId={instanceId} />
             : <Card><EmptyState title="No XamPulse agent reports from this instance"

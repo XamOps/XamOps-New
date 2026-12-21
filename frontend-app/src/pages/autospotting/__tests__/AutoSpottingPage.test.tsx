@@ -110,7 +110,7 @@ describe('AutoSpottingPage table and panel', () => {
     mount(list());
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'web-asg' }));
-    expect(await screen.findByRole('complementary', { name: 'web-asg details' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'web-asg' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Config' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Audit' })).toBeInTheDocument();
   });
@@ -153,7 +153,7 @@ describe('detail panel actions by state', () => {
     mount(list([r]), { cfg, detail: detailOf(r) });
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: r.name }));
-    const panel = await screen.findByRole('complementary');
+    const panel = await screen.findByRole('dialog', { name: r.name });
     return within(panel);
   };
 

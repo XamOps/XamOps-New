@@ -155,8 +155,10 @@ public class AgentSessionService {
             // Auto-upgrade is off until a release signing key is pinned; until then upgrades are manual. Once the staged
             // rollout names a stable release, the install document alone picks each server's version: two deciders would
             // move an agent back and forth.
+            // Azure VMs install the release named for Azure (ReleaseRolloutService.azureVersion), never this one: an
+            // older latest release cannot enrol on Azure.
             if (props.getSetup().autoUpgradeAllowed() && props.getRelease().getStableVersion().isBlank() && latest != null && !latest.isBlank() && hb != null && hb.agentVersion() != null && !latest.equals(hb.agentVersion())
-                    && !"dev".equals(hb.agentVersion())) {
+                    && !"dev".equals(hb.agentVersion()) && !com.xammer.cloud.xampulse.service.platform.HostIds.isAzure(agent.getInstanceId())) {
                 command = "UPGRADE";
                 upgradeTo = latest;
             } else {

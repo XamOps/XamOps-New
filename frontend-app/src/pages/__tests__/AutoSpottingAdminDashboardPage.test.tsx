@@ -84,6 +84,14 @@ describe('AutoSpottingAdminDashboardPage', () => {
     expect(within(totalCard).getByText('$0.00')).toBeInTheDocument();
   });
 
+  it('labels the event count as today\'s optimizations, not running Spot instances (AC-INV-01)', async () => {
+    render(<AutoSpottingAdminDashboardPage />);
+    await screen.findByTestId('legacy-total-card');
+    expect(screen.getByText('Optimizations today')).toBeInTheDocument();
+    expect(screen.getByText('Successful today')).toBeInTheDocument();
+    expect(screen.queryByText('Active Spot Instances')).not.toBeInTheDocument();
+    expect(screen.queryByText('Currently running')).not.toBeInTheDocument();
+  });
   it('has no conversion-rate or "monthly = total / 12" tile', async () => {
     render(<AutoSpottingAdminDashboardPage />);
     await screen.findByTestId('legacy-total-card');

@@ -2,6 +2,7 @@ package com.xammer.cloud.xampulse.controller;
 
 import com.xammer.cloud.xampulse.exception.XamPulseException;
 import com.xammer.cloud.xampulse.service.setup.XamPulseTemplateService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -21,9 +22,12 @@ public class XamPulseInstallController {
 
     private static final MediaType SHELL = MediaType.parseMediaType("text/x-shellscript;charset=UTF-8");
     private final XamPulseTemplateService templates;
+    private final boolean azureEnabled;
 
-    public XamPulseInstallController(XamPulseTemplateService templates) {
+    public XamPulseInstallController(XamPulseTemplateService templates,
+                                     @Value("${xampulse.azure.enabled:false}") boolean azureEnabled) {
         this.templates = templates;
+        this.azureEnabled = azureEnabled;
     }
 
     @GetMapping(value = "/agentinstall/xampulse.sh")
@@ -36,6 +40,25 @@ public class XamPulseInstallController {
         }
         return ResponseEntity.ok().contentType(SHELL).cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"xampulse.sh\"").body(script);
+    }
+
+    /**
+     * The Azure VM installer (XamPulse Setup's Azure command downloads it to a file and runs it). While
+     * {@code xampulse.azure.enabled} is off it is not served, so nothing about Azure is reachable.
+     */
+    @GetMapping(value = "/agentinstall/xampulse-azure.sh")
+    public ResponseEntity<String> azure() {
+        if (!azureEnabled) {
+            return ResponseEntity.notFound().build();
+        }
+        String script;
+        try {
+            script = templates.azureInstallScript(templates.releaseBaseUrl(), templates.desiredStateUrl());
+        } catch (XamPulseException e) {
+            return ResponseEntity.status(503).contentType(MediaType.TEXT_PLAIN).body("XamPulse install is not configured on this server.\n");
+        }
+        return ResponseEntity.ok().contentType(SHELL).cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"xampulse-azure.sh\"").body(script);
     }
 
     @GetMapping(value = "/agentinstall/xampulse.ps1")

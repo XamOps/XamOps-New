@@ -141,8 +141,125 @@ public class AwsSpotProvider implements SpotProvider {
         boolean allowBurstable = options != null && options.effectiveAllowBurstable();
         AwsEligibilityEvaluator.Evaluation ev = evaluator.evaluate(account.get(), ref.groupKey(), profile, mode,
                 allowBurstable, allowBurstable || options == null ? List.of() : options.storedBurstableAdded());
-        EligibilityResult result = withConfigStillOnGroup(ev.result(), options);
+        EligibilityResult result = withConfigStillOnGroup(reapplyEligibility(ev.result(), options), options);
         return AwsMaintenancePolicy.withoutOwnedBlocker(result, ownsPolicy(options, ev.group()));
+    }
+    /** Blockers of the default profile that say nothing about a re-apply, whose target is the group's stored config. */
+    private static final java.util.Set<String> PROFILE_BLOCKERS = java.util.Set.of("PROFILE_NO_SPOT", "DESIRED_TOO_SMALL");
+    private static EligibilityResult withoutProfileBlockers(EligibilityResult r) {
+        return new EligibilityResult(r.blockers().stream().filter(b -> !PROFILE_BLOCKERS.contains(b.code())).toList(),
+                r.warnings(), r.deferred());
+    }
+    /** Target key carrying the owned fields an ACCEPT_BASELINE takes from the customer; the core moves it to accepted_fields. */
+    public static final String ACCEPTED_FIELDS_KEY = "acceptedFields";
+    /**
+     * The ACCEPT_BASELINE target (design-core.md 5.2, D-23d-05): the live configuration as the new baseline. With
+     * config_mode MANAGED it is the live owned fields; with FALLBACK it is desired_config with the accepted non-Spot
+     * fields (launch template, instance types, a customer maintenance policy) taken from the group, its Spot settings unchanged for the next FALLBACK_EXIT. Every
+     * owned field whose live value differs from the stored target is listed under {@link #ACCEPTED_FIELDS_KEY}.
+     */
+    static ObjectNode baselineTarget(AwsGroupFacts g, PlanOptions options) {
+        if (g == null || !g.mixedInstancesPolicy()) {
+            return null;
+        }
+        JsonNode stored = null;
+        try {
+            stored = options == null || options.desiredConfigJson() == null ? null
+                    : JSON.readTree(options.desiredConfigJson());
+        } catch (JsonProcessingException ignored) {
+            // treated as nothing stored
+        }
+        boolean fallback = options != null && options.reapplyConfigMode()
+                == com.xammer.cloud.domain.autospotting.ConfigMode.FALLBACK;
+        ObjectNode liveSpec = spec(g.launchTemplate());
+        boolean livePolicyOwned = java.util.Objects.equals(g.minHealthyPercentage(), AwsMaintenancePolicy.OWNED_MIN)
+                && java.util.Objects.equals(g.maxHealthyPercentage(), AwsMaintenancePolicy.OWNED_MAX);
+        ArrayNode accepted = JSON.createArrayNode();
+        ObjectNode target;
+        if (fallback && stored instanceof ObjectNode o && o.path("instancesDistribution").isObject()) {
+            target = o.deepCopy();
+            if (!java.util.Objects.equals(stored.get("launchTemplate"), liveSpec)) {
+                accepted.addObject().put("field", "launchTemplate").set("value", liveSpec);
+            }
+            target.set("launchTemplate", liveSpec);
+            // Every accepted non-Spot field, as in MANAGED: the next FALLBACK_EXIT writes desired_config whole.
+            JsonNode liveOverrides = strings(g.overrideTypes());
+            if (!java.util.Objects.equals(stored.get("overrides"), liveOverrides)) {
+                accepted.addObject().put("field", "overrides").set("value", liveOverrides);
+            }
+            target.set("overrides", liveOverrides);
+            if (AwsMaintenancePolicy.owns(stored) && !livePolicyOwned) {
+                // The customer changed XamOps' 100/200: the policy is theirs, so the exit no longer sends it.
+                target.remove(AwsMaintenancePolicy.KEY);
+                accepted.addObject().put("field", AwsMaintenancePolicy.KEY).set("value", JSON.createObjectNode()
+                        .put("min", g.minHealthyPercentage()).put("max", g.maxHealthyPercentage()));
+            }
+        } else {
+            target = currentNode(g, false);
+            target.remove("min");
+            target.remove("max");
+            target.remove("desired");
+            if (stored != null) {
+                if (!java.util.Objects.equals(stored.get("launchTemplate"), liveSpec)) {
+                    accepted.addObject().put("field", "launchTemplate").set("value", liveSpec);
+                }
+                if (!java.util.Objects.equals(stored.get("overrides"), target.get("overrides"))) {
+                    accepted.addObject().put("field", "overrides").set("value", target.get("overrides"));
+                }
+                if (stored.has("options")) {
+                    target.set("options", stored.get("options"));
+                }
+            }
+            if (AwsMaintenancePolicy.owns(stored) && livePolicyOwned) {
+                target.set(AwsMaintenancePolicy.KEY, AwsMaintenancePolicy.ownedNode());
+            } else if (AwsMaintenancePolicy.owns(stored)) {
+                // The customer changed XamOps' 100/200: the live policy is theirs from now on, and revert keeps it.
+                accepted.addObject().put("field", AwsMaintenancePolicy.KEY).set("value", JSON.createObjectNode()
+                        .put("min", g.minHealthyPercentage()).put("max", g.maxHealthyPercentage()));
+            }
+        }
+        target.remove(PlanOptions.CONFIG_ON_GROUP);
+        target.remove(PlanOptions.CONFIG_ON_GROUP_REASON);
+        target.set(ACCEPTED_FIELDS_KEY, accepted);
+        return target;
+    }
+    /** A drift re-apply is judged on its own target, not on the default profile (D-23d-04). */
+    static EligibilityResult reapplyEligibility(EligibilityResult r, PlanOptions options) {
+        if (options == null || !options.reapply() || r == null) {
+            return r;
+        }
+        java.util.List<EligibilityResult.Check> blockers = new java.util.ArrayList<>(
+                r.blockers().stream().filter(b -> !PROFILE_BLOCKERS.contains(b.code())).toList());
+        if (reapplyTarget(options) == null) {
+            // Nothing stored to put back: refuse, rather than fall through to a default profile (D-23d-04).
+            blockers.add(EligibilityResult.Check.of("b-NO_STORED_CONFIG", "NO_STORED_CONFIG",
+                    "XamOps has no stored configuration for this group to re-apply. Accept the current settings as the baseline, or pick a profile."));
+        }
+        return new EligibilityResult(blockers, r.warnings(), r.deferred());
+    }
+    /**
+     * The target of a drift re-apply (design-core 2.2 notes): {@code desired_config} for MANAGED, and for FALLBACK the
+     * fallback configuration derived from it (100% On-Demand above base, design-aws 6.4). Null when nothing is stored.
+     */
+    static ObjectNode reapplyTarget(PlanOptions options) {
+        if (options == null || !options.reapply() || options.desiredConfigJson() == null) {
+            return null;
+        }
+        try {
+            JsonNode stored = JSON.readTree(options.desiredConfigJson());
+            if (!(stored instanceof ObjectNode o) || !o.path("instancesDistribution").isObject()) {
+                return null;
+            }
+            ObjectNode target = o.deepCopy();
+            target.remove(PlanOptions.CONFIG_ON_GROUP);
+            target.remove(PlanOptions.CONFIG_ON_GROUP_REASON);
+            if (options.reapplyConfigMode() == com.xammer.cloud.domain.autospotting.ConfigMode.FALLBACK) {
+                ((ObjectNode) target.get("instancesDistribution")).put("onDemandPercentageAboveBaseCapacity", 100);
+            }
+            return target;
+        } catch (JsonProcessingException e) {
+            return null;
+        }
     }
 
     // ---- plan ----
@@ -182,6 +299,17 @@ public class AwsSpotProvider implements SpotProvider {
         List<String> chosenTypes = customTypes(profile, ev);
         ObjectNode target = targetNode(g, ev, params, allowBurstable, ownsPolicy,
                 options.storedBurstableAdded(), chosenTypes);
+        ObjectNode reapply = req.kind() == OperationKind.CONFIG_APPLY ? reapplyTarget(options)
+                : req.kind() == OperationKind.ACCEPT_BASELINE ? baselineTarget(g, options) : null;
+        if (reapply != null) {
+            // D-23d-04: re-apply puts back what XamOps stored for the group's config_mode, not a default profile.
+            target = reapply;
+            JsonNode d = reapply.path("instancesDistribution");
+            int base = d.path("onDemandBaseCapacity").asInt(params.base());
+            int pct = d.path("onDemandPercentageAboveBaseCapacity").asInt(params.percentAboveBase());
+            params = new AwsProfiles.ProfileParams(params.name(), base, pct, base == 0 && pct == 0);
+            spotTarget = g.desired() <= 1 ? 0 : AwsProfiles.spotCount(g.desired(), base, pct);
+        }
         String diff = write(diffNode(g, target));
 
         SnapshotPayload snapshot = snapshotFor(g, ev);
@@ -199,7 +327,9 @@ public class AwsSpotProvider implements SpotProvider {
                 .put("method", "RESTORE_SNAPSHOT")
                 .put("exact", snapshot.exact()));
         EligibilityResult eligibility = req.kind() == OperationKind.ENABLE || req.kind() == OperationKind.ADOPT
-                ? withConfigStillOnGroup(ev.result(), options) : ev.result();
+                ? withConfigStillOnGroup(ev.result(), options)
+                : req.kind() == OperationKind.ACCEPT_BASELINE ? withoutProfileBlockers(ev.result())
+                : reapplyEligibility(ev.result(), options);
         return new PlanBody(current, write(target), diff, snapshot, AwsMaintenancePolicy.withoutOwnedBlocker(eligibility, ownsPolicy), rollout, estimates, floor, null, revert,
                 g.arn()).withOptions(optionsJson(allowBurstable, ev));
     }
@@ -233,11 +363,15 @@ public class AwsSpotProvider implements SpotProvider {
      * Applied by plans, by checkEligibility and by the group list and detail rows (one rule, review #1).
      */
     EligibilityResult withConfigStillOnGroup(EligibilityResult r, PlanOptions options) {
+        return withConfigStillOnGroup(r, options, revertPrograms::originalReadable);
+    }
+    private EligibilityResult withConfigStillOnGroup(EligibilityResult r, PlanOptions options,
+                                                     java.util.function.Predicate<java.util.UUID> readable) {
         if (r == null || options == null || !options.configOnGroup()) {
             return r;
         }
         String text = configStillOnGroupText(options.configOnGroupReason(),
-                options.originalLinked() && revertPrograms.originalReadable(options.groupId()));
+                options.originalLinked() && readable.test(options.groupId()));
         // First, so the row's enableBlockedBy and a confirm refusal name it (review #4).
         List<EligibilityResult.Check> blockers = new ArrayList<>(r.blockers());
         blockers.add(0, EligibilityResult.Check.of("b-" + CONFIG_STILL_ON_GROUP, CONFIG_STILL_ON_GROUP, text));
@@ -263,6 +397,20 @@ public class AwsSpotProvider implements SpotProvider {
     /** The row-level blockers a group row shows (list and detail): the same CONFIG_STILL_ON_GROUP rule as plans. */
     public EligibilityResult withRowBlockers(EligibilityResult r, SpotGroup row) {
         return row == null ? r : withConfigStillOnGroup(r, PlanOptions.forGroup(null, row));
+    }
+    /**
+     * The groups among {@code rows} whose original is readable, read once for a whole list. Only rows that show the
+     * CONFIG_STILL_ON_GROUP blocker with a linked original need the answer (23b Low 7).
+     */
+    public java.util.Set<java.util.UUID> readableOriginals(java.util.Collection<SpotGroup> rows) {
+        java.util.List<java.util.UUID> ids = rows.stream().map(r -> PlanOptions.forGroup(null, r))
+                .filter(o -> o.configOnGroup() && o.originalLinked()).map(PlanOptions::groupId).toList();
+        return ids.isEmpty() ? java.util.Set.of() : revertPrograms.readableOriginals(ids);
+    }
+    /** {@link #withRowBlockers(EligibilityResult, SpotGroup)} with the readable originals of the whole list. */
+    public EligibilityResult withRowBlockers(EligibilityResult r, SpotGroup row,
+                                             java.util.Set<java.util.UUID> readableOriginals) {
+        return row == null ? r : withConfigStillOnGroup(r, PlanOptions.forGroup(null, row), readableOriginals::contains);
     }
 
     /** The customer choices and what they can still choose (AD-09): the dialog's burstable control reads it. */

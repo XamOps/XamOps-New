@@ -367,13 +367,22 @@ public class ThrottleRadarService {
             signals.add(new Signal("conntrack_table", "Connection-tracking table", fill >= CONNTRACK_WARN ? "LIMITED" : "OK", null));
         }
 
-        // 6. Spot notices (IMDS, live).
+        // 6. Spot notices (IMDS, live; on an Azure VM, Scheduled Events' Preempt).
+        boolean azure = com.xammer.cloud.xampulse.service.platform.HostIds.isAzure(instanceId);
         if (in.spot() == null && in.rebalance() == null) {
-            signals.add(new Signal("spot", "Spot interruption notices", "NOT_MEASURED",
-                    "No instance metadata data: the agent predates this check or IMDS is not reachable from the instance."));
+            signals.add(new Signal("spot", "Spot interruption notices", "NOT_MEASURED", azure
+                    ? "No Scheduled Events data: the agent predates this check or Azure's metadata service is not reachable from the VM."
+                    : "No instance metadata data: the agent predates this check or IMDS is not reachable from the instance."));
         } else {
             boolean hit = false;
-            if (in.spot() != null && in.spot().value() >= 1) {
+            if (azure && in.spot() != null && in.spot().value() >= 1) {
+                hit = true;
+                String when = in.spot().labels().getOrDefault("time", "in about 30 seconds");
+                findings.add(new Finding("CRITICAL", "spot_interruption", "AZURE",
+                        "Azure will evict this Spot VM at " + when,
+                        "Azure Scheduled Events announced a Preempt event for this VM.",
+                        "Drain the VM now: stop taking new work and move state off it.", Map.of("notice", 1.0)));
+            } else if (in.spot() != null && in.spot().value() >= 1) {
                 hit = true;
                 String action = in.spot().labels().getOrDefault("action", "interrupt");
                 String when = in.spot().labels().getOrDefault("time", "within two minutes");

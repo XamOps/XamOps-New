@@ -4,6 +4,7 @@ import { useXpAccounts, useXpStatus } from '../../../hooks/xampulse/useXamPulseQ
 import { useViewContext } from '../../../hooks/xampulse/useViewContext';
 import { EmptyState, ErrorState, LoadingGrid } from '../ui/ui';
 import type { XamPulseTab } from '../../../constants/xampulseTabs';
+import { isAzureAccount } from '../../../utils/xampulse/hostIds';
 
 /**
  * Five gate states before any tab renders: loading, feature disabled, no accounts, none usable, and
@@ -21,16 +22,25 @@ export const GlobalGate: React.FC<{ tab: XamPulseTab | 'host'; children: React.R
   }
   if (accounts.error) return <ErrorState error={accounts.error} onRetry={() => { void accounts.refetch(); }} />;
   const list = accounts.data ?? [];
+  const azureOn = status.data?.azure === true;
   if (list.length === 0) {
     return (
-      <EmptyState title="Connect an AWS account first" body="XamPulse watches the EC2 instances in your connected AWS accounts."
-        steps={['Connect an AWS account in Account Manager', 'Come back here and press Start setup']}
+      <EmptyState title={azureOn ? 'Connect an AWS account or Azure subscription first' : 'Connect an AWS account first'}
+        body={azureOn ? 'XamPulse watches the EC2 instances and Azure Linux VMs in your connected accounts.' : 'XamPulse watches the EC2 instances in your connected AWS accounts.'}
+        steps={[azureOn ? 'Connect an AWS account or Azure subscription in Account Manager' : 'Connect an AWS account in Account Manager', 'Come back here and press Start setup']}
         action={<Link className="xp-btn xp-btn--primary" to="/account-manager">Open Account Manager</Link>} />
     );
   }
   const selected = list.filter((a) => ctx.effectiveAccountIds.includes(a.cloudAccountId));
   if (selected.length === 0) {
-    return <EmptyState title="Pick an account" body="Choose an AWS account in the bar above to see its observability data." />;
+    return <EmptyState title="Pick an account" body={`Choose ${azureOn ? 'an AWS account or Azure subscription' : 'an AWS account'} in the bar above to see its observability data.`} />;
+  }
+  if (tab !== 'setup' && selected.every((a) => a.state === 'NOT_SET_UP') && selected.every(isAzureAccount)) {
+    return (
+      <EmptyState title="One step to see everything about your VMs" body="Metrics, logs and alerts appear here as soon as the agent runs on your VMs. Nothing runs on them until you run the install command yourself."
+        steps={['Tick the Linux VMs XamPulse should watch', 'Run the install command in Azure Cloud Shell', 'Watch each VM start reporting']}
+        action={<Link className="xp-btn xp-btn--primary xp-btn--lg" to={ctx.link('/xampulse/setup')}>Start setup</Link>} />
+    );
   }
   if (tab !== 'setup' && selected.every((a) => a.state === 'NOT_SET_UP')) {
     return (

@@ -65,6 +65,14 @@ public class HostQueryService {
         this.topology = topology;
     }
 
+    /** Optional: an Azure VM's name, size, power state and tags. Without it Azure VMs are named by host id. */
+    private com.xammer.cloud.xampulse.service.azure.AzureHostFacts azureFacts;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAzureFacts(com.xammer.cloud.xampulse.service.azure.AzureHostFacts azureFacts) {
+        this.azureFacts = azureFacts;
+    }
+
     public HostQueryService(QueryScopeFactory scopes, ClickHouseExecutor executor, XpAgentRepository agents,
                             HealthScoreService health, IncidentService incidents, LogQueryService logs, EventQueryService events) {
         this.scopes = scopes;
@@ -200,10 +208,21 @@ public class HostQueryService {
             // Name tag and instance type from the cached EC2 lookup (free, 10 minutes); the instance id when unknown.
             Map<String, com.xammer.cloud.xampulse.service.aws.Ec2FactsService.PeerKey> ec2 = topology == null ? Map.of()
                     : topology.keys(tenant, tenantAgents.stream().map(XpAgent::getInstanceId).toList());
+            // An Azure VM's facts come from the subscription's VM list instead (cached, never blocks).
+            Map<String, com.xammer.cloud.xampulse.service.azure.AzureVmDirectory.AzureVm> azure = azureFacts == null
+                    || tenantAgents.stream().noneMatch(a -> com.xammer.cloud.xampulse.service.platform.HostIds.isAzure(a.getInstanceId()))
+                    ? Map.of() : azureFacts.byHostId(tenant);
             for (XpAgent a : tenantAgents) {
-                var key = ec2.get(a.getInstanceId());
-                String name = key != null && key.name() != null && !key.name().isBlank() ? key.name() : a.getInstanceId();
-                String type = key == null ? null : key.instanceType();
+                var vm = azure.get(a.getInstanceId());
+                var key = vm != null ? null : ec2.get(a.getInstanceId());
+                String vmName = vm == null || vm.name() == null ? "" : vm.name().strip();
+                String name = !vmName.isEmpty() ? vmName
+                        : key != null && key.name() != null && !key.name().isBlank() ? key.name() : a.getInstanceId();
+                String type = vm != null ? vm.size() : key == null ? null : key.instanceType();
+                // Azure's own power-state words (running, stopped, deallocated, ...), as EC2 rows carry EC2's.
+                String powerState = vm != null ? vm.powerState() : key == null ? null : key.state();
+                Map<String, String> hostTags = vm != null ? (vm.tags() == null ? Map.of() : vm.tags())
+                        : key == null || key.tags() == null ? Map.of() : key.tags();
                 Live l = live.getOrDefault(tenant, Map.of()).get(a.getInstanceId());
                 Long secondsSince = l == null || l.lastTs == 0 ? null : Math.max(0, now.getEpochSecond() - l.lastTs);
                 Double errPerMin = errors.getOrDefault(tenant, Map.of()).get(a.getInstanceId());
@@ -212,17 +231,16 @@ public class HostQueryService {
                         secondsSince, l == null ? null : (errPerMin == null ? 0.0 : errPerMin)));
                 Instant lastSeen = l != null && l.lastTs > 0 ? Instant.ofEpochSecond(l.lastTs) : a.getLastSeenAt();
                 double[] rates = net.getOrDefault(tenant, Map.of()).get(a.getInstanceId());
-                // State and tags come from the same cached DescribeInstances; when EC2 cannot be read they stay
-                // empty (state omitted) rather than being guessed.
+                // State and tags come from the same cached DescribeInstances (or the Azure VM list); when it cannot be
+                // read they stay empty (state omitted) rather than being guessed.
                 out.add(new XpHostRow(tenant, a.getInstanceId(), name, a.getRegion(),
-                        a.getOs() == null ? "linux" : a.getOs().toLowerCase(Locale.ROOT), type, key == null ? null : key.state(),
+                        a.getOs() == null ? "linux" : a.getOs().toLowerCase(Locale.ROOT), type, powerState,
                         res.health(), res.score(), res.reason(),
                         l == null ? null : l.cpuPct(), l == null ? null : l.memPct(), l == null ? null : l.diskPct(),
                         rates == null || Double.isNaN(rates[0]) ? null : rates[0], rates == null || Double.isNaN(rates[1]) ? null : rates[1],
                         l == null ? null : l.load1,
                         sparks.getOrDefault(tenant, Map.of()).getOrDefault(a.getInstanceId(), List.of()),
-                        lastSeen, agentStatus(a, now), a.getCollectionLevel(),
-                        key == null || key.tags() == null ? Map.of() : key.tags(),
+                        lastSeen, agentStatus(a, now), a.getCollectionLevel(), hostTags,
                         l == null ? null : l.diskSizeBytes(), l == null ? null : l.diskUsedBytes(), l == null ? null : l.diskStatus()));
             }
         }

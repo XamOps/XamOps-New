@@ -55,6 +55,8 @@ export const OnboardingWizard: React.FC<{ account: XpAccountRef; onPlanned: (p: 
   /** Instances to add (from Infrastructure: Enable deep monitoring), ticked on top of those already monitored. */
   preselect?: string[] }> = ({ account, onPlanned, onConnected, preselect }) => {
   const admin = useIsXpAdmin();
+  // The wizard is for AWS accounts only (Setup shows Azure connections their own screen), which always carry one.
+  const awsAccountId = account.awsAccountId ?? '';
   const candidates = useInstanceCandidates(account.cloudAccountId);
   const [bucketMode, setBucketMode] = useState<'CREATE' | 'EXISTING'>('CREATE');
   const buckets = useBuckets(account.cloudAccountId, admin && bucketMode === 'EXISTING');
@@ -66,10 +68,10 @@ export const OnboardingWizard: React.FC<{ account: XpAccountRef; onPlanned: (p: 
     const regions = defaultRegions(candidates.data.items, preselect);
     const first = Object.keys(regions)[0] ?? 'us-east-1';
     setState({
-      awsAccountId: account.awsAccountId, bucketMode: 'CREATE', bucketName: recommendedBucketName(account.awsAccountId, first), bucketRegion: first, kmsMode: 'CREATE', kmsArn: '',
+      awsAccountId, bucketMode: 'CREATE', bucketName: recommendedBucketName(awsAccountId, first), bucketRegion: first, kmsMode: 'CREATE', kmsArn: '',
       homeRegion: first, regions, retention: DEFAULT_RETENTION, docker: false,
     });
-  }, [candidates.data, state, account.awsAccountId, preselect]);
+  }, [candidates.data, state, awsAccountId, preselect]);
 
   const planMut = useMutation({ mutationFn: (s: WizardState) => xampulseSetupApi.plan(account.cloudAccountId, toPlanRequest(s)), onSuccess: (p) => { setPlan(p); onPlanned(p); } });
   const onConnectedStable = useCallback(onConnected, [onConnected]);
@@ -86,7 +88,7 @@ export const OnboardingWizard: React.FC<{ account: XpAccountRef; onPlanned: (p: 
   const regionNames = Object.keys(state.regions);
   const selectedCount = regionNames.reduce((n, r) => n + state.regions[r].ids.length, 0);
   const regionsWithTargets = regionNames.filter((r) => state.regions[r].mode !== 'INSTANCES' || state.regions[r].ids.length > 0).length;
-  const setBucketRegion = (region: string) => set({ bucketRegion: region, ...(state.bucketMode === 'CREATE' ? { bucketName: recommendedBucketName(account.awsAccountId, region) } : {}) });
+  const setBucketRegion = (region: string) => set({ bucketRegion: region, ...(state.bucketMode === 'CREATE' ? { bucketName: recommendedBucketName(awsAccountId, region) } : {}) });
 
   return (
     <div className="xp-grid xp-grid--main">
@@ -161,7 +163,7 @@ export const OnboardingWizard: React.FC<{ account: XpAccountRef; onPlanned: (p: 
 
         <Card title="2. Where should older logs be stored?" id="xp-w2">
           <div className="xp-seg" role="group" aria-label="Bucket choice" style={{ marginBottom: 10 }}>
-            <button type="button" aria-pressed={state.bucketMode === 'CREATE'} onClick={() => { setBucketMode('CREATE'); set({ bucketMode: 'CREATE', bucketName: recommendedBucketName(account.awsAccountId, state.bucketRegion), kmsMode: 'CREATE' }); }}>Create one for me (recommended)</button>
+            <button type="button" aria-pressed={state.bucketMode === 'CREATE'} onClick={() => { setBucketMode('CREATE'); set({ bucketMode: 'CREATE', bucketName: recommendedBucketName(awsAccountId, state.bucketRegion), kmsMode: 'CREATE' }); }}>Create one for me (recommended)</button>
             <button type="button" aria-pressed={state.bucketMode === 'EXISTING'} onClick={() => { setBucketMode('EXISTING'); set({ bucketMode: 'EXISTING', bucketName: '', kmsMode: 'AWS_MANAGED' }); }}>Use an existing bucket</button>
           </div>
           <div className="xp-field" style={{ maxWidth: 260, marginBottom: 10 }}>

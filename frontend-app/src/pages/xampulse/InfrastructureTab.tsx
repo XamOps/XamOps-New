@@ -8,7 +8,8 @@ import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { Card, EmptyState, KpiTile, PageHead, SkeletonBlock, StatusPill, VisibilityBadge } from '../../components/XamPulse/ui/ui';
 import { InfraDetail } from '../../components/XamPulse/infra/InfraDetail';
 import { InfraLayers, type LayersCanvas } from '../../components/XamPulse/infra/InfraLayers';
-import { AGENT_LABEL, ALL, TYPE_LABEL, enableable, filterResources, formatPct1, statusCounts, type InfraFilter, type InfraQuery } from '../../utils/xampulse/infra';
+import { AGENT_LABEL, ALL, enableable, filterResources, formatPct1, statusCounts, typeLabel, typeOptionLabel, type InfraFilter, type InfraQuery } from '../../utils/xampulse/infra';
+import { isAzureHost } from '../../utils/xampulse/hostIds';
 import { formatAgo, formatPct } from '../../utils/xampulse/format';
 import { TIER_IDS, type Tier } from '../../utils/xampulse/layers';
 import type { XpInfraResource, XpInfrastructure } from '../../types/xampulse';
@@ -46,6 +47,8 @@ const Coverage: React.FC<{ x: XpInfrastructure }> = ({ x }) => {
   const discoveredEc2 = x.resources.filter((r) => r.resourceType === 'EC2_INSTANCE' && r.visibility === 'DISCOVERED');
   const ready = discoveredEc2.filter(enableable).length;
   const agentsDown = x.agents.stale + x.agents.removed;
+  const hosts = x.resources.filter((r) => r.resourceType === 'EC2_INSTANCE');
+  const azureOnly = hosts.length > 0 && hosts.every((r) => isAzureHost(r.resourceId));
   return (
     <>
       <div className="xp-grid xp-grid--kpi" aria-label="Monitoring coverage">
@@ -69,7 +72,7 @@ const Coverage: React.FC<{ x: XpInfrastructure }> = ({ x }) => {
               <td>{c.label}</td><td className="xp-num xp-mono">{c.total}</td><td className="xp-num xp-mono">{c.monitored}</td><td className="xp-num xp-mono">{c.stale || ''}</td>
               <td className="xp-num xp-mono">{c.discovered || ''}</td><td className="xp-num xp-mono">{c.offline || ''}</td>
               <td className="xp-num xp-mono">{c.coveragePct != null ? formatPct1(c.coveragePct) : <span className="xp-muted">n/a</span>}</td>
-              <td className="xp-cell-sub--wrap xp-muted" style={{ fontSize: 12 }}>{c.category === 'EC2' && c.running != null ? `${c.running} running; stopped instances cannot report.` : c.note}</td>
+              <td className="xp-cell-sub--wrap xp-muted" style={{ fontSize: 12 }}>{c.category === 'EC2' && c.running != null ? `${c.running} running; ${azureOnly ? 'stopped and deallocated VMs' : 'stopped instances'} cannot report.` : c.note}</td>
             </tr>
           ))}</tbody>
         </table></div>
@@ -100,7 +103,7 @@ const Explorer: React.FC<{ x: XpInfrastructure; rows: XpInfraResource[]; filterK
               {enableable(r) && <input type="checkbox" aria-label={`Select ${r.name} for deep monitoring`} checked={selected.has(r.key)} onChange={() => onToggle(r)} />}
             </td>
             <td><button type="button" className="xp-cell-name xp-linkbtn" onClick={(e) => { e.stopPropagation(); onOpen(r.key); }}>{r.name}</button>
-              <span className="xp-cell-sub">{TYPE_LABEL[r.resourceType] ?? r.resourceType}{r.name !== r.resourceId && r.resourceType !== 'SERVICE' ? ` · ${r.resourceId}` : ''}{r.instanceType ? ` · ${r.instanceType}` : ''}</span></td>
+              <span className="xp-cell-sub">{typeLabel(r)}{r.name !== r.resourceId && r.resourceType !== 'SERVICE' ? ` · ${r.resourceId}` : ''}{r.instanceType ? ` · ${r.instanceType}` : ''}</span></td>
             <td><VisibilityBadge v={r.visibility} />{r.awsState && r.visibility !== 'MONITORED' && <span className="xp-cell-sub">AWS: {r.awsState}</span>}</td>
             <td>{r.agentStatus ? AGENT_LABEL[r.agentStatus] ?? r.agentStatus : <span className="xp-muted">n/a</span>}</td>
             <td>{r.visibility === 'MONITORED' && r.health
@@ -198,7 +201,7 @@ const InfrastructureTab: React.FC = () => {
           const oldest = Object.values(x.inventoryAsOf).map((t) => Date.parse(t)).sort()[0];
           const staleInventory = oldest !== undefined && Date.now() - oldest > 24 * 3_600_000;
           const regions = Array.from(new Set(x.resources.map((r) => r.region).filter(Boolean))).sort() as string[];
-          const types = Array.from(new Set(x.resources.filter((r) => !filter.entity || r.entity === filter.entity).map((r) => r.resourceType))).sort((a, b) => (TYPE_LABEL[a] ?? a).localeCompare(TYPE_LABEL[b] ?? b));
+          const types = Array.from(new Set(x.resources.filter((r) => !filter.entity || r.entity === filter.entity).map((r) => r.resourceType))).sort((a, b) => typeOptionLabel(a, x.resources).localeCompare(typeOptionLabel(b, x.resources)));
           const accountIds = Array.from(new Set(x.resources.map((r) => r.accountId)));
           const rows = sortResources(filterResources(x.resources, filter));
           const counts = statusCounts(filterResources(x.resources, { ...filter, status: 'all' }));
@@ -233,7 +236,7 @@ const InfrastructureTab: React.FC = () => {
                   {view === 'explorer' && <>
                     <label className="xp-sr" htmlFor="xp-infra-type">Resource type</label>
                     <select id="xp-infra-type" className="xp-select" value={filter.type} onChange={(e) => setFilter({ ...filter, type: e.target.value })}>
-                      <option value="">All types</option>{types.map((t) => <option key={t} value={t}>{TYPE_LABEL[t] ?? t}</option>)}
+                      <option value="">All types</option>{types.map((t) => <option key={t} value={t}>{typeOptionLabel(t, x.resources)}</option>)}
                     </select>
                   </>}
                   {accountIds.length > 1 && <>
