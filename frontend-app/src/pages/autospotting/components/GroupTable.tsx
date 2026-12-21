@@ -5,7 +5,7 @@ import { formatMoney, NOT_PRICED } from '../../../utils/formatMoney';
 import { Icon } from '@iconify/react';
 import StateBadge from './StateBadge';
 import { CARD, MUTED, TABLE, TD as TD_BASE, TH as TH_BASE, THEAD_ROW } from './theme';
-/** Tighter horizontal padding than the page tables, so all columns fit beside the detail panel. */
+/** Tighter horizontal padding than the page tables, (the detail drawer overlays the page). */
 const TH = TH_BASE.replace('px-5', 'px-3 first:pl-5 last:pr-5');
 const TD = TD_BASE.replace('px-5', 'px-3 first:pl-5 last:pr-5');
 
@@ -89,6 +89,7 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
               <td className={TD}>
                 <button
                   type="button"
+                  data-row-key={key}
                   className={`rounded text-left font-semibold hover:text-indigo-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 ${
                     selected ? 'text-indigo-700' : 'text-[rgba(0,0,0,0.88)]'
                   }`}

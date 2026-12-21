@@ -6,7 +6,7 @@
  * Ships behind `autospotting.ui.shell-enabled` (see AutoSpottingRoute); with it false the legacy
  * pages render as before.
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAccounts } from '../../contexts/AccountContext';
@@ -26,6 +26,7 @@ import type { ProviderAdapter } from './adapters/types';
 import KpiStrip from './components/KpiStrip';
 import Filters, { EMPTY_FILTERS, type FilterValues } from './components/Filters';
 import GroupTable, { rowKey } from './components/GroupTable';
+import { DrawerShell } from '../../components/Dspm/datastores/drawer/DrawerShell';
 import DetailPanel, { type PanelAction, type TabId } from './components/DetailPanel';
 import ViewSwitch, { VIEWS, type ViewId } from './components/ViewSwitch';
 import AnalyticsView from './views/AnalyticsView';
@@ -125,8 +126,13 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
     items.find(r => (routeGroupId && r.id === routeGroupId) || (selectedParam && (rowKey(r) === selectedParam || r.groupKey === selectedParam))) ?? null;
   const detailQuery = useSpotGroup(accountId, selectedRow?.id ?? null);
 
+  const drawerTitleId = useId();
+  const drawerClose = useRef<HTMLButtonElement>(null);
+  /** The row control that opened the drawer; focused again on close. */
+  const opener = useRef<HTMLElement | null>(null);
   const select = useCallback(
     (row: GroupRow) => {
+      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const p = new URLSearchParams(params);
       p.set('group', rowKey(row));
       setParams(p, { replace: true });
@@ -136,10 +142,23 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
   );
   const refreshGroupsFn = groups.refresh;
   const refreshGroups = useCallback(() => void refreshGroupsFn(), [refreshGroupsFn]);
+  // A plan or revert dialog above the drawer owns Escape and outside clicks; the drawer stays open behind it.
+  const dialogOpen = useRef(false);
+  dialogOpen.current = dialog !== null;
   const closePanel = () => {
+    if (dialogOpen.current) return;
+    const key = selectedRow ? rowKey(selectedRow) : null;
     const p = new URLSearchParams(params);
     p.delete('group');
     setParams(p, { replace: true });
+    const target =
+      opener.current?.isConnected && opener.current.closest('table')
+        ? opener.current
+        : key
+          ? document.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(key)}"]`)
+          : null;
+    opener.current = null;
+    target?.focus();
   };
 
   const onAction = async (action: PanelAction) => {
@@ -204,8 +223,8 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
     body = <EmptyPanel groupNoun={adapter.groupNoun} />;
   } else {
     body = (
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-        <div className="min-w-0 flex-1">
+      <>
+        <div className="min-w-0">
           {rows.length === 0 ? (
             <EmptyState icon="mdi:filter-off-outline" title="No groups match these filters." />
           ) : (
@@ -218,7 +237,13 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
           )}
         </div>
         {selectedRow && (
-          <div className="lg:w-[24rem] lg:shrink-0">
+          <DrawerShell
+            label={undefined}
+            labelledBy={drawerTitleId}
+            onClose={closePanel}
+            initialFocus={drawerClose}
+            widthClass="lg:w-[40rem] lg:max-w-[90vw]"
+          >
             <DetailPanel
               row={selectedRow}
               detail={detailQuery.data}
@@ -232,10 +257,12 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
               onAction={a => void onAction(a)}
               onEditPolicy={(kind, policyEdit) => setDialog({ type: 'plan', kind, row: selectedRow, policyEdit })}
               onClose={closePanel}
+              closeRef={drawerClose}
+              titleId={drawerTitleId}
             />
-          </div>
+          </DrawerShell>
         )}
-      </div>
+      </>
     );
   }
 
