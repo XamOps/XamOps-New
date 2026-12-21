@@ -57,6 +57,22 @@ class AutoSpottingQueueAuthorizerTest {
     }
 
     @Test
+    void aBlankBackendPrincipalDropsTheBackendStatementOnSync() {
+        // D-23e-01: UAT/prod do not set autospotting.aws.events.backend-principal-arn, so a sync replaces the
+        // stack's bootstrap EventsQueuePolicy with a customer-send-only policy and the backend then relies on
+        // its identity policy. The template contract and prod-readiness.md depend on this keep/drop behaviour.
+        SchedulingEnvironmentConfig env = mock(SchedulingEnvironmentConfig.class);
+        when(env.getCurrentTenantId()).thenReturn("customer1");
+        AutoSpottingQueueAuthorizer blankPrincipal = new AutoSpottingQueueAuthorizer(sqs, repo, env, new ObjectMapper(),
+                new AwsEventProperties(false, true, FakeSqsClient.QUEUE_URL, true), mock(JobRunner.class),
+                mock(LeaseProperties.class), "");
+        accounts.add(acct("111111111111", "CONNECTED"));
+        blankPrincipal.syncQueuePolicy();
+        assertThat(sqs.policy).contains("XamOpsAutoSpottingCustomerSend", "111111111111")
+                .doesNotContain("XamOpsAutoSpottingBackendConsume");
+    }
+
+    @Test
     void anEmptyAccountListLeavesThePolicyUnchanged() {
         sqs.policy = "{\"existing\":true}";
         authorizer.syncQueuePolicy();

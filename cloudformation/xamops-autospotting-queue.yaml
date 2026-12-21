@@ -129,17 +129,25 @@ Resources:
             Principal:
               AWS: !Ref BackendPrincipalArn
             Action:
+              # Consume + policy administration on the EVENTS queue only. The listener
+              # receives and deletes (AutoSpottingEventListener); the authorizer reads
+              # and writes the policy (GetQueueAttributes/SetQueueAttributes). No
+              # ChangeMessageVisibility: no AutoSpotting event path calls it (the DLQ
+              # replay sets the visibility timeout on ReceiveMessage instead).
               - 'sqs:ReceiveMessage'
               - 'sqs:DeleteMessage'
-              - 'sqs:ChangeMessageVisibility'
               - 'sqs:GetQueueAttributes'
               - 'sqs:SetQueueAttributes'
               - 'sqs:GetQueueUrl'
             Resource: !GetAtt EventsQueue.Arn
-  # The DLQ bootstrap grant. AwsEventDlqService replays dead-lettered messages in place
-  # (ReceiveMessage, then DeleteMessage once processed) and reads the DLQ depth and URL
-  # (D-23d-06). It deliberately does NOT use StartMessageMoveTask or re-send (both replace
-  # the SenderId and would fail the sender check), so no send/move grant belongs here.
+  # The DLQ bootstrap grant. AwsEventDlqService (D-23d-06) replays dead-lettered messages in
+  # place (ReceiveMessage, then DeleteMessage once processed), reads the DLQ depth and URL
+  # (GetQueueAttributes/GetQueueUrl), and lists in-flight message-move tasks so a console-started
+  # move blocks a concurrent replay with 409 REDRIVE_IN_PROGRESS (ListMessageMoveTasks on the
+  # source ARN). It deliberately does NOT use StartMessageMoveTask or re-send (both replace the
+  # SenderId and would fail the sender check), so no send/move/set grant belongs here. There is
+  # no SetQueueAttributes on the DLQ: the authorizer only ever rewrites the events queue, never
+  # the DLQ, so granting it here would exceed what any code path uses.
   EventsDlqPolicy:
     Type: AWS::SQS::QueuePolicy
     Properties:
@@ -157,6 +165,7 @@ Resources:
               - 'sqs:DeleteMessage'
               - 'sqs:GetQueueAttributes'
               - 'sqs:GetQueueUrl'
+              - 'sqs:ListMessageMoveTasks'
             Resource: !GetAtt EventsDlq.Arn
 Outputs:
   QueueUrl:
