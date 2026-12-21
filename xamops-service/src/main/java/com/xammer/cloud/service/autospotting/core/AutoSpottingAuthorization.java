@@ -8,13 +8,19 @@ import com.xammer.cloud.repository.UserRepository;
 import com.xammer.cloud.repository.UserCloudAccountAccessRepository;
 import com.xammer.cloud.security.ClientUserDetails;
 import com.xammer.cloud.service.autospotting.core.audit.AutoSpottingAuditWriter.Actor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The AutoSpotting confirm/revert authorization matrix, in both modes (design-core.md §11, PO-14;
@@ -40,6 +46,14 @@ import java.util.Optional;
  * only with a {@code reason}, which writes an {@code ADMIN_ENABLED} outbox row (delivery lands in
  * Phase 24, so the caller records the intent and audit now).
  *
+ * <p>OPEN_TEST (user-approved UAT-only test setting, 2026-12-21; po-decisions.md PO-14a): any authenticated
+ * user who already passes {@code CloudAccountAccessService.requireAccess} for the account may confirm every
+ * plan kind, whatever their owner/sub-user/platform-admin classification. Unauthenticated callers and
+ * impersonated (Login-As) sessions are still refused. It can only be configured in
+ * {@code application-uat.properties}; the constructor refuses to start under any profile but {@code uat}
+ * (or {@code test}) and always under {@code prod}/{@code preprod}. Every confirm made under it records
+ * {@code authzMode} and the actor user id in its audit details. Revert: delete the property line.
+ *
  * <p>Read authorization (tenancy) is enforced earlier by {@code CloudAccountAccessService}; this
  * service decides only whether the authenticated actor may <em>confirm</em> a plan of a given kind.
  */
@@ -51,19 +65,71 @@ public class AutoSpottingAuthorization {
         /** The requirements default (po-decisions.md PO-14): the code default. */
         DEFAULT,
         /** The recommendation; set only after PO sign-off (UNLIFTED in this phase). */
-        PO14_RECOMMENDED
+        PO14_RECOMMENDED,
+        /** UAT-only "open for testing" mode (2026-12-21). Guarded at startup; never prod/preprod. */
+        OPEN_TEST
     }
+
+    private static final Logger log = LoggerFactory.getLogger(AutoSpottingAuthorization.class);
+    private static final Set<String> FORBIDDEN_PROFILES = Set.of("prod", "preprod");
+    private static final Set<String> ALLOWED_OPEN_TEST_PROFILES = Set.of("uat", "test");
 
     private final UserRepository userRepository;
     private final UserCloudAccountAccessRepository accessRepository;
     private final Mode mode;
 
+    /** Spring constructor: also enforces the OPEN_TEST profile guard against the live {@link Environment}. */
+    @Autowired
     public AutoSpottingAuthorization(UserRepository userRepository,
                                      UserCloudAccountAccessRepository accessRepository,
-                                     @Value("${autospotting.authz.mode:DEFAULT}") String mode) {
+                                     @Value("${autospotting.authz.mode:DEFAULT}") String mode,
+                                     Environment environment) {
+        this(userRepository, accessRepository, mode,
+                environment == null ? null : environment.getActiveProfiles());
+    }
+
+    /** Unit-test constructor with no profile information: OPEN_TEST is then treated as a test context. */
+    public AutoSpottingAuthorization(UserRepository userRepository,
+                                     UserCloudAccountAccessRepository accessRepository,
+                                     String mode) {
+        this(userRepository, accessRepository, mode, new String[] {"test"});
+    }
+
+    public AutoSpottingAuthorization(UserRepository userRepository,
+                                     UserCloudAccountAccessRepository accessRepository,
+                                     String mode, String[] activeProfiles) {
         this.userRepository = userRepository;
         this.accessRepository = accessRepository;
         this.mode = parseMode(mode);
+        if (this.mode == Mode.OPEN_TEST) {
+            guardOpenTest(activeProfiles);
+            log.warn("AutoSpotting authz mode is OPEN_TEST (UAT-only test setting): any user with account access "
+                    + "may confirm any plan. Confirms are audited with authzMode=OPEN_TEST. Profiles={}",
+                    activeProfiles == null ? List.of() : List.of(activeProfiles));
+        }
+    }
+
+    /** Fails startup unless the uat (or test) profile is active and neither prod nor preprod is. */
+    static void guardOpenTest(String[] activeProfiles) {
+        Set<String> active = new java.util.HashSet<>();
+        if (activeProfiles != null) {
+            for (String p : activeProfiles) {
+                if (p != null) {
+                    active.add(p.trim().toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+        for (String forbidden : FORBIDDEN_PROFILES) {
+            if (active.contains(forbidden)) {
+                throw new IllegalStateException("autospotting.authz.mode=OPEN_TEST is a UAT-only test setting and "
+                        + "must not be used with the '" + forbidden + "' profile. Remove it from the configuration "
+                        + "(property, environment variable or system property). Active profiles: " + active);
+            }
+        }
+        if (active.stream().noneMatch(ALLOWED_OPEN_TEST_PROFILES::contains)) {
+            throw new IllegalStateException("autospotting.authz.mode=OPEN_TEST is refused: it is applied only when "
+                    + "the 'uat' profile is active. Active profiles: " + active);
+        }
     }
 
     public Mode mode() {
@@ -78,6 +144,7 @@ public class AutoSpottingAuthorization {
             return Mode.valueOf(raw.trim().toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException e) {
             // An unknown value fails safe to the strict default (never the looser recommendation).
+            log.warn("Unknown autospotting.authz.mode '{}'; falling back to DEFAULT.", raw);
             return Mode.DEFAULT;
         }
     }
@@ -97,10 +164,20 @@ public class AutoSpottingAuthorization {
      * {@code actor} is the audit actor to record (impersonation carries both identities);
      * {@code adminEnabled} marks a PO14_RECOMMENDED admin/impersonated ENABLE that must write an
      * {@code ADMIN_ENABLED} outbox row; {@code denyCode}/{@code denyStatus}/{@code denyDetail} carry
-     * the refusal when {@code allowed} is false.
+     * the refusal when {@code allowed} is false. {@code authzMode} is set only for decisions made under
+     * OPEN_TEST, so the confirm audit can name the mode.
      */
     public record Decision(boolean allowed, Role role, Actor actor, boolean adminEnabled,
-                           String denyCode, HttpStatus denyStatus, String denyDetail) {
+                           String denyCode, HttpStatus denyStatus, String denyDetail, String authzMode) {
+
+        public Decision(boolean allowed, Role role, Actor actor, boolean adminEnabled,
+                        String denyCode, HttpStatus denyStatus, String denyDetail) {
+            this(allowed, role, actor, adminEnabled, denyCode, denyStatus, denyDetail, null);
+        }
+
+        static Decision allowOpenTest(Role role, Actor actor) {
+            return new Decision(true, role, actor, false, null, null, null, Mode.OPEN_TEST.name());
+        }
 
         static Decision allow(Role role, Actor actor, boolean adminEnabled) {
             return new Decision(true, role, actor, adminEnabled, null, null, null);
@@ -126,6 +203,17 @@ public class AutoSpottingAuthorization {
         return switch (mode) {
             case DEFAULT -> decideDefault(userDetails, role, revert, hasReason);
             case PO14_RECOMMENDED -> decideRecommended(userDetails, account, role, revert, hasReason);
+            case OPEN_TEST -> decideOpenTest(userDetails, role);
+        };
+    }
+
+    /** OPEN_TEST (UAT only): account access was already checked; refuse only NONE and Login-As sessions. */
+    private Decision decideOpenTest(ClientUserDetails user, Role role) {
+        return switch (role) {
+            case CLIENT_OWNER, SUB_USER -> Decision.allowOpenTest(role, ownerActor(user));
+            case PLATFORM_ADMIN -> Decision.allowOpenTest(role, adminActor(user));
+            case IMPERSONATED, NONE -> Decision.deny(role, "AS_FORBIDDEN_ROLE", HttpStatus.FORBIDDEN,
+                    "You are not allowed to confirm this plan.");
         };
     }
 

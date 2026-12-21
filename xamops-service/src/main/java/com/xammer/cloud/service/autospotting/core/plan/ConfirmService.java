@@ -487,8 +487,17 @@ public class ConfirmService {
                 .clientId(group != null ? group.getClientId() : null)
                 .groupId(plan.getGroupId())
                 .groupKey(group != null ? group.getGroupKey() : null)
-                .details(decision.adminEnabled() ? "{\"adminEnabled\":true}" : null)
+                .details(confirmDetails(decision))
                 .build());
+    }
+
+    /** Audit details of a confirm: the admin-enabled flag, and under OPEN_TEST the mode and the actor user id. */
+    private static String confirmDetails(Decision decision) {
+        if (decision.authzMode() != null) {
+            Long actorId = decision.actor() == null ? null : decision.actor().userId();
+            return "{\"authzMode\":\"" + decision.authzMode() + "\",\"actorUserId\":" + actorId + "}";
+        }
+        return decision.adminEnabled() ? "{\"adminEnabled\":true}" : null;
     }
 
     private Provider providerOf(CloudAccount account) {
