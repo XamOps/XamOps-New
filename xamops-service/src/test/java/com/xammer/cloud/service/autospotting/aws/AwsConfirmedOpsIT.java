@@ -823,6 +823,29 @@ class AwsConfirmedOpsIT {
             assertThat(types(sentOverrides(withTypes.get(0)))).containsExactly("m5.large", "m6a.large", "m5a.large");
         }
     }
+    @Test
+    void anEditedTypeListIsRestoredToTheOriginalByARevert() {
+        String desired = desiredWith(List.of("m5.large"), "");
+        try (AwsOpsHarness h = new AwsOpsHarness(converted(List.of(CUSTOMER_PLAIN), null), GroupState.ACTIVE, "MANAGED",
+                desired, null, null, null)) {
+            h.linkSnapshot(FakeAws.asg("web-asg").build());
+            addSpot(h);
+            UUID op = h.planAndConfirm(typedRequest(OperationKind.PROFILE_CHANGE, "aggressive",
+                    "[\"m6a.large\",\"m5.large\",\"r5.large\"]", desired));
+            assertThat(h.runToEnd(op)).as("apply error " + h.opError()).isEqualTo("SUCCEEDED");
+            assertThat(types(h.f.group().mixedInstancesPolicy().launchTemplate().overrides()))
+                    .containsExactly("m5.large", "m6a.large", "r5.large");
+            UUID revert = h.planAndConfirm(new PlanRequest(new GroupRef(Provider.AWS, 7L, FakeAws.REGION + "/web-asg", null),
+                    OperationKind.REVERT, null, new PlanOptions(null, h.jdbc.queryForObject(
+                    "SELECT desired_config::text FROM spot_group WHERE id = ?", String.class, h.f.groupId), true)));
+            assertThat(h.runToEnd(revert)).as("revert error " + h.opError()).isEqualTo("SUCCEEDED");
+            assertThat(h.groupState()).isEqualTo("REVERTED");
+            var live = h.f.group();
+            assertThat(live.mixedInstancesPolicy() == null || types(live.mixedInstancesPolicy().launchTemplate().overrides())
+                    .stream().noneMatch(t -> t.equals("m6a.large") || t.equals("r5.large")))
+                    .as("the edited types are gone from the group").isTrue();
+        }
+    }
     /** A plain override of the original type (no weight), the group's own single override. */
     private static final LaunchTemplateOverrides CUSTOMER_PLAIN = override("m5.large", null);
 }

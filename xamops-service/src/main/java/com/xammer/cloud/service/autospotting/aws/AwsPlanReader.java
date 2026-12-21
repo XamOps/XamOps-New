@@ -83,7 +83,7 @@ public class AwsPlanReader {
     public record TypePlan(AwsTypeSelector.Selection selection, boolean xenToNitro, int originalVcpu,
                            Map<String, BigDecimal> spotMedianByType, boolean originalBurstable,
                            List<String> burstableAlternatives, List<String> burstableSelected,
-                           List<TypeOption> eligible) {
+                           List<TypeOption> eligible, String resolvedOriginal) {
         public TypePlan {
             eligible = eligible == null ? List.of() : List.copyOf(eligible);
             burstableAlternatives = burstableAlternatives == null ? List.of() : List.copyOf(burstableAlternatives);
@@ -92,13 +92,19 @@ public class AwsPlanReader {
 
         public TypePlan(AwsTypeSelector.Selection selection, boolean xenToNitro, int originalVcpu,
                         Map<String, BigDecimal> spotMedianByType) {
-            this(selection, xenToNitro, originalVcpu, spotMedianByType, false, List.of(), List.of(), List.of());
+            this(selection, xenToNitro, originalVcpu, spotMedianByType, false, List.of(), List.of(), List.of(), null);
         }
         public TypePlan(AwsTypeSelector.Selection selection, boolean xenToNitro, int originalVcpu,
                         Map<String, BigDecimal> spotMedianByType, boolean originalBurstable,
                         List<String> burstableAlternatives, List<String> burstableSelected) {
             this(selection, xenToNitro, originalVcpu, spotMedianByType, originalBurstable, burstableAlternatives,
-                    burstableSelected, List.of());
+                    burstableSelected, List.of(), null);
+        }
+        public TypePlan(AwsTypeSelector.Selection selection, boolean xenToNitro, int originalVcpu,
+                        Map<String, BigDecimal> spotMedianByType, boolean originalBurstable,
+                        List<String> burstableAlternatives, List<String> burstableSelected, List<TypeOption> eligible) {
+            this(selection, xenToNitro, originalVcpu, spotMedianByType, originalBurstable, burstableAlternatives,
+                    burstableSelected, eligible, null);
         }
     }
     /** A type the customer may pick for this group: facts and the median Spot price (null when unpriced). */
@@ -506,7 +512,7 @@ public class AwsPlanReader {
             eligible.add(new TypeOption(t, f.vcpu(), f.memoryMib(), launchArch, f.burstable(), medians.get(t)));
         }
         return new TypePlan(sel, xenToNitro, o.vcpu(), medians, o.burstable(), alternatives, burstableSelected,
-                eligible);
+                eligible, original);
     }
 
     private static AwsTypeSelector.TypeFacts withAz(AwsTypeSelector.TypeFacts t, Set<String> azs, double price) {

@@ -437,7 +437,7 @@ public class AwsSpotProvider implements SpotProvider {
         o.set("burstableAdded", strings(ev.typePlan() == null ? List.of() : ev.typePlan().burstableSelected()));
         List<String> selectable = selectableTypes(ev.group(), ev);
         o.set("selectableTypes", strings(selectable));
-        String original = ev.launch() == null ? null : ev.launch().instanceType();
+        String original = originalOf(ev);
         o.put("originalType", original);
         o.set("typeChoices", typeChoices(account, ev, selectable, targetOverrides, original));
         return write(o);
@@ -587,7 +587,28 @@ public class AwsSpotProvider implements SpotProvider {
         return n;
     }
 
-    /** The types a plan can choose from: every type the selector would accept, its own list and the group's current overrides. */
+    /** The group's original type: the launch template's, else the one its running instances carry. */
+    static String originalOf(AwsEligibilityEvaluator.Evaluation ev) {
+        if (ev.typePlan() != null && ev.typePlan().resolvedOriginal() != null) {
+            return ev.typePlan().resolvedOriginal();
+        }
+        return ev.launch() == null ? null : ev.launch().instanceType();
+    }
+
+    /** Types an edited list may contain: the compatible candidates, the selector's list and the original (not live overrides). */
+    static List<String> compatibleTypes(AwsEligibilityEvaluator.Evaluation ev, String original) {
+        java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
+        if (ev.typePlan() != null) {
+            ev.typePlan().eligible().forEach(t -> all.add(t.type()));
+            all.addAll(ev.typePlan().selection().types());
+        }
+        if (original != null) {
+            all.add(original);
+        }
+        return new ArrayList<>(all);
+    }
+
+    /** The types a plan can show: every type the selector would accept, its own list and the group's current overrides. */
     static List<String> selectableTypes(AwsGroupFacts g, AwsEligibilityEvaluator.Evaluation ev) {
         java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
         if (ev.typePlan() != null) {
@@ -624,8 +645,8 @@ public class AwsSpotProvider implements SpotProvider {
                         "The custom settings could not be read.");
             }
         }
-        String original = ev.launch() == null ? null : ev.launch().instanceType();
-        List<String> offered = selectableTypes(ev.group(), ev);
+        String original = originalOf(ev);
+        List<String> offered = compatibleTypes(ev, original);
         if (types == null || !types.isArray()) {
             if (kind != OperationKind.PROFILE_CHANGE || options == null || options.storedInstanceTypes().isEmpty()) {
                 return null;
@@ -647,7 +668,9 @@ public class AwsSpotProvider implements SpotProvider {
             return null;
         }
         List<String> rejected = chosen.stream().filter(t -> !offered.contains(t)).toList();
-        if (!rejected.isEmpty()) {
+        List<String> live = ev.group() == null ? List.of() : ev.group().overrideTypes();
+        boolean unchangedLive = new java.util.HashSet<>(chosen).equals(new java.util.HashSet<>(live));
+        if (!rejected.isEmpty() && !unchangedLive) {
             throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, code,
                     "These instance types do not fit this group (same vCPU, memory 1x to 2x, same architecture, "
                             + "Spot offered in its zones): " + String.join(", ", rejected) + ".");
