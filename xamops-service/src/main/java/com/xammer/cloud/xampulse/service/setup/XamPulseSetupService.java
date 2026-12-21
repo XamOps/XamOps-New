@@ -642,7 +642,7 @@ public class XamPulseSetupService {
 
     /**
      * Adds the one-time grant to a home-stack link: approving it in AWS with XamOpsConnectionRoleName set lets XamOps
-     * apply later target changes itself (TargetUpdatePolicy). Regional stacks have no such parameter.
+     * apply later target changes itself (TargetUpdateManagedPolicy). Regional stacks have no such parameter.
      */
     static Map<String, String> withGrant(Map<String, String> parameters, CloudAccount account, boolean home) {
         String role = XamPulseStackApplyService.connectionRoleName(account);

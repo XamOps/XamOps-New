@@ -48,7 +48,7 @@ import java.util.regex.Pattern;
  * of the customer opening the AWS console, replacing the template and retyping instance ids.
  *
  * <p>Works through a CloudFormation change set under the connection role, never with a service role, so the change
- * runs with exactly the permissions the stack's TargetUpdatePolicy grants (install jobs only, only through
+ * runs with exactly the permissions the stack's TargetUpdateManagedPolicy grants (install jobs only, only through
  * CloudFormation) and lands in the stack's own event history. That grant exists once the customer has approved the
  * home stack with {@code XamOpsConnectionRoleName} set; until then CloudFormation refuses and the customer gets the
  * console path, which carries that value, once.
@@ -64,9 +64,9 @@ public class XamPulseStackApplyService {
 
     private static final Logger log = LoggerFactory.getLogger(XamPulseStackApplyService.class);
 
-    /** The global template's parameter that grants target updates (TargetUpdatePolicy). */
+    /** The global template's parameter that grants target updates (TargetUpdateManagedPolicy). */
     public static final String GRANT_PARAMETER = "XamOpsConnectionRoleName";
-    /** Change sets are named with this prefix; TargetUpdatePolicy only lets XamOps describe, run and delete these. */
+    /** Change sets are named with this prefix; TargetUpdateManagedPolicy only lets XamOps describe, run and delete these. */
     static final String CHANGE_SET_PREFIX = "xamops-xampulse-";
     /** The only resource type XamOps applies itself. */
     static final String INSTALL_JOB = "AWS::SSM::Association";
@@ -274,7 +274,7 @@ public class XamPulseStackApplyService {
         }
         String changeSetName = CHANGE_SET_PREFIX + clock.millis();
         try {
-            // No roleARN, on purpose: the change runs with the connection role's own (TargetUpdatePolicy) permissions.
+            // No roleARN, on purpose: the change runs with the connection role's own (TargetUpdateManagedPolicy) permissions.
             cfn.createChangeSet(CreateChangeSetRequest.builder().stackName(stack.stackId())
                     .changeSetName(changeSetName)
                     .changeSetType(ChangeSetType.UPDATE)
@@ -410,7 +410,10 @@ public class XamPulseStackApplyService {
         if ("AWS::SSM::Document".equals(type)) {
             return "the install document (" + logicalId + ")";
         }
-        if ("AWS::IAM::Policy".equals(type) && "TargetUpdatePolicy".equals(logicalId)) {
+        // TargetUpdatePolicy is the inline policy of templates before TargetUpdateManagedPolicy; the first update to a
+        // newer template removes it, and that change is XamOps' own permission too.
+        if (("AWS::IAM::ManagedPolicy".equals(type) && "TargetUpdateManagedPolicy".equals(logicalId))
+                || ("AWS::IAM::Policy".equals(type) && "TargetUpdatePolicy".equals(logicalId))) {
             return "XamOps' own permission (" + logicalId + ")";
         }
         if (type != null && type.startsWith("AWS::IAM::")) {

@@ -1,5 +1,6 @@
 package com.xammer.cloud.xampulse.template;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xammer.cloud.xampulse.service.setup.CfnYaml;
 import org.junit.jupiter.api.Test;
 
@@ -401,13 +402,38 @@ class XamPulseTemplateTest {
     // ------------------------------------------------------------------ target updates from XamOps (one click)
 
     static List<Map<String, Object>> targetUpdateStatements(String name) {
-        Map<String, Object> policy = resource(name, "TargetUpdatePolicy");
+        Map<String, Object> policy = resource(name, "TargetUpdateManagedPolicy");
+        assertEquals("AWS::IAM::ManagedPolicy", policy.get("Type"), name);
         assertEquals("GrantTargetUpdates", policy.get("Condition"), name + ": only when the customer names the connection role");
         Map<String, Object> props = map(policy.get("Properties"));
         assertEquals(List.of(Map.of("Ref", "XamOpsConnectionRoleName")), props.get("Roles"), name);
         List<Map<String, Object>> out = new ArrayList<>();
         list(map(props.get("PolicyDocument")).get("Statement")).forEach(s -> out.add(map(s)));
         return out;
+    }
+
+    /**
+     * IAM allows a role 10,240 characters of inline policies in all, and the connection role's own template uses most
+     * of that (9,042 in xamops-readonly-role.yml): an inline grant here failed in AWS with "Maximum policy size of
+     * 10240 bytes exceeded". A managed policy does not count towards that limit; its own limit is 6,144.
+     */
+    @Test
+    void theGrantIsAManagedPolicySoTheConnectionRolesInlineLimitIsNotReached() throws Exception {
+        for (String t : ALL) {
+            for (Map.Entry<String, Object> e : resources(t).entrySet()) {
+                Map<String, Object> r = map(e.getValue());
+                if ("AWS::IAM::Policy".equals(r.get("Type"))) {
+                    Object roles = map(r.get("Properties")).get("Roles");
+                    assertFalse(roles != null && list(roles).contains(Map.of("Ref", "XamOpsConnectionRoleName")),
+                            t + ": " + e.getKey() + " is an inline policy on the connection role");
+                }
+            }
+        }
+        for (String t : GLOBAL) {
+            Map<String, Object> props = map(resource(t, "TargetUpdateManagedPolicy").get("Properties"));
+            String json = new ObjectMapper().writeValueAsString(props.get("PolicyDocument"));
+            assertTrue(json.length() < 6144, t + ": managed policy document is " + json.length() + " characters");
+        }
     }
 
     @Test

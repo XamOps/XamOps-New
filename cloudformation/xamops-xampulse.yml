@@ -3,7 +3,7 @@ Description: >
   XamPulse (Observability) for production: a write-limited archive role for your log bucket, an optional encrypted bucket
   and KMS key, and AWS Systems Manager resources that install the XamPulse agent on the instances you choose.
   Needs CAPABILITY_NAMED_IAM. Creates no access key. Adds a policy to your XamOps connection role only
-  when you name it in XamOpsConnectionRoleName (see TargetUpdatePolicy).
+  when you name it in XamOpsConnectionRoleName (see TargetUpdateManagedPolicy).
 Metadata:
   cfn-lint:
     config:
@@ -97,7 +97,7 @@ Parameters:
     Description: >-
       Optional, filled in by XamOps: the XamOps connection role in this account. When set, XamOps can change which
       instances run the XamPulse install document from its own console, through CloudFormation only (see
-      TargetUpdatePolicy). Leave empty to approve every change in this console yourself.
+      TargetUpdateManagedPolicy). Leave empty to approve every change in this console yourself.
   TargetMode:
     Type: String
     Default: InstanceIds
@@ -1188,12 +1188,17 @@ Resources:
   #    the archive role, the bucket, the key or this policy fails, so XamOps sends it to you to approve here.
   # Stated plainly: the install document runs as root on the instances it targets, so choosing targets is choosing
   # where that document, as you last approved it, runs.
+  #
+  # A customer managed policy attached to the connection role, not an inline one: IAM allows a role 10,240 characters
+  # of inline policies in all, and the connection role's own inline policies use most of that, so an inline policy
+  # here fails with "Maximum policy size of 10240 bytes exceeded". Managed policies do not count towards that limit.
   # -------------------------------------------------------------------------------------------
-  TargetUpdatePolicy:
-    Type: AWS::IAM::Policy
+  TargetUpdateManagedPolicy:
+    Type: AWS::IAM::ManagedPolicy
     Condition: GrantTargetUpdates
     Properties:
-      PolicyName: !Sub 'XamOpsXamPulseTargetUpdates${ResourceSuffix}'
+      ManagedPolicyName: !Sub 'XamOpsXamPulseTargetUpdates${ResourceSuffix}'
+      Description: Lets XamOps change which instances run the XamPulse install document, through CloudFormation only.
       Roles:
         - !Ref XamOpsConnectionRoleName
       PolicyDocument:

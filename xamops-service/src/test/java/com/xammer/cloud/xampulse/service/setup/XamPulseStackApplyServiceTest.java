@@ -136,8 +136,8 @@ class XamPulseStackApplyServiceTest {
         ArgumentCaptor<CreateChangeSetRequest> created = ArgumentCaptor.forClass(CreateChangeSetRequest.class);
         verify(cfn).createChangeSet(created.capture());
         CreateChangeSetRequest req = created.getValue();
-        assertNull(req.roleARN(), "never a service role: the change runs with exactly the TargetUpdatePolicy permissions");
-        assertTrue(req.changeSetName().startsWith("xamops-xampulse-"), "TargetUpdatePolicy only covers change sets with this prefix");
+        assertNull(req.roleARN(), "never a service role: the change runs with exactly the TargetUpdateManagedPolicy permissions");
+        assertTrue(req.changeSetName().startsWith("xamops-xampulse-"), "TargetUpdateManagedPolicy only covers change sets with this prefix");
         assertEquals("https://templates.example.com/xamops-xampulse-uat.yml", req.templateURL());
         assertEquals(STACK_ID, req.stackName());
         Map<String, Parameter> byKey = new LinkedHashMap<>();
@@ -159,13 +159,16 @@ class XamPulseStackApplyServiceTest {
         changeSet(ChangeSetStatus.CREATE_COMPLETE, null,
                 rc("Modify", "AssociationIds1", "AWS::SSM::Association"),
                 rc("Modify", "LinuxInstallDocument", "AWS::SSM::Document"),
-                rc("Add", "TargetUpdatePolicy", "AWS::IAM::Policy"));
+                rc("Add", "TargetUpdateManagedPolicy", "AWS::IAM::ManagedPolicy"),
+                rc("Remove", "TargetUpdatePolicy", "AWS::IAM::Policy"));
 
         XpStackApplyResult result = service.apply(account, "ap-south-1", null, null, "ip");
 
         assertEquals(XpStackApplyResult.APPROVE_IN_AWS, result.status());
         assertTrue(result.reason().contains("the install document (LinuxInstallDocument)"), result.reason());
-        assertTrue(result.reason().contains("XamOps' own permission (TargetUpdatePolicy)"), result.reason());
+        assertTrue(result.reason().contains("XamOps' own permission (TargetUpdateManagedPolicy)"), result.reason());
+        assertTrue(result.reason().contains("XamOps' own permission (TargetUpdatePolicy)"),
+                "the first update to a newer template removes the old inline grant: " + result.reason());
         verify(cfn, never()).executeChangeSet(any(ExecuteChangeSetRequest.class));
         verify(cfn).deleteChangeSet(any(DeleteChangeSetRequest.class));
         assertEquals("UPDATE", result.stackLink().action());
