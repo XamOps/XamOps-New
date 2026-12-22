@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { useAudit } from '../../../hooks/autospotting/useAudit';
 import { AutoSpottingApiError } from '../../../api/autospottingApi';
 import { RANGE_OPTIONS, lastDays } from './dateRange';
+import { IstTime } from '../components/IstTime';
 import { BTN_PRIMARY, CARD, CARD_TITLE, EmptyState, MUTED, Notice, TABLE, TD, TH, THEAD_ROW, TR, rangeButtonClass } from '../components/theme';
 
 const LIMIT = 100;
@@ -19,7 +20,6 @@ function outcomeClass(outcome: string): string {
   if (o === 'WOULD_DO') return 'border-amber-200 bg-amber-50 text-amber-800';
   return 'border-[rgba(0,0,0,0.12)] bg-white text-[rgba(0,0,0,0.65)]';
 }
-const when = (iso: string): string => iso.replace('T', ' ').replace(/\.\d+Z$|Z$/, ' UTC');
 
 const ActivityView: React.FC<{ accountId: number | null; groupId?: string }> = ({ accountId, groupId }) => {
   const [days, setDays] = useState<number>(30);
@@ -74,7 +74,7 @@ const ActivityView: React.FC<{ accountId: number | null; groupId?: string }> = (
             <tbody>
               {q.data.map(e => (
                 <tr key={e.id} className={TR}>
-                  <td className={`${TD} whitespace-nowrap ${MUTED}`}>{when(e.occurredAt)}</td>
+                  <td className={`${TD} whitespace-nowrap ${MUTED}`}><IstTime value={e.occurredAt} /></td>
                   <td className={`${TD} font-medium`}>{e.action}</td>
                   <td className={TD}>
                     <span className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${outcomeClass(e.outcome)}`}>{e.outcome}</span>

@@ -1,5 +1,6 @@
 import React from 'react';
 import type { GroupDetail } from '../../../api/autospottingApi';
+import { IstTime } from './IstTime';
 import { MUTED, TABLE, TD_SM, TH_SM, THEAD_ROW, TR } from './theme';
 
 export const HistoryTab: React.FC<{ detail: GroupDetail }> = ({ detail }) => {
@@ -21,7 +22,7 @@ export const HistoryTab: React.FC<{ detail: GroupDetail }> = ({ detail }) => {
       <tbody>
         {detail.transitions.map((t, i) => (
           <tr key={i} className={TR}>
-            <td className={`${TD_SM} whitespace-nowrap ${MUTED}`}>{t.occurredAt}</td>
+            <td className={`${TD_SM} whitespace-nowrap ${MUTED}`}><IstTime value={t.occurredAt} /></td>
             <td className={TD_SM}>{t.fromState ?? '--'}</td>
             <td className={TD_SM}>{t.toState}</td>
             <td className={TD_SM}>{t.reasonCode ?? '--'}</td>

@@ -2,6 +2,7 @@ import React from 'react';
 import { AutoSpottingApiError, type GroupInstance, type GroupInstances } from '../../../api/autospottingApi';
 import { useGroupInstances } from '../../../hooks/autospotting/useGroupInstances';
 import { reasonForError } from './reasons';
+import { IstTime } from './IstTime';
 import { BTN_SECONDARY, MUTED, Notice, TABLE, TD_SM, TH_SM, THEAD_ROW, TR } from './theme';
 
 const BADGE = 'inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold';
@@ -33,11 +34,6 @@ export function instancesSummary(s: GroupInstances['summary']): string {
   return `${plural(s.total, 'instance')}: ${parts.join(', ')}`;
 }
 
-function launched(t: string | null): string {
-  if (!t) return '--';
-  const d = new Date(t);
-  return Number.isNaN(d.getTime()) ? t : d.toLocaleString();
-}
 
 /**
  * Every instance in the group, read live from AWS (design-ux-ops.md drawer), with a clear Spot or On-Demand badge.
@@ -99,14 +95,14 @@ export const InstancesTab: React.FC<{ accountId: number | null; groupKey: string
                     <span className={`${BADGE} ${stateClass(i.lifecycleState)}`}>{i.lifecycleState ?? '--'}</span>
                   </td>
                   <td className={TD_SM}>{i.healthStatus ?? '--'}</td>
-                  <td className={`${TD_SM} ${MUTED}`}>{launched(i.launchTime)}</td>
+                  <td className={`${TD_SM} ${MUTED}`}><IstTime value={i.launchTime} /></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      <p className={`mt-2 text-[11px] ${MUTED}`}>{`Read from AWS at ${launched(data.asOf)}.`}</p>
+      <p className={`mt-2 text-[11px] ${MUTED}`}>Read from AWS at <IstTime value={data.asOf} />.</p>
     </div>
   );
 };

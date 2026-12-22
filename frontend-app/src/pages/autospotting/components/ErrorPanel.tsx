@@ -3,6 +3,7 @@ import type { Operation } from '../../../api/autospottingApi';
 import type { GuidanceLink } from '../adapters/types';
 import { Icon } from '@iconify/react';
 import { BTN_PRIMARY, BTN_SECONDARY, BTN_SMALL } from './theme';
+import { IstTime } from './IstTime';
 
 const CopyButton: React.FC<{ value: string; label: string }> = ({ value, label }) => {
   const [done, setDone] = useState(false);
@@ -60,7 +61,9 @@ export const ErrorPanel: React.FC<ErrorPanelProps> = ({
       {step && <p className="mt-1">{`Step: ${step}`}</p>}
       {code && <p className="mt-1">{`Code: ${code}`}</p>}
       {local && !Number.isNaN(local.getTime()) && (
-        <p className="mt-1 text-red-800">{`${local.toISOString().replace('T', ' ').slice(0, 19)} UTC (${local.toLocaleString()} local)`}</p>
+        <p className="mt-1 text-red-800">
+          <IstTime value={when} />
+        </p>
       )}
       {requestId && (
         <p className="mt-1">

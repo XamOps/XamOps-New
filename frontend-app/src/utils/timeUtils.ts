@@ -231,3 +231,38 @@ export const getResponseSlaLabel = (
   if (remaining <= 0) return `Response ${Math.abs(Math.round(remaining))}h overdue`;
   return `Response due in ${Math.round(remaining)}h`;
 };
+
+// -----------------------------------------------------------
+// Precise IST / exact UTC (AutoSpotting and log-matching views)
+// -----------------------------------------------------------
+const IST_PARTS = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Kolkata',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: true,
+});
+
+const toValidDate = (value: string | null | undefined): Date | null => {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
+/** "21 Dec 2026, 1:08:00 pm IST" for an ISO instant; '' for null or invalid input. */
+export const formatISTPrecise = (value: string | null | undefined): string => {
+  const d = toValidDate(value);
+  if (!d) return '';
+  const p: Record<string, string> = {};
+  for (const part of IST_PARTS.formatToParts(d)) p[part.type] = part.value;
+  return `${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute}:${p.second} ${p.dayPeriod.toLowerCase()} IST`;
+};
+
+/** "2026-12-21 07:38:00 UTC" (whole seconds) for an ISO instant; '' for null or invalid input. */
+export const formatUtcExact = (value: string | null | undefined): string => {
+  const d = toValidDate(value);
+  return d ? `${d.toISOString().replace('T', ' ').slice(0, 19)} UTC` : '';
+};
