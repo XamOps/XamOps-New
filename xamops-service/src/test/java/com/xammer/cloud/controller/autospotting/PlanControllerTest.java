@@ -207,6 +207,47 @@ class PlanControllerTest {
     }
 
     @Test
+    void createPlan_duplicateKeyConstraintViolation_is409RetryableProblemNotBare500() throws Exception {
+        when(planService.createPlan(any(), any(), any())).thenThrow(new org.springframework.dao
+                .DataIntegrityViolationException("could not execute statement; constraint [ux_spot_plan_idem]"));
+        mvc.perform(post(plansUrl())
+                        .with(principal("owner@example.com", 5L))
+                        .header("Idempotency-Key", "key-1")
+                        .contentType("application/json")
+                        .content("{\"kind\":\"ENABLE\",\"groupRef\":\"us-east-1/asg\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(header().string("Content-Type", "application/problem+json"))
+                .andExpect(jsonPath("$.code").value("AS_PLAN_CONFLICT"))
+                .andExpect(jsonPath("$.retryable").value(true));
+    }
+    @Test
+    void createPlan_awsReadFailureInFingerprint_is503RetryableProblem() throws Exception {
+        when(planService.createPlan(any(), any(), any())).thenThrow(new com.xammer.cloud.service.autospotting.aws
+                .AwsReadException("DescribeScalingActivities", com.xammer.cloud.service.autospotting.spi.ErrorKind.TRANSIENT));
+        mvc.perform(post(plansUrl())
+                        .with(principal("owner@example.com", 5L))
+                        .header("Idempotency-Key", "key-1")
+                        .contentType("application/json")
+                        .content("{\"kind\":\"ENABLE\",\"groupRef\":\"us-east-1/asg\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string("Content-Type", "application/problem+json"))
+                .andExpect(jsonPath("$.code").value("AS_AWS_READ_FAILED"))
+                .andExpect(jsonPath("$.retryable").value(true));
+    }
+    @Test
+    void createPlan_awsPermissionReadFailure_is502NotRetryable() throws Exception {
+        when(planService.createPlan(any(), any(), any())).thenThrow(new com.xammer.cloud.service.autospotting.aws
+                .AwsReadException("DescribeInstances", com.xammer.cloud.service.autospotting.spi.ErrorKind.PERMISSION));
+        mvc.perform(post(plansUrl())
+                        .with(principal("owner@example.com", 5L))
+                        .header("Idempotency-Key", "key-1")
+                        .contentType("application/json")
+                        .content("{\"kind\":\"ENABLE\",\"groupRef\":\"us-east-1/asg\"}"))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("AS_AWS_READ_FAILED"))
+                .andExpect(jsonPath("$.retryable").value(false));
+    }
+    @Test
     void createPlan_foreignAccount_is403() throws Exception {
         when(accountAccessService.requireAccess(any(), eq(ACCOUNT_ID)))
                 .thenThrow(new AccessDeniedException("Account not found or access denied."));

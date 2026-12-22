@@ -166,15 +166,22 @@ public class PlanService {
 
         // 3. Idempotency: a prior plan with the same key returns (same hash) or 422 (different hash).
         if (cmd.idempotencyKey() != null) {
-            Optional<SpotPlan> prior = plans.findByCloudAccountIdAndIdempotencyKey(account.getId(), cmd.idempotencyKey());
+            Optional<SpotPlan> prior = replayOf(account, cmd);
             if (prior.isPresent()) {
-                if (!sameHash(prior.get(), cmd.requestSha256())) {
-                    throw AutoSpottingApiException.idempotencyKeyReused();
-                }
+                return prior.get();
+            }
+            // A request with this key may still be planning (the browser timed out and retried). Serialize on the key:
+            // the retry never runs a second plan, it is told to ask again and then replays the committed one.
+            if (plans.idempotencyKeyBusy(account.getId(), cmd.idempotencyKey())) {
+                throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_PLAN_IN_PROGRESS",
+                        "This plan is still being prepared. Try again in a few seconds.", true, null, null);
+            }
+            // The first request may have committed between the pre-check and the lock.
+            prior = replayOf(account, cmd);
+            if (prior.isPresent()) {
                 return prior.get();
             }
         }
-
         // 4. Read-only plan computation. REVERT also runs the shared switch preconditions.
         SwitchState switches = switchService.current();
         if (cmd.kind() == OperationKind.REVERT) {
@@ -207,8 +214,7 @@ public class PlanService {
             // The provider needs the config_mode to know which stored configuration the live one replaces (5.2).
             options = options.asReapply(group.getConfigMode());
         }
-        EligibilityResult eligibility = cmd.kind() == OperationKind.REVERT || policyChange ? null
-                : spotProvider.checkEligibility(ref, view, profile, EvalMode.PLAN, options);
+        EligibilityResult eligibility = null;
         com.xammer.cloud.service.autospotting.spi.PlanRequest planRequest =
                 new com.xammer.cloud.service.autospotting.spi.PlanRequest(ref, cmd.kind(), profile, options);
         PlanBody body = spotProvider.createPlan(planRequest, view);
@@ -238,7 +244,12 @@ public class PlanService {
         // acknowledgment id with no matching warning.
         if (body.eligibility() != null) {
             eligibility = body.eligibility();
-        } else if (eligibility == null) {
+        } else if (cmd.kind() != OperationKind.REVERT && !policyChange) {
+            // The provider's plan carries no eligibility (a provider that does not evaluate while planning): only then
+            // run the separate pass. Otherwise the plan's own evaluation is the only one (it used to run twice).
+            eligibility = spotProvider.checkEligibility(ref, view, profile, EvalMode.PLAN, options);
+        }
+        if (eligibility == null) {
             eligibility = EligibilityResult.eligible(List.of(), List.of());
         }
 
@@ -277,7 +288,13 @@ public class PlanService {
         Instant now = Instant.now();
         plan.setCreatedAt(now);
         plan.setExpiresAt(now.plus(planTtl));
-        plans.saveAndFlush(plan);
+        try {
+            plans.saveAndFlush(plan);
+        } catch (DataIntegrityViolationException e) {
+            // ux_spot_plan_idem or ux_spot_plan_open lost a race: the winner's plan is committed or about to be.
+            throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_PLAN_CONFLICT",
+                    "Another request for the same plan finished first. Try again to load it.", true, null, null);
+        }
 
         // An ENABLE plan moves the group to PLANNED under the row lock (§2.3, §7.4). A superseding
         // ENABLE for a PLANNED group inherits the prior from_state (handled above) and stays PLANNED.
@@ -305,6 +322,14 @@ public class PlanService {
     }
 
     // ── helpers ────────────────────────────────────────────────────────────────
+    /** The committed plan for this key (same hash: replay; different hash: 422), or empty. */
+    private Optional<SpotPlan> replayOf(CloudAccount account, CreateCommand cmd) {
+        Optional<SpotPlan> prior = plans.findByCloudAccountIdAndIdempotencyKey(account.getId(), cmd.idempotencyKey());
+        if (prior.isPresent() && !sameHash(prior.get(), cmd.requestSha256())) {
+            throw AutoSpottingApiException.idempotencyKeyReused();
+        }
+        return prior;
+    }
 
     private Provider providerOf(CloudAccount account) {
         return "GCP".equalsIgnoreCase(account.getProvider()) ? Provider.GCP : Provider.AWS;

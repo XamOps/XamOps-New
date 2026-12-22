@@ -59,9 +59,14 @@ public class AwsEstimatePriceService implements EstimatePriceService {
     private static final Currency USD = Currency.getInstance("USD");
     private static final int MAX_SPOT_PAGES = 10;
 
+    /** Hard bound on one Price List lookup (all its pages). A lookup that is not done by then is "Not priced". */
+    static final Duration CALL_TIMEOUT = Duration.ofSeconds(4);
     private final PricingClient pricing;
     private final AwsViewSource views;
     private final Clock clock;
+    private final Duration callTimeout;
+    /** Runs Price List lookups so a hung call can be abandoned on a deadline; threads are daemons and idle out. */
+    private final java.util.concurrent.ExecutorService callPool = newCallPool();
     private final ObjectMapper mapper = new ObjectMapper();
 
     private final Cache<String, PricedRate> odCache = Caffeine.newBuilder()
@@ -79,9 +84,25 @@ public class AwsEstimatePriceService implements EstimatePriceService {
     }
 
     AwsEstimatePriceService(PricingClient pricing, AwsViewSource views, Clock clock) {
+        this(pricing, views, clock, CALL_TIMEOUT);
+    }
+    AwsEstimatePriceService(PricingClient pricing, AwsViewSource views, Clock clock, Duration callTimeout) {
         this.pricing = pricing;
         this.views = views;
         this.clock = clock;
+        this.callTimeout = callTimeout;
+    }
+    private static java.util.concurrent.ExecutorService newCallPool() {
+        java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.ThreadPoolExecutor pool = new java.util.concurrent.ThreadPoolExecutor(16, 16, 30,
+                java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(),
+                r -> {
+                    Thread t = new Thread(r, "as-price-list-" + n.incrementAndGet());
+                    t.setDaemon(true);
+                    return t;
+                });
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
     }
 
     @Override
@@ -150,6 +171,23 @@ public class AwsEstimatePriceService implements EstimatePriceService {
         if (inBackoff(backoffKey)) {
             return PricedRate.unavailable(SOURCE_OD);
         }
+        java.util.concurrent.Future<PricedRate> call = callPool.submit(() -> fetchOnDemand(key, attrs, cacheKey, backoffKey));
+        try {
+            return call.get(callTimeout.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            call.cancel(true);
+            recordFailure(backoffKey); // a hung Price List call: later lookups return at once for the backoff window
+            return PricedRate.unavailable(SOURCE_OD);
+        } catch (InterruptedException e) {
+            call.cancel(true);
+            Thread.currentThread().interrupt();
+            return PricedRate.unavailable(SOURCE_OD);
+        } catch (java.util.concurrent.ExecutionException | RuntimeException e) {
+            recordFailure(backoffKey);
+            return PricedRate.unavailable(SOURCE_OD);
+        }
+    }
+    private PricedRate fetchOnDemand(PriceKey key, String[] attrs, String cacheKey, String backoffKey) {
         try {
             List<String> products = new ArrayList<>();
             String token = null;

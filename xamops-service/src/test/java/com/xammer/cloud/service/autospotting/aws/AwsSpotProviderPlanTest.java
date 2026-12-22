@@ -65,6 +65,7 @@ class AwsSpotProviderPlanTest {
     private final CloudAccount account = FakeAws.account();
     private final PricingClient pricing = mock(PricingClient.class);
     private final AutoSpottingSwitchProperties switches = mock(AutoSpottingSwitchProperties.class);
+    private java.time.Duration priceCallTimeout = AwsEstimatePriceService.CALL_TIMEOUT;
     private FakeAws aws;
     private AwsSpotProvider provider;
 
@@ -80,7 +81,7 @@ class AwsSpotProviderPlanTest {
     private void setUp(AutoScalingGroup g, int targetTypes) {
         aws = new FakeAws().happyPath(g);
         AwsViewSource views = (a, r) -> aws.view();
-        AwsEstimatePriceService prices = new AwsEstimatePriceService(pricing, views);
+        AwsEstimatePriceService prices = new AwsEstimatePriceService(pricing, views, Clock.systemUTC(), priceCallTimeout);
         AwsCommitmentUtilization commitments = mock(AwsCommitmentUtilization.class);
         when(commitments.thresholdPercent()).thenReturn(80.0);
         when(commitments.utilization(any())).thenReturn(Optional.empty());
@@ -437,6 +438,43 @@ class AwsSpotProviderPlanTest {
         assertThat(sources.findValuesAsText("asOf")).allMatch(s -> s != null && !s.isBlank());
     }
 
+    @Test
+    void aBlockedPricingLookupKeepsThePlanUnderTheBudgetAndMarksTheTypesNotPriced() throws IOException {
+        priceCallTimeout = java.time.Duration.ofMillis(400);
+        setUp(FakeAws.asg("web-asg").build());
+        provider.typePriceBudget(java.time.Duration.ofMillis(600));
+        when(pricing.getProducts(any(GetProductsRequest.class))).thenAnswer(inv -> {
+            Thread.sleep(20_000); // the Price List API hangs
+            return GetProductsResponse.builder().priceList(PRODUCT).build();
+        });
+        long start = System.nanoTime();
+        PlanBody body = plan("balanced");
+        long tookMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        assertThat(tookMs).isLessThan(3_000);
+        JsonNode choices = JSON.readTree(body.optionsJson()).path("typeChoices");
+        assertThat(choices.size()).isGreaterThanOrEqualTo(3);
+        for (JsonNode c : choices) {
+            assertThat(c.path("onDemandPerHour").isNull()).as("%s is Not priced, never 0", c.path("type").asText()).isTrue();
+        }
+        assertThat(body.estimates()).allSatisfy(e -> assertThat(e.monthlySavings()).isNull());
+        assertThat(body.eligibility().blockers()).isEmpty();
+    }
+    @Test
+    void candidateOnDemandLookupsRunInParallelNotOneAfterAnother() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        when(pricing.getProducts(any(GetProductsRequest.class))).thenAnswer(inv -> {
+            Thread.sleep(300);
+            return GetProductsResponse.builder().priceList(PRODUCT).build();
+        });
+        long start = System.nanoTime();
+        PlanBody body = plan("balanced");
+        long tookMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        JsonNode choices = JSON.readTree(body.optionsJson()).path("typeChoices");
+        assertThat(choices.size()).isGreaterThanOrEqualTo(5);
+        // one after another would be about choices * 300 ms; side by side is one lookup plus the estimate's
+        assertThat(tookMs).isLessThan((choices.size() - 1) * 300L);
+        assertThat(choices.get(0).path("onDemandPerHour").decimalValue()).isEqualByComparingTo("0.096");
+    }
     @Test
     void unpricedIsNotPricedNeverZero() {
         setUp(FakeAws.asg("web-asg").build());

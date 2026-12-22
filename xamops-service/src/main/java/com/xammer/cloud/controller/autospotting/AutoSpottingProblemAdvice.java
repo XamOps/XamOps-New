@@ -2,7 +2,10 @@ package com.xammer.cloud.controller.autospotting;
 
 import com.xammer.cloud.dto.autospotting.v2.ProblemDto;
 import com.xammer.cloud.service.autospotting.AutoSpottingBlockedException;
+import com.xammer.cloud.service.autospotting.aws.AwsReadException;
 import com.xammer.cloud.service.autospotting.core.AutoSpottingApiException;
+import com.xammer.cloud.service.autospotting.spi.ErrorKind;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.xammer.cloud.service.autospotting.core.lease.LeaseLostException;
 import com.xammer.cloud.service.autospotting.core.lease.LeaseUnavailableException;
 import com.xammer.cloud.service.autospotting.obs.AutoSpottingMdcTaskDecorator;
@@ -109,6 +112,38 @@ public class AutoSpottingProblemAdvice {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, body);
     }
 
+    /**
+     * A constraint violation on a v2 write is a lost race (two requests with one idempotency key, or one open plan
+     * per group), never a server fault: 409 {@code AS_PLAN_CONFLICT}, {@code retryable=true}. The client's retry with
+     * the same Idempotency-Key then replays the stored plan. The SQL text is logged, never returned.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ProblemDto> handleConstraintConflict(DataIntegrityViolationException ex) {
+        log.warn("AutoSpotting write lost a constraint race: {}", ex.getMostSpecificCause().getClass().getSimpleName());
+        ProblemDto body = ProblemDto.of("AS_PLAN_CONFLICT", HttpStatus.CONFLICT.value(),
+                        "Another request for the same plan finished first. Try again to load it.")
+                .title(HttpStatus.CONFLICT.getReasonPhrase())
+                .requestId(requestId())
+                .retryable(true)
+                .build();
+        return problem(HttpStatus.CONFLICT, body);
+    }
+    /** A failed customer-account read that nothing translated: 503 retryable for throttling and transient faults, 502 otherwise. */
+    @ExceptionHandler(AwsReadException.class)
+    public ResponseEntity<ProblemDto> handleAwsRead(AwsReadException ex) {
+        boolean retryable = ex.kind() == ErrorKind.TRANSIENT || ex.kind() == ErrorKind.THROTTLED
+                || ex.kind() == ErrorKind.CONFLICT;
+        HttpStatus status = retryable ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY;
+        log.warn("AutoSpotting AWS read failed: {}", ex);
+        ProblemDto body = ProblemDto.of("AS_AWS_READ_FAILED", status.value(), retryable
+                        ? "AWS did not answer in time. Try again."
+                        : "AWS refused a read this plan needs. Check the connected role's permissions.")
+                .title(status.getReasonPhrase())
+                .requestId(requestId())
+                .retryable(retryable)
+                .build();
+        return problem(status, body);
+    }
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ProblemDto> handleAccessDenied(AccessDeniedException ex) {
         // The same opaque 403 the guard raises: do not distinguish "not found" from "not yours".

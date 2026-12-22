@@ -357,15 +357,58 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
 
 const CLIENT_TIMEOUT_MS = 10_000;
 const MAX_TRIES = 3;
-
+/**
+ * Creating a plan reads the customer's AWS account and prices candidate types, so it can take well over 10 s on a
+ * cold backend. It gets its own client timeout. The UAT nginx `proxy_read_timeout` found in the repo
+ * (xamops-service/.../seed/bash/nginx-reverse-proxy.sh) is 60 s, so this stays just under it.
+ */
+export const PLAN_CLIENT_TIMEOUT_MS = 45_000;
+/** The server tells a replay that the first request with this key is still planning (retryable 409). */
+export const PLAN_IN_PROGRESS_CODES = ['AS_PLAN_IN_PROGRESS', 'AS_PLAN_CONFLICT'];
+const PLAN_MAX_TRIES = 4;
+const PLAN_RETRY_DELAY_MS = 2_000;
+export const PLAN_STILL_RUNNING = 'PLAN_STILL_RUNNING';
 export interface RetryOptions {
   retryDelayMs?: number;
 }
-
+interface SendPolicy {
+  timeoutMs: number;
+  maxTries: number;
+  defaultDelayMs: number;
+  /** Retryable server codes that mean "ask again with the same key" (the first request is still running). */
+  replayCodes?: string[];
+  exhausted: () => AutoSpottingApiError;
+}
+const NETWORK_POLICY: SendPolicy = {
+  timeoutMs: CLIENT_TIMEOUT_MS,
+  maxTries: MAX_TRIES,
+  defaultDelayMs: 500,
+  exhausted: () =>
+    new AutoSpottingApiError({
+      status: 0,
+      code: NETWORK_UNREACHABLE,
+      detail: 'Could not reach XamOps. Your request may have been received.',
+      retryable: true,
+    }),
+};
+const PLAN_POLICY: SendPolicy = {
+  timeoutMs: PLAN_CLIENT_TIMEOUT_MS,
+  maxTries: PLAN_MAX_TRIES,
+  defaultDelayMs: PLAN_RETRY_DELAY_MS,
+  replayCodes: PLAN_IN_PROGRESS_CODES,
+  exhausted: () =>
+    new AutoSpottingApiError({
+      status: 0,
+      code: PLAN_STILL_RUNNING,
+      detail: 'The plan is taking longer than expected and is still being prepared. Wait a moment and try again.',
+      retryable: true,
+    }),
+};
 /**
- * A non-GET that survives a lost response: on a network error or the 10 s client timeout the same
- * request is retried with the same `Idempotency-Key`, so the backend returns the existing result if
- * the first attempt landed (core §3.7). After 3 tries it throws {@link NETWORK_UNREACHABLE}.
+ * A non-GET that survives a lost response: on a network error or the client timeout the same request is
+ * replayed with the same `Idempotency-Key`, so the backend returns the existing result if the first attempt
+ * landed (core §3.7). The key is never changed, so a replay can never start a second plan. After the last
+ * try it throws the policy's retryable error.
  */
 async function sendWithRetry<T>(
   method: string,
@@ -373,26 +416,19 @@ async function sendWithRetry<T>(
   body: unknown,
   idempotencyKey: string,
   retry: RetryOptions = {},
+  policy: SendPolicy = NETWORK_POLICY,
 ): Promise<T> {
-  const delay = retry.retryDelayMs ?? 500;
+  const delay = retry.retryDelayMs ?? policy.defaultDelayMs;
   for (let attempt = 1; ; attempt++) {
     try {
-      return await request<T>(method, path, { body, idempotencyKey, timeoutMs: CLIENT_TIMEOUT_MS });
+      return await request<T>(method, path, { body, idempotencyKey, timeoutMs: policy.timeoutMs });
     } catch (e) {
-      if (e instanceof AutoSpottingApiError) throw e;
-      if (attempt >= MAX_TRIES) {
-        throw new AutoSpottingApiError({
-          status: 0,
-          code: NETWORK_UNREACHABLE,
-          detail: 'Could not reach XamOps. Your request may have been received.',
-          retryable: true,
-        });
-      }
+      if (e instanceof AutoSpottingApiError && !(policy.replayCodes?.includes(e.code) && e.retryable)) throw e;
+      if (attempt >= policy.maxTries) throw policy.exhausted();
       if (delay > 0) await new Promise(r => setTimeout(r, delay * attempt));
     }
   }
 }
-
 // ---------------------------------------------------------------------------
 // Endpoints
 // ---------------------------------------------------------------------------
@@ -436,7 +472,8 @@ export const createPlan = (
   req: PlanRequest,
   idempotencyKey: string,
   retry?: RetryOptions,
-): Promise<Plan> => sendWithRetry('POST', `${V2}/accounts/${accountId}/plans`, req, idempotencyKey, retry);
+): Promise<Plan> =>
+  sendWithRetry('POST', `${V2}/accounts/${accountId}/plans`, req, idempotencyKey, retry, PLAN_POLICY);
 
 export const getPlan = (accountId: number, planId: string): Promise<Plan> =>
   request('GET', `${V2}/accounts/${accountId}/plans/${planId}`);

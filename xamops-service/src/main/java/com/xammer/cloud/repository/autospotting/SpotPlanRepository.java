@@ -83,6 +83,13 @@ public interface SpotPlanRepository extends JpaRepository<SpotPlan, UUID> {
             nativeQuery = true)
     int lockGroupForPlan(@Param("id") UUID id);
 
+    /**
+     * Try to take a transaction-scoped advisory lock keyed on (account, idempotency key). Returns true when another
+     * transaction already holds it, which means a request with this key is still planning. Held to commit.
+     */
+    @Query(value = "SELECT NOT pg_try_advisory_xact_lock(hashtextextended(CONCAT('plan-idem:', :accountId, ':', :key), 0))",
+            nativeQuery = true)
+    boolean idempotencyKeyBusy(@Param("accountId") Long accountId, @Param("key") String key);
     /** Mark one OPEN plan EXPIRED (expiry sweep). Returns rows updated. */
     @Modifying
     @Query(value = "UPDATE spot_plan SET status = 'EXPIRED' WHERE id = :id AND status = 'OPEN'", nativeQuery = true)

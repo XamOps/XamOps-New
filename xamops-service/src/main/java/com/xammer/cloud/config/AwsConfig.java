@@ -49,6 +49,11 @@ public class AwsConfig {
         return PricingClient.builder()
                 .region(Region.US_EAST_1)
                 .credentialsProvider(DefaultCredentialsProvider.create())
+                // Price List calls are best effort for plans: a hard per-attempt (connect + read) and whole-call limit.
+                .overrideConfiguration(ClientOverrideConfiguration.builder()
+                        .apiCallTimeout(Duration.ofSeconds(4))
+                        .apiCallAttemptTimeout(Duration.ofSeconds(3))
+                        .build())
                 .build();
     }
 

@@ -425,7 +425,29 @@ public class AwsSpotProvider implements SpotProvider {
         return out;
     }
     /** Total time the per-type On-Demand price lookups may take for one plan; later types are "Not priced". */
-    private static final long TYPE_PRICE_BUDGET_NANOS = 8_000_000_000L;
+    private static final long TYPE_PRICE_BUDGET_NANOS = 5_000_000_000L;
+    /** Lookups run side by side on a small bounded pool, so ~25 candidates cost a few calls' time, not 25. */
+    private static final int TYPE_PRICE_PARALLELISM = 8;
+    private static final java.util.concurrent.ExecutorService TYPE_PRICE_POOL = newTypePricePool();
+    private long typePriceBudgetNanos = TYPE_PRICE_BUDGET_NANOS;
+
+    /** For tests: the remaining-time budget for one plan's candidate On-Demand lookups. */
+    void typePriceBudget(java.time.Duration budget) {
+        this.typePriceBudgetNanos = budget.toNanos();
+    }
+
+    private static java.util.concurrent.ExecutorService newTypePricePool() {
+        java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.ThreadPoolExecutor pool = new java.util.concurrent.ThreadPoolExecutor(TYPE_PRICE_PARALLELISM,
+                TYPE_PRICE_PARALLELISM, 30, java.util.concurrent.TimeUnit.SECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<>(), r -> {
+                    Thread t = new Thread(r, "as-type-price-" + n.incrementAndGet());
+                    t.setDaemon(true);
+                    return t;
+                });
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
     /** The customer choices and what they can still choose (AD-09): the dialog's burstable control and type picker read it. */
     private String optionsJson(CloudAccount account, boolean allowBurstable, AwsEligibilityEvaluator.Evaluation ev,
                                List<String> targetOverrides) {
@@ -455,8 +477,18 @@ public class AwsSpotProvider implements SpotProvider {
         List<String> live = ev.group() == null ? List.of() : ev.group().overrideTypes();
         EstimatePriceService.Platform platform = ev.launch() == null ? null
                 : AwsEstimatePriceService.platformOf(ev.launch().platformDetails());
-        long deadline = System.nanoTime() + TYPE_PRICE_BUDGET_NANOS;
-        int priced = 0;
+        long deadline = System.nanoTime() + typePriceBudgetNanos;
+        // Start every lookup first (bounded parallelism), then collect each within the one shared budget.
+        java.util.Map<String, java.util.concurrent.Future<BigDecimal>> lookups = new java.util.HashMap<>();
+        if (platform != null && ev.group() != null) {
+            String region = ev.group().region();
+            for (String type : selectable.stream().limit(AwsTypeSelector.MAX_TYPES).toList()) {
+                lookups.put(type, TYPE_PRICE_POOL.submit(() -> {
+                    PricedRate r = prices.onDemand(account, new PriceKey(region, null, type, platform, "Shared"));
+                    return r != null && r.priced() ? r.ratePerHour() : null;
+                }));
+            }
+        }
         for (String type : selectable) {
             AwsPlanReader.TypeOption f = facts.get(type);
             ObjectNode n = out.addObject();
@@ -473,14 +505,17 @@ public class AwsSpotProvider implements SpotProvider {
                 n.put("spotPerHour", f.spotMedianPerHour());
             }
             BigDecimal od = null;
-            if (platform != null && ev.group() != null && priced < AwsTypeSelector.MAX_TYPES
-                    && System.nanoTime() < deadline) {
-                priced++;
+            java.util.concurrent.Future<BigDecimal> lookup = lookups.get(type);
+            if (lookup != null) {
                 try {
-                    PricedRate r = prices.onDemand(account,
-                            new PriceKey(ev.group().region(), null, type, platform, "Shared"));
-                    od = r != null && r.priced() ? r.ratePerHour() : null;
-                } catch (RuntimeException e) {
+                    long left = deadline - System.nanoTime();
+                    od = lookup.get(Math.max(left, 0), java.util.concurrent.TimeUnit.NANOSECONDS);
+                } catch (java.util.concurrent.TimeoutException e) {
+                    lookup.cancel(true); // not ready within the budget: "Not priced", never 0
+                } catch (InterruptedException e) {
+                    lookup.cancel(true);
+                    Thread.currentThread().interrupt();
+                } catch (java.util.concurrent.ExecutionException | RuntimeException e) {
                     od = null;
                 }
             }
