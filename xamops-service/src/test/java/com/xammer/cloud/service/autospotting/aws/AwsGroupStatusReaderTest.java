@@ -48,6 +48,24 @@ class AwsGroupStatusReaderTest {
     }
 
     @Test
+    void healthJsonCarriesInstanceFacts() {
+        FakeAws aws = new FakeAws().happyPath(FakeAws.asg("web-asg").build());
+        doReturn(DescribeInstancesResponse.builder().reservations(Reservation.builder().instances(
+                Instance.builder().instanceId("i-1").instanceType("c5a.large").instanceLifecycle("spot")
+                        .placement(software.amazon.awssdk.services.ec2.model.Placement.builder()
+                                .availabilityZone("ap-south-1a").build())
+                        .launchTime(java.time.Instant.parse("2026-12-22T10:00:00Z")).platformDetails("Linux/UNIX").build(),
+                Instance.builder().instanceId("i-2").instanceType("m5.large").build()).build()).build())
+                .when(aws.ec2).describeInstances(any(DescribeInstancesRequest.class));
+        GroupStatus status = reader.read(aws.view(), "web-asg");
+        assertThat(status.healthJson()).contains("\"instanceFacts\":["
+                + "{\"id\":\"i-1\",\"type\":\"c5a.large\",\"lifecycle\":\"spot\",\"az\":\"ap-south-1a\","
+                + "\"launchedAt\":\"2026-12-22T10:00:00Z\",\"platform\":\"Linux/UNIX\"},"
+                + "{\"id\":\"i-2\",\"type\":\"m5.large\",\"lifecycle\":\"on-demand\",\"az\":null,"
+                + "\"launchedAt\":null,\"platform\":null}]");
+        assertThat(status.capacityJson()).contains("\"spot\":1").contains("\"onDemand\":1");
+    }
+    @Test
     void theSplitIsCachedSoTheNextSweepMakesThreeCalls() {
         FakeAws aws = new FakeAws().happyPath(FakeAws.asg("web-asg").build());
         reader.read(aws.view(), "web-asg");

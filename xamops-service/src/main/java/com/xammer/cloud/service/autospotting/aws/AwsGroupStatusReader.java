@@ -44,7 +44,7 @@ public class AwsGroupStatusReader {
     static final int MAX_INSTANCE_IDS = 500;
 
     /** The Spot/On-Demand split, cached briefly so a sweep rarely calls DescribeInstances. */
-    private final Cache<String, int[]> splitCache = Caffeine.newBuilder()
+    private final Cache<String, Split> splitCache = Caffeine.newBuilder()
             .maximumSize(10_000)
             .expireAfterWrite(Duration.ofMinutes(5))
             .build();
@@ -80,7 +80,7 @@ public class AwsGroupStatusReader {
                         .instanceRefreshes());
         boolean refreshActive = refreshes.stream().anyMatch(r -> ACTIVE_REFRESH.contains(r.statusAsString()));
         long failed = activities.stream().filter(a -> "Failed".equals(a.statusCodeAsString())).count();
-        int[] split = split(view, facts);
+        Split split = split(view, facts);
         long inService = facts.instances().stream().filter(i -> "InService".equals(i.lifecycleState())).count();
         long healthy = group.instances().stream()
                 .filter(i -> "InService".equals(i.lifecycleStateAsString()) && "Healthy".equals(i.healthStatus()))
@@ -143,6 +143,21 @@ public class AwsGroupStatusReader {
                 instanceIds.append(listedIds++ == 0 ? "" : ",").append('"').append(i.id().replace("\"", "")).append('"');
             }
         }
+        // What the sweep's own DescribeInstances read said about each instance (type, lifecycle, zone, launch time),
+        // so GroupInstanceIndex can record launches without another AWS call.
+        StringBuilder instanceFacts = new StringBuilder();
+        int listedFacts = 0;
+        for (InstanceFact f : split.facts()) {
+            if (listedFacts >= MAX_INSTANCE_IDS) {
+                break;
+            }
+            instanceFacts.append(listedFacts++ == 0 ? "" : ",").append("{\"id\":").append(quote(f.id()))
+                    .append(",\"type\":").append(quote(f.type()))
+                    .append(",\"lifecycle\":").append(quote(f.lifecycle()))
+                    .append(",\"az\":").append(quote(f.az()))
+                    .append(",\"launchedAt\":").append(f.launchedAt() == null ? "null" : quote(f.launchedAt().toString()))
+                    .append(",\"platform\":").append(quote(f.platform())).append('}');
+        }
         String health = "{\"inService\":" + inService
                 + ",\"instances\":" + facts.instances().size()
                 + ",\"recentFailedActivities\":" + failed
@@ -155,10 +170,11 @@ public class AwsGroupStatusReader {
                 + ",\"onDemandFailureAt\":" + (odFailureAt == null ? "null" : "\"" + odFailureAt + "\"")
                 + ",\"unhealthyByType\":" + unhealthyJson
                 + ",\"instanceIds\":[" + instanceIds + "]"
+                + ",\"instanceFacts\":[" + instanceFacts + "]"
                 + "}";
         String capacity = "{\"min\":" + facts.min() + ",\"max\":" + facts.max()
                 + ",\"desired\":" + facts.desired()
-                + ",\"spot\":" + split[1] + ",\"onDemand\":" + split[0]
+                + ",\"spot\":" + split.spot() + ",\"onDemand\":" + split.onDemand()
                 + ",\"mixed\":" + facts.mixedInstancesPolicy()
                 + ",\"odPercentAboveBase\":" + facts.onDemandPercentageAboveBase() + "}";
         return new GroupStatus(true, AwsFingerprint.of(facts, ownsMaintenancePolicy), health, capacity, refreshActive);
@@ -174,20 +190,34 @@ public class AwsGroupStatusReader {
                 .findFirst();
     }
 
-    /** {@code [onDemand, spot]} for the group's instances; cached so the common sweep skips call 4. */
-    private int[] split(AwsReadOnlyView view, AwsGroupFacts facts) {
+    /** One instance as DescribeInstances reports it; lifecycle is {@code spot} or {@code on-demand}. */
+    record InstanceFact(String id, String type, String lifecycle, String az, java.time.Instant launchedAt,
+                        String platform) {
+    }
+
+    /** The Spot/On-Demand counts and the per-instance facts of one DescribeInstances read. */
+    record Split(int onDemand, int spot, List<InstanceFact> facts) {
+    }
+
+    private static String quote(String v) {
+        return v == null ? "null" : "\"" + v.replace("\\", "").replace("\"", "") + "\"";
+    }
+
+    /** The counts and instance facts for the group's instances; cached so the common sweep skips call 4. */
+    private Split split(AwsReadOnlyView view, AwsGroupFacts facts) {
         if (facts.instances().isEmpty()) {
-            return new int[] {0, 0};
+            return new Split(0, 0, List.of());
         }
         String key = facts.arn() + "#" + facts.instances().stream().map(AwsGroupFacts.InstanceFacts::id)
                 .sorted().toList().hashCode();
-        int[] cached = splitCache.getIfPresent(key);
+        Split cached = splitCache.getIfPresent(key);
         if (cached != null) {
             return cached;
         }
         List<String> ids = facts.instances().stream().map(AwsGroupFacts.InstanceFacts::id).toList();
         int spot = 0;
         int total = 0;
+        List<InstanceFact> found = new java.util.ArrayList<>();
         String token = null;
         do {
             final String next = token;
@@ -198,14 +228,18 @@ public class AwsGroupStatusReader {
             for (Reservation r : resp.reservations()) {
                 for (Instance i : r.instances()) {
                     total++;
-                    if ("spot".equals(i.instanceLifecycleAsString())) {
+                    boolean isSpot = "spot".equals(i.instanceLifecycleAsString());
+                    if (isSpot) {
                         spot++;
                     }
+                    found.add(new InstanceFact(i.instanceId(), i.instanceTypeAsString(), isSpot ? "spot" : "on-demand",
+                            i.placement() == null ? null : i.placement().availabilityZone(), i.launchTime(),
+                            i.platformDetails()));
                 }
             }
             token = resp.nextToken();
         } while (token != null);
-        int[] out = new int[] {total - spot, spot};
+        Split out = new Split(total - spot, spot, List.copyOf(found));
         splitCache.put(key, out);
         return out;
     }

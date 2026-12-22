@@ -108,6 +108,10 @@ public class AwsEventStore {
     /** One analytics row from an event; a row for the same fact (poll or event) is a no-op. */
     public int insertEvent(UUID groupId, String eventType, String eventKey, String instanceId, String instanceType,
                            String zone, String lifecycle, String failureClass, Instant occurredAt, Instant now) {
+        if (com.xammer.cloud.service.autospotting.aws.InstanceEventSql.isInstanceEvent(eventType)) {
+            return com.xammer.cloud.service.autospotting.aws.InstanceEventSql.upsert(jdbc, groupId, eventType,
+                    eventKey, instanceId, instanceType, zone, lifecycle, failureClass, occurredAt, "EVENT", now);
+        }
         return jdbc.update(EVENT_INSERT, groupId, eventType, eventKey, instanceId, instanceType, zone, lifecycle,
                 failureClass, Timestamp.from(occurredAt), Timestamp.from(now));
     }

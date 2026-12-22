@@ -1,0 +1,125 @@
+package com.xammer.cloud.autospotting.pg;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xammer.cloud.domain.autospotting.GroupState;
+import com.xammer.cloud.domain.autospotting.SpotGroup;
+import com.xammer.cloud.service.autospotting.aws.AwsLaunchEventRecorder;
+import com.xammer.cloud.service.autospotting.aws.events.AwsEventStore;
+import com.xammer.cloud.service.autospotting.core.reconcile.GroupInstanceIndex;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import software.amazon.awssdk.services.autoscaling.model.Activity;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import static org.assertj.core.api.Assertions.assertThat;
+/**
+ * A launch seen by the reconciler sweep, the event pipeline and the activity poll is one {@code spot_group_event}
+ * row with its type and lifecycle filled, in any arrival order; an instance launched before the group row existed
+ * records nothing (FEAT-002: Analytics showed 0 Spot launches).
+ */
+@Tag("containers")
+class LaunchEventDedupeIT {
+    private static final Instant CREATED = Instant.parse("2026-12-20T00:00:00Z");
+    private static final Instant LAUNCHED = Instant.parse("2026-12-22T10:00:00Z");
+    private static final Instant SWEEP_AT = Instant.parse("2026-12-22T10:05:00Z");
+    private PgHarness.Database db;
+    private JdbcTemplate jdbc;
+    private UUID group;
+    private SpotGroup spotGroup;
+    private GroupInstanceIndex index;
+    private AwsEventStore store;
+    private AwsLaunchEventRecorder recorder;
+    @BeforeEach
+    void setUp() {
+        db = PgHarness.emptySchema();
+        jdbc = db.jdbc();
+        group = UUID.randomUUID();
+        jdbc.update("INSERT INTO spot_group (id, provider, cloud_account_id, client_id, group_key, state,"
+                + " config_mode, state_changed_at, created_by, created_at, updated_at)"
+                + " VALUES (?, 'AWS', 1, 1, 'ap-south-1/web-asg', ?, 'MANAGED', now(), 't', ?, now())", group,
+                GroupState.ACTIVE.name(), Timestamp.from(CREATED));
+        spotGroup = new SpotGroup();
+        spotGroup.setId(group);
+        spotGroup.setGroupKey("ap-south-1/web-asg");
+        spotGroup.setCreatedAt(CREATED);
+        index = new GroupInstanceIndex(jdbc, new ObjectMapper());
+        store = new AwsEventStore(jdbc);
+        recorder = new AwsLaunchEventRecorder(jdbc);
+    }
+    @AfterEach
+    void tearDown() {
+        db.close();
+    }
+    private static String health(String id, String type, String lifecycle, Instant launchedAt) {
+        return "{\"instanceIds\":[\"" + id + "\"],\"instanceFacts\":[{\"id\":\"" + id + "\",\"type\":\"" + type
+                + "\",\"lifecycle\":\"" + lifecycle + "\",\"az\":\"ap-south-1a\",\"launchedAt\":\"" + launchedAt
+                + "\",\"platform\":\"Linux/UNIX\"}]}";
+    }
+    private List<Map<String, Object>> launches() {
+        return jdbc.queryForList("SELECT * FROM spot_group_event WHERE event_type = 'LAUNCH'");
+    }
+    private void assertOneEnrichedSpotLaunch() {
+        List<Map<String, Object>> rows = launches();
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0)).containsEntry("lifecycle", "spot").containsEntry("instance_type", "c5a.large")
+                .containsEntry("instance_id", "i-1").containsEntry("zone", "ap-south-1a");
+    }
+    @Test
+    void aSweepAloneRecordsOneSpotLaunchWithTypeAndLifecycle() {
+        index.sync(spotGroup, health("i-1", "c5a.large", "spot", LAUNCHED), SWEEP_AT);
+        assertOneEnrichedSpotLaunch();
+        assertThat(launches().get(0)).containsEntry("event_key", "inst:i-1").containsEntry("source", "SWEEP");
+        assertThat(((Timestamp) launches().get(0).get("occurred_at")).toInstant()).isEqualTo(LAUNCHED);
+        // The index carries the lifecycle for later events, and the Analytics query counts it as a Spot launch.
+        assertThat(store.lifecycleOf("i-1")).isEqualTo("spot");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM spot_group_event WHERE event_type = 'LAUNCH'"
+                + " AND lifecycle = 'spot' AND instance_type IS NOT NULL", Integer.class)).isEqualTo(1);
+        // A second sweep is a no-op.
+        index.sync(spotGroup, health("i-1", "c5a.large", "spot", LAUNCHED), SWEEP_AT.plusSeconds(300));
+        assertThat(launches()).hasSize(1);
+    }
+    @Test
+    void anEventRowWithNoTypeIsEnrichedByTheSweep() {
+        store.insertEvent(group, "LAUNCH", "act-1", "i-1", null, "ap-south-1a", null, null, LAUNCHED.plusSeconds(20),
+                SWEEP_AT);
+        index.sync(spotGroup, health("i-1", "c5a.large", "spot", LAUNCHED), SWEEP_AT);
+        assertOneEnrichedSpotLaunch();
+        assertThat(launches().get(0)).containsEntry("event_key", "act-1").containsEntry("source", "EVENT");
+        assertThat(((Timestamp) launches().get(0).get("occurred_at")).toInstant()).isEqualTo(LAUNCHED.plusSeconds(20));
+    }
+    @Test
+    void aSweepRowIsEnrichedAndTimedByTheLaterEvent() {
+        index.sync(spotGroup, health("i-1", "c5a.large", "spot", LAUNCHED), SWEEP_AT);
+        store.insertEvent(group, "LAUNCH", "act-1", "i-1", null, "ap-south-1a", null, null, LAUNCHED.plusSeconds(20),
+                SWEEP_AT.plusSeconds(60));
+        assertOneEnrichedSpotLaunch();
+        assertThat(launches().get(0)).containsEntry("source", "EVENT");
+        assertThat(((Timestamp) launches().get(0).get("occurred_at")).toInstant()).isEqualTo(LAUNCHED.plusSeconds(20));
+    }
+    @Test
+    void aPollRowIsEnrichedByTheSweepAndNotDuplicated() {
+        Activity launch = Activity.builder().activityId("act-9").description("Launching a new EC2 instance: i-1")
+                .statusCode("Successful").startTime(LAUNCHED.plusSeconds(15))
+                .details("{\"Availability Zone\":\"ap-south-1a\"}").build();
+        assertThat(recorder.record(group, List.of(launch), SWEEP_AT)).isEqualTo(1);
+        assertThat(launches().get(0).get("lifecycle")).isNull();
+        index.sync(spotGroup, health("i-1", "c5a.large", "spot", LAUNCHED), SWEEP_AT);
+        assertOneEnrichedSpotLaunch();
+        assertThat(launches().get(0)).containsEntry("event_key", "act-9").containsEntry("source", "POLL");
+        // Polling the same activity again changes nothing.
+        recorder.record(group, List.of(launch), SWEEP_AT.plusSeconds(60));
+        assertThat(launches()).hasSize(1);
+    }
+    @Test
+    void anInstanceLaunchedBeforeTheGroupWasCreatedRecordsNothing() {
+        index.sync(spotGroup, health("i-1", "c5a.large", "spot", CREATED.minusSeconds(3600)), SWEEP_AT);
+        assertThat(launches()).isEmpty();
+        // It is still indexed, so a later event resolves its group and lifecycle.
+        assertThat(store.lifecycleOf("i-1")).isEqualTo("spot");
+    }
+}

@@ -96,6 +96,19 @@ class AnalyticsControllerTest {
     }
 
     @Test
+    void spotLaunchWithTypeIsCountedAndOnDemandIsNot() {
+        account();
+        when(events.existsByGroupIdIn(any(Collection.class))).thenReturn(true);
+        when(events.countByGroupAndType(any(Collection.class), any(), any())).thenReturn(List.of(
+                row(g1, "LAUNCH", "c5a.large", "spot", null, 1),
+                row(g1, "LAUNCH", "m5.large", "on-demand", null, 1)));
+        AnalyticsDto dto = controller.analytics(ACCOUNT_ID, null, null, user).getBody();
+        assertThat(dto.groups().get(0).figures().spotLaunches()).isEqualTo(1);
+        assertThat(dto.totals().spotLaunches()).isEqualTo(1);
+        assertThat(dto.groups().get(0).byType()).extracting(t -> t.instanceType())
+                .containsExactlyInAnyOrder("c5a.large", "m5.large").doesNotContain("unknown");
+    }
+    @Test
     void trackedWithNothingInTheRangeIsZeroCountsAndNoRate() {
         account();
         when(events.existsByGroupIdIn(any(Collection.class))).thenReturn(true);

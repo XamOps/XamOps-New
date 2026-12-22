@@ -14,6 +14,7 @@ import java.util.UUID;
  * {@code spot_group_event} (design-core.md §8.1, plan-phase-18.md task 18.3, AC-HLT-06): launches,
  * launch failures and terminations by their Auto Scaling {@code ActivityId}, and rebalance
  * recommendations. Every insert is {@code ON CONFLICT DO NOTHING} on {@code ux_sge_dedupe}
+ * (launches and terminations go through {@link InstanceEventSql}, which also merges by instance)
  * {@code (group_id, event_type, event_key)}, so a sweep, a poll and the event pipeline that record the
  * same activity collapse to one row. Configuration changes are never rows here (they are audit
  * records), and a failure is classified by {@link AwsSpotFailureMatcher}.
@@ -49,7 +50,15 @@ public class AwsLaunchEventRecorder {
                 failureClass = AwsSpotFailureMatcher.classify(a.statusMessage(), a.description()).name();
             }
             String key = "REBALANCE_RECOMMENDATION".equals(type) ? "act:" + a.activityId() : a.activityId();
-            written += jdbc.update(SQL, groupId, type, key, instanceIdOf(a), a.details() == null ? null : zoneOf(a),
+            String instanceId = instanceIdOf(a);
+            String zone = a.details() == null ? null : zoneOf(a);
+            if (InstanceEventSql.isInstanceEvent(type)) {
+                // One row per instance whichever of poll, event and sweep lands first (enriched in place).
+                written += InstanceEventSql.upsert(jdbc, groupId, type, key, instanceId, null, zone, null, failureClass,
+                        a.startTime(), "POLL", now);
+                continue;
+            }
+            written += jdbc.update(SQL, groupId, type, key, instanceId, zone,
                     failureClass, Timestamp.from(a.startTime()), Timestamp.from(now));
         }
         return written;

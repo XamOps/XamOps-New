@@ -3,6 +3,7 @@ package com.xammer.cloud.service.autospotting.core.reconcile;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xammer.cloud.domain.autospotting.SpotGroup;
+import com.xammer.cloud.service.autospotting.aws.InstanceEventSql;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -58,6 +59,44 @@ public class GroupInstanceIndex {
         return ids;
     }
 
+    private static String textOrNull(JsonNode node, String field) {
+        JsonNode v = node.path(field);
+        return v.isMissingNode() || v.isNull() || v.asText("").isBlank() ? null : v.asText();
+    }
+
+    /** The per-instance facts of the sweep's DescribeInstances read, by instance id. */
+    private static java.util.Map<String, JsonNode> factsOf(JsonNode root) {
+        java.util.Map<String, JsonNode> out = new java.util.HashMap<>();
+        JsonNode arr = root.path("instanceFacts");
+        if (arr.isArray()) {
+            for (JsonNode f : arr) {
+                String id = textOrNull(f, "id");
+                if (id != null && out.size() < MAX_INSTANCES) {
+                    out.put(id, f);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** A launch the sweep saw, recorded once; instances launched before XamOps managed the group are not launches. */
+    private void recordLaunch(UUID groupId, String id, JsonNode fact, Instant managedSince, Instant now) {
+        try {
+            String launched = fact == null ? null : textOrNull(fact, "launchedAt");
+            if (launched == null || managedSince == null) {
+                return;
+            }
+            Instant launchedAt = Instant.parse(launched);
+            if (launchedAt.isBefore(managedSince)) {
+                return;
+            }
+            InstanceEventSql.upsert(jdbc, groupId, "LAUNCH", "inst:" + id, id, textOrNull(fact, "type"),
+                    textOrNull(fact, "az"), textOrNull(fact, "lifecycle"), null, launchedAt, "SWEEP", now);
+        } catch (Exception e) {
+            log.debug("group instance index: launch of {} not recorded ({})", id, e.toString());
+        }
+    }
+
     /** Record the instances of {@code group} from {@code healthJson} and drop the ones that left it. Never throws. */
     public void sync(SpotGroup group, String healthJson, Instant now) {
         try {
@@ -73,11 +112,18 @@ public class GroupInstanceIndex {
             }
             String region = key.substring(0, slash);
             UUID groupId = group.getId();
+            java.util.Map<String, JsonNode> facts = factsOf(root);
+            Instant managedSince = group.getCreatedAt();
             for (String id : ids) {
+                JsonNode fact = facts.get(id);
+                String lifecycle = fact == null ? null : textOrNull(fact, "lifecycle");
                 jdbc.update("INSERT INTO spot_group_instance (instance_id, group_id, region, lifecycle, seen_at)"
-                                + " VALUES (?, ?, ?, NULL, ?) ON CONFLICT (instance_id) DO UPDATE SET"
-                                + " group_id = EXCLUDED.group_id, region = EXCLUDED.region, seen_at = EXCLUDED.seen_at",
-                        id, groupId, region, Timestamp.from(now));
+                                + " VALUES (?, ?, ?, ?, ?) ON CONFLICT (instance_id) DO UPDATE SET"
+                                + " group_id = EXCLUDED.group_id, region = EXCLUDED.region,"
+                                + " lifecycle = COALESCE(EXCLUDED.lifecycle, spot_group_instance.lifecycle),"
+                                + " seen_at = EXCLUDED.seen_at",
+                        id, groupId, region, lifecycle, Timestamp.from(now));
+                recordLaunch(groupId, id, fact, managedSince, now);
             }
             // Instances of this group not in the live list have left it (terminated or replaced).
             jdbc.update("DELETE FROM spot_group_instance WHERE group_id = ? AND seen_at < ?", groupId,
