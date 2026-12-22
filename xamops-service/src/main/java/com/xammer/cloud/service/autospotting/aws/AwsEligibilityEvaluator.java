@@ -112,6 +112,16 @@ public class AwsEligibilityEvaluator {
         };
     }
 
+    /**
+     * A read made before the parallel reads (group, launch template, image): under a plan deadline it runs on the
+     * read pool and is abandoned at the deadline, so these synchronous reads cannot exceed the plan budget.
+     */
+    private static <T> Sig<T> bounded(EvalMode mode, long deadlineNanos, Supplier<Sig<T>> task) {
+        if (mode == EvalMode.LIST || deadlineNanos == NO_DEADLINE) {
+            return task.get();
+        }
+        return async(mode, deadlineNanos, task).get();
+    }
     private final AwsViewSource views;
     private final AwsGroupStatusReader statusReader;
     private final AwsPlanReader reader;
@@ -214,14 +224,26 @@ public class AwsEligibilityEvaluator {
         Sig<Optional<AwsGroupFacts>> groupSig;
         AutoScalingGroup raw = described;
         AwsGroupFacts facts = null;
-        try {
-            if (raw == null) {
-                raw = statusReader.describeGroup(view, name).orElse(null);
+        if (raw == null) {
+            Sig<Optional<AutoScalingGroup>> described0 = bounded(mode, deadlineNanos, () -> {
+                try {
+                    return Sig.ok(statusReader.describeGroup(view, name));
+                } catch (AwsReadException e) {
+                    return Sig.failed(e.kind());
+                }
+            });
+            if (described0 instanceof Sig.Ok<Optional<AutoScalingGroup>> ok) {
+                raw = ok.value().orElse(null);
+                facts = raw == null ? null : AwsGroupFacts.from(region, raw);
+                groupSig = Sig.ok(Optional.ofNullable(facts));
+            } else if (described0 instanceof Sig.Failed<Optional<AutoScalingGroup>> f) {
+                groupSig = Sig.failed(f.kind());
+            } else {
+                groupSig = Sig.deferred();
             }
-            facts = raw == null ? null : AwsGroupFacts.from(region, raw);
-            groupSig = Sig.ok(Optional.ofNullable(facts));
-        } catch (AwsReadException e) {
-            groupSig = Sig.failed(e.kind());
+        } else {
+            facts = AwsGroupFacts.from(region, raw);
+            groupSig = Sig.ok(Optional.of(facts));
         }
         String fingerprint = facts == null ? "none" : AwsFingerprint.of(facts);
 
@@ -250,7 +272,7 @@ public class AwsEligibilityEvaluator {
             final AutoScalingGroup rawGroup = raw;
             boolean hasTemplate = g.launchConfigurationName() == null && g.launchTemplate() != null;
             if (hasTemplate) {
-                launchSig = attempt(() -> reader.launch(account, view, g.launchTemplate()));
+                launchSig = bounded(mode, deadlineNanos, () -> attempt(() -> reader.launch(account, view, g.launchTemplate())));
                 if (launchSig instanceof Sig.Ok<AwsLaunchInfo> ok) {
                     launch = ok.value();
                 }

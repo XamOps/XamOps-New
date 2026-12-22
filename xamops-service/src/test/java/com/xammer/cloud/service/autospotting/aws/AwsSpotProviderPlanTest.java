@@ -623,6 +623,39 @@ class AwsSpotProviderPlanTest {
         assertThat(tookMs).as("the plan returns before the client timeout").isLessThan(4_000);
         assertThat(body.eligibility().blockers()).anySatisfy(b -> assertThat(b.code()).isEqualTo("CHECK_FAILED"));
     }
+    private void assertHungPrePoolReadReturnsCheckFailed(java.util.function.Consumer<FakeAws> hang) {
+        setUp(FakeAws.asg("web-asg").build());
+        provider.planBudget(java.time.Duration.ofMillis(1_500));
+        hang.accept(aws);
+        long start = System.nanoTime();
+        PlanBody body = plan("balanced");
+        long tookMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        assertThat(tookMs).as("the plan returns before the client timeout").isLessThan(4_000);
+        assertThat(body.eligibility().blockers()).anySatisfy(b -> assertThat(b.code()).isEqualTo("CHECK_FAILED"));
+    }
+    @Test
+    void overallPlanDeadlineBoundsAHungGroupRead() {
+        assertHungPrePoolReadReturnsCheckFailed(a -> org.mockito.Mockito.doAnswer(inv -> {
+            Thread.sleep(20_000);
+            return null;
+        }).when(a.asg).describeAutoScalingGroups(
+                any(software.amazon.awssdk.services.autoscaling.model.DescribeAutoScalingGroupsRequest.class)));
+    }
+    @Test
+    void overallPlanDeadlineBoundsAHungLaunchTemplateRead() {
+        assertHungPrePoolReadReturnsCheckFailed(a -> org.mockito.Mockito.doAnswer(inv -> {
+            Thread.sleep(20_000);
+            return null;
+        }).when(a.ec2).describeLaunchTemplateVersions(
+                any(software.amazon.awssdk.services.ec2.model.DescribeLaunchTemplateVersionsRequest.class)));
+    }
+    @Test
+    void overallPlanDeadlineBoundsAHungImageRead() {
+        assertHungPrePoolReadReturnsCheckFailed(a -> org.mockito.Mockito.doAnswer(inv -> {
+            Thread.sleep(20_000);
+            return null;
+        }).when(a.ec2).describeImages(any(software.amazon.awssdk.services.ec2.model.DescribeImagesRequest.class)));
+    }
     @Test
     void instanceTypesUsePageSize100AndRegionalCache() {
         setUp(FakeAws.asg("web-asg").build());
