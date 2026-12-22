@@ -30,12 +30,25 @@ public final class XpApm {
     public record Member(String label, long calls, long errors, Double p95Ms) {}
 
     /**
-     * A node of the service map: a service that sends spans, or a database, queue or remote host it calls. A grouped
-     * node (all AWS APIs, the long tail of remote hosts) lists what it stands for in members. note: what the node is
-     * when its label alone does not say (a server of the account named from its private address), else null.
+     * A node of the service map: a service that sends spans, a database, queue or remote host it calls, or (kind ENTRY)
+     * something untraced that sent services their requests. A grouped node (all AWS APIs, the long tail of remote hosts
+     * or callers) lists what it stands for in members. note: what the node is when its label alone does not say (a
+     * server of the account named from its private address), else null. place, for a remote host: SAME_HOST (loopback),
+     * NETWORK (the account's network), INTERNET or AWS; for an entry point: LOAD_BALANCER, NETWORK, INTERNET, QUEUE, JOB
+     * (work no request started) or UNRECORDED (the tracer did not record the caller); else null.
      */
     public record MapNode(String id, String label, String kind, Long accountId, String service, Long calls, Long errors, Double p95Ms,
-                          boolean system, List<Member> members, String note) {
+                          boolean system, List<Member> members, String note, String place) {
+        public MapNode(String id, String label, String kind, Long accountId, String service, Long calls, Long errors, Double p95Ms,
+                       boolean system, List<Member> members, String note) {
+            this(id, label, kind, accountId, service, calls, errors, p95Ms, system, members, note, null);
+        }
+
+        /** The same node at a place. */
+        public MapNode at(String where) {
+            return new MapNode(id, label, kind, accountId, service, calls, errors, p95Ms, system, members, note, where);
+        }
+
         public MapNode(String id, String label, String kind, Long accountId, String service, Long calls, Long errors, Double p95Ms,
                        boolean system, List<Member> members) {
             this(id, label, kind, accountId, service, calls, errors, p95Ms, system, members, null);

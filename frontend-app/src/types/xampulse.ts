@@ -337,13 +337,21 @@ export interface XpApmService {
   sdk?: string; language?: string;
 }
 export interface XpApmMember { label: string; calls: number; errors: number; p95Ms?: number }
+/**
+ * Where a map node is. A remote host: SAME_HOST (loopback), NETWORK (the account's network), INTERNET or AWS. An entry point:
+ * LOAD_BALANCER, NETWORK, INTERNET, SAME_HOST, QUEUE, JOB (work no request started) or UNRECORDED (no caller recorded).
+ */
+export type XpApmMapPlace = 'SAME_HOST' | 'NETWORK' | 'INTERNET' | 'AWS' | 'LOAD_BALANCER' | 'QUEUE' | 'JOB' | 'UNRECORDED';
 export interface XpApmMapNode {
-  id: string; label: string; kind: 'SERVICE' | 'DATABASE' | 'QUEUE' | 'EXTERNAL'; accountId?: number; service?: string; calls?: number; errors?: number; p95Ms?: number;
+  /** ENTRY: something untraced that sent services their requests (a load balancer, the internet, a queue, a timer). */
+  id: string; label: string; kind: 'SERVICE' | 'DATABASE' | 'QUEUE' | 'EXTERNAL' | 'ENTRY'; accountId?: number; service?: string; calls?: number; errors?: number; p95Ms?: number;
   system?: boolean;
-  /** A grouped node (all AWS APIs, the long tail of remote hosts): what it stands for, busiest first. */
+  /** A grouped node (all AWS APIs, the long tail of remote hosts or callers): what it stands for, busiest first. */
   members?: XpApmMember[];
   /** What the node is when its label alone does not say (a server of the account named from its private address). */
   note?: string;
+  /** Where it is; missing from a backend older than the entry points. */
+  place?: XpApmMapPlace | null;
 }
 /** measured: exact; false when counted from one trace in N (long ranges) and scaled up. */
 export interface XpApmMapEdge { from: string; to: string; calls: number; errors: number; p95Ms?: number; measured: boolean }

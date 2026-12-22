@@ -89,6 +89,8 @@ button.xp-wf__toggle:focus-visible, .xp-wf__label:focus-visible { outline: 2px s
 .xp-smap__lines, .xp-smap__hits, .xp-smap__pills, .xp-smap__flow { pointer-events: none; }
 .xp-smap__gl { position: absolute; font-size: 11.5px; font-weight: 600; color: var(--xp-text2); white-space: nowrap; pointer-events: none; }
 .xp-smap__gl em { margin-left: 6px; font-style: normal; font-weight: 400; font-family: var(--xp-mono); font-size: 11px; color: var(--xp-muted); }
+/* A column's title: what the column is, in the order a request travels (entry points, services, databases, egress). */
+.xp-smap__gl--head { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--xp-text); }
 
 .xp-smap__line path { fill: none; stroke: var(--xp-smap-line); stroke-linecap: round; transition: stroke 150ms ease-out; }
 .xp-smap__line polygon { fill: var(--xp-smap-line); transition: fill 150ms ease-out; }

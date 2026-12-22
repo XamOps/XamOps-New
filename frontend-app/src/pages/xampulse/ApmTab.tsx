@@ -453,7 +453,8 @@ const ServiceConnectionCalls: React.FC<{ accountId: number; caller: string; call
 };
 
 /** The selected map line: aggregate traffic plus the concrete operations observed on that caller-to-callee path. */
-const EdgeDetails: React.FC<{ o: XpApmOverview; edge: XpApmMapEdge; minutes: number; onClose: () => void; onTrace: (r: XpApmTraceRow) => void }> = ({ o, edge, minutes, onClose, onTrace }) => {
+const EdgeDetails: React.FC<{ o: XpApmOverview; edge: XpApmMapEdge; minutes: number; onClose: () => void; onTrace: (r: XpApmTraceRow) => void;
+  onOpen?: (accountId: number, service: string) => void }> = ({ o, edge, minutes, onClose, onTrace, onOpen }) => {
   const ctx = useViewContext();
   const from = o.nodes.find((n) => n.id === edge.from);
   const to = o.nodes.find((n) => n.id === edge.to);
@@ -476,13 +477,23 @@ const EdgeDetails: React.FC<{ o: XpApmOverview; edge: XpApmMapEdge; minutes: num
         <button type="button" className="xp-btn xp-btn--ghost xp-btn--sm" onClick={onClose}>Clear connection</button>
       </div>
       <div className="xp-apm-sel__cols">
+        {from.kind === 'ENTRY' && (
+          <div className="xp-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <p className="xp-muted" style={{ margin: 0 }}>
+              Requests {to.label} took from {from.label}, with no traced service before them.{from.note ? ` ${from.note}` : ''}
+            </p>
+            {callee && accountId !== undefined && onOpen && (
+              <button type="button" className="xp-btn xp-btn--sm" onClick={() => onOpen(accountId, callee)}>Open {callee} for its endpoints</button>
+            )}
+          </div>
+        )}
         {accountId !== undefined && caller && callee && <ServiceConnectionCalls accountId={accountId} caller={caller} callee={callee} onTrace={onTrace} />}
         {accountId !== undefined && caller && !callee && peers.length > 0 && <PeerCalls accountId={accountId} peers={peers} caller={caller} onTrace={onTrace} />}
         {aws && to.members && to.members.length > 0 && (
           <AwsMembers members={to.members} minutes={minutes} accountId={accountId} caller={caller} onTrace={onTrace}
             heading="AWS services represented by this node" note="These member totals cover all callers represented by the grouped AWS node." />
         )}
-        {!callee && peers.length === 0 && !aws && <p className="xp-muted" style={{ margin: 0 }}>No operation-level details were recorded for this connection.</p>}
+        {!callee && peers.length === 0 && !aws && from.kind !== 'ENTRY' && <p className="xp-muted" style={{ margin: 0 }}>No operation-level details were recorded for this connection.</p>}
       </div>
     </section>
   );
@@ -499,10 +510,12 @@ const MapDetails: React.FC<{ o: XpApmOverview; node: XpApmMapNode; minutes: numb
   const infraHref = node.kind === 'SERVICE' && node.service && node.accountId ? withParams(ctx.link(xamPulsePath('infrastructure'), { accountIds: [node.accountId] }), {
     view: 'layers', traffic: node.service, trafficAccount: node.accountId,
   }) : null;
-  const what = node.note ? node.note : node.kind === 'SERVICE' ? (node.system ? 'System process' : 'Service') : node.kind === 'DATABASE' ? 'Database (seen from the calls to it)'
+  const what = node.note ? node.note : node.kind === 'ENTRY' ? 'Entry point (what sent the services requests with no traced service before them)'
+    : node.kind === 'SERVICE' ? (node.system ? 'System process' : 'Service') : node.kind === 'DATABASE' ? 'Database (seen from the calls to it)'
     : node.kind === 'QUEUE' ? 'Queue (seen from the messages sent to it)'
     : namedAddresses(node).length ? 'Remote API (named from the DNS lookups on its callers\' hosts)' : 'Remote host (seen from the calls to it)';
-  const membersAre = node.id.startsWith('aws:') ? ['AWS services called', 'Service'] : node.id.startsWith('ext-more:') ? ['Hosts', 'Host'] : ['Reached at', 'Address'];
+  const membersAre = node.id.startsWith('aws:') ? ['AWS services called', 'Service'] : node.id.startsWith('ext-more:') ? ['Hosts', 'Host']
+    : node.id.startsWith('in-more:') ? ['Callers', 'Caller'] : node.id.startsWith('in:') ? ['Sent from', 'Address'] : ['Reached at', 'Address'];
   const row = (e: typeof o.edges[number], other: string) => (
     <li key={`${e.from}>${e.to}`}>{label.get(other) ?? other}: {e.measured ? '' : '≈'}{formatPerMin(e.calls / minutes)}
       {e.errors ? <span data-status="critical"> · {((e.errors * 100) / Math.max(1, e.calls)).toFixed(1)}% failed</span> : null}
@@ -522,7 +535,7 @@ const MapDetails: React.FC<{ o: XpApmOverview; node: XpApmMapNode; minutes: numb
       </div>
       <div className="xp-apm-sel__cols">
         {into.length > 0 && <div><h4>Application ingress · called by</h4><ul>{into.map((e) => row(e, e.from))}</ul></div>}
-        {out.length > 0 && <div><h4>Application egress · calls</h4><ul>{out.map((e) => row(e, e.to))}</ul></div>}
+        {out.length > 0 && <div><h4>{node.kind === 'ENTRY' ? 'Sent requests to' : 'Application egress · calls'}</h4><ul>{out.map((e) => row(e, e.to))}</ul></div>}
         {node.accountId !== undefined && peersOf(node).length > 0 && <PeerCalls accountId={node.accountId} peers={peersOf(node).slice(0, 50)} onTrace={onTrace} />}
         {node.id.startsWith('aws:') && node.members && node.members.length > 0 && (
           <AwsMembers members={node.members} minutes={minutes} accountId={node.accountId} onTrace={onTrace} heading={membersAre[0]} />
@@ -635,12 +648,12 @@ const ApmTab: React.FC = () => {
                   {selected
                     ? <MapDetails o={visible} node={selected} minutes={minutes} onOpen={openService} onClose={() => setFocus(null)} onTrace={openTrace} />
                     : selectedEdge
-                      ? <EdgeDetails o={visible} edge={selectedEdge} minutes={minutes} onClose={() => setEdgeFocus(null)} onTrace={openTrace} />
+                      ? <EdgeDetails o={visible} edge={selectedEdge} minutes={minutes} onClose={() => setEdgeFocus(null)} onTrace={openTrace} onOpen={openService} />
                       : <p className="xp-muted" style={{ margin: '10px 0 0', fontSize: 12 }}>
                           {isLoopbackKey(focus)
                             ? 'Loopback: calls to 127.0.0.1, which stay on the caller\'s own host. These calls were not linked to a traced service, so the map shows the port, not a guess at what listens there. Select a port for its calls. '
                             : 'Select a card for its calls in and out, or a line for the endpoints and operations seen on it. '}
-                          Databases, queues, loopback ports and remote hosts are drawn from calls to them; AWS APIs are one card, and the quietest remote hosts are folded into one. {overview.data.notes.join(' ')}
+                          Left to right: entry points (what sent the services requests with no traced service before them, named from the account&apos;s AWS network where it can be), services, databases and queues, and egress (everything else they call, drawn from the calls to it). AWS APIs are one card, and the quietest hosts and callers are folded into one. {overview.data.notes.join(' ')}
                         </p>}
                 </Card>
                 <Card title="Services receiving requests">

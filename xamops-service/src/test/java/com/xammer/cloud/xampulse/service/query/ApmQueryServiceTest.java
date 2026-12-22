@@ -12,9 +12,11 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -171,10 +173,13 @@ class ApmQueryServiceTest {
         assertTrue(o.nodes().stream().noneMatch(n -> n.label().contains("127.0.0.1")), "a call to itself is not drawn");
         List<String> hosts = o.nodes().stream().filter(n -> n.id().startsWith("ext:")).map(XpApm.MapNode::label).toList();
         assertEquals(8, hosts.size(), "the 8 busiest remote hosts: " + hosts);
-        XpApm.MapNode more = o.nodes().stream().filter(n -> n.id().equals("ext-more:7")).findFirst().orElseThrow();
+        XpApm.MapNode more = o.nodes().stream().filter(n -> n.id().equals("ext-more:7:INTERNET")).findFirst().orElseThrow();
         assertEquals("2 other hosts", more.label());
+        assertEquals("INTERNET", more.place());
         assertEquals(List.of("h9.example.com:11", "h10.example.com:10"), more.members().stream().map(m -> m.label() + ":" + m.calls()).toList());
-        assertEquals(21L, o.edges().stream().filter(e -> e.to().equals("ext-more:7")).findFirst().orElseThrow().calls());
+        assertEquals(21L, o.edges().stream().filter(e -> e.to().equals("ext-more:7:INTERNET")).findFirst().orElseThrow().calls());
+        assertEquals("AWS", aws.place());
+        assertTrue(o.nodes().stream().filter(n -> n.id().startsWith("ext:")).allMatch(n -> "INTERNET".equals(n.place())), String.valueOf(o.nodes()));
     }
 
     @Test
@@ -595,6 +600,107 @@ class ApmQueryServiceTest {
         assertTrue(o.notes().stream().anyMatch(n -> n.contains("web also called 51 more destinations (99 calls)")), String.valueOf(o.notes()));
     }
 
+    /** Callers the way xp_span_callers_1m returns them, for web and api (and for a service the map does not list). */
+    private static Function<String, List<Map<String, Object>>> withCallers(List<Map<String, Object>> callers, long firstMin) {
+        Function<String, List<Map<String, Object>>> base = mapData();
+        return sql -> {
+            if (sql.contains("FROM xp_span_callers_1m") && sql.contains("GROUP BY service, caller")) {
+                return callers;
+            }
+            if (sql.contains("FROM xp_span_callers_1m") && sql.contains("min(minute)")) {
+                return List.of(row("first_min", firstMin, "n_rows", firstMin > 0 ? 10L : 0L));
+            }
+            return base.apply(sql);
+        };
+    }
+
+    @Test
+    void entryPointsAreWhatSentTheRequestsNamedFromTheAccountsNetworkOneCardPerOwner() {
+        List<Map<String, Object>> callers = List.of(
+                row("service", "web", "caller", "10.1.1.10", "n_calls", 700L, "n_errors", 7L, "p95", 210.0),
+                row("service", "web", "caller", "10.1.2.10", "n_calls", 300L, "n_errors", 0L, "p95", 250.0), // the same load balancer, another zone
+                row("service", "web", "caller", "internet", "n_calls", 150L, "n_errors", 0L, "p95", 90.0),
+                row("service", "api", "caller", "10.1.10.136", "n_calls", 40L, "n_errors", 0L, "p95", 9.0),
+                row("service", "api", "caller", "172.17.0.1", "n_calls", 30L, "n_errors", 3L, "p95", 4.0),
+                row("service", "api", "caller", "job", "n_calls", 12L, "n_errors", 0L, "p95", 1500.0),
+                row("service", "api", "caller", "queue:kafka", "n_calls", 9L, "n_errors", 0L, "p95", 3.0),
+                row("service", "api", "caller", "", "n_calls", 5L, "n_errors", 0L, "p95", 2.0),
+                row("service", "gone", "caller", "internet", "n_calls", 99L, "n_errors", 0L, "p95", 1.0));
+        PrivateAddressNames owners = mock(PrivateAddressNames.class);
+        when(owners.owners(org.mockito.ArgumentMatchers.eq(ACCOUNT), org.mockito.ArgumentMatchers.anyCollection())).thenReturn(Map.of(
+                "10.1.1.10", new PrivateAddressNames.Owner("xamops-prod-alb", null, null, false, true),
+                "10.1.2.10", new PrivateAddressNames.Owner("xamops-prod-alb", null, null, false, true),
+                "10.1.10.136", new PrivateAddressNames.Owner("xamops-prod-app-10jun", "running", "i-0876d62ee4951df93", true)));
+        List<ScopedSql> seen = new ArrayList<>();
+        ApmQueryService svc = new ApmQueryService(scopes, executor(withCallers(callers, TO.minusSeconds(7200).getEpochSecond()), seen));
+        svc.setAddressNames(owners);
+        XpApm.Overview o = svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO);
+
+        Map<String, XpApm.MapNode> in = o.nodes().stream().filter(n -> n.kind().equals("ENTRY")).collect(Collectors.toMap(XpApm.MapNode::id, n -> n));
+        assertEquals(Set.of("in:7:own:xamops-prod-alb", "in:7:internet", "in:7:own:xamops-prod-app-10jun", "in:7:addr:172.17.0.1", "in:7:job",
+                "in:7:queue:kafka", "in:7:unrecorded"), in.keySet(), "nothing for a service the map does not list");
+        XpApm.MapNode alb = in.get("in:7:own:xamops-prod-alb");
+        assertEquals("xamops-prod-alb", alb.label());
+        assertEquals("LOAD_BALANCER", alb.place());
+        assertTrue(alb.note().startsWith("Load balancer"), alb.note());
+        assertEquals(List.of("10.1.1.10:700", "10.1.2.10:300"), alb.members().stream().map(m -> m.label() + ":" + m.calls()).toList(), "the addresses it sent from");
+        XpApm.MapEdge albToWeb = o.edges().stream().filter(e -> e.from().equals(alb.id())).findFirst().orElseThrow();
+        assertEquals("svc:7:web", albToWeb.to());
+        assertEquals(1000L, albToWeb.calls(), "one line per owner and service: its addresses' requests added");
+        assertEquals(7L, albToWeb.errors());
+        assertEquals(250.0, albToWeb.p95Ms(), "the worst p95 of its addresses");
+        assertTrue(albToWeb.measured());
+        assertEquals("NETWORK", in.get("in:7:own:xamops-prod-app-10jun").place());
+        assertTrue(in.get("in:7:own:xamops-prod-app-10jun").note().contains("i-0876d62ee4951df93"));
+        assertEquals("172.17.0.1", in.get("in:7:addr:172.17.0.1").label(), "an address nothing names stays as it is");
+        assertEquals("NETWORK", in.get("in:7:addr:172.17.0.1").place());
+        assertEquals(Map.of("in:7:internet", "INTERNET", "in:7:job", "JOB", "in:7:queue:kafka", "QUEUE", "in:7:unrecorded", "UNRECORDED"),
+                Map.of("in:7:internet", in.get("in:7:internet").place(), "in:7:job", in.get("in:7:job").place(),
+                        "in:7:queue:kafka", in.get("in:7:queue:kafka").place(), "in:7:unrecorded", in.get("in:7:unrecorded").place()));
+        assertEquals(List.of("Internet", "Jobs and timers", "Messages from kafka", "Caller not recorded"),
+                List.of(in.get("in:7:internet").label(), in.get("in:7:job").label(), in.get("in:7:queue:kafka").label(), in.get("in:7:unrecorded").label()));
+        assertTrue(o.notes().isEmpty(), "callers were recorded from before the range: " + o.notes());
+        // The remote hosts say where they are.
+        assertEquals("INTERNET", o.nodes().stream().filter(n -> n.id().equals("ext:7:api.stripe.com")).findFirst().orElseThrow().place());
+        assertNull(o.nodes().stream().filter(n -> n.id().equals("svc:7:web")).findFirst().orElseThrow().place());
+        seen.forEach(q -> assertEquals(List.of(ACCOUNT), q.tenantIds()));
+    }
+
+    @Test
+    void theQuietestEntryAddressesFoldAndARangeBeforeTheCallersWereRecordedSaysSo() {
+        List<Map<String, Object>> callers = new ArrayList<>(List.of(row("service", "web", "caller", "internet", "n_calls", 5L, "n_errors", 0L, "p95", 1.0)));
+        for (int i = 1; i <= ApmQueryService.MAX_ENTRY_POINTS + 3; i++) {
+            callers.add(row("service", "web", "caller", "10.0.0." + i, "n_calls", 100L - i, "n_errors", 0L, "p95", 1.0));
+        }
+        long first = TO.minusSeconds(600).getEpochSecond();
+        ApmQueryService svc = new ApmQueryService(scopes, executor(withCallers(callers, first), new ArrayList<>()));
+        XpApm.Overview o = svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO);
+        List<XpApm.MapNode> in = o.nodes().stream().filter(n -> n.kind().equals("ENTRY")).toList();
+        XpApm.MapNode more = in.stream().filter(n -> n.id().equals("in-more:7")).findFirst().orElseThrow();
+        assertEquals("3 other addresses", more.label(), "the quietest addresses beyond the busiest fold");
+        assertEquals(List.of("10.0.0.9", "10.0.0.10", "10.0.0.11"), more.members().stream().map(XpApm.Member::label).toList());
+        assertEquals(91L + 90 + 89, o.edges().stream().filter(e -> e.from().equals("in-more:7")).findFirst().orElseThrow().calls());
+        assertTrue(in.stream().anyMatch(n -> n.id().equals("in:7:internet")), "the internet is never folded into addresses, however quiet");
+        assertEquals(ApmQueryService.MAX_ENTRY_POINTS + 2, in.size(), "the busiest one by one, the internet, and the rest on one card");
+        assertTrue(o.notes().stream().anyMatch(n -> n.startsWith("Entry points are counted from 26 Nov 2026, 09:50 UTC")), String.valueOf(o.notes()));
+    }
+
+    @Test
+    void aStoreWithoutTheCallersTableDrawsNoEntryPointsAndSaysNothing() {
+        Function<String, List<Map<String, Object>>> base = mapData();
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("xp_span_callers_1m")) {
+                throw new IllegalStateException("Table xampulse.xp_span_callers_1m does not exist");
+            }
+            return base.apply(sql);
+        };
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
+        XpApm.Overview o = svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO);
+        assertTrue(o.nodes().stream().noneMatch(n -> n.kind().equals("ENTRY")));
+        assertTrue(o.notes().isEmpty(), String.valueOf(o.notes()));
+        assertEquals(4, o.edges().size(), "the rest of the map as before");
+    }
+
     @Test
     void aServicesChangesAreItsHostsChangesAndItsOwnContainers() {
         Function<String, List<Map<String, Object>>> data = sql -> sql.contains("SELECT instance_id, container_id, count() AS n FROM xp_spans")
@@ -690,8 +796,10 @@ class ApmQueryServiceTest {
         nodes.put("ext:7:2603:1030:7::1", new XpApm.MapNode("ext:7:2603:1030:7::1", "2603:1030:7::1", "EXTERNAL", 7L, null, null, null, null));
         edges.put("svc:7:web>ext:7:2603:1030:7::1", new XpApm.MapEdge("svc:7:web", "ext:7:2603:1030:7::1", 1L, 0L, 1.0, true));
         Map<String, Map<String, ApmQueryService.Agg>> members = new LinkedHashMap<>();
-        ApmQueryService.foldLongTail(nodes, edges, members);
-        assertTrue(members.get("ext-more:7").keySet().containsAll(List.of("h10.example.com", "2603:1030:7::1")), String.valueOf(members.get("ext-more:7").keySet()));
+        Map<String, String> places = new HashMap<>();
+        nodes.keySet().forEach(id -> places.put(id, ApmPeers.placeOf(ApmQueryService.peerOfId(id))));
+        ApmQueryService.foldLongTail(nodes, edges, members, places);
+        assertTrue(members.get("ext-more:7:INTERNET").keySet().containsAll(List.of("h10.example.com", "2603:1030:7::1")), String.valueOf(members.get("ext-more:7:INTERNET").keySet()));
         assertEquals("2603:1030:7::1", ApmQueryService.peerOfId("ext:7:2603:1030:7::1"));
     }
 
@@ -711,8 +819,8 @@ class ApmQueryServiceTest {
             nodes.put(id, new XpApm.MapNode(id, "api" + i + ".example.com", "EXTERNAL", 7L, null, null, null, null));
             edges.put("svc:7:web>" + id, new XpApm.MapEdge("svc:7:web", id, 10L - i, 0L, 1.0, true));
         }
-        ApmQueryService.foldLongTail(nodes, edges, new LinkedHashMap<>());
-        assertFalse(nodes.containsKey("ext-more:7"), "the app's 8 APIs each keep a card");
+        ApmQueryService.foldLongTail(nodes, edges, new LinkedHashMap<>(), new HashMap<>());
+        assertTrue(nodes.keySet().stream().noneMatch(id -> id.startsWith("ext-more:")), "the app's 8 APIs each keep a card");
         assertTrue(nodes.containsKey("ext:7:localhost:13133"), "the agent's own endpoints stay, hidden with it by default");
     }
 

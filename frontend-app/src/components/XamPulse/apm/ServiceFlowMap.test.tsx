@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import ServiceFlowMap from './ServiceFlowMap';
+import ServiceFlowMap, { fitParts, statsRoom } from './ServiceFlowMap';
 import type { XpApmOverview } from '../../../types/xampulse';
 
 const o: XpApmOverview = {
@@ -163,12 +163,49 @@ describe('ServiceFlowMap', () => {
     expect(container.querySelector('.xp-smap__canvas')).toBeNull();
     expect(screen.queryByRole('button', { name: /moving dots/ })).toBeNull();
     expect(screen.getByText("← 10/min from callers that aren't traced")).toBeInTheDocument();
-    expect(screen.getByText('← called by api-gateway, 15/min')).toBeInTheDocument();
+    // 1 of the 900 calls failed: the caller's line says so, as the call rows do.
+    const inLines = [...container.querySelectorAll('.xp-smap__lu')].map((el) => el.textContent);
+    expect(inLines).toContain('← called by api-gateway, 15/min, 0.1% failed');
     const rows = screen.getAllByRole('button', { name: /^xamops-service calls / });
     expect(rows.map((r) => r.getAttribute('aria-label')?.split(':')[0])).toEqual(['xamops-service calls AWS APIs (31 services)', 'xamops-service calls postgres']); // failing first
     fireEvent.click(rows[0]);
     expect(onSelectEdge).toHaveBeenCalledWith(expect.objectContaining({ to: 'aws:1' }));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find a service or host' }), { target: { value: 'postgres' } });
     expect(screen.getAllByRole('button', { name: /^xamops-service calls / })).toHaveLength(1);
+  });
+
+  it('drops whole parts of a card\'s second line, the least useful first, rather than cutting one off part way', () => {
+    expect(statsRoom(236)).toBe(26);
+    const quiet = (room: number) => fitParts([{ text: '1,200/min' }, { text: 'p95 1.2 s', give: 2 }, { text: '0.4% failed', tone: 'quiet', give: 1 }], room).map((p) => p.text);
+    expect(quiet(40)).toEqual(['1,200/min', 'p95 1.2 s', '0.4% failed']);
+    expect(quiet(26)).toEqual(['1,200/min', 'p95 1.2 s']); // under 1% failed gives way first
+    expect(quiet(10)).toEqual(['1,200/min']);
+    const failing = (room: number) => fitParts([{ text: '1,200/min' }, { text: 'p95 1.2 s', give: 2 }, { text: '12% failed', tone: 'crit' }], room).map((p) => p.text);
+    expect(failing(26)).toEqual(['1,200/min', '12% failed']); // a failing service keeps its share; p95 gives way
+    expect(failing(5)).toEqual(['1,200/min', '12% failed']); // what never gives way stays
+  });
+
+  it('says what an entry point is on its card, and in words in the list', () => {
+    const entry: XpApmOverview = { mapSampled: false, notes: [],
+      services: [{ accountId: 1, service: 'billops-service', calls: 600, errors: 0, errorPct: 0, perMinute: 10, p95Ms: 90, hosts: 1 },
+        { accountId: 1, service: 'media-ops-service', calls: 60, errors: 0, errorPct: 0, perMinute: 1, p95Ms: 90, hosts: 1 }],
+      nodes: [
+        { id: 'in:1:own:xamops-prod-alb', label: 'xamops-prod-alb', kind: 'ENTRY', accountId: 1, place: 'LOAD_BALANCER' },
+        { id: 'in:1:unrecorded', label: 'Caller not recorded', kind: 'ENTRY', accountId: 1, place: 'UNRECORDED' },
+        { id: 'in:1:queue:kafka', label: 'Messages from kafka', kind: 'ENTRY', accountId: 1, place: 'QUEUE' },
+        { id: 'svc:1:billops-service', label: 'billops-service', kind: 'SERVICE', accountId: 1, service: 'billops-service' },
+        { id: 'svc:1:media-ops-service', label: 'media-ops-service', kind: 'SERVICE', accountId: 1, service: 'media-ops-service' }],
+      edges: [{ from: 'in:1:own:xamops-prod-alb', to: 'svc:1:billops-service', calls: 600, errors: 0, p95Ms: 90, measured: true },
+        { from: 'in:1:unrecorded', to: 'svc:1:media-ops-service', calls: 30, errors: 0, p95Ms: 90, measured: true },
+        { from: 'in:1:queue:kafka', to: 'svc:1:media-ops-service', calls: 30, errors: 0, p95Ms: 90, measured: true }],
+    };
+    const { container } = render(<ServiceFlowMap overview={entry} minutes={60} focus={null} onSelect={vi.fn()} />);
+    const alb = screen.getByRole('button', { name: /^xamops-prod-alb: / });
+    expect(alb.querySelector('.xp-smap__nm')?.textContent).toBe('xamops-prod-alb'); // the whole name: the kind is on the line below
+    expect(alb.querySelector('.xp-smap__stats')?.textContent).toBe('load balancer · 10/min');
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    const inLines = [...container.querySelectorAll('.xp-smap__lu')].map((el) => el.textContent);
+    expect(inLines).toEqual(expect.arrayContaining(['← from xamops-prod-alb (load balancer), 10/min', "← from callers the tracer didn't record, 0.5/min",
+      '← messages from kafka, 0.5/min']));
   });
 });

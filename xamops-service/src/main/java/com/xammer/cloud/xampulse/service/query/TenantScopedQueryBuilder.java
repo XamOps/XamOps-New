@@ -1318,6 +1318,27 @@ public final class TenantScopedQueryBuilder {
     }
 
     /**
+     * Who sent each service the requests that no traced service made (xp_span_callers_1m, V015): a private address, or
+     * internet, job, queue:SYSTEM, or empty when the tracer recorded no caller. The busiest first, at most
+     * {@link #APM_MAX_CALLERS} rows.
+     */
+    public ScopedSql apmCallers(QueryScope scope) {
+        Q q = start("SELECT service, caller, sum(calls) AS n_calls, sum(errors) AS n_errors, "
+                + "quantilesTDigestMerge(0.5, 0.95, 0.99)(q_state)[2] AS p95 FROM xp_span_callers_1m", scope);
+        statsWindow(q, scope);
+        q.add(" GROUP BY service, caller ORDER BY n_calls DESC, service, caller LIMIT " + APM_MAX_CALLERS);
+        return q.build(scope);
+    }
+
+    /** The first minute the callers table holds, as epoch seconds (0 when it holds nothing yet). */
+    public ScopedSql apmCallersSince(QueryScope scope) {
+        return start("SELECT toUnixTimestamp(min(minute)) AS first_min, count() AS n_rows FROM xp_span_callers_1m", scope).build(scope);
+    }
+
+    /** Callers read for the map, busiest first; beyond them a service's untraced callers are not drawn one by one. */
+    public static final int APM_MAX_CALLERS = 2000;
+
+    /**
      * Service to service calls: a client or producer span whose child is a server or consumer span of another service in
      * the same trace. {@code sample} > 1 keeps one trace in that many (the same traces on both sides) for long ranges;
      * the caller multiplies the counts back.

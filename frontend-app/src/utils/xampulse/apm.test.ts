@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { around, changePct, edgeLabel, endpointChanges, endpointDelta, errorHealth, formatMs, formatPerMin, mapServiceCounts, outsideKey, selfTime, spanWhat, timeShares, tracedBy, visibleMap, waterfall } from './apm';
-import { DEP_W, ROW_H, SVC_W, layoutServiceMap, loopbackPort, neighbourhood, sampleCurve } from './serviceMapLayout';
+import { DEP_W, ENT_W, ROW_H, SPLIT_DEP_W, SVC_W, layoutServiceMap, loopbackPort, neighbourhood, placeOf, sampleCurve } from './serviceMapLayout';
 import type { XpApmOperation, XpApmOverview, XpApmSpan } from '../../types/xampulse';
 
 const span = (spanId: string, parentSpanId: string | undefined, startMs: number, durationMs: number, p: Partial<XpApmSpan> = {}): XpApmSpan => ({
@@ -138,11 +138,14 @@ describe('APM trace helpers', () => {
         { from: 'svc:1:xamops-service', to: 'ext:1:api.github.com', calls: 3, errors: 0, measured: true }],
     };
     const l = layoutServiceMap(withData, 60, 960);
-    expect(l.labels.map((g) => g.title)).toEqual(['Services', 'Databases and queues', 'Loopback', 'Remote hosts', 'AWS']);
+    // Too narrow for a column each: databases and egress share the right column, grouped.
+    expect(l.split).toBe(false);
+    expect(l.labels.map((g) => g.title)).toEqual(['Services', 'Databases and queues', 'Same host', 'Remote hosts', 'AWS']);
+    expect(l.labels.filter((g) => g.head).map((g) => g.title)).toEqual(['Services']);
     expect(l.labels.find((g) => g.title === 'Remote hosts')?.count).toBe('4 hosts'); // the folded card counts its hosts
-    expect(l.labels.find((g) => g.title === 'Loopback')?.count).toBe('2 ports');
+    expect(l.labels.find((g) => g.title === 'Same host')?.count).toBe('2 ports');
     const card = (id: string) => l.cards.find((c) => c.node.id === id)!;
-    expect(card('svc:1:api-gateway')).toMatchObject({ role: 'entry', side: 'left' });
+    expect(card('svc:1:api-gateway')).toMatchObject({ role: 'service', side: 'left' });
     expect(card('svc:1:xamops-service')).toMatchObject({ role: 'service', side: 'left' });
     expect(card('svc:1:postgres')).toMatchObject({ role: 'data', icon: 'database', side: 'right' }); // the database server Beyla reports as a service
     expect(card('db:1:postgresql:10.0.0.5')).toMatchObject({ role: 'data', side: 'right' });
@@ -165,7 +168,7 @@ describe('APM trace helpers', () => {
     const line = (to: string) => l.lines.find((x) => x.edge.to === to)!;
     const caller = card('svc:1:xamops-service');
     expect(line('svc:1:postgres')).toMatchObject({ kind: 'forward', health: 'OK' });
-    expect(line('svc:1:postgres').d.startsWith(`M ${caller.x + SVC_W} `)).toBe(true);
+    expect(line('svc:1:postgres').d.startsWith(`M ${caller.x + caller.w} `)).toBe(true);
     expect(line('svc:1:postgres').tip).toMatchObject({ x: card('svc:1:postgres').x, dir: 1 });
     // A call between two services curves along their left side, and it is orange at 1% failed.
     expect(line('svc:1:xamops-service')).toMatchObject({ kind: 'between', health: 'WARN', errorPct: 1 });
@@ -173,10 +176,10 @@ describe('APM trace helpers', () => {
     expect(line('ext:1:127.0.0.1:3000').health).toBe('CRIT');
     expect(line('svc:1:postgres').width).toBeGreaterThan(line('db:1:postgresql:10.0.0.5').width);
     // The lines leaving one card never cross: they leave in the order of where they go.
-    const out = l.lines.filter((x) => x.edge.from === 'svc:1:xamops-service' && x.kind === 'forward').sort((p, q) => p.curve[1] - q.curve[1]);
-    const ends = out.map((x) => x.curve[7]);
+    const out = l.lines.filter((x) => x.edge.from === 'svc:1:xamops-service' && x.kind === 'forward').sort((p, q) => p.path[0][1] - q.path[0][1]);
+    const ends = out.map((x) => x.path[x.path.length - 1][7]);
     expect(ends).toEqual([...ends].sort((p, q) => p - q));
-    expect(new Set(out.map((x) => x.curve[1])).size).toBe(out.length);
+    expect(new Set(out.map((x) => x.path[0][1])).size).toBe(out.length);
 
     // api-gateway takes requests no traced caller sent: a stub brings them in, at its own rate, nothing subtracted.
     expect(l.stubs.map((x) => [x.id, x.perMinute])).toEqual([['svc:1:api-gateway', 15]]);
@@ -193,11 +196,12 @@ describe('APM trace helpers', () => {
     expect(l.width).toBe(960);
     const narrow = layoutServiceMap(withData, 60, 400);
     expect(narrow.width).toBeGreaterThan(400);
-    expect(card('aws:1').x - (caller.x + SVC_W)).toBeLessThanOrEqual(380);
-    expect(narrow.cards.find((c) => c.node.id === 'aws:1')!.x + DEP_W).toBeLessThanOrEqual(narrow.width);
+    expect(card('aws:1').x - (caller.x + caller.w)).toBeLessThanOrEqual(380);
+    const narrowAws = narrow.cards.find((c) => c.node.id === 'aws:1')!;
+    expect(narrowAws.x + narrowAws.w).toBeLessThanOrEqual(narrow.width);
   });
 
-  it('keeps system processes in their own group, and a service nothing called and that took no requests is not an entry point', () => {
+  it('keeps system processes in their own group, and gives a stub only to a service that took requests nothing on the map sent', () => {
     const all = layoutServiceMap(uat, 60);
     expect(all.labels.map((g) => g.title)).toEqual(['Services', 'System processes', 'Remote hosts', 'AWS']);
     expect(all.cards.find((c) => c.node.id === 'svc:1:containerd')).toMatchObject({ side: 'left', icon: 'system' });
@@ -213,7 +217,7 @@ describe('APM trace helpers', () => {
         { from: 'svc:1:media-ops-service', to: 'svc:1:service-registry', calls: 60, errors: 0, measured: true }] };
     const l = layoutServiceMap(quiet, 60);
     const role = (id: string) => l.cards.find((c) => c.node.id === `svc:1:${id}`)!.role;
-    expect(role('api-gateway')).toBe('entry');
+    expect(role('api-gateway')).toBe('service');
     expect(role('media-ops-service')).toBe('service');
     expect(role('xamops-forecast-uat')).toBe('service');
     expect(role('service-registry')).toBe('service');
@@ -224,6 +228,110 @@ describe('APM trace helpers', () => {
     expect(Math.abs(y('media-ops-service') - y('service-registry'))).toBe(1);
   });
 
+  it('draws entry points, services, databases and egress in four columns, the egress lines in lanes around the databases', () => {
+    const svc = (name: string, calls: number, errors = 0) => ({ accountId: 1, service: name, calls, errors, errorPct: calls ? (errors * 100) / calls : 0, perMinute: calls / 60, hosts: 1 });
+    const node = (id: string, label: string, kind: 'SERVICE' | 'DATABASE' | 'EXTERNAL' | 'ENTRY', place?: 'LOAD_BALANCER' | 'INTERNET' | 'NETWORK' | 'SAME_HOST' | 'AWS') =>
+      ({ id, label, kind, accountId: 1, ...(kind === 'SERVICE' ? { service: label } : {}), ...(place ? { place } : {}) });
+    const e = (from: string, to: string, calls: number, errors = 0) => ({ from, to, calls, errors, measured: true });
+    const o: XpApmOverview = { mapSampled: false, notes: [],
+      services: [svc('billops-service', 600, 6), svc('pgbouncer', 6000), svc('postgres', 5000)],
+      nodes: [
+        node('in:1:own:xamops-prod-alb', 'xamops-prod-alb', 'ENTRY', 'LOAD_BALANCER'), node('in:1:internet', 'Internet', 'ENTRY', 'INTERNET'),
+        node('in:1:addr:172.17.0.1', '172.17.0.1', 'ENTRY', 'NETWORK'),
+        node('svc:1:billops-service', 'billops-service', 'SERVICE'), node('svc:1:pgbouncer', 'pgbouncer', 'SERVICE'), node('svc:1:postgres', 'postgres', 'SERVICE'),
+        node('svc:1:media-ops-service', 'media-ops-service', 'SERVICE'),
+        node('db:1:redis:10.1.11.5', 'redis on XamOps-ProdDB-Redis', 'DATABASE'),
+        node('ext:1:127.0.0.1:9090', '127.0.0.1:9090', 'EXTERNAL', 'SAME_HOST'), node('ext:1:XamOps-Prod-OpenObserve', 'XamOps-Prod-OpenObserve', 'EXTERNAL', 'NETWORK'),
+        node('ext:1:api.razorpay.com', 'api.razorpay.com', 'EXTERNAL', 'INTERNET'), node('aws:1', 'AWS APIs (5 services)', 'EXTERNAL', 'AWS')],
+      edges: [
+        e('in:1:own:xamops-prod-alb', 'svc:1:billops-service', 540, 6), e('in:1:internet', 'svc:1:pgbouncer', 60),
+        e('in:1:addr:172.17.0.1', 'svc:1:postgres', 300), // to a database server: its callers are the services that call it
+        e('svc:1:billops-service', 'svc:1:pgbouncer', 600), e('svc:1:pgbouncer', 'svc:1:postgres', 6000),
+        e('svc:1:billops-service', 'db:1:redis:10.1.11.5', 120), e('svc:1:billops-service', 'ext:1:127.0.0.1:9090', 30),
+        e('svc:1:billops-service', 'ext:1:api.razorpay.com', 6, 3), e('svc:1:media-ops-service', 'aws:1', 900), e('svc:1:media-ops-service', 'ext:1:XamOps-Prod-OpenObserve', 60)],
+    };
+    const l = layoutServiceMap(o, 60, 1500);
+    expect(l.split).toBe(true);
+    const card = (id: string) => l.cards.find((c) => c.node.id === id)!;
+    // Left to right, in the order a request travels.
+    expect(l.labels.filter((g) => g.head).map((g) => g.title)).toEqual(['Entry points', 'Services', 'Databases and queues', 'Egress']);
+    expect(l.labels.filter((g) => !g.head).map((g) => g.title)).toEqual(['Same host', 'Your network', 'Internet', 'AWS']);
+    const alb = card('in:1:own:xamops-prod-alb');
+    expect(alb).toMatchObject({ role: 'entry', side: 'in', col: 0, icon: 'balancer', place: 'LOAD_BALANCER', outPerMinute: 9, outErrorPct: (6 * 100) / 540, health: 'WARN' });
+    expect(card('in:1:internet').icon).toBe('globe');
+    // With room to spare every card widens by the same amount, so more of the names and numbers show.
+    const billops = card('svc:1:billops-service');
+    const grow = alb.w - ENT_W;
+    expect(grow).toBeGreaterThan(0);
+    expect(grow).toBeLessThanOrEqual(48);
+    expect(billops.w - SVC_W).toBe(grow);
+    expect(alb.x + alb.w).toBeLessThan(billops.x);
+    expect(billops.x + billops.w).toBeLessThan(card('svc:1:postgres').x); // the database server Beyla traces sits with the databases
+    expect(card('svc:1:postgres')).toMatchObject({ col: 2, role: 'data', w: SPLIT_DEP_W + grow });
+    expect(card('svc:1:postgres').x + card('svc:1:postgres').w + 140).toBeLessThanOrEqual(card('aws:1').x); // gaps stay comfortable
+    expect(card('ext:1:XamOps-Prod-OpenObserve')).toMatchObject({ col: 3, icon: 'network', place: 'NETWORK' });
+    // An entry point with lines only to a database server is not drawn, and what it sent is not a stub either.
+    expect(l.cards.some((c) => c.node.id === 'in:1:addr:172.17.0.1')).toBe(false);
+    expect(l.lines.some((x) => x.edge.from === 'in:1:addr:172.17.0.1')).toBe(false);
+    expect(l.stubs).toHaveLength(0); // billops and pgbouncer have entry points; postgres is a database
+    const line = (from: string, to: string) => l.lines.find((x) => x.edge.from === from && x.edge.to === to)!;
+    const inLine = line('in:1:own:xamops-prod-alb', 'svc:1:billops-service');
+    expect(inLine).toMatchObject({ kind: 'in', health: 'WARN' });
+    expect(inLine.d.startsWith(`M ${alb.x + alb.w} `)).toBe(true);
+    expect(inLine.tip).toMatchObject({ x: card('svc:1:billops-service').x, dir: 1 });
+    expect(line('svc:1:billops-service', 'db:1:redis:10.1.11.5').kind).toBe('forward');
+    // A call out to egress runs in a lane above or below the databases, level as it passes them, never behind a card.
+    const data = l.cards.filter((c) => c.col === 2);
+    const top = Math.min(...data.map((c) => c.y)) - 26; // the column's title
+    const bottom = Math.max(...data.map((c) => c.y + c.h));
+    for (const to of ['ext:1:127.0.0.1:9090', 'ext:1:api.razorpay.com']) {
+      const b = line('svc:1:billops-service', to);
+      expect(b.kind).toBe('bypass');
+      expect(b.path).toHaveLength(3);
+      const [, mid] = b.path;
+      expect(mid[1]).toBe(mid[7]);
+      expect(mid[0]).toBeLessThan(data[0].x);
+      expect(mid[6]).toBeGreaterThan(data[0].x + data[0].w);
+      expect(mid[1] < top || mid[1] > bottom).toBe(true);
+      expect(b.tip.x).toBe(card(to).x);
+    }
+    const lanes = l.lines.filter((x) => x.kind === 'bypass').map((x) => x.path[1][1]);
+    expect(new Set(lanes).size).toBe(lanes.length); // a lane each
+    expect(Math.min(...lanes)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...lanes)).toBeLessThanOrEqual(l.height);
+    // The list of what a service sends its lines to, and the dots, follow the whole line.
+    const s = sampleCurve(line('svc:1:media-ops-service', 'aws:1').path);
+    expect([s.points[s.points.length - 2], s.points[s.points.length - 1]]).toEqual([card('aws:1').x - 7, line('svc:1:media-ops-service', 'aws:1').tip.y]);
+    expect(l.width).toBeLessThanOrEqual(1500);
+
+    // Narrower: databases and egress share the last column, entry points keep theirs.
+    const n = layoutServiceMap(o, 60, 1100);
+    expect(n.split).toBe(false);
+    expect(n.labels.filter((g) => g.head).map((g) => g.title)).toEqual(['Entry points', 'Services']);
+    expect(n.labels.filter((g) => !g.head).map((g) => g.title)).toEqual(['Databases and queues', 'Same host', 'Your network', 'Internet', 'AWS']);
+    expect(n.lines.some((x) => x.kind === 'bypass')).toBe(false);
+    expect(n.cards.find((c) => c.node.id === 'aws:1')).toMatchObject({ col: 2 });
+    expect(n.cards.find((c) => c.node.id === 'aws:1')!.w).toBeGreaterThanOrEqual(DEP_W);
+    // Just wide enough for four columns: no room to spare, so the cards keep their widths, and the map still fits.
+    for (const w of [1340, 1380, 1420, 1460, 1500, 1700, 2400]) {
+      const m = layoutServiceMap(o, 60, w);
+      expect(m.width).toBeLessThanOrEqual(w);
+      expect(m.cards.every((c) => c.x + c.w <= m.width)).toBe(true);
+    }
+    const tight = layoutServiceMap(o, 60, 1340);
+    expect(tight.split).toBe(true);
+    expect(tight.cards.find((c) => c.node.id === 'in:1:own:xamops-prod-alb')!.w).toBe(ENT_W);
+  });
+
+  it('knows where a node is from the backend, and AWS and loopback by their ids from one that does not say', () => {
+    expect(placeOf({ id: 'ext:1:10.0.0.1', label: '10.0.0.1', kind: 'EXTERNAL', place: 'NETWORK' })).toBe('NETWORK');
+    expect(placeOf({ id: 'aws:1', label: 'AWS APIs', kind: 'EXTERNAL' })).toBe('AWS');
+    expect(placeOf({ id: 'ext:1:127.0.0.1:3000', label: '127.0.0.1:3000', kind: 'EXTERNAL' })).toBe('SAME_HOST');
+    expect(placeOf({ id: 'ext:1:api.github.com', label: 'api.github.com', kind: 'EXTERNAL' })).toBe('OTHER');
+    expect(placeOf({ id: 'in:1:unrecorded', label: 'Caller not recorded', kind: 'ENTRY' })).toBe('UNRECORDED');
+    expect(placeOf({ id: 'svc:1:a', label: 'a', kind: 'SERVICE' })).toBeUndefined();
+  });
+
   it('survives services that call each other in a loop', () => {
     const loop: XpApmOverview = { services: [], mapSampled: false, notes: [],
       nodes: [{ id: 'svc:1:a', label: 'a', kind: 'SERVICE' }, { id: 'svc:1:b', label: 'b', kind: 'SERVICE' }, { id: 'svc:1:c', label: 'c', kind: 'SERVICE' }],
@@ -231,7 +339,7 @@ describe('APM trace helpers', () => {
         { from: 'svc:1:c', to: 'svc:1:b', calls: 1, errors: 0, measured: true }] };
     const l = layoutServiceMap(loop, 1);
     expect(l.cards).toHaveLength(3);
-    expect(l.lines.every((x) => x.kind === 'between' && x.d.startsWith('M ') && Number.isFinite(x.curve[7]))).toBe(true);
+    expect(l.lines.every((x) => x.kind === 'between' && x.d.startsWith('M ') && Number.isFinite(x.path[0][7]))).toBe(true);
     expect(l.stubs).toHaveLength(0); // no service sent traces of its own requests
   });
 

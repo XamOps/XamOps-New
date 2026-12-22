@@ -51,8 +51,13 @@ public class PrivateAddressNames {
      * What owns an address. {@code instanceId} is null for an owner that is not a server (a load balancer...).
      * {@code reporting}: the server runs a XamPulse agent that reported lately, so calls its traced services answer are
      * already on the map as calls to those services, and their failures are those services' errors.
+     * {@code loadBalancer}: a load balancer's network interface (Application, Network or Gateway Load Balancer).
      */
-    public record Owner(String name, String state, String instanceId, boolean reporting) {
+    public record Owner(String name, String state, String instanceId, boolean reporting, boolean loadBalancer) {
+        public Owner(String name, String state, String instanceId, boolean reporting) {
+            this(name, state, instanceId, reporting, false);
+        }
+
         /** The name, with the server's state when it is not running: "XamOps-Prod-OpenObserve (stopped)". */
         public String label() {
             return state == null || state.isBlank() || "running".equalsIgnoreCase(state) ? name : name + " (" + state.toLowerCase(java.util.Locale.ROOT) + ")";
@@ -194,7 +199,7 @@ public class PrivateAddressNames {
                 } else {
                     ObservedConnections.Peer p = ObservedConnections.fromInterface(accountId, e, Map.of());
                     if (p != null && p.label() != null && !p.label().isBlank()) {
-                        out.put(e.ip(), new Owner(p.label(), null, null, false));
+                        out.put(e.ip(), new Owner(p.label(), null, null, false, e.description() != null && e.description().trim().startsWith("ELB ")));
                     }
                 }
             }

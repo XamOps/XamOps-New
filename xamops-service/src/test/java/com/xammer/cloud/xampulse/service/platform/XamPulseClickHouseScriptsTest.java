@@ -168,6 +168,34 @@ class XamPulseClickHouseScriptsTest {
     }
 
     @Test
+    void v015CountsUntracedCallersTenantScopedFillsTheLastDayOnceAndSplitsIntoItsStatements() throws Exception {
+        String v015 = script("V015");
+        List<String> statements = ClickHouseMigrationRunner.splitStatements(v015);
+        assertEquals(6, statements.size(), "table, view, fill, two grants and the row policy: " + statements);
+        assertTrue(statements.get(0).startsWith("CREATE TABLE IF NOT EXISTS xp_span_callers_1m"));
+        assertTrue(statements.get(0).contains("ORDER BY (tenant_id, service, caller, instance_id, minute)"));
+        assertTrue(statements.get(0).contains("TTL minute + toIntervalDay(90)"));
+        assertTrue(statements.get(1).startsWith("CREATE MATERIALIZED VIEW IF NOT EXISTS xp_mv_span_callers_1m TO xp_span_callers_1m"),
+                "the view comes before the fill, so new spans are counted even if the fill fails");
+        String view = statements.get(1);
+        String fill = statements.get(2);
+        assertTrue(fill.startsWith("INSERT INTO xp_span_callers_1m"));
+        // The fill counts exactly what the view counts.
+        String viewSelect = view.substring(view.indexOf("WITH"), view.indexOf("WHERE"));
+        String fillSelect = fill.substring(fill.indexOf("WITH"), fill.indexOf("WHERE"));
+        assertEquals(viewSelect, fillSelect);
+        for (String s : List.of(view, fill)) {
+            assertTrue(s.contains("WHERE entry = 1 AND held = 0 AND parent_span_id = ''"), "requests no traced service made, as the services count them");
+        }
+        assertTrue(fill.contains("(SELECT count() FROM xp_span_callers_1m WHERE minute < toStartOfMinute(now()) - INTERVAL 1 MINUTE) = 0"),
+                "a second run never counts a span twice");
+        assertTrue(v015.contains("GRANT SELECT ON xp_span_callers_1m TO xp_reader_role"));
+        assertTrue(v015.contains("GRANT INSERT, SELECT ON xp_span_callers_1m TO xp_writer_role"));
+        assertTrue(Pattern.compile("ROW POLICY IF NOT EXISTS xp_tenant_span_callers_1m ON xp_span_callers_1m\\s+USING tenant_id = toUInt64OrZero\\(getSetting\\('SQL_xp_tenant'\\)\\) AS permissive TO xp_reader_role")
+                .matcher(v015).find());
+    }
+
+    @Test
     void noSecretsOrPasswordsAreInTheScripts() throws Exception {
         String all = ClickHouseMigrationRunner.loadClasspathScripts().stream().map(s -> s.content().toLowerCase()).collect(Collectors.joining("\n"));
         assertFalse(all.contains("password"));

@@ -35,6 +35,30 @@ class ApmPeersTest {
     }
 
     @Test
+    void whereAnAddressIsSameHostTheAccountsNetworkOrTheInternet() {
+        // Loopback, with or without a port, as the map's loopback ports carry it.
+        assertEquals(ApmPeers.SAME_HOST, ApmPeers.placeOf("127.0.0.1:3000"));
+        assertEquals(ApmPeers.SAME_HOST, ApmPeers.placeOf("localhost"));
+        assertEquals(ApmPeers.SAME_HOST, ApmPeers.placeOf("[::1]:8080"));
+        // Private addresses and names that only resolve inside a network.
+        assertEquals(ApmPeers.NETWORK, ApmPeers.placeOf("10.1.10.136"));
+        assertEquals(ApmPeers.NETWORK, ApmPeers.placeOf("10.1.10.136:8080"));
+        assertEquals(ApmPeers.NETWORK, ApmPeers.placeOf("172.17.0.1"));
+        assertEquals(ApmPeers.NETWORK, ApmPeers.placeOf("fd00::1"));
+        assertEquals(ApmPeers.NETWORK, ApmPeers.placeOf("managed-json"), "a container or compose name");
+        assertEquals(ApmPeers.NETWORK, ApmPeers.placeOf("ip-10-1-10-136.ap-south-1.compute.internal"));
+        assertEquals(ApmPeers.NETWORK, ApmPeers.placeOf("redis.default.svc"));
+        // Everything else is on the internet.
+        assertEquals(ApmPeers.INTERNET, ApmPeers.placeOf("api.stripe.com"));
+        assertEquals(ApmPeers.INTERNET, ApmPeers.placeOf("3.213.224.246"));
+        assertEquals(ApmPeers.INTERNET, ApmPeers.placeOf("172.32.0.1"), "just past 172.16.0.0/12");
+        assertEquals(ApmPeers.INTERNET, ApmPeers.placeOf("2603:1030:7::1"));
+        assertEquals("10.1.2.3", ApmPeers.hostOf("10.1.2.3:443"));
+        assertEquals("fd00::1", ApmPeers.hostOf("[fd00::1]:443"));
+        assertEquals("2603:1030:7::1", ApmPeers.hostOf("2603:1030:7::1"), "an IPv6 address is not an address with a port");
+    }
+
+    @Test
     void anAzureApiBehindABareIpIsRecognisedByItsPaths() {
         // What xamops-service called on 4.150.240.10 on UAT.
         assertEquals("Azure Resource Manager", ApmPeers.recognizeApi(java.util.List.of(

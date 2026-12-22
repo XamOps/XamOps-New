@@ -105,6 +105,41 @@ public final class ApmPeers {
         return p.equals("localhost") || p.equals("::1") || p.equals("[::1]") || p.startsWith("127.") && IPV4.matcher(p).matches();
     }
 
+    /** Where something the map draws is: on the caller's own host, in the account's network, or on the internet. */
+    public static final String SAME_HOST = "SAME_HOST";
+    public static final String NETWORK = "NETWORK";
+    public static final String INTERNET = "INTERNET";
+
+    /** An address with a port: 10.1.2.3:8080, [fd00::1]:443, localhost:3000. */
+    private static final Pattern WITH_PORT = Pattern.compile("^(\\[[0-9A-Fa-f:.]+\\]|[^:\\[\\]]+):\\d{1,5}$");
+    /** Host names that only resolve inside a network: a single label (a container or compose name) or an internal zone. */
+    private static final Pattern INTERNAL_NAME = Pattern.compile("^[^.]+$|\\.(internal|local|localdomain|lan|intranet|corp|home|svc|cluster\\.local|consul)$");
+
+    /** The host of an address that may carry a port ("10.1.2.3:8080" is 10.1.2.3), without IPv6 brackets. */
+    public static String hostOf(String peer) {
+        if (peer == null) {
+            return "";
+        }
+        String h = WITH_PORT.matcher(peer).matches() ? peer.substring(0, peer.lastIndexOf(':')) : peer;
+        return h.startsWith("[") && h.endsWith("]") ? h.substring(1, h.length() - 1) : h;
+    }
+
+    /**
+     * Where a remote host or caller is, from its address or name as the tracer recorded it: {@link #SAME_HOST} for
+     * loopback (with or without a port), {@link #NETWORK} for a private address or a name that only resolves inside a
+     * network (one label, or an internal zone such as .internal or .svc), else {@link #INTERNET}.
+     */
+    public static String placeOf(String peer) {
+        String h = hostOf(peer).toLowerCase(Locale.ROOT);
+        if (isLoopback(h)) {
+            return SAME_HOST;
+        }
+        if (isIp(h)) {
+            return isPrivate(h) ? NETWORK : INTERNET;
+        }
+        return h.isEmpty() || INTERNAL_NAME.matcher(h).find() ? NETWORK : INTERNET;
+    }
+
     /** An AWS API endpoint: its service and region ("global" when the endpoint has none). */
     public record AwsApi(String service, String region) {}
 

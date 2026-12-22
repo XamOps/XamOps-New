@@ -1,25 +1,46 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Cloud, Cog, Database, Globe, Inbox, Layers, Monitor, Pause, Play, Search, Server, type LucideIcon } from 'lucide-react';
-import { ARROW, layoutServiceMap, neighbourhood, sampleCurve, type Curve, type Icon, type MapBox, type MapCard, type MapLayout, type MapLine, type MapTip } from '../../../utils/xampulse/serviceMapLayout';
+import { CircleHelp, Clock, Cloud, Cog, Database, Globe, Inbox, Layers, Monitor, Network, Pause, Play, Search, Server, Split, type LucideIcon } from 'lucide-react';
+import { ARROW, layoutServiceMap, neighbourhood, sampleCurve, type Curve, type Icon, type MapBox, type MapCard, type MapLayout, type MapLine, type MapTip, type Place } from '../../../utils/xampulse/serviceMapLayout';
 import { edgeLabel, formatMs, formatPerMin, namedAddresses } from '../../../utils/xampulse/apm';
 import { usePrefersReducedMotion } from '../ui/tokens';
 import type { XpApmMapEdge, XpApmMapNode, XpApmOverview } from '../../../types/xampulse';
 
-const ICONS: Record<Icon, LucideIcon> = { service: Server, database: Database, queue: Inbox, aws: Cloud, globe: Globe, system: Cog, folded: Layers };
+const ICONS: Record<Icon, LucideIcon> = { service: Server, database: Database, queue: Inbox, aws: Cloud, globe: Globe, system: Cog, folded: Layers,
+  balancer: Split, network: Network, host: Monitor, job: Clock, unknown: CircleHelp };
+/** What an entry point is, first on its card's second line, when the name alone does not say. */
+const ENTRY_TAG: Partial<Record<Place, string>> = { LOAD_BALANCER: 'load balancer', NETWORK: 'your network', SAME_HOST: 'same host' };
 
 export const mapEdgeKey = (e: Pick<XpApmMapEdge, 'from' | 'to'>): string => `${e.from}>${e.to}`;
 /** A loopback card is selected by this key, not a node id: it stands for the ports in it. */
 export const isLoopbackKey = (id: string | null | undefined): boolean => !!id && id.startsWith('lo:');
 
 type Tone = 'warn' | 'crit' | 'quiet';
-interface Part { text: string; tone?: Tone }
+/** A piece of a card's second line. give: the order it gives way in when the line is too long for the card (1 first); none never does. */
+interface Part { text: string; tone?: Tone; give?: number }
 type Lit = { nodes: Set<string>; lines: Set<number> };
 type Hover = { t: 'n'; id: string } | { t: 'e'; key: string };
 
 const pct = (v: number) => (v > 0 && v < 0.1 ? '<0.1%' : `${v < 10 ? v.toFixed(1) : Math.round(v)}%`);
 const toneOf = (errPct: number): Tone => (errPct >= 5 ? 'crit' : errPct >= 1 ? 'warn' : 'quiet');
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const failedPart = (errPct: number, any: boolean): Part | null => (any ? { text: `${pct(errPct)} failed`, tone: toneOf(errPct) } : null);
+// A failed share under 1% gives way first: the card is not marked for it, and the list and the details still show it.
+const failedPart = (errPct: number, any: boolean): Part | null => (any ? { text: `${pct(errPct)} failed`, tone: toneOf(errPct), give: errPct < 1 ? 1 : undefined } : null);
+/** Characters of the 11 px monospaced second line that fit in a card this wide (its icon and padding take 60 px). */
+const MONO_CH = 6.7;
+export const statsRoom = (w: number): number => Math.floor((w - 60) / MONO_CH);
+const partsLength = (parts: Part[]) => parts.reduce((n, p) => n + p.text.length, 0) + 3 * Math.max(0, parts.length - 1);
+/** The parts that fit in room characters: whole parts give way, in their order, so none is cut off part way. */
+export function fitParts(parts: Part[], room: number): Part[] {
+  let p = parts;
+  while (partsLength(p) > room && p.some((x) => x.give)) {
+    const first = Math.min(...p.filter((x) => x.give).map((x) => x.give!));
+    const i = p.findIndex((x) => x.give === first);
+    p = [...p.slice(0, i), ...p.slice(i + 1)];
+  }
+  return p;
+}
+/** Whether a tag fits beside a name on a card this wide (the name 12.5 px semibold, the tag 10.5 px monospaced in a pill). */
+const tagFits = (name: string, tag: string, w: number) => name.length * 7 + 6 + tag.length * 6.3 + 12 <= w - 60;
 const isPart = (p: Part | null): p is Part => p != null;
 const plain = (parts: Part[]) => parts.map((p) => p.text).join(' · ');
 
@@ -35,10 +56,18 @@ function title(n: XpApmMapNode): string {
  * to it. A failure share shows whenever there were failures, coloured from 1%.
  */
 function cardParts(c: MapCard, callsOut: Set<string>): Part[] {
+  if (c.role === 'entry') {
+    const folded = c.node.id.startsWith('in-more:');
+    const tag = c.place && !folded ? ENTRY_TAG[c.place] : undefined;
+    const many = c.node.members && c.node.members.length > 1 && !folded ? { text: plural(c.node.members.length, 'address', 'addresses'), give: 2 } : null;
+    return [tag ? { text: tag, give: 3 } : null, many, { text: formatPerMin(c.outPerMinute ?? 0) },
+      failedPart(c.outErrorPct ?? 0, (c.outErrorPct ?? 0) > 0)].filter(isPart);
+  }
   const s = c.service;
   if (s) {
     if (!s.calls) return [{ text: callsOut.has(c.node.id) ? 'no requests in, calls out only' : 'no requests', tone: 'quiet' }];
-    return [{ text: formatPerMin(s.perMinute) }, s.p95Ms != null ? { text: `p95 ${formatMs(s.p95Ms)}` } : null, failedPart(s.errorPct, s.errors > 0)].filter(isPart);
+    // Too long for the card: a failed share under 1% gives way first, then p95, so a failing service keeps its share.
+    return [{ text: formatPerMin(s.perMinute) }, s.p95Ms != null ? { text: `p95 ${formatMs(s.p95Ms)}`, give: 2 } : null, failedPart(s.errorPct, s.errors > 0)].filter(isPart);
   }
   // A named API shows the address it was reached at, or how many.
   const ips = namedAddresses(c.node).filter((a) => /^[\d.]+$|:/.test(a));
@@ -51,6 +80,18 @@ function cardParts(c: MapCard, callsOut: Set<string>): Part[] {
     failedPart(c.inErrorPct ?? 0, (c.inErrorPct ?? 0) > 0)].filter(isPart);
   if (parts.length) return parts;
   return [{ text: c.node.system ? 'system process' : callsOut.has(c.node.id) ? 'calls out only' : 'no calls seen', tone: 'quiet' }];
+}
+/** Where an entry point's requests came from, in words for the list: "from the internet", "from alb-1 (load balancer)". */
+function fromWords(c: MapCard | undefined): string {
+  if (!c) return 'from a caller';
+  switch (c.place) {
+    case 'INTERNET': return 'from the internet';
+    case 'JOB': return 'from jobs and timers';
+    case 'UNRECORDED': return "from callers the tracer didn't record";
+    case 'QUEUE': return c.node.label.charAt(0).toLowerCase() + c.node.label.slice(1); // "messages from kafka"
+    case 'LOAD_BALANCER': return `from ${c.node.label} (load balancer)`;
+    default: return `from ${c.node.label}`;
+  }
 }
 function boxParts(b: MapBox): Part[] {
   return [{ text: formatPerMin(b.perMinute) }, failedPart(b.errorPct, b.errorPct > 0)].filter(isPart);
@@ -121,8 +162,8 @@ interface Flow { line: number | null; stub: string | null; pts: Float32Array; n:
 interface Colours { pass: string; ring: string; fail: string; halo: string }
 
 function buildFlows(layout: MapLayout): Flow[] {
-  const make = (curve: Curve, tip: MapTip, width: number, passPm: number, failPm: number, line: number | null, stub: string | null): Flow => {
-    const { points, length } = sampleCurve(curve);
+  const make = (path: Curve[], tip: MapTip, width: number, passPm: number, failPm: number, line: number | null, stub: string | null): Flow => {
+    const { points, length } = sampleCurve(path);
     const rate = dps(passPm);
     const frate = dps(failPm);
     const dots: Flow['dots'] = [];
@@ -137,9 +178,9 @@ function buildFlows(layout: MapLayout): Flow[] {
   return [
     ...layout.lines.map((l, i) => {
       const failedPm = l.errorPct >= 1 ? (l.perMinute * l.errorPct) / 100 : 0;
-      return make(l.curve, l.tip, l.width, l.perMinute * (1 - l.errorPct / 100), failedPm, i, null);
+      return make(l.path, l.tip, l.width, l.perMinute * (1 - l.errorPct / 100), failedPm, i, null);
     }),
-    ...layout.stubs.map((s) => make(s.curve, s.tip, s.width, s.perMinute, 0, null, s.id)),
+    ...layout.stubs.map((s) => make(s.path, s.tip, s.width, s.perMinute, 0, null, s.id)),
   ];
 }
 function at(f: Flow, s: number): [number, number] {
@@ -302,7 +343,7 @@ const MapList: React.FC<{
         const parts = cardParts(c, callsOut);
         const rows = out(id).filter((l) => match(id) || match(l.edge.to))
           .sort((a, b) => Number(b.errorPct >= 1) - Number(a.errorPct >= 1) || (a.errorPct >= 1 ? b.errorPct - a.errorPct : 0) || b.perMinute - a.perMinute);
-        const ins = layout.lines.filter((l) => l.edge.to === id && byId.get(l.edge.from)?.side === 'left');
+        const ins = layout.lines.filter((l) => l.edge.to === id && byId.get(l.edge.from)?.side !== 'right');
         const u = stub.get(id);
         return (
           <div key={id} className="xp-smap__lg">
@@ -310,7 +351,12 @@ const MapList: React.FC<{
               <b>{c.node.label}</b><span><Parts parts={parts} /></span>
             </button>
             {u && <div className="xp-smap__lu">← {formatPerMin(u.perMinute)} from callers that aren't traced</div>}
-            {ins.map((l) => <div key={mapEdgeKey(l.edge)} className="xp-smap__lu">← called by {byId.get(l.edge.from)?.node.label ?? l.edge.from}, {l.edge.measured ? '' : '≈'}{formatPerMin(l.perMinute)}</div>)}
+            {ins.map((l) => (
+              <div key={mapEdgeKey(l.edge)} className="xp-smap__lu">
+                ← {l.kind === 'in' ? fromWords(byId.get(l.edge.from)) : `called by ${byId.get(l.edge.from)?.node.label ?? l.edge.from}`}, {l.edge.measured ? '' : '≈'}{formatPerMin(l.perMinute)}
+                {l.edge.errors > 0 && <>, <span className={`xp-smap__${toneOf(l.errorPct)}`}>{pct(l.errorPct)} failed</span></>}
+              </div>
+            ))}
             {rows.length ? rows.map((l) => {
               const to = byId.get(l.edge.to)?.node.label ?? l.edge.to;
               const inner = (
@@ -355,8 +401,9 @@ const Legend: React.FC<{ layout: MapLayout; system: boolean }> = ({ layout, syst
 };
 
 /**
- * The service map. Services on the left; what they call on the right, grouped (databases and queues, loopback ports,
- * remote hosts, AWS), so no line passes behind a card. Each line's width steps with its calls a minute; grey under 1%
+ * The service map, left to right in the order a request travels: entry points (what untraced sent the requests), the
+ * services, the databases and queues they use, and egress (ports on the same host, the account's network, the internet,
+ * AWS), so no line passes behind a card. Each line's width steps with its calls a minute; grey under 1%
  * failed, orange from 1%, red from 5%. Dots run along the lines: green for calls that did not fail, bigger red ones for
  * failed calls. Hover or select a card or a line to light up what it talks to; failing lines are labelled without it.
  * The same map is listed in words for screen readers, and as a list view.
@@ -464,9 +511,10 @@ const ServiceFlowMap: React.FC<{
       {view === 'map' ? (
         <>
           <div className="xp-smap__view">
-            <div ref={stage} className="xp-smap__canvas" style={{ width: layout.width, height: layout.height }} role="group" aria-label="Service map: what each service calls">
+            <div ref={stage} className="xp-smap__canvas" style={{ width: layout.width, height: layout.height }} role="group"
+              aria-label="Service map: entry points, services, databases and queues, and egress">
               {layout.labels.map((g) => (
-                <div key={`${g.title}${g.x}`} className="xp-smap__gl" style={{ left: g.x, top: g.y + 4 }}>{g.title}{g.count && <em>{g.count}</em>}</div>
+                <div key={`${g.title}${g.x}`} className={`xp-smap__gl${g.head ? ' xp-smap__gl--head' : ''}`} style={{ left: g.x, top: g.y + 4 }}>{g.title}{g.count && <em>{g.count}</em>}</div>
               ))}
               <svg className="xp-smap__lines" width={layout.width} height={layout.height} aria-hidden="true">
                 {layout.stubs.map((s) => (
@@ -512,6 +560,7 @@ const ServiceFlowMap: React.FC<{
               {layout.cards.filter((c) => c.port == null).map((c) => {
                 const I = ICONS[c.icon];
                 const parts = cardParts(c, callsOut);
+                const lang = c.service?.language && c.service.language !== 'generic' ? c.service.language : null;
                 const sel = focus === c.node.id;
                 const h = c.health === 'CRIT' ? ' xp-smap__card--crit' : c.health === 'WARN' ? ' xp-smap__card--warn' : '';
                 return (
@@ -522,9 +571,9 @@ const ServiceFlowMap: React.FC<{
                     <span className="xp-smap__icon" aria-hidden="true"><I size={15} strokeWidth={1.7} /></span>
                     <span className="xp-smap__text">
                       <span className="xp-smap__name"><span className="xp-smap__nm">{title(c.node)}</span>
-                        {c.service?.language && c.service.language !== 'generic' && <span className="xp-smap__tag">{c.service.language}</span>}
+                        {lang && tagFits(title(c.node), lang, c.w) && <span className="xp-smap__tag">{lang}</span>}
                       </span>
-                      <span className="xp-smap__stats"><Parts parts={parts} /></span>
+                      <span className="xp-smap__stats"><Parts parts={fitParts(parts, statsRoom(c.w))} /></span>
                     </span>
                   </button>
                 );

@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -81,7 +82,7 @@ class ClickHouseRoundTripIT {
         if (connections != null) {
             try {
                 mutations.execute("ALTER TABLE xp_events DELETE WHERE tenant_id IN (?, ?, ?)", List.of(T1, T2, T3));
-                for (String t : List.of("xp_metric_points", "xp_metrics_1m", "xp_metrics_5m", "xp_metrics_1h", "xp_spans", "xp_span_stats_1m", "xp_logs", "xp_dns_names")) {
+                for (String t : List.of("xp_metric_points", "xp_metrics_1m", "xp_metrics_5m", "xp_metrics_1h", "xp_spans", "xp_span_stats_1m", "xp_span_callers_1m", "xp_logs", "xp_dns_names")) {
                     mutations.execute("ALTER TABLE " + t + " DELETE WHERE tenant_id IN (?, ?, ?)", List.of(T1, T2, T3));
                 }
                 for (String t : List.of("xp_land_metrics_sum", "xp_land_metrics_gauge", "xp_land_traces", "xp_land_logs")) {
@@ -417,6 +418,55 @@ class ClickHouseRoundTripIT {
      * one of the service's requests); a SockJS poll is held open 25 s by design (counted, left out of response times and
      * the slowest list); a server span named only by wildcards is named after its path with ids as {id}.
      */
+    /**
+     * The entry points: requests no traced service made, by caller (V015), through the whole chain from the landing
+     * table. A private address as recorded, public ones (an IPv4-mapped one too) as one internet caller, messages by
+     * their system, work no request started as a job. Requests with a traced caller and a container's own health checks
+     * are not callers, so the callers add up to the service's requests less those a traced service made.
+     */
+    @Test
+    void entryPointsCountTheRequestsNoTracedServiceMadeByCaller() throws Exception {
+        long t = Instant.now().truncatedTo(ChronoUnit.MINUTES).minusSeconds(9 * 60).getEpochSecond();
+        String tenant = String.valueOf(T1);
+        String insert = "INSERT INTO xp_land_traces (Timestamp, TraceId, SpanId, ParentSpanId, TraceState, SpanName, SpanKind, ServiceName, "
+                + "ResourceAttributes, ScopeName, ScopeVersion, SpanAttributes, Duration, StatusCode, StatusMessage, "
+                + "`Events.Timestamp`, `Events.Name`, `Events.Attributes`, `Links.TraceId`, `Links.SpanId`, `Links.TraceState`, `Links.Attributes`) "
+                + "SELECT toDateTime64(? + number, 9, 'UTC'), lower(hex(randomString(16))), lower(hex(randomString(8))), ?, '', ?, ?, 'it-callers', "
+                + "map('xp.tenant_id', ?, 'xp.instance_id', 'i-it-callers'), '', '', map(?, ?, 'url.path', '/orders'), "
+                + "2000000, if(number < ?, 'Error', 'Unset'), '', [], [], [], [], [], [], [] FROM numbers(?)";
+        // parent, name, kind, attribute, value, failed, count
+        mutations.execute(insert, List.of(t, "", "GET /orders", "Server", tenant, "client.address", "10.1.1.10", 2, 10));
+        mutations.execute(insert, List.of(t, "", "GET /orders", "Server", tenant, "client.address", "::ffff:52.66.1.2", 0, 6));
+        mutations.execute(insert, List.of(t, "bbbbbbbbbbbbbbbb", "GET /orders", "Server", tenant, "client.address", "10.1.10.136", 0, 4));
+        mutations.execute(insert, List.of(t, "", "GET /health", "Server", tenant, "client.address", "127.0.0.1", 0, 3));
+        mutations.execute(insert, List.of(t, "", "orders process", "Consumer", tenant, "messaging.system", "kafka", 0, 2));
+        mutations.execute(insert, List.of(t, "", "nightly", "Internal", tenant, "job.name", "nightly", 0, 1));
+
+        QueryScope scope = QueryScope.of(List.of(T1), Instant.ofEpochSecond(t - 60), Instant.ofEpochSecond(t + 300));
+        Map<String, long[]> callers = new HashMap<>();
+        for (int i = 0; i < 10 && callers.values().stream().mapToLong(c -> c[0]).sum() < 19; i++) {
+            callers.clear();
+            for (Map<String, Object> r : executor.query(builder.apmCallers(scope))) {
+                if ("it-callers".equals(r.get("service"))) {
+                    callers.put((String) r.get("caller"), new long[] {((Number) r.get("n_calls")).longValue(), ((Number) r.get("n_errors")).longValue()});
+                }
+            }
+            if (callers.values().stream().mapToLong(c -> c[0]).sum() < 19) {
+                Thread.sleep(300);
+            }
+        }
+        assertEquals(Set.of("10.1.1.10", "internet", "queue:kafka", "job"), callers.keySet());
+        assertArrayEquals(new long[] {10, 2}, callers.get("10.1.1.10"));
+        assertArrayEquals(new long[] {6, 0}, callers.get("internet"));
+        assertArrayEquals(new long[] {2, 0}, callers.get("queue:kafka"));
+        assertArrayEquals(new long[] {1, 0}, callers.get("job"));
+        Map<String, Object> svc = executor.query(builder.apmServices(scope)).stream().filter(r -> "it-callers".equals(r.get("service"))).findFirst().orElseThrow();
+        assertEquals(23L, ((Number) svc.get("n_calls")).longValue(), "its requests: the callers' 19 and the 4 a traced service made");
+        Map<String, Object> since = executor.query(builder.apmCallersSince(scope)).get(0);
+        assertTrue(((Number) since.get("n_rows")).longValue() > 0);
+        assertTrue(((Number) since.get("first_min")).longValue() <= t, String.valueOf(since));
+    }
+
     @Test
     void ebpfTracesCountRequestsNotCallsOutAndLeaveHeldRequestsOutOfLatency() throws Exception {
         long t = Instant.now().truncatedTo(ChronoUnit.MINUTES).minusSeconds(12 * 60).getEpochSecond();
