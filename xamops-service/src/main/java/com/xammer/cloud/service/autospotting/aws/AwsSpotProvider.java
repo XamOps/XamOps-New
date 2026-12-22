@@ -314,7 +314,9 @@ public class AwsSpotProvider implements SpotProvider {
 
         SnapshotPayload snapshot = snapshotFor(g, ev);
         PlanBody.Rollout rollout = rollout(g, ev, spotTarget);
-        List<PlanBody.Estimate> estimates = estimates(account, g, ev);
+        // One pricing budget for the whole plan: the named-profile estimates and the type picker share it.
+        long priceDeadline = System.nanoTime() + typePriceBudgetNanos;
+        List<PlanBody.Estimate> estimates = estimates(account, g, ev, priceDeadline);
         String floor = write(JSON.createObjectNode()
                 .put("profile", params.name().name())
                 .put("baseCapacity", params.base())
@@ -337,7 +339,7 @@ public class AwsSpotProvider implements SpotProvider {
             eligibility = new EligibilityResult(eligibility.blockers(), warnings, eligibility.deferred());
         }
         return new PlanBody(current, write(target), diff, snapshot, AwsMaintenancePolicy.withoutOwnedBlocker(eligibility, ownsPolicy), rollout, estimates, floor, null, revert,
-                g.arn()).withOptions(optionsJson(account, allowBurstable, ev, overridesOf(target)));
+                g.arn()).withOptions(optionsJson(account, allowBurstable, ev, overridesOf(target), priceDeadline));
     }
 
 
@@ -450,7 +452,7 @@ public class AwsSpotProvider implements SpotProvider {
     }
     /** The customer choices and what they can still choose (AD-09): the dialog's burstable control and type picker read it. */
     private String optionsJson(CloudAccount account, boolean allowBurstable, AwsEligibilityEvaluator.Evaluation ev,
-                               List<String> targetOverrides) {
+                               List<String> targetOverrides, long priceDeadline) {
         ObjectNode o = JSON.createObjectNode();
         o.put("allowBurstable", allowBurstable);
         boolean applicable = ev.typePlan() != null && ev.typePlan().originalBurstable();
@@ -463,12 +465,28 @@ public class AwsSpotProvider implements SpotProvider {
         o.put("typesAttributeBased", ev.group() != null && ev.group().attributeBasedOverrides());
         String original = originalOf(ev);
         o.put("originalType", original);
-        o.set("typeChoices", typeChoices(account, ev, selectable, targetOverrides, original));
+        o.set("typeChoices", typeChoices(account, ev, selectable, targetOverrides, original, priceDeadline));
         return write(o);
+    }
+    /** On-Demand lookup that gives up at the shared plan deadline: past it the answer is "Not priced", never a wait. */
+    private PricedRate onDemandWithin(CloudAccount account, PriceKey key, long deadline) {
+        java.util.concurrent.Future<PricedRate> f = TYPE_PRICE_POOL.submit(() -> prices.onDemand(account, key));
+        try {
+            PricedRate r = f.get(Math.max(deadline - System.nanoTime(), 0), java.util.concurrent.TimeUnit.NANOSECONDS);
+            return r == null ? PricedRate.unavailable(AwsEstimatePriceService.SOURCE_OD) : r;
+        } catch (java.util.concurrent.TimeoutException e) {
+            f.cancel(true);
+        } catch (InterruptedException e) {
+            f.cancel(true);
+            Thread.currentThread().interrupt();
+        } catch (java.util.concurrent.ExecutionException | RuntimeException e) {
+            // fall through: Not priced
+        }
+        return PricedRate.unavailable(AwsEstimatePriceService.SOURCE_OD);
     }
     /** One entry per selectable type: facts, Spot and On-Demand price (null = not priced), and whether it is picked. */
     private ArrayNode typeChoices(CloudAccount account, AwsEligibilityEvaluator.Evaluation ev, List<String> selectable,
-                                  List<String> targetOverrides, String original) {
+                                  List<String> targetOverrides, String original, long deadline) {
         ArrayNode out = JSON.createArrayNode();
         java.util.Map<String, AwsPlanReader.TypeOption> facts = new java.util.HashMap<>();
         if (ev.typePlan() != null) {
@@ -477,7 +495,6 @@ public class AwsSpotProvider implements SpotProvider {
         List<String> live = ev.group() == null ? List.of() : ev.group().overrideTypes();
         EstimatePriceService.Platform platform = ev.launch() == null ? null
                 : AwsEstimatePriceService.platformOf(ev.launch().platformDetails());
-        long deadline = System.nanoTime() + typePriceBudgetNanos;
         // Start every lookup first (bounded parallelism), then collect each within the one shared budget.
         java.util.Map<String, java.util.concurrent.Future<BigDecimal>> lookups = new java.util.HashMap<>();
         if (platform != null && ev.group() != null) {
@@ -834,7 +851,8 @@ public class AwsSpotProvider implements SpotProvider {
 
     // ---- estimates (§7.5, core §9.5) ----
 
-    private List<PlanBody.Estimate> estimates(CloudAccount account, AwsGroupFacts g, AwsEligibilityEvaluator.Evaluation ev) {
+    private List<PlanBody.Estimate> estimates(CloudAccount account, AwsGroupFacts g, AwsEligibilityEvaluator.Evaluation ev,
+                                              long priceDeadline) {
         List<PlanBody.Estimate> out = new ArrayList<>();
         for (AwsProfiles.EvaluatedProfile p : AwsProfiles.evaluateNamed(g.desired())) {
             String name = p.name().name().toLowerCase(java.util.Locale.ROOT);
@@ -842,7 +860,7 @@ public class AwsSpotProvider implements SpotProvider {
                 out.add(new PlanBody.Estimate(name, 0.0, "[]"));
                 continue;
             }
-            out.add(estimate(account, g, ev, name, p.spotCount()));
+            out.add(estimate(account, g, ev, name, p.spotCount(), priceDeadline));
         }
         return out;
     }
@@ -853,13 +871,17 @@ public class AwsSpotProvider implements SpotProvider {
      */
     PlanBody.Estimate estimate(CloudAccount account, AwsGroupFacts g, AwsEligibilityEvaluator.Evaluation ev,
                                String profile, int spotCount) {
+        return estimate(account, g, ev, profile, spotCount, System.nanoTime() + typePriceBudgetNanos);
+    }
+    private PlanBody.Estimate estimate(CloudAccount account, AwsGroupFacts g, AwsEligibilityEvaluator.Evaluation ev,
+                                       String profile, int spotCount, long priceDeadline) {
         AwsLaunchInfo launch = ev.launch();
         if (launch == null || launch.instanceType() == null) {
             return new PlanBody.Estimate(profile, null, "[]");
         }
         EstimatePriceService.Platform platform = AwsEstimatePriceService.platformOf(launch.platformDetails());
         String type = launch.instanceType();
-        PricedRate od = prices.onDemand(account, new PriceKey(g.region(), null, type, platform, "Shared"));
+        PricedRate od = onDemandWithin(account, new PriceKey(g.region(), null, type, platform, "Shared"), priceDeadline);
         if (!od.priced()) {
             return new PlanBody.Estimate(profile, null, "[]");
         }

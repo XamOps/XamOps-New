@@ -460,6 +460,26 @@ class AwsSpotProviderPlanTest {
         assertThat(body.eligibility().blockers()).isEmpty();
     }
     @Test
+    void aSlowEmptyPriceListAnswerStaysInsideOneSharedPlanBudget() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        provider.typePriceBudget(java.time.Duration.ofMillis(800));
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        when(pricing.getProducts(any(GetProductsRequest.class))).thenAnswer(inv -> {
+            calls.incrementAndGet();
+            Thread.sleep(500); // a successful but empty answer: not cached as a price
+            return GetProductsResponse.builder().priceList(List.of()).build();
+        });
+        long start = System.nanoTime();
+        PlanBody body = plan("balanced");
+        long tookMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        // estimates (3 profiles, one type) plus the picker share ONE 800 ms budget, not 3 x 500 ms + 800 ms.
+        assertThat(tookMs).isLessThan(1_400);
+        for (JsonNode c : JSON.readTree(body.optionsJson()).path("typeChoices")) {
+            assertThat(c.path("onDemandPerHour").isNull()).isTrue();
+        }
+        assertThat(body.estimates()).allSatisfy(e -> assertThat(e.monthlySavings()).isNull());
+    }
+    @Test
     void candidateOnDemandLookupsRunInParallelNotOneAfterAnother() throws IOException {
         setUp(FakeAws.asg("web-asg").build());
         when(pricing.getProducts(any(GetProductsRequest.class))).thenAnswer(inv -> {

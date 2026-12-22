@@ -91,11 +91,11 @@ class AwsEstimatePriceServiceTest {
     }
 
     @Test
-    void anUnmatchedSkuIsNotPricedAndNotCached() {
+    void anUnmatchedSkuIsNotPricedAndOnlyRememberedBrieflyAsNotPriced() {
         priceListReturns(List.of());
         assertThat(service.onDemand(account, key(Platform.LINUX)).status()).isEqualTo(PriceStatus.NOT_PRICED);
         assertThat(service.onDemand(account, key(Platform.LINUX)).status()).isEqualTo(PriceStatus.NOT_PRICED);
-        verify(pricing, times(2)).getProducts(any(GetProductsRequest.class));
+        verify(pricing, times(1)).getProducts(any(GetProductsRequest.class)); // 60 s negative cache: no repeat call
         // Two products is ambiguous: also Not priced, never a guess.
         priceListReturns(List.of(PRODUCT, PRODUCT));
         assertThat(service.onDemand(account, new PriceKey("ap-south-1", null, "c5.large", Platform.LINUX, "Shared"))

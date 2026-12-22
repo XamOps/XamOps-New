@@ -73,6 +73,10 @@ public class AwsEstimatePriceService implements EstimatePriceService {
             .maximumSize(20_000).expireAfterWrite(OD_TTL).build();
     private final Cache<String, PricedRate> spotCache = Caffeine.newBuilder()
             .maximumSize(50_000).expireAfterWrite(SPOT_TTL).build();
+    /** A valid answer that is not one priced product (empty or ambiguous) is remembered briefly, so repeats don't re-call. */
+    private static final Duration NOT_PRICED_TTL = Duration.ofSeconds(60);
+    private final Cache<String, PricedRate> notPricedCache = Caffeine.newBuilder()
+            .maximumSize(20_000).expireAfterWrite(NOT_PRICED_TTL).build();
     private final Map<String, Backoff> backoffs = new ConcurrentHashMap<>();
 
     private record Backoff(Instant until, Duration delay) {
@@ -167,6 +171,10 @@ public class AwsEstimatePriceService implements EstimatePriceService {
         if (cached != null) {
             return cached;
         }
+        PricedRate negative = notPricedCache.getIfPresent(cacheKey);
+        if (negative != null) {
+            return negative;
+        }
         String backoffKey = account.getAwsAccountId() + "|PRICE_LIST";
         if (inBackoff(backoffKey)) {
             return PricedRate.unavailable(SOURCE_OD);
@@ -205,11 +213,15 @@ public class AwsEstimatePriceService implements EstimatePriceService {
             } while (token != null);
             clearBackoff(backoffKey);
             if (products.size() != 1) {
-                return PricedRate.notPriced(SOURCE_OD); // exactly one product, else Not priced (not cached)
+                PricedRate none = PricedRate.notPriced(SOURCE_OD); // exactly one product, else Not priced
+                notPricedCache.put(cacheKey, none);
+                return none;
             }
             PricedRate rate = parseOnDemand(products.get(0));
             if (rate.priced()) {
                 odCache.put(cacheKey, rate);
+            } else {
+                notPricedCache.put(cacheKey, rate);
             }
             return rate;
         } catch (RuntimeException e) {
