@@ -215,7 +215,7 @@ Resources:
                   # never request or response bodies. eBPF needs root, so it runs in its own unit; the agent itself stays unprivileged.
                   # An administrator can switch it off in XamPulse Setup: the server then answers OFF for this instance and it is removed.
                   TRACER_UNIT="/etc/systemd/system/xampulse-beyla.service"
-                  TRACER_UNIT_VERSION="1"
+                  TRACER_UNIT_VERSION="2"
                   TRACER_SHA_FILE="${STATE_DIR}/tracer.sha256"
                   TRACER_CONFIG="${INSTALL_DIR}/xampulse-beyla.yml"
 
@@ -329,6 +329,8 @@ Resources:
                     install -m 0644 "${TMP}/tracer/NOTICE" "${INSTALL_DIR}/xampulse-beyla.NOTICE"
                     # Every program with a listening port, except XamPulse's own (the agent, its collector and this tracer): tracing the
                     # collector's receiver would turn each export into new spans. Paths are grouped (/users/123 -> /users/*).
+                    # Also a program that calls a path ending /v1/traces or /v1/metrics: by default Beyla takes it for one that sends its
+                    # own OpenTelemetry data and drops its spans, which hid a proxy forwarding agents' data and an app calling such APIs.
                     cat > "${TRACER_CONFIG}" <<EOF
                   # Written by the XamPulse installer (tracer unit version ${TRACER_UNIT_VERSION}); changes here are overwritten.
                   discovery:
@@ -336,6 +338,7 @@ Resources:
                       - open_ports: 1-65535
                     exclude_instrument:
                       - exe_path: "*xampulse-*"
+                    exclude_otel_instrumented_services: false
                   routes:
                     unmatched: heuristic
                   EOF

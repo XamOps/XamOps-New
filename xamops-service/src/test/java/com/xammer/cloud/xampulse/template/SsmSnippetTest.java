@@ -412,6 +412,17 @@ class SsmSnippetTest {
     }
 
     @Test
+    void theTracerKeepsProgramsThatCallPathsShapedLikeOpenTelemetryExports() {
+        String config = heredoc("cat > \"${TRACER_CONFIG}\" <<EOF");
+        // Beyla's default drops every span of a program once it calls a path ending /v1/traces or /v1/metrics: that hid
+        // the gateway forwarding agents' data to the collector, and an app calling an API with such a path.
+        int at = config.indexOf("\n  exclude_otel_instrumented_services: false\n");
+        assertTrue(at > config.indexOf("discovery:") && at < config.indexOf("\nroutes:"), "a discovery setting, turned off");
+        java.util.regex.Matcher v = java.util.regex.Pattern.compile("(?m)^TRACER_UNIT_VERSION=\"(\\d+)\"$").matcher(LINUX);
+        assertTrue(v.find() && Integer.parseInt(v.group(1)) >= 2, "the config changed: servers set up before rewrite it only for a new unit version");
+    }
+
+    @Test
     void theTracerFollowsTheServerAndNeverBreaksTheAgentInstall() {
         int ask = LINUX.indexOf("--data-urlencode \"feature=ebpf\"");
         assertTrue(ask > 0);
