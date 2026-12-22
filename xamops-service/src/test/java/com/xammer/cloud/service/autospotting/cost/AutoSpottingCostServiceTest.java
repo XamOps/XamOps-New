@@ -125,6 +125,36 @@ class AutoSpottingCostServiceTest {
     }
 
     @Test
+    void theRangeGivesATotalAndADailyActualVersusOnDemandSeries() {
+        SpotGroup g = group("ap-south-1/web", Provider.AWS, LINUX);
+        when(groups.findByCloudAccountId(7L)).thenReturn(List.of(g));
+        when(reader.read(eq(7L), any(), any())).thenReturn(List.of(
+                run(g, "i-1", "c5a.large", "ap-south-1a", "spot", "2026-12-21T00:00:00Z", null)));
+        CostViewDto.Range r = service().range(account, Instant.parse("2026-12-21T00:00:00Z"),
+                Instant.parse("2026-12-24T00:00:00Z"));
+        assertThat(r.status()).isEqualTo("PRICED");
+        assertThat(r.days()).extracting(d -> d.day()).containsExactly("2026-12-21", "2026-12-22", "2026-12-23");
+        assertMoney(r.days().get(0).onDemandCost(), "2.4");   // 24 h x 0.10
+        assertMoney(r.days().get(0).youPay(), "0.96");        // 24 h x 0.04
+        assertMoney(r.days().get(0).saved(), "1.44");
+        assertMoney(r.days().get(2).onDemandCost(), "1.2");   // today: 12 elapsed hours
+        assertMoney(r.onDemandCost(), "6");                   // 60 h
+        assertMoney(r.saved(), "3.6");
+        assertThat(r.savedPercent()).isEqualByComparingTo("60.0");
+    }
+    @Test
+    void anUnpricedRangeIsNotPricedWithAReason() {
+        SpotGroup g = group("ap-south-1/web", Provider.AWS, null);
+        when(groups.findByCloudAccountId(7L)).thenReturn(List.of(g));
+        when(reader.read(eq(7L), any(), any())).thenReturn(List.of(
+                run(g, "i-1", "c5a.large", "ap-south-1a", "spot", "2026-12-21T00:00:00Z", null)));
+        CostViewDto.Range r = service().range(account, Instant.parse("2026-12-21T00:00:00Z"),
+                Instant.parse("2026-12-24T00:00:00Z"));
+        assertThat(r.status()).isEqualTo("NOT_PRICED");
+        assertThat(r.reason()).isEqualTo("Platform unknown");
+        assertThat(r.saved()).isNull();
+    }
+    @Test
     void anIntervalThatEndedBeforeTodayCountsOnlyInTheMonth() {
         SpotGroup g = group("ap-south-1/web", Provider.AWS, LINUX);
         CostViewDto v = view(List.of(g), List.of(run(g, "i-1", "c5a.large", "ap-south-1a", "spot",

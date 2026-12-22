@@ -6,6 +6,9 @@ import com.xammer.cloud.domain.autospotting.GroupState;
 import com.xammer.cloud.domain.autospotting.SpotGroup;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.Day;
+import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.GroupDay;
+import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.GroupSeries;
+import com.xammer.cloud.service.autospotting.cost.AutoSpottingCostService;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.EventRow;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.Fallback;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.GroupRow;
@@ -58,19 +61,21 @@ public class AnalyticsInsightsController {
     static final int ROW_LIMIT = 20_000;
     private static final String UNKNOWN = "unknown";
     private static final Set<String> SHOWN_EVENTS = Set.of("INTERRUPTION_WARNING", "PREEMPTION",
-            "REBALANCE_RECOMMENDATION", "LAUNCH", "TERMINATE", "LAUNCH_FAILED");
+            "REBALANCE_RECOMMENDATION", "LAUNCH", "TERMINATE", "LAUNCH_FAILED", "FALLBACK_ENTER", "FALLBACK_EXIT");
     private final CloudAccountAccessService access;
     private final SpotGroupRepository groups;
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final AutoSpottingCostService cost;
     @Autowired
     public AnalyticsInsightsController(CloudAccountAccessService access, SpotGroupRepository groups, JdbcTemplate jdbc,
-                                       @Qualifier("objectMapper") ObjectMapper mapper) {
-        this(access, groups, jdbc, mapper, Clock.systemUTC());
+                                       @Qualifier("objectMapper") ObjectMapper mapper, AutoSpottingCostService cost) {
+        this(access, groups, jdbc, mapper, Clock.systemUTC(), cost);
     }
     AnalyticsInsightsController(CloudAccountAccessService access, SpotGroupRepository groups, JdbcTemplate jdbc,
-                                ObjectMapper mapper, Clock clock) {
+                                ObjectMapper mapper, Clock clock, AutoSpottingCostService cost) {
+        this.cost = cost;
         this.access = access;
         this.groups = groups;
         this.jdbc = jdbc;
@@ -129,7 +134,7 @@ public class AnalyticsInsightsController {
                             + " HAVING min(t.occurred_at) IS NULL OR min(t.occurred_at) >= ? LIMIT " + ROW_LIMIT,
                     (rs, i) -> {
                         Timestamp ended = rs.getTimestamp(5);
-                        return new Interval(rs.getString("instance_type"), rs.getString("lifecycle"),
+                        return new Interval(rs.getObject("group_id", UUID.class), rs.getString("instance_type"), rs.getString("lifecycle"),
                                 rs.getTimestamp("occurred_at").toInstant(), ended == null ? null : ended.toInstant());
                     }, append(ids, Timestamp.from(toAt), Timestamp.from(fromAt)));
             List<Transition> transitions = jdbc.query("SELECT group_id, to_state, effective_at, LEAD(effective_at)"
@@ -137,12 +142,13 @@ public class AnalyticsInsightsController {
                             + " WHERE group_id IN " + in,
                     (rs, i) -> {
                         Timestamp next = rs.getTimestamp(4);
-                        return new Transition(rs.getString("to_state"), rs.getTimestamp("effective_at").toInstant(),
+                        return new Transition(rs.getObject("group_id", UUID.class), rs.getString("to_state"), rs.getTimestamp("effective_at").toInstant(),
                                 next == null ? null : next.toInstant());
                     }, ids);
             AnalyticsInsightsDto base = compute(fromAt, toAt, clock.instant(), events, intervals, transitions,
                     List.copyOf(accountGroups), anyEver);
-            return ok.body(withGroups(base, accountGroups, events, intervals));
+            return ok.body(withGroups(base, accountGroups, events, intervals, cost == null ? null
+                    : cost.range(account, fromAt, toAt)));
         }
     }
     private static Object[] append(Object[] ids, Object... more) {
@@ -159,15 +165,17 @@ public class AnalyticsInsightsController {
             case "LAUNCH" -> "spot".equalsIgnoreCase(lifecycle) ? "Spot instance launched"
                     : "on-demand".equalsIgnoreCase(lifecycle) ? "On-Demand instance launched" : "Instance launched";
             case "TERMINATE" -> "Instance terminated";
+            case "FALLBACK_ENTER" -> "Fell back to On-Demand";
+            case "FALLBACK_EXIT" -> "Back on Spot";
             case "LAUNCH_FAILED" -> "Launch failed" + (failureClass == null ? "" : " (" + failureClass + ")");
             default -> type;
         };
     }
     /** One launched instance and when it ended ({@code null}: still running). */
-    record Interval(String instanceType, String lifecycle, Instant start, Instant end) {
+    record Interval(UUID groupId, String instanceType, String lifecycle, Instant start, Instant end) {
     }
     /** One group state entry and when the next state began ({@code null}: current). */
-    record Transition(String toState, Instant at, Instant next) {
+    record Transition(UUID groupId, String toState, Instant at, Instant next) {
     }
     /** Pure aggregation over what the queries returned; groups are added by {@link #withGroups}. */
     static AnalyticsInsightsDto compute(Instant from, Instant to, Instant now, List<EventRow> events,
@@ -176,6 +184,7 @@ public class AnalyticsInsightsController {
         Instant limit = now.isBefore(to) ? now : to;
         Map<String, double[]> perDay = new TreeMap<>(); // day -> spot hours, on-demand hours
         Map<String, Map<String, Double>> mix = new TreeMap<>();
+        Map<UUID, Map<String, double[]>> perGroupDay = new TreeMap<>();
         double spotHours = 0;
         double odHours = 0;
         for (Interval iv : intervals) {
@@ -200,10 +209,18 @@ public class AnalyticsInsightsController {
                 Instant segEnd = e.isBefore(dayEnd) ? e : dayEnd;
                 double h = Duration.between(cursor, segEnd).toMillis() / 3_600_000.0;
                 double[] d = perDay.computeIfAbsent(dayStart.toString().substring(0, 10), k -> new double[2]);
+                double[] gd = iv.groupId() == null ? null : perGroupDay.computeIfAbsent(iv.groupId(), k -> new TreeMap<>())
+                        .computeIfAbsent(dayStart.toString().substring(0, 10), k -> new double[2]);
                 if ("spot".equals(life)) {
                     d[0] += h;
+                    if (gd != null) {
+                        gd[0] += h;
+                    }
                 } else if ("on-demand".equals(life)) {
                     d[1] += h;
+                    if (gd != null) {
+                        gd[1] += h;
+                    }
                 }
                 cursor = segEnd;
             }
@@ -225,6 +242,7 @@ public class AnalyticsInsightsController {
             h[irq ? 0 : 1]++;
         }
         List<Day> days = new ArrayList<>();
+        Map<String, Double> coveredByDay = new LinkedHashMap<>();
         for (LocalDate d = from.atZone(ZoneOffset.UTC).toLocalDate(); d.isBefore(to.atZone(ZoneOffset.UTC).toLocalDate());
                 d = d.plusDays(1)) {
             String key = d.toString();
@@ -237,6 +255,7 @@ public class AnalyticsInsightsController {
             double[] v = perDay.getOrDefault(key, new double[2]);
             long[] c = counts.getOrDefault(key, new long[2]);
             days.add(new Day(key, round(v[0] / covered), round(v[1] / covered), c[0], c[1]));
+            coveredByDay.put(key, covered);
         }
         List<HeatCell> cells = new ArrayList<>();
         heat.forEach((k, v) -> {
@@ -246,14 +265,44 @@ public class AnalyticsInsightsController {
         List<MixRow> mixRows = new ArrayList<>();
         mix.forEach((type, byLife) -> byLife.forEach((life, h) -> mixRows.add(new MixRow(type, life, round(h)))));
         mixRows.sort(Comparator.comparingDouble(MixRow::instanceHours).reversed());
+        Map<UUID, String> keyById = new HashMap<>();
+        accountGroups.forEach(g -> keyById.put(g.getId(), g.getGroupKey()));
+        List<GroupSeries> series = new ArrayList<>();
+        perGroupDay.forEach((gid, byDay) -> {
+            List<GroupDay> gdays = new ArrayList<>();
+            coveredByDay.forEach((day, covered) -> {
+                double[] v = byDay.getOrDefault(day, new double[2]);
+                gdays.add(new GroupDay(day, round(v[0] / covered), round(v[1] / covered)));
+            });
+            series.add(new GroupSeries(gid, keyById.getOrDefault(gid, gid.toString()), gdays));
+        });
+        series.sort(Comparator.comparing(GroupSeries::groupKey));
+        long spotLaunches = 0;
+        long launchFailures = 0;
+        for (EventRow ev : events) {
+            if ("LAUNCH".equals(ev.eventType()) && "spot".equalsIgnoreCase(ev.lifecycle())) {
+                spotLaunches++;
+            } else if ("LAUNCH_FAILED".equals(ev.eventType())) {
+                launchFailures++;
+            }
+        }
+        List<EventRow> fallbackEvents = new ArrayList<>();
+        long synthetic = 0;
         long entries = 0;
         double fallbackHours = 0;
         for (Transition t : transitions) {
             if (!GroupState.FALLBACK.name().equals(t.toState())) {
                 continue;
             }
+            String gkey = keyById.getOrDefault(t.groupId(), "");
             if (!t.at().isBefore(from) && t.at().isBefore(to)) {
                 entries++;
+                fallbackEvents.add(new EventRow(--synthetic, t.at(), t.groupId(), gkey, "FALLBACK_ENTER",
+                        outcome("FALLBACK_ENTER", null, null), null, null, null, null, "TRANSITION"));
+            }
+            if (t.next() != null && !t.next().isBefore(from) && t.next().isBefore(to)) {
+                fallbackEvents.add(new EventRow(--synthetic, t.next(), t.groupId(), gkey, "FALLBACK_EXIT",
+                        outcome("FALLBACK_EXIT", null, null), null, null, null, null, "TRANSITION"));
             }
             Instant s = t.at().isAfter(from) ? t.at() : from;
             Instant e = t.next() == null || t.next().isAfter(limit) ? limit : t.next();
@@ -264,13 +313,21 @@ public class AnalyticsInsightsController {
         double total = spotHours + odHours;
         boolean delivered = events.stream().anyMatch(e -> "EVENT".equals(e.source()));
         boolean truncated = events.size() >= ROW_LIMIT || intervals.size() >= ROW_LIMIT;
-        List<EventRow> shown = events.stream().filter(e -> SHOWN_EVENTS.contains(e.eventType())).limit(EVENT_LIMIT).toList();
+        List<EventRow> shown = java.util.stream.Stream.concat(events.stream(), fallbackEvents.stream())
+                .filter(e -> SHOWN_EVENTS.contains(e.eventType()))
+                .sorted(Comparator.comparing(EventRow::occurredAt).reversed().thenComparing(EventRow::id,
+                        Comparator.reverseOrder()))
+                .limit(EVENT_LIMIT).toList();
+        long denominator = spotLaunches + launchFailures;
         return new AnalyticsInsightsDto(from, to, anyEver, delivered, truncated,
                 total == 0 ? null : Math.round(spotHours * 1000.0 / total) / 10.0, round(spotHours), round(odHours),
-                new Fallback(entries, round(fallbackHours)), days, cells, mixRows, List.of(), shown);
+                new Fallback(entries, round(fallbackHours)), days, cells, mixRows, List.of(), shown, spotLaunches,
+                launchFailures, denominator == 0 ? null : Math.round(spotLaunches * 1000.0 / denominator) / 10.0, series,
+                null);
     }
     private AnalyticsInsightsDto withGroups(AnalyticsInsightsDto base, List<SpotGroup> accountGroups,
-                                            List<EventRow> events, List<Interval> intervals) {
+                                            List<EventRow> events, List<Interval> intervals,
+                                            com.xammer.cloud.dto.autospotting.v2.CostViewDto.Range range) {
         Map<UUID, Instant> lastIrq = new HashMap<>();
         Map<UUID, Set<String>> types = new HashMap<>();
         for (EventRow ev : events) { // newest first
@@ -301,7 +358,8 @@ public class AnalyticsInsightsController {
         rows.sort(Comparator.comparing(GroupRow::groupKey));
         return new AnalyticsInsightsDto(base.from(), base.to(), base.hasEvents(), base.eventsDelivered(),
                 base.truncated(), base.spotShare(), base.spotHours(), base.onDemandHours(), base.fallback(), base.days(),
-                base.heatmap(), base.mix(), rows, base.events());
+                base.heatmap(), base.mix(), rows, base.events(), base.spotLaunches(), base.launchFailures(),
+                base.successRate(), base.groupSeries(), range);
     }
     private static double round(double v) {
         return Math.round(v * 100.0) / 100.0;

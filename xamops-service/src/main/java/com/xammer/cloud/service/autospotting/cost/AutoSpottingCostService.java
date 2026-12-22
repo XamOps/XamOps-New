@@ -148,27 +148,7 @@ public class AutoSpottingCostService {
 
         // Price every distinct key once, in parallel, under one budget.
         Map<UUID, Platform> platforms = new HashMap<>();
-        Set<PriceKey> keys = new LinkedHashSet<>();
-        for (SpotGroup g : all) {
-            if (g.getProvider() != Provider.AWS) {
-                continue;
-            }
-            Platform p = platformOf(g);
-            platforms.put(g.getId(), p);
-            String region = regionOf(g);
-            if (p == Platform.UNKNOWN || region == null) {
-                continue;
-            }
-            for (Interval i : byGroup.getOrDefault(g.getId(), List.of())) {
-                if (i.type() == null) {
-                    continue;
-                }
-                keys.add(new PriceKey(region, null, i.type(), p, "Shared"));
-                if (isSpot(i) && i.zone() != null) {
-                    keys.add(new PriceKey(region, i.zone(), i.type(), p, "Shared"));
-                }
-            }
-        }
+        Set<PriceKey> keys = priceKeys(all, byGroup, platforms);
         Map<PriceKey, Quote> quotes = price(account, keys);
 
         List<GroupCost> out = new ArrayList<>();
@@ -207,6 +187,103 @@ public class AutoSpottingCostService {
                 ledgerBlock(account, monthStart, monthEnd));
     }
 
+    private Set<PriceKey> priceKeys(List<SpotGroup> all, Map<UUID, List<Interval>> byGroup,
+                                    Map<UUID, Platform> platforms) {
+        Set<PriceKey> keys = new LinkedHashSet<>();
+        for (SpotGroup g : all) {
+            if (g.getProvider() != Provider.AWS) {
+                continue;
+            }
+            Platform p = platformOf(g);
+            platforms.put(g.getId(), p);
+            String region = regionOf(g);
+            if (p == Platform.UNKNOWN || region == null) {
+                continue;
+            }
+            for (Interval i : byGroup.getOrDefault(g.getId(), List.of())) {
+                if (i.type() == null) {
+                    continue;
+                }
+                keys.add(new PriceKey(region, null, i.type(), p, "Shared"));
+                if (isSpot(i) && i.zone() != null) {
+                    keys.add(new PriceKey(region, i.zone(), i.type(), p, "Shared"));
+                }
+            }
+        }
+        return keys;
+    }
+    /**
+     * The estimate for {@code [from, to)} (UTC days, clipped to now): the range total and one entry per day.
+     * A group that cannot be priced for the range is left out of every figure and named in the note; with no
+     * priced group the range is NOT_PRICED with the first reason. Never throws: a failure is a NOT_PRICED range.
+     */
+    public CostViewDto.Range range(CloudAccount account, Instant from, Instant to) {
+        try {
+            return computeRange(account, from, to);
+        } catch (RuntimeException e) {
+            log.warn("cost view: range estimate for account {} unavailable: {}", account.getId(), e.toString());
+            return new CostViewDto.Range(CostViewDto.NOT_PRICED, CostViewDto.ESTIMATE, "Cost estimate unavailable",
+                    null, null, null, null, List.of());
+        }
+    }
+    private CostViewDto.Range computeRange(CloudAccount account, Instant from, Instant to) {
+        Instant now = clock.instant();
+        Instant end = to.isAfter(now) ? now : to;
+        List<SpotGroup> all = groups.findByCloudAccountId(account.getId());
+        if (all.isEmpty()) {
+            return new CostViewDto.Range(CostViewDto.NOT_PRICED, CostViewDto.ESTIMATE, "No managed groups", null, null,
+                    null, null, List.of());
+        }
+        List<Interval> rows = intervals.read(account.getId(), from, end);
+        Map<UUID, List<Interval>> byGroup = new HashMap<>();
+        for (Interval i : rows) {
+            byGroup.computeIfAbsent(i.groupId(), k -> new ArrayList<>()).add(i);
+        }
+        Map<UUID, Platform> platforms = new HashMap<>();
+        Map<PriceKey, Quote> quotes = price(account, priceKeys(all, byGroup, platforms));
+        Window whole = new Window(from, end, false);
+        List<SpotGroup> priced = new ArrayList<>();
+        String firstReason = null;
+        int left = 0;
+        for (SpotGroup g : all) {
+            Figure f = figure(g, byGroup.getOrDefault(g.getId(), List.of()), platforms.get(g.getId()), quotes, whole, now);
+            if (CostViewDto.PRICED.equals(f.status())) {
+                priced.add(g);
+            } else {
+                left++;
+                firstReason = firstReason == null ? f.reason() : firstReason;
+            }
+        }
+        if (priced.isEmpty()) {
+            return new CostViewDto.Range(CostViewDto.NOT_PRICED, CostViewDto.ESTIMATE, firstReason, null, null, null,
+                    null, List.of());
+        }
+        List<CostViewDto.CostDay> days = new ArrayList<>();
+        BigDecimal od = BigDecimal.ZERO;
+        BigDecimal pay = BigDecimal.ZERO;
+        for (Instant d = from; d.isBefore(end); d = d.plus(Duration.ofDays(1))) {
+            Instant dEnd = d.plus(Duration.ofDays(1));
+            Window w = new Window(d, dEnd.isAfter(end) ? end : dEnd, false);
+            BigDecimal dOd = BigDecimal.ZERO;
+            BigDecimal dPay = BigDecimal.ZERO;
+            for (SpotGroup g : priced) {
+                Figure f = figure(g, byGroup.getOrDefault(g.getId(), List.of()), platforms.get(g.getId()), quotes, w, now);
+                if (CostViewDto.PRICED.equals(f.status())) {
+                    dOd = dOd.add(new BigDecimal(f.onDemandCost().amount()));
+                    dPay = dPay.add(new BigDecimal(f.youPay().amount()));
+                }
+            }
+            od = od.add(dOd);
+            pay = pay.add(dPay);
+            days.add(new CostViewDto.CostDay(d.toString().substring(0, 10), money(dOd.setScale(MONEY_SCALE, RoundingMode.HALF_UP)),
+                    money(dPay.setScale(MONEY_SCALE, RoundingMode.HALF_UP)),
+                    money(dOd.subtract(dPay).setScale(MONEY_SCALE, RoundingMode.HALF_UP))));
+        }
+        Figure total = priced(od, pay, left == 0 ? null : left + " group" + (left == 1 ? "" : "s")
+                + " not priced and left out", now);
+        return new CostViewDto.Range(CostViewDto.PRICED, CostViewDto.ESTIMATE, total.reason(), total.onDemandCost(),
+                total.youPay(), total.saved(), total.savedPercent(), days);
+    }
     private static boolean isSpot(Interval i) {
         return "spot".equalsIgnoreCase(i.lifecycle());
     }

@@ -31,6 +31,14 @@ public record CostViewDto(String currency, String basis, Instant asOf, Map<Strin
                          BigDecimal savedPercent, Instant asOf) {
     }
 
+    /** A range total with one entry per UTC day; money is null and {@code reason} set when NOT_PRICED. */
+    public record Range(String status, String basis, String reason, Money onDemandCost, Money youPay, Money saved,
+                        BigDecimal savedPercent, List<CostDay> days) {
+    }
+
+    public record CostDay(String day, Money onDemandCost, Money youPay, Money saved) {
+    }
+
     public record GroupCost(UUID groupId, String groupKey, Map<String, Figure> periods) {
     }
 

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import type { CostFigure, CostView, GroupRow } from '../../../api/autospottingApi';
+import type { CostFigure, CostPeriod, CostView, GroupRow } from '../../../api/autospottingApi';
 import type { ProviderAdapter } from '../adapters/types';
 import { formatMoney, NOT_PRICED } from '../../../utils/formatMoney';
 import { Icon } from '@iconify/react';
@@ -33,12 +33,27 @@ interface GroupTableProps {
   cost?: CostView | null;
 }
 
+const COST_PERIODS: { id: CostPeriod; label: string; short: string }[] = [
+  { id: 'TODAY', label: 'Today', short: 'today' },
+  { id: 'MONTH_TO_DATE', label: 'Month to date', short: 'MTD' },
+  { id: 'PROJECTED_MONTH', label: 'Projected month', short: 'projected' },
+];
 /** One cost cell of the month so far: the amount, "Not priced" with its reason as a tooltip, or "--". */
 function costCell(fig: CostFigure | undefined, pick: 'onDemandCost' | 'youPay' | 'saved', currency: string): React.ReactNode {
   if (!fig) return '--';
   if (fig.status !== 'PRICED') return <span title={fig.reason ?? undefined}>{NOT_PRICED}</span>;
   const m = fig[pick];
-  return m ? formatMoney(Number(m.amount), currency) : '--';
+  if (!m) return '--';
+  const text = formatMoney(Number(m.amount), currency);
+  if (pick !== 'saved') return text;
+  return (
+    <>
+      {text}
+      {fig.savedPercent !== null && fig.savedPercent !== undefined && (
+        <span className="ml-1 text-[11px] font-normal">({fig.savedPercent.toFixed(1)}%)</span>
+      )}
+    </>
+  );
 }
 
 /**
@@ -47,10 +62,29 @@ function costCell(fig: CostFigure | undefined, pick: 'onDemandCost' | 'youPay' |
  */
 export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedKey, onSelect, cost }) => {
   const [dir, setDir] = useState<'desc' | 'asc'>('desc');
+  const [period, setPeriod] = useState<CostPeriod>('MONTH_TO_DATE');
+  const short = COST_PERIODS.find(p => p.id === period)?.short ?? 'MTD';
   const costById = useMemo(() => new Map((cost?.groups ?? []).map(g => [g.groupId, g])), [cost]);
   const sorted = useMemo(() => sortRows(rows, dir), [rows, dir]);
   return (
     <div className={`${CARD} overflow-x-auto`}>
+    {cost !== undefined && (
+      <div role="group" aria-label="Cost period" className="m-3 inline-flex overflow-hidden rounded-lg border border-[rgba(0,0,0,0.12)]">
+        {COST_PERIODS.map(p => (
+          <button
+            key={p.id}
+            type="button"
+            aria-pressed={period === p.id}
+            onClick={() => setPeriod(p.id)}
+            className={`px-3 py-1 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 ${
+              period === p.id ? 'bg-indigo-50 text-indigo-700' : 'bg-white text-[rgba(0,0,0,0.6)] hover:bg-[rgba(0,0,0,0.03)]'
+            }`}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+    )}
     <table className={TABLE}>
       <caption className="sr-only">{`${adapter.groupNoun}s`}</caption>
       <thead>
@@ -75,13 +109,13 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
           {cost !== undefined && (
             <>
               <th scope="col" className={`${TH} text-right`}>
-                On-Demand MTD
+                {`On-Demand ${short}`}
               </th>
               <th scope="col" className={`${TH} text-right`}>
-                You pay MTD
+                {`You pay ${short}`}
               </th>
               <th scope="col" className={`${TH} text-right`}>
-                You save MTD
+                {`You save ${short}`}
               </th>
             </>
           )}
@@ -138,13 +172,13 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
               {cost !== undefined && (
                 <>
                   <td className={`${TD} text-right tabular-nums`} data-testid="cost-od">
-                    {costCell(r.id ? costById.get(r.id)?.periods.MONTH_TO_DATE : undefined, 'onDemandCost', cost?.currency ?? 'USD')}
+                    {costCell(r.id ? costById.get(r.id)?.periods[period] : undefined, 'onDemandCost', cost?.currency ?? 'USD')}
                   </td>
                   <td className={`${TD} text-right tabular-nums`} data-testid="cost-pay">
-                    {costCell(r.id ? costById.get(r.id)?.periods.MONTH_TO_DATE : undefined, 'youPay', cost?.currency ?? 'USD')}
+                    {costCell(r.id ? costById.get(r.id)?.periods[period] : undefined, 'youPay', cost?.currency ?? 'USD')}
                   </td>
                   <td className={`${TD} text-right tabular-nums text-emerald-700`} data-testid="cost-save">
-                    {costCell(r.id ? costById.get(r.id)?.periods.MONTH_TO_DATE : undefined, 'saved', cost?.currency ?? 'USD')}
+                    {costCell(r.id ? costById.get(r.id)?.periods[period] : undefined, 'saved', cost?.currency ?? 'USD')}
                   </td>
                 </>
               )}

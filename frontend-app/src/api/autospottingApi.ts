@@ -644,6 +644,25 @@ export interface InsightsEvent {
   lifecycle: string | null;
   source: string;
 }
+export interface InsightsGroupDay { day: string; spot: number; onDemand: number }
+export interface InsightsGroupSeries { groupId: string; groupKey: string; days: InsightsGroupDay[] }
+/** The range's cost estimate: a total and one entry per UTC day. NOT_PRICED carries a reason and no money. */
+export interface InsightsCostDay {
+  day: string;
+  onDemandCost: { amount: string; currency: string };
+  youPay: { amount: string; currency: string };
+  saved: { amount: string; currency: string };
+}
+export interface InsightsCost {
+  status: 'PRICED' | 'NOT_PRICED';
+  basis: 'ESTIMATE';
+  reason: string | null;
+  onDemandCost: { amount: string; currency: string } | null;
+  youPay: { amount: string; currency: string } | null;
+  saved: { amount: string; currency: string } | null;
+  savedPercent: number | null;
+  days: InsightsCostDay[];
+}
 export interface AnalyticsInsights {
   from: string;
   to: string;
@@ -659,6 +678,13 @@ export interface AnalyticsInsights {
   mix: InsightsMixRow[];
   groups: InsightsGroupRow[];
   events: InsightsEvent[];
+  spotLaunches: number;
+  launchFailures: number;
+  /** 0 to 100; null when there were no launch outcomes. */
+  successRate: number | null;
+  groupSeries: InsightsGroupSeries[];
+  /** null when the estimate is not available at all (no groups). */
+  cost: InsightsCost | null;
 }
 export const getAnalyticsInsights = (accountId: number, range: { from?: string; to?: string } = {}): Promise<AnalyticsInsights> =>
   request('GET', `${V2}/accounts/${accountId}/analytics/insights${query(range)}`);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import GroupTable from '../GroupTable';
 import { awsAdapter as AWS_ADAPTER } from '../../adapters/awsAdapter';
 import { row } from '../../__tests__/helpers';
@@ -20,6 +20,16 @@ describe('GroupTable cost columns', () => {
     expect(within(web).getByTestId('cost-save')).toHaveTextContent('USD 21.60');
   });
 
+  it('switches the period for every row and shows the saved percentage with the amount', () => {
+    render(<GroupTable rows={rows} adapter={AWS_ADAPTER} selectedKey={null} onSelect={() => undefined} cost={costView()} />);
+    const web = screen.getByRole('row', { name: /web-asg/ });
+    expect(within(web).getByTestId('cost-save')).toHaveTextContent(/\(\d+\.\d%\)/);
+    fireEvent.click(screen.getByRole('button', { name: 'Projected month' }));
+    expect(screen.getByRole('columnheader', { name: 'You save projected' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(screen.getByRole('columnheader', { name: 'You pay today' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'true');
+  });
   it('shows Not priced with the reason as a tooltip, never 0', () => {
     render(<GroupTable rows={rows} adapter={AWS_ADAPTER} selectedKey={null} onSelect={() => undefined} cost={costView()} />);
     const api = screen.getByRole('row', { name: /api-asg/ });

@@ -34,8 +34,8 @@ class AnalyticsInsightsControllerTest {
     @Test
     void instanceHoursSplitByLifecycleDayAndShare() {
         List<Interval> iv = List.of(
-                new Interval("c5a.large", "spot", Instant.parse("2026-12-21T12:00:00Z"), null),
-                new Interval("m5.large", "on-demand", Instant.parse("2026-12-19T00:00:00Z"), Instant.parse("2026-12-21T00:00:00Z")));
+                new Interval(G, "c5a.large", "spot", Instant.parse("2026-12-21T12:00:00Z"), null),
+                new Interval(G, "m5.large", "on-demand", Instant.parse("2026-12-19T00:00:00Z"), Instant.parse("2026-12-21T00:00:00Z")));
         AnalyticsInsightsDto d = AnalyticsInsightsController.compute(FROM, TO, NOW, List.of(), iv, List.of(), List.of(), true);
         assertThat(d.spotHours()).isEqualTo(24.0);        // 21 Dec 12:00 to 22 Dec 12:00
         assertThat(d.onDemandHours()).isEqualTo(24.0);    // clipped to the range start: 20 Dec 00:00 to 21 Dec 00:00
@@ -75,17 +75,46 @@ class AnalyticsInsightsControllerTest {
     @Test
     void fallbackCountsEntriesAndHoursClippedToTheRange() {
         List<Transition> t = List.of(
-                new Transition("FALLBACK", Instant.parse("2026-12-21T00:00:00Z"), Instant.parse("2026-12-21T06:00:00Z")),
-                new Transition("ACTIVE", Instant.parse("2026-12-21T06:00:00Z"), null));
+                new Transition(G, "FALLBACK", Instant.parse("2026-12-21T00:00:00Z"), Instant.parse("2026-12-21T06:00:00Z")),
+                new Transition(G, "ACTIVE", Instant.parse("2026-12-21T06:00:00Z"), null));
         AnalyticsInsightsDto d = AnalyticsInsightsController.compute(FROM, TO, NOW, List.of(), List.of(), t, List.of(), true);
         assertThat(d.fallback().count()).isEqualTo(1);
         assertThat(d.fallback().hours()).isEqualTo(6.0);
     }
     @Test
+    void launchOutcomesFallbackEventsAndPerGroupSeries() {
+        List<EventRow> evs = List.of(
+                ev("LAUNCH", "c5a.large", "ap-south-1a", "2026-12-21T01:00:00Z", "SWEEP"),
+                ev("LAUNCH", "c5a.large", "ap-south-1a", "2026-12-21T02:00:00Z", "SWEEP"),
+                ev("LAUNCH", "c5a.large", "ap-south-1a", "2026-12-21T03:00:00Z", "SWEEP"),
+                ev("LAUNCH_FAILED", null, null, "2026-12-21T04:00:00Z", "EVENT"));
+        List<Transition> t = List.of(
+                new Transition(G, "FALLBACK", Instant.parse("2026-12-21T00:00:00Z"), Instant.parse("2026-12-21T06:00:00Z")),
+                new Transition(G, "ACTIVE", Instant.parse("2026-12-21T06:00:00Z"), null));
+        List<Interval> iv = List.of(new Interval(G, "c5a.large", "spot", Instant.parse("2026-12-20T00:00:00Z"), null));
+        AnalyticsInsightsDto d = AnalyticsInsightsController.compute(FROM, TO, NOW, evs, iv, t, List.of(), true);
+        assertThat(d.spotLaunches()).isEqualTo(3);
+        assertThat(d.launchFailures()).isEqualTo(1);
+        assertThat(d.successRate()).isEqualTo(75.0);
+        assertThat(d.events()).extracting(e -> e.eventType()).contains("FALLBACK_ENTER", "FALLBACK_EXIT");
+        assertThat(d.events()).extracting(e -> e.outcome()).contains("Fell back to On-Demand", "Back on Spot");
+        assertThat(d.groupSeries()).singleElement().satisfies(s -> {
+            assertThat(s.groupId()).isEqualTo(G);
+            assertThat(s.days()).extracting(x -> x.day()).containsExactly("2026-12-20", "2026-12-21", "2026-12-22");
+            assertThat(s.days().get(0).spot()).isEqualTo(1.0);
+        });
+    }
+    @Test
+    void noLaunchOutcomesIsNullSuccessRate() {
+        AnalyticsInsightsDto d = AnalyticsInsightsController.compute(FROM, TO, NOW, List.of(), List.of(), List.of(), List.of(), false);
+        assertThat(d.successRate()).isNull();
+        assertThat(d.spotLaunches()).isZero();
+    }
+    @Test
     void accessAndRangeRulesMatchTheAnalyticsEndpoint() {
         CloudAccountAccessService access = mock(CloudAccountAccessService.class);
         AnalyticsInsightsController c = new AnalyticsInsightsController(access, mock(SpotGroupRepository.class),
-                mock(JdbcTemplate.class), new ObjectMapper(), Clock.fixed(NOW, ZoneOffset.UTC));
+                mock(JdbcTemplate.class), new ObjectMapper(), Clock.fixed(NOW, ZoneOffset.UTC), null);
         ClientUserDetails user = new ClientUserDetails("o", "x", List.of(new SimpleGrantedAuthority("ROLE_USER")), 7L, 100L, "t");
         when(access.requireAccess(user, 99L)).thenThrow(new AccessDeniedException("no"));
         assertThatThrownBy(() -> c.insights(99L, null, null, user)).isInstanceOf(AccessDeniedException.class);

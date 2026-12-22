@@ -7,7 +7,9 @@ import java.util.UUID;
  * interruption heatmap by instance type and zone, the instance-hour mix, the fallback figures, a per-group
  * summary and the received events. Every figure is read from {@code spot_group_event} (event inbox, activity
  * poll and the reconciler's sweep, deduplicated) and {@code spot_group_transition}. {@code spotShare} is null
- * when no instance-hours are recorded (never 0).
+ * when no instance-hours are recorded (never 0). {@code successRate} is null when there were no launch
+ * outcomes. {@code cost} is the range's estimate (savings and daily actual vs On-Demand), NOT_PRICED with a reason
+ * when it cannot be priced. Fallback entries and exits appear in {@code events} as FALLBACK_ENTER / FALLBACK_EXIT.
  */
 public record AnalyticsInsightsDto(
         Instant from,
@@ -23,7 +25,19 @@ public record AnalyticsInsightsDto(
         List<HeatCell> heatmap,
         List<MixRow> mix,
         List<GroupRow> groups,
-        List<EventRow> events) {
+        List<EventRow> events,
+        long spotLaunches,
+        long launchFailures,
+        Double successRate,
+        List<GroupSeries> groupSeries,
+        CostViewDto.Range cost) {
+    /** Average running instances per day for one group, Spot vs On-Demand. */
+    public record GroupSeries(UUID groupId, String groupKey, List<GroupDay> days) {
+    }
+
+    public record GroupDay(String day, double spot, double onDemand) {
+    }
+
     /** Entries into FALLBACK within the range and the hours spent in it. */
     public record Fallback(long count, double hours) {
     }

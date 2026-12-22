@@ -2,10 +2,11 @@
  * The Analytics tab's insight panel (FEAT-002 addendum): KPI cards, running instances (Spot vs On-Demand),
  * interruptions per day, the interruption heatmap by instance type and zone, the instance-hour mix, the
  * per-group summary and the received events. Charts are plain SVG and CSS so they follow the palette rules.
- * Event times are shown in IST. Money is not shown here: the savings estimate arrives with the cost view.
+ * Event times are shown in IST. Money is the range's ESTIMATE (never 0 when a price is unknown).
  */
 import React from 'react';
-import type { AnalyticsInsights, InsightsDay, InsightsHeatCell } from '../../../api/autospottingApi';
+import type { AnalyticsInsights, InsightsCost, InsightsDay, InsightsHeatCell } from '../../../api/autospottingApi';
+import { formatMoney, NOT_PRICED } from '../../../utils/formatMoney';
 import { CARD, CARD_TITLE, EmptyState, MUTED, Notice, TABLE, TD, TH, THEAD_ROW, TR } from './theme';
 const NOT_TRACKED = 'Not tracked';
 const IST = new Intl.DateTimeFormat('en-IN', {
@@ -30,14 +31,15 @@ const ChartCard: React.FC<{ title: string; note: string; children: React.ReactNo
 const W = 600;
 const H = 140;
 /** Stacked area of average running instances per day: Spot on the bottom, On-Demand above it. */
-export const RunningChart: React.FC<{ days: InsightsDay[] }> = ({ days }) => {
+type RunningDay = { day: string; spot: number; onDemand: number };
+export const RunningChart: React.FC<{ days: RunningDay[]; label?: string }> = ({ days, label }) => {
   const max = Math.max(1, ...days.map(d => d.spot + d.onDemand));
   const x = (i: number) => (days.length <= 1 ? W / 2 : (i * W) / (days.length - 1));
   const y = (v: number) => H - (v / max) * (H - 8);
-  const area = (lower: (d: InsightsDay) => number, upper: (d: InsightsDay) => number) =>
+  const area = (lower: (d: RunningDay) => number, upper: (d: RunningDay) => number) =>
     [...days.map((d, i) => `${x(i)},${y(upper(d))}`), ...[...days.keys()].reverse().map(i => `${x(i)},${y(lower(days[i]))}`)].join(' ');
   return (
-    <svg role="img" aria-label="Running instances per day, Spot and On-Demand" viewBox={`0 0 ${W} ${H}`} className="w-full">
+    <svg role="img" aria-label={`Running instances per day, Spot and On-Demand${label ? `, ${label}` : ''}`} viewBox={`0 0 ${W} ${H}`} className="w-full">
       <polygon className="fill-emerald-500" fillOpacity={0.7} points={area(() => 0, d => d.spot)}>
         <title>Spot instances</title>
       </polygon>
@@ -105,6 +107,28 @@ export const Heatmap: React.FC<{ cells: InsightsHeatCell[] }> = ({ cells }) => {
     </table>
   );
 };
+const money = (m: { amount: string } | null | undefined, currency: string): string =>
+  m ? formatMoney(Number(m.amount), currency) : NOT_PRICED;
+/** Daily cost: what On-Demand would have cost (grey) against what you paid (indigo); the gap is the saving. */
+export const CostChart: React.FC<{ cost: InsightsCost }> = ({ cost }) => {
+  const days = cost.days ?? [];
+  const max = Math.max(0.0001, ...days.map(d => Number(d.onDemandCost.amount)));
+  const cur = cost.onDemandCost?.currency ?? 'USD';
+  return (
+    <div role="img" aria-label="Daily cost: actual against On-Demand" className="flex h-32 items-end gap-0.5">
+      {days.map(d => (
+        <div
+          key={d.day}
+          className="flex h-full flex-1 items-end gap-px"
+          title={`${d.day}: On-Demand ${money(d.onDemandCost, cur)}, you paid ${money(d.youPay, cur)}, saved ${money(d.saved, cur)} (estimate)`}
+        >
+          <div className="w-1/2 rounded-t bg-[rgba(0,0,0,0.25)]" style={{ height: `${(Number(d.onDemandCost.amount) / max) * 100}%` }} />
+          <div className="w-1/2 rounded-t bg-indigo-500" style={{ height: `${(Number(d.youPay.amount) / max) * 100}%` }} />
+        </div>
+      ))}
+    </div>
+  );
+};
 const hours = (n: number): string => `${Math.round(n * 10) / 10} h`;
 const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data }) => {
   const days = data.days ?? [];
@@ -113,6 +137,10 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
   const groups = data.groups ?? [];
   const events = data.events ?? [];
   const fallback = data.fallback ?? { count: 0, hours: 0 };
+  const series = data.groupSeries ?? [];
+  const cost = data.cost ?? null;
+  const costPriced = cost?.status === 'PRICED';
+  const cur = cost?.saved?.currency ?? 'USD';
   if (groups.length === 0 && !data.hasEvents) {
     return (
       <EmptyState icon="mdi:chart-areaspline" title="No managed groups yet.">
@@ -147,6 +175,15 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
           hint="Interruption warnings and rebalance recommendations received." />
         <Card label="Fallback" value={`${fallback.count} times, ${hours(fallback.hours)}`}
           hint="Times a group fell back to On-Demand and how long it stayed there." />
+        <Card label="Estimated savings"
+          value={costPriced ? `${money(cost?.saved, cur)}${cost?.savedPercent == null ? '' : ` (${cost.savedPercent.toFixed(1)}%)`}` : NOT_PRICED}
+          hint={costPriced
+            ? `Estimate: what On-Demand would have cost minus what you paid in this range.${cost?.reason ? ` ${cost.reason}.` : ''}`
+            : (cost?.reason ?? 'The cost estimate is not available.')} />
+        <Card label="Spot launches" value={String(data.spotLaunches ?? 0)}
+          hint="Spot instances launched in this range, from the recorded launch events." />
+        <Card label="Launch success rate" value={data.successRate == null ? NOT_TRACKED : `${data.successRate}%`}
+          hint="Spot launches divided by Spot launches plus failed launches." />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartCard title="Running instances" note="Average per day. Green is Spot, indigo is On-Demand.">
@@ -154,6 +191,25 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
         </ChartCard>
         <ChartCard title="Interruptions and rebalance per day" note="Red is interruptions, amber is rebalance recommendations.">
           <DayBars days={days} />
+        </ChartCard>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Daily cost: actual vs On-Demand" note="Grey is what On-Demand would have cost, indigo is what you paid. The gap is your saving (estimate).">
+          {costPriced && cost && cost.days.length > 0
+            ? <CostChart cost={cost} />
+            : <p className={`text-[12px] ${MUTED}`}>{cost?.reason ?? 'No cost estimate in this range.'}</p>}
+        </ChartCard>
+        <ChartCard title="Running instances per group" note="Average per day for each group. Green is Spot, indigo is On-Demand.">
+          {series.length === 0 ? <p className={`text-[12px] ${MUTED}`}>No instance-hours in this range.</p> : (
+            <div className="space-y-3">
+              {series.map(g => (
+                <div key={g.groupId}>
+                  <p className="text-[12px] font-semibold">{g.groupKey}</p>
+                  <RunningChart days={g.days} label={g.groupKey} />
+                </div>
+              ))}
+            </div>
+          )}
         </ChartCard>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">

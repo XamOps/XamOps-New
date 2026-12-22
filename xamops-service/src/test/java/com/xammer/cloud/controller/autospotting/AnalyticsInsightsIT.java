@@ -68,7 +68,7 @@ class AnalyticsInsightsIT {
         SpotGroupRepository repo = mock(SpotGroupRepository.class);
         when(repo.findByCloudAccountId(7L)).thenReturn(List.of(g));
         AnalyticsInsightsDto d = new AnalyticsInsightsController(access, repo, jdbc, new ObjectMapper(),
-                Clock.fixed(NOW, ZoneOffset.UTC)).insights(7L, null, null, user).getBody();
+                Clock.fixed(NOW, ZoneOffset.UTC), null).insights(7L, null, null, user).getBody();
         assertThat(d.hasEvents()).isTrue();
         assertThat(d.spotHours()).isEqualTo(4.0);
         assertThat(d.spotShare()).isEqualTo(100.0);
