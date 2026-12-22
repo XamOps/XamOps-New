@@ -68,6 +68,9 @@ class AwsSpotProviderPlanTest {
     private java.time.Duration priceCallTimeout = AwsEstimatePriceService.CALL_TIMEOUT;
     private FakeAws aws;
     private AwsSpotProvider provider;
+    private AwsPlanReader planReader;
+    private AwsCommitmentUtilization commitments;
+    private CloudAccountRepository accountsRepo;
 
     @BeforeEach
     void priceListWorks() {
@@ -82,11 +85,12 @@ class AwsSpotProviderPlanTest {
         aws = new FakeAws().happyPath(g);
         AwsViewSource views = (a, r) -> aws.view();
         AwsEstimatePriceService prices = new AwsEstimatePriceService(pricing, views, Clock.systemUTC(), priceCallTimeout);
-        AwsCommitmentUtilization commitments = mock(AwsCommitmentUtilization.class);
+        commitments = mock(AwsCommitmentUtilization.class);
+        planReader = new AwsPlanReader(prices);
         when(commitments.thresholdPercent()).thenReturn(80.0);
         when(commitments.utilization(any())).thenReturn(Optional.empty());
         AwsEligibilityEvaluator evaluator = new AwsEligibilityEvaluator(views, new AwsGroupStatusReader(),
-                new AwsPlanReader(prices), mock(EligibilityCache.class), commitments, new AwsRegionCoverage() {
+                planReader, mock(EligibilityCache.class), commitments, new AwsRegionCoverage() {
             @Override
             public boolean covered(CloudAccount a, String region) {
                 return true;
@@ -94,6 +98,11 @@ class AwsSpotProviderPlanTest {
         }, mock(GroupLookup.class), new AutoSpottingMetrics(new SimpleMeterRegistry()), targetTypes);
         CloudAccountRepository accounts = mock(CloudAccountRepository.class);
         when(accounts.findById(7L)).thenReturn(Optional.of(account));
+        CloudAccount other = FakeAws.account();
+        other.setId(8L);
+        other.setAwsAccountId("999988887777");
+        when(accounts.findById(8L)).thenReturn(Optional.of(other));
+        accountsRepo = accounts;
         provider = new AwsSpotProvider(accounts, views, evaluator, new AwsGroupStatusReader(), prices, switches,
                 new AwsProviderGate(switches, new com.xammer.cloud.service.autospotting.AutoSpottingFeatureFlags(
                         false, false, false, false)),
@@ -497,9 +506,10 @@ class AwsSpotProviderPlanTest {
         assertThat(body.estimates()).allSatisfy(e -> assertThat(e.monthlySavings()).isNull());
     }
     @Test
-    void aSpotHistoryReadDuringEligibilityIsBoundedByThePlanBudget() throws IOException {
+    void aSpotHistoryReadDuringEligibilityIsBoundedByThePerReadSpotBudget() throws IOException {
         setUp(FakeAws.asg("web-asg").build());
         provider.typePriceBudget(java.time.Duration.ofMillis(800));
+        planReader.spotReadBudget(java.time.Duration.ofMillis(800));
         when(pricing.getProducts(any(GetProductsRequest.class)))
                 .thenReturn(GetProductsResponse.builder().priceList(PRODUCT).build());
         org.mockito.Mockito.doAnswer(inv -> {
@@ -510,8 +520,124 @@ class AwsSpotProviderPlanTest {
         long start = System.nanoTime();
         PlanBody body = plan("balanced");
         long tookMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
-        assertThat(tookMs).isLessThan(2_000);
+        assertThat(tookMs).isLessThan(2_500);
         assertThat(body.estimates()).allSatisfy(e -> assertThat(e.monthlySavings()).isNull());
+    }
+    private static void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+    /** Restubs DescribeInstanceTypes like FakeAws' happy path, after a delay. */
+    private void slowInstanceTypes(long delayMs) {
+        List<software.amazon.awssdk.services.ec2.model.InstanceTypeInfo> candidates = List.of(
+                FakeAws.type("m5a.large", 2, 8192, true, true), FakeAws.type("m6i.large", 2, 8192, true, true),
+                FakeAws.type("m5n.large", 2, 8192, true, true), FakeAws.type("m6a.large", 2, 8192, true, true),
+                FakeAws.type("r5.large", 2, 16384, true, true), FakeAws.type("t3.large", 2, 8192, true, true, true),
+                FakeAws.type("c5.large", 2, 4096, true, true));
+        org.mockito.Mockito.doAnswer(inv -> {
+            sleep(delayMs);
+            software.amazon.awssdk.services.ec2.model.DescribeInstanceTypesRequest r = inv.getArgument(0);
+            if (!r.instanceTypesAsStrings().isEmpty()) {
+                return software.amazon.awssdk.services.ec2.model.DescribeInstanceTypesResponse.builder().instanceTypes(
+                        r.instanceTypesAsStrings().stream().map(t -> FakeAws.type(t, 2, 8192, true, true)).toList()).build();
+            }
+            return software.amazon.awssdk.services.ec2.model.DescribeInstanceTypesResponse.builder()
+                    .instanceTypes(candidates).build();
+        }).when(aws.ec2).describeInstanceTypes(
+                any(software.amazon.awssdk.services.ec2.model.DescribeInstanceTypesRequest.class));
+    }
+    @Test
+    void candidatesArePricedWhenEligibilityTakesLongerThanThePricingBudget() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        provider.typePriceBudget(java.time.Duration.ofMillis(800));
+        when(commitments.utilization(any())).thenAnswer(inv -> {
+            sleep(1_200);
+            return Optional.empty();
+        });
+        slowInstanceTypes(1_200);
+        PlanBody body = plan("balanced");
+        JsonNode choices = JSON.readTree(body.optionsJson()).path("typeChoices");
+        assertThat(choices.size()).isGreaterThanOrEqualTo(3);
+        for (JsonNode c : choices) {
+            assertThat(c.path("onDemandPerHour").isNull()).as("%s On-Demand", c.path("type").asText()).isFalse();
+            assertThat(c.path("spotPerHour").isNull()).as("%s Spot", c.path("type").asText()).isFalse();
+        }
+        assertThat(body.estimates()).allSatisfy(e -> assertThat(e.monthlySavings()).isNotNull());
+    }
+    @Test
+    void independentEligibilityReadsRunConcurrently() {
+        setUp(FakeAws.asg("web-asg").build());
+        when(commitments.utilization(any())).thenAnswer(inv -> {
+            sleep(600);
+            return Optional.empty();
+        });
+        org.mockito.Mockito.doAnswer(inv -> {
+            sleep(600);
+            return software.amazon.awssdk.services.autoscaling.model.DescribeLifecycleHooksResponse.builder().build();
+        }).when(aws.asg).describeLifecycleHooks(
+                any(software.amazon.awssdk.services.autoscaling.model.DescribeLifecycleHooksRequest.class));
+        org.mockito.Mockito.doAnswer(inv -> {
+            sleep(600);
+            return software.amazon.awssdk.services.ecs.model.DescribeCapacityProvidersResponse.builder().build();
+        }).when(aws.ecs).describeCapacityProviders(
+                any(software.amazon.awssdk.services.ecs.model.DescribeCapacityProvidersRequest.class));
+        long start = System.nanoTime();
+        PlanBody body = plan("balanced");
+        long tookMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        assertThat(tookMs).isLessThan(1_500);
+        assertThat(body.eligibility().blockers()).isEmpty();
+    }
+    @Test
+    void overallPlanDeadlineBoundsAHungPricingCall() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        provider.typePriceBudget(java.time.Duration.ofSeconds(10));
+        provider.planBudget(java.time.Duration.ofMillis(1_500));
+        when(pricing.getProducts(any(GetProductsRequest.class))).thenAnswer(inv -> {
+            Thread.sleep(20_000); // the Price List API hangs
+            return GetProductsResponse.builder().priceList(PRODUCT).build();
+        });
+        long start = System.nanoTime();
+        PlanBody body = plan("balanced");
+        long tookMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        assertThat(tookMs).isLessThan(2_500);
+        for (JsonNode c : JSON.readTree(body.optionsJson()).path("typeChoices")) {
+            assertThat(c.path("onDemandPerHour").isNull()).as("Not priced, never 0").isTrue();
+        }
+        assertThat(body.estimates()).allSatisfy(e -> assertThat(e.monthlySavings()).isNull());
+        assertThat(body.eligibility().blockers()).isEmpty();
+    }
+    @Test
+    void instanceTypesUsePageSize100AndRegionalCache() {
+        setUp(FakeAws.asg("web-asg").build());
+        plan("balanced");
+        org.mockito.ArgumentCaptor<software.amazon.awssdk.services.ec2.model.DescribeInstanceTypesRequest> captor =
+                org.mockito.ArgumentCaptor.forClass(software.amazon.awssdk.services.ec2.model.DescribeInstanceTypesRequest.class);
+        org.mockito.Mockito.verify(aws.ec2, org.mockito.Mockito.atLeastOnce()).describeInstanceTypes(captor.capture());
+        List<software.amazon.awssdk.services.ec2.model.DescribeInstanceTypesRequest> listing = captor.getAllValues().stream()
+                .filter(r -> r.instanceTypesAsStrings().isEmpty()).toList();
+        assertThat(listing).isNotEmpty().allSatisfy(r -> assertThat(r.maxResults()).isEqualTo(100));
+        org.mockito.Mockito.clearInvocations(aws.ec2);
+        // A second account in the same region reads the regional metadata from the cache.
+        provider.createPlan(new PlanRequest(new GroupRef(Provider.AWS, 8L, "ap-south-1/web-asg", null),
+                OperationKind.ENABLE, new Profile("balanced", null)), aws.view());
+        org.mockito.Mockito.verify(aws.ec2, org.mockito.Mockito.never()).describeInstanceTypes(
+                any(software.amazon.awssdk.services.ec2.model.DescribeInstanceTypesRequest.class));
+    }
+    @Test
+    void candidateSpotIsBatchedInOneHistoryCall() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        PlanBody body = plan("balanced");
+        org.mockito.ArgumentCaptor<software.amazon.awssdk.services.ec2.model.DescribeSpotPriceHistoryRequest> captor =
+                org.mockito.ArgumentCaptor.forClass(software.amazon.awssdk.services.ec2.model.DescribeSpotPriceHistoryRequest.class);
+        org.mockito.Mockito.verify(aws.ec2, org.mockito.Mockito.times(1)).describeSpotPriceHistory(captor.capture());
+        List<String> asked = captor.getValue().instanceTypesAsStrings();
+        for (JsonNode c : JSON.readTree(body.optionsJson()).path("typeChoices")) {
+            assertThat(asked).contains(c.path("type").asText());
+            assertThat(c.path("spotPerHour").isNull()).isFalse();
+        }
     }
     @Test
     void candidateOnDemandLookupsRunInParallelNotOneAfterAnother() throws IOException {

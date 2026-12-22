@@ -274,17 +274,12 @@ public class AwsSpotProvider implements SpotProvider {
         }
         Profile profile = req.profile() == null ? new Profile("conservative", null) : req.profile();
         PlanOptions options = req.options();
-        // One pricing budget for the whole plan, started before eligibility: its Spot read honors it too.
-        long priceDeadline = System.nanoTime() + typePriceBudgetNanos;
-        AwsEligibilityEvaluator.Evaluation ev;
-        prices.setPlanDeadline(priceDeadline);
-        try {
-            ev = evaluator.evaluate(account, req.ref().groupKey(), profile, EvalMode.PLAN,
-                    options.effectiveAllowBurstable(),
-                    options.effectiveAllowBurstable() ? List.of() : options.storedBurstableAdded());
-        } finally {
-            prices.clearPlanDeadline();
-        }
+        // The overall plan deadline bounds the whole plan; each pricing step has its own, shorter budget that
+        // starts when pricing starts (eligibility alone can take longer than the pricing budget).
+        long planDeadline = System.nanoTime() + planBudgetNanos;
+        AwsEligibilityEvaluator.Evaluation ev = evaluator.evaluate(account, req.ref().groupKey(), profile,
+                EvalMode.PLAN, options.effectiveAllowBurstable(),
+                options.effectiveAllowBurstable() ? List.of() : options.storedBurstableAdded());
         AwsGroupFacts g = ev.group();
         boolean originalBurstable = ev.typePlan() != null && ev.typePlan().originalBurstable();
         if (options.explicitlyAllowsBurstable() && ev.typePlan() != null && !originalBurstable) {
@@ -322,6 +317,8 @@ public class AwsSpotProvider implements SpotProvider {
 
         SnapshotPayload snapshot = snapshotFor(g, ev);
         PlanBody.Rollout rollout = rollout(g, ev, spotTarget);
+        // Started here, when pricing starts; never later than the overall plan deadline (already past: Not priced).
+        long priceDeadline = Math.min(planDeadline, System.nanoTime() + typePriceBudgetNanos);
         List<PlanBody.Estimate> estimates = estimates(account, g, ev, priceDeadline);
         String floor = write(JSON.createObjectNode()
                 .put("profile", params.name().name())
@@ -438,6 +435,14 @@ public class AwsSpotProvider implements SpotProvider {
     private static final int TYPE_PRICE_PARALLELISM = 8;
     private static final java.util.concurrent.ExecutorService TYPE_PRICE_POOL = newTypePricePool();
     private long typePriceBudgetNanos = TYPE_PRICE_BUDGET_NANOS;
+    /** The whole plan (eligibility, then pricing) stays inside this, under the client's 45 s timeout. */
+    private static final long PLAN_OVERALL_BUDGET_NANOS = java.time.Duration.ofSeconds(38).toNanos();
+    private long planBudgetNanos = PLAN_OVERALL_BUDGET_NANOS;
+
+    /** For tests: the overall plan budget. */
+    void planBudget(java.time.Duration budget) {
+        this.planBudgetNanos = budget.toNanos();
+    }
 
     /** For tests: the remaining-time budget for one plan's candidate On-Demand lookups. */
     void typePriceBudget(java.time.Duration budget) {
@@ -517,6 +522,28 @@ public class AwsSpotProvider implements SpotProvider {
         List<String> live = ev.group() == null ? List.of() : ev.group().overrideTypes();
         EstimatePriceService.Platform platform = ev.launch() == null ? null
                 : AwsEstimatePriceService.platformOf(ev.launch().platformDetails());
+        // Types without an eligibility median (its Spot read failed or timed out) get one batched read here.
+        java.util.Map<String, BigDecimal> spotFill = new java.util.HashMap<>();
+        if (platform != null && ev.group() != null && !ev.group().availabilityZones().isEmpty()) {
+            List<String> need = new ArrayList<>();
+            for (String type : selectable) {
+                AwsPlanReader.TypeOption f = facts.get(type);
+                if (f != null && f.spotMedianPerHour() == null) {
+                    need.add(type);
+                }
+            }
+            if (original != null && !need.contains(original) && !facts.containsKey(original) && !need.isEmpty()) {
+                need.add(original);
+            }
+            if (!need.isEmpty()) {
+                try {
+                    spotFill.putAll(prices.medianSpotByType(account, ev.group().region(),
+                            new ArrayList<>(ev.group().availabilityZones()), need, platform, deadline));
+                } catch (RuntimeException e) {
+                    // Not priced: the plan never fails on pricing.
+                }
+            }
+        }
         // Start every lookup first (bounded parallelism), then collect each within the one shared budget.
         java.util.Map<String, java.util.concurrent.Future<BigDecimal>> lookups = new java.util.HashMap<>();
         if (platform != null && ev.group() != null) {
@@ -538,10 +565,12 @@ public class AwsSpotProvider implements SpotProvider {
                 n.put("vcpu", f.vcpu()).put("memoryMib", f.memoryMib()).put("architecture", f.architecture())
                         .put("burstable", f.burstable());
             }
-            if (f == null || f.spotMedianPerHour() == null) {
+            BigDecimal spotMedian = f != null && f.spotMedianPerHour() != null ? f.spotMedianPerHour()
+                    : spotFill.get(type);
+            if (spotMedian == null) {
                 n.putNull("spotPerHour");
             } else {
-                n.put("spotPerHour", f.spotMedianPerHour());
+                n.put("spotPerHour", spotMedian);
             }
             BigDecimal od = null;
             java.util.concurrent.Future<BigDecimal> lookup = lookups.get(type);

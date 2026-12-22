@@ -99,14 +99,6 @@ public class AwsEstimatePriceService implements EstimatePriceService {
         this.clock = clock;
         this.callTimeout = callTimeout;
     }
-    private final ThreadLocal<Long> planDeadline = new ThreadLocal<>();
-    /** Bounds this thread's Spot history reads by a plan deadline ({@code System.nanoTime()} scale); pair with {@link #clearPlanDeadline()}. */
-    public void setPlanDeadline(long deadlineNanos) {
-        planDeadline.set(deadlineNanos);
-    }
-    public void clearPlanDeadline() {
-        planDeadline.remove();
-    }
     private static java.util.concurrent.ExecutorService newCallPool() {
         java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
         java.util.concurrent.ThreadPoolExecutor pool = new java.util.concurrent.ThreadPoolExecutor(16, 16, 30,
@@ -277,7 +269,7 @@ public class AwsEstimatePriceService implements EstimatePriceService {
             return PricedRate.notPriced(SOURCE_SPOT);
         }
         SpotResult res = spotRates(account, key.region(), List.of(key.zoneOrNull()),
-                List.of(key.typeOrMachineType()), key.platform());
+                List.of(key.typeOrMachineType()), key.platform(), null);
         PricedRate r = res.rates().get(poolKey(key.zoneOrNull(), key.typeOrMachineType()));
         if (r != null) {
             return r;
@@ -292,7 +284,19 @@ public class AwsEstimatePriceService implements EstimatePriceService {
      */
     public Map<String, BigDecimal> medianSpotByType(CloudAccount account, String region, List<String> zones,
                                                     List<String> types, Platform platform) {
-        Map<String, PricedRate> rates = spotRates(account, region, zones, types, platform).rates();
+        return medianSpotByType(account, region, zones, types, platform, null);
+    }
+    /**
+     * As {@link #medianSpotByType(CloudAccount, String, List, List, Platform)}, with a slow EC2 answer abandoned
+     * at {@code deadlineNanos} ({@code System.nanoTime()} scale); the types it did not price stay absent.
+     */
+    public Map<String, BigDecimal> medianSpotByType(CloudAccount account, String region, List<String> zones,
+                                                    List<String> types, Platform platform, long deadlineNanos) {
+        return medianSpotByType(account, region, zones, types, platform, Long.valueOf(deadlineNanos));
+    }
+    private Map<String, BigDecimal> medianSpotByType(CloudAccount account, String region, List<String> zones,
+                                                     List<String> types, Platform platform, Long deadlineNanos) {
+        Map<String, PricedRate> rates = spotRates(account, region, zones, types, platform, deadlineNanos).rates();
         Map<String, BigDecimal> out = new HashMap<>();
         for (String type : types) {
             List<BigDecimal> prices = new ArrayList<>();
@@ -318,7 +322,7 @@ public class AwsEstimatePriceService implements EstimatePriceService {
     }
 
     private SpotResult spotRates(CloudAccount account, String region, List<String> zones,
-                                 List<String> types, Platform platform) {
+                                 List<String> types, Platform platform, Long deadline) {
         String product = spotProductDescription(platform);
         Map<String, PricedRate> out = new HashMap<>();
         if (product == null) {
@@ -347,7 +351,6 @@ public class AwsEstimatePriceService implements EstimatePriceService {
             return new SpotResult(out, true);
         }
         boolean unavailable = false;
-        Long deadline = planDeadline.get();
         try {
             Map<String, PricedRate> fetched;
             if (deadline == null) {

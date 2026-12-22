@@ -51,6 +51,57 @@ import java.util.function.Supplier;
 public class AwsEligibilityEvaluator {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(AwsEligibilityEvaluator.class);
+    private static final int READ_PARALLELISM = 16;
+    private static final java.util.concurrent.ExecutorService READ_POOL = newReadPool();
+
+    private static java.util.concurrent.ExecutorService newReadPool() {
+        java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.ThreadPoolExecutor pool = new java.util.concurrent.ThreadPoolExecutor(READ_PARALLELISM,
+                READ_PARALLELISM, 30, java.util.concurrent.TimeUnit.SECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<>(), r -> {
+                    Thread t = new Thread(r, "as-eligibility-read-" + n.incrementAndGet());
+                    t.setDaemon(true);
+                    return t;
+                });
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
+
+    /** Run {@code task} now (LIST: nothing to wait for) or on the read pool with the caller's MDC (PLAN/CONFIRM). */
+    private static <T> Supplier<T> async(EvalMode mode, Supplier<T> task) {
+        if (mode == EvalMode.LIST) {
+            T v = task.get();
+            return () -> v;
+        }
+        java.util.Map<String, String> mdc = org.slf4j.MDC.getCopyOfContextMap();
+        java.util.concurrent.Future<T> f = READ_POOL.submit(() -> {
+            java.util.Map<String, String> prev = org.slf4j.MDC.getCopyOfContextMap();
+            if (mdc != null) {
+                org.slf4j.MDC.setContextMap(mdc);
+            }
+            try {
+                return task.get();
+            } finally {
+                if (prev != null) {
+                    org.slf4j.MDC.setContextMap(prev);
+                } else {
+                    org.slf4j.MDC.clear();
+                }
+            }
+        });
+        return () -> {
+            try {
+                return f.get();
+            } catch (InterruptedException e) {
+                f.cancel(true);
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            } catch (java.util.concurrent.ExecutionException e) {
+                throw e.getCause() instanceof RuntimeException re ? re : new IllegalStateException(e.getCause());
+            }
+        };
+    }
 
     private final AwsViewSource views;
     private final AwsGroupStatusReader statusReader;
@@ -181,32 +232,50 @@ public class AwsEligibilityEvaluator {
             // Cheap, not an AWS call: the lease holder of the spine row.
             other = Sig.ok(groupLookup.ebsHoldsLease(Provider.AWS, account.getId(), groupKey));
 
-            ecs = gated(account, groupKey, fingerprint, mode, "ECS_MANAGED_TERMINATION", false, v -> !v,
-                    () -> reader.ecsManagedTermination(view, g.arn()));
-            refresh = gated(account, groupKey, fingerprint, mode, "REFRESH_IN_PROGRESS", false, v -> !v,
-                    () -> reader.refreshInProgress(view, g.name()));
-            hooks = gated(account, groupKey, fingerprint, mode, "LIFECYCLE_HOOKS", List.<HookInfo>of(), List::isEmpty,
-                    () -> reader.lifecycleHooks(view, g.name()));
-            dereg = gated(account, groupKey, fingerprint, mode, "DEREG_DELAY_LONG", 0,
-                    d -> d <= AwsEligibilityRules.LONG_DEREGISTRATION_DELAY,
-                    () -> reader.maxDeregistrationDelay(view, g.targetGroupArns()));
-            commit = gated(account, groupKey, fingerprint, mode, "COMMITMENT_UTILIZATION",
-                    new CommitmentInfo(null, commitments.thresholdPercent()),
+            long t0 = System.nanoTime();
+            // PLAN/CONFIRM: the independent reads run side by side; LIST reads nothing (cache only), so inline.
+            Supplier<Sig<Boolean>> ecsRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+                    "ECS_MANAGED_TERMINATION", false, v -> !v, () -> reader.ecsManagedTermination(view, g.arn())));
+            Supplier<Sig<Boolean>> refreshRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+                    "REFRESH_IN_PROGRESS", false, v -> !v, () -> reader.refreshInProgress(view, g.name())));
+            Supplier<Sig<List<HookInfo>>> hooksRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+                    "LIFECYCLE_HOOKS", List.<HookInfo>of(), List::isEmpty, () -> reader.lifecycleHooks(view, g.name())));
+            Supplier<Sig<Integer>> deregRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+                    "DEREG_DELAY_LONG", 0, d -> d <= AwsEligibilityRules.LONG_DEREGISTRATION_DELAY,
+                    () -> reader.maxDeregistrationDelay(view, g.targetGroupArns())));
+            Supplier<Sig<CommitmentInfo>> commitRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+                    "COMMITMENT_UTILIZATION", new CommitmentInfo(null, commitments.thresholdPercent()),
                     c -> c.utilizationPercent() == null || c.utilizationPercent() >= c.thresholdPercent(),
                     () -> new CommitmentInfo(commitments.utilization(account).orElse(null),
-                            commitments.thresholdPercent()));
+                            commitments.thresholdPercent())));
             final AwsLaunchInfo li = launch;
+            Supplier<Sig<Boolean>> reservationsRead = null;
+            Supplier<Sig<List<String>>> permsRead = null;
+            Supplier<Sig<AwsPlanReader.TypePlan>> typeReadTask = null;
+            // A pass with the option on says nothing about the option off, so the cache code differs.
+            final String typesCode = allowBurstable ? "NO_COMPATIBLE_TYPES+BURSTABLE" : "NO_COMPATIBLE_TYPES";
             if (hasTemplate && li != null) {
-                reservations = gated(account, groupKey, fingerprint, mode, "OPEN_CAPACITY_RESERVATION", false,
-                        v -> !v, () -> reader.openReservations(view, li.instanceType()));
-                perms = gated(account, groupKey, fingerprint, mode, "PERMISSION_MISSING", List.<String>of(),
-                        List::isEmpty, () -> reader.missingPermissions(view, account.getRoleArn(), li));
-                // A pass with the option on says nothing about the option off, so the cache code differs.
-                final String typesCode = allowBurstable ? "NO_COMPATIBLE_TYPES+BURSTABLE" : "NO_COMPATIBLE_TYPES";
+                reservationsRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+                        "OPEN_CAPACITY_RESERVATION", false, v -> !v, () -> reader.openReservations(view, li.instanceType())));
+                permsRead = async(mode, () -> gated(account, groupKey, fingerprint, mode, "PERMISSION_MISSING",
+                        List.<String>of(), List::isEmpty, () -> reader.missingPermissions(view, account.getRoleArn(), li)));
                 final AwsTypeSelector chosen = selector.withBurstable(allowBurstable);
-                Sig<AwsPlanReader.TypePlan> typeRead = gatedRaw(account, groupKey, fingerprint, mode,
+                typeReadTask = async(mode, () -> gatedRaw(account, groupKey, fingerprint, mode,
                         typesCode, () -> reader.types(account, view, g, li, chosen),
-                        tp -> !tp.selection().noCompatibleTypes() && !tp.selection().fewTypes() && !tp.xenToNitro());
+                        tp -> !tp.selection().noCompatibleTypes() && !tp.selection().fewTypes() && !tp.xenToNitro()));
+            }
+            ecs = ecsRead.get();
+            refresh = refreshRead.get();
+            hooks = hooksRead.get();
+            dereg = deregRead.get();
+            commit = commitRead.get();
+            long t1 = System.nanoTime();
+            long t2 = t1;
+            if (hasTemplate && li != null) {
+                reservations = reservationsRead.get();
+                perms = permsRead.get();
+                Sig<AwsPlanReader.TypePlan> typeRead = typeReadTask.get();
+                t2 = System.nanoTime();
                 if (typeRead instanceof Sig.Ok<AwsPlanReader.TypePlan> ok) {
                     typePlan = ok.value();
                     AwsTypeSelector.Selection selection = typePlan.selection();
@@ -228,21 +297,28 @@ public class AwsEligibilityEvaluator {
                     od = Sig.ok(new QuotaInfo(AwsPlanReader.OD_QUOTA_CODE, 0, 0, 0, false, "none"));
                 } else if (typePlan != null) {
                     final int vcpu = typePlan.originalVcpu();
-                    spot = gated(account, groupKey, fingerprint, mode, "SPOT_VCPU_QUOTA",
-                            new QuotaInfo(AwsPlanReader.SPOT_QUOTA_CODE, 0, 0, 0, true, "cache"),
+                    Supplier<Sig<QuotaInfo>> spotRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+                            "SPOT_VCPU_QUOTA", new QuotaInfo(AwsPlanReader.SPOT_QUOTA_CODE, 0, 0, 0, true, "cache"),
                             q -> q.needed() <= q.remaining()
                                     && (q.limit() <= 0 || q.remaining() - q.needed() >= AwsEligibilityRules.QUOTA_MARGIN * q.limit()),
-                            () -> reader.spotQuota(view, spotTarget, vcpu));
-                    od = gated(account, groupKey, fingerprint, mode, "OD_VCPU_QUOTA",
-                            new QuotaInfo(AwsPlanReader.OD_QUOTA_CODE, 0, 0, 0, false, "cache"),
+                            () -> reader.spotQuota(view, spotTarget, vcpu)));
+                    Supplier<Sig<QuotaInfo>> odRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+                            "OD_VCPU_QUOTA", new QuotaInfo(AwsPlanReader.OD_QUOTA_CODE, 0, 0, 0, false, "cache"),
                             q -> q.needed() <= q.remaining(),
-                            () -> reader.onDemandQuota(view, spotTarget, vcpu));
+                            () -> reader.onDemandQuota(view, spotTarget, vcpu)));
+                    spot = spotRead.get();
+                    od = odRead.get();
                 } else {
                     spot = cachedOnly(account, groupKey, fingerprint, "SPOT_VCPU_QUOTA",
                             new QuotaInfo(AwsPlanReader.SPOT_QUOTA_CODE, 0, 0, 0, true, "cache"));
                     od = cachedOnly(account, groupKey, fingerprint, "OD_VCPU_QUOTA",
                             new QuotaInfo(AwsPlanReader.OD_QUOTA_CODE, 0, 0, 0, false, "cache"));
                 }
+            }
+            if (mode != EvalMode.LIST) {
+                long t3 = System.nanoTime();
+                LOG.info("Eligibility {} {}: simple reads {} ms, types {} ms, quotas {} ms, total {} ms", mode, groupKey,
+                        (t1 - t0) / 1_000_000, (t2 - t1) / 1_000_000, (t3 - t2) / 1_000_000, (t3 - t0) / 1_000_000);
             }
             Inputs inputs = new Inputs(groupSig, accountFacts, profileChoice, launchSig, ecs, refresh, other, perms,
                     spot, od, hooks, dereg, commit, types, reservations);

@@ -64,6 +64,8 @@ public class AwsPlanReader {
     /** Capacity Rebalancing can overshoot by about 10% (design-aws.md §11.2). */
     static final double REBALANCE_OVERSHOOT = 1.1;
     static final int MAX_PAGES = 20;
+    /** Own budget for the candidate Spot read, started right before it (not before eligibility). */
+    static final Duration SPOT_READ_BUDGET = Duration.ofSeconds(8);
 
     private final AwsEstimatePriceService prices;
     private final Cache<String, AwsLaunchInfo> launchCache = Caffeine.newBuilder()
@@ -72,11 +74,19 @@ public class AwsPlanReader {
             .maximumSize(20_000).expireAfterWrite(Duration.ofHours(1)).build();
     private final Cache<String, List<AwsTypeSelector.TypeFacts>> typesCache = Caffeine.newBuilder()
             .maximumSize(2_000).expireAfterWrite(Duration.ofHours(24)).build();
+    /** Per (region, type) facts, filled from every DescribeInstanceTypes result; the original type is read from here. */
+    private final Cache<String, AwsTypeSelector.TypeFacts> typeFactsCache = Caffeine.newBuilder()
+            .maximumSize(5_000).expireAfterWrite(Duration.ofHours(12)).build();
+    private volatile Duration spotReadBudget = SPOT_READ_BUDGET;
     private final Cache<String, Map<String, Set<String>>> offeringsCache = Caffeine.newBuilder()
             .maximumSize(2_000).expireAfterWrite(Duration.ofHours(24)).build();
 
     public AwsPlanReader(AwsEstimatePriceService prices) {
         this.prices = prices;
+    }
+    /** Test hook: replaces the 8 s candidate Spot read budget. */
+    void spotReadBudget(Duration budget) {
+        this.spotReadBudget = budget;
     }
 
     /** Selected types plus the figures plan creation needs. */
@@ -453,14 +463,19 @@ public class AwsPlanReader {
             throw new AwsReadException("DescribeInstanceTypes", ErrorKind.VALIDATION);
         }
         final String original = originalType;
-        List<AwsTypeSelector.TypeFacts> originals = describeTypes(view, List.of(original), null);
-        if (originals.isEmpty()) {
-            throw new AwsReadException("DescribeInstanceTypes", ErrorKind.NOT_FOUND);
+        AwsTypeSelector.TypeFacts o = typeFactsCache.getIfPresent(view.region() + "|" + original);
+        if (o == null) {
+            List<AwsTypeSelector.TypeFacts> originals = describeTypes(view, List.of(original), null);
+            if (originals.isEmpty()) {
+                throw new AwsReadException("DescribeInstanceTypes", ErrorKind.NOT_FOUND);
+            }
+            o = originals.get(0);
         }
-        AwsTypeSelector.TypeFacts o = originals.get(0);
-        String vcpuKey = view.region() + "|" + account.getAwsAccountId() + "|" + o.vcpu();
+        final AwsTypeSelector.TypeFacts orig = o;
+        // Instance type metadata is regional, not per account.
+        String vcpuKey = view.region() + "|" + o.vcpu();
         List<AwsTypeSelector.TypeFacts> candidates = typesCache.get(vcpuKey,
-                k -> describeTypes(view, null, o.vcpu()));
+                k -> describeTypes(view, null, orig.vcpu()));
         Set<String> azs = new TreeSet<>(g.availabilityZones());
         Map<String, Set<String>> offered = offerings(view, azs);
         List<AwsTypeSelector.TypeFacts> withAzs = new ArrayList<>();
@@ -483,8 +498,9 @@ public class AwsPlanReader {
             }
         }
         var platform = AwsEstimatePriceService.platformOf(launch.platformDetails());
+        long spotDeadline = System.nanoTime() + spotReadBudget.toNanos();
         Map<String, BigDecimal> medians = prices.medianSpotByType(account, view.region(),
-                new ArrayList<>(azs), survivors, platform);
+                new ArrayList<>(azs), survivors, platform, spotDeadline);
         List<AwsTypeSelector.TypeFacts> priced = new ArrayList<>();
         for (AwsTypeSelector.TypeFacts c : withAzs) {
             priced.add(withAz(c, c.offeredAzs(), medians.getOrDefault(c.instanceType(), BigDecimal.valueOf(Double.MAX_VALUE / 4)).doubleValue()));
@@ -534,6 +550,9 @@ public class AwsPlanReader {
             String token = null;
             for (int page = 0; page < MAX_PAGES; page++) {
                 DescribeInstanceTypesRequest.Builder rb = DescribeInstanceTypesRequest.builder().nextToken(token);
+                if (types == null) {
+                    rb.maxResults(100); // not combinable with an explicit type list
+                }
                 if (types != null) {
                     rb.instanceTypesWithStrings(types);
                 }
@@ -543,7 +562,9 @@ public class AwsPlanReader {
                 }
                 DescribeInstanceTypesResponse resp = view.ec2().describeInstanceTypes(rb.build());
                 for (InstanceTypeInfo i : resp.instanceTypes()) {
-                    out.add(toFacts(i));
+                    AwsTypeSelector.TypeFacts f = toFacts(i);
+                    out.add(f);
+                    typeFactsCache.put(view.region() + "|" + f.instanceType(), f);
                 }
                 token = resp.nextToken();
                 if (token == null) {
