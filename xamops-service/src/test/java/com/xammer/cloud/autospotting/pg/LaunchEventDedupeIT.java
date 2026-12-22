@@ -160,4 +160,31 @@ class LaunchEventDedupeIT {
         index.sync(spotGroup, health("i-1", "c5a.large", "spot", LAUNCHED), SWEEP_AT.plusSeconds(300));
         assertThat(terminates()).isEmpty();
     }
+    @Test
+    void concurrentEventAndSweepWritersLeaveOneRowPerInstance() throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            for (int i = 0; i < 25; i++) {
+                String id = "i-c" + i;
+                java.util.concurrent.CyclicBarrier gate = new java.util.concurrent.CyclicBarrier(2);
+                var a = pool.submit(() -> {
+                    gate.await();
+                    store.insertEvent(group, "LAUNCH", "act-" + id, id, null, "ap-south-1a", null, null,
+                            LAUNCHED.plusSeconds(20), SWEEP_AT);
+                    return null;
+                });
+                var b = pool.submit(() -> {
+                    gate.await();
+                    index.sync(spotGroup, health(id, "c5a.large", "spot", LAUNCHED), SWEEP_AT);
+                    return null;
+                });
+                a.get(30, java.util.concurrent.TimeUnit.SECONDS);
+                b.get(30, java.util.concurrent.TimeUnit.SECONDS);
+                assertThat(jdbc.queryForObject("SELECT count(*) FROM spot_group_event WHERE event_type = 'LAUNCH'"
+                        + " AND instance_id = ?", Integer.class, id)).as(id).isEqualTo(1);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
 }

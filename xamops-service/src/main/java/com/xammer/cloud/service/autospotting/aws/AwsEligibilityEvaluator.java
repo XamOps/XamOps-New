@@ -52,6 +52,8 @@ public class AwsEligibilityEvaluator {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(AwsEligibilityEvaluator.class);
+    /** No overall deadline: the reads wait for their own client timeouts. */
+    static final long NO_DEADLINE = 0L;
     private static final int READ_PARALLELISM = 16;
     private static final java.util.concurrent.ExecutorService READ_POOL = newReadPool();
 
@@ -69,13 +71,13 @@ public class AwsEligibilityEvaluator {
     }
 
     /** Run {@code task} now (LIST: nothing to wait for) or on the read pool with the caller's MDC (PLAN/CONFIRM). */
-    private static <T> Supplier<T> async(EvalMode mode, Supplier<T> task) {
+    private static <T> Supplier<Sig<T>> async(EvalMode mode, long deadlineNanos, Supplier<Sig<T>> task) {
         if (mode == EvalMode.LIST) {
-            T v = task.get();
+            Sig<T> v = task.get();
             return () -> v;
         }
         java.util.Map<String, String> mdc = org.slf4j.MDC.getCopyOfContextMap();
-        java.util.concurrent.Future<T> f = READ_POOL.submit(() -> {
+        java.util.concurrent.Future<Sig<T>> f = READ_POOL.submit(() -> {
             java.util.Map<String, String> prev = org.slf4j.MDC.getCopyOfContextMap();
             if (mdc != null) {
                 org.slf4j.MDC.setContextMap(mdc);
@@ -92,7 +94,14 @@ public class AwsEligibilityEvaluator {
         });
         return () -> {
             try {
-                return f.get();
+                if (deadlineNanos == NO_DEADLINE) {
+                    return f.get();
+                }
+                return f.get(Math.max(0L, deadlineNanos - System.nanoTime()), java.util.concurrent.TimeUnit.NANOSECONDS);
+            } catch (java.util.concurrent.TimeoutException e) {
+                f.cancel(true);
+                // The plan deadline passed: a failed read (a blocked CHECK_FAILED naming the check), never a pass.
+                return Sig.failed(ErrorKind.TRANSIENT);
             } catch (InterruptedException e) {
                 f.cancel(true);
                 Thread.currentThread().interrupt();
@@ -180,6 +189,23 @@ public class AwsEligibilityEvaluator {
     public Evaluation evaluate(CloudAccount account, String region, String name, AutoScalingGroup described,
                                Profile profile, EvalMode mode, AwsReadOnlyView suppliedView, boolean allowBurstable,
                                List<String> removingBurstable) {
+        return evaluate(account, region, name, described, profile, mode, suppliedView, allowBurstable,
+                removingBurstable, NO_DEADLINE);
+    }
+    /**
+     * As the full form, with an overall deadline ({@link System#nanoTime()} based, {@link #NO_DEADLINE} for none)
+     * that bounds every wait on the parallel reads, including the quota reads that start after the type read; a
+     * read still running at the deadline is cancelled and reported as a failed read.
+     */
+    public Evaluation evaluate(CloudAccount account, String groupKey, Profile profile, EvalMode mode,
+                               boolean allowBurstable, List<String> removingBurstable, long deadlineNanos) {
+        String[] parts = split(groupKey);
+        return evaluate(account, parts[0], parts[1], null, profile, mode, null, allowBurstable, removingBurstable,
+                deadlineNanos);
+    }
+    private Evaluation evaluate(CloudAccount account, String region, String name, AutoScalingGroup described,
+                                Profile profile, EvalMode mode, AwsReadOnlyView suppliedView, boolean allowBurstable,
+                                List<String> removingBurstable, long deadlineNanos) {
         AwsReadOnlyView view = suppliedView != null && region.equals(suppliedView.region())
                 ? suppliedView : views.view(account, region);
         String groupKey = region + "/" + name;
@@ -234,16 +260,16 @@ public class AwsEligibilityEvaluator {
 
             long t0 = System.nanoTime();
             // PLAN/CONFIRM: the independent reads run side by side; LIST reads nothing (cache only), so inline.
-            Supplier<Sig<Boolean>> ecsRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+            Supplier<Sig<Boolean>> ecsRead = async(mode, deadlineNanos, () -> gated(account, groupKey, fingerprint, mode,
                     "ECS_MANAGED_TERMINATION", false, v -> !v, () -> reader.ecsManagedTermination(view, g.arn())));
-            Supplier<Sig<Boolean>> refreshRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+            Supplier<Sig<Boolean>> refreshRead = async(mode, deadlineNanos, () -> gated(account, groupKey, fingerprint, mode,
                     "REFRESH_IN_PROGRESS", false, v -> !v, () -> reader.refreshInProgress(view, g.name())));
-            Supplier<Sig<List<HookInfo>>> hooksRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+            Supplier<Sig<List<HookInfo>>> hooksRead = async(mode, deadlineNanos, () -> gated(account, groupKey, fingerprint, mode,
                     "LIFECYCLE_HOOKS", List.<HookInfo>of(), List::isEmpty, () -> reader.lifecycleHooks(view, g.name())));
-            Supplier<Sig<Integer>> deregRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+            Supplier<Sig<Integer>> deregRead = async(mode, deadlineNanos, () -> gated(account, groupKey, fingerprint, mode,
                     "DEREG_DELAY_LONG", 0, d -> d <= AwsEligibilityRules.LONG_DEREGISTRATION_DELAY,
                     () -> reader.maxDeregistrationDelay(view, g.targetGroupArns())));
-            Supplier<Sig<CommitmentInfo>> commitRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+            Supplier<Sig<CommitmentInfo>> commitRead = async(mode, deadlineNanos, () -> gated(account, groupKey, fingerprint, mode,
                     "COMMITMENT_UTILIZATION", new CommitmentInfo(null, commitments.thresholdPercent()),
                     c -> c.utilizationPercent() == null || c.utilizationPercent() >= c.thresholdPercent(),
                     () -> new CommitmentInfo(commitments.utilization(account).orElse(null),
@@ -255,12 +281,12 @@ public class AwsEligibilityEvaluator {
             // A pass with the option on says nothing about the option off, so the cache code differs.
             final String typesCode = allowBurstable ? "NO_COMPATIBLE_TYPES+BURSTABLE" : "NO_COMPATIBLE_TYPES";
             if (hasTemplate && li != null) {
-                reservationsRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+                reservationsRead = async(mode, deadlineNanos, () -> gated(account, groupKey, fingerprint, mode,
                         "OPEN_CAPACITY_RESERVATION", false, v -> !v, () -> reader.openReservations(view, li.instanceType())));
-                permsRead = async(mode, () -> gated(account, groupKey, fingerprint, mode, "PERMISSION_MISSING",
+                permsRead = async(mode, deadlineNanos, () -> gated(account, groupKey, fingerprint, mode, "PERMISSION_MISSING",
                         List.<String>of(), List::isEmpty, () -> reader.missingPermissions(view, account.getRoleArn(), li)));
                 final AwsTypeSelector chosen = selector.withBurstable(allowBurstable);
-                typeReadTask = async(mode, () -> gatedRaw(account, groupKey, fingerprint, mode,
+                typeReadTask = async(mode, deadlineNanos, () -> gatedRaw(account, groupKey, fingerprint, mode,
                         typesCode, () -> reader.types(account, view, g, li, chosen),
                         tp -> !tp.selection().noCompatibleTypes() && !tp.selection().fewTypes() && !tp.xenToNitro()));
             }
@@ -297,12 +323,12 @@ public class AwsEligibilityEvaluator {
                     od = Sig.ok(new QuotaInfo(AwsPlanReader.OD_QUOTA_CODE, 0, 0, 0, false, "none"));
                 } else if (typePlan != null) {
                     final int vcpu = typePlan.originalVcpu();
-                    Supplier<Sig<QuotaInfo>> spotRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+                    Supplier<Sig<QuotaInfo>> spotRead = async(mode, deadlineNanos, () -> gated(account, groupKey, fingerprint, mode,
                             "SPOT_VCPU_QUOTA", new QuotaInfo(AwsPlanReader.SPOT_QUOTA_CODE, 0, 0, 0, true, "cache"),
                             q -> q.needed() <= q.remaining()
                                     && (q.limit() <= 0 || q.remaining() - q.needed() >= AwsEligibilityRules.QUOTA_MARGIN * q.limit()),
                             () -> reader.spotQuota(view, spotTarget, vcpu)));
-                    Supplier<Sig<QuotaInfo>> odRead = async(mode, () -> gated(account, groupKey, fingerprint, mode,
+                    Supplier<Sig<QuotaInfo>> odRead = async(mode, deadlineNanos, () -> gated(account, groupKey, fingerprint, mode,
                             "OD_VCPU_QUOTA", new QuotaInfo(AwsPlanReader.OD_QUOTA_CODE, 0, 0, 0, false, "cache"),
                             q -> q.needed() <= q.remaining(),
                             () -> reader.onDemandQuota(view, spotTarget, vcpu)));

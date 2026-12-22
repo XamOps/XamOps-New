@@ -279,7 +279,7 @@ public class AwsSpotProvider implements SpotProvider {
         long planDeadline = System.nanoTime() + planBudgetNanos;
         AwsEligibilityEvaluator.Evaluation ev = evaluator.evaluate(account, req.ref().groupKey(), profile,
                 EvalMode.PLAN, options.effectiveAllowBurstable(),
-                options.effectiveAllowBurstable() ? List.of() : options.storedBurstableAdded());
+                options.effectiveAllowBurstable() ? List.of() : options.storedBurstableAdded(), planDeadline);
         AwsGroupFacts g = ev.group();
         boolean originalBurstable = ev.typePlan() != null && ev.typePlan().originalBurstable();
         if (options.explicitlyAllowsBurstable() && ev.typePlan() != null && !originalBurstable) {

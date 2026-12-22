@@ -1,5 +1,9 @@
 package com.xammer.cloud.service.autospotting.aws;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
@@ -23,6 +27,7 @@ public final class InstanceEventSql {
             + "  failure_class, occurred_at, source, recorded_at)"
             + " VALUES ('AWS', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             + " ON CONFLICT (group_id, event_type, event_key) DO NOTHING";
+    static final String LOCK = "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))";
     private InstanceEventSql() {
     }
     /** Enrich the row of this instance and event, or insert it; returns 1 for a new row, 0 when the instance already had one. */
@@ -30,13 +35,42 @@ public final class InstanceEventSql {
                              String instanceType, String zone, String lifecycle, String failureClass,
                              Instant occurredAt, String source, Instant now) {
         Timestamp at = Timestamp.from(occurredAt);
-        int updated = jdbc.update(ENRICH, instanceType, lifecycle, zone, instanceId, source, at, source, source,
-                groupId, eventType, eventKey, instanceId);
-        if (updated > 0) {
-            return 0; // the fact already had a row (enriched in place): a duplicate writes no new row
-        }
-        return jdbc.update(INSERT, groupId, eventType, eventKey, instanceId, instanceType, zone, lifecycle,
-                failureClass, at, source, Timestamp.from(now));
+        String identity = groupId + "|" + eventType + "|" + (instanceId != null ? instanceId : eventKey);
+        // The enrich-then-insert pair runs under a transaction-scoped advisory lock on the instance identity, so
+        // concurrent EVENT, POLL and SWEEP writers with different event keys cannot both insert.
+        Integer written = jdbc.execute((ConnectionCallback<Integer>) con -> {
+            boolean autoCommit = con.getAutoCommit();
+            if (autoCommit) {
+                con.setAutoCommit(false); // a lock held only for one statement would not serialize the pair
+            }
+            try {
+                try (PreparedStatement lock = con.prepareStatement(LOCK)) {
+                    lock.setString(1, identity);
+                    lock.execute();
+                }
+                int updated = new JdbcTemplate(new SingleConnectionDataSource(con, true)).update(ENRICH, instanceType,
+                        lifecycle, zone, instanceId, source, at, source, source, groupId, eventType, eventKey,
+                        instanceId);
+                int result = updated > 0 ? 0 // the fact already had a row (enriched in place): a duplicate writes none
+                        : new JdbcTemplate(new SingleConnectionDataSource(con, true)).update(INSERT, groupId,
+                                eventType, eventKey, instanceId, instanceType, zone, lifecycle, failureClass, at,
+                                source, Timestamp.from(now));
+                if (autoCommit) {
+                    con.commit();
+                }
+                return result;
+            } catch (SQLException | RuntimeException e) {
+                if (autoCommit) {
+                    con.rollback();
+                }
+                throw e;
+            } finally {
+                if (autoCommit) {
+                    con.setAutoCommit(true);
+                }
+            }
+        });
+        return written == null ? 0 : written;
     }
     /** True for the event types that describe one instance and are merged by instance. */
     public static boolean isInstanceEvent(String eventType) {

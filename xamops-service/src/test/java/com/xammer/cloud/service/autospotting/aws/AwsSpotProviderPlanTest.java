@@ -610,6 +610,20 @@ class AwsSpotProviderPlanTest {
         assertThat(body.eligibility().blockers()).isEmpty();
     }
     @Test
+    void overallPlanDeadlineBoundsAHungEligibilityRead() {
+        setUp(FakeAws.asg("web-asg").build());
+        provider.planBudget(java.time.Duration.ofMillis(1_500));
+        when(commitments.utilization(any())).thenAnswer(inv -> {
+            Thread.sleep(20_000); // a parallel eligibility read hangs
+            return Optional.empty();
+        });
+        long start = System.nanoTime();
+        PlanBody body = plan("balanced");
+        long tookMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        assertThat(tookMs).as("the plan returns before the client timeout").isLessThan(4_000);
+        assertThat(body.eligibility().blockers()).anySatisfy(b -> assertThat(b.code()).isEqualTo("CHECK_FAILED"));
+    }
+    @Test
     void instanceTypesUsePageSize100AndRegionalCache() {
         setUp(FakeAws.asg("web-asg").build());
         plan("balanced");

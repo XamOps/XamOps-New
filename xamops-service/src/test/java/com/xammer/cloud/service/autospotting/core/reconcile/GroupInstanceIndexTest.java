@@ -2,6 +2,7 @@ package com.xammer.cloud.service.autospotting.core.reconcile;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xammer.cloud.domain.autospotting.SpotGroup;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -14,6 +15,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 /** FEAT-002: the sweep parses the instance facts, indexes lifecycle and records launches after group creation. */
 class GroupInstanceIndexTest {
@@ -56,11 +59,9 @@ class GroupInstanceIndexTest {
         assertThat(idx.get(0)).contains("i-new", "spot");
         assertThat(idx.get(1)).contains("i-old", "on-demand");
         assertThat(idx.get(2)).contains("i-nofact").doesNotContain("spot", "on-demand");
-        // Only i-new is a launch: the enrich UPDATE runs first (mock returns 0), then the INSERT.
-        List<List<Object>> inserts = withSql("INSERT INTO spot_group_event");
-        assertThat(inserts).hasSize(1);
-        assertThat(inserts.get(0)).contains("LAUNCH", "inst:i-new", "i-new", "c5a.large", "ap-south-1a", "spot", "SWEEP");
-        assertThat(withSql("UPDATE spot_group_event")).hasSize(1);
+        // Only i-new is a launch: one locked enrich-or-insert (InstanceEventSql runs on its own connection; the
+        // row contents are asserted in LaunchEventDedupeIT).
+        verify(jdbc, times(1)).execute(any(ConnectionCallback.class));
     }
     @Test
     void aHealthJsonWithoutFactsStillIndexesTheIdsAndRecordsNoLaunch() {
