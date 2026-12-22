@@ -274,9 +274,17 @@ public class AwsSpotProvider implements SpotProvider {
         }
         Profile profile = req.profile() == null ? new Profile("conservative", null) : req.profile();
         PlanOptions options = req.options();
-        AwsEligibilityEvaluator.Evaluation ev = evaluator.evaluate(account, req.ref().groupKey(), profile, EvalMode.PLAN,
-                options.effectiveAllowBurstable(),
-                options.effectiveAllowBurstable() ? List.of() : options.storedBurstableAdded());
+        // One pricing budget for the whole plan, started before eligibility: its Spot read honors it too.
+        long priceDeadline = System.nanoTime() + typePriceBudgetNanos;
+        AwsEligibilityEvaluator.Evaluation ev;
+        prices.setPlanDeadline(priceDeadline);
+        try {
+            ev = evaluator.evaluate(account, req.ref().groupKey(), profile, EvalMode.PLAN,
+                    options.effectiveAllowBurstable(),
+                    options.effectiveAllowBurstable() ? List.of() : options.storedBurstableAdded());
+        } finally {
+            prices.clearPlanDeadline();
+        }
         AwsGroupFacts g = ev.group();
         boolean originalBurstable = ev.typePlan() != null && ev.typePlan().originalBurstable();
         if (options.explicitlyAllowsBurstable() && ev.typePlan() != null && !originalBurstable) {
@@ -314,8 +322,6 @@ public class AwsSpotProvider implements SpotProvider {
 
         SnapshotPayload snapshot = snapshotFor(g, ev);
         PlanBody.Rollout rollout = rollout(g, ev, spotTarget);
-        // One pricing budget for the whole plan: the named-profile estimates and the type picker share it.
-        long priceDeadline = System.nanoTime() + typePriceBudgetNanos;
         List<PlanBody.Estimate> estimates = estimates(account, g, ev, priceDeadline);
         String floor = write(JSON.createObjectNode()
                 .put("profile", params.name().name())

@@ -99,6 +99,14 @@ public class AwsEstimatePriceService implements EstimatePriceService {
         this.clock = clock;
         this.callTimeout = callTimeout;
     }
+    private final ThreadLocal<Long> planDeadline = new ThreadLocal<>();
+    /** Bounds this thread's Spot history reads by a plan deadline ({@code System.nanoTime()} scale); pair with {@link #clearPlanDeadline()}. */
+    public void setPlanDeadline(long deadlineNanos) {
+        planDeadline.set(deadlineNanos);
+    }
+    public void clearPlanDeadline() {
+        planDeadline.remove();
+    }
     private static java.util.concurrent.ExecutorService newCallPool() {
         java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
         java.util.concurrent.ThreadPoolExecutor pool = new java.util.concurrent.ThreadPoolExecutor(16, 16, 30,
@@ -339,48 +347,33 @@ public class AwsEstimatePriceService implements EstimatePriceService {
             return new SpotResult(out, true);
         }
         boolean unavailable = false;
+        Long deadline = planDeadline.get();
         try {
-            AwsReadOnlyView view = views.view(account, region);
-            Instant now = clock.instant();
-            Set<String> zoneSet = Set.copyOf(zones);
-            String token = null;
-            int pages = 0;
-            do {
-                final String next = token;
-                DescribeSpotPriceHistoryResponse resp = view.ec2().describeSpotPriceHistory(
-                        DescribeSpotPriceHistoryRequest.builder()
-                                .instanceTypesWithStrings(missingTypes)
-                                .productDescriptions(product)
-                                .startTime(now)
-                                .nextToken(next).build());
-                for (SpotPrice sp : resp.spotPriceHistory()) {
-                    if (!zoneSet.contains(sp.availabilityZone()) || sp.spotPrice() == null) {
-                        continue;
-                    }
-                    String pool = poolKey(sp.availabilityZone(), sp.instanceTypeAsString());
-                    if (out.containsKey(pool)) {
-                        continue; // the first entry for a pool is its latest
-                    }
-                    BigDecimal price = new BigDecimal(sp.spotPrice());
-                    if (price.signum() <= 0) {
-                        continue; // never a $0 value
-                    }
-                    PricedRate rate = PricedRate.priced(price, USD, SOURCE_SPOT, null,
-                            sp.timestamp() == null ? now : sp.timestamp());
-                    out.put(pool, rate);
-                    spotCache.put(spotCacheKey(account, region, sp.availabilityZone(), sp.instanceTypeAsString(),
-                            product), rate);
+            Map<String, PricedRate> fetched;
+            if (deadline == null) {
+                fetched = fetchSpot(account, region, zones, missingTypes, product);
+            } else {
+                // Inside a plan budget: a slow EC2 answer is abandoned at the deadline and the types stay unpriced.
+                long left = deadline - System.nanoTime();
+                if (left <= 0) {
+                    return new SpotResult(out, true);
                 }
-                token = resp.nextToken();
-                pages++;
-            } while (token != null && !token.isEmpty() && pages < MAX_SPOT_PAGES);
-            for (String type : missingTypes) {
-                for (String zone : zones) {
-                    if (!out.containsKey(poolKey(zone, type))) {
-                        spotMissCache.put(spotCacheKey(account, region, zone, type, product), Boolean.TRUE);
-                    }
+                java.util.concurrent.Future<Map<String, PricedRate>> call =
+                        callPool.submit(() -> fetchSpot(account, region, zones, missingTypes, product));
+                try {
+                    fetched = call.get(left, java.util.concurrent.TimeUnit.NANOSECONDS);
+                } catch (java.util.concurrent.TimeoutException e) {
+                    call.cancel(true);
+                    return new SpotResult(out, true);
+                } catch (InterruptedException e) {
+                    call.cancel(true);
+                    Thread.currentThread().interrupt();
+                    return new SpotResult(out, true);
+                } catch (java.util.concurrent.ExecutionException e) {
+                    throw e.getCause() instanceof RuntimeException re ? re : new IllegalStateException(e.getCause());
                 }
             }
+            fetched.forEach(out::putIfAbsent);
             clearBackoff(backoffKey);
         } catch (RuntimeException e) {
             recordFailure(backoffKey);
@@ -389,6 +382,52 @@ public class AwsEstimatePriceService implements EstimatePriceService {
         return new SpotResult(out, unavailable);
     }
 
+    private Map<String, PricedRate> fetchSpot(CloudAccount account, String region, List<String> zones,
+                                              List<String> missingTypes, String product) {
+        Map<String, PricedRate> out = new HashMap<>();
+        AwsReadOnlyView view = views.view(account, region);
+        Instant now = clock.instant();
+        Set<String> zoneSet = Set.copyOf(zones);
+        String token = null;
+        int pages = 0;
+        do {
+            final String next = token;
+            DescribeSpotPriceHistoryResponse resp = view.ec2().describeSpotPriceHistory(
+                    DescribeSpotPriceHistoryRequest.builder()
+                            .instanceTypesWithStrings(missingTypes)
+                            .productDescriptions(product)
+                            .startTime(now)
+                            .nextToken(next).build());
+            for (SpotPrice sp : resp.spotPriceHistory()) {
+                if (!zoneSet.contains(sp.availabilityZone()) || sp.spotPrice() == null) {
+                    continue;
+                }
+                String pool = poolKey(sp.availabilityZone(), sp.instanceTypeAsString());
+                if (out.containsKey(pool)) {
+                    continue; // the first entry for a pool is its latest
+                }
+                BigDecimal price = new BigDecimal(sp.spotPrice());
+                if (price.signum() <= 0) {
+                    continue; // never a $0 value
+                }
+                PricedRate rate = PricedRate.priced(price, USD, SOURCE_SPOT, null,
+                        sp.timestamp() == null ? now : sp.timestamp());
+                out.put(pool, rate);
+                spotCache.put(spotCacheKey(account, region, sp.availabilityZone(), sp.instanceTypeAsString(),
+                        product), rate);
+            }
+            token = resp.nextToken();
+            pages++;
+        } while (token != null && !token.isEmpty() && pages < MAX_SPOT_PAGES);
+        for (String type : missingTypes) {
+            for (String zone : zones) {
+                if (!out.containsKey(poolKey(zone, type))) {
+                    spotMissCache.put(spotCacheKey(account, region, zone, type, product), Boolean.TRUE);
+                }
+            }
+        }
+        return out;
+    }
     private static String poolKey(String zone, String type) {
         return zone + "|" + type;
     }

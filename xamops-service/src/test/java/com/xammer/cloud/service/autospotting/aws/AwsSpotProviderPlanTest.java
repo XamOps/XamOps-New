@@ -497,6 +497,23 @@ class AwsSpotProviderPlanTest {
         assertThat(body.estimates()).allSatisfy(e -> assertThat(e.monthlySavings()).isNull());
     }
     @Test
+    void aSpotHistoryReadDuringEligibilityIsBoundedByThePlanBudget() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        provider.typePriceBudget(java.time.Duration.ofMillis(800));
+        when(pricing.getProducts(any(GetProductsRequest.class)))
+                .thenReturn(GetProductsResponse.builder().priceList(PRODUCT).build());
+        org.mockito.Mockito.doAnswer(inv -> {
+            Thread.sleep(5_000); // far over the budget; the eligibility type read must not wait for it
+            return software.amazon.awssdk.services.ec2.model.DescribeSpotPriceHistoryResponse.builder().build();
+        }).when(aws.ec2).describeSpotPriceHistory(
+                any(software.amazon.awssdk.services.ec2.model.DescribeSpotPriceHistoryRequest.class));
+        long start = System.nanoTime();
+        PlanBody body = plan("balanced");
+        long tookMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        assertThat(tookMs).isLessThan(2_000);
+        assertThat(body.estimates()).allSatisfy(e -> assertThat(e.monthlySavings()).isNull());
+    }
+    @Test
     void candidateOnDemandLookupsRunInParallelNotOneAfterAnother() throws IOException {
         setUp(FakeAws.asg("web-asg").build());
         when(pricing.getProducts(any(GetProductsRequest.class))).thenAnswer(inv -> {
