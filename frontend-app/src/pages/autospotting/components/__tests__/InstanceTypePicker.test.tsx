@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { TypeChoice } from '../../../../api/autospottingApi';
-import InstanceTypePicker, { FEW_TYPES_HINT, sameTypes } from '../InstanceTypePicker';
+import InstanceTypePicker, { ATTRIBUTE_BASED_NOTE, FEW_TYPES_HINT, sameTypes } from '../InstanceTypePicker';
 
 const choice = (type: string, over: Partial<TypeChoice> = {}): TypeChoice => ({
   type,
@@ -87,5 +87,15 @@ describe('InstanceTypePicker', () => {
     expect(sameTypes(['a', 'b'], ['b', 'a'])).toBe(true);
     expect(sameTypes(['a'], ['a', 'b'])).toBe(false);
     expect(sameTypes(null, ['a'])).toBe(false);
+  });
+  it('is read-only with the AWS-chooses note for an attribute-based group', () => {
+    render(
+      <InstanceTypePicker choices={CHOICES} selected={['c7g.medium']} onChange={vi.fn()} originalType="c7g.medium"
+        onReset={vi.fn()} attributeBased />,
+    );
+    expect(screen.getByText(ATTRIBUTE_BASED_NOTE)).toBeInTheDocument();
+    for (const c of screen.getAllByRole('checkbox')) expect(c).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Reset to recommended' })).not.toBeInTheDocument();
+    expect(screen.queryByText(FEW_TYPES_HINT)).not.toBeInTheDocument();
   });
 });

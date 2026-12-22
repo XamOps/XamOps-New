@@ -437,6 +437,8 @@ public class AwsSpotProvider implements SpotProvider {
         o.set("burstableAdded", strings(ev.typePlan() == null ? List.of() : ev.typePlan().burstableSelected()));
         List<String> selectable = selectableTypes(ev.group(), ev);
         o.set("selectableTypes", strings(selectable));
+        // AWS chooses this group's types from its attribute requirements: the picker is read-only (PD-20a).
+        o.put("typesAttributeBased", ev.group() != null && ev.group().attributeBasedOverrides());
         String original = originalOf(ev);
         o.put("originalType", original);
         o.set("typeChoices", typeChoices(account, ev, selectable, targetOverrides, original));
@@ -560,6 +562,10 @@ public class AwsSpotProvider implements SpotProvider {
             }
         }
         n.set("overrides", strings(overrides));
+        if (g.attributeBasedOverrides()) {
+            // AWS picks types from the attribute requirements; the update keeps them and verification checks they stayed.
+            n.put("instanceRequirements", g.instanceRequirementsKey());
+        }
         String strategy = preservedStrategy(g);
         ObjectNode d = distribution("prioritized", p.base(), p.percentAboveBase(), strategy,
                 "lowest-price".equals(strategy) ? g.spotInstancePools() : null);
@@ -645,9 +651,13 @@ public class AwsSpotProvider implements SpotProvider {
                         "The custom settings could not be read.");
             }
         }
+        boolean attributeBased = ev.group() != null && ev.group().attributeBasedOverrides();
         String original = originalOf(ev);
         List<String> offered = compatibleTypes(ev, original);
         if (types == null || !types.isArray()) {
+            if (attributeBased) {
+                return null;
+            }
             if (kind != OperationKind.PROFILE_CHANGE || options == null || options.storedInstanceTypes().isEmpty()) {
                 return null;
             }
@@ -666,6 +676,12 @@ public class AwsSpotProvider implements SpotProvider {
         });
         if (chosen.isEmpty()) {
             return null;
+        }
+        if (attributeBased) {
+            // PD-20a: a concrete list cannot narrow InstanceRequirements, so an edited list would not be enforced.
+            throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "TYPES_NOT_EDITABLE_ATTRIBUTE_BASED",
+                    "AWS chooses instance types for this group from its attribute requirements, so you can't pick "
+                            + "individual types here.");
         }
         List<String> rejected = chosen.stream().filter(t -> !offered.contains(t)).toList();
         if (!rejected.isEmpty()) {

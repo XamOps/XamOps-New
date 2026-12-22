@@ -192,6 +192,8 @@ export interface PlanOptionsDoc {
   originalType?: string | null;
   /** Every type the plan can use, with facts and prices, for the type picker. */
   typeChoices?: TypeChoice[];
+  /** AWS chooses this group's types from attribute requirements (InstanceRequirements): the list is read-only. */
+  typesAttributeBased?: boolean;
 }
 
 export interface ConfirmRequest {

@@ -428,6 +428,30 @@ describe('PlanDialog', () => {
       await user.click(screen.getByRole('button', { name: 'Review selection' }));
       expect(await screen.findByText(/do not fit this group: c8g\.medium/)).toBeInTheDocument();
     });
+    it('shows the list read-only with the note for an attribute-based group, and Custom sends no types', async () => {
+      const user = userEvent.setup();
+      const abs = planDto({ body: bodyWith({ options: { ...opts(RECOMMENDED), typesAttributeBased: true } }) });
+      const fx = installFetch([
+        { method: 'POST', match: /\/plans$/, responses: [{ status: 201, body: abs }, { status: 201, body: abs }] },
+      ]);
+      renderWithProviders(
+        <PlanDialog accountId={7} row={row()} kind="ENABLE" adapter={awsAdapter} onClose={vi.fn()}
+          onConfirmed={vi.fn()} retryDelayMs={0} />,
+      );
+      await screen.findByText('What changes');
+      expect(screen.getByText(/AWS chooses instance types for this group from its attribute requirements/)).toBeInTheDocument();
+      for (const t of ['c6g.medium', 'c8g.medium']) expect(screen.getByRole('checkbox', { name: t })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: 'Reset to recommended' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled();
+      await user.click(screen.getByRole('radio', { name: /Custom/ }));
+      const form = screen.getByRole('group', { name: 'Custom profile settings' });
+      expect(within(form).queryByRole('checkbox')).not.toBeInTheDocument();
+      expect(within(form).getByText(/AWS chooses instance types/)).toBeInTheDocument();
+      await user.click(within(form).getByRole('button', { name: /Review/ }));
+      await waitFor(() => expect(fx.calls.filter(c => /\/plans$/.test(c.url))).toHaveLength(2));
+      const req = last(fx.calls.filter(c => /\/plans$/.test(c.url))).body as { custom?: { instanceTypes?: unknown } };
+      expect(req.custom?.instanceTypes ?? null).toBeNull();
+    });
     it('is replaced by the Custom form\'s own picker when Custom is chosen', async () => {
       const user = userEvent.setup();
       typesSetup([]);

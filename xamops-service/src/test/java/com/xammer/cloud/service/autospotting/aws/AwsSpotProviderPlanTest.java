@@ -676,6 +676,33 @@ class AwsSpotProviderPlanTest {
                                         .map(t -> software.amazon.awssdk.services.autoscaling.model.LaunchTemplateOverrides.builder().instanceType(t).build())
                                         .toList()).build()).build()).build());
     }
+    @Test
+    void anExplicitTypeListOnAnAttributeBasedGroupIsRefusedAndThePlanSaysAwsChooses() throws IOException {
+        setUp(FakeAws.asg("web-asg").launchTemplate((software.amazon.awssdk.services.autoscaling.model.LaunchTemplateSpecification) null)
+                .mixedInstancesPolicy(software.amazon.awssdk.services.autoscaling.model.MixedInstancesPolicy.builder()
+                        .launchTemplate(software.amazon.awssdk.services.autoscaling.model.LaunchTemplate.builder()
+                                .launchTemplateSpecification(software.amazon.awssdk.services.autoscaling.model.LaunchTemplateSpecification.builder()
+                                        .launchTemplateId("lt-0abc").version("$Default").build())
+                                .overrides(software.amazon.awssdk.services.autoscaling.model.LaunchTemplateOverrides.builder()
+                                        .instanceRequirements(software.amazon.awssdk.services.autoscaling.model.InstanceRequirements.builder()
+                                                .vCpuCount(r -> r.min(2).max(2)).memoryMiB(r -> r.min(8192).max(16384)).build())
+                                        .build()).build()).build()).build());
+        assertThatThrownBy(() -> typedPlan("conservative", "[\"m5.large\",\"m6i.large\",\"m5a.large\"]"))
+                .hasMessageContaining("attribute requirements")
+                .extracting("code").isEqualTo("TYPES_NOT_EDITABLE_ATTRIBUTE_BASED");
+        PlanBody plain = typedPlan("conservative", null);
+        assertThat(JSON.readTree(plain.optionsJson()).path("typesAttributeBased").asBoolean()).isTrue();
+        JsonNode target = JSON.readTree(plain.targetJson());
+        assertThat(target.path("instanceRequirements").asText()).isNotBlank();
+        assertThat(target.path("options").has("instanceTypes")).isFalse();
+    }
+    @Test
+    void aPlainGroupIsNotMarkedAttributeBased() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        PlanBody plain = typedPlan("conservative", null);
+        assertThat(JSON.readTree(plain.optionsJson()).path("typesAttributeBased").asBoolean()).isFalse();
+        assertThat(JSON.readTree(plain.targetJson()).has("instanceRequirements")).isFalse();
+    }
     private void typelessLaunchTemplate() {
         org.mockito.Mockito.doReturn(software.amazon.awssdk.services.ec2.model.DescribeLaunchTemplateVersionsResponse.builder()
                 .launchTemplateVersions(software.amazon.awssdk.services.ec2.model.LaunchTemplateVersion.builder()

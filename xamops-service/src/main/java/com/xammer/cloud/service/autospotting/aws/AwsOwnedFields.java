@@ -56,7 +56,14 @@ public final class AwsOwnedFields {
             bad.add("spotInstancePools");
         }
         JsonNode types = config.path("overrides");
-        if (types.isArray() && !types.isEmpty() && !live.attributeBasedOverrides()) {
+        // An attribute-based policy is verified too: its concrete overrides must be exactly the target's (no type the
+        // plan did not list was appended) and its InstanceRequirements must be the ones the plan read.
+        // Only a plan target carries the requirements key; a revert target (snapshot) is compared as before.
+        boolean planned = config.hasNonNull("instanceRequirements");
+        if (planned && !config.get("instanceRequirements").asText().equals(live.instanceRequirementsKey())) {
+            bad.add("instanceRequirements");
+        }
+        if (types.isArray() && (planned || (!types.isEmpty() && !live.attributeBasedOverrides()))) {
             TreeSet<String> want = new TreeSet<>();
             types.forEach(n -> want.add(n.asText()));
             if (!want.equals(new TreeSet<>(live.overrideTypes()))) {

@@ -125,9 +125,11 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
   const conservativeBlocked = isProfileBlocked(estimates.find(e => e.profile.toLowerCase() === 'conservative'));
   const namedProfile = flow.profile && conservativeBlocked && flow.profile === 'conservative' ? null : flow.profile;
   const selectedProfile = customPicked ? 'custom' : namedProfile;
-  const offeredTypes = body?.options?.selectableTypes ?? [];
+  // PD-20a: AWS picks the types of an attribute-based group, so no list is sent for it (Custom included).
+  const attributeBased = !!body?.options?.typesAttributeBased;
+  const offeredTypes = attributeBased ? [] : body?.options?.selectableTypes ?? [];
   const typeChoices = body?.options?.typeChoices;
-  const custom = validateCustom(customForm, desired, defaultCustomTypes(typeChoices, offeredTypes), body?.options?.originalType);
+  const custom = validateCustom(customForm, desired, attributeBased ? [] : defaultCustomTypes(typeChoices, offeredTypes), body?.options?.originalType);
   // Standard profiles (AWS): the plan's type list is editable; an edit is reviewed as its own plan, like Custom.
   const originalType = body?.options?.originalType ?? null;
   const showTypePicker =
@@ -335,12 +337,13 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
                 onChange={setTypesEdit}
                 originalType={originalType}
                 disabled={flow.creating || flow.confirming}
+                attributeBased={attributeBased}
                 onReset={() => {
                   setTypesEdit(null);
                   void flow.reviewTypes([]);
                 }}
               />
-              {typesPending && (
+              {typesPending && !attributeBased && (
                 <button
                   type="button"
                   onClick={() => typesEdit && void flow.reviewTypes(typesEdit)}
@@ -418,6 +421,7 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
                   onChange={setCustomForm}
                   offeredTypes={offeredTypes}
                   typeChoices={typeChoices}
+                  attributeBased={attributeBased}
                   originalType={body?.options?.originalType}
                   error={custom.error}
                   reviewed={customReviewed}

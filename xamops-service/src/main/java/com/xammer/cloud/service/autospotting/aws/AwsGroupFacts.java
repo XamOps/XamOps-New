@@ -28,6 +28,7 @@ public record AwsGroupFacts(
         boolean mixedInstancesPolicy,
         List<String> overrideTypes,
         boolean attributeBasedOverrides,
+        String instanceRequirementsKey,
         Integer onDemandBase,
         Integer onDemandPercentageAboveBase,
         String onDemandAllocationStrategy,
@@ -119,6 +120,7 @@ public record AwsGroupFacts(
         boolean mixed = false;
         List<String> overrides = new ArrayList<>();
         boolean abs = false;
+        StringBuilder requirements = new StringBuilder();
         InstancesDistribution dist = null;
         MixedInstancesPolicy mip = g.mixedInstancesPolicy();
         if (mip != null) {
@@ -132,6 +134,7 @@ public record AwsGroupFacts(
                     }
                     if (o.instanceRequirements() != null) {
                         abs = true;
+                        requirements.append(o.instanceRequirements()).append('\n');
                     }
                 }
             }
@@ -155,7 +158,7 @@ public record AwsGroupFacts(
         g.suspendedProcesses().forEach(p -> suspended.add(p.processName()));
         return new AwsGroupFacts(
                 region, g.autoScalingGroupName(), g.autoScalingGroupARN(), g.launchConfigurationName(), lt, mixed,
-                overrides, abs,
+                overrides, abs, abs ? requirementsKey(requirements.toString()) : null,
                 dist == null ? null : dist.onDemandBaseCapacity(),
                 dist == null ? null : dist.onDemandPercentageAboveBaseCapacity(),
                 dist == null ? null : dist.onDemandAllocationStrategy(),
@@ -177,6 +180,19 @@ public record AwsGroupFacts(
                 g.terminationPolicies(), suspended, instances);
     }
 
+    /**
+     * A short digest of the attribute-based overrides' InstanceRequirements, in policy order: the plan stores it in
+     * the target so verification can prove an update left the customer's attribute requirements as they were.
+     */
+    static String requirementsKey(String requirements) {
+        try {
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(requirements.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(h, 0, 12);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
     private static LtSpec spec(LaunchTemplateSpecification s) {
         return s == null ? null : new LtSpec(s.launchTemplateId(), s.launchTemplateName(), s.version());
     }

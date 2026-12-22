@@ -832,19 +832,94 @@ class AwsConfirmedOpsIT {
             addSpot(h);
             UUID op = h.planAndConfirm(typedRequest(OperationKind.PROFILE_CHANGE, "aggressive",
                     "[\"m6a.large\",\"m5.large\",\"r5.large\"]", desired));
-            assertThat(h.runToEnd(op)).as("apply error " + h.opError()).isEqualTo("SUCCEEDED");
+            assertThat(h.runToEnd(op)).as("apply error " + opErrorOf(h, op)).isEqualTo("SUCCEEDED");
             assertThat(types(h.f.group().mixedInstancesPolicy().launchTemplate().overrides()))
                     .containsExactly("m5.large", "m6a.large", "r5.large");
             UUID revert = h.planAndConfirm(new PlanRequest(new GroupRef(Provider.AWS, 7L, FakeAws.REGION + "/web-asg", null),
                     OperationKind.REVERT, null, new PlanOptions(null, h.jdbc.queryForObject(
                     "SELECT desired_config::text FROM spot_group WHERE id = ?", String.class, h.f.groupId), true)));
-            assertThat(h.runToEnd(revert)).as("revert error " + h.opError()).isEqualTo("SUCCEEDED");
+            h.f.spotInstances.clear(); // the drain replaced the Spot instances with On-Demand ones
+            assertThat(h.runToEnd(revert)).as("revert error " + opErrorOf(h, revert)).isEqualTo("SUCCEEDED");
             assertThat(h.groupState()).isEqualTo("REVERTED");
             var live = h.f.group();
             assertThat(live.mixedInstancesPolicy() == null || types(live.mixedInstancesPolicy().launchTemplate().overrides())
                     .stream().noneMatch(t -> t.equals("m6a.large") || t.equals("r5.large")))
                     .as("the edited types are gone from the group").isTrue();
         }
+    }
+    // ---- attribute-based groups: AWS chooses the types, so no edited list is sent and verification still runs ----
+    private static final LaunchTemplateOverrides REQUIREMENTS = requirements(2);
+    private static LaunchTemplateOverrides requirements(int vcpu) {
+        return LaunchTemplateOverrides.builder().instanceRequirements(
+                software.amazon.awssdk.services.autoscaling.model.InstanceRequirements.builder()
+                        .vCpuCount(r -> r.min(vcpu).max(vcpu)).memoryMiB(r -> r.min(8192).max(16384)).build()).build();
+    }
+    @Test
+    void anEditedTypeListForAnAttributeBasedGroupIsRefusedBeforeAnyWrite() {
+        String desired = desiredWith(List.of("m5.large"), "");
+        try (AwsOpsHarness h = new AwsOpsHarness(converted(List.of(CUSTOMER_PLAIN, REQUIREMENTS), null),
+                GroupState.ACTIVE, "MANAGED", desired, null, null, null)) {
+            addSpot(h);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> h.planAndConfirm(typedRequest(
+                            OperationKind.PROFILE_CHANGE, "aggressive", "[\"m5.large\",\"m6a.large\",\"r5.large\"]", desired)))
+                    .isInstanceOfSatisfying(com.xammer.cloud.service.autospotting.core.AutoSpottingApiException.class,
+                            e -> assertThat(e.getCode()).isEqualTo("TYPES_NOT_EDITABLE_ATTRIBUTE_BASED"));
+            assertThat(h.f.updates).isEmpty();
+        }
+    }
+    @Test
+    void aStandardProfileOnAnAttributeBasedGroupSendsNoChosenTypesAndKeepsTheRequirements() {
+        String desired = desiredWith(List.of("m5.large"),
+                ",\"options\":{\"instanceTypes\":[\"m5.large\",\"m6a.large\",\"m5a.large\"]}");
+        try (AwsOpsHarness h = new AwsOpsHarness(converted(List.of(CUSTOMER_PLAIN, REQUIREMENTS), null),
+                GroupState.ACTIVE, "MANAGED", desired, null, null, null)) {
+            addSpot(h);
+            UUID op = h.planAndConfirm(typedRequest(OperationKind.PROFILE_CHANGE, "aggressive", null, desired));
+            assertThat(h.runToEnd(op)).as("op error " + opErrorOf(h, op)).isEqualTo("SUCCEEDED");
+            for (UpdateAutoScalingGroupRequest r : h.f.updates) {
+                if (sentOverrides(r) != null) {
+                    assertThat(sentOverrides(r)).containsExactly(CUSTOMER_PLAIN, REQUIREMENTS);
+                }
+            }
+            var live = h.f.group().mixedInstancesPolicy().launchTemplate().overrides();
+            assertThat(live).containsExactly(CUSTOMER_PLAIN, REQUIREMENTS);
+            assertThat(h.jdbc.queryForObject("SELECT coalesce(desired_config->'options'->>'instanceTypes','none')"
+                    + " FROM spot_group WHERE id = ?", String.class, h.f.groupId)).isEqualTo("none");
+            assertThat(h.jdbc.queryForObject("SELECT desired_config->>'instanceRequirements' FROM spot_group"
+                    + " WHERE id = ?", String.class, h.f.groupId))
+                    .isEqualTo(AwsGroupFacts.from(FakeAws.REGION, h.f.group()).instanceRequirementsKey());
+        }
+    }
+    @Test
+    void verificationOfAnAttributeBasedGroupFailsWhenItsRequirementsChanged() {
+        String desired = desiredWith(List.of("m5.large"), "");
+        try (AwsOpsHarness h = new AwsOpsHarness(converted(List.of(CUSTOMER_PLAIN, REQUIREMENTS), null),
+                GroupState.ACTIVE, "MANAGED", desired, null, null, null)) {
+            addSpot(h);
+            org.mockito.Mockito.doAnswer(inv -> {
+                UpdateAutoScalingGroupRequest r = inv.getArgument(0);
+                h.f.updates.add(r);
+                h.f.applyUpdate(r);
+                var g = h.f.group();
+                // The live group ends up launching from wider requirements than the plan read.
+                h.f.replaceGroup(g.toBuilder().mixedInstancesPolicy(g.mixedInstancesPolicy().toBuilder()
+                        .launchTemplate(g.mixedInstancesPolicy().launchTemplate().toBuilder()
+                                .overrides(CUSTOMER_PLAIN, requirements(4)).build()).build()).build());
+                return software.amazon.awssdk.services.autoscaling.model.UpdateAutoScalingGroupResponse.builder().build();
+            }).when(h.f.write).updateAutoScalingGroup(org.mockito.ArgumentMatchers.any(UpdateAutoScalingGroupRequest.class));
+            UUID op = h.planAndConfirm(typedRequest(OperationKind.PROFILE_CHANGE, "aggressive", null, desired));
+            h.runToEnd(op);
+            assertThat(h.f.updates).isNotEmpty();
+            // Verification reads the group again, sees the requirements changed and fails the step; the op then
+            // puts the previous mix back instead of reporting the planned target as applied.
+            assertThat(h.jdbc.queryForList("SELECT seq || ':' || name || ':' || status || ':' || coalesce(output::text, '')"
+                    + " FROM spot_operation_step WHERE operation_id = ? AND name = 'VERIFY_TARGET' ORDER BY seq",
+                    String.class, op).get(0)).contains("VERIFY_TARGET:FAILED");
+
+        }
+    }
+    private static String opErrorOf(AwsOpsHarness h, UUID op) {
+        return h.jdbc.queryForObject("SELECT coalesce(error_code, '') FROM spot_operation WHERE id = ?", String.class, op);
     }
     /** A plain override of the original type (no weight), the group's own single override. */
     private static final LaunchTemplateOverrides CUSTOMER_PLAIN = override("m5.large", null);

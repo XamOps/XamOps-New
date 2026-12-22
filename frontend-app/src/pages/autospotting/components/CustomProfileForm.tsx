@@ -1,7 +1,7 @@
 import React from 'react';
 import type { CustomSettings, TypeChoice } from '../../../api/autospottingApi';
-import { BTN_SECONDARY, FIELD_LABEL, INPUT, MUTED } from './theme';
-import InstanceTypePicker, { choicesFrom, selectedFrom } from './InstanceTypePicker';
+import { BTN_SECONDARY, FIELD_LABEL, INPUT, MUTED, Notice } from './theme';
+import InstanceTypePicker, { ATTRIBUTE_BASED_NOTE, choicesFrom, selectedFrom } from './InstanceTypePicker';
 
 export const MIN_CUSTOM_TYPES = 2;
 
@@ -68,10 +68,12 @@ interface Props {
   reviewed: boolean;
   busy: boolean;
   onReview: () => void;
+  /** AWS chooses this group's types (attribute requirements): no picker, a note instead. */
+  attributeBased?: boolean;
 }
 
 /** The Custom profile's settings (design-ux-ops.md 3.x): they are reviewed as a plan, never applied directly. */
-export const CustomProfileForm: React.FC<Props> = ({ values, onChange, offeredTypes, typeChoices, originalType, error, reviewed, busy, onReview }) => {
+export const CustomProfileForm: React.FC<Props> = ({ values, onChange, offeredTypes, typeChoices, originalType, error, reviewed, busy, onReview, attributeBased }) => {
   const chosen = values.types ?? defaultCustomTypes(typeChoices, offeredTypes);
   return (
     <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3" aria-label="Custom profile settings" role="group">
@@ -100,6 +102,11 @@ export const CustomProfileForm: React.FC<Props> = ({ values, onChange, offeredTy
       <p className={`mt-2 text-[12px] ${MUTED}`}>
         The base is always On-Demand. Above it, this share stays On-Demand and the rest runs on Spot.
       </p>
+      {attributeBased && (
+        <Notice tone="info" className="mt-3">
+          {ATTRIBUTE_BASED_NOTE}
+        </Notice>
+      )}
       {offeredTypes.length > 0 && (
         <fieldset className="mt-3">
           <legend className={FIELD_LABEL}>Instance types</legend>

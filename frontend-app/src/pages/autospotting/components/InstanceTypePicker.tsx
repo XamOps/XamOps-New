@@ -7,6 +7,8 @@ import { BTN_SECONDARY, CHECKBOX, MUTED, Notice, TABLE, TD_SM, TH_SM, THEAD_ROW,
 export const FEW_TYPES_HINT_BELOW = 3;
 export const FEW_TYPES_HINT =
   'Fewer than 3 instance types lowers the chance of getting Spot capacity. The plan will ask you to acknowledge this.';
+export const ATTRIBUTE_BASED_NOTE =
+  "AWS chooses instance types for this group from its attribute requirements, so you can't pick individual types here.";
 export const NO_INTERRUPTION_DATA = 'Interruption frequency is not shown: AWS does not publish it through an API XamOps can read.';
 
 /** Choices from the plan, or bare rows for a list of type names (an older plan without facts). */
@@ -49,6 +51,8 @@ interface Props {
   /** Shown when given: go back to the type selector's own list. */
   onReset?: () => void;
   caption?: string;
+  /** AWS chooses the types (attribute requirements): the list is shown read-only with the note. */
+  attributeBased?: boolean;
 }
 
 /**
@@ -56,7 +60,9 @@ interface Props {
  * vCPU, memory, architecture, Spot and On-Demand price. The group's own type stays and cannot be removed.
  * The server checks the list again when the plan is made.
  */
-export const InstanceTypePicker: React.FC<Props> = ({ choices, selected, onChange, originalType, disabled, onReset, caption = 'Instance types' }) => {
+export const InstanceTypePicker: React.FC<Props> = ({ choices, selected, onChange, originalType, disabled: disabledProp, onReset: onResetProp, caption = 'Instance types', attributeBased }) => {
+  const disabled = disabledProp || attributeBased;
+  const onReset = attributeBased ? undefined : onResetProp;
   const toggle = (t: string) => {
     if (t === originalType) return;
     onChange(selected.includes(t) ? selected.filter(x => x !== t) : [...selected, t]);
@@ -125,7 +131,12 @@ export const InstanceTypePicker: React.FC<Props> = ({ choices, selected, onChang
           </button>
         )}
       </div>
-      {selected.length < FEW_TYPES_HINT_BELOW && (
+      {attributeBased && (
+        <Notice tone="info" className="mt-2">
+          {ATTRIBUTE_BASED_NOTE}
+        </Notice>
+      )}
+      {!attributeBased && selected.length < FEW_TYPES_HINT_BELOW && (
         <Notice tone="warning" className="mt-2">
           {FEW_TYPES_HINT}
         </Notice>
