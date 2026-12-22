@@ -484,6 +484,22 @@ public class AwsSpotProvider implements SpotProvider {
         }
         return PricedRate.unavailable(AwsEstimatePriceService.SOURCE_OD);
     }
+    /** Spot lookup inside the shared pricing budget; past it the estimate is "Not priced". */
+    private PricedRate spotWithin(CloudAccount account, PriceKey key, long deadline) {
+        java.util.concurrent.Future<PricedRate> f = TYPE_PRICE_POOL.submit(() -> prices.spot(account, key));
+        try {
+            PricedRate r = f.get(Math.max(deadline - System.nanoTime(), 0), java.util.concurrent.TimeUnit.NANOSECONDS);
+            return r == null ? PricedRate.unavailable(AwsEstimatePriceService.SOURCE_SPOT) : r;
+        } catch (java.util.concurrent.TimeoutException e) {
+            f.cancel(true);
+        } catch (InterruptedException e) {
+            f.cancel(true);
+            Thread.currentThread().interrupt();
+        } catch (java.util.concurrent.ExecutionException | RuntimeException e) {
+            // fall through: Not priced
+        }
+        return PricedRate.unavailable(AwsEstimatePriceService.SOURCE_SPOT);
+    }
     /** One entry per selectable type: facts, Spot and On-Demand price (null = not priced), and whether it is picked. */
     private ArrayNode typeChoices(CloudAccount account, AwsEligibilityEvaluator.Evaluation ev, List<String> selectable,
                                   List<String> targetOverrides, String original, long deadline) {
@@ -888,7 +904,7 @@ public class AwsSpotProvider implements SpotProvider {
         List<BigDecimal> spots = new ArrayList<>();
         Instant spotAsOf = null;
         for (String az : g.availabilityZones()) {
-            PricedRate s = prices.spot(account, new PriceKey(g.region(), az, type, platform, "Shared"));
+            PricedRate s = spotWithin(account, new PriceKey(g.region(), az, type, platform, "Shared"), priceDeadline);
             if (!s.priced()) {
                 return new PlanBody.Estimate(profile, null, "[]");
             }

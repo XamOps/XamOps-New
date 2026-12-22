@@ -480,6 +480,23 @@ class AwsSpotProviderPlanTest {
         assertThat(body.estimates()).allSatisfy(e -> assertThat(e.monthlySavings()).isNull());
     }
     @Test
+    void aSlowEmptySpotHistoryStaysInsideTheSharedPlanBudgetAndEstimatesAreNotPriced() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        provider.typePriceBudget(java.time.Duration.ofMillis(800));
+        when(pricing.getProducts(any(GetProductsRequest.class)))
+                .thenReturn(GetProductsResponse.builder().priceList(PRODUCT).build());
+        org.mockito.Mockito.doAnswer(inv -> {
+            Thread.sleep(500); // a successful but empty answer, once per estimate profile
+            return software.amazon.awssdk.services.ec2.model.DescribeSpotPriceHistoryResponse.builder().build();
+        }).when(aws.ec2).describeSpotPriceHistory(
+                any(software.amazon.awssdk.services.ec2.model.DescribeSpotPriceHistoryRequest.class));
+        long start = System.nanoTime();
+        PlanBody body = plan("balanced");
+        long tookMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        assertThat(tookMs).isLessThan(1_400);
+        assertThat(body.estimates()).allSatisfy(e -> assertThat(e.monthlySavings()).isNull());
+    }
+    @Test
     void candidateOnDemandLookupsRunInParallelNotOneAfterAnother() throws IOException {
         setUp(FakeAws.asg("web-asg").build());
         when(pricing.getProducts(any(GetProductsRequest.class))).thenAnswer(inv -> {

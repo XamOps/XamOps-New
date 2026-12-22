@@ -77,6 +77,9 @@ public class AwsEstimatePriceService implements EstimatePriceService {
     private static final Duration NOT_PRICED_TTL = Duration.ofSeconds(60);
     private final Cache<String, PricedRate> notPricedCache = Caffeine.newBuilder()
             .maximumSize(20_000).expireAfterWrite(NOT_PRICED_TTL).build();
+    /** A pool the Spot history answered with no price is remembered briefly, so repeats don't re-call EC2. */
+    private final Cache<String, Boolean> spotMissCache = Caffeine.newBuilder()
+            .maximumSize(50_000).expireAfterWrite(NOT_PRICED_TTL).build();
     private final Map<String, Backoff> backoffs = new ConcurrentHashMap<>();
 
     private record Backoff(Instant until, Duration delay) {
@@ -320,7 +323,7 @@ public class AwsEstimatePriceService implements EstimatePriceService {
                 PricedRate c = spotCache.getIfPresent(spotCacheKey(account, region, zone, type, product));
                 if (c != null) {
                     out.put(poolKey(zone, type), c);
-                } else {
+                } else if (spotMissCache.getIfPresent(spotCacheKey(account, region, zone, type, product)) == null) {
                     allCached = false;
                 }
             }
@@ -371,6 +374,13 @@ public class AwsEstimatePriceService implements EstimatePriceService {
                 token = resp.nextToken();
                 pages++;
             } while (token != null && !token.isEmpty() && pages < MAX_SPOT_PAGES);
+            for (String type : missingTypes) {
+                for (String zone : zones) {
+                    if (!out.containsKey(poolKey(zone, type))) {
+                        spotMissCache.put(spotCacheKey(account, region, zone, type, product), Boolean.TRUE);
+                    }
+                }
+            }
             clearBackoff(backoffKey);
         } catch (RuntimeException e) {
             recordFailure(backoffKey);
