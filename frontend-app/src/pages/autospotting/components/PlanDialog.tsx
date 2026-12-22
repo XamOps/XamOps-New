@@ -139,7 +139,8 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
   const shownTypes = typesEdit ?? planTypes;
   const typesPending = showTypePicker && typesEdit !== null && !sameTypes(typesEdit, planTypes);
   /** The list a re-plan carries over: an edit, else the list the current plan was made with. */
-  const carriedTypes = typesEdit ?? flow.typesUsed;
+  const carriedTypes =
+    typesEdit ?? (flow.profile === 'custom' ? flow.customUsed?.instanceTypes ?? null : flow.typesUsed);
   const customReviewed = flow.profile === 'custom' && sameCustom(flow.customUsed, custom.settings);
   const selectedBlocked = selectedProfile
     ? isProfileBlocked(estimates.find(e => e.profile.toLowerCase() === selectedProfile))

@@ -412,6 +412,24 @@ describe('PlanDialog', () => {
       expect(req.profileId).toBe('balanced');
       expect(req.options).toEqual({ instanceTypes: [...RECOMMENDED, 'c8g.medium'] });
     });
+    it('a list reviewed in Custom is carried into a named-profile re-plan', async () => {
+      const user = userEvent.setup();
+      const customPlan = planDto({ planId: 'p-2', version: 2, body: bodyWith({ options: opts(['c7g.medium', 'c6g.medium', 'c8g.medium']) }) });
+      const fx = typesSetup([{ status: 201, body: customPlan }, { status: 201, body: first }]);
+      await screen.findByText('What changes');
+      await user.click(screen.getByRole('radio', { name: /Custom/ }));
+      const form = screen.getByRole('group', { name: 'Custom profile settings' });
+      await user.click(within(form).getByRole('checkbox', { name: 'c8g.medium' }));
+      await user.click(within(form).getByRole('checkbox', { name: 'c6gd.medium' }));
+      await user.click(within(form).getByRole('checkbox', { name: 'm6g.medium' }));
+      await user.click(within(form).getByRole('button', { name: /Review/ }));
+      await waitFor(() => expect(plans(fx)).toHaveLength(2));
+      await user.click(screen.getByRole('radio', { name: /Balanced/ }));
+      await waitFor(() => expect(plans(fx)).toHaveLength(3));
+      const req = last(plans(fx)).body as Record<string, unknown>;
+      expect(req.profileId).toBe('balanced');
+      expect(req.options).toEqual({ instanceTypes: ['c7g.medium', 'c6g.medium', 'c8g.medium'] });
+    });
     it('Reset to recommended sends an empty list', async () => {
       const user = userEvent.setup();
       const fx = typesSetup([{ status: 201, body: first }]);

@@ -440,8 +440,10 @@ public class AwsPlanReader {
     public TypePlan types(CloudAccount account, AwsReadOnlyView view, AwsGroupFacts g, AwsLaunchInfo launch,
                           AwsTypeSelector selector) {
         String originalType = launch.instanceType();
-        if (originalType == null && !g.overrideTypes().isEmpty()) {
-            // A typeless mixed policy: the first ordered override is the prioritized On-Demand type.
+        if (!g.overrideTypes().isEmpty() && (originalType == null
+                || (g.mixedInstancesPolicy() && !g.attributeBasedOverrides()))) {
+            // A mixed policy with explicit overrides: the first ordered override is the prioritized On-Demand type,
+            // whatever the launch template names.
             originalType = g.overrideTypes().get(0);
         }
         if (originalType == null && !g.instances().isEmpty()) {

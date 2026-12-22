@@ -727,6 +727,14 @@ class AwsSpotProviderPlanTest {
                 .hasMessageContaining("m6i.large").extracting("code").isEqualTo("INSTANCE_TYPES_INVALID");
     }
     @Test
+    void aConcreteMixedPolicyLocksTheFirstOrderedOverrideNotTheTemplateType() throws IOException {
+        mixedPolicyWithOverrides("m6i.large", "m5.large"); // the template type is m5.large
+        JsonNode options = JSON.readTree(typedPlan("conservative", "[\"m6i.large\",\"m5a.large\",\"m5n.large\"]").optionsJson());
+        assertThat(options.path("originalType").asText()).isEqualTo("m6i.large");
+        assertThatThrownBy(() -> typedPlan("conservative", "[\"m5a.large\",\"m5n.large\",\"m6a.large\"]"))
+                .hasMessageContaining("m6i.large").extracting("code").isEqualTo("INSTANCE_TYPES_INVALID");
+    }
+    @Test
     void aBurstableTypeIsOnlyEligibleWithTheBurstableOption() {
         setUp(FakeAws.asg("web-asg").build());
         assertThatThrownBy(() -> typedPlan("conservative", "[\"m5.large\",\"t3.large\"]"))

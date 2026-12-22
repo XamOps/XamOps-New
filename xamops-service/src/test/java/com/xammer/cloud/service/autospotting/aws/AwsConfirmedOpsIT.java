@@ -793,6 +793,24 @@ class AwsConfirmedOpsIT {
         }
     }
     @Test
+    void aMixedPolicyWhoseFirstOverrideDiffersFromTheTemplateTypeKeepsThatOverrideFirst() {
+        // The launch template names m5.large; the live On-Demand priority is the first ordered override, m6i.large.
+        // The edit drops m5.large: on the base commit that was refused as "keep the current type (m5.large)".
+        String desired = desiredWith(List.of("m6i.large", "m5.large"), "");
+        try (AwsOpsHarness h = new AwsOpsHarness(converted(List.of(override("m6i.large", null), CUSTOMER_PLAIN), null),
+                GroupState.ACTIVE, "MANAGED", desired, null, null, null)) {
+            addSpot(h);
+            UUID op = h.planAndConfirm(typedRequest(OperationKind.PROFILE_CHANGE, "aggressive",
+                    "[\"m5a.large\",\"m6i.large\",\"m5n.large\"]", desired));
+            assertThat(h.runToEnd(op)).as("op error " + opErrorOf(h, op)).isEqualTo("SUCCEEDED");
+            List<UpdateAutoScalingGroupRequest> withTypes = h.f.updates.stream().filter(r -> sentOverrides(r) != null).toList();
+            assertThat(withTypes).hasSize(1);
+            assertThat(types(sentOverrides(withTypes.get(0)))).containsExactly("m6i.large", "m5a.large", "m5n.large");
+            assertThat(withTypes.get(0).mixedInstancesPolicy().instancesDistribution().onDemandAllocationStrategy())
+                    .isEqualTo("prioritized");
+        }
+    }
+    @Test
     void aRuleBreakingTypeIsRefusedAndNothingIsSent() {
         String desired = desiredWith(List.of("m5.large"), "");
         try (AwsOpsHarness h = new AwsOpsHarness(converted(List.of(CUSTOMER_PLAIN), null), GroupState.ACTIVE, "MANAGED",
