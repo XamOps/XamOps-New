@@ -617,6 +617,51 @@ export const saveCommitmentSettings = (
 /** `from` and `to` are `YYYY-MM-DD` (UTC days); the default is the last 30 days, the maximum 92. */
 export const getAnalytics = (accountId: number, range: { from?: string; to?: string } = {}): Promise<Analytics> =>
   request('GET', `${V2}/accounts/${accountId}/analytics${query(range)}`);
+/** The Analytics tab aggregates (running instances, interruptions, heatmap, mix, events). */
+export interface InsightsDay { day: string; spot: number; onDemand: number; interruptions: number; rebalance: number }
+export interface InsightsHeatCell { instanceType: string; zone: string; interruptions: number; rebalance: number }
+export interface InsightsMixRow { instanceType: string; lifecycle: string; instanceHours: number }
+export interface InsightsGroupRow {
+  groupId: string;
+  groupKey: string;
+  state: string | null;
+  instanceTypes: string[];
+  spotNow: number | null;
+  onDemandNow: number | null;
+  lastInterruptionAt: string | null;
+  inFallback: boolean;
+}
+export interface InsightsEvent {
+  id: number;
+  occurredAt: string;
+  groupId: string;
+  groupKey: string;
+  eventType: string;
+  outcome: string;
+  instanceId: string | null;
+  instanceType: string | null;
+  zone: string | null;
+  lifecycle: string | null;
+  source: string;
+}
+export interface AnalyticsInsights {
+  from: string;
+  to: string;
+  hasEvents: boolean;
+  eventsDelivered: boolean;
+  truncated: boolean;
+  spotShare: number | null;
+  spotHours: number;
+  onDemandHours: number;
+  fallback: { count: number; hours: number };
+  days: InsightsDay[];
+  heatmap: InsightsHeatCell[];
+  mix: InsightsMixRow[];
+  groups: InsightsGroupRow[];
+  events: InsightsEvent[];
+}
+export const getAnalyticsInsights = (accountId: number, range: { from?: string; to?: string } = {}): Promise<AnalyticsInsights> =>
+  request('GET', `${V2}/accounts/${accountId}/analytics/insights${query(range)}`);
 export const getAudit = (
   accountId: number,
   opts: { groupId?: string; from?: string; to?: string; limit?: number } = {},

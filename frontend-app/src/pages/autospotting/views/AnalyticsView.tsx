@@ -5,6 +5,8 @@
  */
 import React, { useState } from 'react';
 import { useAnalytics } from '../../../hooks/autospotting/useAnalytics';
+import { useAnalyticsInsights } from '../../../hooks/autospotting/useAnalyticsInsights';
+import AnalyticsInsightsPanel from '../components/AnalyticsInsightsPanel';
 import type { AnalyticsFigures } from '../../../api/autospottingApi';
 import { AutoSpottingApiError } from '../../../api/autospottingApi';
 import { RANGE_OPTIONS, lastDays } from './dateRange';
@@ -61,6 +63,7 @@ const AnalyticsView: React.FC<{ accountId: number | null }> = ({ accountId }) =>
   const [days, setDays] = useState<number>(30);
   const { from, to } = lastDays(days);
   const q = useAnalytics(accountId, from, to);
+  const insights = useAnalyticsInsights(accountId, from, to);
 
   if (accountId === null) {
     return <EmptyState icon="mdi:account-search-outline" title="Select an AWS account to see its analytics." />;
@@ -125,6 +128,7 @@ const AnalyticsView: React.FC<{ accountId: number | null }> = ({ accountId }) =>
             </tbody>
           </table>
         </div>
+        {insights.data && <AnalyticsInsightsPanel data={insights.data} />}
         {!allMissing && data.groups.length === 0 && (
           <EmptyState icon="mdi:chart-line" title="No Spot events in this range." />
         )}

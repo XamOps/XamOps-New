@@ -1,0 +1,96 @@
+package com.xammer.cloud.controller.autospotting;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xammer.cloud.controller.autospotting.AnalyticsInsightsController.Interval;
+import com.xammer.cloud.controller.autospotting.AnalyticsInsightsController.Transition;
+import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto;
+import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.EventRow;
+import com.xammer.cloud.repository.autospotting.SpotGroupRepository;
+import com.xammer.cloud.security.ClientUserDetails;
+import com.xammer.cloud.security.CloudAccountAccessService;
+import com.xammer.cloud.service.autospotting.core.AutoSpottingApiException;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+/** The Analytics tab aggregates: instance-hours by lifecycle, daily series, heatmap, fallback, access and range. */
+class AnalyticsInsightsControllerTest {
+    private static final Instant FROM = Instant.parse("2026-12-20T00:00:00Z");
+    private static final Instant TO = Instant.parse("2026-12-23T00:00:00Z");
+    private static final Instant NOW = Instant.parse("2026-12-22T12:00:00Z");
+    private static final UUID G = UUID.randomUUID();
+    private static EventRow ev(String type, String it, String zone, String at, String source) {
+        return new EventRow(1, Instant.parse(at), G, "ap-south-1/web", type, "x", "i-1", it, zone, "spot", source);
+    }
+    @Test
+    void instanceHoursSplitByLifecycleDayAndShare() {
+        List<Interval> iv = List.of(
+                new Interval("c5a.large", "spot", Instant.parse("2026-12-21T12:00:00Z"), null),
+                new Interval("m5.large", "on-demand", Instant.parse("2026-12-19T00:00:00Z"), Instant.parse("2026-12-21T00:00:00Z")));
+        AnalyticsInsightsDto d = AnalyticsInsightsController.compute(FROM, TO, NOW, List.of(), iv, List.of(), List.of(), true);
+        assertThat(d.spotHours()).isEqualTo(24.0);        // 21 Dec 12:00 to 22 Dec 12:00
+        assertThat(d.onDemandHours()).isEqualTo(24.0);    // clipped to the range start: 20 Dec 00:00 to 21 Dec 00:00
+        assertThat(d.spotShare()).isEqualTo(50.0);
+        assertThat(d.days()).extracting(x -> x.day()).containsExactly("2026-12-20", "2026-12-21", "2026-12-22");
+        assertThat(d.days().get(0).onDemand()).isEqualTo(1.0);
+        assertThat(d.days().get(1).spot()).isEqualTo(0.5);
+        assertThat(d.days().get(2).spot()).isEqualTo(1.0); // today averaged over the 12 elapsed hours
+        assertThat(d.mix()).extracting(m -> m.instanceType() + "/" + m.lifecycle()).containsExactlyInAnyOrder(
+                "c5a.large/spot", "m5.large/on-demand");
+    }
+    @Test
+    void noInstanceHoursIsNullShareNeverZero() {
+        AnalyticsInsightsDto d = AnalyticsInsightsController.compute(FROM, TO, NOW, List.of(), List.of(), List.of(), List.of(), false);
+        assertThat(d.spotShare()).isNull();
+        assertThat(d.hasEvents()).isFalse();
+    }
+    @Test
+    void theHeatmapCountsInterruptionsAndRebalanceByTypeAndZone() {
+        List<EventRow> evs = List.of(
+                ev("INTERRUPTION_WARNING", "c5a.large", "ap-south-1a", "2026-12-22T07:43:00Z", "EVENT"),
+                ev("INTERRUPTION_WARNING", "c5a.large", "ap-south-1a", "2026-12-21T07:43:00Z", "EVENT"),
+                ev("REBALANCE_RECOMMENDATION", "c5a.large", "ap-south-1b", "2026-12-21T01:00:00Z", "POLL"),
+                ev("LAUNCH", "c5a.large", "ap-south-1a", "2026-12-21T01:00:00Z", "SWEEP"));
+        AnalyticsInsightsDto d = AnalyticsInsightsController.compute(FROM, TO, NOW, evs, List.of(), List.of(), List.of(), true);
+        assertThat(d.heatmap()).hasSize(2);
+        assertThat(d.heatmap()).anySatisfy(c -> {
+            assertThat(c.zone()).isEqualTo("ap-south-1a");
+            assertThat(c.interruptions()).isEqualTo(2);
+            assertThat(c.rebalance()).isZero();
+        });
+        assertThat(d.days().get(1).interruptions()).isEqualTo(1);
+        assertThat(d.days().get(1).rebalance()).isEqualTo(1);
+        assertThat(d.eventsDelivered()).isTrue();
+        assertThat(d.events()).hasSize(4);
+    }
+    @Test
+    void fallbackCountsEntriesAndHoursClippedToTheRange() {
+        List<Transition> t = List.of(
+                new Transition("FALLBACK", Instant.parse("2026-12-21T00:00:00Z"), Instant.parse("2026-12-21T06:00:00Z")),
+                new Transition("ACTIVE", Instant.parse("2026-12-21T06:00:00Z"), null));
+        AnalyticsInsightsDto d = AnalyticsInsightsController.compute(FROM, TO, NOW, List.of(), List.of(), t, List.of(), true);
+        assertThat(d.fallback().count()).isEqualTo(1);
+        assertThat(d.fallback().hours()).isEqualTo(6.0);
+    }
+    @Test
+    void accessAndRangeRulesMatchTheAnalyticsEndpoint() {
+        CloudAccountAccessService access = mock(CloudAccountAccessService.class);
+        AnalyticsInsightsController c = new AnalyticsInsightsController(access, mock(SpotGroupRepository.class),
+                mock(JdbcTemplate.class), new ObjectMapper(), Clock.fixed(NOW, ZoneOffset.UTC));
+        ClientUserDetails user = new ClientUserDetails("o", "x", List.of(new SimpleGrantedAuthority("ROLE_USER")), 7L, 100L, "t");
+        when(access.requireAccess(user, 99L)).thenThrow(new AccessDeniedException("no"));
+        assertThatThrownBy(() -> c.insights(99L, null, null, user)).isInstanceOf(AccessDeniedException.class);
+        when(access.requireAccess(user, 7L)).thenReturn(new com.xammer.cloud.domain.CloudAccount());
+        assertThatThrownBy(() -> c.insights(7L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 1), user))
+                .isInstanceOf(AutoSpottingApiException.class);
+    }
+}

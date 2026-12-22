@@ -1,0 +1,48 @@
+package com.xammer.cloud.dto.autospotting.v2;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+/**
+ * The Analytics tab's aggregates for {@code [from, to)}: daily running instances and interruptions, the
+ * interruption heatmap by instance type and zone, the instance-hour mix, the fallback figures, a per-group
+ * summary and the received events. Every figure is read from {@code spot_group_event} (event inbox, activity
+ * poll and the reconciler's sweep, deduplicated) and {@code spot_group_transition}. {@code spotShare} is null
+ * when no instance-hours are recorded (never 0).
+ */
+public record AnalyticsInsightsDto(
+        Instant from,
+        Instant to,
+        boolean hasEvents,
+        boolean eventsDelivered,
+        boolean truncated,
+        Double spotShare,
+        double spotHours,
+        double onDemandHours,
+        Fallback fallback,
+        List<Day> days,
+        List<HeatCell> heatmap,
+        List<MixRow> mix,
+        List<GroupRow> groups,
+        List<EventRow> events) {
+    /** Entries into FALLBACK within the range and the hours spent in it. */
+    public record Fallback(long count, double hours) {
+    }
+    /** One UTC day: average running instances by lifecycle, and the interruption and rebalance counts. */
+    public record Day(String day, double spot, double onDemand, long interruptions, long rebalance) {
+    }
+    /** Interruption warnings and rebalance recommendations for one instance type in one zone. */
+    public record HeatCell(String instanceType, String zone, long interruptions, long rebalance) {
+    }
+    /** Instance-hours of one type and lifecycle ({@code spot}, {@code on-demand} or {@code unknown}). */
+    public record MixRow(String instanceType, String lifecycle, double instanceHours) {
+    }
+    /** Per-group facts for the table: types used, current counts (null when unread), last interruption, state. */
+    public record GroupRow(UUID groupId, String groupKey, String state, List<String> instanceTypes, Long spotNow,
+                           Long onDemandNow, Instant lastInterruptionAt, boolean inFallback) {
+    }
+    /** A received event; {@code outcome} says what it was ({@code Interruption warning}, {@code Launched}, ...). */
+    public record EventRow(long id, Instant occurredAt, UUID groupId, String groupKey, String eventType,
+                           String outcome, String instanceId, String instanceType, String zone, String lifecycle,
+                           String source) {
+    }
+}
