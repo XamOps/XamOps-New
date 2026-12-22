@@ -94,7 +94,7 @@ const ActivityView: React.FC<{ accountId: number | null; groupId?: string }> = (
   return (
     <section aria-label="Activity" className="space-y-4">
       <div className={`${CARD} flex items-center gap-2 px-4 py-3`}>
-        <span className={`mr-1 ${CARD_TITLE}`}>Range</span>
+        <span className={`mr-1 ${CARD_TITLE}`}>Range (UTC day)</span>
         {RANGE_OPTIONS.map(o => (
           <button
             key={o.days}

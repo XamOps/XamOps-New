@@ -23,7 +23,7 @@ export const SavingsTab: React.FC<{ row: GroupRow; accountId?: number | null }> 
         <table className={TABLE} data-testid="ledger-months">
           <thead>
             <tr className={THEAD_ROW}>
-              <th className={TH_SM}>Month</th>
+              <th className={TH_SM}>Month (UTC day)</th>
               <th className={TH_SM}>Estimate</th>
               <th className={TH_SM}>Measured</th>
             </tr>
