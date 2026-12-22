@@ -14,6 +14,7 @@ import { useAutoSpottingConfig } from '../../hooks/autospotting/useAutoSpottingC
 import { useSpotGroups } from '../../hooks/autospotting/useSpotGroups';
 import { useSpotGroup } from '../../hooks/autospotting/useSpotGroup';
 import { useLedgerSummary } from '../../hooks/autospotting/useLedgerSavings';
+import { useCostView } from '../../hooks/autospotting/useCostView';
 import { useStackCapabilities } from '../../hooks/autospotting/useStackCapabilities';
 import StackUpdateModal from '../../components/AccountManager/StackUpdateModal';
 import UpdateStackBanner from './components/UpdateStackBanner';
@@ -76,6 +77,8 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
   const groups = useSpotGroups(adapter ? accountId : null);
   // The open month's ledger accrual; "Not tracked" while it can't be read (shadow figure, not final).
   const ledgerSummary = useLedgerSummary(adapter ? accountId : null);
+  // The customer's cost estimate (AWS only): KPI row, table columns and the drawer's Savings tab.
+  const cost = useCostView(adapter && account?.provider === 'AWS' ? accountId : null);
   // The CloudFormation stack is AWS only.
   const stackCapabilities = useStackCapabilities(adapter && account?.provider !== 'GCP' ? accountId : null);
   const regionCoverage = useRegionCoverage(adapter && account?.provider === 'AWS' ? accountId : null);
@@ -291,6 +294,7 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
               adapter={adapter}
               selectedKey={selectedRow ? rowKey(selectedRow) : null}
               onSelect={select}
+              cost={account?.provider === 'AWS' ? cost.data ?? null : undefined}
             />
           )}
         </div>
@@ -365,7 +369,12 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
       {view === 'groups' && (
         <>
         {accountId !== null && !permissionError && (!error || groups.data) && !groups.isLoading && (
-          <KpiStrip rows={items} partial={partial} accruingNotFinal={accruingNotFinal} />
+          <KpiStrip
+            rows={items}
+            partial={partial}
+            accruingNotFinal={accruingNotFinal}
+            cost={account?.provider === 'AWS' ? cost : null}
+          />
         )}
         {items.length > 0 && (
           <Filters values={filters} locations={locations} locationLabel={adapter.locationLabel} onChange={setFilters} />

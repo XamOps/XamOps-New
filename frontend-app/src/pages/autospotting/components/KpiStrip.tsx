@@ -1,7 +1,8 @@
 import React from 'react';
-import type { GroupRow } from '../../../api/autospottingApi';
+import type { CostView, GroupRow } from '../../../api/autospottingApi';
 import { Icon } from '@iconify/react';
 import { MoneyFigure } from './MoneyLabel';
+import CostFigures from './CostFigures';
 import { CARD } from './theme';
 
 /** Sum of the table's Est./mo column: priced rows only. Unpriced rows are counted, never added as 0. */
@@ -24,6 +25,8 @@ interface KpiStripProps {
   partial: boolean;
   /** `accruingNotFinal` of the open month from the ledger read service; "Not tracked" while it cannot be read. */
   accruingNotFinal?: number | null;
+  /** The account's cost estimate; when given (AWS), a second row shows the three cost figures. */
+  cost?: { data?: CostView; isLoading?: boolean } | null;
 }
 
 const NUM = "font-['Bebas_Neue','Barlow_Condensed',sans-serif] text-[32px] font-normal leading-none text-[rgba(0,0,0,0.88)]";
@@ -44,10 +47,11 @@ const Kpi: React.FC<{ label: string; icon: string; iconClass: string; children: 
   </div>
 );
 /** Three figures only, each with its label (design-ux-ops.md §2.2, FR-UI-05). */
-export const KpiStrip: React.FC<KpiStripProps> = ({ rows, partial, accruingNotFinal }) => {
+export const KpiStrip: React.FC<KpiStripProps> = ({ rows, partial, accruingNotFinal, cost }) => {
   const { total, unpriced } = summarizeSavings(rows);
   const suffix = partial ? ' (partial)' : '';
   return (
+    <>
     <dl className="mb-5 grid grid-cols-1 gap-4 md:grid-cols-3">
       <Kpi
         label={`Est. monthly savings${suffix}`}
@@ -74,6 +78,18 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ rows, partial, accruingNotFi
         {rows.length}
       </Kpi>
     </dl>
+    {cost && (
+      <div className={`${CARD} mb-5 p-5`}>
+        <CostFigures
+          title="Your cost and savings"
+          periods={cost.data?.account}
+          currency={cost.data?.currency}
+          ledger={cost.data?.ledger}
+          loading={cost.isLoading}
+        />
+      </div>
+    )}
+    </>
   );
 };
 export default KpiStrip;

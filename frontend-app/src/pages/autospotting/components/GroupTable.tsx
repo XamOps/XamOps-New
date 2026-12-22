@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import type { GroupRow } from '../../../api/autospottingApi';
+import type { CostFigure, CostView, GroupRow } from '../../../api/autospottingApi';
 import type { ProviderAdapter } from '../adapters/types';
 import { formatMoney, NOT_PRICED } from '../../../utils/formatMoney';
 import { Icon } from '@iconify/react';
@@ -29,14 +29,25 @@ interface GroupTableProps {
   adapter: ProviderAdapter;
   selectedKey: string | null;
   onSelect: (row: GroupRow) => void;
+  /** AWS only: the cost estimate for the month so far (three columns). undefined hides them; null shows "--" while loading. */
+  cost?: CostView | null;
+}
+
+/** One cost cell of the month so far: the amount, "Not priced" with its reason as a tooltip, or "--". */
+function costCell(fig: CostFigure | undefined, pick: 'onDemandCost' | 'youPay' | 'saved', currency: string): React.ReactNode {
+  if (!fig) return '--';
+  if (fig.status !== 'PRICED') return <span title={fig.reason ?? undefined}>{NOT_PRICED}</span>;
+  const m = fig[pick];
+  return m ? formatMoney(Number(m.amount), currency) : '--';
 }
 
 /**
  * The group table (design-ux-ops.md §2.2, §2.7). No action buttons in rows. The name cell is the
  * keyboard route to the detail panel, and the Est./mo header is a sort button with aria-sort.
  */
-export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedKey, onSelect }) => {
+export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedKey, onSelect, cost }) => {
   const [dir, setDir] = useState<'desc' | 'asc'>('desc');
+  const costById = useMemo(() => new Map((cost?.groups ?? []).map(g => [g.groupId, g])), [cost]);
   const sorted = useMemo(() => sortRows(rows, dir), [rows, dir]);
   return (
     <div className={`${CARD} overflow-x-auto`}>
@@ -61,6 +72,19 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
               {c.header}
             </th>
           ))}
+          {cost !== undefined && (
+            <>
+              <th scope="col" className={`${TH} text-right`}>
+                On-Demand MTD
+              </th>
+              <th scope="col" className={`${TH} text-right`}>
+                You pay MTD
+              </th>
+              <th scope="col" className={`${TH} text-right`}>
+                You save MTD
+              </th>
+            </>
+          )}
           <th scope="col" aria-sort={dir === 'desc' ? 'descending' : 'ascending'} className={`${TH} text-right`}>
             <button
               type="button"
@@ -111,6 +135,19 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
                   {c.render(r)}
                 </td>
               ))}
+              {cost !== undefined && (
+                <>
+                  <td className={`${TD} text-right tabular-nums`} data-testid="cost-od">
+                    {costCell(r.id ? costById.get(r.id)?.periods.MONTH_TO_DATE : undefined, 'onDemandCost', cost?.currency ?? 'USD')}
+                  </td>
+                  <td className={`${TD} text-right tabular-nums`} data-testid="cost-pay">
+                    {costCell(r.id ? costById.get(r.id)?.periods.MONTH_TO_DATE : undefined, 'youPay', cost?.currency ?? 'USD')}
+                  </td>
+                  <td className={`${TD} text-right tabular-nums text-emerald-700`} data-testid="cost-save">
+                    {costCell(r.id ? costById.get(r.id)?.periods.MONTH_TO_DATE : undefined, 'saved', cost?.currency ?? 'USD')}
+                  </td>
+                </>
+              )}
               <td className={`${TD} text-right font-semibold tabular-nums ${!r.savingsUnknown && r.monthlySavings ? 'text-emerald-700' : MUTED}`}>
                 {r.savingsUnknown
                   ? NOT_PRICED

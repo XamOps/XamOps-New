@@ -17,6 +17,7 @@ export const autoSpottingKeys = {
   regionCoverage: (accountId: number | null) => ['autospotting', 'region-coverage', accountId] as const,
   potential: (accountId: number | null) => ['autospotting', 'potential', accountId] as const,
   ledgerSummary: (accountId: number | null) => ['autospotting', 'ledger-summary', accountId] as const,
+  cost: (accountId: number | null) => ['autospotting', 'cost', accountId] as const,
   groupSavings: (accountId: number | null, groupId: string | null) =>
     ['autospotting', 'group-savings', accountId, groupId] as const,
   groupInstances: (accountId: number | null, groupKey: string | null) =>

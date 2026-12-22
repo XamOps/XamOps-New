@@ -688,6 +688,43 @@ export const getLedgerSummary = (accountId: number): Promise<LedgerSummary> =>
   request('GET', `${V2}/accounts/${accountId}/savings/summary`);
 export const getGroupSavings = (accountId: number, groupId: string): Promise<LedgerGroupMonth[]> =>
   request('GET', `${V2}/accounts/${accountId}/groups/${encodeURIComponent(groupId)}/savings`);
+/** A money amount of the cost view: a decimal string with its currency. */
+export type CostMoney = LedgerMoney;
+export type CostPeriod = 'TODAY' | 'MONTH_TO_DATE' | 'PROJECTED_MONTH';
+/** One period of the cost estimate. NOT_PRICED carries a reason and no money (never 0). */
+export interface CostFigure {
+  status: 'PRICED' | 'NOT_PRICED';
+  basis: 'ESTIMATE';
+  reason: string | null;
+  onDemandCost: CostMoney | null;
+  youPay: CostMoney | null;
+  saved: CostMoney | null;
+  savedPercent: number | null;
+  asOf: string;
+}
+export interface CostGroup {
+  groupId: string;
+  groupKey: string;
+  periods: Record<CostPeriod, CostFigure>;
+}
+/** The ledger's accruing figure; `mtd` is null with a reason when the ledger is not tracked here. */
+export interface CostLedger {
+  enabled: boolean;
+  mtd: CostMoney | null;
+  label: 'Accruing (not final)' | 'Not invoiced' | null;
+  reason: string | null;
+}
+/** What the customer would pay on On-Demand, what they pay now and what they save (an estimate). */
+export interface CostView {
+  currency: string;
+  basis: 'ESTIMATE';
+  asOf: string;
+  account: Record<CostPeriod, CostFigure>;
+  groups: CostGroup[];
+  unpricedGroups: { groupId: string; groupKey: string; reason: string }[];
+  ledger: CostLedger;
+}
+export const getCost = (accountId: number): Promise<CostView> => request('GET', `${V2}/accounts/${accountId}/cost`);
 export const getPotential = (accountId: number): Promise<Potential> =>
   request('GET', `${V2}/accounts/${accountId}/groups/potential`);
 /** The legacy URLs the old AWS page still uses until Phase 36 (the shell calls only v2). */

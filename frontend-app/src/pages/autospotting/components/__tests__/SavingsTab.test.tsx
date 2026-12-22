@@ -1,0 +1,35 @@
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { screen } from '@testing-library/react';
+import { installFetch, renderWithProviders, row } from '../../__tests__/helpers';
+import SavingsTab from '../SavingsTab';
+import { costView } from './costFixture';
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('SavingsTab cost block', () => {
+  it("shows the group's own cost figures from the cost estimate", async () => {
+    installFetch([
+      { match: /\/accounts\/7\/cost$/, responses: [{ body: costView() }] },
+      { match: /\/accounts\/7\/groups\/g-1\/savings$/, responses: [{ body: [] }] },
+    ]);
+    renderWithProviders(<SavingsTab row={row({ id: 'g-1' })} accountId={7} />);
+    expect(await screen.findByText('USD 40.00')).toBeInTheDocument();
+    expect(screen.getByText('USD 21.60')).toBeInTheDocument();
+    expect(screen.getByText('Your cost and savings')).toBeInTheDocument();
+  });
+
+  it('shows Not priced and the reason for a group with an unknown price', async () => {
+    installFetch([
+      { match: /\/accounts\/7\/cost$/, responses: [{ body: costView() }] },
+      { match: /\/accounts\/7\/groups\/g-2\/savings$/, responses: [{ body: [] }] },
+    ]);
+    renderWithProviders(<SavingsTab row={row({ id: 'g-2' })} accountId={7} />);
+    expect(await screen.findByText('No Spot price for c5a.large in ap-south-1a')).toBeInTheDocument();
+  });
+
+  it('has no cost block for a Google Cloud group', () => {
+    installFetch([{ match: /\/savings$/, responses: [{ body: [] }] }]);
+    renderWithProviders(<SavingsTab row={row({ provider: 'GCP' })} accountId={7} />);
+    expect(screen.queryByTestId('cost-figures')).not.toBeInTheDocument();
+  });
+});

@@ -1,0 +1,400 @@
+package com.xammer.cloud.service.autospotting.cost;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.xammer.cloud.domain.CloudAccount;
+import com.xammer.cloud.domain.autospotting.Provider;
+import com.xammer.cloud.domain.autospotting.SpotGroup;
+import com.xammer.cloud.dto.autospotting.v2.CostViewDto;
+import com.xammer.cloud.dto.autospotting.v2.CostViewDto.Figure;
+import com.xammer.cloud.dto.autospotting.v2.CostViewDto.GroupCost;
+import com.xammer.cloud.dto.autospotting.v2.CostViewDto.Ledger;
+import com.xammer.cloud.dto.autospotting.v2.CostViewDto.Money;
+import com.xammer.cloud.dto.autospotting.v2.CostViewDto.Unpriced;
+import com.xammer.cloud.repository.autospotting.SpotGroupRepository;
+import com.xammer.cloud.service.autospotting.aws.AwsEstimatePriceService;
+import com.xammer.cloud.service.autospotting.cost.InstanceIntervalReader.Interval;
+import com.xammer.cloud.service.autospotting.ledger.LedgerGate;
+import com.xammer.cloud.service.autospotting.ledger.read.SavingsLedgerReadService;
+import com.xammer.cloud.service.autospotting.spi.EstimatePriceService;
+import com.xammer.cloud.service.autospotting.spi.EstimatePriceService.Platform;
+import com.xammer.cloud.service.autospotting.spi.EstimatePriceService.PriceKey;
+import com.xammer.cloud.service.autospotting.spi.EstimatePriceService.PricedRate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * The customer's cost view (FEAT-003, PD-21): per group and for the account, what the recorded instance-hours
+ * would cost on On-Demand, what they cost now (Spot hours at the latest Spot rate, On-Demand hours at the list
+ * rate) and the difference, for today, the month so far and the projected month (all UTC).
+ *
+ * <p>It is an ESTIMATE from {@code spot_group_event} intervals, so it works where the ledger writer is off, and
+ * it never writes the ledger. Prices come from {@link EstimatePriceService} under one lookup budget. An unknown
+ * price, platform, zone, type or lifecycle makes that group's figure {@code NOT_PRICED} with a reason: never 0
+ * and never a partial sum of the group's instances.
+ */
+@Service
+public class AutoSpottingCostService {
+
+    private static final Logger log = LoggerFactory.getLogger(AutoSpottingCostService.class);
+
+    /** The one currency of the estimate until AutoSpotting has a billing-currency source (ledger money is USD). */
+    public static final String BILLING_CURRENCY = "USD";
+    static final Duration PRICING_BUDGET = Duration.ofSeconds(8);
+    static final Duration CACHE_TTL = Duration.ofSeconds(60);
+    static final String GCP_REASON = "Cost view is available for AWS groups only";
+    static final String LEDGER_OFF_REASON = "Ledger is off in this environment";
+    private static final int PARALLELISM = 8;
+    private static final ExecutorService POOL = newPool();
+    private static final BigDecimal MS_PER_HOUR = BigDecimal.valueOf(3_600_000L);
+    private static final int MONEY_SCALE = 4;
+
+    private final SpotGroupRepository groups;
+    private final InstanceIntervalReader intervals;
+    private final List<EstimatePriceService> priceServices;
+    private final SavingsLedgerReadService ledger;
+    private final LedgerGate gate;
+    private final ObjectMapper mapper;
+    private final Clock clock;
+    private final Duration budget;
+    private final Cache<Long, CostViewDto> cache = Caffeine.newBuilder().expireAfterWrite(CACHE_TTL)
+            .maximumSize(500).build();
+
+    @Autowired
+    public AutoSpottingCostService(SpotGroupRepository groups, InstanceIntervalReader intervals,
+                                   List<EstimatePriceService> priceServices, SavingsLedgerReadService ledger,
+                                   LedgerGate gate, @Qualifier("objectMapper") ObjectMapper mapper) {
+        this(groups, intervals, priceServices, ledger, gate, mapper, Clock.systemUTC(), PRICING_BUDGET);
+    }
+
+    AutoSpottingCostService(SpotGroupRepository groups, InstanceIntervalReader intervals,
+                            List<EstimatePriceService> priceServices, SavingsLedgerReadService ledger,
+                            LedgerGate gate, ObjectMapper mapper, Clock clock, Duration budget) {
+        this.groups = groups;
+        this.intervals = intervals;
+        this.priceServices = priceServices;
+        this.ledger = ledger;
+        this.gate = gate;
+        this.mapper = mapper;
+        this.clock = clock;
+        this.budget = budget;
+    }
+
+    private static ExecutorService newPool() {
+        java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
+        return Executors.newFixedThreadPool(PARALLELISM, r -> {
+            Thread t = new Thread(r, "as-cost-price-" + n.incrementAndGet());
+            t.setDaemon(true);
+            return t;
+        });
+    }
+
+    /** The cost view of the guard-resolved account; cached for 60 s per account. */
+    public CostViewDto view(CloudAccount account) {
+        return cache.get(account.getId(), id -> compute(account));
+    }
+
+    // ---- computation ----------------------------------------------------------------------------------------
+
+    private record Window(Instant from, Instant to, boolean projected) {
+    }
+
+    /** A price answer: a rate, or the reason it is missing. */
+    private record Quote(BigDecimal rate, String reason) {
+    }
+
+    private CostViewDto compute(CloudAccount account) {
+        Instant now = clock.instant();
+        YearMonth month = YearMonth.from(now.atZone(ZoneOffset.UTC));
+        Instant monthStart = month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        Instant monthEnd = month.plusMonths(1).atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        Instant dayStart = now.atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant();
+        Map<String, Window> windows = new LinkedHashMap<>();
+        windows.put(CostViewDto.TODAY, new Window(dayStart, now, false));
+        windows.put(CostViewDto.MONTH_TO_DATE, new Window(monthStart, now, false));
+        windows.put(CostViewDto.PROJECTED_MONTH, new Window(monthStart, monthEnd, true));
+
+        List<SpotGroup> all = groups.findByCloudAccountId(account.getId());
+        List<Interval> rows = all.isEmpty() ? List.of() : intervals.read(account.getId(), monthStart, monthEnd);
+        Map<UUID, List<Interval>> byGroup = new HashMap<>();
+        for (Interval i : rows) {
+            byGroup.computeIfAbsent(i.groupId(), k -> new ArrayList<>()).add(i);
+        }
+
+        // Price every distinct key once, in parallel, under one budget.
+        Map<UUID, Platform> platforms = new HashMap<>();
+        Set<PriceKey> keys = new LinkedHashSet<>();
+        for (SpotGroup g : all) {
+            if (g.getProvider() != Provider.AWS) {
+                continue;
+            }
+            Platform p = platformOf(g);
+            platforms.put(g.getId(), p);
+            String region = regionOf(g);
+            if (p == Platform.UNKNOWN || region == null) {
+                continue;
+            }
+            for (Interval i : byGroup.getOrDefault(g.getId(), List.of())) {
+                if (i.type() == null) {
+                    continue;
+                }
+                keys.add(new PriceKey(region, null, i.type(), p, "Shared"));
+                if (isSpot(i) && i.zone() != null) {
+                    keys.add(new PriceKey(region, i.zone(), i.type(), p, "Shared"));
+                }
+            }
+        }
+        Map<PriceKey, Quote> quotes = price(account, keys);
+
+        List<GroupCost> out = new ArrayList<>();
+        List<Unpriced> unpriced = new ArrayList<>();
+        Map<String, List<Figure>> pricedByPeriod = new LinkedHashMap<>();
+        Map<String, Integer> unpricedByPeriod = new HashMap<>();
+        Map<String, String> firstReason = new HashMap<>();
+        for (String period : windows.keySet()) {
+            pricedByPeriod.put(period, new ArrayList<>());
+        }
+        for (SpotGroup g : all) {
+            Map<String, Figure> periods = new LinkedHashMap<>();
+            for (Map.Entry<String, Window> w : windows.entrySet()) {
+                Figure f = figure(g, byGroup.getOrDefault(g.getId(), List.of()), platforms.get(g.getId()), quotes,
+                        w.getValue(), now);
+                periods.put(w.getKey(), f);
+                if (CostViewDto.PRICED.equals(f.status())) {
+                    pricedByPeriod.get(w.getKey()).add(f);
+                } else {
+                    unpricedByPeriod.merge(w.getKey(), 1, Integer::sum);
+                    firstReason.putIfAbsent(w.getKey(), f.reason());
+                }
+            }
+            out.add(new GroupCost(g.getId(), g.getGroupKey(), periods));
+            Figure mtd = periods.get(CostViewDto.MONTH_TO_DATE);
+            if (!CostViewDto.PRICED.equals(mtd.status())) {
+                unpriced.add(new Unpriced(g.getId(), g.getGroupKey(), mtd.reason()));
+            }
+        }
+        Map<String, Figure> accountFigures = new LinkedHashMap<>();
+        for (String period : windows.keySet()) {
+            accountFigures.put(period, sum(all.size(), pricedByPeriod.get(period),
+                    unpricedByPeriod.getOrDefault(period, 0), firstReason.get(period), now));
+        }
+        return new CostViewDto(BILLING_CURRENCY, CostViewDto.ESTIMATE, now, accountFigures, out, unpriced,
+                ledgerBlock(account, monthStart, monthEnd));
+    }
+
+    private static boolean isSpot(Interval i) {
+        return "spot".equalsIgnoreCase(i.lifecycle());
+    }
+
+    private static String regionOf(SpotGroup g) {
+        String key = g.getGroupKey();
+        int slash = key == null ? -1 : key.indexOf('/');
+        return slash <= 0 ? null : key.substring(0, slash);
+    }
+
+    /** The group's platform from the newest sweep's instance facts; UNKNOWN when there are none. */
+    private Platform platformOf(SpotGroup g) {
+        String health = g.getHealthState();
+        if (health == null || health.isBlank()) {
+            return Platform.UNKNOWN;
+        }
+        try {
+            JsonNode facts = mapper.readTree(health).path("instanceFacts");
+            if (facts.isArray()) {
+                for (JsonNode f : facts) {
+                    String details = f.path("platform").asText("");
+                    if (!details.isBlank()) {
+                        return AwsEstimatePriceService.platformOf(details);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.debug("cost view: unreadable health JSON of group {} ({})", g.getId(), e.toString());
+        }
+        return Platform.UNKNOWN;
+    }
+
+    private Map<PriceKey, Quote> price(CloudAccount account, Set<PriceKey> keys) {
+        Map<PriceKey, Quote> out = new HashMap<>();
+        if (keys.isEmpty()) {
+            return out;
+        }
+        EstimatePriceService svc = priceServices.stream().filter(s -> s.provider() == Provider.AWS).findFirst()
+                .orElse(null);
+        if (svc == null) {
+            keys.forEach(k -> out.put(k, new Quote(null, "Pricing unavailable")));
+            return out;
+        }
+        Map<PriceKey, CompletableFuture<PricedRate>> futures = new LinkedHashMap<>();
+        for (PriceKey k : keys) {
+            futures.put(k, CompletableFuture.supplyAsync(
+                    () -> k.zoneOrNull() == null ? svc.onDemand(account, k) : svc.spot(account, k), POOL));
+        }
+        long deadline = System.nanoTime() + budget.toNanos();
+        for (Map.Entry<PriceKey, CompletableFuture<PricedRate>> e : futures.entrySet()) {
+            PriceKey k = e.getKey();
+            try {
+                PricedRate r = e.getValue().get(Math.max(deadline - System.nanoTime(), 0), TimeUnit.NANOSECONDS);
+                out.put(k, quote(k, r));
+            } catch (java.util.concurrent.TimeoutException t) {
+                e.getValue().cancel(true);
+                out.put(k, new Quote(null, "Pricing timed out"));
+            } catch (InterruptedException t) {
+                e.getValue().cancel(true);
+                Thread.currentThread().interrupt();
+                out.put(k, new Quote(null, "Pricing timed out"));
+            } catch (Exception t) {
+                out.put(k, new Quote(null, "Pricing unavailable"));
+            }
+        }
+        return out;
+    }
+
+    private static Quote quote(PriceKey k, PricedRate r) {
+        if (r != null && r.priced()) {
+            return new Quote(r.ratePerHour(), null);
+        }
+        if (r != null && r.status() == EstimatePriceService.PriceStatus.NOT_PRICED) {
+            return new Quote(null, k.zoneOrNull() == null
+                    ? "No On-Demand price for " + k.typeOrMachineType()
+                    : "No Spot price for " + k.typeOrMachineType() + " in " + k.zoneOrNull());
+        }
+        return new Quote(null, "Pricing unavailable");
+    }
+
+    private static BigDecimal hours(Interval i, Window w, Instant now) {
+        Instant end = i.end() != null ? i.end() : (w.projected() ? w.to() : now);
+        Instant from = i.start().isAfter(w.from()) ? i.start() : w.from();
+        Instant to = end.isBefore(w.to()) ? end : w.to();
+        if (!to.isAfter(from)) {
+            return BigDecimal.ZERO;
+        }
+        return BigDecimal.valueOf(Duration.between(from, to).toMillis()).divide(MS_PER_HOUR, 8, RoundingMode.HALF_UP);
+    }
+
+    private Figure figure(SpotGroup g, List<Interval> list, Platform platform, Map<PriceKey, Quote> quotes,
+                          Window w, Instant now) {
+        if (g.getProvider() != Provider.AWS) {
+            return notPriced(GCP_REASON, now);
+        }
+        BigDecimal onDemand = BigDecimal.ZERO;
+        BigDecimal pay = BigDecimal.ZERO;
+        String region = regionOf(g);
+        for (Interval i : list) {
+            BigDecimal h = hours(i, w, now);
+            if (h.signum() == 0) {
+                continue;
+            }
+            if (region == null || platform == null || platform == Platform.UNKNOWN) {
+                return notPriced("Platform unknown", now);
+            }
+            if (i.type() == null) {
+                return notPriced("Instance type unknown for " + i.instanceId(), now);
+            }
+            if (i.lifecycle() == null || i.lifecycle().isBlank()) {
+                return notPriced("Spot or On-Demand not known for " + i.instanceId(), now);
+            }
+            Quote od = quotes.get(new PriceKey(region, null, i.type(), platform, "Shared"));
+            if (od == null || od.rate() == null) {
+                return notPriced(od == null ? "Pricing unavailable" : od.reason(), now);
+            }
+            onDemand = onDemand.add(h.multiply(od.rate()));
+            if (isSpot(i)) {
+                if (i.zone() == null) {
+                    return notPriced("Zone unknown for " + i.instanceId(), now);
+                }
+                Quote sp = quotes.get(new PriceKey(region, i.zone(), i.type(), platform, "Shared"));
+                if (sp == null || sp.rate() == null) {
+                    return notPriced(sp == null ? "Pricing unavailable" : sp.reason(), now);
+                }
+                pay = pay.add(h.multiply(sp.rate()));
+            } else {
+                pay = pay.add(h.multiply(od.rate()));
+            }
+        }
+        return priced(onDemand, pay, null, now);
+    }
+
+    private Figure sum(int groupCount, List<Figure> priced, int unpricedCount, String firstReason, Instant now) {
+        if (groupCount == 0) {
+            return notPriced("No managed groups", now);
+        }
+        if (priced.isEmpty()) {
+            return notPriced(firstReason, now);
+        }
+        BigDecimal od = BigDecimal.ZERO;
+        BigDecimal pay = BigDecimal.ZERO;
+        for (Figure f : priced) {
+            od = od.add(new BigDecimal(f.onDemandCost().amount()));
+            pay = pay.add(new BigDecimal(f.youPay().amount()));
+        }
+        String note = unpricedCount == 0 ? null : unpricedCount + " group" + (unpricedCount == 1 ? "" : "s")
+                + " not priced and left out";
+        return priced(od, pay, note, now);
+    }
+
+    private static Figure priced(BigDecimal onDemand, BigDecimal pay, String note, Instant now) {
+        BigDecimal od = onDemand.setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+        BigDecimal paid = pay.setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+        BigDecimal saved = od.subtract(paid);
+        BigDecimal pct = od.signum() == 0 ? null
+                : saved.multiply(BigDecimal.valueOf(100)).divide(od, 1, RoundingMode.HALF_UP);
+        return new Figure(CostViewDto.PRICED, CostViewDto.ESTIMATE, note, money(od), money(paid), money(saved), pct,
+                now);
+    }
+
+    private static Figure notPriced(String reason, Instant now) {
+        return new Figure(CostViewDto.NOT_PRICED, CostViewDto.ESTIMATE, reason, null, null, null, null, now);
+    }
+
+    private static Money money(BigDecimal v) {
+        return new Money(v.toPlainString(), BILLING_CURRENCY);
+    }
+
+    private Ledger ledgerBlock(CloudAccount account, Instant monthStart, Instant monthEnd) {
+        boolean gcp = "GCP".equalsIgnoreCase(account.getProvider());
+        boolean on;
+        try {
+            on = gcp ? gate.gcpWriterOn() : gate.awsWriterOn();
+        } catch (Exception e) {
+            on = false;
+        }
+        if (!on) {
+            return new Ledger(false, null, null, LEDGER_OFF_REASON);
+        }
+        try {
+            var s = ledger.getSavingsSummary(account, monthStart, monthEnd);
+            var minor = s.accruingNotFinal().toMinorUnit();
+            return new Ledger(true, new Money(minor.amount().toPlainString(), s.accruingNotFinal().currency()
+                    .getCurrencyCode()), "Accruing (not final)", null);
+        } catch (Exception e) {
+            log.warn("cost view: ledger figure for account {} unavailable: {}", account.getId(), e.toString());
+            return new Ledger(true, null, null, "Ledger figure unavailable");
+        }
+    }
+}

@@ -1,6 +1,8 @@
 import React from 'react';
 import type { GroupRow } from '../../../api/autospottingApi';
 import { useGroupSavings } from '../../../hooks/autospotting/useLedgerSavings';
+import { useCostView } from '../../../hooks/autospotting/useCostView';
+import CostFigures from './CostFigures';
 import { MoneyFigure } from './MoneyLabel';
 import { NOT_PRICED } from '../../../utils/formatMoney';
 import { MUTED, TABLE, TD_SM, TH_SM, THEAD_ROW, TR } from './theme';
@@ -12,8 +14,18 @@ import { MUTED, TABLE, TD_SM, TH_SM, THEAD_ROW, TR } from './theme';
  */
 export const SavingsTab: React.FC<{ row: GroupRow; accountId?: number | null }> = ({ row, accountId = null }) => {
   const months = useGroupSavings(accountId, accountId === null ? null : row.id);
+  const cost = useCostView(row.provider === 'GCP' ? null : accountId);
+  const groupCost = cost.data?.groups.find(g => g.groupId === row.id);
   return (
     <div className="space-y-3 text-[13px]">
+      {row.provider !== 'GCP' && (
+        <CostFigures
+          title="Your cost and savings"
+          periods={groupCost?.periods}
+          currency={cost.data?.currency}
+          loading={cost.isLoading}
+        />
+      )}
       <p className={MUTED}>Estimated monthly savings at the current profile or the preselected one.</p>
       <p className="text-[20px] font-semibold text-emerald-700">
         {row.savingsUnknown ? NOT_PRICED : <MoneyFigure amount={row.monthlySavings} label="Estimate" perMonth />}

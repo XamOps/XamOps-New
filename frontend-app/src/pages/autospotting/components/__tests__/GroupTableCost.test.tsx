@@ -1,0 +1,39 @@
+import { describe, it, expect } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import GroupTable from '../GroupTable';
+import { awsAdapter as AWS_ADAPTER } from '../../adapters/awsAdapter';
+import { row } from '../../__tests__/helpers';
+import { costView } from './costFixture';
+
+const rows = [row({ id: 'g-1', name: 'web-asg' }), row({ id: 'g-2', name: 'api-asg', monthlySavings: 100 })];
+
+describe('GroupTable cost columns', () => {
+  it('adds On-Demand MTD, You pay MTD and You save MTD from the cost map by group id', () => {
+    render(<GroupTable rows={rows} adapter={AWS_ADAPTER} selectedKey={null} onSelect={() => undefined} cost={costView()} />);
+    expect(screen.getByRole('columnheader', { name: 'On-Demand MTD' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'You pay MTD' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'You save MTD' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /Est\.\/mo/ })).toBeInTheDocument();
+    const web = screen.getByRole('row', { name: /web-asg/ });
+    expect(within(web).getByTestId('cost-od')).toHaveTextContent('USD 40.00');
+    expect(within(web).getByTestId('cost-pay')).toHaveTextContent('USD 18.40');
+    expect(within(web).getByTestId('cost-save')).toHaveTextContent('USD 21.60');
+  });
+
+  it('shows Not priced with the reason as a tooltip, never 0', () => {
+    render(<GroupTable rows={rows} adapter={AWS_ADAPTER} selectedKey={null} onSelect={() => undefined} cost={costView()} />);
+    const api = screen.getByRole('row', { name: /api-asg/ });
+    const cell = within(api).getByTestId('cost-od');
+    expect(cell).toHaveTextContent('Not priced');
+    expect(within(cell).getByText('Not priced')).toHaveAttribute('title', 'No Spot price for c5a.large in ap-south-1a');
+  });
+
+  it('shows -- while the estimate loads and no columns without a cost prop', () => {
+    const { rerender } = render(
+      <GroupTable rows={rows} adapter={AWS_ADAPTER} selectedKey={null} onSelect={() => undefined} cost={null} />,
+    );
+    expect(screen.getAllByTestId('cost-od')[0]).toHaveTextContent('--');
+    rerender(<GroupTable rows={rows} adapter={AWS_ADAPTER} selectedKey={null} onSelect={() => undefined} />);
+    expect(screen.queryByRole('columnheader', { name: 'You pay MTD' })).not.toBeInTheDocument();
+  });
+});

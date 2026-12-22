@@ -122,4 +122,42 @@ class LaunchEventDedupeIT {
         // It is still indexed, so a later event resolves its group and lifecycle.
         assertThat(store.lifecycleOf("i-1")).isEqualTo("spot");
     }
+
+    private List<Map<String, Object>> terminates() {
+        return jdbc.queryForList("SELECT * FROM spot_group_event WHERE event_type = 'TERMINATE'");
+    }
+
+    @Test
+    void anInstanceThatLeftTheGroupGetsOneSweepTerminateRow() {
+        index.sync(spotGroup, health("i-1", "c5a.large", "spot", LAUNCHED), SWEEP_AT);
+        Instant gone = SWEEP_AT.plusSeconds(600);
+        index.sync(spotGroup, "{\"instanceIds\":[]}", gone);
+        assertThat(terminates()).hasSize(1);
+        assertThat(terminates().get(0)).containsEntry("event_key", "inst:i-1").containsEntry("instance_id", "i-1")
+                .containsEntry("source", "SWEEP").containsEntry("lifecycle", "spot");
+        assertThat(((Timestamp) terminates().get(0).get("occurred_at")).toInstant()).isEqualTo(gone);
+        // Later sweeps with the instance still gone add nothing.
+        index.sync(spotGroup, "{\"instanceIds\":[]}", gone.plusSeconds(300));
+        assertThat(terminates()).hasSize(1);
+    }
+
+    @Test
+    void aTerminateEventOverwritesTheSweepTimeOfTheSameInstance() {
+        index.sync(spotGroup, health("i-1", "c5a.large", "spot", LAUNCHED), SWEEP_AT);
+        Instant gone = SWEEP_AT.plusSeconds(600);
+        index.sync(spotGroup, "{\"instanceIds\":[]}", gone);
+        Instant real = SWEEP_AT.plusSeconds(120);
+        store.insertEvent(group, "TERMINATE", "act-7", "i-1", null, "ap-south-1a", null, null, real,
+                gone.plusSeconds(30));
+        assertThat(terminates()).hasSize(1);
+        assertThat(terminates().get(0)).containsEntry("source", "EVENT");
+        assertThat(((Timestamp) terminates().get(0).get("occurred_at")).toInstant()).isEqualTo(real);
+    }
+
+    @Test
+    void aStillRunningInstanceGetsNoTerminateRow() {
+        index.sync(spotGroup, health("i-1", "c5a.large", "spot", LAUNCHED), SWEEP_AT);
+        index.sync(spotGroup, health("i-1", "c5a.large", "spot", LAUNCHED), SWEEP_AT.plusSeconds(300));
+        assertThat(terminates()).isEmpty();
+    }
 }
