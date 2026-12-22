@@ -25,7 +25,7 @@ public final class InstanceEventSql {
             + " ON CONFLICT (group_id, event_type, event_key) DO NOTHING";
     private InstanceEventSql() {
     }
-    /** Enrich the row of this instance and event, or insert it; returns the rows touched (0 when a duplicate). */
+    /** Enrich the row of this instance and event, or insert it; returns 1 for a new row, 0 when the instance already had one. */
     public static int upsert(JdbcTemplate jdbc, UUID groupId, String eventType, String eventKey, String instanceId,
                              String instanceType, String zone, String lifecycle, String failureClass,
                              Instant occurredAt, String source, Instant now) {
@@ -33,7 +33,7 @@ public final class InstanceEventSql {
         int updated = jdbc.update(ENRICH, instanceType, lifecycle, zone, instanceId, source, at, source, source,
                 groupId, eventType, eventKey, instanceId);
         if (updated > 0) {
-            return updated;
+            return 0; // the fact already had a row (enriched in place): a duplicate writes no new row
         }
         return jdbc.update(INSERT, groupId, eventType, eventKey, instanceId, instanceType, zone, lifecycle,
                 failureClass, at, source, Timestamp.from(now));
