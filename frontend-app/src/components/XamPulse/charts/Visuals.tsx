@@ -4,7 +4,7 @@ import { Check, Minus, TriangleAlert, X } from 'lucide-react';
 import type { XpForecast, XpHealth, XpHeatTile, XpLogHistogramResponse, XpSeverity } from '../../../types/xampulse';
 import { HEALTH_LABEL, HEALTH_VAR, useCountUp } from '../ui/ui';
 import { formatCount, formatDateTime } from '../../../utils/xampulse/format';
-import { linearPath } from './TimeSeriesChart';
+import { monotonePath } from './TimeSeriesChart';
 
 /** Tiny inline trend line with a soft fade underneath, for dense table rows. */
 export const Sparkline: React.FC<{ values: number[]; width?: number; height?: number; label: string; color?: string }> = ({ values, width = 88, height = 24, label, color = 'var(--xp-accent)' }) => {
@@ -13,7 +13,7 @@ export const Sparkline: React.FC<{ values: number[]; width?: number; height?: nu
   const hi = Math.max(...values);
   const span = hi - lo || 1;
   const pts = values.map((v, i) => ({ x: (i / (values.length - 1)) * (width - 2) + 1, y: height - 2 - ((v - lo) / span) * (height - 6) }));
-  const d = linearPath(pts);
+  const d = monotonePath(pts);
   return (
     <svg width={width} height={height} role="img" aria-label={`${label}: from ${values[0].toFixed(0)} to ${values[values.length - 1].toFixed(0)}`} style={{ display: 'block' }}>
       <path d={d} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />

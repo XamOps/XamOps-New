@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '../../../utils/xampulse/contrast';
-import { XP_CHART, XP_PALETTE, type XpChartPalette, type XpPalette, type XpTheme } from './tokens';
+import { XP_CHART, XP_LINES, XP_PALETTE, type XpChartPalette, type XpPalette, type XpTheme } from './tokens';
 
 const TEXT_ON_BG: (keyof XpPalette)[] = ['text', 'textMuted', 'accentText', 'ok', 'warn', 'crit', 'info', 'noData'];
 const BACKGROUNDS: (keyof XpPalette)[] = ['bg', 'surface', 'surface2'];
@@ -46,6 +46,13 @@ describe('css token parity', () => {
       expect(m?.[1]?.toLowerCase(), `${theme} ${v}`).toBe(XP_CHART[theme][chartMap[v]].toLowerCase());
     });
   });
+
+  it.each(['dark', 'light'] as XpTheme[])('%s line tokens match XP_LINES', (theme) => {
+    const blocks = Array.from(css.matchAll(new RegExp(`\\.xp-root\\[data-theme='${theme}'\\] \\{([^}]*)\\}`, 'g')), (m) => m[1]).join(';');
+    const read = (v: string): string | undefined => new RegExp(`${v}:\\s*(#[0-9a-fA-F]{6})`).exec(blocks)?.[1]?.toLowerCase();
+    XP_LINES[theme].lines.forEach((hex, i) => expect(read(`--xp-line-${i + 1}`), `${theme} --xp-line-${i + 1}`).toBe(hex));
+    expect(read('--xp-line-other'), `${theme} --xp-line-other`).toBe(XP_LINES[theme].other);
+  });
 });
 
 // Chart lines and the error fill are graphics: WCAG 1.4.11 asks 3:1 against what they sit on. (The amber warn fill is a
@@ -56,5 +63,19 @@ describe.each(['dark', 'light'] as XpTheme[])('XamPulse %s chart graphics contra
   it.each([['series1', c.series1], ['series2', c.series2], ['fillCrit', c.fillCrit]] as const)('%s is at least 3:1 on the page and card', (_name, colour) => {
     expect(contrastRatio(colour, p.bg)).toBeGreaterThanOrEqual(3);
     expect(contrastRatio(colour, p.surface)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+// Every line colour, the grey for series 7 on included, is a graphic: 3:1 on each surface a chart can sit on. Six distinct
+// colours, none of them a status red.
+describe.each(['dark', 'light'] as XpTheme[])('XamPulse %s line series', (theme) => {
+  const p = XP_PALETTE[theme];
+  const { lines, other } = XP_LINES[theme];
+  it.each([...lines, other].map((c) => [c]))('%s is at least 3:1 on the page, card and inset surfaces', (colour) => {
+    BACKGROUNDS.forEach((bg) => expect(contrastRatio(colour, p[bg]), `${colour} on ${bg}`).toBeGreaterThanOrEqual(3));
+  });
+  it('has six distinct colours and none is a status red', () => {
+    expect(new Set(lines).size).toBe(6);
+    [p.crit, XP_CHART[theme].fillCrit].forEach((red) => expect(lines).not.toContain(red));
   });
 });

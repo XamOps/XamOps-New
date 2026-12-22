@@ -22,8 +22,16 @@ describe('TimeSeriesChart', () => {
     expect(line).not.toBeNull();
     // Two runs of data: two "move to" commands, so no segment is drawn across the 20 offline minutes.
     expect((line?.getAttribute('d') ?? '').match(/M/g)?.length).toBe(2);
-    // No curves: only straight segments between real samples.
-    expect(line?.getAttribute('d')).not.toMatch(/C/);
+    // Smooth but honest: a monotone curve through the samples, so no point of the path, control points included, is
+    // above the highest sample or below the lowest.
+    const d = line?.getAttribute('d') ?? '';
+    const ysOf = (cmd: string): number[] => (cmd.match(/-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?/g) ?? []).map((pair) => Number(pair.split(',')[1]));
+    const cmds = d.match(/[MC][^MC]*/g) ?? [];
+    const sampleYs = cmds.map((cmd) => { const ys = ysOf(cmd); return ys[ys.length - 1]; });
+    const allYs = cmds.flatMap(ysOf);
+    expect(d).toMatch(/ C/);
+    expect(Math.min(...allYs)).toBeGreaterThanOrEqual(Math.min(...sampleYs) - 0.1);
+    expect(Math.max(...allYs)).toBeLessThanOrEqual(Math.max(...sampleYs) + 0.1);
     const gaps = container.querySelectorAll('rect.xp-chart__gap');
     expect(gaps.length).toBe(1);
     expect(gaps[0].querySelector('title')?.textContent).toMatch(/^No data /);

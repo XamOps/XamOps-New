@@ -7,7 +7,7 @@ import { ChartControls } from '../../components/XamPulse/charts/ChartControls';
 import { compareLabel, compareOffsetSec, type CompareMode } from '../../utils/xampulse/compare';
 import { useMetricCatalog, useMetricQuery } from '../../hooks/xampulse/useXamPulseQueries';
 import { Card, EmptyState, ErrorState, SkeletonBlock, PageHead } from '../../components/XamPulse/ui/ui';
-import { SERIES_COLORS, TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/charts/TimeSeriesChart';
+import { seriesColor, TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/charts/TimeSeriesChart';
 import { xampulseApi } from '../../api/xampulseApi';
 import { XpApiError } from '../../api/xampulseErrors';
 import type { XpAgg, XpMetricFilter, XpMetricQueryRequest, XpMetricSeries, XpScope } from '../../types/xampulse';
@@ -97,7 +97,7 @@ const MetricsTab: React.FC = () => {
       const ratio = seriesUnit === '1' && RATIO_METRICS.has(series.metric);
       const groupKey = `${seriesUnit}:${ratio ? 'ratio' : 'native'}`;
       const group = groups.get(groupKey) ?? { key: groupKey, unit: seriesUnit, ratio, series: [], metrics: [] };
-      const color = SERIES_COLORS[index % SERIES_COLORS.length];
+      const color = seriesColor(index);
       group.series.push({ key: `s${index}`, name: label(series), points: series.points, band: series.band, color });
       if (series.compare) group.series.push({ key: `c${index}`, name: `${label(series)}, ${compareLabel(ctx.compare) ?? 'previous period'}`, points: series.compare, dashed: true, color });
       group.metrics.push(series);

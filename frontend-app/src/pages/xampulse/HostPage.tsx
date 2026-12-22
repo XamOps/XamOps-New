@@ -23,7 +23,7 @@ import { DiskPerfCard } from '../../components/XamPulse/hosts/DiskPerfCard';
 import { NetHealthCard } from '../../components/XamPulse/hosts/NetHealthCard';
 import { ConnectionsCard } from '../../components/XamPulse/hosts/ConnectionsCard';
 import { ChangeList, changeMarkers } from '../../components/XamPulse/hosts/ChangeList';
-import { SERIES_COLORS, TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/charts/TimeSeriesChart';
+import { seriesColor, TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/charts/TimeSeriesChart';
 import { ChartControls } from '../../components/XamPulse/charts/ChartControls';
 import { usePrefs } from '../../hooks/xampulse/prefs';
 import { compareLabel, compareOffsetSec } from '../../utils/xampulse/compare';
@@ -98,7 +98,7 @@ const ExplainContext = createContext<((signal: 'CPU' | 'MEMORY') => void) | null
 export function withExtras(series: ChartSeries[], x: ChartExtras, scale?: (v: number) => number): ChartSeries[] {
   const out: ChartSeries[] = [];
   series.forEach((s, i) => {
-    const color = s.color ?? SERIES_COLORS[i % SERIES_COLORS.length];
+    const color = s.color ?? seriesColor(i);
     const band = x.showBands ? x.bands?.[s.key] : undefined;
     out.push({ ...s, color, ...(band?.length ? { band: scale ? band.map(([t, l, h]): [number, number, number] => [t, scale(l), scale(h)]) : band } : {}) });
     const cmp = x.compareLabel ? x.compare?.[s.key] : undefined;

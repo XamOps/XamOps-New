@@ -3,7 +3,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import type { XpApiError } from '../../../api/xampulseApi';
 import type { XpHostMemory, XpMemoryKind, XpMemoryOwner } from '../../../types/xampulse';
 import { Card, ErrorState, SkeletonBlock, TonePill } from '../ui/ui';
-import { SERIES_COLORS, TimeSeriesChart, type ChartMarker, type ChartSeries } from '../charts/TimeSeriesChart';
+import { seriesColor, TimeSeriesChart, type ChartMarker, type ChartSeries } from '../charts/TimeSeriesChart';
 import { formatBytes, formatPct } from '../../../utils/xampulse/format';
 
 /** Swap this full, with something in it, is worth saying: the next spike has nowhere to go. */
@@ -42,7 +42,7 @@ export function ownerSeries(m: XpHostMemory): ChartSeries[] {
   return m.history
     .filter((h) => h.points.some((p) => p.residentBytes != null))
     .map((h, i) => ({
-      key: `${h.type}:${h.name}`, name: ownerLabel(h), color: SERIES_COLORS[i % SERIES_COLORS.length], dashed: h.type === 'other',
+      key: `${h.type}:${h.name}`, name: ownerLabel(h), color: seriesColor(i), dashed: h.type === 'other',
       points: h.points.map((p): [number, number | null] => [p.t * 1000, p.residentBytes]),
     }));
 }

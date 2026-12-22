@@ -66,6 +66,14 @@
    Mirrored in tokens.ts XP_CHART and checked by contrast.test.ts. */
 .xp-root[data-theme='light'] { --xp-series-1: #3b82f6; --xp-series-2: #ec4899; --xp-fill-warn: #f59e0b; --xp-fill-crit: #e11d48; --xp-fill-volume: #cbd5e1; --xp-fill-volume-quiet: #e2e8f0; }
 .xp-root[data-theme='dark'] { --xp-series-1: #3b82f6; --xp-series-2: #ec4899; --xp-fill-warn: #f59e0b; --xp-fill-crit: #f43f5e; --xp-fill-volume: #475569; --xp-fill-volume-quiet: #334155; }
+/* Line series, in a fixed order and never cycled: xam-cloud's green, blue and orange, then fuchsia, pink and cyan. Fuchsia
+   takes the place of xam-cloud's violet: violet and blue are almost the same colour to deuteranopes (ΔE 0.4), and violet
+   already marks changes on every chart. No series is red. Checked with dataviz validate_palette on every XamPulse surface:
+   every adjacent pair passes; across all pairs, normal-vision ΔE is at least 15 and colour-blind ΔE at least 6.1, so the
+   legend, tooltip and latest value name every line. Series 7 and later use --xp-line-other, a neutral grey.
+   Mirrored in tokens.ts XP_LINES and checked by contrast.test.ts. */
+.xp-root[data-theme='light'] { --xp-line-1: #16a34a; --xp-line-2: #2563eb; --xp-line-3: #ea580c; --xp-line-4: #a21caf; --xp-line-5: #db2777; --xp-line-6: #0891b2; --xp-line-other: #7f8898; }
+.xp-root[data-theme='dark'] { --xp-line-1: #22a352; --xp-line-2: #3b82f6; --xp-line-3: #ea6a1c; --xp-line-4: #c026d3; --xp-line-5: #e0508f; --xp-line-6: #04a9bf; --xp-line-other: #74819a; }
 .xp-root[data-density='compact'] { --xp-row-h: 32px; --xp-pad: 12px; font-size: 13px; }
 .xp-root *, .xp-root *::before, .xp-root *::after { box-sizing: border-box; }
 .xp-root ::selection { background: color-mix(in srgb, var(--xp-accent) 26%, transparent); }

@@ -32,6 +32,13 @@ export const XP_CHART: Record<XpTheme, XpChartPalette> = {
   dark: { series1: '#3b82f6', series2: '#ec4899', fillWarn: '#f59e0b', fillCrit: '#f43f5e', fillVolume: '#475569', fillVolumeQuiet: '#334155' },
 };
 
+/** JS mirror of the line-series tokens (--xp-line-1..6, then --xp-line-other for series 7 on): marks only, never text. */
+export interface XpLinePalette { lines: string[]; other: string }
+export const XP_LINES: Record<XpTheme, XpLinePalette> = {
+  light: { lines: ['#16a34a', '#2563eb', '#ea580c', '#a21caf', '#db2777', '#0891b2'], other: '#7f8898' },
+  dark: { lines: ['#22a352', '#3b82f6', '#ea6a1c', '#c026d3', '#e0508f', '#04a9bf'], other: '#74819a' },
+};
+
 export function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState<boolean>(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'

@@ -37,10 +37,14 @@ interface Props {
 }
 
 /**
- * Fixed categorical order: accent, info, violet, warn, no-data, ok (green last: it sits closest to the teal accent). Never cycled through red, so a red
- * line on a XamPulse chart only ever means a threshold or an error.
+ * Line colours in a fixed order, never cycled: green, blue, orange, fuchsia, pink, cyan (--xp-line-1..6, validated in
+ * xampulse.css). Series 7 and later draw in a neutral grey and are still named by the legend and tooltip. No series is red,
+ * so a red line on a XamPulse chart only ever means a threshold or an error; violet stays free for change markers.
  */
-export const SERIES_COLORS = ['var(--xp-accent)', 'var(--xp-info)', 'var(--xp-violet)', 'var(--xp-warn)', 'var(--xp-nodata)', 'var(--xp-ok)'];
+export const SERIES_COLORS = ['var(--xp-line-1)', 'var(--xp-line-2)', 'var(--xp-line-3)', 'var(--xp-line-4)', 'var(--xp-line-5)', 'var(--xp-line-6)'];
+export const SERIES_OTHER = 'var(--xp-line-other)';
+/** The i-th series' colour: its own for the first six, then the shared grey. */
+export const seriesColor = (i: number): string => SERIES_COLORS[i] ?? SERIES_OTHER;
 const PAD = { r: 10, t: 8, b: 22 };
 
 function niceMax(v: number): number {
@@ -126,19 +130,48 @@ function useWidth(ref: React.RefObject<HTMLDivElement | null>): number {
   return w;
 }
 
-/**
- * Straight segments between real samples. Monitoring lines are never smoothed: a spline overshoots between two
- * samples and draws values (above the real peak, below the real dip) that were never measured.
- */
+/** Straight segments between samples. */
 export function linearPath(pts: { x: number; y: number }[]): string {
   return pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+}
+
+/**
+ * A smooth line that never draws a value that was not measured: a monotone cubic through every sample (Steffen 1990, the
+ * method behind d3's curveMonotoneX). A plain spline overshoots, putting a peak above the real one or a dip below it; here
+ * each piece stays between its two samples, because the tangent is zero at a local peak or dip and never more than twice
+ * the gentler neighbouring slope (the end tangents follow their segment).
+ */
+export function monotonePath(pts: { x: number; y: number }[]): string {
+  const n = pts.length;
+  if (n < 3) return linearPath(pts);
+  const slope = (i: number): number => { const dx = pts[i + 1].x - pts[i].x; return dx ? (pts[i + 1].y - pts[i].y) / dx : 0; };
+  const m = new Array<number>(n);
+  for (let i = 1; i < n - 1; i++) {
+    const h0 = pts[i].x - pts[i - 1].x;
+    const h1 = pts[i + 1].x - pts[i].x;
+    const s0 = slope(i - 1);
+    const s1 = slope(i);
+    const p = h0 + h1 ? (s0 * h1 + s1 * h0) / (h0 + h1) : 0;
+    m[i] = (Math.sign(s0) + Math.sign(s1)) * Math.min(Math.abs(s0), Math.abs(s1), 0.5 * Math.abs(p));
+  }
+  m[0] = slope(0);
+  m[n - 1] = slope(n - 2);
+  const f = (v: number): string => v.toFixed(1);
+  let d = `M${f(pts[0].x)},${f(pts[0].y)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const dx = (b.x - a.x) / 3;
+    d += ` C${f(a.x + dx)},${f(a.y + dx * m[i])} ${f(b.x - dx)},${f(b.y - dx * m[i + 1])} ${f(b.x)},${f(b.y)}`;
+  }
+  return d;
 }
 
 /** Axis labels drop a trailing ".0" ("100%", not "100.0%"); tooltips keep full precision. */
 const axisLabel = (s: string): string => s.replace(/\.0(?=\D*$)/, '');
 
 /**
- * Dependency-free SVG line chart: straight lines between real samples, broken (and shaded "No data") wherever samples
+ * Dependency-free SVG line chart: smooth lines through every real sample that never overshoot them, broken (and shaded "No data") wherever samples
  * are missing, dotted gridlines, synced crosshair, drag-to-zoom, bands, event markers.
  */
 export const TimeSeriesChart: React.FC<Props> = ({ series, height = 200, yMin = 0, yMax, format = (v) => v.toFixed(1), markers, onBrush, ariaLabel, fromMs, toMs, showLegend = false, gapMs, yScale = 'decimal', stacked = false, refLines }) => {
@@ -148,7 +181,7 @@ export const TimeSeriesChart: React.FC<Props> = ({ series, height = 200, yMin = 
   const { hoverT, setHoverT } = useChartSync();
   const [drag, setDrag] = useState<{ x0: number; x1: number } | null>(null);
 
-  const colorOf = (s: ChartSeries, i: number): string => s.color ?? SERIES_COLORS[i % SERIES_COLORS.length];
+  const colorOf = (s: ChartSeries, i: number): string => s.color ?? seriesColor(i);
 
   /** Stacked mode: cumulative values on the union of timestamps, split into runs wherever samples are missing. */
   const stack = useMemo(() => {
@@ -197,7 +230,7 @@ export const TimeSeriesChart: React.FC<Props> = ({ series, height = 200, yMin = 
   const sx = (t: number): number => padL + ((t - x0) / (x1 - x0)) * innerW;
   const sy = (v: number): number => PAD.t + innerH - ((Math.min(v, y1) - yMin) / (y1 - yMin || 1)) * innerH;
   const tOf = (px: number): number => x0 + ((px - padL) / innerW) * (x1 - x0);
-  const pathOf = (pts: Pt[]): string => linearPath(pts.map(([x, y]) => ({ x: sx(x), y: sy(y) })));
+  const pathOf = (pts: Pt[]): string => monotonePath(pts.map(([x, y]) => ({ x: sx(x), y: sy(y) })));
   const pathOfSegments = (segs: Pt[][]): string => segs.filter((g) => g.length > 1).map(pathOf).join(' ');
 
   const localX = (e: React.PointerEvent<SVGRectElement>): number => {
@@ -294,10 +327,13 @@ export const TimeSeriesChart: React.FC<Props> = ({ series, height = 200, yMin = 
             <text className="xp-chart__reflabel" x={padL + innerW - 4} y={sy(r.value) - 5} textAnchor="end">{r.label}</text>
           </g>
         ))}
-        {!stack && prepared.map(({ s, segs }, i) => segs.some((g) => g.length > 1) ? (
-          <path key={s.key} d={pathOfSegments(segs)} fill="none" stroke={colorOf(s, i)} strokeWidth={s.dashed ? 1.5 : 2} strokeOpacity={s.dashed ? 0.6 : 1}
-            strokeDasharray={s.dashed ? '4 4' : undefined} strokeLinejoin="round" strokeLinecap="round" />
-        ) : null)}
+        {/* Grey lines (series 7 on) go underneath, so the six coloured ones stay readable where they cross. */}
+        {!stack && prepared.map((p, i) => ({ ...p, i, color: colorOf(p.s, i) }))
+          .sort((a, b) => Number(b.color === SERIES_OTHER) - Number(a.color === SERIES_OTHER))
+          .map(({ s, segs, i, color }) => segs.some((g) => g.length > 1) ? (
+            <path key={s.key} d={pathOfSegments(segs)} fill="none" stroke={color} strokeWidth={s.dashed || color === SERIES_OTHER ? 1.5 : 2} strokeOpacity={s.dashed ? 0.6 : 1}
+              strokeDasharray={s.dashed ? '4 4' : undefined} strokeLinejoin="round" strokeLinecap="round" data-series={i} />
+          ) : null)}
         {!stack && prepared.map(({ s, segs }, i) => segs.filter((g) => g.length === 1).map((g) => (
           <circle key={`${s.key}-p${g[0][0]}`} cx={sx(g[0][0])} cy={sy(g[0][1])} r={2} fill={colorOf(s, i)} />
         )))}
@@ -363,7 +399,7 @@ export const ChartLegend: React.FC<{ items: { name: string; color?: string; valu
   <div className="xp-legend" aria-label="Chart legend" style={{ marginBottom: 12 }}>
     {items.map((it, i) => (
       <span key={it.name} className="xp-legend__item">
-        <span className="xp-dot" aria-hidden="true" style={{ color: it.color ?? SERIES_COLORS[i % SERIES_COLORS.length], opacity: it.dashed ? 0.55 : 1 }} />
+        <span className="xp-dot" aria-hidden="true" style={{ color: it.color ?? seriesColor(i), opacity: it.dashed ? 0.55 : 1 }} />
         {it.name}
         {it.value && <span className="xp-legend__v">{it.value}</span>}
       </span>

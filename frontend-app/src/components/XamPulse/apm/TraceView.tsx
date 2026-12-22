@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { SERIES_COLORS } from '../charts/TimeSeriesChart';
+import { seriesColor } from '../charts/TimeSeriesChart';
 import { useViewContext } from '../../../hooks/xampulse/useViewContext';
 import { xamPulseContainerPath, xamPulseHostPath } from '../../../constants/xampulseTabs';
 import { formatClock } from '../../../utils/xampulse/format';
@@ -12,7 +12,7 @@ import type { XpApmSpan, XpApmTrace } from '../../../types/xampulse';
 export function serviceColors(spans: XpApmSpan[]): Map<string, string> {
   const out = new Map<string, string>();
   [...spans].sort((a, b) => a.startMs - b.startMs).forEach((s) => {
-    if (!out.has(s.service)) out.set(s.service, SERIES_COLORS[out.size % SERIES_COLORS.length]);
+    if (!out.has(s.service)) out.set(s.service, seriesColor(out.size));
   });
   return out;
 }

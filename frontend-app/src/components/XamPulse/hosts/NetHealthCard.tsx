@@ -3,7 +3,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import type { XpApiError } from '../../../api/xampulseApi';
 import type { XpHostNetHealth, XpNetLevel } from '../../../types/xampulse';
 import { Card, ErrorState, SkeletonBlock } from '../ui/ui';
-import { SERIES_COLORS, TimeSeriesChart, type ChartMarker, type ChartSeries } from '../charts/TimeSeriesChart';
+import { seriesColor, TimeSeriesChart, type ChartMarker, type ChartSeries } from '../charts/TimeSeriesChart';
 import { formatCount, formatPct, NO_DATA } from '../../../utils/xampulse/format';
 
 type Tone = 'ok' | 'warn' | 'crit' | undefined;
@@ -41,7 +41,7 @@ export const NetHealthCard: React.FC<{ q: UseQueryResult<XpHostNetHealth, XpApiE
   if (!h) return null;
   const { tcp, nic, conntrack } = h;
   const s = (spec: [key: string, name: string][]): ChartSeries[] => spec.filter(([k]) => (h.series[k]?.length ?? 0) > 0)
-    .map(([key, name], i) => ({ key, name, color: SERIES_COLORS[i % SERIES_COLORS.length], points: h.series[key] }));
+    .map(([key, name], i) => ({ key, name, color: seriesColor(i), points: h.series[key] }));
   const retrans = s([['retrans_pct', 'Sent again']]);
   // Queue full is part of the total and often equal to it: drawn dashed so the total stays visible under it.
   const listen = s([['listen_drops', 'Refused (all reasons)'], ['listen_overflows', 'Of which: queue full']]).map((x) => (x.key === 'listen_overflows' ? { ...x, dashed: true } : x));
