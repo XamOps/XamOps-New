@@ -8,7 +8,7 @@ import { ChangeList, changeMarkers } from '../../components/XamPulse/hosts/Chang
 import { TRACING, tracingCoverage } from '../../components/XamPulse/setup/tracing';
 import { Card, Drawer, EmptyState, ErrorState, KpiTile, PageHead, SkeletonBlock } from '../../components/XamPulse/ui/ui';
 import { TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/charts/TimeSeriesChart';
-import ServiceFlowMap, { mapEdgeKey } from '../../components/XamPulse/apm/ServiceFlowMap';
+import ServiceFlowMap, { isLoopbackKey, mapEdgeKey } from '../../components/XamPulse/apm/ServiceFlowMap';
 import { TraceView } from '../../components/XamPulse/apm/TraceView';
 import { TraceSetupHelp } from '../../components/XamPulse/apm/TraceSetupHelp';
 import { ErrorRate, TraceTable, pct } from '../../components/XamPulse/apm/ApmParts';
@@ -636,9 +636,11 @@ const ApmTab: React.FC = () => {
                     ? <MapDetails o={visible} node={selected} minutes={minutes} onOpen={openService} onClose={() => setFocus(null)} onTrace={openTrace} />
                     : selectedEdge
                       ? <EdgeDetails o={visible} edge={selectedEdge} minutes={minutes} onClose={() => setEdgeFocus(null)} onTrace={openTrace} />
-                      : <p className="xp-muted" style={{ margin: '6px 0 0', fontSize: 12 }}>
-                          Select a node for its calls in and out, or select a connection line for the concrete endpoints and operations seen on it.
-                          Databases, queues and remote hosts are drawn from calls to them; AWS APIs are one node, and the quietest remote hosts are folded into one. {overview.data.notes.join(' ')}
+                      : <p className="xp-muted" style={{ margin: '10px 0 0', fontSize: 12 }}>
+                          {isLoopbackKey(focus)
+                            ? 'Loopback: calls to 127.0.0.1, which stay on the caller\'s own host. These calls were not linked to a traced service, so the map shows the port, not a guess at what listens there. Select a port for its calls. '
+                            : 'Select a card for its calls in and out, or a line for the endpoints and operations seen on it. '}
+                          Databases, queues, loopback ports and remote hosts are drawn from calls to them; AWS APIs are one card, and the quietest remote hosts are folded into one. {overview.data.notes.join(' ')}
                         </p>}
                 </Card>
                 <Card title="Services receiving requests">

@@ -129,3 +129,12 @@ if (typeof globalThis !== 'undefined') {
  * and so removing the mock in the future would not silently reintroduce the race.
  */
 import '../icons/bundle';
+
+/**
+ * jsdom has no 2D canvas: its getContext returns null after logging "Not implemented" to the console on every call.
+ * Return null quietly, the same answer, so components that guard for it (the APM service map's moving dots) don't flood
+ * the test output.
+ */
+if (typeof HTMLCanvasElement !== 'undefined') {
+  HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement['getContext'];
+}

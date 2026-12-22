@@ -39,6 +39,13 @@ export const XP_LINES: Record<XpTheme, XpLinePalette> = {
   dark: { lines: ['#22a352', '#3b82f6', '#ea6a1c', '#c026d3', '#e0508f', '#04a9bf'], other: '#74819a' },
 };
 
+/** JS mirror of the service map's tokens (--xp-smap-*): its lines and the dots along them. Marks only, never text. */
+export interface XpSmapPalette { line: string; lit: string; warn: string; crit: string; pass: string; passRing: string; fail: string }
+export const XP_SMAP: Record<XpTheme, XpSmapPalette> = {
+  light: { line: '#868c99', lit: '#3f3f46', warn: '#d97706', crit: '#d11f2f', pass: '#4ade80', passRing: '#16a34a', fail: '#d11f2f' },
+  dark: { line: '#6b7896', lit: '#d5ddef', warn: '#fbbf24', crit: '#ff7b7b', pass: '#4ade80', passRing: '#4ade80', fail: '#ef4444' },
+};
+
 export function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState<boolean>(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'

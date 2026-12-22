@@ -74,6 +74,13 @@
    Mirrored in tokens.ts XP_LINES and checked by contrast.test.ts. */
 .xp-root[data-theme='light'] { --xp-line-1: #16a34a; --xp-line-2: #2563eb; --xp-line-3: #ea580c; --xp-line-4: #a21caf; --xp-line-5: #db2777; --xp-line-6: #0891b2; --xp-line-other: #7f8898; }
 .xp-root[data-theme='dark'] { --xp-line-1: #22a352; --xp-line-2: #3b82f6; --xp-line-3: #ea6a1c; --xp-line-4: #c026d3; --xp-line-5: #e0508f; --xp-line-6: #04a9bf; --xp-line-other: #74819a; }
+/* APM service map (ServiceFlowMap): its lines and the dots that run along them. Graphics, so each is 3:1 on the card:
+   grey lines, the lit line of a hovered card, orange from 1% failed, red from 5%. A call that did not fail is a pale green
+   dot, ringed in a darker green where the pale one is under 3:1 (white); a failed call is a bigger red dot. Checked with
+   dataviz validate_palette: green and red are ΔE 23 apart for deuteranopes on white, 15 on the dark card.
+   Mirrored in tokens.ts XP_SMAP and checked by contrast.test.ts. */
+.xp-root[data-theme='light'] { --xp-smap-line: #868c99; --xp-smap-lit: #3f3f46; --xp-smap-warn: #d97706; --xp-smap-crit: #d11f2f; --xp-smap-pass: #4ade80; --xp-smap-pass-ring: #16a34a; --xp-smap-fail: #d11f2f; }
+.xp-root[data-theme='dark'] { --xp-smap-line: #6b7896; --xp-smap-lit: #d5ddef; --xp-smap-warn: #fbbf24; --xp-smap-crit: #ff7b7b; --xp-smap-pass: #4ade80; --xp-smap-pass-ring: #4ade80; --xp-smap-fail: #ef4444; }
 .xp-root[data-density='compact'] { --xp-row-h: 32px; --xp-pad: 12px; font-size: 13px; }
 .xp-root *, .xp-root *::before, .xp-root *::after { box-sizing: border-box; }
 .xp-root ::selection { background: color-mix(in srgb, var(--xp-accent) 26%, transparent); }

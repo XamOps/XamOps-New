@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '../../../utils/xampulse/contrast';
-import { XP_CHART, XP_LINES, XP_PALETTE, type XpChartPalette, type XpPalette, type XpTheme } from './tokens';
+import { XP_CHART, XP_LINES, XP_PALETTE, XP_SMAP, type XpChartPalette, type XpPalette, type XpSmapPalette, type XpTheme } from './tokens';
 
 const TEXT_ON_BG: (keyof XpPalette)[] = ['text', 'textMuted', 'accentText', 'ok', 'warn', 'crit', 'info', 'noData'];
 const BACKGROUNDS: (keyof XpPalette)[] = ['bg', 'surface', 'surface2'];
@@ -53,6 +53,17 @@ describe('css token parity', () => {
     XP_LINES[theme].lines.forEach((hex, i) => expect(read(`--xp-line-${i + 1}`), `${theme} --xp-line-${i + 1}`).toBe(hex));
     expect(read('--xp-line-other'), `${theme} --xp-line-other`).toBe(XP_LINES[theme].other);
   });
+
+  const smapMap: Record<string, keyof XpSmapPalette> = {
+    '--xp-smap-line': 'line', '--xp-smap-lit': 'lit', '--xp-smap-warn': 'warn', '--xp-smap-crit': 'crit', '--xp-smap-pass': 'pass', '--xp-smap-pass-ring': 'passRing', '--xp-smap-fail': 'fail',
+  };
+  it.each(['dark', 'light'] as XpTheme[])('%s service map tokens match XP_SMAP', (theme) => {
+    const blocks = Array.from(css.matchAll(new RegExp(`\\.xp-root\\[data-theme='${theme}'\\] \\{([^}]*)\\}`, 'g')), (m) => m[1]).join(';');
+    Object.keys(smapMap).forEach((v) => {
+      const m = new RegExp(`${v}:\\s*(#[0-9a-fA-F]{6})`).exec(blocks);
+      expect(m?.[1]?.toLowerCase(), `${theme} ${v}`).toBe(XP_SMAP[theme][smapMap[v]].toLowerCase());
+    });
+  });
 });
 
 // Chart lines and the error fill are graphics: WCAG 1.4.11 asks 3:1 against what they sit on. (The amber warn fill is a
@@ -77,5 +88,20 @@ describe.each(['dark', 'light'] as XpTheme[])('XamPulse %s line series', (theme)
   it('has six distinct colours and none is a status red', () => {
     expect(new Set(lines).size).toBe(6);
     [p.crit, XP_CHART[theme].fillCrit].forEach((red) => expect(lines).not.toContain(red));
+  });
+});
+
+// The service map's lines and dots sit on the card. Every line colour, and whatever outlines a dot (the ring of the pale
+// green one, the red one itself), is 3:1 on it; failure colours are not the grey of a healthy line.
+describe.each(['dark', 'light'] as XpTheme[])('XamPulse %s service map', (theme) => {
+  const p = XP_PALETTE[theme];
+  const m = XP_SMAP[theme];
+  it.each([['line', m.line], ['lit', m.lit], ['warn', m.warn], ['crit', m.crit], ['passRing', m.passRing], ['fail', m.fail]] as const)('%s is at least 3:1 on the page and card', (_name, colour) => {
+    expect(contrastRatio(colour, p.bg)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(colour, p.surface)).toBeGreaterThanOrEqual(3);
+  });
+  it('a passed and a failed call are different colours, and failing lines are not grey', () => {
+    expect(m.pass).not.toBe(m.fail);
+    expect(new Set([m.line, m.warn, m.crit]).size).toBe(3);
   });
 });

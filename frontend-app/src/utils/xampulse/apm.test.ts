@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { around, changePct, edgeLabel, endpointChanges, endpointDelta, errorHealth, formatMs, formatPerMin, mapServiceCounts, outsideKey, selfTime, spanWhat, timeShares, tracedBy, visibleMap, waterfall } from './apm';
-import { CARD_W, layoutServiceMap, neighbourhood } from './serviceMapLayout';
+import { DEP_W, ROW_H, SVC_W, layoutServiceMap, loopbackPort, neighbourhood, sampleCurve } from './serviceMapLayout';
 import type { XpApmOperation, XpApmOverview, XpApmSpan } from '../../types/xampulse';
 
 const span = (spanId: string, parentSpanId: string | undefined, startMs: number, durationMs: number, p: Partial<XpApmSpan> = {}): XpApmSpan => ({
@@ -117,41 +117,91 @@ describe('APM trace helpers', () => {
     expect(tracedBy({})).toBe('—');
   });
 
-  it('lays the map out in columns that say what things are, callers left of what they call', () => {
+  it('puts services on the left and what they call on the right, grouped by what it is', () => {
     const withData: XpApmOverview = {
       ...visibleMap(uat, false),
       nodes: [...visibleMap(uat, false).nodes,
         { id: 'svc:1:postgres', label: 'postgres', kind: 'SERVICE', accountId: 1, service: 'postgres' },
         { id: 'svc:1:redis-uat', label: 'redis-uat', kind: 'SERVICE', accountId: 1, service: 'redis-uat' },
-        { id: 'db:1:postgresql:10.0.0.5', label: 'postgresql on 10.0.0.5', kind: 'DATABASE', accountId: 1 }],
+        { id: 'db:1:postgresql:10.0.0.5', label: 'postgresql on 10.0.0.5', kind: 'DATABASE', accountId: 1 },
+        { id: 'ext:1:127.0.0.1:3000', label: '127.0.0.1:3000', kind: 'EXTERNAL', accountId: 1 },
+        { id: 'ext:1:127.0.0.1:9090', label: '127.0.0.1:9090', kind: 'EXTERNAL', accountId: 1 },
+        { id: 'ext-more:1', label: '3 other hosts', kind: 'EXTERNAL', accountId: 1, members: [{ label: 'a', calls: 1, errors: 0 }, { label: 'b', calls: 1, errors: 0 }, { label: 'c', calls: 1, errors: 0 }] },
+        { id: 'ext:1:api.github.com', label: 'api.github.com', kind: 'EXTERNAL', accountId: 1 }],
       edges: [...visibleMap(uat, false).edges,
         { from: 'svc:1:xamops-service', to: 'svc:1:postgres', calls: 600, errors: 0, measured: true },
         { from: 'svc:1:xamops-service', to: 'svc:1:redis-uat', calls: 60, errors: 0, measured: true },
-        { from: 'svc:1:xamops-service', to: 'db:1:postgresql:10.0.0.5', calls: 6, errors: 0, measured: true }],
+        { from: 'svc:1:xamops-service', to: 'db:1:postgresql:10.0.0.5', calls: 6, errors: 0, measured: true },
+        { from: 'svc:1:xamops-service', to: 'ext:1:127.0.0.1:3000', calls: 120, errors: 12, measured: true },
+        { from: 'svc:1:xamops-service', to: 'ext:1:127.0.0.1:9090', calls: 60, errors: 0, measured: true },
+        { from: 'svc:1:xamops-service', to: 'ext-more:1', calls: 300, errors: 0, measured: true },
+        { from: 'svc:1:xamops-service', to: 'ext:1:api.github.com', calls: 3, errors: 0, measured: true }],
     };
-    const l = layoutServiceMap(withData, 60);
-    expect(l.columns.map((c) => c.title)).toEqual(['Ingress / entry points', 'Services', 'Databases and queues', 'Egress / outside services']);
+    const l = layoutServiceMap(withData, 60, 960);
+    expect(l.labels.map((g) => g.title)).toEqual(['Services', 'Databases and queues', 'Loopback', 'Remote hosts', 'AWS']);
+    expect(l.labels.find((g) => g.title === 'Remote hosts')?.count).toBe('4 hosts'); // the folded card counts its hosts
+    expect(l.labels.find((g) => g.title === 'Loopback')?.count).toBe('2 ports');
     const card = (id: string) => l.cards.find((c) => c.node.id === id)!;
-    expect(card('svc:1:api-gateway').role).toBe('entry');
-    expect(card('svc:1:xamops-service').role).toBe('service');
-    expect(card('svc:1:postgres')).toMatchObject({ role: 'data', icon: 'database' }); // the database server Beyla reports as a service
-    expect(card('db:1:postgresql:10.0.0.5').role).toBe('data');
-    expect(card('aws:1')).toMatchObject({ role: 'outside', icon: 'aws' });
-    expect(card('svc:1:postgres').y).toBeLessThan(card('svc:1:redis-uat').y); // busier first
+    expect(card('svc:1:api-gateway')).toMatchObject({ role: 'entry', side: 'left' });
+    expect(card('svc:1:xamops-service')).toMatchObject({ role: 'service', side: 'left' });
+    expect(card('svc:1:postgres')).toMatchObject({ role: 'data', icon: 'database', side: 'right' }); // the database server Beyla reports as a service
+    expect(card('db:1:postgresql:10.0.0.5')).toMatchObject({ role: 'data', side: 'right' });
+    expect(card('aws:1')).toMatchObject({ role: 'outside', icon: 'aws', side: 'right' });
+    expect(card('ext-more:1').icon).toBe('folded');
+    expect(card('svc:1:postgres').y).toBeLessThan(card('svc:1:redis-uat').y); // busier first among equals
+    expect(card('ext-more:1').y).toBeGreaterThan(card('ext:1:api.github.com').y); // the folded hosts last, though busier
     expect(card('svc:1:xamops-service').service?.errorPct).toBe(1);
     expect(card('aws:1').inPerMinute).toBe(3); // 180 calls in 60 minutes
-    const line = l.lines.find((x) => x.edge.to === 'svc:1:xamops-service')!;
-    expect(line.d.startsWith(`M ${card('svc:1:api-gateway').x + CARD_W} `)).toBe(true); // out of the caller's right side
-    expect(line.err).toBe(true); // 1% failed
-    expect(l.lines.find((x) => x.edge.to === 'svc:1:postgres')!.err).toBe(false);
-    expect(l.lines.find((x) => x.edge.to === 'svc:1:postgres')!.width).toBeGreaterThan(l.lines.find((x) => x.edge.to === 'db:1:postgresql:10.0.0.5')!.width);
-    expect(l.width).toBeGreaterThan(4 * CARD_W);
+
+    // The loopback ports are rows of one card.
+    expect(l.boxes).toHaveLength(1);
+    const box = l.boxes[0];
+    expect(box).toMatchObject({ key: 'lo:1', accountId: 1, ids: ['ext:1:127.0.0.1:3000', 'ext:1:127.0.0.1:9090'], perMinute: 3, errorPct: (12 * 100) / 180, health: 'CRIT' });
+    expect(card('ext:1:127.0.0.1:3000')).toMatchObject({ port: '3000', h: ROW_H, health: 'CRIT' });
+    expect(card('ext:1:127.0.0.1:3000').y).toBeGreaterThan(box.y);
+    expect(card('ext:1:127.0.0.1:9090').y + ROW_H).toBeLessThanOrEqual(box.y + box.h);
+
+    // A call out leaves the caller's right side and its arrow touches the callee's left side.
+    const line = (to: string) => l.lines.find((x) => x.edge.to === to)!;
+    const caller = card('svc:1:xamops-service');
+    expect(line('svc:1:postgres')).toMatchObject({ kind: 'forward', health: 'OK' });
+    expect(line('svc:1:postgres').d.startsWith(`M ${caller.x + SVC_W} `)).toBe(true);
+    expect(line('svc:1:postgres').tip).toMatchObject({ x: card('svc:1:postgres').x, dir: 1 });
+    // A call between two services curves along their left side, and it is orange at 1% failed.
+    expect(line('svc:1:xamops-service')).toMatchObject({ kind: 'between', health: 'WARN', errorPct: 1 });
+    expect(line('svc:1:xamops-service').d.startsWith(`M ${card('svc:1:api-gateway').x} `)).toBe(true);
+    expect(line('ext:1:127.0.0.1:3000').health).toBe('CRIT');
+    expect(line('svc:1:postgres').width).toBeGreaterThan(line('db:1:postgresql:10.0.0.5').width);
+    // The lines leaving one card never cross: they leave in the order of where they go.
+    const out = l.lines.filter((x) => x.edge.from === 'svc:1:xamops-service' && x.kind === 'forward').sort((p, q) => p.curve[1] - q.curve[1]);
+    const ends = out.map((x) => x.curve[7]);
+    expect(ends).toEqual([...ends].sort((p, q) => p - q));
+    expect(new Set(out.map((x) => x.curve[1])).size).toBe(out.length);
+
+    // api-gateway takes requests no traced caller sent: a stub brings them in, at its own rate, nothing subtracted.
+    expect(l.stubs.map((x) => [x.id, x.perMinute])).toEqual([['svc:1:api-gateway', 15]]);
+
     const n = neighbourhood(l, 'svc:1:api-gateway')!;
     expect([...n.nodes].sort()).toEqual(['svc:1:api-gateway', 'svc:1:xamops-service']);
+    const lo = neighbourhood(l, 'lo:1')!;
+    expect([...lo.nodes].sort()).toEqual(['ext:1:127.0.0.1:3000', 'ext:1:127.0.0.1:9090', 'lo:1', 'svc:1:xamops-service']);
+    expect(lo.lines.size).toBe(2);
+    expect(neighbourhood(l, 'svc:1:postgres')!.nodes.has('lo:1')).toBe(false);
     expect(neighbourhood(l, null)).toBeNull();
+
+    // The gap between the columns takes up what the width leaves, within limits; past them the map scrolls.
+    expect(l.width).toBe(960);
+    const narrow = layoutServiceMap(withData, 60, 400);
+    expect(narrow.width).toBeGreaterThan(400);
+    expect(card('aws:1').x - (caller.x + SVC_W)).toBeLessThanOrEqual(380);
+    expect(narrow.cards.find((c) => c.node.id === 'aws:1')!.x + DEP_W).toBeLessThanOrEqual(narrow.width);
   });
 
-  it('puts a service nothing called and that took no requests with the services, not with the entry points', () => {
+  it('keeps system processes in their own group, and a service nothing called and that took no requests is not an entry point', () => {
+    const all = layoutServiceMap(uat, 60);
+    expect(all.labels.map((g) => g.title)).toEqual(['Services', 'System processes', 'Remote hosts', 'AWS']);
+    expect(all.cards.find((c) => c.node.id === 'svc:1:containerd')).toMatchObject({ side: 'left', icon: 'system' });
+    expect(all.lines.find((x) => x.edge.to === 'svc:1:containerd')!.kind).toBe('between');
     // As on UAT in a quiet hour: media-ops only sends heartbeats out; the forecast service only had its own health
     // checks (not requests); api-gateway takes requests from browsers.
     const quiet: XpApmOverview = { mapSampled: false, notes: [],
@@ -167,7 +217,11 @@ describe('APM trace helpers', () => {
     expect(role('media-ops-service')).toBe('service');
     expect(role('xamops-forecast-uat')).toBe('service');
     expect(role('service-registry')).toBe('service');
-    expect(l.columns.map((c) => c.title)).toEqual(['Ingress / entry points', 'Services']);
+    expect(l.labels.map((g) => g.title)).toEqual(['Services']);
+    expect(l.stubs.map((x) => x.id)).toEqual(['svc:1:api-gateway']);
+    // Services that call each other sit next to each other.
+    const y = (id: string) => l.order.indexOf(`svc:1:${id}`);
+    expect(Math.abs(y('media-ops-service') - y('service-registry'))).toBe(1);
   });
 
   it('survives services that call each other in a loop', () => {
@@ -177,7 +231,24 @@ describe('APM trace helpers', () => {
         { from: 'svc:1:c', to: 'svc:1:b', calls: 1, errors: 0, measured: true }] };
     const l = layoutServiceMap(loop, 1);
     expect(l.cards).toHaveLength(3);
-    expect(l.lines.every((x) => x.d.startsWith('M '))).toBe(true);
+    expect(l.lines.every((x) => x.kind === 'between' && x.d.startsWith('M ') && Number.isFinite(x.curve[7]))).toBe(true);
+    expect(l.stubs).toHaveLength(0); // no service sent traces of its own requests
+  });
+
+  it('knows a loopback port, and samples a line evenly along its length', () => {
+    const ext = (peer: string) => ({ id: `ext:1:${peer}`, label: peer, kind: 'EXTERNAL' as const });
+    expect(loopbackPort(ext('127.0.0.1:3000'))).toBe('3000');
+    expect(loopbackPort(ext('127.0.0.53:53'))).toBe('53');
+    expect(loopbackPort(ext('localhost'))).toBe('localhost');
+    expect(loopbackPort(ext('[::1]:8080'))).toBe('8080');
+    expect(loopbackPort(ext('10.0.0.1:80'))).toBeNull();
+    expect(loopbackPort(ext('127.0.0.1.example.com'))).toBeNull();
+    expect(loopbackPort({ id: 'svc:1:127.0.0.1', label: '127.0.0.1', kind: 'SERVICE' })).toBeNull();
+    const s = sampleCurve([0, 0, 33, 0, 66, 0, 100, 0], 3);
+    expect(s.length).toBeCloseTo(100, 1);
+    expect([s.points[s.points.length - 2], s.points[s.points.length - 1]]).toEqual([100, 0]);
+    const steps = Array.from({ length: s.points.length / 2 - 1 }, (_, i) => s.points[2 * i + 2] - s.points[2 * i]);
+    expect(Math.max(...steps) - Math.min(...steps)).toBeLessThan(0.5);
   });
 });
 
