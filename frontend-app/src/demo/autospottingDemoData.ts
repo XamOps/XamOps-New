@@ -9,6 +9,10 @@
  */
 import type {
   Analytics,
+  AnalyticsInsights,
+  CostFigure,
+  CostPeriod,
+  CostView,
   AnalyticsFigures,
   AuditEntry,
   AutoSpottingConfig,
@@ -486,6 +490,69 @@ export function demoAnalytics(from: string, to: string, provider: DemoProvider =
   };
 }
 
+const usd = (n: number) => ({ amount: n.toFixed(2), currency: 'USD' });
+const costFigure = (od: number, pay: number): CostFigure => ({
+  status: 'PRICED', basis: 'ESTIMATE', reason: null, onDemandCost: usd(od), youPay: usd(pay), saved: usd(od - pay),
+  savedPercent: Math.round(((od - pay) * 1000) / od) / 10, asOf: iso(0),
+});
+const costPeriods = (od: number, pay: number): Record<CostPeriod, CostFigure> => ({
+  TODAY: costFigure(od / 20, pay / 20),
+  MONTH_TO_DATE: costFigure(od, pay),
+  PROJECTED_MONTH: costFigure(od * 1.6, pay * 1.6),
+});
+/** The AWS cost estimate: one managed group, plus an unpriced one so "Not priced" shows. */
+export function demoCost(): CostView {
+  return {
+    currency: 'USD', basis: 'ESTIMATE', asOf: iso(0),
+    account: costPeriods(2140, 812),
+    groups: [{ groupId: 'demo-grp-api', groupKey: 'us-east-1/api-asg', periods: costPeriods(2140, 812) }],
+    unpricedGroups: [],
+    ledger: { enabled: false, mtd: null, label: null, reason: 'The ledger is not tracked here.' },
+  };
+}
+export const demoLedgerSummary = () => ({ month: '2026-11', accruingNotFinal: usd(1328), label: 'Accruing (not final)' });
+export const demoGroupSavings = () => [
+  { month: '2026-11', status: 'OPEN', amount: usd(1328), label: 'Accruing (not final)' },
+  { month: '2026-10', status: 'CLOSED', amount: usd(1190), label: 'Not invoiced' },
+];
+/** The Analytics tab insights, with Spot launches and a priced cost estimate. */
+export function demoInsights(from: string, to: string): AnalyticsInsights {
+  const start = new Date(`${from}T00:00:00Z`).getTime();
+  const n = Math.max(1, Math.round((new Date(`${to}T00:00:00Z`).getTime() - start) / DAY) + 1);
+  const dayKey = (i: number) => new Date(start + i * DAY).toISOString().slice(0, 10);
+  const days = Array.from({ length: n }, (_, i) => ({
+    day: dayKey(i), spot: 5 + (i % 4), onDemand: 3 - (i % 3 === 0 ? 1 : 0), interruptions: i % 6 === 0 ? 1 : 0, rebalance: i % 5 === 0 ? 2 : 0,
+  }));
+  const costDays = days.map((d, i) => ({ day: d.day, onDemandCost: usd(70 + (i % 5)), youPay: usd(27 + (i % 4)), saved: usd(43 + (i % 3)) }));
+  return {
+    from: `${from}T00:00:00Z`, to: `${to}T23:59:59Z`, hasEvents: true, eventsDelivered: true, truncated: false,
+    spotShare: 68, spotHours: 3120, onDemandHours: 1470, fallback: { count: 1, hours: 6 },
+    days,
+    heatmap: [
+      { instanceType: 'c5.xlarge', zone: 'us-east-1a', interruptions: 2, rebalance: 3 },
+      { instanceType: 'c5.xlarge', zone: 'us-east-1b', interruptions: 1, rebalance: 1 },
+      { instanceType: 'c5a.xlarge', zone: 'us-east-1a', interruptions: 0, rebalance: 2 },
+    ],
+    mix: [
+      { instanceType: 'c5.xlarge', lifecycle: 'spot', instanceHours: 1900 },
+      { instanceType: 'c5a.xlarge', lifecycle: 'spot', instanceHours: 1220 },
+      { instanceType: 'c5.xlarge', lifecycle: 'on-demand', instanceHours: 1470 },
+    ],
+    groups: [
+      { groupId: 'demo-grp-api', groupKey: 'us-east-1/api-asg', state: 'ACTIVE', instanceTypes: ['c5.xlarge', 'c5a.xlarge'], spotNow: 5, onDemandNow: 3, lastInterruptionAt: iso(-2 * DAY), inFallback: false },
+    ],
+    events: [
+      { id: 3, occurredAt: iso(-2 * DAY), groupId: 'demo-grp-api', groupKey: 'us-east-1/api-asg', eventType: 'SPOT_INTERRUPTION', outcome: 'TERMINATED', instanceId: 'i-0a1b2c3d4e5f60001', instanceType: 'c5.xlarge', zone: 'us-east-1a', lifecycle: 'spot', source: 'EVENTBRIDGE' },
+      { id: 2, occurredAt: iso(-3 * DAY), groupId: 'demo-grp-api', groupKey: 'us-east-1/api-asg', eventType: 'REBALANCE_RECOMMENDATION', outcome: 'RECEIVED', instanceId: 'i-0a1b2c3d4e5f60002', instanceType: 'c5a.xlarge', zone: 'us-east-1a', lifecycle: 'spot', source: 'EVENTBRIDGE' },
+      { id: 1, occurredAt: iso(-5 * DAY), groupId: 'demo-grp-api', groupKey: 'us-east-1/api-asg', eventType: 'INSTANCE_LAUNCH', outcome: 'SPOT_LAUNCHED', instanceId: 'i-0a1b2c3d4e5f60003', instanceType: 'c5.xlarge', zone: 'us-east-1b', lifecycle: 'spot', source: 'EVENTBRIDGE' },
+    ],
+    spotLaunches: 64, launchFailures: 3, successRate: 95.5,
+    groupSeries: [{ groupId: 'demo-grp-api', groupKey: 'us-east-1/api-asg', days: days.map(d => ({ day: d.day, spot: d.spot, onDemand: d.onDemand })) }],
+    cost: {
+      status: 'PRICED', basis: 'ESTIMATE', reason: null, onDemandCost: usd(2140), youPay: usd(812), saved: usd(1328), savedPercent: 62.1, days: costDays,
+    },
+  };
+}
 export function demoAudit(provider: DemoProvider = 'AWS'): AuditEntry[] {
   const row = (id: number, ago: number, eventType: string, action: string, outcome: string, groupKey: string | null, actorType = 'USER'): AuditEntry => ({
     id,

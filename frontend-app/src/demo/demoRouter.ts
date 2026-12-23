@@ -246,6 +246,11 @@ function routeAutoSpottingV2(url: string, method: string, body?: string): Respon
   }
   if (/^\/accounts\/[^/]+\/analytics$/.test(path) && m === 'GET')
     return makeResponse(spot.demoAnalytics(param(url, 'from') || '2026-10-22', param(url, 'to') || '2026-11-20', cloud));
+  if (/^\/accounts\/[^/]+\/analytics\/insights$/.test(path) && m === 'GET')
+    return makeResponse(spot.demoInsights(param(url, 'from') || '2026-10-22', param(url, 'to') || '2026-11-20'));
+  if (/^\/accounts\/[^/]+\/cost$/.test(path) && m === 'GET' && cloud === 'AWS') return makeResponse(spot.demoCost());
+  if (/^\/accounts\/[^/]+\/savings\/summary$/.test(path) && m === 'GET') return makeResponse(spot.demoLedgerSummary());
+  if (/^\/accounts\/[^/]+\/groups\/[^/]+\/savings$/.test(path) && m === 'GET') return makeResponse(spot.demoGroupSavings());
   if (/^\/accounts\/[^/]+\/audit$/.test(path) && m === 'GET') return makeResponse(spot.demoAudit(cloud));
   if (/^\/accounts\/[^/]+\/commitments\/coverage$/.test(path) && m === 'GET') return makeResponse(spot.demoCommitmentCoverage);
   if (/^\/accounts\/[^/]+\/commitments\/settings$/.test(path) && m === 'GET') return makeResponse(spot.demoCommitmentSettings());
