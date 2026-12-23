@@ -16,6 +16,7 @@ import com.xammer.cloud.xamai.spi.ToolCall;
 import com.xammer.cloud.xamai.spi.ToolSpec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpEntity;
@@ -69,6 +70,8 @@ public class AzureOpenAiModelProvider implements ModelProvider {
     private volatile TokenCredential credential;
     private volatile AccessToken cachedToken;
 
+    /** The constructor Spring uses. The class has a second, test-only constructor, so this one must be marked. */
+    @Autowired
     public AzureOpenAiModelProvider(ObjectMapper objectMapper,
                                     @Value("${xamai.azure.endpoint:}") String endpoint,
                                     @Value("${xamai.azure.deployment:}") String deployment,
