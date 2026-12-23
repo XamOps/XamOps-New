@@ -619,7 +619,8 @@ export const getAnalytics = (accountId: number, range: { from?: string; to?: str
   request('GET', `${V2}/accounts/${accountId}/analytics${query(range)}`);
 /** The Analytics tab aggregates (running instances, interruptions, heatmap, mix, events). */
 export interface InsightsDay { day: string; spot: number; onDemand: number; interruptions: number; rebalance: number }
-export interface InsightsHeatCell { instanceType: string; zone: string; interruptions: number; rebalance: number }
+export interface InsightsHeatEvent { occurredAt: string; eventType: string; outcome: string; instanceId: string | null }
+export interface InsightsHeatCell { instanceType: string; zone: string; interruptions: number; rebalance: number; events?: InsightsHeatEvent[] }
 export interface InsightsMixRow { instanceType: string; lifecycle: string; instanceHours: number }
 export interface InsightsGroupRow {
   groupId: string;

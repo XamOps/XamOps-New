@@ -97,22 +97,31 @@ public class GroupInstanceIndex {
         }
     }
 
-    /** A TERMINATE row (key {@code inst:<id>}, source SWEEP, time = this sweep) for each index row about to be deleted. */
-    private void recordTerminations(UUID groupId, Instant now) {
+    /**
+     * A TERMINATE row (key {@code inst:<id>}, source SWEEP, time = this sweep) for each departed index row. Returns
+     * the ids whose TERMINATE is persisted; a row whose write failed stays indexed so the next sweep retries it.
+     */
+    private List<String> recordTerminations(UUID groupId, Instant now) {
+        List<String> recorded = new ArrayList<>();
         try {
             for (java.util.Map<String, Object> gone : jdbc.queryForList(
                     "SELECT instance_id, lifecycle FROM spot_group_instance WHERE group_id = ? AND seen_at < ?",
                     groupId, Timestamp.from(now))) {
                 String id = String.valueOf(gone.get("instance_id"));
                 Object lifecycle = gone.get("lifecycle");
-                InstanceEventSql.upsert(jdbc, groupId, "TERMINATE", "inst:" + id, id, null, null,
-                        lifecycle == null ? null : lifecycle.toString(), null, now, "SWEEP", now);
+                try {
+                    InstanceEventSql.upsert(jdbc, groupId, "TERMINATE", "inst:" + id, id, null, null,
+                            lifecycle == null ? null : lifecycle.toString(), null, now, "SWEEP", now);
+                    recorded.add(id);
+                } catch (Exception e) {
+                    log.debug("group instance index: termination of {} not recorded, kept for retry ({})", id, e.toString());
+                }
             }
         } catch (Exception e) {
             log.debug("group instance index: terminations of {} not recorded ({})", groupId, e.toString());
         }
+        return recorded;
     }
-
     /** Record the instances of {@code group} from {@code healthJson} and drop the ones that left it. Never throws. */
     public void sync(SpotGroup group, String healthJson, Instant now) {
         try {
@@ -143,9 +152,10 @@ public class GroupInstanceIndex {
             }
             // Instances of this group not in the live list have left it (terminated or replaced): close their
             // interval with a sweep TERMINATE row (an event, when one arrives, replaces its time).
-            recordTerminations(groupId, now);
-            jdbc.update("DELETE FROM spot_group_instance WHERE group_id = ? AND seen_at < ?", groupId,
-                    Timestamp.from(now));
+            for (String gone : recordTerminations(groupId, now)) {
+                jdbc.update("DELETE FROM spot_group_instance WHERE group_id = ? AND instance_id = ? AND seen_at < ?",
+                        groupId, gone, Timestamp.from(now));
+            }
         } catch (Exception e) {
             log.warn("group instance index for {} not updated: {}", group.getId(), e.toString());
         }

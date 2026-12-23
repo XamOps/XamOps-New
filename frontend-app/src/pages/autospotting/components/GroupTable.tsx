@@ -3,6 +3,7 @@ import type { CostFigure, CostPeriod, CostView, GroupRow } from '../../../api/au
 import type { ProviderAdapter } from '../adapters/types';
 import { formatMoney, NOT_PRICED } from '../../../utils/formatMoney';
 import { Icon } from '@iconify/react';
+import { COST_EXPLANATION } from './CostFigures';
 import StateBadge from './StateBadge';
 import { CARD, MUTED, TABLE, TD as TD_BASE, TH as TH_BASE, THEAD_ROW } from './theme';
 /** Tighter horizontal padding than the page tables, (the detail drawer overlays the page). */
@@ -69,6 +70,7 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
   return (
     <div className={`${CARD} overflow-x-auto`}>
     {cost !== undefined && (
+      <div className="flex flex-wrap items-center gap-3">
       <div role="group" aria-label="Cost period" className="m-3 inline-flex overflow-hidden rounded-lg border border-[rgba(0,0,0,0.12)]">
         {COST_PERIODS.map(p => (
           <button
@@ -83,6 +85,9 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
             {p.label}
           </button>
         ))}
+      </div>
+      <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">Estimate</span>
+      <p data-testid="cost-estimate-note" className={`m-0 ${MUTED}`}>{COST_EXPLANATION}</p>
       </div>
     )}
     <table className={TABLE}>

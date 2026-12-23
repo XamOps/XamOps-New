@@ -45,7 +45,11 @@ public record AnalyticsInsightsDto(
     public record Day(String day, double spot, double onDemand, long interruptions, long rebalance) {
     }
     /** Interruption warnings and rebalance recommendations for one instance type in one zone. */
-    public record HeatCell(String instanceType, String zone, long interruptions, long rebalance) {
+    public record HeatCell(String instanceType, String zone, long interruptions, long rebalance,
+                           List<HeatEvent> events) {
+    }
+    /** One interruption or rebalance event behind a heatmap cell (at most 20 per cell, newest first). */
+    public record HeatEvent(Instant occurredAt, String eventType, String outcome, String instanceId) {
     }
     /** Instance-hours of one type and lifecycle ({@code spot}, {@code on-demand} or {@code unknown}). */
     public record MixRow(String instanceType, String lifecycle, double instanceHours) {

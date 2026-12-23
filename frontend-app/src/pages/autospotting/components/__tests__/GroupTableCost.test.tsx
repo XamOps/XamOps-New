@@ -20,6 +20,11 @@ describe('GroupTable cost columns', () => {
     expect(within(web).getByTestId('cost-save')).toHaveTextContent('USD 21.60');
   });
 
+  it('qualifies the cost columns as an estimate with the one-line explanation', () => {
+    render(<GroupTable rows={rows} adapter={AWS_ADAPTER} selectedKey={null} onSelect={() => undefined} cost={costView()} />);
+    expect(screen.getByText('Estimate')).toBeInTheDocument();
+    expect(screen.getByTestId('cost-estimate-note')).toHaveTextContent(/Your AWS bill is the final figure/);
+  });
   it('switches the period for every row and shows the saved percentage with the amount', () => {
     render(<GroupTable rows={rows} adapter={AWS_ADAPTER} selectedKey={null} onSelect={() => undefined} cost={costView()} />);
     const web = screen.getByRole('row', { name: /web-asg/ });

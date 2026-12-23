@@ -73,6 +73,33 @@ class AnalyticsInsightsControllerTest {
         assertThat(d.events()).hasSize(4);
     }
     @Test
+    void eachHeatCellCarriesItsUnderlyingEventsBoundedAtTwenty() {
+        List<EventRow> evs = new java.util.ArrayList<>();
+        evs.add(ev("REBALANCE_RECOMMENDATION", "c5a.large", "ap-south-1a", "2026-12-22T08:00:00Z", "POLL"));
+        for (int i = 0; i < 25; i++) {
+            evs.add(ev("INTERRUPTION_WARNING", "c5a.large", "ap-south-1a", "2026-12-21T07:" + String.format("%02d", i) + ":00Z", "EVENT"));
+        }
+        AnalyticsInsightsDto d = AnalyticsInsightsController.compute(FROM, TO, NOW, evs, List.of(), List.of(), List.of(), true);
+        var cell = d.heatmap().get(0);
+        assertThat(cell.interruptions()).isEqualTo(25);
+        assertThat(cell.rebalance()).isEqualTo(1);
+        assertThat(cell.events()).hasSize(20);
+        assertThat(cell.events().get(0).eventType()).isEqualTo("REBALANCE_RECOMMENDATION");
+        assertThat(cell.events().get(0).instanceId()).isEqualTo("i-1");
+    }
+    @Test
+    void aGroupListsTheTypeOfAnInstanceLaunchedBeforeTheRange() {
+        AnalyticsInsightsController c = new AnalyticsInsightsController(mock(CloudAccountAccessService.class),
+                mock(SpotGroupRepository.class), mock(JdbcTemplate.class), new ObjectMapper(), Clock.fixed(NOW, ZoneOffset.UTC), null);
+        com.xammer.cloud.domain.autospotting.SpotGroup g = new com.xammer.cloud.domain.autospotting.SpotGroup();
+        g.setId(G);
+        g.setGroupKey("ap-south-1/web");
+        List<Interval> iv = List.of(new Interval(G, "m6i.large", "spot", Instant.parse("2026-12-01T00:00:00Z"), null));
+        AnalyticsInsightsDto base = AnalyticsInsightsController.compute(FROM, TO, NOW, List.of(), iv, List.of(), List.of(g), true);
+        AnalyticsInsightsDto d = c.withGroups(base, List.of(g), List.of(), iv, null);
+        assertThat(d.groups().get(0).instanceTypes()).containsExactly("m6i.large");
+    }
+    @Test
     void fallbackCountsEntriesAndHoursClippedToTheRange() {
         List<Transition> t = List.of(
                 new Transition(G, "FALLBACK", Instant.parse("2026-12-21T00:00:00Z"), Instant.parse("2026-12-21T06:00:00Z")),

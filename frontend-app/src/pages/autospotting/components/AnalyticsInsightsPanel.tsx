@@ -69,6 +69,11 @@ const level = (n: number, max: number): string => {
   if (r > 0.33) return 'bg-red-400 text-white';
   return 'bg-red-200 text-red-900';
 };
+const heatTitle = (t: string, z: string, n: number, c: InsightsHeatCell | undefined): string => {
+  const head = `${t} in ${z}: ${n} interruptions, ${c?.rebalance ?? 0} rebalance recommendations`;
+  const lines = (c?.events ?? []).map(e => `${istText(e.occurredAt)} ${e.outcome}${e.instanceId ? ` (${e.instanceId})` : ''}`);
+  return lines.length === 0 ? head : `${head}\n${lines.join('\n')}`;
+};
 /** Heatmap: rows are instance types, columns are zones, a cell is interruptions (rebalance in the tooltip). */
 export const Heatmap: React.FC<{ cells: InsightsHeatCell[] }> = ({ cells }) => {
   const types = [...new Set(cells.map(c => c.instanceType))].sort();
@@ -94,7 +99,7 @@ export const Heatmap: React.FC<{ cells: InsightsHeatCell[] }> = ({ cells }) => {
                 <td key={z} className="p-0.5">
                   <div
                     className={`rounded px-3 py-2 text-center tabular-nums ${level(n, max)}`}
-                    title={`${t} in ${z}: ${n} interruptions, ${c?.rebalance ?? 0} rebalance recommendations`}
+                    title={heatTitle(t, z, n, c)}
                   >
                     {n}
                   </div>

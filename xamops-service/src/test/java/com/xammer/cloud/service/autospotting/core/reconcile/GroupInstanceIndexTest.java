@@ -77,4 +77,22 @@ class GroupInstanceIndexTest {
                 "2026-12-22T10:00:00Z") + "]}";
         assertThatCode(() -> index.sync(group(), health, NOW)).doesNotThrowAnyException();
     }
+    @Test
+    @SuppressWarnings("unchecked")
+    void aDepartedInstanceWhoseTerminateFailedStaysIndexedAndIsRetriedNextSweep() {
+        capture();
+        when(jdbc.queryForList(anyString(), any(Object[].class)))
+                .thenReturn(List.of(java.util.Map.<String, Object>of("instance_id", "i-gone", "lifecycle", "spot")));
+        when(jdbc.execute(any(ConnectionCallback.class)))
+                .thenThrow(new RuntimeException("db blip"))
+                .thenReturn(1);
+        String health = "{\"instanceIds\":[]}";
+        index.sync(group(), health, NOW);
+        assertThat(withSql("DELETE FROM spot_group_instance")).isEmpty(); // nothing deleted: the interval is still open
+        index.sync(group(), health, NOW.plusSeconds(300));
+        List<List<Object>> deletes = withSql("DELETE FROM spot_group_instance");
+        assertThat(deletes).hasSize(1); // the retry recorded the TERMINATE, then removed the row
+        assertThat(deletes.get(0)).contains("i-gone");
+        verify(jdbc, times(2)).execute(any(ConnectionCallback.class));
+    }
 }

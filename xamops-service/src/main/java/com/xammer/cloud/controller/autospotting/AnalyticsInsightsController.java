@@ -13,6 +13,7 @@ import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.EventRow;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.Fallback;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.GroupRow;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.HeatCell;
+import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.HeatEvent;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.MixRow;
 import com.xammer.cloud.repository.autospotting.SpotGroupRepository;
 import com.xammer.cloud.security.ClientUserDetails;
@@ -178,6 +179,8 @@ public class AnalyticsInsightsController {
     record Transition(UUID groupId, String toState, Instant at, Instant next) {
     }
     /** Pure aggregation over what the queries returned; groups are added by {@link #withGroups}. */
+    private static final int HEAT_EVENT_LIMIT = 20;
+
     static AnalyticsInsightsDto compute(Instant from, Instant to, Instant now, List<EventRow> events,
                                         List<Interval> intervals, List<Transition> transitions,
                                         List<SpotGroup> accountGroups, boolean anyEver) {
@@ -227,6 +230,7 @@ public class AnalyticsInsightsController {
         }
         Map<String, long[]> counts = new TreeMap<>(); // day -> interruptions, rebalance
         Map<String, long[]> heat = new TreeMap<>();   // type|zone -> interruptions, rebalance
+        Map<String, List<HeatEvent>> heatEvents = new TreeMap<>();
         for (EventRow ev : events) {
             boolean irq = "INTERRUPTION_WARNING".equals(ev.eventType()) || "PREEMPTION".equals(ev.eventType());
             boolean reb = "REBALANCE_RECOMMENDATION".equals(ev.eventType());
@@ -240,6 +244,10 @@ public class AnalyticsInsightsController {
             long[] h = heat.computeIfAbsent(key, k -> new long[2]);
             c[irq ? 0 : 1]++;
             h[irq ? 0 : 1]++;
+            List<HeatEvent> he = heatEvents.computeIfAbsent(key, k -> new ArrayList<>());
+            if (he.size() < HEAT_EVENT_LIMIT) { // events arrive newest first
+                he.add(new HeatEvent(ev.occurredAt(), ev.eventType(), ev.outcome(), ev.instanceId()));
+            }
         }
         List<Day> days = new ArrayList<>();
         Map<String, Double> coveredByDay = new LinkedHashMap<>();
@@ -260,7 +268,8 @@ public class AnalyticsInsightsController {
         List<HeatCell> cells = new ArrayList<>();
         heat.forEach((k, v) -> {
             int bar = k.indexOf('|');
-            cells.add(new HeatCell(k.substring(0, bar), k.substring(bar + 1), v[0], v[1]));
+            cells.add(new HeatCell(k.substring(0, bar), k.substring(bar + 1), v[0], v[1],
+                    List.copyOf(heatEvents.getOrDefault(k, List.of()))));
         });
         List<MixRow> mixRows = new ArrayList<>();
         mix.forEach((type, byLife) -> byLife.forEach((life, h) -> mixRows.add(new MixRow(type, life, round(h)))));
@@ -325,7 +334,7 @@ public class AnalyticsInsightsController {
                 launchFailures, denominator == 0 ? null : Math.round(spotLaunches * 1000.0 / denominator) / 10.0, series,
                 null);
     }
-    private AnalyticsInsightsDto withGroups(AnalyticsInsightsDto base, List<SpotGroup> accountGroups,
+    AnalyticsInsightsDto withGroups(AnalyticsInsightsDto base, List<SpotGroup> accountGroups,
                                             List<EventRow> events, List<Interval> intervals,
                                             com.xammer.cloud.dto.autospotting.v2.CostViewDto.Range range) {
         Map<UUID, Instant> lastIrq = new HashMap<>();
@@ -336,6 +345,11 @@ public class AnalyticsInsightsController {
             }
             if (ev.instanceType() != null && "LAUNCH".equals(ev.eventType())) {
                 types.computeIfAbsent(ev.groupId(), k -> new TreeSet<>()).add(ev.instanceType());
+            }
+        }
+        for (Interval iv : intervals) { // includes instances launched before the range that kept running in it
+            if (iv.groupId() != null && iv.instanceType() != null && !iv.instanceType().isBlank()) {
+                types.computeIfAbsent(iv.groupId(), k -> new TreeSet<>()).add(iv.instanceType());
             }
         }
         List<GroupRow> rows = new ArrayList<>();

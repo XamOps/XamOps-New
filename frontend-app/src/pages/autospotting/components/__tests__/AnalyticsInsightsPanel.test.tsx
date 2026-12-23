@@ -10,7 +10,8 @@ const data = (over: Partial<AnalyticsInsights> = {}): AnalyticsInsights => ({
     { day: '2026-12-22', spot: 2, onDemand: 0, interruptions: 1, rebalance: 0 },
   ],
   heatmap: [
-    { instanceType: 'c5a.large', zone: 'ap-south-1a', interruptions: 2, rebalance: 0 },
+    { instanceType: 'c5a.large', zone: 'ap-south-1a', interruptions: 2, rebalance: 0,
+      events: [{ occurredAt: '2026-12-22T13:13:00Z', eventType: 'INTERRUPTION_WARNING', outcome: 'Interruption warning', instanceId: 'i-1' }] },
     { instanceType: 'c5a.large', zone: 'ap-south-1b', interruptions: 0, rebalance: 3 },
   ],
   mix: [{ instanceType: 'c5a.large', lifecycle: 'spot', instanceHours: 10 }],
@@ -37,7 +38,7 @@ describe('AnalyticsInsightsPanel', () => {
     expect(screen.getByText('62.5%')).toBeInTheDocument();
     expect(screen.getByText('1 times, 2.5 h')).toBeInTheDocument();
     const heat = screen.getByRole('table', { name: 'Interruptions by instance type and zone' });
-    expect(within(heat).getByTitle('c5a.large in ap-south-1a: 2 interruptions, 0 rebalance recommendations')).toHaveTextContent('2');
+    expect(within(heat).getByTitle(/^c5a\.large in ap-south-1a: 2 interruptions, 0 rebalance recommendations .*18:43 IST Interruption warning \(i-1\)$/)).toHaveTextContent('2');
     const events = screen.getByRole('table', { name: 'Received events' });
     expect(within(events).getByText('Interruption warning (2 minutes notice)')).toBeInTheDocument();
     expect(within(events).getByText(/18:43 IST/)).toBeInTheDocument();
