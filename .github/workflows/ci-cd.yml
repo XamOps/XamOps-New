@@ -435,6 +435,7 @@ jobs:
         # action-less alarm before the monitoring stack is ever deployed.
         run: python3 scripts/autospotting/check_alarms.py cloudformation/xamops-autospotting-monitoring.yaml cloudformation/autospotting-engine.yaml
 
+      # Includes the boot guards SpringConstructorWiringTest and BeanNameUniquenessTest (duplicate bean names). Do not exclude them.
       - name: Run tests
         run: mvn test -B --no-transfer-progress -pl xamops-service -am
 

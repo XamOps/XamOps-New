@@ -11,3 +11,14 @@ These paths can prevent the Java language server from starting, and VS Code/Curs
 
 CI will fail PRs that reintroduce non-portable Java paths into `.vscode/settings.json`.
 
+
+## Before pushing
+Run the backend boot guards from the repository root:
+
+```
+mvn -pl xamops-service test -Dtest='SpringConstructorWiringTest,BeanNameUniquenessTest'
+```
+
+These two tests guard against startup failures that unit tests miss: `SpringConstructorWiringTest` checks constructor wiring of the autospotting beans, and `BeanNameUniquenessTest` fails when two classes get the same Spring bean name (for example two `CostController` classes). Give one of the classes an explicit name, such as `@RestController("autoSpottingCostController")`.
+
+The Billops and CloudApplication full-context tests (`BillopsApplicationTests`, `CloudApplicationTests`) need PostgreSQL, Redis, Kafka and Eureka, so they are excluded from this set.
