@@ -24,11 +24,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.any;
 
 /**
- * AC-SPN-11 / XC-11 (plan-phase-05.md task 5.2): with the base + {local, uat, preprod} property
- * sets the legacy SQS listener never polls, and with base + prod it does. Each profile's effective
+ * AC-SPN-11 / XC-11 (plan-phase-05.md task 5.2): with the base + {local, uat, preprod, prod} property
+ * sets the legacy SQS listener never polls (prod blanks the legacy queue URL on purpose). Each profile's effective
  * {@code autospotting.enabled} and {@code autospotting.sqs.queue-url} are resolved from the real
  * {@code application*.properties} on the classpath (base first, then the profile overlay, as Spring
- * layers them), and the listener's {@code pollEvents()} is driven to check it only polls for prod.
+ * layers them), and the listener's {@code pollEvents()} is driven to check it never polls.
  */
 class SpotEventListenerProfileTest {
 
@@ -99,17 +99,14 @@ class SpotEventListenerProfileTest {
     }
 
     @Test
-    void listenerPollsWithProdProperties() throws Exception {
+    void listenerIsIdleWithProdProperties() throws Exception {
         boolean enabled = Boolean.parseBoolean(resolve("prod", "autospotting.enabled", DEFAULT_ENABLED));
         String queue = resolve("prod", "autospotting.sqs.queue-url", DEFAULT_QUEUE);
         assertThat(enabled).as("prod enables the global flag").isTrue();
-        assertThat(queue).as("prod names the queue").isNotBlank();
-
-        // A mock SQS that returns no messages: pollEvents() must at least call receiveMessage.
+        assertThat(queue).as("prod leaves the legacy queue URL blank").isBlank();
         SqsClient sqs = mock(SqsClient.class);
-        org.mockito.Mockito.when(sqs.receiveMessage(any(software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest.class)))
-                .thenReturn(software.amazon.awssdk.services.sqs.model.ReceiveMessageResponse.builder().build());
         listenerFor(enabled, queue, sqs).pollEvents();
-        verify(sqs).receiveMessage(any(software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest.class));
+        verify(sqs, never()).receiveMessage(any(software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest.class));
+        assertThat(mockingDetails(sqs).getInvocations()).as("no SQS call for prod").isEmpty();
     }
 }
