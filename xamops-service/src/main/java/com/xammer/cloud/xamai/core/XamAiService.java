@@ -2,6 +2,7 @@ package com.xammer.cloud.xamai.core;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xammer.cloud.security.ClientUserDetails;
 import com.xammer.cloud.xamai.spi.ChatMessage;
 import com.xammer.cloud.xamai.spi.ModelProvider;
 import com.xammer.cloud.xamai.spi.ModelReply;
@@ -60,15 +61,16 @@ public class XamAiService {
 
     public record AgentAnswer(String answer, List<AgentStep> steps, boolean stoppedEarly) {}
 
-    public AgentAnswer chat(Long clientId, String userMessage) {
-        return chat(clientId, userMessage, null);
+    public AgentAnswer chat(ClientUserDetails user, String userMessage) {
+        return chat(user, userMessage, null);
     }
 
     /**
+     * @param user              the signed-in user; tools see only the accounts this user may open
      * @param selectedAccountId the account the user has selected in the UI, or null. It is only used if this
-     *                          client owns it; otherwise it is ignored, so it can never widen access.
+     *                          user may open it; otherwise it is ignored, so it can never widen access.
      */
-    public AgentAnswer chat(Long clientId, String userMessage, String selectedAccountId) {
+    public AgentAnswer chat(ClientUserDetails user, String userMessage, String selectedAccountId) {
         if (userMessage == null || userMessage.isBlank()) {
             throw new IllegalArgumentException("message is required");
         }
@@ -84,7 +86,7 @@ public class XamAiService {
 
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(ChatMessage.system(SYSTEM_PROMPT));
-        registry.describeOwnedAccount(clientId, selectedAccountId).ifPresent(described ->
+        registry.describeOwnedAccount(user, selectedAccountId).ifPresent(described ->
                 messages.add(ChatMessage.system("The user has selected " + described + ". When they say \"this account\" "
                         + "or do not name an account, use its account id. If they ask about another account, use that one.")));
         messages.add(ChatMessage.user(userMessage.trim()));
@@ -102,7 +104,7 @@ public class XamAiService {
             messages.add(ChatMessage.assistant(reply.content(), reply.toolCalls()));
 
             for (ToolCall call : reply.toolCalls()) {
-                String result = execute(clientId, call.name(), call.argumentsJson());
+                String result = execute(user, call.name(), call.argumentsJson());
                 steps.add(new AgentStep(call.name(), call.argumentsJson(), preview(result)));
                 messages.add(ChatMessage.tool(call.id(), result));
             }
@@ -115,7 +117,7 @@ public class XamAiService {
     }
 
     /** Runs one tool call. Errors become text the model can read, so the loop can continue. */
-    String execute(Long clientId, String name, String argsJson) {
+    String execute(ClientUserDetails user, String name, String argsJson) {
         Optional<AgentTool> tool = registry.find(name);
         if (tool.isEmpty()) {
             return "error: unknown tool '" + name + "'";
@@ -124,7 +126,7 @@ public class XamAiService {
             Map<String, Object> args = argsJson == null || argsJson.isBlank()
                     ? Map.of()
                     : objectMapper.readValue(argsJson, new TypeReference<Map<String, Object>>() {});
-            return tool.get().handler().run(clientId, args);
+            return tool.get().handler().run(user, args);
         } catch (IllegalArgumentException e) {
             return "error: " + e.getMessage();
         } catch (Exception e) {

@@ -29,7 +29,7 @@ public class XamAiController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Not signed in"));
         }
         try {
-            return ResponseEntity.ok(xamAiService.chat(user.getClientId(), request.message(), request.accountId()));
+            return ResponseEntity.ok(xamAiService.chat(user, request.message(), request.accountId()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (IllegalStateException e) {

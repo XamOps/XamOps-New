@@ -1,6 +1,7 @@
 package com.xammer.cloud.xamai.core;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xammer.cloud.security.ClientUserDetails;
 import com.xammer.cloud.xamai.spi.ChatMessage;
 import com.xammer.cloud.xamai.spi.ModelProvider;
 import com.xammer.cloud.xamai.spi.ModelReply;
@@ -31,6 +32,13 @@ class XamAiServiceTest {
     private ModelProvider model;
     private AgentToolRegistry registry;
     private XamAiService service;
+    private final ClientUserDetails user7 = user(7L);
+
+    private static ClientUserDetails user(Long clientId) {
+        ClientUserDetails u = mock(ClientUserDetails.class);
+        when(u.getClientId()).thenReturn(clientId);
+        return u;
+    }
 
     @BeforeEach
     void setUp() {
@@ -55,7 +63,7 @@ class XamAiServiceTest {
     void answersDirectlyWhenModelCallsNoTools() throws Exception {
         when(model.complete(anyList(), anyList())).thenReturn(FINAL_ANSWER);
 
-        XamAiService.AgentAnswer answer = service.chat(7L, "hello");
+        XamAiService.AgentAnswer answer = service.chat(user7, "hello");
 
         assertEquals("Spend was $120.", answer.answer());
         assertTrue(answer.steps().isEmpty());
@@ -65,8 +73,8 @@ class XamAiServiceTest {
     @Test
     void runsToolAndFeedsResultBackToModel() throws Exception {
         AgentTool spend = new AgentTool("get_last_month_spend", "spend", Map.of(),
-                (clientId, args) -> {
-                    assertEquals(7L, clientId);
+                (u, args) -> {
+                    assertEquals(7L, u.getClientId());
                     assertEquals("111", args.get("accountId"));
                     return "{\"lastMonthSpendUsd\":120.0}";
                 });
@@ -75,7 +83,7 @@ class XamAiServiceTest {
                 .thenReturn(SPEND_CALL)
                 .thenReturn(FINAL_ANSWER);
 
-        XamAiService.AgentAnswer answer = service.chat(7L, "what did account 111 spend?");
+        XamAiService.AgentAnswer answer = service.chat(user7, "what did account 111 spend?");
 
         assertEquals("Spend was $120.", answer.answer());
         assertEquals(1, answer.steps().size());
@@ -96,7 +104,7 @@ class XamAiServiceTest {
         when(registry.find("get_last_month_spend")).thenReturn(Optional.of(spend));
         when(model.complete(anyList(), anyList())).thenReturn(SPEND_CALL);
 
-        XamAiService.AgentAnswer answer = service.chat(7L, "loop forever");
+        XamAiService.AgentAnswer answer = service.chat(user7, "loop forever");
 
         assertTrue(answer.stoppedEarly());
         assertEquals(XamAiService.MAX_STEPS, answer.steps().size());
@@ -111,7 +119,7 @@ class XamAiServiceTest {
                 .thenReturn(badCall)
                 .thenReturn(FINAL_ANSWER);
 
-        XamAiService.AgentAnswer answer = service.chat(7L, "nuke it");
+        XamAiService.AgentAnswer answer = service.chat(user7, "nuke it");
 
         assertEquals("Spend was $120.", answer.answer());
         assertTrue(answer.steps().get(0).resultPreview().contains("unknown tool"));
@@ -119,9 +127,9 @@ class XamAiServiceTest {
 
     @Test
     void rejectsBlankAndOversizedMessages() {
-        assertThrows(IllegalArgumentException.class, () -> service.chat(7L, "   "));
+        assertThrows(IllegalArgumentException.class, () -> service.chat(user7, "   "));
         assertThrows(IllegalArgumentException.class,
-                () -> service.chat(7L, "x".repeat(XamAiService.MAX_MESSAGE_CHARS + 1)));
+                () -> service.chat(user7, "x".repeat(XamAiService.MAX_MESSAGE_CHARS + 1)));
     }
 
     @Test
@@ -131,7 +139,7 @@ class XamAiServiceTest {
         when(none.getIfAvailable()).thenReturn(null);
         XamAiService unconfigured = new XamAiService(none, registry, mapper, "bedrock");
 
-        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> unconfigured.chat(7L, "hi"));
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> unconfigured.chat(user7, "hi"));
         assertTrue(ex.getMessage().contains("bedrock"));
     }
 
@@ -151,7 +159,7 @@ class XamAiServiceTest {
         when(registry.find("get_last_month_spend")).thenReturn(Optional.of(spend));
         XamAiService onScripted = new XamAiService(providerOf(scripted), registry, mapper, "scripted");
 
-        XamAiService.AgentAnswer answer = onScripted.chat(7L, "go");
+        XamAiService.AgentAnswer answer = onScripted.chat(user7, "go");
 
         assertEquals("done", answer.answer());
         assertEquals(1, answer.steps().size());
@@ -159,13 +167,13 @@ class XamAiServiceTest {
 
     @Test
     void tellsTheModelWhichAccountIsSelectedOnlyWhenTheClientOwnsIt() {
-        when(registry.describeOwnedAccount(7L, "sub-1")).thenReturn(Optional.of("Azure account sub-1 (prod)"));
-        when(registry.describeOwnedAccount(7L, "not-mine")).thenReturn(Optional.empty());
+        when(registry.describeOwnedAccount(user7, "sub-1")).thenReturn(Optional.of("Azure account sub-1 (prod)"));
+        when(registry.describeOwnedAccount(user7, "not-mine")).thenReturn(Optional.empty());
         org.mockito.ArgumentCaptor<List<ChatMessage>> sent = org.mockito.ArgumentCaptor.forClass(List.class);
         when(model.complete(anyList(), anyList())).thenReturn(FINAL_ANSWER);
 
-        service.chat(7L, "why did spend rise?", "sub-1");
-        service.chat(7L, "why did spend rise?", "not-mine");
+        service.chat(user7, "why did spend rise?", "sub-1");
+        service.chat(user7, "why did spend rise?", "not-mine");
 
         verify(model, times(2)).complete(sent.capture(), anyList());
         assertTrue(sent.getAllValues().get(0).stream().anyMatch(m -> m.content().contains("Azure account sub-1 (prod)")));

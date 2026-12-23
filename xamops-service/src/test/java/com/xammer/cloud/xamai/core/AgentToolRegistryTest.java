@@ -5,6 +5,9 @@ import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.dto.azure.AzureDashboardData;
 import com.xammer.cloud.dto.azure.AzureWasteItem;
 import com.xammer.cloud.repository.CloudAccountRepository;
+import com.xammer.cloud.security.ClientUserDetails;
+import com.xammer.cloud.security.CloudAccountAccessService;
+import com.xammer.cloud.dto.DashboardData;
 import com.xammer.cloud.service.FinOpsService;
 import com.xammer.cloud.service.azure.AzureCostAnomalyService;
 import com.xammer.cloud.service.azure.AzureDashboardService;
@@ -23,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -40,22 +44,28 @@ class AgentToolRegistryTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
     private CloudAccountRepository accounts;
+    private CloudAccountAccessService access;
     private FinOpsService finOps;
+    private ClientUserDetails client7;
+    private ClientUserDetails client9;
+    private long nextId = 1;
     private AzureDashboardService azureDashboard;
     private AzureCostAnomalyService azureAnomalies;
     private AzureWasteService azureWaste;
     private AgentToolRegistry registry;
 
-    private static CloudAccount aws(String id) {
+    private CloudAccount aws(String id) {
         CloudAccount a = new CloudAccount();
+        a.setId(nextId++);
         a.setProvider("AWS");
         a.setAccountName("aws-" + id);
         a.setAwsAccountId(id);
         return a;
     }
 
-    private static CloudAccount azure(String sub) {
+    private CloudAccount azure(String sub) {
         CloudAccount a = new CloudAccount();
+        a.setId(nextId++);
         a.setProvider("Azure");
         a.setAccountName("azure-" + sub.substring(0, 4));
         a.setAzureSubscriptionId(sub);
@@ -65,6 +75,11 @@ class AgentToolRegistryTest {
     @BeforeEach
     void setUp() {
         accounts = mock(CloudAccountRepository.class);
+        access = mock(CloudAccountAccessService.class);
+        // Default: the user may open every account of their client (a primary user).
+        when(access.canAccess(any(), any())).thenReturn(true);
+        client7 = user(7L);
+        client9 = user(9L);
         finOps = mock(FinOpsService.class);
         azureDashboard = mock(AzureDashboardService.class);
         azureAnomalies = mock(AzureCostAnomalyService.class);
@@ -72,11 +87,17 @@ class AgentToolRegistryTest {
         // Client 7 owns one AWS and one Azure account. Client 8 owns different ones.
         when(accounts.findByClientId(7L)).thenReturn(List.of(aws(AWS_ID), azure(AZ_SUB)));
         when(accounts.findByClientId(8L)).thenReturn(List.of(aws(OTHER_CLIENTS_AWS), azure(OTHER_CLIENTS_SUB)));
-        registry = new AgentToolRegistry(accounts, finOps, azureDashboard, azureAnomalies, azureWaste, mapper);
+        registry = new AgentToolRegistry(accounts, access, finOps, azureDashboard, azureAnomalies, azureWaste, mapper);
     }
 
-    private String run(String tool, Long clientId, String accountId) throws Exception {
-        return registry.find(tool).orElseThrow().handler().run(clientId, Map.of("accountId", accountId));
+    private static ClientUserDetails user(Long clientId) {
+        ClientUserDetails u = mock(ClientUserDetails.class);
+        when(u.getClientId()).thenReturn(clientId);
+        return u;
+    }
+
+    private String run(String tool, ClientUserDetails user, String accountId) throws Exception {
+        return registry.find(tool).orElseThrow().handler().run(user, Map.of("accountId", accountId));
     }
 
     @Test
@@ -87,7 +108,7 @@ class AgentToolRegistryTest {
 
     @Test
     void listsAwsAndAzureAccountsWithTheirProviderIds() throws Exception {
-        String out = registry.find("list_cloud_accounts").orElseThrow().handler().run(7L, Map.of());
+        String out = registry.find("list_cloud_accounts").orElseThrow().handler().run(client7, Map.of());
 
         assertTrue(out.contains(AWS_ID));
         assertTrue(out.contains(AZ_SUB));
@@ -99,7 +120,7 @@ class AgentToolRegistryTest {
     @ValueSource(strings = {"get_last_month_spend", "get_cost_anomalies", "get_wasted_resources"})
     void everyToolRefusesAnotherClientsAwsAccountWithoutReadingData(String tool) {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                () -> run(tool, 7L, OTHER_CLIENTS_AWS));
+                () -> run(tool, client7, OTHER_CLIENTS_AWS));
         assertTrue(ex.getMessage().contains("not connected to this client"));
         verifyNoInteractions(finOps, azureDashboard, azureAnomalies, azureWaste);
     }
@@ -108,7 +129,7 @@ class AgentToolRegistryTest {
     @ValueSource(strings = {"get_last_month_spend", "get_cost_anomalies", "get_wasted_resources"})
     void everyToolRefusesAnotherClientsAzureSubscriptionWithoutReadingData(String tool) {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
-                () -> run(tool, 7L, OTHER_CLIENTS_SUB));
+                () -> run(tool, client7, OTHER_CLIENTS_SUB));
         assertTrue(ex.getMessage().contains("not connected to this client"));
         verifyNoInteractions(finOps, azureDashboard, azureAnomalies, azureWaste);
     }
@@ -117,7 +138,7 @@ class AgentToolRegistryTest {
     @ValueSource(strings = {"get_last_month_spend", "get_cost_anomalies", "get_wasted_resources"})
     void everyToolRequiresAnAccountId(String tool) {
         assertThrows(IllegalArgumentException.class,
-                () -> registry.find(tool).orElseThrow().handler().run(7L, Map.of()));
+                () -> registry.find(tool).orElseThrow().handler().run(client7, Map.of()));
         verifyNoInteractions(finOps, azureDashboard, azureAnomalies, azureWaste);
     }
 
@@ -128,7 +149,7 @@ class AgentToolRegistryTest {
         data.setCurrency("INR");
         when(azureDashboard.getDashboardData(AZ_SUB, false)).thenReturn(data);
 
-        String out = run("get_last_month_spend", 7L, AZ_SUB);
+        String out = run("get_last_month_spend", client7, AZ_SUB);
 
         assertTrue(out.contains("\"provider\":\"Azure\""));
         assertTrue(out.contains("8450.5"));
@@ -140,7 +161,7 @@ class AgentToolRegistryTest {
     void awsSpendStillReadsTheAwsService() throws Exception {
         when(finOps.getLastMonthSpendById(AWS_ID, false)).thenReturn(CompletableFuture.completedFuture(120.0));
 
-        String out = run("get_last_month_spend", 7L, AWS_ID);
+        String out = run("get_last_month_spend", client7, AWS_ID);
 
         assertTrue(out.contains("\"provider\":\"AWS\""));
         assertTrue(out.contains("120.0"));
@@ -153,7 +174,7 @@ class AgentToolRegistryTest {
         when(azureAnomalies.getCostAnomalies(AZ_SUB, false)).thenReturn(CompletableFuture.completedFuture(
                 new AzureCostAnomalyService.AnomalyOutcome(Collections.emptyList(), "not enough history")));
 
-        String out = run("get_cost_anomalies", 7L, AZ_SUB);
+        String out = run("get_cost_anomalies", client7, AZ_SUB);
 
         assertTrue(out.contains("\"unavailableReason\":\"not enough history\""));
         verifyNoInteractions(finOps);
@@ -169,7 +190,7 @@ class AgentToolRegistryTest {
         big.setMonthlySavings(300);
         when(azureWaste.getWasteItems(AZ_SUB, false)).thenReturn(List.of(small, big));
 
-        String out = run("get_wasted_resources", 7L, AZ_SUB);
+        String out = run("get_wasted_resources", client7, AZ_SUB);
 
         assertTrue(out.indexOf("big-vm") < out.indexOf("small-disk"));
         verifyNoInteractions(finOps);
@@ -177,10 +198,10 @@ class AgentToolRegistryTest {
 
     @Test
     void describesOnlyAccountsTheClientOwns() {
-        assertTrue(registry.describeOwnedAccount(7L, AZ_SUB).orElseThrow().contains("Azure account " + AZ_SUB));
-        assertTrue(registry.describeOwnedAccount(7L, OTHER_CLIENTS_SUB).isEmpty());
-        assertTrue(registry.describeOwnedAccount(7L, null).isEmpty());
-        assertTrue(registry.describeOwnedAccount(7L, "  ").isEmpty());
+        assertTrue(registry.describeOwnedAccount(client7, AZ_SUB).orElseThrow().contains("Azure account " + AZ_SUB));
+        assertTrue(registry.describeOwnedAccount(client7, OTHER_CLIENTS_SUB).isEmpty());
+        assertTrue(registry.describeOwnedAccount(client7, null).isEmpty());
+        assertTrue(registry.describeOwnedAccount(client7, "  ").isEmpty());
     }
 
     @Test
@@ -190,7 +211,69 @@ class AgentToolRegistryTest {
         gcp.setGcpProjectId("my-project");
         when(accounts.findByClientId(9L)).thenReturn(List.of(gcp));
         // A GCP project id is not matched as an AWS or Azure id, so it is simply not connected for these tools.
-        assertThrows(IllegalArgumentException.class, () -> run("get_last_month_spend", 9L, "my-project"));
+        assertThrows(IllegalArgumentException.class, () -> run("get_last_month_spend", client9, "my-project"));
         verifyNoInteractions(finOps, azureDashboard);
+    }
+
+    // ─── Per-user access (same rules as the account dropdown) ─────
+
+    @Test
+    void listsOnlyTheAccountsThisUserMayOpen() throws Exception {
+        CloudAccount hidden = accounts.findByClientId(7L).get(0);   // the AWS account
+        when(access.canAccess(client7, hidden)).thenReturn(false);
+
+        String out = registry.find("list_cloud_accounts").orElseThrow().handler().run(client7, Map.of());
+
+        assertFalse(out.contains(AWS_ID));
+        assertTrue(out.contains(AZ_SUB));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"get_last_month_spend", "get_cost_anomalies", "get_wasted_resources"})
+    void everyToolRefusesAnAccountOfTheSameClientTheUserMayNotOpen(String tool) {
+        CloudAccount hidden = accounts.findByClientId(7L).get(1);   // the Azure subscription
+        when(access.canAccess(client7, hidden)).thenReturn(false);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> run(tool, client7, AZ_SUB));
+        assertTrue(ex.getMessage().contains("not available to this user"));
+        verifyNoInteractions(finOps, azureDashboard, azureAnomalies, azureWaste);
+    }
+
+    @Test
+    void aUserWithNoAccessSeesNoAccounts() throws Exception {
+        when(access.canAccess(any(), any())).thenReturn(false);
+
+        assertEquals("[]", registry.find("list_cloud_accounts").orElseThrow().handler().run(client7, Map.of()));
+        assertTrue(registry.describeOwnedAccount(client7, AZ_SUB).isEmpty());
+    }
+
+    @Test
+    void aMissingUserSeesNothingAndNeverReadsTheRepository() throws Exception {
+        assertEquals("[]", registry.find("list_cloud_accounts").orElseThrow().handler().run(null, Map.of()));
+        verifyNoInteractions(finOps, azureDashboard, azureAnomalies, azureWaste);
+    }
+
+    // ─── Anomaly ordering ─────────────────────────────────────────
+
+    /** The AWS service returns anomalies unsorted; the cap must not drop the one that explains the rise. */
+    @Test
+    void awsAnomaliesKeepTheLargestEvenWhenItArrivesLast() throws Exception {
+        List<DashboardData.CostAnomaly> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            DashboardData.CostAnomaly small = new DashboardData.CostAnomaly();
+            small.setService("small-" + i);
+            small.setUnexpectedSpend(1 + i * 0.1);
+            many.add(small);
+        }
+        DashboardData.CostAnomaly big = new DashboardData.CostAnomaly();
+        big.setService("Amazon Elastic Compute Cloud - Compute");
+        big.setUnexpectedSpend(325.91);
+        many.add(big);
+        when(finOps.getCostAnomaliesById(AWS_ID, false)).thenReturn(CompletableFuture.completedFuture(many));
+
+        String out = run("get_cost_anomalies", client7, AWS_ID);
+
+        assertTrue(out.contains("325.91"), "largest anomaly must survive the cap");
+        assertTrue(out.indexOf("Amazon Elastic Compute Cloud") < out.indexOf("small-"), "largest first");
     }
 }

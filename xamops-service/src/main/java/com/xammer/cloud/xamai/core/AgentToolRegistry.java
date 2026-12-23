@@ -6,6 +6,8 @@ import com.xammer.cloud.dto.DashboardData;
 import com.xammer.cloud.dto.azure.AzureDashboardData;
 import com.xammer.cloud.dto.azure.AzureWasteItem;
 import com.xammer.cloud.repository.CloudAccountRepository;
+import com.xammer.cloud.security.ClientUserDetails;
+import com.xammer.cloud.security.CloudAccountAccessService;
 import com.xammer.cloud.service.FinOpsService;
 import com.xammer.cloud.service.azure.AzureCostAnomalyService;
 import com.xammer.cloud.service.azure.AzureDashboardService;
@@ -22,8 +24,10 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Read-only tools XamAI may call. Each handler is scoped to the caller's client id, and
- * account-scoped tools first confirm the account belongs to that client.
+ * Read-only tools XamAI may call. Every tool sees only the accounts the signed-in user may open in
+ * XamOps: the user's client, narrowed by {@link CloudAccountAccessService} (explicit grants, primary
+ * user, platform admin), the same rules as the account dropdown. Account-scoped tools check this
+ * before reading any data.
  *
  * <p>An account is addressed by its provider id: the AWS account id or the Azure subscription id.
  * Each tool picks the matching XamOps service for the account's provider. GCP accounts are listed
@@ -39,6 +43,7 @@ public class AgentToolRegistry {
     private static final long FINOPS_TIMEOUT_SECONDS = 30;
 
     private final CloudAccountRepository accountRepository;
+    private final CloudAccountAccessService accessService;
     private final FinOpsService finOpsService;
     private final AzureDashboardService azureDashboardService;
     private final AzureCostAnomalyService azureCostAnomalyService;
@@ -47,12 +52,14 @@ public class AgentToolRegistry {
     private final List<AgentTool> tools;
 
     public AgentToolRegistry(CloudAccountRepository accountRepository,
+                             CloudAccountAccessService accessService,
                              FinOpsService finOpsService,
                              AzureDashboardService azureDashboardService,
                              AzureCostAnomalyService azureCostAnomalyService,
                              AzureWasteService azureWasteService,
                              ObjectMapper objectMapper) {
         this.accountRepository = accountRepository;
+        this.accessService = accessService;
         this.finOpsService = finOpsService;
         this.azureDashboardService = azureDashboardService;
         this.azureCostAnomalyService = azureCostAnomalyService;
@@ -79,11 +86,11 @@ public class AgentToolRegistry {
     }
 
     /**
-     * Describes an account the client owns, for the prompt ("AWS account 111 (prod)"), or empty if the id
-     * is blank or not owned by this client. Used to tell the model which account the user has selected.
+     * Describes an account the user may open, for the prompt ("AWS account 111 (prod)"), or empty if the id
+     * is blank or not accessible. Used to tell the model which account the user has selected.
      */
-    public Optional<String> describeOwnedAccount(Long clientId, String accountId) {
-        return findOwned(clientId, accountId).map(a ->
+    public Optional<String> describeOwnedAccount(ClientUserDetails user, String accountId) {
+        return findOwned(user, accountId).map(a ->
                 a.getProvider() + " account " + providerAccountId(a)
                         + (a.getAccountName() == null || a.getAccountName().isBlank() ? "" : " (" + a.getAccountName() + ")"));
     }
@@ -99,9 +106,9 @@ public class AgentToolRegistry {
                         + "(AWS account id or Azure subscription id). Call this first to find the accountId "
                         + "values the cost tools need.",
                 schema(Map.of()),
-                (clientId, args) -> {
+                (user, args) -> {
                     List<Map<String, Object>> rows = new ArrayList<>();
-                    for (CloudAccount a : accountRepository.findByClientId(clientId)) {
+                    for (CloudAccount a : accessibleAccounts(user)) {
                         Map<String, Object> row = new LinkedHashMap<>();
                         row.put("provider", a.getProvider());
                         row.put("accountName", a.getAccountName());
@@ -116,8 +123,8 @@ public class AgentToolRegistry {
                 "Get the total cloud spend for the previous calendar month for one AWS account or Azure "
                         + "subscription, with its currency.",
                 schema(Map.of("accountId", accountIdProp())),
-                (clientId, args) -> {
-                    CloudAccount account = ownedAccount(clientId, args);
+                (user, args) -> {
+                    CloudAccount account = ownedAccount(user, args);
                     String id = providerAccountId(account);
                     Map<String, Object> out = new LinkedHashMap<>();
                     out.put("accountId", id);
@@ -144,8 +151,8 @@ public class AgentToolRegistry {
                         + "rose above their baseline. If the result has an unavailableReason, detection could "
                         + "not run, which is not the same as no anomalies.",
                 schema(Map.of("accountId", accountIdProp())),
-                (clientId, args) -> {
-                    CloudAccount account = ownedAccount(clientId, args);
+                (user, args) -> {
+                    CloudAccount account = ownedAccount(user, args);
                     String id = providerAccountId(account);
                     Map<String, Object> out = new LinkedHashMap<>();
                     out.put("accountId", id);
@@ -153,12 +160,12 @@ public class AgentToolRegistry {
                     if (isAzure(account)) {
                         AzureCostAnomalyService.AnomalyOutcome outcome = azureCostAnomalyService
                                 .getCostAnomalies(id, false).get(FINOPS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                        out.put("anomalies", limit(outcome.anomalies()));
+                        out.put("anomalies", limit(largestFirst(outcome.anomalies())));
                         out.put("unavailableReason", outcome.unavailableReason());
                     } else {
                         List<DashboardData.CostAnomaly> anomalies = finOpsService.getCostAnomaliesById(id, false)
                                 .get(FINOPS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                        out.put("anomalies", limit(anomalies));
+                        out.put("anomalies", limit(largestFirst(anomalies)));
                         out.put("unavailableReason", null);
                     }
                     return json(out);
@@ -169,8 +176,8 @@ public class AgentToolRegistry {
                 "List idle or wasted resources for one AWS account or Azure subscription with estimated "
                         + "monthly savings, largest first. Findings are recommendations only.",
                 schema(Map.of("accountId", accountIdProp())),
-                (clientId, args) -> {
-                    CloudAccount account = ownedAccount(clientId, args);
+                (user, args) -> {
+                    CloudAccount account = ownedAccount(user, args);
                     String id = providerAccountId(account);
                     if (isAzure(account)) {
                         List<AzureWasteItem> items = new ArrayList<>(azureWasteService.getWasteItems(id, false));
@@ -193,14 +200,15 @@ public class AgentToolRegistry {
      * Returns the requested account after checking it belongs to the caller's client. This is the single
      * client-isolation gate: every account-scoped tool goes through it before reading anything.
      */
-    private CloudAccount ownedAccount(Long clientId, Map<String, Object> args) {
+    private CloudAccount ownedAccount(ClientUserDetails user, Map<String, Object> args) {
         Object raw = args.get("accountId");
         String accountId = raw == null ? "" : raw.toString().trim();
         if (accountId.isEmpty()) {
             throw new IllegalArgumentException("accountId is required; call list_cloud_accounts first");
         }
-        CloudAccount account = findOwned(clientId, accountId).orElseThrow(() ->
-                new IllegalArgumentException("accountId " + accountId + " is not connected to this client"));
+        CloudAccount account = findOwned(user, accountId).orElseThrow(() ->
+                new IllegalArgumentException("accountId " + accountId + " is not connected to this client "
+                        + "or not available to this user"));
         if (!isAws(account) && !isAzure(account)) {
             throw new IllegalArgumentException("accounts on provider " + account.getProvider()
                     + " are not supported by the cost tools yet");
@@ -208,14 +216,32 @@ public class AgentToolRegistry {
         return account;
     }
 
-    private Optional<CloudAccount> findOwned(Long clientId, String accountId) {
+    private Optional<CloudAccount> findOwned(ClientUserDetails user, String accountId) {
         if (accountId == null || accountId.isBlank()) {
             return Optional.empty();
         }
         String wanted = accountId.trim();
-        return accountRepository.findByClientId(clientId).stream()
+        return accessibleAccounts(user).stream()
                 .filter(a -> wanted.equals(a.getAwsAccountId()) || wanted.equalsIgnoreCase(a.getAzureSubscriptionId()))
                 .findFirst();
+    }
+
+    /** The user's client's accounts that this user may open, by the same rules as the account dropdown. */
+    private List<CloudAccount> accessibleAccounts(ClientUserDetails user) {
+        if (user == null || user.getClientId() == null) {
+            return List.of();
+        }
+        return accountRepository.findByClientId(user.getClientId()).stream()
+                .filter(a -> accessService.canAccess(user, a))
+                .toList();
+    }
+
+    /** Largest unexpected spend first, so the cap never drops the anomaly that explains the rise. */
+    private static List<DashboardData.CostAnomaly> largestFirst(List<DashboardData.CostAnomaly> anomalies) {
+        if (anomalies == null) return List.of();
+        List<DashboardData.CostAnomaly> sorted = new ArrayList<>(anomalies);
+        sorted.sort(Comparator.comparingDouble(DashboardData.CostAnomaly::getUnexpectedSpend).reversed());
+        return sorted;
     }
 
     private static boolean isAzure(CloudAccount a) {
