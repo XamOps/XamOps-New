@@ -576,7 +576,9 @@ final class HandoffSteps {
                 });
                 if (allIn) {
                     for (Volume v : now.values()) {
-                        if (Boolean.TRUE.equals(HandoffEnv.attachmentTo(v, target).deleteOnTermination())) {
+                        // Returning a volume to its donor is never refused: the handoff already fails and alerts, and the
+                        // data is safest back on the instance that wrote it.
+                        if (!toDonor && Boolean.TRUE.equals(HandoffEnv.attachmentTo(v, target).deleteOnTermination())) {
                             return failed(ErrorKind.VALIDATION, HandoffCodes.VOLUME_DOT,
                                     "A slot volume would be deleted when its instance terminates.");
                         }

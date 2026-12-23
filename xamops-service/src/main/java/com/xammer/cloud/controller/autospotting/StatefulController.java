@@ -96,7 +96,8 @@ public class StatefulController {
     public record StatefulDto(boolean featureEnabled, boolean accountAllowed, String state, List<String> acknowledgements,
                               List<String> requiredAcknowledgements, List<String> missingAcknowledgements,
                               List<CheckDto> blockers, List<CheckDto> warnings, List<SlotDto> slots,
-                              List<HandoffDto> handoffs, int maxSlots, int maxVolumesPerSlot, String documentName) {
+                              List<HandoffDto> handoffs, int maxSlots, int maxVolumesPerSlot, String documentName,
+                              double heldHours30d) {
     }
 
     @GetMapping("/accounts/{accountId}/groups/{groupId}/stateful")
@@ -193,7 +194,17 @@ public class StatefulController {
         return new StatefulDto(props.enabled(), props.accountAllowed(account.getId()), row == null ? "NONE" : row.state().name(),
                 acks, findings.requiredAcks(), findings.missingAcks(), findings.blockers().stream().map(StatefulController::dto).toList(),
                 findings.warnings().stream().map(StatefulController::dto).toList(), slots, handoffs, props.maxSlotsPerGroup(),
-                props.maxVolumesPerSlot(), account.getAsStatefulDocumentName());
+                props.maxVolumesPerSlot(), account.getAsStatefulDocumentName(), heldHours(group));
+    }
+
+    /** The hours new instances were held for a data move in the last 30 days: part of the cost view (PD-09). */
+    private double heldHours(SpotGroup group) {
+        try {
+            Instant now = Instant.now();
+            return Math.round(store.heldSeconds(group.getId(), now.minus(java.time.Duration.ofDays(30)), now) / 36.0) / 100.0;
+        } catch (RuntimeException e) {
+            return 0.0;
+        }
     }
 
     private static CheckDto dto(Check c) {

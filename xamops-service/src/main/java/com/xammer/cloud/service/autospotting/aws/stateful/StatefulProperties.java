@@ -213,6 +213,21 @@ public class StatefulProperties {
         return this;
     }
 
+    /** A copy with the two engaged-state behaviors set (PD-30, PD-31); for tests and for documentation of the switch table. */
+    public StatefulProperties withEngaged(EngagedHook hook, EngagedBackground background) {
+        StatefulProperties c = new StatefulProperties(enabled, suspectedSeverity, unpreparedSeverity, noPreservableVolumeSeverity,
+                noSsmSeverity, multiattachSeverity, healthContractSeverity, slotCountSeverity, volumeAzSeverity, hookScriptSeverity,
+                instanceStoreSeverity, slotlessLaunch, plannedLaunchNoSlot, launchHookDefault, hook, background,
+                launchHookTimeoutSeconds, termHookTimeoutSeconds, recipientSsmWaitSeconds, fenceMinRemainingSeconds,
+                safetyMarginSeconds, probeSeconds, fenceSeconds, detachSeconds, attachSeconds, mountSeconds, hooksDuringFallback,
+                failedHandoffGroupAction, plannedStepRetries, maxPlannedHandoffAttempts, reconcileInterval, strandedAfter,
+                eventLookback, maxSlotsPerGroup, maxVolumesPerSlot, maxVolumeSizeGib, handoffThreads, ssmPollInterval,
+                leaseRowRetention, waitNoHandoffTimeout, documentNamePrefix);
+        c.allowedAccounts = allowedAccounts;
+        c.allowlistEnforced = allowlistEnforced;
+        return c;
+    }
+
     /** Startup validation (AC-SF-24): a bad value fails the context and names the property. */
     @PostConstruct
     public void validate() {

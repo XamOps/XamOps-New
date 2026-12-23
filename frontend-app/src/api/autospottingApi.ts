@@ -669,6 +669,8 @@ export interface StatefulStatus {
   maxSlots: number;
   maxVolumesPerSlot: number;
   documentName: string | null;
+  /** Hours new instances were held for a data move in the last 30 days (deducted from savings, PD-09). */
+  heldHours30d: number;
 }
 export interface StatefulDeclaration {
   declared: boolean;

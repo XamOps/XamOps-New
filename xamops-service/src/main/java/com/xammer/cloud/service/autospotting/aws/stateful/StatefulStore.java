@@ -244,6 +244,17 @@ public class StatefulStore {
                 groupId, instanceId);
     }
 
+    /**
+     * Seconds new instances were held by a launch hook since {@code since} (PD-09): the overlap On-Demand or Spot time
+     * that is deducted from the savings. Only handoffs that held a recipient count.
+     */
+    public long heldSeconds(UUID groupId, Instant since, Instant now) {
+        Long n = jdbc.queryForObject("SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (COALESCE(finished_at, ?) - created_at))), 0)::bigint"
+                + " FROM spot_stateful_handoff WHERE group_id = ? AND trigger = 'LAUNCH_HOOK' AND recipient_instance_id IS NOT NULL"
+                + " AND created_at >= ?", Long.class, Timestamp.from(now), groupId, Timestamp.from(since));
+        return n == null ? 0 : n;
+    }
+
     /** Failed handoffs whose group action (PD-12) has not been applied yet. */
     public List<HandoffRow> failedWithoutGroupAction() {
         return jdbc.query("SELECT * FROM spot_stateful_handoff WHERE status = 'FAILED' AND NOT group_action_applied"

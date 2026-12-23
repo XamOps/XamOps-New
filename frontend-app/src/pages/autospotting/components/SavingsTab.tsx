@@ -6,6 +6,12 @@ import CostFigures from './CostFigures';
 import { MoneyFigure } from './MoneyLabel';
 import { NOT_PRICED } from '../../../utils/formatMoney';
 import { MUTED, TABLE, TD_SM, TH_SM, THEAD_ROW, TR } from './theme';
+import { useStateful } from '../../../hooks/autospotting/useStateful';
+
+/** The hours new instances were held for a data move: that time is paid but earns no savings, so it is deducted (PD-09). */
+export function overlapLine(hours: number): string {
+  return `New instances were held for a data move for ${hours.toFixed(2)} hours in the last 30 days. That time is deducted from the savings shown and billed. Data volume storage is your normal cost and is not part of the savings.`;
+}
 
 /**
  * Estimate vs the ledger's measured figure per month (plan-phase-17.md 17.4). The estimate is the plan's;
@@ -16,6 +22,8 @@ export const SavingsTab: React.FC<{ row: GroupRow; accountId?: number | null }> 
   const months = useGroupSavings(accountId, accountId === null ? null : row.id);
   const cost = useCostView(row.provider === 'GCP' ? null : accountId);
   const groupCost = cost.data?.groups.find(g => g.groupId === row.id);
+  const stateful = useStateful(accountId, row.provider === 'AWS' ? row.id : null, row.provider === 'AWS' && !!row.id);
+  const held = stateful.status?.featureEnabled && stateful.status.state === 'ACTIVE' ? stateful.status.heldHours30d : null;
   return (
     <div className="space-y-3 text-[13px]">
       {row.provider !== 'GCP' && (
@@ -26,6 +34,7 @@ export const SavingsTab: React.FC<{ row: GroupRow; accountId?: number | null }> 
           loading={cost.isLoading}
         />
       )}
+      {held !== null && <p className={MUTED}>{overlapLine(held)}</p>}
       <p className={MUTED}>Estimated monthly savings at the current profile or the preselected one.</p>
       <p className="text-[20px] font-semibold text-green-700">
         {row.savingsUnknown ? NOT_PRICED : <MoneyFigure amount={row.monthlySavings} label="Estimate" perMonth />}

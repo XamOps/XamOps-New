@@ -151,3 +151,12 @@ describe('stateful helpers', () => {
     expect(reasonForError(e('AS_STATEFUL_DISABLING'))).toContain('being removed');
   });
 });
+describe('overlap hours in the cost view (PD-09)', () => {
+  it('states the held hours and that they are deducted, and that storage is not part of savings', async () => {
+    const { overlapLine } = await import('../SavingsTab');
+    const text = overlapLine(1.5);
+    expect(text).toContain('1.50 hours');
+    expect(text).toContain('deducted from the savings');
+    expect(text).toContain('storage is your normal cost');
+  });
+});

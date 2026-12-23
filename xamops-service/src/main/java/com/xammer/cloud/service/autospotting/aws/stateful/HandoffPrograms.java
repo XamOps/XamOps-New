@@ -105,7 +105,9 @@ final class HandoffPrograms {
         HandoffRow row = env.row();
         boolean fenceTouched = ran(done, HandoffSteps.FENCE);
         boolean detachDone = doneStep(done, HandoffSteps.DETACH);
-        boolean attachDone = doneStep(done, HandoffSteps.ATTACH);
+        // An attach that failed after the call may still have put the volume on the recipient (for example a volume that
+        // would be deleted at termination): any attach that ran counts, so the volume is taken off the recipient first.
+        boolean attachDone = ran(done, HandoffSteps.ATTACH);
         boolean mountDone = doneStep(done, HandoffSteps.MOUNT_RESUME);
         boolean interruption = row.trigger() == Trigger.INTERRUPTION;
         List<Step> steps = new ArrayList<>();
