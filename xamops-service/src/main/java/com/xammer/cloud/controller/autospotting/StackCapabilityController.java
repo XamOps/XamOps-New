@@ -34,6 +34,9 @@ public class StackCapabilityController {
     /** How soon a null version is looked up again, so a stack that can't be read isn't hit on every page load. */
     static final Duration REFRESH_INTERVAL = Duration.ofMinutes(2);
     private final CloudAccountAccessService accountAccessService;
+    /** Set by Spring when the stateful feature is present; null in a build or test without it. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.xammer.cloud.service.autospotting.aws.stateful.StatefulUsage statefulUsage;
     private final StackDiagnosisService stackDiagnosis;
     public StackCapabilityController(CloudAccountAccessService accountAccessService,
                                      StackDiagnosisService stackDiagnosis) {
@@ -49,7 +52,8 @@ public class StackCapabilityController {
                     "AutoSpotting stack capabilities apply to AWS accounts only.");
         }
         refreshVersionIfUnrecorded(account);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(describe(account));
+        boolean stateful = statefulUsage != null && statefulUsage.inUse(account.getId());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(describe(account, stateful));
     }
     /** Best effort: a failed lookup leaves the version null and the answer "not verified". */
     private void refreshVersionIfUnrecorded(CloudAccount account) {
@@ -70,9 +74,14 @@ public class StackCapabilityController {
         return account.getAccessType() != null && "read-write".equalsIgnoreCase(account.getAccessType().trim());
     }
     static StackCapabilityDto describe(CloudAccount account) {
+        return describe(account, false);
+    }
+
+    /** {@code statefulInUse}: the account has a stateful group, so the optional capability is offered (PD-48). */
+    static StackCapabilityDto describe(CloudAccount account, boolean statefulInUse) {
         boolean readWrite = isReadWrite(account);
         String version = account.getStackTemplateVersion();
-        String latest = StackCapabilities.latestVersion();
+        String latest = StackCapabilities.latestVersion(statefulInUse);
         if (!readWrite) {
             return new StackCapabilityDto(false, version, latest, false, List.of(), StackCapabilityDto.RECORDED);
         }
@@ -80,7 +89,7 @@ public class StackCapabilityController {
             // The stack hasn't been read (yet): that says nothing about its age, so don't tell the customer to update.
             return new StackCapabilityDto(true, null, latest, false, List.of(), StackCapabilityDto.UNVERIFIED);
         }
-        List<StackCapabilityDto.Missing> missing = StackCapabilities.missingForUpdate(version).stream()
+        List<StackCapabilityDto.Missing> missing = StackCapabilities.missingForUpdate(version, statefulInUse).stream()
                 .map(c -> new StackCapabilityDto.Missing(c.name(), c.label(), c.requiredForConversion())).toList();
         return new StackCapabilityDto(true, version, latest, !missing.isEmpty(), missing,
                 version == null ? StackCapabilityDto.LEGACY : StackCapabilityDto.RECORDED);

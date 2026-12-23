@@ -82,7 +82,8 @@ public class OperatorGroupService {
      */
     public GroupState resume(UUID groupId, Actor actor, String reason) {
         SpotGroup group = load(groupId);
-        if (group.getState() != GroupState.PAUSED || group.getPauseReason() != PauseReason.OPERATOR) {
+        if (group.getState() != GroupState.PAUSED || (group.getPauseReason() != PauseReason.OPERATOR
+                && group.getPauseReason() != PauseReason.STATEFUL_HANDOFF_FAILED)) {
             throw AutoSpottingApiException.planKindNotAllowed(
                     "This group is not operator-paused, so it can't be resumed here.");
         }

@@ -20,7 +20,13 @@ public enum NotificationEvent {
     DRIFT_PAUSED(true, "Paused: configuration changed outside XamOps"),
     ADMIN_ENABLED(true, "Enabled by an administrator"),
     STATEMENT_READY(false, "Statement ready"),
-    DISPUTE_UPDATED(false, "Dispute updated");
+    DISPUTE_UPDATED(false, "Dispute updated"),
+    /** A stateful handoff failed or was aborted: HIGH and immediate (PD-14). Mandatory: it is a data-safety notice. */
+    STATEFUL_HANDOFF_FAILED(true, "Stateful handoff failed"),
+    /** A slot volume nobody claimed for the stranded window, or a launch with no slot: MEDIUM (PD-14, PD-26). */
+    STATEFUL_SLOT_STRANDED(true, "Stateful slot unclaimed"),
+    /** An instance is serving with no slot volume (PD-22). */
+    STATEFUL_SLOTLESS_SERVING(true, "Instance serving without a data volume");
 
     private final boolean mandatory;
     private final String title;

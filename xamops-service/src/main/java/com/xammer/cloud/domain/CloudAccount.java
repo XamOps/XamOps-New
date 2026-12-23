@@ -230,6 +230,19 @@ public class CloudAccount {
     private String asForwarderRoleId;
 
     /**
+     * The stack output {@code AutoSpottingStatefulEnabled} ("true" or "false"), read by the coverage job. Null
+     * until the stack at {@code rw-2026.12.1} or later was read. Stateful data preservation needs "true".
+     */
+    @JsonIgnore
+    @Column(name = "as_stateful_enabled", length = 5)
+    private String asStatefulEnabled;
+
+    /** The stack output {@code AutoSpottingStatefulDocumentName}: the SSM document of this stack (with its suffix). */
+    @JsonIgnore
+    @Column(name = "as_stateful_document_name", length = 128)
+    private String asStatefulDocumentName;
+
+    /**
      * The CUR stack created for this account's own Cost and Usage Report, recorded separately
      * from the connection stack above because the two now live in different regions and are
      * created independently. The CUR stack has no EventBridge callback of its own, so its

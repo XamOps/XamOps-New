@@ -23,9 +23,9 @@ import java.util.function.Supplier;
  * {@link LeaseUnavailableException} and counts {@code autospotting.lease.failures{reason=store_error}}
  * (AC-SPN-02), consistent with {@link LeaseService}.
  *
- * <p>Only GROUP handles are fenced here: group leases guard {@code spot_group} and its operation and
- * transition writes. Job-lease fencing on the ledger path lives with the ledger (design-core.md
- * §3.4), not in this phase.
+ * <p>GROUP handles guard {@code spot_group} and its operation and transition writes. JOB handles are
+ * fenced too, for the stateful handoff writes under {@code sfh:<slot>} and {@code sfg:<group>}
+ * (stateful design 9.1); the ledger's job-lease fencing still lives with the ledger.
  */
 @Component
 public class FencedTx {
@@ -63,19 +63,18 @@ public class FencedTx {
     }
 
     private <T> T fenced(LeaseHandle handle, Supplier<T> work) {
-        if (handle.kind() != LeaseHandle.Kind.GROUP) {
-            throw new IllegalArgumentException("FencedTx fences group leases; got " + handle.kind());
-        }
         boolean held;
         try {
-            held = leases.fenceHeld(UUID.fromString(handle.resourceId()), handle.token(), handle.generation());
+            held = handle.kind() == LeaseHandle.Kind.JOB
+                    ? leases.fenceHeldJob(handle.resourceId(), handle.token(), handle.generation())
+                    : leases.fenceHeld(UUID.fromString(handle.resourceId()), handle.token(), handle.generation());
         } catch (DataAccessException | TransactionException e) {
             metrics.leaseFailure("store_error");
             throw new LeaseUnavailableException("lease store unreachable during fence check", e);
         }
         if (!held) {
             handle.markLost();
-            throw new LeaseLostException("fence failed for group " + handle.resourceId()
+            throw new LeaseLostException("fence failed for " + handle.kind().name().toLowerCase() + " " + handle.resourceId()
                     + " (token=" + handle.token() + ", gen=" + handle.generation() + ")");
         }
         return work.get();

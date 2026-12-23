@@ -152,6 +152,9 @@ public class AutoSpottingEmailBuilder {
             case ADMIN_ENABLED -> "AutoSpotting was enabled by an administrator";
             case STATEMENT_READY -> "Statement ready";
             case DISPUTE_UPDATED -> "Dispute updated";
+            case STATEFUL_HANDOFF_FAILED -> "A data volume handoff failed";
+            case STATEFUL_SLOT_STRANDED -> "A data volume is waiting for an instance";
+            case STATEFUL_SLOTLESS_SERVING -> "An instance is running without its data volume";
         };
     }
 
@@ -232,6 +235,10 @@ public class AutoSpottingEmailBuilder {
             case ADMIN_ENABLED -> "An administrator enabled AutoSpotting on your behalf.";
             case STATEMENT_READY -> "The statement for " + text(p, "period") + " is ready.";
             case DISPUTE_UPDATED -> "Dispute " + disputeStatus(text(p, "status")).toLowerCase(Locale.ROOT) + ".";
+            case STATEFUL_HANDOFF_FAILED -> "XamOps kept your data safe and stopped. The group is paused. Open the group to review it.";
+            case STATEFUL_SLOT_STRANDED -> "A data volume has had no instance to attach to for a while. XamOps never deletes it; "
+                    + "open the group to review it.";
+            case STATEFUL_SLOTLESS_SERVING -> "A new instance started without a data volume because none was free.";
         };
     }
 

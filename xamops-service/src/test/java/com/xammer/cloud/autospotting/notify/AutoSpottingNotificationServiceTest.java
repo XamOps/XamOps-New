@@ -217,6 +217,7 @@ class AutoSpottingNotificationServiceTest {
         assertThat(List.of(NotificationEvent.values())).filteredOn(NotificationEvent::mandatory)
                 .containsExactlyInAnyOrder(NotificationEvent.APPLY_FAILED, NotificationEvent.CONFIG_DEFERRED_BY_FALLBACK,
                         NotificationEvent.DEGRADED_LONG, NotificationEvent.REVERT_FAILED, NotificationEvent.DRIFT_PAUSED,
-                        NotificationEvent.ADMIN_ENABLED);
+                        NotificationEvent.ADMIN_ENABLED, NotificationEvent.STATEFUL_HANDOFF_FAILED,
+                        NotificationEvent.STATEFUL_SLOT_STRANDED, NotificationEvent.STATEFUL_SLOTLESS_SERVING);
     }
 }

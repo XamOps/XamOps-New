@@ -84,6 +84,9 @@ public class AwsEventProcessor {
     private final SwitchService switches;
     private final AutoSpottingMetrics metrics;
     private final TransactionTemplate tx;
+    /** The stateful mechanism, when present; set by Spring so every existing constructor call stays valid. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.xammer.cloud.service.autospotting.aws.stateful.StatefulEventSink statefulSink;
 
     public AwsEventProcessor(@Qualifier("objectMapper") ObjectMapper mapper, CloudAccountRepository accounts, EventSenderVerifier sender,
                              InstanceGroupLookup groupLookup, AwsEventStore store, AwsEventProperties properties,
@@ -167,13 +170,61 @@ public class AwsEventProcessor {
             apply(event, account, group.get(), hint, now);
             return Outcome.APPLIED;
         });
+        if (result == Outcome.APPLIED && statefulSink != null && group.isPresent()) {
+            // After the commit, so the handoff thread finds the inbox and event rows. Never fails the message.
+            forwardToStateful(event, account, group.get(), !hint, now);
+        }
         return result == null ? Outcome.RETRY : result;
+    }
+
+    /**
+     * Hand an event of an opted-in group to the stateful mechanism (design.md 9.1). {@code engaged} is true
+     * when the listener would only record the event; the mechanism then applies its own engaged rules.
+     */
+    private void forwardToStateful(AwsEventEnvelope event, CloudAccount account, UUID groupId, boolean engaged, Instant now) {
+        try {
+            String type = event.detailType();
+            String instanceId = instanceIdOf(event);
+            String name = event.detailText("AutoScalingGroupName");
+            Instant time = event.time() == null ? now : event.time();
+            com.xammer.cloud.service.autospotting.aws.stateful.StatefulEvent.Kind kind;
+            if (AwsEventEnvelope.LIFECYCLE_LAUNCH.equals(type)) {
+                kind = com.xammer.cloud.service.autospotting.aws.stateful.StatefulEvent.Kind.LAUNCH_HOOK;
+            } else if (AwsEventEnvelope.LIFECYCLE_TERMINATE.equals(type)) {
+                kind = com.xammer.cloud.service.autospotting.aws.stateful.StatefulEvent.Kind.TERMINATE_HOOK;
+            } else if (AwsEventEnvelope.INTERRUPTION.equals(type)) {
+                kind = com.xammer.cloud.service.autospotting.aws.stateful.StatefulEvent.Kind.INTERRUPTION;
+            } else if (AwsEventEnvelope.REBALANCE.equals(type)) {
+                kind = com.xammer.cloud.service.autospotting.aws.stateful.StatefulEvent.Kind.REBALANCE;
+            } else {
+                return;
+            }
+            String hook = event.detailText("LifecycleHookName");
+            boolean lifecycle = kind == com.xammer.cloud.service.autospotting.aws.stateful.StatefulEvent.Kind.LAUNCH_HOOK
+                    || kind == com.xammer.cloud.service.autospotting.aws.stateful.StatefulEvent.Kind.TERMINATE_HOOK;
+            if (lifecycle && (hook == null || !hook.startsWith("xamops-as-sf-"))) {
+                return; // the customer's own hook is not ours to complete
+            }
+            if (name == null) {
+                name = store.groupNameOf(groupId).orElse(null);
+            }
+            if (instanceId == null || name == null) {
+                return;
+            }
+            statefulSink.handle(new com.xammer.cloud.service.autospotting.aws.stateful.StatefulEvent(kind, account.getId(),
+                    groupId, event.region(), name, instanceId, hook, event.detailText("LifecycleActionToken"), event.id(),
+                    time, engaged));
+        } catch (RuntimeException e) {
+            log.warn("stateful hand-off of event {} failed: {}", event.id(), e.toString());
+        }
     }
 
     static boolean isKnown(String detailType) {
         return AwsEventEnvelope.INTERRUPTION.equals(detailType) || AwsEventEnvelope.REBALANCE.equals(detailType)
                 || AwsEventEnvelope.LAUNCH_OK.equals(detailType) || AwsEventEnvelope.LAUNCH_FAILED.equals(detailType)
-                || AwsEventEnvelope.TERMINATE_OK.equals(detailType);
+                || AwsEventEnvelope.TERMINATE_OK.equals(detailType)
+                || AwsEventEnvelope.LIFECYCLE_LAUNCH.equals(detailType)
+                || AwsEventEnvelope.LIFECYCLE_TERMINATE.equals(detailType);
     }
 
     /** Group by the body's group name, else the instance index, else {@link InstanceGroupLookup}. */

@@ -68,6 +68,13 @@ public class LeaseRepository {
                     + "                             acquired_at + (? * INTERVAL '1 second')),"
                     + "       last_run_key = COALESCE(?, last_run_key), last_completed_at = clock_timestamp()"
                     + " WHERE name = ? AND holder = ? AND generation = ?";
+    /** The job-lease fence (design.md 9.1): the same shape as {@link #GROUP_FENCE}, on the job row. */
+    static final String JOB_FENCE =
+            "SELECT 1 FROM autospotting_job_lease"
+                    + " WHERE name = ? AND holder = ? AND generation = ? AND expires_at > clock_timestamp() FOR UPDATE";
+    /** Purge of dynamic stateful lease rows ({@code sfh:} and {@code sfg:}) whose lease ended long ago. */
+    static final String JOB_PURGE =
+            "DELETE FROM autospotting_job_lease WHERE name LIKE ? AND expires_at < clock_timestamp() - (? * INTERVAL '1 second')";
     static final String JOB_LAST_RUN_KEY =
             "SELECT last_run_key FROM autospotting_job_lease WHERE name = ?";
 
@@ -111,6 +118,30 @@ public class LeaseRepository {
     }
 
     // ── job lease ──────────────────────────────────────────────────────────────
+
+    /**
+     * The fence check for a job lease, run as the first statement of the caller's open transaction (the
+     * handoff writes under {@code sfh:<slot>} and {@code sfg:<group>}). Joins the current transaction.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean fenceHeldJob(String name, String token, long generation) {
+        return !jdbc.queryForList(JOB_FENCE, Integer.class, name, token, generation).isEmpty();
+    }
+
+    /**
+     * Delete the dynamic lease rows whose name starts with one of {@code prefixes} and whose lease expired
+     * more than {@code olderThan} ago. No other job-lease row is touched.
+     *
+     * @return the number of rows deleted
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public int purgeJobRows(java.util.List<String> prefixes, Duration olderThan) {
+        int deleted = 0;
+        for (String prefix : prefixes) {
+            deleted += jdbc.update(JOB_PURGE, prefix + "%", olderThan.toSeconds());
+        }
+        return deleted;
+    }
 
     /** Bootstrap the row for {@code name} if absent (INSERT ... ON CONFLICT DO NOTHING). */
     @Transactional(propagation = Propagation.REQUIRES_NEW)

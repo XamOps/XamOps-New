@@ -70,6 +70,11 @@ public class AwsEventStore {
         jdbc.update("UPDATE cloud_account SET as_forwarder_role_id = ? WHERE id = ?", roleId, cloudAccountId);
     }
 
+    /** The stateful stack outputs: {@code AutoSpottingStatefulEnabled} and {@code AutoSpottingStatefulDocumentName}. */
+    public void storeStatefulOutputs(long cloudAccountId, String enabled, String documentName) {
+        jdbc.update("UPDATE cloud_account SET as_stateful_enabled = ?, as_stateful_document_name = ? WHERE id = ?",
+                enabled, documentName, cloudAccountId);
+    }
     // ── groups and instances ─────────────────────────────────────────────────
 
     /** The managed group of {@code groupKey} ({@code region/name}) on the account, if any. */
@@ -78,6 +83,12 @@ public class AwsEventStore {
                         + " AND group_key = ? AND state NOT IN " + MANAGED_STATES,
                 (rs, i) -> rs.getObject(1, UUID.class), cloudAccountId, groupKey);
         return ids.stream().findFirst();
+    }
+
+    /** The Auto Scaling group name of a managed group ({@code group_key} is {@code region/name}), if it exists. */
+    public Optional<String> groupNameOf(UUID groupId) {
+        List<String> keys = jdbc.query("SELECT group_key FROM spot_group WHERE id = ?", (rs, i) -> rs.getString(1), groupId);
+        return keys.stream().findFirst().map(k -> k.substring(k.indexOf('/') + 1));
     }
 
     /** The managed group that {@code instanceId} belongs to on the account, from the reconciler's index. */

@@ -2,6 +2,7 @@ package com.xammer.cloud.service.autospotting.aws;
 
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.repository.CloudAccountRepository;
+import com.xammer.cloud.service.autospotting.core.AutoSpottingApiException;
 import com.xammer.cloud.service.autospotting.core.audit.AuditRedactor;
 import com.xammer.cloud.service.autospotting.core.ops.OperationFacts;
 import org.springframework.stereotype.Component;
@@ -31,6 +32,11 @@ public class AwsStepServices {
     private final AwsRolloutEvaluator rollout;
     private final AwsLaunchEventRecorder events;
     private final Clock clock;
+    // Stateful data preservation collaborators. Optional and setter-injected so a build or test without the
+    // feature, and every existing constructor call, stays unchanged (flag off means no new path, AC-SF-01).
+    private com.xammer.cloud.service.autospotting.aws.AwsStatefulSource statefulSource;
+    private com.xammer.cloud.service.autospotting.aws.stateful.StatefulProperties statefulProperties;
+    private com.xammer.cloud.service.autospotting.aws.stateful.StatefulStore statefulStore;
 
     @org.springframework.beans.factory.annotation.Autowired
     public AwsStepServices(CloudAccountRepository accounts, AwsViewSource views, AwsMutatingSource mutatingSource,
@@ -62,6 +68,42 @@ public class AwsStepServices {
         this.rollout = rollout;
         this.events = events;
         this.clock = clock;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setStateful(com.xammer.cloud.service.autospotting.aws.AwsStatefulSource source,
+                     com.xammer.cloud.service.autospotting.aws.stateful.StatefulProperties properties,
+                     com.xammer.cloud.service.autospotting.aws.stateful.StatefulStore store) {
+        this.statefulSource = source;
+        this.statefulProperties = properties;
+        this.statefulStore = store;
+    }
+
+    /** Test seam for the stateful collaborators. */
+    public void useStateful(AwsStatefulSource source, com.xammer.cloud.service.autospotting.aws.stateful.StatefulProperties properties,
+                            com.xammer.cloud.service.autospotting.aws.stateful.StatefulStore store) {
+        setStateful(source, properties, store);
+    }
+
+    /**
+     * The stateful client of one group. Refuses unless every AWS mutation switch is on and the stateful flag is
+     * on: a second lock behind the opt-in (design.md 11, "the flag gates every new path").
+     */
+    public AwsStatefulClient stateful(CloudAccount account, String region, String groupName) {
+        gate.requireOpen();
+        if (statefulSource == null || statefulProperties == null || !statefulProperties.enabled()) {
+            throw new AutoSpottingApiException(org.springframework.http.HttpStatus.CONFLICT, "AS_STATEFUL_NOT_ENABLED",
+                    "Stateful data preservation is not enabled.");
+        }
+        return statefulSource.statefulClient(account, region, groupName);
+    }
+
+    public com.xammer.cloud.service.autospotting.aws.stateful.StatefulProperties statefulProperties() {
+        return statefulProperties;
+    }
+
+    public com.xammer.cloud.service.autospotting.aws.stateful.StatefulStore statefulStore() {
+        return statefulStore;
     }
 
     public Optional<CloudAccount> account(Long id) {

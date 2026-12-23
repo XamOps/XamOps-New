@@ -47,6 +47,9 @@ public class AwsCoverageJob {
     static final String OUT_REGIONS = "AutoSpottingEventRegions";
     static final String OUT_SKIPPED = "AutoSpottingEventRegionsSkipped";
     static final String OUT_ROLE_ID = "AutoSpottingForwarderRoleId";
+    /** Stateful data preservation outputs of {@code rw-2026.12.1} (stateful design 7.1, 8.2). */
+    static final String OUT_STATEFUL_ENABLED = "AutoSpottingStatefulEnabled";
+    static final String OUT_STATEFUL_DOCUMENT = "AutoSpottingStatefulDocumentName";
     /** The rule the fan-out creates per region for the Spot interruption warning (events nested stack). */
     static final String INTERRUPTION_RULE = "xamops-as-spot-interruption";
     static final Duration MAX_AGE = Duration.ofHours(24);
@@ -121,6 +124,14 @@ public class AwsCoverageJob {
         if (!blank(roleId) && !roleId.equals(account.getAsForwarderRoleId())) {
             store.storeForwarderRoleId(account.getId(), roleId);
             account.setAsForwarderRoleId(roleId);
+        }
+        String statefulEnabled = outputs.get(OUT_STATEFUL_ENABLED);
+        String statefulDocument = outputs.get(OUT_STATEFUL_DOCUMENT);
+        if (!java.util.Objects.equals(statefulEnabled, account.getAsStatefulEnabled())
+                || !java.util.Objects.equals(statefulDocument, account.getAsStatefulDocumentName())) {
+            store.storeStatefulOutputs(account.getId(), statefulEnabled, statefulDocument);
+            account.setAsStatefulEnabled(statefulEnabled);
+            account.setAsStatefulDocumentName(statefulDocument);
         }
         List<String> configured = split(outputs.get(OUT_REGIONS));
         List<String> skipped = split(outputs.get(OUT_SKIPPED));

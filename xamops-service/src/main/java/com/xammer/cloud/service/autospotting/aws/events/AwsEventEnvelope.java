@@ -26,6 +26,9 @@ public record AwsEventEnvelope(String id, String detailType, String source, Stri
     public static final String LAUNCH_OK = "EC2 Instance Launch Successful";
     public static final String LAUNCH_FAILED = "EC2 Instance Launch Unsuccessful";
     public static final String TERMINATE_OK = "EC2 Instance Terminate Successful";
+    /** Lifecycle actions of the hooks XamOps installs on a stateful group (stateful design 4.2). */
+    public static final String LIFECYCLE_LAUNCH = "EC2 Instance-launch Lifecycle Action";
+    public static final String LIFECYCLE_TERMINATE = "EC2 Instance-terminate Lifecycle Action";
 
     /** Parse {@code body}; empty when it is not JSON or lacks an id, detail-type, 12-digit account or detail. */
     public static Optional<AwsEventEnvelope> parse(ObjectMapper mapper, String body) {

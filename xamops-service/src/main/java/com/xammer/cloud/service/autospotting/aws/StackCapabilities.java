@@ -25,16 +25,33 @@ public enum StackCapabilities {
     /** Service Quotas and CloudWatch reads for the Spot vCPU quota check. */
     AS_QUOTA_READS("rw-2026.10.1", true, "Spot quota reads", true),
     /** {@code ec2:DescribeTags}, so an event of an instance that already left its group still finds the group. */
-    AS_EVENTS_TAG_LOOKUP("rw-2026.11.2", false, "event lookup of terminated instances", false);
+    AS_EVENTS_TAG_LOOKUP("rw-2026.11.2", false, "event lookup of terminated instances", false),
+    /**
+     * Stateful data preservation: lifecycle-hook, Run Command and the shipped SSM document (design.md 8.6).
+     * Optional: the "Update stack" prompt lists it only for an account that has a stateful group (PD-48), so an
+     * account on {@code rw-2026.11.2} without one sees nothing new. {@code satisfiedByPreflight} is false
+     * because the document and the event rule are resources, not permissions.
+     */
+    AS_STATEFUL_HANDOFF("rw-2026.12.1", false, "stateful data preservation", false, true);
     private final String minimumVersion;
     private final boolean requiredForConversion;
     private final String label;
     private final boolean satisfiedByPreflight;
+    private final boolean optionalFeature;
     StackCapabilities(String minimumVersion, boolean requiredForConversion, String label, boolean satisfiedByPreflight) {
+        this(minimumVersion, requiredForConversion, label, satisfiedByPreflight, false);
+    }
+    StackCapabilities(String minimumVersion, boolean requiredForConversion, String label, boolean satisfiedByPreflight,
+                      boolean optionalFeature) {
         this.minimumVersion = minimumVersion;
         this.requiredForConversion = requiredForConversion;
         this.label = label;
         this.satisfiedByPreflight = satisfiedByPreflight;
+        this.optionalFeature = optionalFeature;
+    }
+    /** True for a capability the update prompt lists only when the account uses the feature (PD-48). */
+    public boolean optionalFeature() {
+        return optionalFeature;
     }
     public String minimumVersion() {
         return minimumVersion;
@@ -80,8 +97,16 @@ public enum StackCapabilities {
      * which keeps events from dead-lettering) still has to be offered, or customers on an older stack are never told.
      */
     public static List<StackCapabilities> missingForUpdate(String version) {
+        return missingForUpdate(version, false);
+    }
+
+    /** As above; an {@link #optionalFeature()} capability is listed only when {@code statefulInUse}. */
+    public static List<StackCapabilities> missingForUpdate(String version, boolean statefulInUse) {
         List<StackCapabilities> missing = new ArrayList<>();
         for (StackCapabilities c : values()) {
+            if (c.optionalFeature && !statefulInUse) {
+                continue;
+            }
             if (!c.presentAt(version)) {
                 missing.add(c);
             }
@@ -90,8 +115,16 @@ public enum StackCapabilities {
     }
     /** The newest minimum version in the table: the version "Update stack" brings an account to. */
     public static String latestVersion() {
+        return latestVersion(false);
+    }
+
+    /** As above; an optional capability counts only when {@code statefulInUse}. */
+    public static String latestVersion(boolean statefulInUse) {
         String latest = values()[0].minimumVersion;
         for (StackCapabilities c : values()) {
+            if (c.optionalFeature && !statefulInUse) {
+                continue;
+            }
             if (atLeast(c.minimumVersion, latest)) {
                 latest = c.minimumVersion;
             }

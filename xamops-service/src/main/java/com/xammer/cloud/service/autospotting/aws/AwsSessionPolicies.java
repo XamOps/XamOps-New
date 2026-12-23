@@ -42,7 +42,37 @@ public final class AwsSessionPolicies {
     /** The read/write session-policy modes (§2.2). */
     public enum Mode {
         READ,
-        WRITE
+        WRITE,
+        /** Stateful data preservation (design.md 8.5): detection reads. */
+        STATEFUL_READ,
+        /** Stateful: group tag and the two lifecycle hooks of an opted-in group. */
+        HOOKS,
+        /** Stateful: complete and heartbeat a lifecycle action. */
+        HANDOFF_ASG,
+        /** Stateful: attach, detach and label a slot volume. */
+        HANDOFF_VOLUME,
+        /** Stateful: run the shipped SSM document on the group's instances. */
+        HANDOFF_SSM;
+
+        /** True for the five stateful modes, which need a {@link StatefulScope}. */
+        public boolean stateful() {
+            return this.ordinal() >= STATEFUL_READ.ordinal();
+        }
+    }
+
+    /**
+     * What a stateful session is limited to (carryover finding 8): one group's own Auto Scaling group,
+     * instances and slot volumes. Instances are matched by the tag {@code aws:autoscaling:groupName} that Auto
+     * Scaling puts on every instance it launches, volumes by the customer's {@code xamops:slot-group} tag, so
+     * the policy stays inside the 2,048-character cap whatever the number of slots.
+     */
+    public record StatefulScope(String groupName, String documentNamePrefix) {
+        public StatefulScope {
+            if (groupName == null || !groupName.matches("[\\u0020-\\u007E&&[^\"\\\\*?$]]{1,255}")) {
+                throw new IllegalArgumentException("group name is not valid for a session policy");
+            }
+            documentNamePrefix = documentNamePrefix == null ? "XamOps-StatefulHandoff" : documentNamePrefix;
+        }
     }
 
     private final String roleArn;
@@ -145,6 +175,9 @@ public final class AwsSessionPolicies {
      * over-limit policy).
      */
     public String serialize(Mode mode) {
+        if (mode.stateful()) {
+            throw new IllegalArgumentException(mode + " needs a StatefulScope");
+        }
         String exact = build(mode, false);
         if (exact.length() <= MAX_POLICY_CHARS) {
             return exact;
@@ -155,6 +188,101 @@ public final class AwsSessionPolicies {
                     + MAX_POLICY_CHARS + " chars even with the Describe* fallback (" + fallback.length() + ")");
         }
         return fallback;
+    }
+
+    /**
+     * The minified session policy of a stateful mode for one group. These modes have their own exact action
+     * list: no read base statement, no {@code Describe*} fallback, no simulate or {@code iam:GetRole}
+     * statement. A policy over the cap throws (AC-SF-23), it is never trimmed.
+     */
+    public String serialize(Mode mode, StatefulScope scope) {
+        if (!mode.stateful()) {
+            return serialize(mode);
+        }
+        Objects.requireNonNull(scope, "scope");
+        String doc = buildStateful(mode, scope);
+        if (doc.length() > MAX_POLICY_CHARS) {
+            throw new IllegalStateException("AutoSpotting " + mode + " session policy exceeds " + MAX_POLICY_CHARS
+                    + " chars (" + doc.length() + ")");
+        }
+        return doc;
+    }
+
+    private String buildStateful(Mode mode, StatefulScope scope) {
+        String partition = partition();
+        String account = account();
+        String asg = "arn:" + partition + ":autoscaling:*:" + account + ":autoScalingGroup:*:autoScalingGroupName/"
+                + scope.groupName();
+        String volumes = "arn:" + partition + ":ec2:*:" + account + ":volume/*";
+        String instances = "arn:" + partition + ":ec2:*:" + account + ":instance/*";
+        String document = "arn:" + partition + ":ssm:*:" + account + ":document/" + scope.documentNamePrefix() + "*";
+        String group = jsonString(scope.groupName());
+        List<String> st = new ArrayList<>();
+        switch (mode) {
+            case STATEFUL_READ -> st.add(allowStatement(List.of("autoscaling:DescribeLifecycleHooks",
+                    "autoscaling:DescribeTags", "ec2:DescribeInstances", "ec2:DescribeVolumes", "events:DescribeRule",
+                    "ssm:DescribeDocument", "ssm:DescribeInstanceInformation"), "*"));
+            case HOOKS -> {
+                st.add(allowStatement(List.of("autoscaling:DescribeAutoScalingGroups",
+                        "autoscaling:DescribeLifecycleHooks", "autoscaling:DescribeTags"), "*"));
+                st.add(allowStatement(List.of("autoscaling:PutLifecycleHook", "autoscaling:DeleteLifecycleHook"), asg));
+                st.add("{\"Effect\":\"Allow\",\"Action\":" + jsonActions(List.of("autoscaling:CreateOrUpdateTags",
+                        "autoscaling:DeleteTags")) + ",\"Resource\":" + jsonString(asg)
+                        + ",\"Condition\":{\"ForAllValues:StringEquals\":{\"aws:TagKeys\":[\"xamops:autospotting:stateful\"]}}}");
+                denyManaged(st, List.of("autoscaling:PutLifecycleHook", "autoscaling:DeleteLifecycleHook"));
+            }
+            case HANDOFF_ASG -> {
+                st.add(allowStatement(List.of("autoscaling:DescribeAutoScalingGroups",
+                        "autoscaling:DescribeAutoScalingInstances", "autoscaling:DescribeLifecycleHooks"), "*"));
+                st.add(allowStatement(List.of("autoscaling:CompleteLifecycleAction",
+                        "autoscaling:RecordLifecycleActionHeartbeat"), asg));
+                denyManaged(st, List.of("autoscaling:CompleteLifecycleAction",
+                        "autoscaling:RecordLifecycleActionHeartbeat"));
+            }
+            case HANDOFF_VOLUME -> {
+                st.add(allowStatement(List.of("ec2:DescribeInstances", "ec2:DescribeVolumes"), "*"));
+                String slotTag = "\"StringEquals\":{\"ec2:ResourceTag/xamops:slot-group\":" + group + "}";
+                st.add("{\"Effect\":\"Allow\",\"Action\":[\"ec2:AttachVolume\",\"ec2:DetachVolume\"],\"Resource\":"
+                        + jsonString(volumes) + ",\"Condition\":{" + slotTag + "}}");
+                st.add("{\"Effect\":\"Allow\",\"Action\":[\"ec2:AttachVolume\",\"ec2:DetachVolume\"],\"Resource\":"
+                        + jsonString(instances) + ",\"Condition\":{\"StringEquals\":{"
+                        + "\"ec2:ResourceTag/aws:autoscaling:groupName\":" + group + "}}}");
+                st.add("{\"Effect\":\"Allow\",\"Action\":[\"ec2:CreateTags\",\"ec2:DeleteTags\"],\"Resource\":"
+                        + jsonString(volumes) + ",\"Condition\":{" + slotTag
+                        + ",\"ForAllValues:StringEquals\":{\"aws:TagKeys\":[\"xamops:first-use\","
+                        + "\"xamops:slot-owner\",\"xamops:slot-state\"]}}}");
+            }
+            case HANDOFF_SSM -> {
+                st.add(allowStatement(List.of("ssm:DescribeInstanceInformation", "ssm:GetCommandInvocation",
+                        "ssm:ListCommands", "ec2:DescribeInstances"), "*"));
+                st.add(allowStatement(List.of("ssm:SendCommand"), document));
+                st.add("{\"Effect\":\"Allow\",\"Action\":\"ssm:SendCommand\",\"Resource\":" + jsonString(instances)
+                        + ",\"Condition\":{\"StringEquals\":{\"ssm:resourceTag/aws:autoscaling:groupName\":" + group + "}}}");
+                st.add(allowStatement(List.of("ssm:CancelCommand"), "*"));
+            }
+            default -> throw new IllegalArgumentException(mode + " is not a stateful mode");
+        }
+        return "{\"Version\":\"2012-10-17\",\"Statement\":[" + String.join(",", st) + "]}";
+    }
+
+    /** One Deny per managed-group tag (a Condition block with several keys is an AND), as WRITE does. */
+    private static void denyManaged(List<String> st, List<String> actions) {
+        for (String tagKey : denyManagedTagKeys()) {
+            st.add("{\"Effect\":\"Deny\",\"Action\":" + jsonActions(actions) + ",\"Resource\":\"*\","
+                    + "\"Condition\":{\"Null\":{" + jsonString("aws:ResourceTag/" + tagKey) + ":\"false\"}}}");
+        }
+    }
+
+    /** The partition of the role ARN ({@code aws}, {@code aws-cn}, {@code aws-us-gov}). */
+    String partition() {
+        String[] p = roleArn.split(":");
+        return p.length > 1 && !p[1].isBlank() ? p[1] : "aws";
+    }
+
+    /** The 12-digit account id of the role ARN. */
+    String account() {
+        String[] p = roleArn.split(":");
+        return p.length > 4 && !p[4].isBlank() ? p[4] : "*";
     }
 
     /** True when the serialized {@code mode} policy ships the {@code Describe*} fallback form (DR-17). */

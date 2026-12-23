@@ -60,7 +60,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * applies), so AccessDenied surfaces through the existing catalog and maps to {@code PERMISSION}.
  */
 @Component
-public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingSource {
+public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingSource, AwsStatefulSource {
 
     private static final Logger log = LoggerFactory.getLogger(AwsAutoSpottingClientFactory.class);
 
@@ -79,6 +79,8 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
     /** Per-(account, region, mode) LRU of built clients; evicted clients are closed. */
     private final Cache<String, Object> viewCache;
     private final Cache<String, Object> mutatingCache;
+    /** Per (account, region, group) stateful clients (carryover finding 5); evicted clients are closed. */
+    private final Cache<String, Object> statefulCache;
     /** Per (account, mode) assume-role credentials providers, reused across the regional clients. */
     private final Cache<String, AwsCredentialsProvider> credentialsCache;
 
@@ -90,6 +92,7 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
         this.scheduler = Executors.newScheduledThreadPool(2, daemonThreadFactory());
         this.viewCache = closingCache(maxCachedClients);
         this.mutatingCache = closingCache(maxCachedClients);
+        this.statefulCache = closingCache(maxCachedClients);
         this.credentialsCache = Caffeine.newBuilder()
                 .maximumSize(maxCachedClients)
                 .executor(Runnable::run)
@@ -124,6 +127,63 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
     public AwsMutatingClient mutatingClient(CloudAccount account, String region) {
         String key = cacheKey(account, region, AwsSessionPolicies.Mode.WRITE);
         return (AwsMutatingClient) mutatingCache.get(key, k -> buildMutating(account, region));
+    }
+
+    /**
+     * The stateful client for one group: five STS sessions, one per stateful mode, each with a session policy
+     * limited to that group's Auto Scaling group, instances and slot volumes (design.md 8.5).
+     */
+    @Override
+    public AwsStatefulClient statefulClient(CloudAccount account, String region, String groupName) {
+        String key = account.getAwsAccountId() + ":" + region + ":STATEFUL:" + groupName;
+        return (AwsStatefulClient) statefulCache.get(key, k -> buildStateful(account, region, groupName));
+    }
+
+    private AwsStatefulClient buildStateful(CloudAccount account, String region, String groupName) {
+        AwsSessionPolicies.StatefulScope scope = new AwsSessionPolicies.StatefulScope(groupName, null);
+        Region r = Region.of(region);
+        AwsSessionPolicies.Mode read = AwsSessionPolicies.Mode.STATEFUL_READ;
+        AwsSessionPolicies.Mode hooks = AwsSessionPolicies.Mode.HOOKS;
+        AwsSessionPolicies.Mode asg = AwsSessionPolicies.Mode.HANDOFF_ASG;
+        AwsSessionPolicies.Mode vol = AwsSessionPolicies.Mode.HANDOFF_VOLUME;
+        AwsSessionPolicies.Mode ssm = AwsSessionPolicies.Mode.HANDOFF_SSM;
+        AwsCredentialsProvider cRead = credentials(account, read, scope);
+        AwsCredentialsProvider cHooks = credentials(account, hooks, scope);
+        AwsCredentialsProvider cAsg = credentials(account, asg, scope);
+        AwsCredentialsProvider cVol = credentials(account, vol, scope);
+        AwsCredentialsProvider cSsm = credentials(account, ssm, scope);
+        return new AwsStatefulClient(region, new AwsStatefulClient.Sessions(
+                client(AutoScalingClient.builder(), cRead, r, read, account, "AutoScalingClient", region),
+                client(Ec2Client.builder(), cRead, r, read, account, "Ec2Client", region),
+                client(software.amazon.awssdk.services.ssm.SsmClient.builder(), cRead, r, read, account, "SsmClient", region),
+                client(EventBridgeClient.builder(), cRead, r, read, account, "EventBridgeClient", region),
+                client(AutoScalingClient.builder(), cHooks, r, hooks, account, "AutoScalingClient", region),
+                client(AutoScalingClient.builder(), cAsg, r, asg, account, "AutoScalingClient", region),
+                client(Ec2Client.builder(), cVol, r, vol, account, "Ec2Client", region),
+                client(software.amazon.awssdk.services.ssm.SsmClient.builder(), cSsm, r, ssm, account, "SsmClient", region)));
+    }
+
+    /** As {@link #credentials(CloudAccount, AwsSessionPolicies.Mode)}, for a stateful mode limited to one group. */
+    AwsCredentialsProvider credentials(CloudAccount account, AwsSessionPolicies.Mode mode,
+                                       AwsSessionPolicies.StatefulScope scope) {
+        String roleArn = account.getRoleArn();
+        String externalId = account.getExternalId();
+        if (roleArn == null || roleArn.isBlank()) {
+            throw new IllegalStateException("CloudAccount " + account.getId() + " has no stored role ARN");
+        }
+        String policy = new AwsSessionPolicies(roleArn).serialize(mode, scope);
+        String key = account.getAwsAccountId() + ":" + mode + ":" + scope.groupName();
+        return credentialsCache.get(key, k -> StsAssumeRoleCredentialsProvider.builder()
+                .stsClient(stsClient)
+                .refreshRequest(req -> {
+                    req.roleArn(roleArn)
+                            .roleSessionName(AwsSessionPolicies.SESSION_NAME)
+                            .policy(policy);
+                    if (externalId != null && !externalId.isBlank()) {
+                        req.externalId(externalId);
+                    }
+                })
+                .build());
     }
 
     private AwsReadOnlyView buildView(CloudAccount account, String region) {
@@ -188,7 +248,8 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
      */
     ClientOverrideConfiguration overrideConfig(CloudAccount account, String region,
             AwsSessionPolicies.Mode mode, String clientSimpleName) {
-        boolean write = mode == AwsSessionPolicies.Mode.WRITE;
+        boolean write = mode == AwsSessionPolicies.Mode.WRITE
+                || (mode.stateful() && mode != AwsSessionPolicies.Mode.STATEFUL_READ);
         ClientOverrideConfiguration.Builder b = ClientOverrideConfiguration.builder()
                 .apiCallAttemptTimeout(write ? WRITE_ATTEMPT_TIMEOUT : READ_ATTEMPT_TIMEOUT)
                 .apiCallTimeout(write ? WRITE_CALL_TIMEOUT : READ_CALL_TIMEOUT)
@@ -253,6 +314,8 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
             closeQuietly(key, view.iam());
         } else if (value instanceof AwsMutatingClient mutating) {
             closeQuietly(key, mutating);
+        } else if (value instanceof AwsStatefulClient stateful) {
+            closeQuietly(key, stateful);
         } else if (value instanceof AutoCloseable c) {
             closeQuietly(key, c);
         }
@@ -282,6 +345,8 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
         viewCache.cleanUp();
         mutatingCache.invalidateAll();
         mutatingCache.cleanUp();
+        statefulCache.invalidateAll();
+        statefulCache.cleanUp();
         credentialsCache.invalidateAll();
         credentialsCache.cleanUp();
     }
