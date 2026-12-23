@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code GET /api/autospotting/v2/accounts/{accountId}/cost}: the customer's cost and savings estimate per group
  * and for the account (FEAT-003, PD-21). Read only, tenancy by {@code requireAccess}, never cached by the browser.
  */
-@RestController
+@RestController("autoSpottingCostController")
 @RequestMapping("/api/autospotting/v2")
 public class CostController {
 
