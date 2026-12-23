@@ -536,10 +536,20 @@ public class AwsSpotProvider implements SpotProvider {
                 need.add(original);
             }
             if (!need.isEmpty()) {
+                // On the pool like the On-Demand reads: a hung EC2 spot-price read must not outlive the budget.
+                String region = ev.group().region();
+                List<String> zones = new ArrayList<>(ev.group().availabilityZones());
+                java.util.concurrent.Future<java.util.Map<String, BigDecimal>> spotRead = TYPE_PRICE_POOL.submit(
+                        () -> prices.medianSpotByType(account, region, zones, need, platform, deadline));
                 try {
-                    spotFill.putAll(prices.medianSpotByType(account, ev.group().region(),
-                            new ArrayList<>(ev.group().availabilityZones()), need, platform, deadline));
-                } catch (RuntimeException e) {
+                    spotFill.putAll(spotRead.get(Math.max(deadline - System.nanoTime(), 0),
+                            java.util.concurrent.TimeUnit.NANOSECONDS));
+                } catch (java.util.concurrent.TimeoutException e) {
+                    spotRead.cancel(true); // Not priced: the types keep a null spotPerHour
+                } catch (InterruptedException e) {
+                    spotRead.cancel(true);
+                    Thread.currentThread().interrupt();
+                } catch (java.util.concurrent.ExecutionException | RuntimeException e) {
                     // Not priced: the plan never fails on pricing.
                 }
             }

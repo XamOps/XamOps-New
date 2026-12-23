@@ -523,6 +523,28 @@ class AwsSpotProviderPlanTest {
         assertThat(tookMs).isLessThan(2_500);
         assertThat(body.estimates()).allSatisfy(e -> assertThat(e.monthlySavings()).isNull());
     }
+    @Test
+    void aBlockedSpotPriceReadInThePickerKeepsThePlanUnderTheBudgetAndMarksSpotNotPriced() throws IOException {
+        setUp(FakeAws.asg("web-asg").build());
+        provider.typePriceBudget(java.time.Duration.ofMillis(800));
+        planReader.spotReadBudget(java.time.Duration.ofMillis(300));
+        when(pricing.getProducts(any(GetProductsRequest.class)))
+                .thenReturn(GetProductsResponse.builder().priceList(PRODUCT).build());
+        org.mockito.Mockito.doAnswer(inv -> {
+            Thread.sleep(8_000); // every EC2 spot-price read hangs, including the picker's batched one
+            return software.amazon.awssdk.services.ec2.model.DescribeSpotPriceHistoryResponse.builder().build();
+        }).when(aws.ec2).describeSpotPriceHistory(
+                any(software.amazon.awssdk.services.ec2.model.DescribeSpotPriceHistoryRequest.class));
+        long start = System.nanoTime();
+        PlanBody body = plan("balanced");
+        long tookMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        assertThat(tookMs).isLessThan(2_500);
+        JsonNode choices = JSON.readTree(body.optionsJson()).path("typeChoices");
+        assertThat(choices.size()).isGreaterThanOrEqualTo(1);
+        for (JsonNode c : choices) {
+            assertThat(c.path("spotPerHour").isNull()).as("%s Spot is Not priced, never 0", c.path("type").asText()).isTrue();
+        }
+    }
     private static void sleep(long ms) {
         try {
             Thread.sleep(ms);
