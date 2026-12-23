@@ -59,4 +59,23 @@ describe('CommitmentsView', () => {
     renderWithProviders(<CommitmentsView accountId={null} />);
     expect(screen.getByText(/Select an AWS account/)).toBeInTheDocument();
   });
+  it('shows the real utilization and never an invented 0.0%', async () => {
+    installFetch([
+      { match: /\/accounts\/7\/commitments\/coverage$/, responses: [{ body: coverage }] },
+      { match: /\/accounts\/7\/commitments\/settings$/, responses: [{ body: { respectRiSpCommitments: true, riSpUtilizationThreshold: 75 } }] },
+    ]);
+    renderWithProviders(<CommitmentsView accountId={7} />, '/autospotting?view=commitments');
+    expect(await screen.findByText('Utilization: 78.5%')).toBeInTheDocument();
+    expect(screen.getByText('Utilization: 85.2%')).toBeInTheDocument();
+    expect(screen.queryByText(/Utilization: 0\.0%/)).not.toBeInTheDocument();
+  });
+  it('shows Not available when the backend sends no utilization', async () => {
+    installFetch([
+      { match: /\/accounts\/7\/commitments\/coverage$/, responses: [{ body: { collected_at: '2026-11-17T10:00:00Z' } }] },
+      { match: /\/accounts\/7\/commitments\/settings$/, responses: [{ body: { respectRiSpCommitments: true, riSpUtilizationThreshold: 75 } }] },
+    ]);
+    renderWithProviders(<CommitmentsView accountId={7} />, '/autospotting?view=commitments');
+    expect((await screen.findAllByText('Utilization: Not available')).length).toBe(2);
+    expect(screen.queryByText(/0\.0%/)).not.toBeInTheDocument();
+  });
 });

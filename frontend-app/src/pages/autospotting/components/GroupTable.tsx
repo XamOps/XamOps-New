@@ -167,6 +167,15 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
               <td className={`${TD} ${MUTED}`}>{r.location}</td>
               <td className={TD}>
                 <StateBadge row={r} />
+                {r.state === 'UNMANAGED' && !r.enableAllowed && r.blockers.length > 0 && (
+                  <span
+                    data-testid="ineligible-reason"
+                    title={r.blockers.map(b => b.text).join('\n')}
+                    className={`mt-0.5 block max-w-[220px] truncate text-[11px] font-normal ${MUTED}`}
+                  >
+                    {r.blockers[0].text}
+                  </span>
+                )}
               </td>
               <td className={`${TD} tabular-nums`}>{r.desired ?? '--'}</td>
               {adapter.columns.map(c => (

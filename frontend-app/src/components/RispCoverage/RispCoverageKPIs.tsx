@@ -25,8 +25,11 @@ const RispCoverageKPIs: React.FC<RispCoverageKPIsProps> = ({ data, accountId }) 
     return `${diffDays} days ago`;
   };
 
-  const commitmentWaste = 100 - data.totalRiUtilizationPercent;
-  const shouldUseSpot = data.totalRiUtilizationPercent >= 90 && data.totalSpUtilizationPercent >= 90;
+  const ri = data.totalRiUtilizationPercent;
+  const sp = data.totalSpUtilizationPercent;
+  const pct = (v: number | null): string => (v === null ? 'Not available' : `${v.toFixed(1)}%`);
+  const commitmentWaste = ri === null ? null : 100 - ri;
+  const shouldUseSpot = ri !== null && sp !== null && ri >= 90 && sp >= 90;
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
@@ -46,10 +49,10 @@ const RispCoverageKPIs: React.FC<RispCoverageKPIsProps> = ({ data, accountId }) 
       <div className="bg-white rounded-2xl shadow-sm p-6 border border-[rgba(0,0,0,0.06)] hover:shadow-md transition-shadow relative overflow-hidden">
         <div className="text-center">
           <p className="text-[12px] font-semibold uppercase tracking-[0.09em] leading-[15px] text-[rgba(0,0,0,0.5)] mb-2">RI Coverage</p>
-          <span style={{ fontFamily: "'Bebas Neue', 'Barlow Condensed', sans-serif", fontSize: '32px', fontWeight: 400, lineHeight: '32px', fontVariantNumeric: 'tabular-nums' }} className={data.totalRiUtilizationPercent >= 70 ? 'text-gray-700' : 'text-gray-700'}>
-            {data.totalRiUtilizationPercent.toFixed(1)}%
+          <span style={{ fontFamily: "'Bebas Neue', 'Barlow Condensed', sans-serif", fontSize: '32px', fontWeight: 400, lineHeight: '32px', fontVariantNumeric: 'tabular-nums' }} className={(ri ?? 0) >= 70 ? 'text-gray-700' : 'text-gray-700'}>
+            {pct(ri)}
           </span>
-          <p className="text-xs text-[rgba(0,0,0,0.4)] mt-1">Utilization: 0.0%</p>
+          <p className="text-xs text-[rgba(0,0,0,0.4)] mt-1">Utilization: {pct(ri)}</p>
         </div>
         <svg className="absolute right-2 bottom-2 opacity-[0.07]" width="80" height="60" viewBox="0 0 80 60">
           <path d="M65 48H20a18 18 0 010-36c1 0 2 0 3 .1A24 24 0 0168 28h-.5A16 16 0 0165 48z" fill="currentColor" />
@@ -60,10 +63,10 @@ const RispCoverageKPIs: React.FC<RispCoverageKPIsProps> = ({ data, accountId }) 
       <div className="bg-white rounded-2xl shadow-sm p-6 border border-[rgba(0,0,0,0.06)] hover:shadow-md transition-shadow relative overflow-hidden">
         <div className="text-center">
           <p className="text-[12px] font-semibold uppercase tracking-[0.09em] leading-[15px] text-[rgba(0,0,0,0.5)] mb-2">SP Coverage</p>
-          <span style={{ fontFamily: "'Bebas Neue', 'Barlow Condensed', sans-serif", fontSize: '32px', fontWeight: 400, lineHeight: '32px', fontVariantNumeric: 'tabular-nums' }} className={data.totalSpUtilizationPercent >= 70 ? 'text-gray-700' : 'text-gray-700'}>
-            {data.totalSpUtilizationPercent.toFixed(1)}%
+          <span style={{ fontFamily: "'Bebas Neue', 'Barlow Condensed', sans-serif", fontSize: '32px', fontWeight: 400, lineHeight: '32px', fontVariantNumeric: 'tabular-nums' }} className={(sp ?? 0) >= 70 ? 'text-gray-700' : 'text-gray-700'}>
+            {pct(sp)}
           </span>
-          <p className="text-xs text-[rgba(0,0,0,0.4)] mt-1">Utilization: 0.0%</p>
+          <p className="text-xs text-[rgba(0,0,0,0.4)] mt-1">Utilization: {pct(sp)}</p>
         </div>
         <svg className="absolute right-2 bottom-2 opacity-[0.07]" width="80" height="60" viewBox="0 0 80 60">
           <path d="M65 48H20a18 18 0 010-36c1 0 2 0 3 .1A24 24 0 0168 28h-.5A16 16 0 0165 48z" fill="currentColor" />
@@ -77,15 +80,15 @@ const RispCoverageKPIs: React.FC<RispCoverageKPIsProps> = ({ data, accountId }) 
         </div>
         <div className="text-center relative z-10">
           <p className="text-[12px] font-semibold uppercase tracking-[0.09em] leading-[15px] text-[rgba(0,0,0,0.5)] mb-2">Commitment Waste</p>
-          <span style={{ fontFamily: "'Bebas Neue', 'Barlow Condensed', sans-serif", fontSize: '32px', fontWeight: 400, lineHeight: '32px', fontVariantNumeric: 'tabular-nums' }} className={commitmentWaste > 10 ? 'text-gray-700' : 'text-[rgba(0,0,0,0.7)]'}>
-            {commitmentWaste.toFixed(1)}%
+          <span style={{ fontFamily: "'Bebas Neue', 'Barlow Condensed', sans-serif", fontSize: '32px', fontWeight: 400, lineHeight: '32px', fontVariantNumeric: 'tabular-nums' }} className={(commitmentWaste ?? 0) > 10 ? 'text-gray-700' : 'text-[rgba(0,0,0,0.7)]'}>
+            {commitmentWaste === null ? 'Not available' : `${commitmentWaste.toFixed(1)}%`}
           </span>
           <p className="text-xs text-[rgba(0,0,0,0.4)] mt-1">Unused RIs</p>
 
           <div className="w-full bg-[rgba(0,0,0,0.06)] rounded-full h-1.5 mt-3">
             <div
-              className={`h-1.5 rounded-full transition-all duration-500 ${commitmentWaste > 10 ? 'bg-gray-700' : 'bg-gray-700'}`}
-              style={{ width: `${Math.min(commitmentWaste, 100)}%` }}
+              className={`h-1.5 rounded-full transition-all duration-500 ${(commitmentWaste ?? 0) > 10 ? 'bg-gray-700' : 'bg-gray-700'}`}
+              style={{ width: `${Math.min(commitmentWaste ?? 0, 100)}%` }}
             ></div>
           </div>
         </div>

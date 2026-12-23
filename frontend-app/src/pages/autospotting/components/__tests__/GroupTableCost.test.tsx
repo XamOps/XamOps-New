@@ -52,3 +52,21 @@ describe('GroupTable cost columns', () => {
     expect(screen.queryByRole('columnheader', { name: 'You pay MTD' })).not.toBeInTheDocument();
   });
 });
+describe('GroupTable ineligible reason', () => {
+  it('shows the first blocker under the badge with every blocker in the tooltip', () => {
+    const blocked = row({
+      id: 'g-9',
+      name: 'blocked-asg',
+      enableAllowed: false,
+      blockers: [
+        { id: 'b1', code: 'MIXED', text: 'Group already uses a mixed instances policy' },
+        { id: 'b2', code: 'OTHER', text: 'Second reason' },
+      ],
+    });
+    render(<GroupTable rows={[blocked, row({ id: 'g-1', name: 'ok-asg' })]} adapter={AWS_ADAPTER} selectedKey={null} onSelect={() => undefined} />);
+    const reason = screen.getByTestId('ineligible-reason');
+    expect(reason).toHaveTextContent('Group already uses a mixed instances policy');
+    expect(reason).toHaveAttribute('title', expect.stringContaining('Second reason'));
+    expect(screen.getAllByTestId('ineligible-reason')).toHaveLength(1);
+  });
+});

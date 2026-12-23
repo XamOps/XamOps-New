@@ -1,13 +1,16 @@
 import React from 'react';
 import type { RegionCoverage } from '../../../api/autospottingApi';
 import { Icon } from '@iconify/react';
+import { IstTime } from './IstTime';
 import { CARD, CARD_TITLE, MUTED } from './theme';
 
-const LABEL: Record<string, string> = { COVERED: 'Covered', MISSING: 'Missing', SKIPPED: 'Skipped', UNKNOWN: 'Unknown' };
+const LABEL: Record<string, string> = { COVERED: 'Rules installed', MISSING: 'Missing', SKIPPED: 'Skipped', UNKNOWN: 'Unknown' };
 
 /**
- * Event coverage per region on the AWS account view (design-aws.md §9.4, FR-EVT-02, PO-22). Only a covered
- * region lets a group convert; any other status shows "Update stack" as the fix. Hidden for a read-only
+ * Event coverage per region on the AWS account view (design-aws.md §9.4, FR-EVT-02, PO-22). Only a region with
+ * its rules installed lets a group convert; any other status shows "Update stack" as the fix. "Rules installed"
+ * says the EventBridge rules exist, not that events arrived: each region also shows its last event time or
+ * "No events yet", and a quiet region is not a gap. Hidden for a read-only
  * connection and before the first check.
  */
 const RegionCoverageList: React.FC<{ coverage: RegionCoverage | undefined }> = ({ coverage }) => {
@@ -28,6 +31,16 @@ const RegionCoverageList: React.FC<{ coverage: RegionCoverage | undefined }> = (
           >
             <Icon icon={r.status === 'COVERED' ? 'mdi:check-circle' : 'mdi:alert-outline'} width={12} aria-hidden="true" />
             {`${r.region}: ${LABEL[r.status] ?? r.status}`}
+            <span className="font-normal">
+              {' · '}
+              {r.lastEventAt ? (
+                <>
+                  Last event: <IstTime value={r.lastEventAt} />
+                </>
+              ) : (
+                'No events yet'
+              )}
+            </span>
           </li>
         ))}
       </ul>

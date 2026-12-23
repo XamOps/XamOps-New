@@ -16,8 +16,9 @@ export interface SpCoverage {
 
 export interface RispCoverageData {
   collectedAt: string | null;
-  totalRiUtilizationPercent: number;
-  totalSpUtilizationPercent: number;
+  /** null when the backend sent no value; never shown as 0. */
+  totalRiUtilizationPercent: number | null;
+  totalSpUtilizationPercent: number | null;
   riCoverages: RiCoverage[];
   spCoverages: SpCoverage[];
 }
@@ -31,8 +32,8 @@ export const useRispCoverage = (accountId: string | null, v2AccountId?: number |
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<RispCoverageData>({
     collectedAt: null,
-    totalRiUtilizationPercent: 0,
-    totalSpUtilizationPercent: 0,
+    totalRiUtilizationPercent: null,
+    totalSpUtilizationPercent: null,
     riCoverages: [],
     spCoverages: []
   });
@@ -55,8 +56,8 @@ export const useRispCoverage = (accountId: string | null, v2AccountId?: number |
       // Transform backend snake_case to camelCase
       const transformedData: RispCoverageData = {
         collectedAt: response.collected_at || null,
-        totalRiUtilizationPercent: response.total_ri_utilization_percent || 0,
-        totalSpUtilizationPercent: response.total_sp_utilization_percent || 0,
+        totalRiUtilizationPercent: response.total_ri_utilization_percent ?? null,
+        totalSpUtilizationPercent: response.total_sp_utilization_percent ?? null,
         riCoverages: (response.ri_coverages || []).map((item: any) => ({
           instanceType: item.instance_type || '',
           region: item.region || '',

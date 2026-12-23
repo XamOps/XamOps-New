@@ -198,7 +198,13 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
       ) : (
         row.state === 'UNMANAGED' &&
         !row.enableAllowed &&
-        row.blockers.length > 0 && <p className={`mt-3 ${MUTED}`}>{row.blockers[0].text}</p>
+        row.blockers.length > 0 && (
+          <ul aria-label="Why this group can't be enabled" className={`mt-3 list-disc pl-5 ${MUTED}`}>
+            {row.blockers.map(b => (
+              <li key={b.id}>{b.text}</li>
+            ))}
+          </ul>
+        )
       )}
       {row.state === 'LEGACY_UNCONFIRMED' && !(providerCfg?.v2MutationsEnabled ?? false) && (
         <p className={`mt-2 text-[11px] ${MUTED}`}>Adopt and Revert are not available yet for converted groups.</p>
@@ -254,7 +260,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
         )}
         {tab === 'history' && <HistoryTab detail={effective} />}
         {tab === 'savings' && <SavingsTab row={row} accountId={accountId} />}
-        {tab === 'audit' && <AuditTab operationId={operationId} />}
+        {tab === 'audit' && <AuditTab accountId={accountId} groupId={row.id} operationId={operationId} />}
       </div>
     </div>
   );
