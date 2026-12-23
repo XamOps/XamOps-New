@@ -190,3 +190,33 @@ html.dark .agent-chat {
     width: calc(100vw - 96px);
   }
 }
+
+/* Safety screen. Amber means attention; the chrome stays monochrome. */
+.agent-chat__msg--blocked {
+  border-left: 2px solid #b54708;
+  padding-left: 10px;
+}
+.agent-chat__flag {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border: 1px solid #f5c26b;
+  border-radius: 999px;
+  color: #b54708;
+  font-size: 12px;
+}
+.agent-chat__withheld {
+  color: #b54708;
+}
+.agent-chat__protection {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--agent-muted);
+}
+html.dark .agent-chat__flag {
+  border-color: #b54708;
+  color: #fdb022;
+}
+html.dark .agent-chat__withheld {
+  color: #fdb022;
+}

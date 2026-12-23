@@ -1,10 +1,6 @@
 package com.xammer.cloud.xamai.providers.azure;
 
-import com.azure.core.credential.AccessToken;
 import com.azure.core.credential.TokenCredential;
-import com.azure.core.credential.TokenRequestContext;
-import com.azure.identity.ClientSecretCredentialBuilder;
-import com.azure.identity.DefaultAzureCredentialBuilder;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -29,8 +25,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
-import java.time.Duration;
-import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,10 +49,6 @@ import java.util.function.Supplier;
 public class AzureOpenAiModelProvider implements ModelProvider {
 
     private static final Logger log = LoggerFactory.getLogger(AzureOpenAiModelProvider.class);
-    private static final String COGNITIVE_SCOPE = "https://cognitiveservices.azure.com/.default";
-    /** Refresh a cached token this long before it expires. */
-    private static final Duration TOKEN_REFRESH_MARGIN = Duration.ofMinutes(5);
-    private static final Duration TOKEN_TIMEOUT = Duration.ofSeconds(30);
 
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
@@ -66,9 +56,7 @@ public class AzureOpenAiModelProvider implements ModelProvider {
     private final String deployment;
     private final String apiVersion;
     private final String apiKey;
-    private final Supplier<TokenCredential> credentialFactory;
-    private volatile TokenCredential credential;
-    private volatile AccessToken cachedToken;
+    private final AzureEntraAuth auth;
 
     /** The constructor Spring uses. The class has a second, test-only constructor, so this one must be marked. */
     @Autowired
@@ -83,22 +71,12 @@ public class AzureOpenAiModelProvider implements ModelProvider {
         this(objectMapper, endpoint, deployment, apiVersion, apiKey, credentialFor(tenantId, clientId, clientSecret));
     }
 
-    /** A service principal when all three values are set, otherwise {@code DefaultAzureCredential}. */
     static Supplier<TokenCredential> credentialFor(String tenantId, String clientId, String clientSecret) {
-        if (hasText(tenantId) && hasText(clientId) && hasText(clientSecret)) {
-            return () -> new ClientSecretCredentialBuilder()
-                    .tenantId(tenantId.trim()).clientId(clientId.trim()).clientSecret(clientSecret.trim()).build();
-        }
-        return () -> new DefaultAzureCredentialBuilder().build();
+        return AzureEntraAuth.credentialFor(tenantId, clientId, clientSecret);
     }
 
-    /** "service-principal" or "default" (managed identity, az login, or process environment variables). */
     static String credentialKind(String tenantId, String clientId, String clientSecret) {
-        return hasText(tenantId) && hasText(clientId) && hasText(clientSecret) ? "service-principal" : "default";
-    }
-
-    private static boolean hasText(String v) {
-        return v != null && !v.isBlank();
+        return AzureEntraAuth.credentialKind(tenantId, clientId, clientSecret);
     }
 
     /** Test seam: lets tests supply the Entra credential. */
@@ -113,7 +91,7 @@ public class AzureOpenAiModelProvider implements ModelProvider {
         this.deployment = deployment == null ? "" : deployment.trim();
         this.apiVersion = apiVersion;
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.credentialFactory = credentialFactory;
+        this.auth = new AzureEntraAuth(credentialFactory, ModelProviderException::new);
         log.info("XamAI model provider 'azure': configured={}, auth={}",
                 !this.endpoint.isEmpty() && !this.deployment.isEmpty(), authMode());
     }
@@ -224,40 +202,9 @@ public class AzureOpenAiModelProvider implements ModelProvider {
         return new ModelReply(content, calls);
     }
 
-    // ─── Entra ID token ───────────────────────────────────────────
-
     /** Returns a cached Entra ID token, fetching a new one shortly before the old one expires. */
     String bearerToken() {
-        AccessToken token = cachedToken;
-        if (isFresh(token)) {
-            return token.getToken();
-        }
-        synchronized (this) {
-            if (isFresh(cachedToken)) {
-                return cachedToken.getToken();
-            }
-            if (credential == null) {
-                credential = credentialFactory.get();
-            }
-            AccessToken fresh;
-            try {
-                fresh = credential.getToken(new TokenRequestContext().addScopes(COGNITIVE_SCOPE))
-                        .block(TOKEN_TIMEOUT);
-            } catch (RuntimeException e) {
-                throw new ModelProviderException("Could not get an Entra ID token for Azure OpenAI: "
-                        + e.getMessage(), e);
-            }
-            if (fresh == null) {
-                throw new ModelProviderException("Could not get an Entra ID token for Azure OpenAI");
-            }
-            cachedToken = fresh;
-            return fresh.getToken();
-        }
-    }
-
-    private static boolean isFresh(AccessToken token) {
-        return token != null && token.getExpiresAt() != null
-                && token.getExpiresAt().isAfter(OffsetDateTime.now().plus(TOKEN_REFRESH_MARGIN));
+        return auth.bearerToken();
     }
 
     /** Test seam: lets tests bind a mock HTTP server. */

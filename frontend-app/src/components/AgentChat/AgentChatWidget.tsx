@@ -7,19 +7,26 @@ interface AgentStep {
   tool: string;
   arguments: string;
   resultPreview: string;
+  /** The safety screen kept this result from the model. */
+  withheld?: boolean;
 }
 
 interface AgentAnswer {
   answer: string;
   steps: AgentStep[];
   stoppedEarly: boolean;
+  /** The user's message itself was refused by the safety screen. */
+  blocked?: boolean;
+  /** Name of the safety screen that checked the request, e.g. "Azure AI Prompt Shields". */
+  protection?: string | null;
 }
 
 interface Message {
   id: number;
-  role: 'user' | 'assistant' | 'error';
+  role: 'user' | 'assistant' | 'error' | 'blocked';
   text: string;
   steps?: AgentStep[];
+  protection?: string | null;
 }
 
 const MAX_CHARS = 2000;
@@ -38,7 +45,7 @@ const AgentChatWidget: React.FC = () => {
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+    listRef.current?.scrollTo?.({ top: listRef.current.scrollHeight });
   }, [messages, busy]);
 
   const append = (msg: Omit<Message, 'id'>) => {
@@ -60,9 +67,10 @@ const AgentChatWidget: React.FC = () => {
         timeoutMs: AGENT_TIMEOUT_MS,
       });
       append({
-        role: 'assistant',
+        role: data.blocked ? 'blocked' : 'assistant',
         text: data.answer || 'No answer returned.',
         steps: data.steps,
+        protection: data.protection,
       });
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'Request failed';
@@ -105,6 +113,14 @@ const AgentChatWidget: React.FC = () => {
             {messages.map((m) => (
               <div key={m.id} className={`agent-chat__msg agent-chat__msg--${m.role}`}>
                 <div className="agent-chat__text">{m.text}</div>
+                {m.role === 'blocked' && <div className="agent-chat__flag">Blocked</div>}
+                {m.steps && m.steps.some((s) => s.withheld) && (
+                  <div className="agent-chat__flag">
+                    {m.steps.filter((s) => s.withheld).length === 1
+                      ? '1 result withheld for safety'
+                      : `${m.steps.filter((s) => s.withheld).length} results withheld for safety`}
+                  </div>
+                )}
                 {m.steps && m.steps.length > 0 && (
                   <details className="agent-chat__steps">
                     <summary>
@@ -115,10 +131,14 @@ const AgentChatWidget: React.FC = () => {
                         <li key={i}>
                           <code>{s.tool}</code>
                           {s.arguments && s.arguments !== '{}' && <span> {s.arguments}</span>}
+                          {s.withheld && <span className="agent-chat__withheld"> withheld</span>}
                         </li>
                       ))}
                     </ol>
                   </details>
+                )}
+                {(m.role === 'assistant' || m.role === 'blocked') && m.protection && (
+                  <div className="agent-chat__protection">Screened by {m.protection}</div>
                 )}
               </div>
             ))}
