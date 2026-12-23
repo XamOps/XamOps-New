@@ -124,6 +124,7 @@ public class AnalyticsInsightsController {
                                 rs.getString("instance_type"), rs.getString("zone"), rs.getString("lifecycle"),
                                 rs.getString("source"));
                     }, append(ids, Timestamp.from(fromAt), Timestamp.from(toAt)));
+            events = withLaunchFacts(events, in, ids);
             boolean anyEver = Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM spot_group_event"
                     + " WHERE group_id IN " + in + ")", Boolean.class, ids));
             List<Interval> intervals = jdbc.query("SELECT l.group_id, l.instance_type, l.lifecycle, l.occurred_at,"
@@ -152,6 +153,57 @@ public class AnalyticsInsightsController {
                     : cost.range(account, fromAt, toAt)));
         }
     }
+    /**
+     * Interruption and rebalance events from AWS carry only the instance id; take the type and zone from the
+     * instance's LAUNCH row so the heatmap does not collapse into unknown|unknown. Read failure keeps the rows as is.
+     */
+    private List<EventRow> withLaunchFacts(List<EventRow> events, String in, Object[] ids) {
+        java.util.Set<String> missing = new java.util.LinkedHashSet<>();
+        for (EventRow e : events) {
+            if (e.instanceId() != null && (e.instanceType() == null || e.zone() == null)
+                    && ("INTERRUPTION_WARNING".equals(e.eventType()) || "REBALANCE_RECOMMENDATION".equals(e.eventType()))) {
+                missing.add(e.instanceId());
+            }
+        }
+        if (missing.isEmpty()) {
+            return events;
+        }
+        try {
+            String inst = "(" + String.join(",", java.util.Collections.nCopies(missing.size(), "?")) + ")";
+            Map<String, String[]> facts = new java.util.HashMap<>();
+            jdbc.query("SELECT instance_id, instance_type, zone FROM spot_group_event WHERE group_id IN " + in
+                            + " AND event_type = 'LAUNCH' AND instance_id IN " + inst + " ORDER BY occurred_at",
+                    (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                        String[] f = facts.computeIfAbsent(rs.getString(1), k -> new String[2]);
+                        if (rs.getString(2) != null) {
+                            f[0] = rs.getString(2);
+                        }
+                        if (rs.getString(3) != null) {
+                            f[1] = rs.getString(3);
+                        }
+                    }, append(ids, missing.toArray()));
+            return enrich(events, facts);
+        } catch (Exception e) {
+            return events;
+        }
+    }
+
+    /** The events with a missing type or zone filled from {@code facts} (instance id to {type, zone}). */
+    static List<EventRow> enrich(List<EventRow> events, Map<String, String[]> facts) {
+        List<EventRow> out = new ArrayList<>(events.size());
+        for (EventRow e : events) {
+            String[] f = e.instanceId() == null ? null : facts.get(e.instanceId());
+            if (f == null || (e.instanceType() != null && e.zone() != null)) {
+                out.add(e);
+                continue;
+            }
+            out.add(new EventRow(e.id(), e.occurredAt(), e.groupId(), e.groupKey(), e.eventType(), e.outcome(),
+                    e.instanceId(), e.instanceType() == null ? f[0] : e.instanceType(),
+                    e.zone() == null ? f[1] : e.zone(), e.lifecycle(), e.source()));
+        }
+        return out;
+    }
+
     private static Object[] append(Object[] ids, Object... more) {
         Object[] out = java.util.Arrays.copyOf(ids, ids.length + more.length);
         System.arraycopy(more, 0, out, ids.length, more.length);

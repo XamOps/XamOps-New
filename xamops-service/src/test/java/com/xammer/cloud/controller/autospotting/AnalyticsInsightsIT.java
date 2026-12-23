@@ -48,6 +48,12 @@ class AnalyticsInsightsIT {
                 + " config_mode, state_changed_at, created_by, created_at, updated_at, last_capacity)"
                 + " VALUES (?, 'AWS', 7, 1, 'ap-south-1/web-asg', ?, 'MANAGED', now(), 't', ?, now(), ?::jsonb)", id,
                 GroupState.ACTIVE.name(), Timestamp.from(created), "{\"spot\":1,\"onDemand\":0}");
+        jdbc.update("INSERT INTO spot_plan (id, group_id, cloud_account_id, kind, status, from_state, version,"
+                + " schema_version, live_fingerprint, body, requires_full_spot_optin, warning_ids, dry_run,"
+                + " created_by, created_at, expires_at, confirmed_at)"
+                + " VALUES (?, ?, 7, 'ENABLE', 'CONFIRMED', 'UNMANAGED', 1, 1, 'fp', CAST('{}' AS jsonb), false,"
+                + " CAST('[]' AS jsonb), false, 'tester', ?, ?, ?)",
+                UUID.randomUUID(), id, Timestamp.from(created), Timestamp.from(created.plusSeconds(900)), Timestamp.from(created));
         SpotGroup g = new SpotGroup();
         g.setId(id);
         g.setCloudAccountId(7L);
@@ -58,7 +64,7 @@ class AnalyticsInsightsIT {
         new GroupInstanceIndex(jdbc, new ObjectMapper()).sync(g, "{\"instanceIds\":[\"i-1\"],\"instanceFacts\":[{\"id\":"
                 + "\"i-1\",\"type\":\"c5a.large\",\"lifecycle\":\"spot\",\"az\":\"ap-south-1a\",\"launchedAt\":"
                 + "\"2026-12-22T10:00:00Z\",\"platform\":\"Linux/UNIX\"}]}", NOW);
-        new AwsEventStore(jdbc).insertEvent(id, "INTERRUPTION_WARNING", "evt-1", "i-1", "c5a.large", "ap-south-1a",
+        new AwsEventStore(jdbc).insertEvent(id, "INTERRUPTION_WARNING", "evt-1", "i-1", null, null,
                 "spot", null, Instant.parse("2026-12-22T13:13:00Z"), NOW);
         CloudAccountAccessService access = mock(CloudAccountAccessService.class);
         CloudAccount account = new CloudAccount();

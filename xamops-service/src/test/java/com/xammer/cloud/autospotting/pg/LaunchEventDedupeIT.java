@@ -43,6 +43,12 @@ class LaunchEventDedupeIT {
                 + " config_mode, state_changed_at, created_by, created_at, updated_at)"
                 + " VALUES (?, 'AWS', 1, 1, 'ap-south-1/web-asg', ?, 'MANAGED', now(), 't', ?, now())", group,
                 GroupState.ACTIVE.name(), Timestamp.from(CREATED));
+        jdbc.update("INSERT INTO spot_plan (id, group_id, cloud_account_id, kind, status, from_state, version,"
+                + " schema_version, live_fingerprint, body, requires_full_spot_optin, warning_ids, dry_run,"
+                + " created_by, created_at, expires_at, confirmed_at)"
+                + " VALUES (?, ?, 1, 'ENABLE', 'CONFIRMED', 'UNMANAGED', 1, 1, 'fp', CAST('{}' AS jsonb), false,"
+                + " CAST('[]' AS jsonb), false, 'tester', ?, ?, ?)",
+                UUID.randomUUID(), group, Timestamp.from(CREATED), Timestamp.from(CREATED.plusSeconds(900)), Timestamp.from(CREATED));
         spotGroup = new SpotGroup();
         spotGroup.setId(group);
         spotGroup.setGroupKey("ap-south-1/web-asg");
@@ -120,6 +126,14 @@ class LaunchEventDedupeIT {
         index.sync(spotGroup, health("i-1", "c5a.large", "spot", CREATED.minusSeconds(3600)), SWEEP_AT);
         assertThat(launches()).isEmpty();
         // It is still indexed, so a later event resolves its group and lifecycle.
+        assertThat(store.lifecycleOf("i-1")).isEqualTo("spot");
+    }
+
+    @Test
+    void aLaunchBeforeTheEnablePlanIsConfirmedRecordsNothing() {
+        jdbc.update("UPDATE spot_plan SET confirmed_at = NULL, status = 'OPEN' WHERE group_id = ?", group);
+        index.sync(spotGroup, health("i-1", "c5a.large", "spot", CREATED.plusSeconds(3600)), SWEEP_AT);
+        assertThat(launches()).isEmpty();
         assertThat(store.lifecycleOf("i-1")).isEqualTo("spot");
     }
 

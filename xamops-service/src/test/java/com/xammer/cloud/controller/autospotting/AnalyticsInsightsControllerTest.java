@@ -73,6 +73,18 @@ class AnalyticsInsightsControllerTest {
         assertThat(d.events()).hasSize(4);
     }
     @Test
+    void anInterruptionWithOnlyAnInstanceIdTakesItsTypeAndZoneFromTheLaunchFacts() {
+        List<EventRow> raw = List.of(ev("INTERRUPTION_WARNING", null, null, "2026-12-22T07:43:00Z", "EVENT"));
+        java.util.Map<String, String[]> facts = java.util.Map.of("i-1", new String[] {"c5a.large", "ap-south-1a"});
+        AnalyticsInsightsDto d = AnalyticsInsightsController.compute(FROM, TO, NOW,
+                AnalyticsInsightsController.enrich(raw, facts), List.of(), List.of(), List.of(), true);
+        assertThat(d.heatmap()).singleElement().satisfies(c -> {
+            assertThat(c.instanceType()).isEqualTo("c5a.large");
+            assertThat(c.zone()).isEqualTo("ap-south-1a");
+        });
+    }
+
+    @Test
     void eachHeatCellCarriesItsUnderlyingEventsBoundedAtTwenty() {
         List<EventRow> evs = new java.util.ArrayList<>();
         evs.add(ev("REBALANCE_RECOMMENDATION", "c5a.large", "ap-south-1a", "2026-12-22T08:00:00Z", "POLL"));

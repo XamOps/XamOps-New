@@ -128,6 +128,21 @@ const AnalyticsView: React.FC<{ accountId: number | null }> = ({ accountId }) =>
             </tbody>
           </table>
         </div>
+        {insights.isLoading && (
+          <div role="status" aria-label="Loading analytics charts" className={`${CARD} space-y-3 p-5`}>
+            {[0, 1].map(i => (
+              <div key={i} className="h-4 animate-pulse rounded bg-[rgba(0,0,0,0.06)]" />
+            ))}
+          </div>
+        )}
+        {insights.isError && (
+          <Notice tone="danger" role="alert" className="py-4">
+            <p className="font-semibold">Couldn't load the charts and cost figures. The table above is complete.</p>
+            <button type="button" onClick={() => void insights.refetch()} className={`mt-3 ${BTN_PRIMARY}`}>
+              Retry
+            </button>
+          </Notice>
+        )}
         {insights.data && <AnalyticsInsightsPanel data={insights.data} />}
         {!allMissing && data.groups.length === 0 && (
           <EmptyState icon="mdi:chart-line" title="No Spot events in this range." />

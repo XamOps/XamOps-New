@@ -122,6 +122,22 @@ public class GroupInstanceIndex {
         }
         return recorded;
     }
+    /**
+     * When XamOps started managing the group: the earliest confirmed, non-dry-run ENABLE or ADOPT plan. Null while
+     * the group has no such plan (a PLANNED, never-confirmed group), so no launch is attributed to AutoSpotting.
+     */
+    private Instant managedSince(UUID groupId) {
+        try {
+            List<Timestamp> rows = jdbc.query("SELECT min(confirmed_at) FROM spot_plan WHERE group_id = ?"
+                    + " AND kind IN ('ENABLE', 'ADOPT') AND confirmed_at IS NOT NULL AND dry_run = false",
+                    (rs, i) -> rs.getTimestamp(1), groupId);
+            return rows == null || rows.isEmpty() || rows.get(0) == null ? null : rows.get(0).toInstant();
+        } catch (Exception e) {
+            log.debug("group instance index: management start of {} unreadable ({})", groupId, e.toString());
+            return null;
+        }
+    }
+
     /** Record the instances of {@code group} from {@code healthJson} and drop the ones that left it. Never throws. */
     public void sync(SpotGroup group, String healthJson, Instant now) {
         try {
@@ -138,7 +154,7 @@ public class GroupInstanceIndex {
             String region = key.substring(0, slash);
             UUID groupId = group.getId();
             java.util.Map<String, JsonNode> facts = factsOf(root);
-            Instant managedSince = group.getCreatedAt();
+            Instant managedSince = managedSince(groupId);
             for (String id : ids) {
                 JsonNode fact = facts.get(id);
                 String lifecycle = fact == null ? null : textOrNull(fact, "lifecycle");

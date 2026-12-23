@@ -33,6 +33,12 @@ class GroupInstanceIndexTest {
         g.setCreatedAt(CREATED);
         return g;
     }
+    @SuppressWarnings("unchecked")
+    private void confirmedAt(Instant at) {
+        when(jdbc.query(anyString(), any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class)))
+                .thenReturn(at == null ? List.of() : List.of(java.sql.Timestamp.from(at)));
+    }
+
     private void capture() {
         when(jdbc.update(anyString(), any(Object[].class))).thenAnswer(inv -> {
             calls.add(Arrays.asList(inv.getArguments()));
@@ -48,8 +54,9 @@ class GroupInstanceIndexTest {
         return calls.stream().filter(c -> ((String) c.get(0)).contains(fragment)).toList();
     }
     @Test
-    void writesLifecycleToTheIndexAndRecordsOnlyLaunchesAfterTheGroupWasCreated() {
+    void writesLifecycleToTheIndexAndRecordsOnlyLaunchesAfterManagementStarted() {
         capture();
+        confirmedAt(CREATED);
         String health = "{\"instanceIds\":[\"i-new\",\"i-old\",\"i-nofact\"],\"instanceFacts\":["
                 + fact("i-new", "c5a.large", "spot", "2026-12-22T10:00:00Z") + ","
                 + fact("i-old", "m5.large", "on-demand", "2026-12-19T10:00:00Z") + "]}";
@@ -64,6 +71,28 @@ class GroupInstanceIndexTest {
         verify(jdbc, times(1)).execute(any(ConnectionCallback.class));
     }
     @Test
+    void aLaunchBetweenPlanCreationAndConfirmationIsNotAnAutoSpottingLaunch() {
+        capture();
+        confirmedAt(null); // the plan row exists (created_at is set) but no ENABLE/ADOPT plan is confirmed yet
+        String health = "{\"instanceIds\":[\"i-new\"],\"instanceFacts\":["
+                + fact("i-new", "c5a.large", "spot", "2026-12-22T10:00:00Z") + "]}";
+        index.sync(group(), health, NOW);
+        assertThat(withSql("INSERT INTO spot_group_instance")).hasSize(1);
+        verify(jdbc, times(0)).execute(any(ConnectionCallback.class));
+    }
+
+    @Test
+    void aLaunchBeforeTheConfirmedStartIsNotRecordedButOneAfterIs() {
+        capture();
+        confirmedAt(Instant.parse("2026-12-22T10:30:00Z"));
+        String health = "{\"instanceIds\":[\"i-a\",\"i-b\"],\"instanceFacts\":["
+                + fact("i-a", "c5a.large", "spot", "2026-12-22T10:00:00Z") + ","
+                + fact("i-b", "c5a.large", "spot", "2026-12-22T10:40:00Z") + "]}";
+        index.sync(group(), health, NOW.plusSeconds(3600));
+        verify(jdbc, times(1)).execute(any(ConnectionCallback.class));
+    }
+
+    @Test
     void aHealthJsonWithoutFactsStillIndexesTheIdsAndRecordsNoLaunch() {
         capture();
         index.sync(group(), "{\"instanceIds\":[\"i-1\"]}", NOW);
@@ -72,6 +101,7 @@ class GroupInstanceIndexTest {
     }
     @Test
     void neverThrows() {
+        confirmedAt(CREATED);
         doThrow(new RuntimeException("db down")).when(jdbc).update(anyString(), any(Object[].class));
         String health = "{\"instanceIds\":[\"i-1\"],\"instanceFacts\":[" + fact("i-1", "c5a.large", "spot",
                 "2026-12-22T10:00:00Z") + "]}";
@@ -81,6 +111,7 @@ class GroupInstanceIndexTest {
     @SuppressWarnings("unchecked")
     void aDepartedInstanceWhoseTerminateFailedStaysIndexedAndIsRetriedNextSweep() {
         capture();
+        confirmedAt(CREATED);
         when(jdbc.queryForList(anyString(), any(Object[].class)))
                 .thenReturn(List.of(java.util.Map.<String, Object>of("instance_id", "i-gone", "lifecycle", "spot")));
         when(jdbc.execute(any(ConnectionCallback.class)))

@@ -82,6 +82,19 @@ describe('AnalyticsView', () => {
     expect(await screen.findByText(/Not tracked for this account: Rebalance recommendations/)).toBeInTheDocument();
   });
 
+  it('says the charts failed to load and retries only the insights request', async () => {
+    const fx = installFetch([
+      { match: /\/accounts\/7\/analytics\/insights/, responses: [{ status: 500, body: { code: 'INTERNAL' } }, { status: 500, body: { code: 'INTERNAL' } }] },
+      { match: /\/accounts\/7\/analytics/, responses: [{ body: analytics() }] },
+    ]);
+    renderWithProviders(<AnalyticsView accountId={7} />);
+    expect(await screen.findByText(/Couldn't load the charts and cost figures/)).toBeInTheDocument();
+    expect(screen.getByText('web-asg')).toBeInTheDocument();
+    const before = fx.calls.filter(c => /insights/.test(c.url)).length;
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByText(/Couldn't load the charts and cost figures/);
+    expect(fx.calls.filter(c => /insights/.test(c.url)).length).toBeGreaterThan(before);
+  });
   it('shows an error with a retry, and requests the chosen range', async () => {
     const fx = installFetch([
       { match: /\/accounts\/7\/analytics/, responses: [{ status: 500, body: { code: 'INTERNAL', requestId: 'req-1' } }, { body: analytics() }] },
