@@ -72,7 +72,7 @@ public class AutoSpottingAuthorization {
 
     private static final Logger log = LoggerFactory.getLogger(AutoSpottingAuthorization.class);
     private static final Set<String> FORBIDDEN_PROFILES = Set.of("prod", "preprod");
-    private static final Set<String> ALLOWED_OPEN_TEST_PROFILES = Set.of("uat", "test");
+    private static final Set<String> ALLOWED_OPEN_TEST_PROFILES = Set.of("uat");
 
     private final UserRepository userRepository;
     private final UserCloudAccountAccessRepository accessRepository;
@@ -88,11 +88,11 @@ public class AutoSpottingAuthorization {
                 environment == null ? null : environment.getActiveProfiles());
     }
 
-    /** Unit-test constructor with no profile information: OPEN_TEST is then treated as a test context. */
+    /** Unit-test constructor with no profile information: OPEN_TEST is then treated as running under uat. */
     public AutoSpottingAuthorization(UserRepository userRepository,
                                      UserCloudAccountAccessRepository accessRepository,
                                      String mode) {
-        this(userRepository, accessRepository, mode, new String[] {"test"});
+        this(userRepository, accessRepository, mode, new String[] {"uat"});
     }
 
     public AutoSpottingAuthorization(UserRepository userRepository,
@@ -109,7 +109,7 @@ public class AutoSpottingAuthorization {
         }
     }
 
-    /** Fails startup unless the uat (or test) profile is active and neither prod nor preprod is. */
+    /** Fails startup unless the uat profile is active and neither prod nor preprod is. */
     static void guardOpenTest(String[] activeProfiles) {
         Set<String> active = new java.util.HashSet<>();
         if (activeProfiles != null) {
