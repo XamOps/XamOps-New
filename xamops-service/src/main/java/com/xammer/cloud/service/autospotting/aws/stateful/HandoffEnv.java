@@ -37,6 +37,8 @@ public final class HandoffEnv {
     final String region;
     final String documentName;
     final StatefulAudit audit;
+    /** End of the write pause a planned move may cause (PD-03); null until the fence ran, and for interruptions. */
+    private volatile java.time.Instant pauseDeadline;
     private volatile HandoffRow row;
     private volatile SlotRow slot;
 
@@ -70,6 +72,27 @@ public final class HandoffEnv {
     public void reload() {
         this.row = store.handoff(handoffId).orElseThrow(() -> new IllegalStateException("handoff row gone " + handoffId));
         this.slot = row.slotId() == null ? null : store.slot(row.slotId()).orElse(null);
+    }
+
+    public void pauseDeadline(java.time.Instant deadline) {
+        this.pauseDeadline = deadline;
+    }
+
+    /** The write-pause deadline of a planned move, or null. */
+    public java.time.Instant pauseDeadline() {
+        return pauseDeadline;
+    }
+
+    /** {@code end}, or the write-pause deadline when that is earlier. */
+    public java.time.Instant capToPause(java.time.Instant end) {
+        java.time.Instant p = pauseDeadline;
+        return p != null && p.isBefore(end) ? p : end;
+    }
+
+    /** True when the write pause of a planned move has run out (PD-03). */
+    public boolean pauseExceeded() {
+        java.time.Instant p = pauseDeadline;
+        return p != null && !clock.instant().isBefore(p);
     }
 
     public SsmCommands ssm() {

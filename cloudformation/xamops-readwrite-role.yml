@@ -5,6 +5,9 @@
 # rule for lifecycle actions. XamOps never deletes a volume, a snapshot or an instance with these statements; the
 # existing broad ec2 grants are unchanged and are narrowed in a later version. Outputs AutoSpottingStatefulEnabled and
 # AutoSpottingStatefulDocumentName tell XamOps what is deployed. Only an account with a stateful group needs this update.
+# Delete grants reviewed per action (PD-10): ec2:DeleteVolume (waste cleanup, EBS rightsizing, operations),
+# ec2:DeleteSnapshot and ec2:TerminateInstances (waste cleanup), ec2:CreateVolume and ec2:CreateSnapshot (EBS shrink) are
+# each used by a current feature, so none is narrowed in this version. The stateful feature uses none of them.
 #
 # Template version rw-2026.12.1 (Metadata.XamOps.TemplateVersion and Outputs.TemplateVersion).
 # Bump both, identically in the prod, uat and local variants, on every permission change.

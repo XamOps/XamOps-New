@@ -105,6 +105,29 @@ class HandoffStepsTest {
     }
 
     @Test
+    void aPlannedMoveThatWouldPauseWritesLongerThanAllowedStopsWithWritePauseExceeded() {
+        // PD-03: at most 60 s of write pause. The detach wait ends at the pause deadline, not at its own 60 s budget.
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.FENCED, "i-donor", 4));
+        volumeIs(f, volume("in-use", "i-donor", false));
+        when(f.aws.detachVolume(any(DetachVolumeRequest.class))).thenReturn(DetachVolumeResponse.builder().build());
+        f.env.pauseDeadline(EnvFixture.T0.plusSeconds(20));
+        StepOutcome o = new HandoffSteps.Detach(f.env).execute(f.ctx(3));
+        assertThat(((StepOutcome.Failed) o).code()).isEqualTo(HandoffCodes.WRITE_PAUSE_EXCEEDED);
+        assertThat(f.now.get()).isBefore(EnvFixture.T0.plusSeconds(30));
+    }
+
+    @Test
+    void theMountBudgetIsCutToWhatIsLeftOfTheWritePause() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.FENCED, "i-new", 7));
+        f.env.pauseDeadline(EnvFixture.T0.minusSeconds(1));
+        StepOutcome o = new HandoffSteps.MountResume(f.env, false).execute(f.ctx(5));
+        assertThat(((StepOutcome.Failed) o).code()).isEqualTo(HandoffCodes.WRITE_PAUSE_EXCEEDED);
+        verify(f.aws, never()).sendCommand(any(SendCommandRequest.class));
+    }
+
+    @Test
     void fenceIsSkippedForADonorEc2SaysIsGone() {
         EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
                 EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));

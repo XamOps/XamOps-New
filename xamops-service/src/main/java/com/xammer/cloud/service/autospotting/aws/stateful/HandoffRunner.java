@@ -196,17 +196,29 @@ public class HandoffRunner {
     private Result runProgram(HandoffEnv env, LeaseHandle handle) {
         env.reload();
         List<Step> program = HandoffPrograms.forward(env);
+        boolean planned = env.row().trigger() == Trigger.LAUNCH_HOOK;
         fenced.run(handle, () -> audit.handoff("HANDOFF_STARTED", env.row(), env.groupName, null,
                 "{\"decision\":\"" + env.row().decision() + "\"}"));
         for (int i = 0; i < program.size(); i++) {
             Step step = program.get(i);
             int seq = i + 1;
+            if (HandoffSteps.FENCE.equals(step.name()) && planned) {
+                // PD-03: the pause clock starts with the fence of a planned move (an interruption is bounded by its notice).
+                env.pauseDeadline(clock.instant().plusSeconds(props.maxWritePauseSeconds()));
+            }
             StepOutcome o = loop(env, handle, step, seq);
             if (o instanceof StepOutcome.Failed f) {
                 if (HandoffSteps.COMPLETE_HOOK.equals(step.name()) && retryHook(env, handle, step, seq)) {
                     continue;
                 }
+                env.pauseDeadline(null);
                 return compensate(env, handle, f, program.size() + 1);
+            }
+            if (HandoffSteps.FENCE.equals(step.name()) && skippedOutput(env, seq)) {
+                env.pauseDeadline(null); // nothing was fenced: no write pause
+            }
+            if (HandoffSteps.MOUNT_RESUME.equals(step.name())) {
+                env.pauseDeadline(null); // the recipient serves: the pause is over
             }
             env.reload();
             if (step.name().equals(HandoffSteps.FENCE) && skippedOutput(env, seq) && env.row().trigger() == Trigger.INTERRUPTION) {
@@ -348,6 +360,8 @@ public class HandoffRunner {
         p.put("occurredAt", clock.instant().toString());
         p.put("errorCode", r.code());
         p.put("trigger", row.trigger().name());
+        // PD-14: a failed or aborted move is HIGH and immediate; a launch with no free volume is MEDIUM.
+        p.put("severity", slotless ? "MEDIUM" : "HIGH");
         notifications.record(slotless ? NotificationEvent.STATEFUL_SLOT_STRANDED : NotificationEvent.STATEFUL_HANDOFF_FAILED,
                 group.getClientId(), row.cloudAccountId(), group.getId(), row.id(), "sf_failed:" + row.id(), p);
     }

@@ -185,6 +185,14 @@ public class StatefulProperties {
     private String allowedAccounts = "";
     @Value("${autospotting.stateful.allowlist-enforced:true}")
     private boolean allowlistEnforced = true;
+    // PD-03: the write pause of a planned move is at most 60 s; beyond it the move is aborted and the old instance kept.
+    @Value("${autospotting.stateful.max-write-pause:60}")
+    private int maxWritePauseSeconds = 60;
+
+    /** The longest write pause a planned move may cause, from the fence to the end of the mount (PD-03). */
+    public int maxWritePauseSeconds() {
+        return maxWritePauseSeconds;
+    }
 
     /**
      * Whether {@code cloudAccountId} may use the feature (PD-19). With the allowlist enforced (the default) an account
@@ -225,6 +233,7 @@ public class StatefulProperties {
                 leaseRowRetention, waitNoHandoffTimeout, documentNamePrefix);
         c.allowedAccounts = allowedAccounts;
         c.allowlistEnforced = allowlistEnforced;
+        c.maxWritePauseSeconds = maxWritePauseSeconds;
         return c;
     }
 

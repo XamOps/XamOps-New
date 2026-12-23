@@ -123,6 +123,11 @@ final class HandoffSteps {
                 what + " did not complete" + (code == null ? "." : " (exit " + code + ")."));
     }
 
+    static StepOutcome pauseExceeded() {
+        return HandoffStep.failed(ErrorKind.CONFLICT, HandoffCodes.WRITE_PAUSE_EXCEEDED,
+                "The move would pause writes for longer than allowed, so it was stopped and the old instance kept its data.");
+    }
+
     // ---- seq 0: choose the slot or the release path --------------------------------------------
 
     /** SELECT_SLOT (launch hook): the launch decision table, reserving the slot in one fenced transaction. */
@@ -484,10 +489,11 @@ final class HandoffSteps {
                     return failed(ErrorKind.CONFLICT, HandoffCodes.SLOT_MISMATCH, "A slot volume is attached to another instance.");
                 }
             }
-            Instant end = env.clock.instant().plus(budget);
+            Instant end = markSlot ? env.capToPause(env.clock.instant().plus(budget)) : env.clock.instant().plus(budget);
             while (!env.allAvailable(env.slot())) {
                 if (!env.clock.instant().isBefore(end)) {
-                    return failed(ErrorKind.TRANSIENT, "DETACH_TIMEOUT", "The volume did not become available in time.");
+                    return markSlot && env.pauseExceeded() ? pauseExceeded()
+                            : failed(ErrorKind.TRANSIENT, "DETACH_TIMEOUT", "The volume did not become available in time.");
                 }
                 env.heartbeat();
                 env.sleeper.sleep(env.props.ssmPollInterval());
@@ -532,7 +538,7 @@ final class HandoffSteps {
                 return failed(ErrorKind.VALIDATION, HandoffCodes.RECIPIENT_GONE, "There is no instance to attach to.");
             }
             Duration budget = Duration.ofSeconds(env.props.attachSeconds());
-            Instant end = env.clock.instant().plus(budget);
+            Instant end = toDonor ? env.clock.instant().plus(budget) : env.capToPause(env.clock.instant().plus(budget));
             List<String> ids = env.volumeIds();
             // A volume still detaching from a gone donor becomes available by itself.
             while (true) {
@@ -550,7 +556,8 @@ final class HandoffSteps {
                     break;
                 }
                 if (!env.clock.instant().isBefore(end)) {
-                    return failed(ErrorKind.TRANSIENT, "ATTACH_VOLUME_NOT_AVAILABLE", "The volume did not become available in time.");
+                    return !toDonor && env.pauseExceeded() ? pauseExceeded()
+                            : failed(ErrorKind.TRANSIENT, "ATTACH_VOLUME_NOT_AVAILABLE", "The volume did not become available in time.");
                 }
                 env.heartbeat();
                 env.sleeper.sleep(env.props.ssmPollInterval());
@@ -567,7 +574,7 @@ final class HandoffSteps {
                     }
                 }
             }
-            Instant attachEnd = env.clock.instant().plus(budget);
+            Instant attachEnd = toDonor ? env.clock.instant().plus(budget) : env.capToPause(env.clock.instant().plus(budget));
             while (true) {
                 Map<String, Volume> now = env.volumes(ids);
                 boolean allIn = now.values().stream().allMatch(v -> {
@@ -586,7 +593,8 @@ final class HandoffSteps {
                     break;
                 }
                 if (!env.clock.instant().isBefore(attachEnd)) {
-                    return failed(ErrorKind.TRANSIENT, "ATTACH_TIMEOUT", "The volume did not attach in time.");
+                    return !toDonor && env.pauseExceeded() ? pauseExceeded()
+                            : failed(ErrorKind.TRANSIENT, "ATTACH_TIMEOUT", "The volume did not attach in time.");
                 }
                 env.heartbeat();
                 env.sleeper.sleep(env.props.ssmPollInterval());
@@ -635,9 +643,19 @@ final class HandoffSteps {
             Duration budget = Duration.ofSeconds(env.props.mountSeconds());
             boolean interruption = row.trigger() == Trigger.INTERRUPTION;
             int attempts = 1 + (interruption ? 0 : env.props.plannedStepRetries());
+            if (!onDonor && env.pauseDeadline() != null) {
+                if (env.pauseExceeded()) {
+                    return pauseExceeded();
+                }
+                Duration left = Duration.between(env.clock.instant(), env.pauseDeadline());
+                budget = left.compareTo(budget) < 0 ? left : budget;
+            }
             long generation = onDonor ? env.slot().generation() : env.slot().generation() + 1;
             SsmCommands.Result last = null;
             for (int i = 0; i < attempts; i++) {
+                if (!onDonor && i > 0 && env.pauseExceeded()) {
+                    return pauseExceeded();
+                }
                 ctx.leaseHandle().assertHeld(ctx.callTimeout());
                 env.heartbeat();
                 last = env.ssm().run(invocation(env, onDonor ? "unfence" : "attach", ctx.idempotencyToken(), target, generation,

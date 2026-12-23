@@ -271,6 +271,7 @@ public class SlotReconciler {
                     p.put("provider", "AWS");
                     p.put("occurredAt", now.toString());
                     p.put("errorCode", "SLOT_STRANDED");
+                    p.put("severity", "MEDIUM");
                     notifications.record(NotificationEvent.STATEFUL_SLOT_STRANDED, group.getClientId(), optIn.cloudAccountId(),
                             group.getId(), null, "sf_stranded:" + s.id() + ":" + s.generation(), p);
                 }

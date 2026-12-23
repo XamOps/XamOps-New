@@ -17,4 +17,6 @@ public final class HandoffCodes {
     public static final String WAIT_NO_HANDOFF_TIMEOUT = "WAIT_NO_HANDOFF_TIMEOUT";
     public static final String RECIPIENT_GONE = "HANDOFF_RECIPIENT_GONE";
     public static final String NO_SLOT_MARK = "NO_SLOT";
+    /** PD-03: the planned move would pause writes for longer than {@code max-write-pause}. */
+    public static final String WRITE_PAUSE_EXCEEDED = "WRITE_PAUSE_EXCEEDED";
 }
