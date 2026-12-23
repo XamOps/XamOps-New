@@ -1,0 +1,267 @@
+package com.xammer.cloud.xamai.core;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xammer.cloud.domain.CloudAccount;
+import com.xammer.cloud.dto.DashboardData;
+import com.xammer.cloud.dto.azure.AzureDashboardData;
+import com.xammer.cloud.dto.azure.AzureWasteItem;
+import com.xammer.cloud.repository.CloudAccountRepository;
+import com.xammer.cloud.service.FinOpsService;
+import com.xammer.cloud.service.azure.AzureCostAnomalyService;
+import com.xammer.cloud.service.azure.AzureDashboardService;
+import com.xammer.cloud.service.azure.AzureWasteService;
+import com.xammer.cloud.xamai.spi.ToolSpec;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Read-only tools XamAI may call. Each handler is scoped to the caller's client id, and
+ * account-scoped tools first confirm the account belongs to that client.
+ *
+ * <p>An account is addressed by its provider id: the AWS account id or the Azure subscription id.
+ * Each tool picks the matching XamOps service for the account's provider. GCP accounts are listed
+ * but the cost tools do not support them yet.
+ *
+ * <p>Built on cost and inventory data only. Existing AI-developed services (OpenSRE investigations,
+ * AnythingLLM, the LiteLLM gateway, the advisor) are deliberately not used.
+ */
+@Component
+public class AgentToolRegistry {
+
+    private static final int MAX_ITEMS = 15;
+    private static final long FINOPS_TIMEOUT_SECONDS = 30;
+
+    private final CloudAccountRepository accountRepository;
+    private final FinOpsService finOpsService;
+    private final AzureDashboardService azureDashboardService;
+    private final AzureCostAnomalyService azureCostAnomalyService;
+    private final AzureWasteService azureWasteService;
+    private final ObjectMapper objectMapper;
+    private final List<AgentTool> tools;
+
+    public AgentToolRegistry(CloudAccountRepository accountRepository,
+                             FinOpsService finOpsService,
+                             AzureDashboardService azureDashboardService,
+                             AzureCostAnomalyService azureCostAnomalyService,
+                             AzureWasteService azureWasteService,
+                             ObjectMapper objectMapper) {
+        this.accountRepository = accountRepository;
+        this.finOpsService = finOpsService;
+        this.azureDashboardService = azureDashboardService;
+        this.azureCostAnomalyService = azureCostAnomalyService;
+        this.azureWasteService = azureWasteService;
+        this.objectMapper = objectMapper;
+        this.tools = buildTools();
+    }
+
+    public List<AgentTool> tools() {
+        return tools;
+    }
+
+    public Optional<AgentTool> find(String name) {
+        return tools.stream().filter(t -> t.name().equals(name)).findFirst();
+    }
+
+    /** Vendor-neutral tool specs, as offered to the model. Providers translate them to their own format. */
+    public List<ToolSpec> specs() {
+        List<ToolSpec> specs = new ArrayList<>();
+        for (AgentTool tool : tools) {
+            specs.add(new ToolSpec(tool.name(), tool.description(), tool.parameters()));
+        }
+        return specs;
+    }
+
+    /**
+     * Describes an account the client owns, for the prompt ("AWS account 111 (prod)"), or empty if the id
+     * is blank or not owned by this client. Used to tell the model which account the user has selected.
+     */
+    public Optional<String> describeOwnedAccount(Long clientId, String accountId) {
+        return findOwned(clientId, accountId).map(a ->
+                a.getProvider() + " account " + providerAccountId(a)
+                        + (a.getAccountName() == null || a.getAccountName().isBlank() ? "" : " (" + a.getAccountName() + ")"));
+    }
+
+    // ─── Tool definitions ─────────────────────────────────────────
+
+    private List<AgentTool> buildTools() {
+        List<AgentTool> list = new ArrayList<>();
+
+        list.add(new AgentTool(
+                "list_cloud_accounts",
+                "List the cloud accounts connected to this client, with provider and account id "
+                        + "(AWS account id or Azure subscription id). Call this first to find the accountId "
+                        + "values the cost tools need.",
+                schema(Map.of()),
+                (clientId, args) -> {
+                    List<Map<String, Object>> rows = new ArrayList<>();
+                    for (CloudAccount a : accountRepository.findByClientId(clientId)) {
+                        Map<String, Object> row = new LinkedHashMap<>();
+                        row.put("provider", a.getProvider());
+                        row.put("accountName", a.getAccountName());
+                        row.put("accountId", providerAccountId(a));
+                        rows.add(row);
+                    }
+                    return json(rows);
+                }));
+
+        list.add(new AgentTool(
+                "get_last_month_spend",
+                "Get the total cloud spend for the previous calendar month for one AWS account or Azure "
+                        + "subscription, with its currency.",
+                schema(Map.of("accountId", accountIdProp())),
+                (clientId, args) -> {
+                    CloudAccount account = ownedAccount(clientId, args);
+                    String id = providerAccountId(account);
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    out.put("accountId", id);
+                    out.put("provider", account.getProvider());
+                    if (isAzure(account)) {
+                        AzureDashboardData data = azureDashboardService.getDashboardData(id, false);
+                        out.put("lastMonthSpend", data.getLastMonthSpend());
+                        out.put("currency", data.getCurrency() == null ? "unknown" : data.getCurrency());
+                        if (!data.isDataComplete()) {
+                            out.put("warnings", data.getDataWarnings());
+                        }
+                    } else {
+                        Double spend = finOpsService.getLastMonthSpendById(id, false)
+                                .get(FINOPS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                        out.put("lastMonthSpend", spend == null ? 0 : spend);
+                        out.put("currency", "USD");
+                    }
+                    return json(out);
+                }));
+
+        list.add(new AgentTool(
+                "get_cost_anomalies",
+                "List recent cost anomalies for one AWS account or Azure subscription: services whose spend "
+                        + "rose above their baseline. If the result has an unavailableReason, detection could "
+                        + "not run, which is not the same as no anomalies.",
+                schema(Map.of("accountId", accountIdProp())),
+                (clientId, args) -> {
+                    CloudAccount account = ownedAccount(clientId, args);
+                    String id = providerAccountId(account);
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    out.put("accountId", id);
+                    out.put("provider", account.getProvider());
+                    if (isAzure(account)) {
+                        AzureCostAnomalyService.AnomalyOutcome outcome = azureCostAnomalyService
+                                .getCostAnomalies(id, false).get(FINOPS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                        out.put("anomalies", limit(outcome.anomalies()));
+                        out.put("unavailableReason", outcome.unavailableReason());
+                    } else {
+                        List<DashboardData.CostAnomaly> anomalies = finOpsService.getCostAnomaliesById(id, false)
+                                .get(FINOPS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                        out.put("anomalies", limit(anomalies));
+                        out.put("unavailableReason", null);
+                    }
+                    return json(out);
+                }));
+
+        list.add(new AgentTool(
+                "get_wasted_resources",
+                "List idle or wasted resources for one AWS account or Azure subscription with estimated "
+                        + "monthly savings, largest first. Findings are recommendations only.",
+                schema(Map.of("accountId", accountIdProp())),
+                (clientId, args) -> {
+                    CloudAccount account = ownedAccount(clientId, args);
+                    String id = providerAccountId(account);
+                    if (isAzure(account)) {
+                        List<AzureWasteItem> items = new ArrayList<>(azureWasteService.getWasteItems(id, false));
+                        items.sort(Comparator.comparingDouble(AzureWasteItem::getMonthlySavings).reversed());
+                        return json(limit(items));
+                    }
+                    List<DashboardData.WastedResource> wasted = finOpsService.getWastedResourcesById(id, false)
+                            .get(FINOPS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                    List<DashboardData.WastedResource> sorted = new ArrayList<>(wasted == null ? List.of() : wasted);
+                    sorted.sort(Comparator.comparingDouble(DashboardData.WastedResource::getMonthlySavings).reversed());
+                    return json(limit(sorted));
+                }));
+
+        return List.copyOf(list);
+    }
+
+    // ─── Helpers ──────────────────────────────────────────────────
+
+    /**
+     * Returns the requested account after checking it belongs to the caller's client. This is the single
+     * client-isolation gate: every account-scoped tool goes through it before reading anything.
+     */
+    private CloudAccount ownedAccount(Long clientId, Map<String, Object> args) {
+        Object raw = args.get("accountId");
+        String accountId = raw == null ? "" : raw.toString().trim();
+        if (accountId.isEmpty()) {
+            throw new IllegalArgumentException("accountId is required; call list_cloud_accounts first");
+        }
+        CloudAccount account = findOwned(clientId, accountId).orElseThrow(() ->
+                new IllegalArgumentException("accountId " + accountId + " is not connected to this client"));
+        if (!isAws(account) && !isAzure(account)) {
+            throw new IllegalArgumentException("accounts on provider " + account.getProvider()
+                    + " are not supported by the cost tools yet");
+        }
+        return account;
+    }
+
+    private Optional<CloudAccount> findOwned(Long clientId, String accountId) {
+        if (accountId == null || accountId.isBlank()) {
+            return Optional.empty();
+        }
+        String wanted = accountId.trim();
+        return accountRepository.findByClientId(clientId).stream()
+                .filter(a -> wanted.equals(a.getAwsAccountId()) || wanted.equalsIgnoreCase(a.getAzureSubscriptionId()))
+                .findFirst();
+    }
+
+    private static boolean isAzure(CloudAccount a) {
+        return "Azure".equalsIgnoreCase(a.getProvider());
+    }
+
+    private static boolean isAws(CloudAccount a) {
+        return a.getProvider() == null || "AWS".equalsIgnoreCase(a.getProvider());
+    }
+
+    /** The id the cost services expect: the Azure subscription id, or the AWS account id. */
+    private static String providerAccountId(CloudAccount a) {
+        if (isAzure(a)) {
+            return a.getAzureSubscriptionId();
+        }
+        if ("GCP".equalsIgnoreCase(a.getProvider())) {
+            return a.getGcpProjectId();
+        }
+        return a.getAwsAccountId();
+    }
+
+    private String json(Object value) {
+        try {
+            String text = objectMapper.writeValueAsString(value);
+            return text.length() > 8_000 ? text.substring(0, 8_000) + "...(truncated)" : text;
+        } catch (Exception e) {
+            return "error: could not serialise result";
+        }
+    }
+
+    private static <T> List<T> limit(List<T> items) {
+        if (items == null) return List.of();
+        return items.size() <= MAX_ITEMS ? items : items.subList(0, MAX_ITEMS);
+    }
+
+    private static Map<String, Object> accountIdProp() {
+        return Map.of("type", "string",
+                "description", "AWS account id or Azure subscription id, from list_cloud_accounts");
+    }
+
+    /** JSON Schema for a tool with the given properties, all required. */
+    private static Map<String, Object> schema(Map<String, Object> properties) {
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("properties", properties);
+        schema.put("required", List.copyOf(properties.keySet()));
+        return schema;
+    }
+}

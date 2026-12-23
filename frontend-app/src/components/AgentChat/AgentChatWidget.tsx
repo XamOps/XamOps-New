@@ -1,0 +1,162 @@
+import React, { useState, useRef, useEffect, KeyboardEvent } from 'react';
+import { apiFetchJson } from '../../utils/apiClient';
+import { useAccounts } from '../../contexts/AccountContext';
+import './AgentChatWidget.css';
+
+interface AgentStep {
+  tool: string;
+  arguments: string;
+  resultPreview: string;
+}
+
+interface AgentAnswer {
+  answer: string;
+  steps: AgentStep[];
+  stoppedEarly: boolean;
+}
+
+interface Message {
+  id: number;
+  role: 'user' | 'assistant' | 'error';
+  text: string;
+  steps?: AgentStep[];
+}
+
+const MAX_CHARS = 2000;
+// The backend allows up to six model turns, each with a 120s read timeout; keep the client above that.
+const AGENT_TIMEOUT_MS = 150_000;
+
+const AgentChatWidget: React.FC = () => {
+  const { selectedAccountIds } = useAccounts();
+  // The account picked in the sidebar dropdown; the server only honours it if the caller owns it.
+  const selectedAccountId = selectedAccountIds.length > 0 ? selectedAccountIds[0] : undefined;
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState('');
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [busy, setBusy] = useState(false);
+  const nextId = useRef(1);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+  }, [messages, busy]);
+
+  const append = (msg: Omit<Message, 'id'>) => {
+    const id = nextId.current++;
+    setMessages((prev) => [...prev, { ...msg, id }]);
+  };
+
+  const send = async () => {
+    const text = input.trim();
+    if (!text || busy) return;
+    setInput('');
+    append({ role: 'user', text });
+    setBusy(true);
+    try {
+      const data = await apiFetchJson<AgentAnswer>('/api/xamai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, accountId: selectedAccountId }),
+        timeoutMs: AGENT_TIMEOUT_MS,
+      });
+      append({
+        role: 'assistant',
+        text: data.answer || 'No answer returned.',
+        steps: data.steps,
+      });
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'Request failed';
+      append({ role: 'error', text: `The assistant could not answer: ${reason}` });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      void send();
+    }
+  };
+
+  return (
+    <div className="agent-chat">
+      {open && (
+        <section className="agent-chat__panel" aria-label="XamOps assistant">
+          <header className="agent-chat__header">
+            <span className="agent-chat__title">Assistant</span>
+            <button
+              type="button"
+              className="agent-chat__close"
+              onClick={() => setOpen(false)}
+              aria-label="Close assistant"
+            >
+              Close
+            </button>
+          </header>
+
+          <div className="agent-chat__list" ref={listRef}>
+            {messages.length === 0 && (
+              <p className="agent-chat__empty">
+                Ask about cloud spend, cost anomalies or wasted resources. XamAI reads your data and cannot
+                change resources.
+              </p>
+            )}
+            {messages.map((m) => (
+              <div key={m.id} className={`agent-chat__msg agent-chat__msg--${m.role}`}>
+                <div className="agent-chat__text">{m.text}</div>
+                {m.steps && m.steps.length > 0 && (
+                  <details className="agent-chat__steps">
+                    <summary>
+                      Checked {m.steps.length} {m.steps.length === 1 ? 'source' : 'sources'}
+                    </summary>
+                    <ol>
+                      {m.steps.map((s, i) => (
+                        <li key={i}>
+                          <code>{s.tool}</code>
+                          {s.arguments && s.arguments !== '{}' && <span> {s.arguments}</span>}
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                )}
+              </div>
+            ))}
+            {busy && <div className="agent-chat__msg agent-chat__msg--pending">Working…</div>}
+          </div>
+
+          <div className="agent-chat__composer">
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value.slice(0, MAX_CHARS))}
+              onKeyDown={onKeyDown}
+              placeholder="Ask a question"
+              rows={2}
+              disabled={busy}
+              aria-label="Message"
+            />
+            <button type="button" onClick={() => void send()} disabled={busy || !input.trim()}>
+              Send
+            </button>
+          </div>
+        </section>
+      )}
+
+      <button
+        type="button"
+        className="agent-chat__launcher"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label={open ? 'Hide assistant' : 'Open assistant'}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+        <span>Assistant</span>
+      </button>
+    </div>
+  );
+};
+
+export default AgentChatWidget;

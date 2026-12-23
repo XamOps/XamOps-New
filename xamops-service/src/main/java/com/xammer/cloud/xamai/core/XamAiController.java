@@ -1,0 +1,46 @@
+package com.xammer.cloud.xamai.core;
+
+import com.xammer.cloud.security.ClientUserDetails;
+import com.xammer.cloud.xamai.spi.ModelProviderException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/xamai")
+public class XamAiController {
+
+    private final XamAiService xamAiService;
+
+    public XamAiController(XamAiService xamAiService) {
+        this.xamAiService = xamAiService;
+    }
+
+    @PostMapping("/chat")
+    public ResponseEntity<?> chat(@RequestBody ChatRequest request,
+                                  @AuthenticationPrincipal ClientUserDetails user) {
+        if (user == null || user.getClientId() == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Not signed in"));
+        }
+        try {
+            return ResponseEntity.ok(xamAiService.chat(user.getClientId(), request.message(), request.accountId()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", "XamAI is not configured on this environment."));
+        } catch (ModelProviderException e) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body(Map.of("error", "The AI service is unavailable. Try again shortly."));
+        }
+    }
+
+    /** {@code accountId} is the account selected in the UI (AWS account id or Azure subscription id); optional. */
+    public record ChatRequest(String message, String accountId) {}
+}

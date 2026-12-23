@@ -35,6 +35,7 @@ import { TopbarProvider } from './contexts/TopbarContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import Topbar from './components/Shared/Topbar';
 import { SupportChatWidget } from './components/SupportChat';
+import AgentChatWidget from './components/AgentChat/AgentChatWidget';
 import AdminSupportNotificationListener from './components/Shared/AdminSupportNotificationListener';
 import UserSupportNotificationListener from './components/Shared/UserSupportNotificationListener';
 import ErrorBoundary from './components/Shared/ErrorBoundary';
@@ -483,6 +484,8 @@ const AuthenticatedLayout: React.FC = () => {
                 <CommandPalette />
                 {/* Support Chat Widget - Visible on all authenticated pages for ROLE_XAMOPS users */}
                 <SupportChatWidget />
+                {/* XamAI assistant: read-only agent over cost and waste data (Azure AI services) */}
+                <AgentChatWidget />
                 {/* Incoming/active ticket calls — app-wide so a ring reaches an
                     admin on any page, not only the tickets list */}
                 <CallCenter />

@@ -246,6 +246,7 @@ export default defineConfig({
       '/api/dbops': { target: 'http://localhost:8080', changeOrigin: true, secure: false }, // DbOps
       '/api/v1': { target: 'http://localhost:8080', changeOrigin: true, secure: false }, // Agent endpoints
       '/api/sre': { target: 'http://localhost:8080', changeOrigin: true, secure: false }, // SRE Investigations
+      '/api/xamai': { target: 'http://localhost:8080', changeOrigin: true, secure: false, timeout: 180000, proxyTimeout: 180000 }, // XamAI agent
       '/api/llm-proxy': { target: 'http://localhost:8080', changeOrigin: true, secure: false }, // AI Gateway proxy
       '/api/xamsecure': { target: 'http://localhost:8080', changeOrigin: true, secure: false }, // XamSecure (Upwind)
 
