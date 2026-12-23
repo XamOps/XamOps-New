@@ -8,7 +8,8 @@ import java.util.UUID;
  * summary and the received events. Every figure is read from {@code spot_group_event} (event inbox, activity
  * poll and the reconciler's sweep, deduplicated) and {@code spot_group_transition}. {@code spotShare} is null
  * when no instance-hours are recorded (never 0). {@code successRate} is null when there were no launch
- * outcomes. {@code cost} is the range's estimate (savings and daily actual vs On-Demand), NOT_PRICED with a reason
+ * outcomes. {@code unclassifiedHours} are instance-hours whose lifecycle no writer recorded (in neither Spot nor
+ * On-Demand). {@code buckets} are the running-instance averages per {@code bucketMinutes}. {@code cost} is the range's estimate (savings and daily actual vs On-Demand), NOT_PRICED with a reason
  * when it cannot be priced. Fallback entries and exits appear in {@code events} as FALLBACK_ENTER / FALLBACK_EXIT.
  */
 public record AnalyticsInsightsDto(
@@ -20,8 +21,11 @@ public record AnalyticsInsightsDto(
         Double spotShare,
         double spotHours,
         double onDemandHours,
+        double unclassifiedHours,
         Fallback fallback,
         List<Day> days,
+        int bucketMinutes,
+        List<Bucket> buckets,
         List<HeatCell> heatmap,
         List<MixRow> mix,
         List<GroupRow> groups,
@@ -31,8 +35,15 @@ public record AnalyticsInsightsDto(
         Double successRate,
         List<GroupSeries> groupSeries,
         CostViewDto.Range cost) {
-    /** Average running instances per day for one group, Spot vs On-Demand. */
-    public record GroupSeries(UUID groupId, String groupKey, List<GroupDay> days) {
+    /** Average running instances per day for one group, Spot vs On-Demand, and the same per time bucket. */
+    public record GroupSeries(UUID groupId, String groupKey, List<GroupDay> days, List<Bucket> buckets) {
+    }
+
+    /**
+     * The time-weighted average number of running instances over one bucket starting at {@code at} (the last
+     * bucket is averaged over the part already elapsed).
+     */
+    public record Bucket(Instant at, double spot, double onDemand) {
     }
 
     public record GroupDay(String day, double spot, double onDemand) {
@@ -51,12 +62,14 @@ public record AnalyticsInsightsDto(
     /** One interruption or rebalance event behind a heatmap cell (at most 20 per cell, newest first). */
     public record HeatEvent(Instant occurredAt, String eventType, String outcome, String instanceId) {
     }
-    /** Instance-hours of one type and lifecycle ({@code spot}, {@code on-demand} or {@code unknown}). */
+    /** Instance-hours of one type and lifecycle ({@code spot} or {@code on-demand}); the type is {@code Type not recorded} when no writer filled it. */
     public record MixRow(String instanceType, String lifecycle, double instanceHours) {
     }
-    /** Per-group facts for the table: types used, current counts (null when unread), last interruption, state. */
+    /** Per-group facts for the table: types used, current counts (null when unread or the group is no longer swept),
+     * the time of that reading, last interruption, state. */
     public record GroupRow(UUID groupId, String groupKey, String state, List<String> instanceTypes, Long spotNow,
-                           Long onDemandNow, Instant lastInterruptionAt, boolean inFallback) {
+                           Long onDemandNow, Instant lastInterruptionAt, boolean inFallback,
+                           Instant capacityAsOf) {
     }
     /** A received event; {@code outcome} says what it was ({@code Interruption warning}, {@code Launched}, ...). */
     public record EventRow(long id, Instant occurredAt, UUID groupId, String groupKey, String eventType,

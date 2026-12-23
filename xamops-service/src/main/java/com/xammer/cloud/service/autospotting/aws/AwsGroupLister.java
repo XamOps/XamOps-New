@@ -130,7 +130,31 @@ public class AwsGroupLister {
         if (raw.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(buildRow(account, view, parts[0], raw.get(), spineRow, null));
+        return Optional.of(buildRow(account, view, parts[0], raw.get(), spineRow, null).row());
+    }
+    /** A detail row with the live configuration the group has now ({@code config} is null when it could not be read). */
+    public record RowAndConfig(GroupRowDto row, com.fasterxml.jackson.databind.JsonNode config) {
+    }
+    /** One group's row plus its live configuration (the keys the plan's {@code current} carries), or empty when gone. */
+    public Optional<RowAndConfig> detailRow(CloudAccount account, String groupKey, SpotGroup spineRow) {
+        String[] parts = AwsEligibilityEvaluator.split(groupKey);
+        AwsReadOnlyView view = views.view(account, parts[0]);
+        Optional<AutoScalingGroup> raw = statusReader.describeGroup(view, parts[1]);
+        if (raw.isEmpty()) {
+            return Optional.empty();
+        }
+        Built built = buildRow(account, view, parts[0], raw.get(), spineRow, null);
+        com.fasterxml.jackson.databind.JsonNode config = null;
+        if (built.facts() != null) {
+            try {
+                config = AwsSpotProvider.currentNode(built.facts(), false);
+            } catch (RuntimeException e) {
+                log.debug("detail config of {} not built: {}", groupKey, AwsErrors.classify(e));
+            }
+        }
+        return Optional.of(new RowAndConfig(built.row(), config));
+    }
+    private record Built(GroupRowDto row, AwsGroupFacts facts) {
     }
 
     private List<GroupRowDto> region(CloudAccount account, String region, Map<String, SpotGroup> rows,
@@ -139,12 +163,12 @@ public class AwsGroupLister {
         List<AutoScalingGroup> described = AwsGroupDiscovery.describeAll(view);
         List<GroupRowDto> out = new ArrayList<>();
         for (AutoScalingGroup raw : described) {
-            out.add(buildRow(account, view, region, raw, rows.get(region + "/" + raw.autoScalingGroupName()), readable));
+            out.add(buildRow(account, view, region, raw, rows.get(region + "/" + raw.autoScalingGroupName()), readable).row());
         }
         return out;
     }
 
-    private GroupRowDto buildRow(CloudAccount account, AwsReadOnlyView view, String region, AutoScalingGroup raw,
+    private Built buildRow(CloudAccount account, AwsReadOnlyView view, String region, AutoScalingGroup raw,
                                  SpotGroup spineRow, java.util.Set<java.util.UUID> readable) {
         AwsEligibilityEvaluator.Evaluation ev = evaluator.evaluate(account, region, raw.autoScalingGroupName(), raw,
                 null, EvalMode.LIST, view);
@@ -174,10 +198,10 @@ public class AwsGroupLister {
         // The row shows the same CONFIG_STILL_ON_GROUP rule as plans and confirm (D-23b-03 review #1).
         EligibilityResult eligibility = readable == null ? provider.withRowBlockers(ev.result(), spineRow)
                 : provider.withRowBlockers(ev.result(), spineRow, readable);
-        return GroupRowDto.of(spineRow == null ? null : spineRow.getId(), "AWS", region + "/" + raw.autoScalingGroupName(),
+        return new Built(GroupRowDto.of(spineRow == null ? null : spineRow.getId(), "AWS", region + "/" + raw.autoScalingGroupName(),
                 region, raw.autoScalingGroupName(), state, spineRow != null, externalSpot,
                 g == null ? null : g.desired(), g == null ? null : g.min(), g == null ? null : g.max(),
-                ev.launch() == null ? null : ev.launch().instanceType(), eligibility, savings, applicable);
+                ev.launch() == null ? null : ev.launch().instanceType(), eligibility, savings, applicable), g);
     }
 
     private GroupListDto assemble(List<GroupRowDto> items, List<GroupListDto.FailedLocation> failed, Instant start) {

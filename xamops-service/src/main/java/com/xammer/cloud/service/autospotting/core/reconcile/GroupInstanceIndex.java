@@ -14,6 +14,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -21,7 +22,8 @@ import java.util.UUID;
  * (design-aws.md §9.7, plan-phase-22.md task 22.3). The AWS status reader lists the group's instance ids in
  * its health JSON ({@code instanceIds}); this writes them and removes the ones that left the group, so the
  * event listener resolves an EC2 event's group without an AWS call. Data only: it never touches the cloud and
- * never writes {@code spot_group} (the runtime write belongs to {@link ReconcilerStore}).
+ * writes {@code spot_group} only the runtime {@code platform_details} column (a fact of the sweep, like
+ * {@code last_capacity}); the state and the fenced columns belong to {@link ReconcilerStore}.
  */
 @Component
 public class GroupInstanceIndex {
@@ -83,17 +85,54 @@ public class GroupInstanceIndex {
     private void recordLaunch(UUID groupId, String id, JsonNode fact, Instant managedSince, Instant now) {
         try {
             String launched = fact == null ? null : textOrNull(fact, "launchedAt");
-            if (launched == null || managedSince == null) {
-                return;
+            if (launched != null && managedSince != null) {
+                Instant launchedAt = Instant.parse(launched);
+                if (!launchedAt.isBefore(managedSince)) {
+                    InstanceEventSql.upsert(jdbc, groupId, "LAUNCH", "inst:" + id, id, textOrNull(fact, "type"),
+                            textOrNull(fact, "az"), textOrNull(fact, "lifecycle"), null, launchedAt, "SWEEP", now);
+                    return;
+                }
             }
-            Instant launchedAt = Instant.parse(launched);
-            if (launchedAt.isBefore(managedSince)) {
-                return;
+            if (fact != null) {
+                // Not a launch of ours (before management, or the group is not managed): the activity poll may
+                // still have written a row with no type or lifecycle; fill it, never create one.
+                InstanceEventSql.enrichOnly(jdbc, groupId, "LAUNCH", id, textOrNull(fact, "type"),
+                        textOrNull(fact, "az"), textOrNull(fact, "lifecycle"));
             }
-            InstanceEventSql.upsert(jdbc, groupId, "LAUNCH", "inst:" + id, id, textOrNull(fact, "type"),
-                    textOrNull(fact, "az"), textOrNull(fact, "lifecycle"), null, launchedAt, "SWEEP", now);
         } catch (Exception e) {
             log.debug("group instance index: launch of {} not recorded ({})", id, e.toString());
+        }
+    }
+
+    /** Fill the type, zone and lifecycle of the instance's interruption and rebalance rows; creates nothing. */
+    private void enrichWarnings(UUID groupId, String id, JsonNode fact) {
+        try {
+            if (fact == null) {
+                return;
+            }
+            jdbc.update("UPDATE spot_group_event SET instance_type = COALESCE(instance_type, ?),"
+                            + " zone = COALESCE(zone, ?), lifecycle = COALESCE(lifecycle, ?)"
+                            + " WHERE group_id = ? AND instance_id = ? AND event_type IN"
+                            + " ('INTERRUPTION_WARNING','PREEMPTION','REBALANCE_RECOMMENDATION')",
+                    textOrNull(fact, "type"), textOrNull(fact, "az"), textOrNull(fact, "lifecycle"), groupId, id);
+        } catch (Exception e) {
+            log.debug("group instance index: warnings of {} not enriched ({})", id, e.toString());
+        }
+    }
+
+    /** The group's platform (for pricing a group that has no live instance later); written only when it changed. */
+    private void recordPlatform(UUID groupId, Map<String, JsonNode> facts) {
+        try {
+            for (JsonNode f : facts.values()) {
+                String platform = textOrNull(f, "platform");
+                if (platform != null && platform.length() <= 64) {
+                    jdbc.update("UPDATE spot_group SET platform_details = ? WHERE id = ? AND platform_details IS DISTINCT FROM ?",
+                            platform, groupId, platform);
+                    return;
+                }
+            }
+        } catch (Exception e) {
+            log.debug("group instance index: platform of {} not recorded ({})", groupId, e.toString());
         }
     }
 
@@ -128,8 +167,7 @@ public class GroupInstanceIndex {
      */
     private Instant managedSince(UUID groupId) {
         try {
-            List<Timestamp> rows = jdbc.query("SELECT min(confirmed_at) FROM spot_plan WHERE group_id = ?"
-                    + " AND kind IN ('ENABLE', 'ADOPT') AND confirmed_at IS NOT NULL AND dry_run = false",
+            List<Timestamp> rows = jdbc.query(com.xammer.cloud.service.autospotting.cost.ManagedSinceReader.SINGLE_SQL,
                     (rs, i) -> rs.getTimestamp(1), groupId);
             return rows == null || rows.isEmpty() || rows.get(0) == null ? null : rows.get(0).toInstant();
         } catch (Exception e) {
@@ -165,7 +203,9 @@ public class GroupInstanceIndex {
                                 + " seen_at = EXCLUDED.seen_at",
                         id, groupId, region, lifecycle, Timestamp.from(now));
                 recordLaunch(groupId, id, fact, managedSince, now);
+                enrichWarnings(groupId, id, fact);
             }
+            recordPlatform(groupId, facts);
             // Instances of this group not in the live list have left it (terminated or replaced): close their
             // interval with a sweep TERMINATE row (an event, when one arrives, replaces its time).
             for (String gone : recordTerminations(groupId, now)) {

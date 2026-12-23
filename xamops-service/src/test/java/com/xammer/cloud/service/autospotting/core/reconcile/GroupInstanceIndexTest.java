@@ -126,4 +126,42 @@ class GroupInstanceIndexTest {
         assertThat(deletes.get(0)).contains("i-gone");
         verify(jdbc, times(2)).execute(any(ConnectionCallback.class));
     }
+    @Test
+    void aPreManagementInstanceFillsItsExistingRowsAndInsertsNoLaunch() {
+        capture();
+        confirmedAt(Instant.parse("2026-12-22T10:30:00Z"));
+        String health = "{\"instanceIds\":[\"i-old\"],\"instanceFacts\":["
+                + fact("i-old", "m5.large", "on-demand", "2026-12-22T10:00:00Z") + "]}";
+        index.sync(group(), health, NOW.plusSeconds(3600));
+        verify(jdbc, times(0)).execute(any(ConnectionCallback.class)); // no locked insert: it is not a launch of ours
+        List<List<Object>> enrich = withSql("UPDATE spot_group_event SET instance_type = COALESCE(instance_type, ?),"
+                + " lifecycle");
+        assertThat(enrich).hasSize(1);
+        assertThat(enrich.get(0)).contains("m5.large", "on-demand", "i-old", "LAUNCH", "SWEEP");
+        assertThat(withSql("INSERT INTO spot_group_event")).isEmpty();
+        List<List<Object>> warnings = withSql("event_type IN ('INTERRUPTION_WARNING','PREEMPTION','REBALANCE_RECOMMENDATION')");
+        assertThat(warnings).hasSize(1);
+        assertThat(warnings.get(0)).contains("m5.large", "on-demand", "i-old");
+    }
+    @Test
+    void anUnmanagedGroupStillFillsRowsButNeverCreatesALaunch() {
+        capture();
+        confirmedAt(null);
+        String health = "{\"instanceIds\":[\"i-1\"],\"instanceFacts\":["
+                + fact("i-1", "c5a.large", "spot", "2026-12-22T10:00:00Z") + "]}";
+        index.sync(group(), health, NOW);
+        verify(jdbc, times(0)).execute(any(ConnectionCallback.class));
+        assertThat(withSql("lifecycle = COALESCE(lifecycle, ?), zone = COALESCE(zone, ?),")).hasSize(1);
+    }
+    @Test
+    void thePlatformOfTheFactsIsRecordedOnTheGroup() {
+        capture();
+        confirmedAt(CREATED);
+        String health = "{\"instanceIds\":[\"i-1\"],\"instanceFacts\":["
+                + fact("i-1", "c5a.large", "spot", "2026-12-22T10:00:00Z") + "]}";
+        index.sync(group(), health, NOW);
+        List<List<Object>> platform = withSql("UPDATE spot_group SET platform_details = ?");
+        assertThat(platform).hasSize(1);
+        assertThat(platform.get(0)).contains("Linux/UNIX", id);
+    }
 }

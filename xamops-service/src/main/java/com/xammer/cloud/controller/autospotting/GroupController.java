@@ -151,9 +151,18 @@ public class GroupController {
                     .orElseThrow(() -> new AutoSpottingApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Group not found."));
             requireSupported(account);
             GroupRowDto head;
+            com.fasterxml.jackson.databind.JsonNode currentConfig = null;
             try {
-                head = (isGcp(account) ? gcpLister.row(account, row.getGroupKey(), row)
-                        : awsLister.row(account, row.getGroupKey(), row)).orElseGet(() -> rowFromSpine(row));
+                if (isGcp(account)) {
+                    head = gcpLister.row(account, row.getGroupKey(), row).orElseGet(() -> rowFromSpine(row));
+                } else {
+                    Optional<com.xammer.cloud.service.autospotting.aws.AwsGroupLister.RowAndConfig> live =
+                            awsLister.detailRow(account, row.getGroupKey(), row);
+                    head = live.map(com.xammer.cloud.service.autospotting.aws.AwsGroupLister.RowAndConfig::row)
+                            .orElseGet(() -> rowFromSpine(row));
+                    currentConfig = live.map(com.xammer.cloud.service.autospotting.aws.AwsGroupLister.RowAndConfig::config)
+                            .orElse(null);
+                }
             } catch (RuntimeException e) {
                 throw new AutoSpottingApiException(HttpStatus.BAD_GATEWAY, "CLOUD_READ_FAILED",
                         "XamOps couldn't read this group right now (" + (isGcp(account) ? GcpErrorMapper.classify(e) : AwsErrors.classify(e)).name() + ").",
@@ -177,7 +186,7 @@ public class GroupController {
             return ResponseEntity.ok(new GroupDetailDto(head,
                     row.getConfigMode() == null ? null : row.getConfigMode().name(),
                     row.getDriftStatus() == null ? null : row.getDriftStatus().name(),
-                    row.getLastErrorCode(), history, current, preemptions));
+                    row.getLastErrorCode(), history, current, preemptions, currentConfig));
         }
     }
 

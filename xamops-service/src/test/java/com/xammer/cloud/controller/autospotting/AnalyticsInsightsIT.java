@@ -99,6 +99,12 @@ class AnalyticsInsightsIT {
                 + " config_mode, state_changed_at, created_by, created_at, updated_at)"
                 + " VALUES (?, 'AWS', 7, 1, 'ap-south-1/web-asg', ?, 'MANAGED', now(), 't', ?, now())", id,
                 GroupState.ACTIVE.name(), Timestamp.from(created));
+        jdbc.update("INSERT INTO spot_plan (id, group_id, cloud_account_id, kind, status, from_state, version,"
+                + " schema_version, live_fingerprint, body, requires_full_spot_optin, warning_ids, dry_run,"
+                + " created_by, created_at, expires_at, confirmed_at)"
+                + " VALUES (?, ?, 7, 'ENABLE', 'CONFIRMED', 'UNMANAGED', 1, 1, 'fp', CAST('{}' AS jsonb), false,"
+                + " CAST('[]' AS jsonb), false, 'tester', ?, ?, ?)",
+                UUID.randomUUID(), id, Timestamp.from(created), Timestamp.from(created.plusSeconds(900)), Timestamp.from(created));
         jdbc.update("INSERT INTO spot_group_event (provider, group_id, event_type, event_key, instance_id, instance_type,"
                 + " zone, lifecycle, occurred_at, source) SELECT 'AWS', ?, 'LAUNCH', 'k' || g, 'i-' || g, 'c5a.large',"
                 + " 'ap-south-1a', 'spot', ?::timestamptz + (g || ' seconds')::interval, 'SWEEP'"

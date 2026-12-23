@@ -160,7 +160,9 @@ class GroupControllerTest {
         g.setCurrentOperationId(opId);
         when(groups.findById(id)).thenReturn(Optional.of(g));
         GroupRowDto head = list(false).items().get(0);
-        when(lister.row(eq(a), eq("ap-south-1/web"), eq(g))).thenReturn(Optional.of(head));
+        com.fasterxml.jackson.databind.JsonNode config = new com.fasterxml.jackson.databind.ObjectMapper()
+                .createObjectNode().set("launchTemplate", new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put("id", "lt-1"));
+        when(lister.detailRow(eq(a), eq("ap-south-1/web"), eq(g))).thenReturn(Optional.of(new com.xammer.cloud.service.autospotting.aws.AwsGroupLister.RowAndConfig(head, config)));
         SpotGroupTransition t = new SpotGroupTransition();
         t.setFromState(GroupState.PLANNED);
         t.setToState(GroupState.APPLYING);
@@ -177,6 +179,7 @@ class GroupControllerTest {
         GroupDetailDto dto = controller.detail(ACCOUNT_ID, id, user).getBody();
 
         assertThat(dto.group()).isSameAs(head);
+        assertThat(dto.currentConfig().path("launchTemplate").path("id").asText()).isEqualTo("lt-1");
         assertThat(dto.configMode()).isEqualTo("MANAGED");
         assertThat(dto.transitions()).hasSize(1);
         assertThat(dto.transitions().get(0).reasonCode()).isEqualTo("CONFIRMED");
@@ -205,7 +208,7 @@ class GroupControllerTest {
         // AWS pushes its own events: no figure here.
         CloudAccount aws = account("AWS");
         g.setHealthState("{\"preemption\":{}}");
-        when(lister.row(eq(aws), any(), eq(g))).thenReturn(Optional.of(list(false).items().get(0)));
+        when(lister.detailRow(eq(aws), any(), eq(g))).thenReturn(Optional.of(new com.xammer.cloud.service.autospotting.aws.AwsGroupLister.RowAndConfig(list(false).items().get(0), null)));
         assertThat(controller.detail(ACCOUNT_ID, id, user).getBody().preemptions7d()).isNull();
     }
     @Test
@@ -226,7 +229,7 @@ class GroupControllerTest {
         UUID id = UUID.randomUUID();
         SpotGroup g = row(id, ACCOUNT_ID);
         when(groups.findById(id)).thenReturn(Optional.of(g));
-        when(lister.row(a, "ap-south-1/web", g)).thenReturn(Optional.empty());
+        when(lister.detailRow(a, "ap-south-1/web", g)).thenReturn(Optional.empty());
         GroupDetailDto dto = controller.detail(ACCOUNT_ID, id, user).getBody();
         assertThat(dto.group().groupKey()).isEqualTo("ap-south-1/web");
         assertThat(dto.group().state()).isEqualTo("ACTIVE");
@@ -240,7 +243,7 @@ class GroupControllerTest {
         UUID id = UUID.randomUUID();
         SpotGroup g = row(id, ACCOUNT_ID);
         when(groups.findById(id)).thenReturn(Optional.of(g));
-        when(lister.row(a, "ap-south-1/web", g)).thenThrow(new RuntimeException("secret AccessKey AKIA..."));
+        when(lister.detailRow(a, "ap-south-1/web", g)).thenThrow(new RuntimeException("secret AccessKey AKIA..."));
         assertThatThrownBy(() -> controller.detail(ACCOUNT_ID, id, user)).isInstanceOfSatisfying(
                 AutoSpottingApiException.class, e -> {
                     assertThat(e.getStatus()).isEqualTo(HttpStatus.BAD_GATEWAY);

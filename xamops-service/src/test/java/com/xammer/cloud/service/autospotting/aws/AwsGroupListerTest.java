@@ -237,4 +237,18 @@ class AwsGroupListerTest {
         assertThat(row.monthlySavings()).isEqualTo(48.18);
         assertThat(row.savingsLabel()).isEqualTo("Estimate");
     }
+    @Test
+    void theDetailRowCarriesTheLiveConfigurationTheAdapterReads() {
+        mumbai.happyPath(FakeAws.asg("web-asg").build());
+        virginia.happyPath();
+        regions("ap-south-1");
+        AwsGroupLister lister = lister(Duration.ofSeconds(10), (a, region) ->
+                "ap-south-1".equals(region) ? mumbai.view() : virginia.view());
+        AwsGroupLister.RowAndConfig detail = lister.detailRow(account, "ap-south-1/web-asg", null).orElseThrow();
+        assertThat(detail.row().groupKey()).isEqualTo("ap-south-1/web-asg");
+        assertThat(detail.config()).isNotNull();
+        assertThat(detail.config().has("launchTemplate")).isTrue();
+        assertThat(detail.config().has("instancesDistribution")).isTrue();
+        mumbai.assertReadOnly();
+    }
 }

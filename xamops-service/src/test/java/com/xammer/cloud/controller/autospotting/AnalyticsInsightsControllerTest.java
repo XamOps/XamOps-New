@@ -178,4 +178,84 @@ class AnalyticsInsightsControllerTest {
         assertThatThrownBy(() -> c.insights(7L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 1), user))
                 .isInstanceOf(AutoSpottingApiException.class);
     }
+
+    @Test
+    void oneUtcDayHasNinetySixFifteenMinuteBucketsWhoseAveragesAddUpToTheHours() {
+        Instant from = Instant.parse("2026-12-20T00:00:00Z");
+        Instant to = Instant.parse("2026-12-21T00:00:00Z");
+        Instant now = Instant.parse("2026-12-22T00:00:00Z");
+        List<Interval> iv = List.of(
+                new Interval(G, "c5a.large", "spot", Instant.parse("2026-12-20T06:00:00Z"), Instant.parse("2026-12-20T07:30:00Z")),
+                new Interval(G, "m5.large", "on-demand", Instant.parse("2026-12-20T00:00:00Z"), null));
+        AnalyticsInsightsDto d = AnalyticsInsightsController.compute(from, to, now, List.of(), iv, List.of(), List.of(), true);
+        assertThat(d.bucketMinutes()).isEqualTo(15);
+        assertThat(d.buckets()).hasSize(96);
+        assertThat(d.buckets().get(0).at()).isEqualTo(from);
+        assertThat(d.buckets().get(24).spot()).isEqualTo(1.0);       // 06:00
+        assertThat(d.buckets().get(30).spot()).isZero();             // 07:30
+        assertThat(d.buckets().stream().mapToDouble(b -> b.spot() * 0.25).sum()).isEqualTo(d.spotHours());
+        assertThat(d.buckets().stream().mapToDouble(b -> b.onDemand() * 0.25).sum()).isEqualTo(d.onDemandHours());
+        assertThat(d.groupSeries()).singleElement().satisfies(s -> assertThat(s.buckets()).hasSize(96));
+    }
+    @Test
+    void bucketSizeFollowsTheRangeLength() {
+        Instant from = Instant.parse("2026-11-20T00:00:00Z");
+        assertThat(AnalyticsInsightsController.bucketMinutesFor(from, from.plus(2, java.time.temporal.ChronoUnit.DAYS))).isEqualTo(15);
+        assertThat(AnalyticsInsightsController.bucketMinutesFor(from, from.plus(3, java.time.temporal.ChronoUnit.DAYS))).isEqualTo(60);
+        assertThat(AnalyticsInsightsController.bucketMinutesFor(from, from.plus(7, java.time.temporal.ChronoUnit.DAYS))).isEqualTo(60);
+        assertThat(AnalyticsInsightsController.bucketMinutesFor(from, from.plus(30, java.time.temporal.ChronoUnit.DAYS))).isEqualTo(360);
+        assertThat(AnalyticsInsightsController.bucketMinutesFor(from, from.plus(60, java.time.temporal.ChronoUnit.DAYS))).isEqualTo(1440);
+        Instant to = from.plus(30, java.time.temporal.ChronoUnit.DAYS);
+        AnalyticsInsightsDto d = AnalyticsInsightsController.compute(from, to, to.plusSeconds(60), List.of(), List.of(), List.of(), List.of(), true);
+        assertThat(d.bucketMinutes()).isEqualTo(360);
+    }
+    @Test
+    void noLifecycleIsUnclassifiedAndNoTypeUsesTheNotRecordedLabelNeverUnknown() {
+        List<Interval> iv = List.of(
+                new Interval(G, null, "spot", Instant.parse("2026-12-21T00:00:00Z"), Instant.parse("2026-12-21T02:00:00Z")),
+                new Interval(G, "m5.large", null, Instant.parse("2026-12-21T00:00:00Z"), Instant.parse("2026-12-21T03:00:00Z")));
+        AnalyticsInsightsDto d = AnalyticsInsightsController.compute(FROM, TO, NOW, List.of(), iv, List.of(), List.of(), true);
+        assertThat(d.spotHours()).isEqualTo(2.0);
+        assertThat(d.onDemandHours()).isZero();
+        assertThat(d.unclassifiedHours()).isEqualTo(3.0);
+        assertThat(d.mix()).extracting(m -> m.instanceType()).containsExactly("Type not recorded").doesNotContain("unknown");
+    }
+    @Test
+    void theHeatmapLabelsEventsWithNoTypeOrZoneAsNotRecorded() {
+        List<EventRow> evs = List.of(ev("INTERRUPTION_WARNING", null, null, "2026-12-22T07:43:00Z", "EVENT"));
+        AnalyticsInsightsDto d = AnalyticsInsightsController.compute(FROM, TO, NOW, evs, List.of(), List.of(), List.of(), true);
+        assertThat(d.heatmap()).singleElement().satisfies(c -> {
+            assertThat(c.instanceType()).isEqualTo("Type not recorded");
+            assertThat(c.zone()).isEqualTo("Zone not recorded");
+        });
+    }
+    @Test
+    void goneAndRevertedGroupsHaveNoCurrentCountButAnActiveGroupKeepsIt() {
+        AnalyticsInsightsController c = new AnalyticsInsightsController(mock(CloudAccountAccessService.class),
+                mock(SpotGroupRepository.class), mock(JdbcTemplate.class), new ObjectMapper(), Clock.fixed(NOW, ZoneOffset.UTC), null);
+        java.util.List<com.xammer.cloud.domain.autospotting.SpotGroup> gs = new java.util.ArrayList<>();
+        for (com.xammer.cloud.domain.autospotting.GroupState st : new com.xammer.cloud.domain.autospotting.GroupState[] {
+                com.xammer.cloud.domain.autospotting.GroupState.GONE, com.xammer.cloud.domain.autospotting.GroupState.REVERTED,
+                com.xammer.cloud.domain.autospotting.GroupState.FAILED, com.xammer.cloud.domain.autospotting.GroupState.ACTIVE}) {
+            com.xammer.cloud.domain.autospotting.SpotGroup g = new com.xammer.cloud.domain.autospotting.SpotGroup();
+            g.setId(UUID.randomUUID());
+            g.setGroupKey("ap-south-1/" + st.name());
+            g.setState(st);
+            g.setLastCapacity("{\"spot\":2,\"onDemand\":1}");
+            g.setLastReconciledAt(Instant.parse("2026-12-22T11:55:00Z"));
+            gs.add(g);
+        }
+        AnalyticsInsightsDto base = AnalyticsInsightsController.compute(FROM, TO, NOW, List.of(), List.of(), List.of(), gs, true);
+        AnalyticsInsightsDto d = c.withGroups(base, gs, java.util.Map.of(), java.util.Map.of(), null);
+        for (var row : d.groups()) {
+            if ("ACTIVE".equals(row.state())) {
+                assertThat(row.spotNow()).isEqualTo(2L);
+                assertThat(row.onDemandNow()).isEqualTo(1L);
+                assertThat(row.capacityAsOf()).isEqualTo(Instant.parse("2026-12-22T11:55:00Z"));
+            } else {
+                assertThat(row.spotNow()).as(row.state()).isNull();
+                assertThat(row.onDemandNow()).as(row.state()).isNull();
+            }
+        }
+    }
 }

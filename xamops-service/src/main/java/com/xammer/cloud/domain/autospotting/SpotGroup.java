@@ -137,6 +137,9 @@ public class SpotGroup {
     @Column(name = "last_capacity", columnDefinition = "jsonb")
     private String lastCapacity;
 
+    /** The platform of the group's instances (for example {@code Linux/UNIX}); written by the sweep's instance index only. */
+    @Column(name = "platform_details", length = 64, insertable = false, updatable = false)
+    private String platformDetails;
     @Column(name = "reconcile_hint_at")
     private Instant reconcileHintAt;
 

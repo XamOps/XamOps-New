@@ -50,7 +50,7 @@ public class AnalyticsController {
     static final int DEFAULT_DAYS = 30;
     static final int MAX_DAYS = 92;
 
-    private static final String UNKNOWN_TYPE = "unknown";
+    static final String NO_INSTANCE = "No instance (launch failed)";
 
     private final CloudAccountAccessService accountAccessService;
     private final SpotGroupRepository groups;
@@ -101,9 +101,11 @@ public class AnalyticsController {
                         new Figures(null, null, Map.of(), null, null, null), List.of()));
             }
             Map<UUID, Map<String, Acc>> perGroupType = new HashMap<>();
-            for (Object[] r : events.countByGroupAndType(ids, fromInstant, toInstant)) {
+            for (Object[] r : events.countByGroupAndResolvedType(ids, fromInstant, toInstant)) {
                 UUID groupId = (UUID) r[0];
-                String type = r[2] == null || ((String) r[2]).isBlank() ? UNKNOWN_TYPE : (String) r[2];
+                String type = r[2] == null || ((String) r[2]).isBlank()
+                        ? ("LAUNCH_FAILED".equals(r[1]) ? NO_INSTANCE : AnalyticsEventRows.TYPE_NOT_RECORDED)
+                        : (String) r[2];
                 perGroupType.computeIfAbsent(groupId, k -> new TreeMap<>())
                         .computeIfAbsent(type, k -> new Acc())
                         .add((String) r[1], (String) r[3], (String) r[4], ((Number) r[5]).longValue());

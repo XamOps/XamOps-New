@@ -76,7 +76,7 @@ class AnalyticsControllerTest {
     void aTrackedAccountCountsPerGroupAndTypeWithClassifiedFailuresAndASuccessRate() {
         account();
         when(events.existsByGroupIdIn(any(Collection.class))).thenReturn(true);
-        when(events.countByGroupAndType(any(Collection.class), any(), any())).thenReturn(List.of(
+        when(events.countByGroupAndResolvedType(any(Collection.class), any(), any())).thenReturn(List.of(
                 row(g1, "LAUNCH", "m5.large", "spot", null, 9),
                 row(g1, "LAUNCH", "m5.large", "on-demand", null, 4),
                 row(g1, "LAUNCH_FAILED", "m5.large", null, "SPOT_CAPACITY", 1),
@@ -99,7 +99,7 @@ class AnalyticsControllerTest {
     void spotLaunchWithTypeIsCountedAndOnDemandIsNot() {
         account();
         when(events.existsByGroupIdIn(any(Collection.class))).thenReturn(true);
-        when(events.countByGroupAndType(any(Collection.class), any(), any())).thenReturn(List.of(
+        when(events.countByGroupAndResolvedType(any(Collection.class), any(), any())).thenReturn(List.of(
                 row(g1, "LAUNCH", "c5a.large", "spot", null, 1),
                 row(g1, "LAUNCH", "m5.large", "on-demand", null, 1)));
         AnalyticsDto dto = controller.analytics(ACCOUNT_ID, null, null, user).getBody();
@@ -109,10 +109,25 @@ class AnalyticsControllerTest {
                 .containsExactlyInAnyOrder("c5a.large", "m5.large").doesNotContain("unknown");
     }
     @Test
+    void rowsWithNoTypeGetAnExplicitLabelNeverUnknown() {
+        account();
+        when(events.existsByGroupIdIn(any(Collection.class))).thenReturn(true);
+        when(events.countByGroupAndResolvedType(any(Collection.class), any(), any())).thenReturn(List.of(
+                row(g1, "LAUNCH_FAILED", null, null, "SPOT_CAPACITY", 2),
+                row(g1, "INTERRUPTION_WARNING", null, null, null, 1),
+                row(g1, "INTERRUPTION_WARNING", "c5.large", null, null, 1)));
+        AnalyticsDto dto = controller.analytics(ACCOUNT_ID, null, null, user).getBody();
+        assertThat(dto.groups().get(0).byType()).extracting(t -> t.instanceType())
+                .containsExactlyInAnyOrder("No instance (launch failed)", "Type not recorded", "c5.large")
+                .doesNotContain("unknown");
+        assertThat(dto.groups().get(0).figures().launchFailures()).isEqualTo(2);
+        assertThat(dto.groups().get(0).figures().interruptions()).isEqualTo(2);
+    }
+    @Test
     void trackedWithNothingInTheRangeIsZeroCountsAndNoRate() {
         account();
         when(events.existsByGroupIdIn(any(Collection.class))).thenReturn(true);
-        when(events.countByGroupAndType(any(Collection.class), any(), any())).thenReturn(List.of());
+        when(events.countByGroupAndResolvedType(any(Collection.class), any(), any())).thenReturn(List.of());
         AnalyticsDto dto = controller.analytics(ACCOUNT_ID, null, null, user).getBody();
         assertThat(dto.notTracked()).isEmpty();
         assertThat(dto.totals().spotLaunches()).isZero();

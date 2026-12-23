@@ -48,6 +48,23 @@ class AwsGroupStatusReaderTest {
     }
 
     @Test
+    void terminatedAndShuttingDownInstancesAreNotCounted() {
+        FakeAws aws = new FakeAws().happyPath(FakeAws.asg("web-asg").build());
+        doReturn(DescribeInstancesResponse.builder().reservations(Reservation.builder().instances(
+                Instance.builder().instanceId("i-1").instanceLifecycle("spot")
+                        .state(software.amazon.awssdk.services.ec2.model.InstanceState.builder().name("running").build()).build(),
+                Instance.builder().instanceId("i-2")
+                        .state(software.amazon.awssdk.services.ec2.model.InstanceState.builder().name("running").build()).build(),
+                Instance.builder().instanceId("i-3")
+                        .state(software.amazon.awssdk.services.ec2.model.InstanceState.builder().name("terminated").build()).build(),
+                Instance.builder().instanceId("i-4")
+                        .state(software.amazon.awssdk.services.ec2.model.InstanceState.builder().name("shutting-down").build()).build())
+                .build()).build()).when(aws.ec2).describeInstances(any(DescribeInstancesRequest.class));
+        GroupStatus status = reader.read(aws.view(), "web-asg");
+        assertThat(status.capacityJson()).contains("\"spot\":1").contains("\"onDemand\":1");
+        assertThat(status.healthJson()).doesNotContain("\"id\":\"i-3\"").doesNotContain("\"id\":\"i-4\"");
+    }
+    @Test
     void healthJsonCarriesInstanceFacts() {
         FakeAws aws = new FakeAws().happyPath(FakeAws.asg("web-asg").build());
         doReturn(DescribeInstancesResponse.builder().reservations(Reservation.builder().instances(

@@ -72,6 +72,18 @@ public final class InstanceEventSql {
         });
         return written == null ? 0 : written;
     }
+    /**
+     * Fill the type, zone and lifecycle of an existing row of this instance and event, from the sweep's facts. Never
+     * inserts (so an instance launched before XamOps managed the group does not become a launch) and never changes
+     * {@code occurred_at}. Returns the rows updated.
+     */
+    public static int enrichOnly(JdbcTemplate jdbc, UUID groupId, String eventType, String instanceId,
+                                 String instanceType, String zone, String lifecycle) {
+        Timestamp now = Timestamp.from(Instant.now());
+        return jdbc.update(ENRICH, instanceType, lifecycle, zone, instanceId, "SWEEP", now, "SWEEP", "SWEEP", groupId,
+                eventType, "inst:" + instanceId, instanceId);
+    }
+
     /** True for the event types that describe one instance and are merged by instance. */
     public static boolean isInstanceEvent(String eventType) {
         return "LAUNCH".equals(eventType) || "TERMINATE".equals(eventType);

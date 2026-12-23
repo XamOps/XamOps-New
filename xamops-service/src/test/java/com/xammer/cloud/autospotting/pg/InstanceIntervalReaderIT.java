@@ -37,7 +37,18 @@ class InstanceIntervalReaderIT {
                 + " config_mode, state_changed_at, created_by, created_at, updated_at)"
                 + " VALUES (?, 'AWS', ?, 1, ?, ?, 'MANAGED', now(), 't', now(), now())", id, account, key,
                 GroupState.ACTIVE.name());
+        plan(id, "2026-11-01T00:00:00Z");
         return id;
+    }
+
+    private void plan(UUID group, String confirmedAt) {
+        jdbc.update("INSERT INTO spot_plan (id, group_id, cloud_account_id, kind, status, from_state, version,"
+                + " schema_version, live_fingerprint, body, requires_full_spot_optin, warning_ids, dry_run,"
+                + " created_by, created_at, expires_at, confirmed_at)"
+                + " VALUES (?, ?, 1, 'ENABLE', 'CONFIRMED', 'UNMANAGED', 1, 1, 'fp', CAST('{}' AS jsonb), false,"
+                + " CAST('[]' AS jsonb), false, 'tester', ?, ?, ?)", UUID.randomUUID(), group,
+                java.sql.Timestamp.from(Instant.parse(confirmedAt)), java.sql.Timestamp.from(Instant.parse(confirmedAt).plusSeconds(900)),
+                java.sql.Timestamp.from(Instant.parse(confirmedAt)));
     }
 
     private void event(UUID g, String type, String id, String instanceType, String lifecycle, String at) {
@@ -102,5 +113,41 @@ class InstanceIntervalReaderIT {
                 + " recorded_at) VALUES ('AWS', ?, 'LAUNCH', 'act-1', ?, 'EVENT', now())", mine,
                 Timestamp.from(Instant.parse("2026-12-22T10:00:00Z")));
         assertThat(reader.read(1L, SINCE, UNTIL)).isEmpty();
+    }
+    @Test
+    void startsAtTheManagedSinceTimeAndDropsIntervalsThatEndedBeforeIt() {
+        UUID g = UUID.randomUUID();
+        jdbc.update("INSERT INTO spot_group (id, provider, cloud_account_id, client_id, group_key, state,"
+                + " config_mode, state_changed_at, created_by, created_at, updated_at)"
+                + " VALUES (?, 'AWS', 1, 1, 'ap-south-1/late', 'ACTIVE', 'MANAGED', now(), 't', now(), now())", g);
+        plan(g, "2026-12-22T12:00:00Z");
+        event(g, "LAUNCH", "i-before", null, null, "2026-12-22T10:00:00Z");   // running when management began
+        event(g, "LAUNCH", "i-gone", null, null, "2026-12-22T09:00:00Z");
+        event(g, "TERMINATE", "i-gone", null, null, "2026-12-22T11:00:00Z");   // ended before management
+        List<Interval> rows = reader.read(1L, SINCE, UNTIL).stream().filter(r -> r.groupId().equals(g)).toList();
+        assertThat(rows).singleElement().satisfies(r -> {
+            assertThat(r.instanceId()).isEqualTo("i-before");
+            assertThat(r.start()).isEqualTo(Instant.parse("2026-12-22T12:00:00Z"));
+        });
+    }
+    @Test
+    void aGroupThatWasNeverManagedHasNoIntervals() {
+        UUID g = UUID.randomUUID();
+        jdbc.update("INSERT INTO spot_group (id, provider, cloud_account_id, client_id, group_key, state,"
+                + " config_mode, state_changed_at, created_by, created_at, updated_at)"
+                + " VALUES (?, 'AWS', 1, 1, 'ap-south-1/never', 'PLANNED', 'MANAGED', now(), 't', now(), now())", g);
+        event(g, "LAUNCH", "i-x", "c5a.large", "spot", "2026-12-22T10:00:00Z");
+        assertThat(reader.read(1L, SINCE, UNTIL)).extracting(Interval::groupId).doesNotContain(g);
+    }
+    @Test
+    void anOpenIntervalOfAGoneGroupStopsAtTheTransitionToGone() {
+        event(mine, "LAUNCH", "i-1", "c5a.large", "spot", "2026-12-22T10:00:00Z");
+        jdbc.update("UPDATE spot_group SET state = 'GONE' WHERE id = ?", mine);
+        jdbc.update("INSERT INTO spot_group_transition (group_id, from_state, to_state, reason_code, actor_type,"
+                + " occurred_at, effective_at) VALUES (?, 'ACTIVE', 'GONE', 'DELETED', 'SYSTEM', ?, ?)", mine,
+                java.sql.Timestamp.from(Instant.parse("2026-12-22T15:00:00Z")),
+                java.sql.Timestamp.from(Instant.parse("2026-12-22T15:00:00Z")));
+        Interval i = reader.read(1L, SINCE, UNTIL).stream().filter(r -> r.groupId().equals(mine)).findFirst().orElseThrow();
+        assertThat(i.end()).isEqualTo(Instant.parse("2026-12-22T15:00:00Z"));
     }
 }

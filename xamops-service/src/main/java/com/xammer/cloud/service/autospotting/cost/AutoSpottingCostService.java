@@ -298,7 +298,7 @@ public class AutoSpottingCostService {
     private Platform platformOf(SpotGroup g) {
         String health = g.getHealthState();
         if (health == null || health.isBlank()) {
-            return Platform.UNKNOWN;
+            return storedPlatform(g);
         }
         try {
             JsonNode facts = mapper.readTree(health).path("instanceFacts");
@@ -313,7 +313,13 @@ public class AutoSpottingCostService {
         } catch (Exception e) {
             log.debug("cost view: unreadable health JSON of group {} ({})", g.getId(), e.toString());
         }
-        return Platform.UNKNOWN;
+        return storedPlatform(g);
+    }
+
+    /** The platform the sweep last recorded for the group; used when no live instance carries one. */
+    private static Platform storedPlatform(SpotGroup g) {
+        String details = g.getPlatformDetails();
+        return details == null || details.isBlank() ? Platform.UNKNOWN : AwsEstimatePriceService.platformOf(details);
     }
 
     private Map<PriceKey, Quote> price(CloudAccount account, Set<PriceKey> keys) {
@@ -382,6 +388,8 @@ public class AutoSpottingCostService {
         BigDecimal onDemand = BigDecimal.ZERO;
         BigDecimal pay = BigDecimal.ZERO;
         String region = regionOf(g);
+        int noType = 0;
+        int noLifecycle = 0;
         for (Interval i : list) {
             BigDecimal h = hours(i, w, now);
             if (h.signum() == 0) {
@@ -391,10 +399,12 @@ public class AutoSpottingCostService {
                 return notPriced("Platform unknown", now);
             }
             if (i.type() == null) {
-                return notPriced("Instance type unknown for " + i.instanceId(), now);
+                noType++;
+                continue;
             }
             if (i.lifecycle() == null || i.lifecycle().isBlank()) {
-                return notPriced("Spot or On-Demand not known for " + i.instanceId(), now);
+                noLifecycle++;
+                continue;
             }
             Quote od = quotes.get(new PriceKey(region, null, i.type(), platform, "Shared"));
             if (od == null || od.rate() == null) {
@@ -413,6 +423,13 @@ public class AutoSpottingCostService {
             } else {
                 pay = pay.add(h.multiply(od.rate()));
             }
+        }
+        if (noType > 0 || noLifecycle > 0) {
+            // All or nothing (PD-21): one unpriceable instance makes the group NOT_PRICED, never a partial sum.
+            return notPriced(noType > 0
+                    ? noType + " instance" + (noType == 1 ? "" : "s") + " with no recorded type"
+                    : noLifecycle + " instance" + (noLifecycle == 1 ? "" : "s") + " with no recorded Spot or On-Demand",
+                    now);
         }
         return priced(onDemand, pay, null, now);
     }

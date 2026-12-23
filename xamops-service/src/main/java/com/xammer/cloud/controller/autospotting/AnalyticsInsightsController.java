@@ -8,7 +8,10 @@ import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.Day;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.GroupDay;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.GroupSeries;
+import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.Bucket;
 import com.xammer.cloud.service.autospotting.cost.AutoSpottingCostService;
+import com.xammer.cloud.service.autospotting.cost.InstanceIntervalReader;
+import com.xammer.cloud.service.autospotting.cost.ManagedSinceReader;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.EventRow;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.Fallback;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.GroupRow;
@@ -63,7 +66,11 @@ public class AnalyticsInsightsController {
     /** Above this many events in the range the tab says only the newest are listed; no count is capped. */
     static final int ROW_LIMIT = 20_000;
     static final int HEAT_EVENT_LIMIT = 20;
-    private static final String UNKNOWN = "unknown";
+    private static final String TYPE_NOT_RECORDED = AnalyticsEventRows.TYPE_NOT_RECORDED;
+    private static final String ZONE_NOT_RECORDED = AnalyticsEventRows.ZONE_NOT_RECORDED;
+    /** States the reconciler sweep reads ({@code ReconcilerStore.SWEEP_ORDER}); only these have a current count. */
+    private static final Set<GroupState> SWEPT = java.util.EnumSet.of(GroupState.PLANNED, GroupState.APPLYING,
+            GroupState.ACTIVE, GroupState.DEGRADED, GroupState.FALLBACK, GroupState.PAUSED, GroupState.REVERTING);
     private static final Set<String> SHOWN_EVENTS = Set.of("INTERRUPTION_WARNING", "PREEMPTION",
             "REBALANCE_RECOMMENDATION", "LAUNCH", "TERMINATE", "LAUNCH_FAILED", "FALLBACK_ENTER", "FALLBACK_EXIT");
     private final CloudAccountAccessService access;
@@ -72,13 +79,23 @@ public class AnalyticsInsightsController {
     private final ObjectMapper mapper;
     private final Clock clock;
     private final AutoSpottingCostService cost;
+    private final InstanceIntervalReader intervals;
+    private final ManagedSinceReader managed;
     @Autowired
     public AnalyticsInsightsController(CloudAccountAccessService access, SpotGroupRepository groups, JdbcTemplate jdbc,
-                                       @Qualifier("objectMapper") ObjectMapper mapper, AutoSpottingCostService cost) {
-        this(access, groups, jdbc, mapper, Clock.systemUTC(), cost);
+                                       @Qualifier("objectMapper") ObjectMapper mapper, AutoSpottingCostService cost,
+                                       InstanceIntervalReader intervals, ManagedSinceReader managed) {
+        this(access, groups, jdbc, mapper, Clock.systemUTC(), cost, intervals, managed);
     }
     AnalyticsInsightsController(CloudAccountAccessService access, SpotGroupRepository groups, JdbcTemplate jdbc,
                                 ObjectMapper mapper, Clock clock, AutoSpottingCostService cost) {
+        this(access, groups, jdbc, mapper, clock, cost, new InstanceIntervalReader(jdbc), new ManagedSinceReader(jdbc));
+    }
+    AnalyticsInsightsController(CloudAccountAccessService access, SpotGroupRepository groups, JdbcTemplate jdbc,
+                                ObjectMapper mapper, Clock clock, AutoSpottingCostService cost,
+                                InstanceIntervalReader intervals, ManagedSinceReader managed) {
+        this.intervals = intervals;
+        this.managed = managed;
         this.cost = cost;
         this.access = access;
         this.groups = groups;
@@ -93,16 +110,9 @@ public class AnalyticsInsightsController {
             @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @AuthenticationPrincipal ClientUserDetails user) {
         CloudAccount account = access.requireAccess(user, accountId);
-        LocalDate end = to != null ? to : LocalDate.now(clock.withZone(ZoneOffset.UTC));
-        LocalDate start = from != null ? from : end.minusDays(AnalyticsController.DEFAULT_DAYS - 1L);
-        if (start.isAfter(end)) {
-            throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CHECK_FAILED",
-                    "The start date must not be after the end date.");
-        }
-        if (ChronoUnit.DAYS.between(start, end) + 1 > AnalyticsController.MAX_DAYS) {
-            throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CHECK_FAILED",
-                    "The range can be at most " + AnalyticsController.MAX_DAYS + " days.");
-        }
+        LocalDate[] range = AnalyticsEventRows.range(from, to, clock);
+        LocalDate start = range[0];
+        LocalDate end = range[1];
         try (AutoSpottingMdc.Scope ignored = AutoSpottingMdc.builder().cloudAccountId(account.getId()).open()) {
             Instant fromAt = start.atStartOfDay(ZoneOffset.UTC).toInstant();
             Instant toAt = end.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
@@ -117,41 +127,26 @@ public class AnalyticsInsightsController {
             Object[] ids = byId.keySet().toArray();
             Timestamp fromTs = Timestamp.from(fromAt);
             Timestamp toTs = Timestamp.from(toAt);
+            Map<UUID, Instant> since = managed.forGroups(byId.keySet());
             // The newest rows for the event list: the only capped read, one past the cap tells "more exist".
             List<EventRow> events = jdbc.query("SELECT id, group_id, event_type, instance_id, instance_type, zone,"
                             + " lifecycle, failure_class, occurred_at, source FROM spot_group_event WHERE group_id IN " + in
-                            + " AND occurred_at >= ? AND occurred_at < ? AND event_type IN " + SHOWN_IN
+                            + " AND occurred_at >= ? AND occurred_at < ? AND event_type IN " + AnalyticsEventRows.SHOWN_IN
                             + " ORDER BY occurred_at DESC, id DESC LIMIT " + (EVENT_LIMIT + 1),
-                    (rs, i) -> eventRow(rs, byId), append(ids, fromTs, toTs));
-            events = withLaunchFacts(events, in, ids);
+                    (rs, i) -> AnalyticsEventRows.row(rs, byId, since), append(ids, fromTs, toTs));
+            events = AnalyticsEventRows.withLaunchFacts(jdbc, events, in, ids);
             EventAgg agg = aggregates(in, ids, fromTs, toTs, byId);
             boolean anyEver = Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM spot_group_event"
                     + " WHERE group_id IN " + in + ")", Boolean.class, ids));
-            IntervalAcc acc = new IntervalAcc(fromAt, clock.instant().isBefore(toAt) ? clock.instant() : toAt);
+            IntervalAcc acc = new IntervalAcc(fromAt, clock.instant().isBefore(toAt) ? clock.instant() : toAt, toAt);
             Map<UUID, Set<String>> types = new HashMap<>();
-            jdbc.query("SELECT l.group_id, l.instance_type, l.lifecycle, l.occurred_at,"
-                            + " min(t.occurred_at) FROM spot_group_event l LEFT JOIN spot_group_event t"
-                            + " ON t.group_id = l.group_id AND t.instance_id = l.instance_id"
-                            + " AND t.event_type = 'TERMINATE' AND t.occurred_at >= l.occurred_at"
-                            + " WHERE l.group_id IN " + in + " AND l.event_type = 'LAUNCH' AND l.instance_id IS NOT NULL"
-                            + " AND l.occurred_at < ? GROUP BY l.id, l.group_id, l.instance_type, l.lifecycle, l.occurred_at"
-                            + " HAVING min(t.occurred_at) IS NULL OR min(t.occurred_at) >= ?",
-                    (RowCallbackHandler) rs -> {
-                        Timestamp ended = rs.getTimestamp(5);
-                        Interval iv = new Interval(rs.getObject("group_id", UUID.class), rs.getString("instance_type"),
-                                rs.getString("lifecycle"), rs.getTimestamp("occurred_at").toInstant(),
-                                ended == null ? null : ended.toInstant());
-                        acc.add(iv);
-                        addType(types, iv);
-                    }, append(ids, toTs, fromTs));
-            List<Transition> transitions = jdbc.query("SELECT group_id, to_state, effective_at, LEAD(effective_at)"
-                            + " OVER (PARTITION BY group_id ORDER BY effective_at, id) FROM spot_group_transition"
-                            + " WHERE group_id IN " + in,
-                    (rs, i) -> {
-                        Timestamp next = rs.getTimestamp(4);
-                        return new Transition(rs.getObject("group_id", UUID.class), rs.getString("to_state"), rs.getTimestamp("effective_at").toInstant(),
-                                next == null ? null : next.toInstant());
-                    }, ids);
+            // One interval source for cost and analytics: clipped to the managed period, capped for groups that left it.
+            for (InstanceIntervalReader.Interval r : intervals.read(account.getId(), fromAt, toAt)) {
+                Interval iv = new Interval(r.groupId(), r.type(), r.lifecycle(), r.start(), r.end());
+                acc.add(iv);
+                addType(types, iv);
+            }
+            List<Transition> transitions = AnalyticsEventRows.transitions(jdbc, in, ids);
             boolean capped = events.size() > EVENT_LIMIT;
             List<EventRow> listed = capped ? events.subList(0, EVENT_LIMIT) : events;
             AnalyticsInsightsDto base = compute(fromAt, toAt, clock.instant(), agg, listed, acc, transitions,
@@ -172,8 +167,6 @@ public class AnalyticsInsightsController {
         }
     }
 
-    private static final String SHOWN_IN = "('INTERRUPTION_WARNING','PREEMPTION','REBALANCE_RECOMMENDATION','LAUNCH',"
-            + "'TERMINATE','LAUNCH_FAILED','FALLBACK_ENTER','FALLBACK_EXIT')";
     /**
      * Interruption and rebalance rows with the type and zone of the instance's LAUNCH row filled in when the event
      * carries only the instance id (the heatmap would otherwise collapse into unknown|unknown).
@@ -188,15 +181,6 @@ public class AnalyticsInsightsController {
             + " e.lifecycle, e.failure_class, e.occurred_at, e.source FROM spot_group_event e WHERE e.group_id IN %s"
             + " AND e.occurred_at >= ? AND e.occurred_at < ? AND e.event_type IN"
             + " ('INTERRUPTION_WARNING','PREEMPTION','REBALANCE_RECOMMENDATION')) ";
-
-    private static EventRow eventRow(java.sql.ResultSet rs, Map<UUID, SpotGroup> byId) throws java.sql.SQLException {
-        UUID gid = rs.getObject("group_id", UUID.class);
-        String type = rs.getString("event_type");
-        return new EventRow(rs.getLong("id"), rs.getTimestamp("occurred_at").toInstant(), gid,
-                byId.get(gid).getGroupKey(), type, outcome(type, rs.getString("lifecycle"),
-                rs.getString("failure_class")), rs.getString("instance_id"),
-                rs.getString("instance_type"), rs.getString("zone"), rs.getString("lifecycle"), rs.getString("source"));
-    }
 
     /**
      * Every count over the whole range by SQL {@code GROUP BY}, with no row cap, so a KPI always equals the table
@@ -213,8 +197,8 @@ public class AnalyticsInsightsController {
                     int slot = "REBALANCE_RECOMMENDATION".equals(type) ? 1 : 0;
                     long n = rs.getLong(5);
                     counts.computeIfAbsent(rs.getString(1), k -> new long[2])[slot] += n;
-                    String key = (rs.getString(3) == null ? UNKNOWN : rs.getString(3)) + "|"
-                            + (rs.getString(4) == null ? UNKNOWN : rs.getString(4));
+                    String key = (rs.getString(3) == null ? TYPE_NOT_RECORDED : rs.getString(3)) + "|"
+                            + (rs.getString(4) == null ? ZONE_NOT_RECORDED : rs.getString(4));
                     heat.computeIfAbsent(key, k -> new long[2])[slot] += n;
                 }, args);
         Map<String, List<HeatEvent>> heatEvents = new TreeMap<>();
@@ -224,15 +208,18 @@ public class AnalyticsInsightsController {
                         + " ORDER BY occurred_at DESC, id DESC",
                 (RowCallbackHandler) rs -> {
                     String type = rs.getString(1);
-                    String key = (rs.getString(2) == null ? UNKNOWN : rs.getString(2)) + "|"
-                            + (rs.getString(3) == null ? UNKNOWN : rs.getString(3));
+                    String key = (rs.getString(2) == null ? TYPE_NOT_RECORDED : rs.getString(2)) + "|"
+                            + (rs.getString(3) == null ? ZONE_NOT_RECORDED : rs.getString(3));
                     heatEvents.computeIfAbsent(key, k -> new ArrayList<>()).add(new HeatEvent(
                             rs.getTimestamp(4).toInstant(), type, outcome(type, rs.getString(6), rs.getString(7)),
                             rs.getString(5)));
                 }, args);
         long[] launch = new long[4]; // spot launches, launch failures, delivered, all rows
-        jdbc.query("SELECT count(*) FILTER (WHERE event_type = 'LAUNCH' AND lower(lifecycle) = 'spot'),"
-                        + " count(*) FILTER (WHERE event_type = 'LAUNCH_FAILED'),"
+        // Launches and failures before XamOps managed the group are not counted (PD-21): a never-managed group counts none.
+        String since = ManagedSinceReader.subselect("spot_group_event.group_id");
+        jdbc.query("SELECT count(*) FILTER (WHERE event_type = 'LAUNCH' AND lower(lifecycle) = 'spot'"
+                        + " AND occurred_at >= " + since + "),"
+                        + " count(*) FILTER (WHERE event_type = 'LAUNCH_FAILED' AND occurred_at >= " + since + "),"
                         + " count(*) FILTER (WHERE source = 'EVENT'), count(*) FROM spot_group_event"
                         + " WHERE group_id IN " + in + " AND occurred_at >= ? AND occurred_at < ?",
                 (RowCallbackHandler) rs -> {
@@ -243,76 +230,18 @@ public class AnalyticsInsightsController {
         return new EventAgg(counts, heat, heatEvents, launch[0], launch[1], launch[2] > 0, launch[3] > ROW_LIMIT);
     }
 
-    /**
-     * Interruption and rebalance events from AWS carry only the instance id; take the type and zone from the
-     * instance's LAUNCH row so the heatmap does not collapse into unknown|unknown. Read failure keeps the rows as is.
-     */
-    private List<EventRow> withLaunchFacts(List<EventRow> events, String in, Object[] ids) {
-        java.util.Set<String> missing = new java.util.LinkedHashSet<>();
-        for (EventRow e : events) {
-            if (e.instanceId() != null && (e.instanceType() == null || e.zone() == null)
-                    && ("INTERRUPTION_WARNING".equals(e.eventType()) || "REBALANCE_RECOMMENDATION".equals(e.eventType()))) {
-                missing.add(e.instanceId());
-            }
-        }
-        if (missing.isEmpty()) {
-            return events;
-        }
-        try {
-            String inst = "(" + String.join(",", java.util.Collections.nCopies(missing.size(), "?")) + ")";
-            Map<String, String[]> facts = new java.util.HashMap<>();
-            jdbc.query("SELECT instance_id, instance_type, zone FROM spot_group_event WHERE group_id IN " + in
-                            + " AND event_type = 'LAUNCH' AND instance_id IN " + inst + " ORDER BY occurred_at",
-                    (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
-                        String[] f = facts.computeIfAbsent(rs.getString(1), k -> new String[2]);
-                        if (rs.getString(2) != null) {
-                            f[0] = rs.getString(2);
-                        }
-                        if (rs.getString(3) != null) {
-                            f[1] = rs.getString(3);
-                        }
-                    }, append(ids, missing.toArray()));
-            return enrich(events, facts);
-        } catch (Exception e) {
-            return events;
-        }
-    }
-
     /** The events with a missing type or zone filled from {@code facts} (instance id to {type, zone}). */
     static List<EventRow> enrich(List<EventRow> events, Map<String, String[]> facts) {
-        List<EventRow> out = new ArrayList<>(events.size());
-        for (EventRow e : events) {
-            String[] f = e.instanceId() == null ? null : facts.get(e.instanceId());
-            if (f == null || (e.instanceType() != null && e.zone() != null)) {
-                out.add(e);
-                continue;
-            }
-            out.add(new EventRow(e.id(), e.occurredAt(), e.groupId(), e.groupKey(), e.eventType(), e.outcome(),
-                    e.instanceId(), e.instanceType() == null ? f[0] : e.instanceType(),
-                    e.zone() == null ? f[1] : e.zone(), e.lifecycle(), e.source()));
-        }
-        return out;
+        return AnalyticsEventRows.enrich(events, facts);
     }
 
     private static Object[] append(Object[] ids, Object... more) {
-        Object[] out = java.util.Arrays.copyOf(ids, ids.length + more.length);
-        System.arraycopy(more, 0, out, ids.length, more.length);
-        return out;
+        return AnalyticsEventRows.append(ids, more);
     }
+
     /** What a received event meant, in words. */
     static String outcome(String type, String lifecycle, String failureClass) {
-        return switch (type) {
-            case "INTERRUPTION_WARNING" -> "Interruption warning (2 minutes notice)";
-            case "PREEMPTION" -> "Preempted";
-            case "REBALANCE_RECOMMENDATION" -> "Rebalance recommended";
-            case "LAUNCH" -> "spot".equalsIgnoreCase(lifecycle) ? "Spot instance launched"
-                    : "on-demand".equalsIgnoreCase(lifecycle) ? "On-Demand instance launched" : "Instance launched";
-            case "TERMINATE" -> "Instance terminated";
-            case "FALLBACK_ENTER" -> "Fell back to On-Demand";
-            case "FALLBACK_EXIT" -> "Back on Spot";
-            case "LAUNCH_FAILED" -> "Launch failed" + (failureClass == null ? "" : " (" + failureClass + ")");
-            default -> type;
-        };
+        return AnalyticsEventRows.outcome(type, lifecycle, failureClass);
     }
     /** One launched instance and when it ended ({@code null}: still running). */
     record Interval(UUID groupId, String instanceType, String lifecycle, Instant start, Instant end) {
@@ -325,26 +254,55 @@ public class AnalyticsInsightsController {
     static AnalyticsInsightsDto compute(Instant from, Instant to, Instant now, List<EventRow> events,
                                         List<Interval> intervals, List<Transition> transitions,
                                         List<SpotGroup> accountGroups, boolean anyEver) {
-        IntervalAcc acc = new IntervalAcc(from, now.isBefore(to) ? now : to);
+        IntervalAcc acc = new IntervalAcc(from, now.isBefore(to) ? now : to, to);
         intervals.forEach(acc::add);
         EventAgg agg = aggregate(events);
         return compute(from, to, now, agg.withTruncated(events.size() >= ROW_LIMIT), events, acc, transitions,
                 accountGroups, anyEver);
     }
 
-    /** Hours per lifecycle, day, type and group, added one launched instance at a time (no list is held). */
+    /** The bucket size for a range of whole UTC days: 15 minutes up to 2 days, then 1 hour, 6 hours and 1 day. */
+    static int bucketMinutesFor(Instant from, Instant to) {
+        long days = Math.max(1, ChronoUnit.DAYS.between(from, to));
+        return days <= 2 ? 15 : days <= 7 ? 60 : days <= 31 ? 360 : 1440;
+    }
+
+    /**
+     * Hours per lifecycle, day, time bucket, type and group, added one launched instance at a time (no list is held).
+     * An interval with no recorded lifecycle adds to {@code unclassifiedHours} only, never to Spot or On-Demand.
+     */
     static final class IntervalAcc {
         final Instant from;
         final Instant limit;
+        final int bucketMinutes;
+        final int bucketCount;
         final Map<String, double[]> perDay = new TreeMap<>(); // day -> spot hours, on-demand hours
         final Map<String, Map<String, Double>> mix = new TreeMap<>();
         final Map<UUID, Map<String, double[]>> perGroupDay = new TreeMap<>();
+        final double[][] perBucket; // bucket -> spot hours, on-demand hours
+        final Map<UUID, double[][]> perGroupBucket = new TreeMap<>();
         double spotHours;
         double odHours;
+        double unclassifiedHours;
 
+        /** Buckets cover the whole UTC days up to the end of the day of {@code limit}. */
         IntervalAcc(Instant from, Instant limit) {
+            this(from, limit, endOfDay(from, limit));
+        }
+
+        IntervalAcc(Instant from, Instant limit, Instant to) {
             this.from = from;
             this.limit = limit;
+            this.bucketMinutes = bucketMinutesFor(from, to);
+            long sizeMs = bucketMinutes * 60_000L;
+            this.bucketCount = (int) Math.max(1, (Duration.between(from, to).toMillis() + sizeMs - 1) / sizeMs);
+            this.perBucket = new double[bucketCount][2];
+        }
+
+        private static Instant endOfDay(Instant from, Instant limit) {
+            Instant end = limit.atZone(ZoneOffset.UTC).toLocalDate().plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+            Instant min = from.plus(1, ChronoUnit.DAYS);
+            return end.isBefore(min) ? min : end;
         }
 
         void add(Interval iv) {
@@ -353,13 +311,18 @@ public class AnalyticsInsightsController {
             if (!e.isAfter(s)) {
                 return;
             }
-            String life = iv.lifecycle() == null || iv.lifecycle().isBlank() ? UNKNOWN : iv.lifecycle().toLowerCase();
-            String type = iv.instanceType() == null || iv.instanceType().isBlank() ? UNKNOWN : iv.instanceType();
+            String life = iv.lifecycle() == null || iv.lifecycle().isBlank() ? null : iv.lifecycle().toLowerCase();
+            String type = iv.instanceType() == null || iv.instanceType().isBlank() ? TYPE_NOT_RECORDED : iv.instanceType();
             double hours = Duration.between(s, e).toMillis() / 3_600_000.0;
+            int slot = "spot".equals(life) ? 0 : "on-demand".equals(life) ? 1 : -1;
+            if (slot < 0) {
+                unclassifiedHours += hours;
+                return;
+            }
             mix.computeIfAbsent(type, k -> new TreeMap<>()).merge(life, hours, Double::sum);
-            if ("spot".equals(life)) {
+            if (slot == 0) {
                 spotHours += hours;
-            } else if ("on-demand".equals(life)) {
+            } else {
                 odHours += hours;
             }
             Instant cursor = s;
@@ -368,22 +331,48 @@ public class AnalyticsInsightsController {
                 Instant dayEnd = dayStart.plus(1, ChronoUnit.DAYS);
                 Instant segEnd = e.isBefore(dayEnd) ? e : dayEnd;
                 double h = Duration.between(cursor, segEnd).toMillis() / 3_600_000.0;
-                double[] d = perDay.computeIfAbsent(dayStart.toString().substring(0, 10), k -> new double[2]);
-                double[] gd = iv.groupId() == null ? null : perGroupDay.computeIfAbsent(iv.groupId(), k -> new TreeMap<>())
-                        .computeIfAbsent(dayStart.toString().substring(0, 10), k -> new double[2]);
-                if ("spot".equals(life)) {
-                    d[0] += h;
-                    if (gd != null) {
-                        gd[0] += h;
-                    }
-                } else if ("on-demand".equals(life)) {
-                    d[1] += h;
-                    if (gd != null) {
-                        gd[1] += h;
-                    }
+                perDay.computeIfAbsent(dayStart.toString().substring(0, 10), k -> new double[2])[slot] += h;
+                if (iv.groupId() != null) {
+                    perGroupDay.computeIfAbsent(iv.groupId(), k -> new TreeMap<>())
+                            .computeIfAbsent(dayStart.toString().substring(0, 10), k -> new double[2])[slot] += h;
                 }
                 cursor = segEnd;
             }
+            long sizeMs = bucketMinutes * 60_000L;
+            int first = (int) (Duration.between(from, s).toMillis() / sizeMs);
+            int last = (int) ((Duration.between(from, e).toMillis() - 1) / sizeMs);
+            double[][] group = iv.groupId() == null ? null
+                    : perGroupBucket.computeIfAbsent(iv.groupId(), k -> new double[bucketCount][2]);
+            for (int b = Math.max(0, first); b <= Math.min(last, bucketCount - 1); b++) {
+                Instant bs = from.plusMillis(b * sizeMs);
+                Instant be = bs.plusMillis(sizeMs);
+                Instant os = s.isAfter(bs) ? s : bs;
+                Instant oe = e.isBefore(be) ? e : be;
+                if (!oe.isAfter(os)) {
+                    continue;
+                }
+                double h = Duration.between(os, oe).toMillis() / 3_600_000.0;
+                perBucket[b][slot] += h;
+                if (group != null) {
+                    group[b][slot] += h;
+                }
+            }
+        }
+
+        /** The average running instances per bucket; the last bucket is averaged over the part already elapsed. */
+        List<Bucket> buckets(double[][] hours) {
+            List<Bucket> out = new ArrayList<>();
+            long sizeMs = bucketMinutes * 60_000L;
+            for (int b = 0; b < bucketCount; b++) {
+                Instant bs = from.plusMillis(b * sizeMs);
+                Instant be = bs.plusMillis(sizeMs);
+                double covered = Duration.between(bs, limit.isBefore(be) ? limit : be).toMillis() / 3_600_000.0;
+                if (covered <= 0) {
+                    break;
+                }
+                out.add(new Bucket(bs, round3(hours[b][0] / covered), round3(hours[b][1] / covered)));
+            }
+            return out;
         }
     }
 
@@ -415,8 +404,8 @@ public class AnalyticsInsightsController {
             }
             String day = ev.occurredAt().toString().substring(0, 10);
             long[] c = counts.computeIfAbsent(day, k -> new long[2]);
-            String key = (ev.instanceType() == null ? UNKNOWN : ev.instanceType()) + "|"
-                    + (ev.zone() == null ? UNKNOWN : ev.zone());
+            String key = (ev.instanceType() == null ? TYPE_NOT_RECORDED : ev.instanceType()) + "|"
+                    + (ev.zone() == null ? ZONE_NOT_RECORDED : ev.zone());
             long[] h = heat.computeIfAbsent(key, k -> new long[2]);
             c[irq ? 0 : 1]++;
             h[irq ? 0 : 1]++;
@@ -476,28 +465,19 @@ public class AnalyticsInsightsController {
                 double[] v = byDay.getOrDefault(day, new double[2]);
                 gdays.add(new GroupDay(day, round(v[0] / covered), round(v[1] / covered)));
             });
-            series.add(new GroupSeries(gid, keyById.getOrDefault(gid, gid.toString()), gdays));
+            double[][] gb = acc.perGroupBucket.get(gid);
+            series.add(new GroupSeries(gid, keyById.getOrDefault(gid, gid.toString()), gdays,
+                    gb == null ? List.of() : acc.buckets(gb)));
         });
         series.sort(Comparator.comparing(GroupSeries::groupKey));
         long spotLaunches = agg.spotLaunches();
         long launchFailures = agg.launchFailures();
-        List<EventRow> fallbackEvents = new ArrayList<>();
-        long synthetic = 0;
-        long entries = 0;
+        List<EventRow> fallbackEvents = AnalyticsEventRows.fallbackRows(transitions, keyById, from, to);
+        long entries = fallbackEvents.stream().filter(e -> "FALLBACK_ENTER".equals(e.eventType())).count();
         double fallbackHours = 0;
         for (Transition t : transitions) {
             if (!GroupState.FALLBACK.name().equals(t.toState())) {
                 continue;
-            }
-            String gkey = keyById.getOrDefault(t.groupId(), "");
-            if (!t.at().isBefore(from) && t.at().isBefore(to)) {
-                entries++;
-                fallbackEvents.add(new EventRow(--synthetic, t.at(), t.groupId(), gkey, "FALLBACK_ENTER",
-                        outcome("FALLBACK_ENTER", null, null), null, null, null, null, "TRANSITION"));
-            }
-            if (t.next() != null && !t.next().isBefore(from) && t.next().isBefore(to)) {
-                fallbackEvents.add(new EventRow(--synthetic, t.next(), t.groupId(), gkey, "FALLBACK_EXIT",
-                        outcome("FALLBACK_EXIT", null, null), null, null, null, null, "TRANSITION"));
             }
             Instant s = t.at().isAfter(from) ? t.at() : from;
             Instant e = t.next() == null || t.next().isAfter(limit) ? limit : t.next();
@@ -516,7 +496,8 @@ public class AnalyticsInsightsController {
         long denominator = spotLaunches + launchFailures;
         return new AnalyticsInsightsDto(from, to, anyEver, delivered, truncated,
                 total == 0 ? null : Math.round(spotHours * 1000.0 / total) / 10.0, round(spotHours), round(odHours),
-                new Fallback(entries, round(fallbackHours)), days, cells, mixRows, List.of(), shown, spotLaunches,
+                round(acc.unclassifiedHours), new Fallback(entries, round(fallbackHours)), days, acc.bucketMinutes,
+                acc.buckets(acc.perBucket), cells, mixRows, List.of(), shown, spotLaunches,
                 launchFailures, denominator == 0 ? null : Math.round(spotLaunches * 1000.0 / denominator) / 10.0, series,
                 null);
     }
@@ -552,8 +533,10 @@ public class AnalyticsInsightsController {
         for (SpotGroup g : accountGroups) {
             Long spot = null;
             Long od = null;
+            // Only a group the sweep still reads has a current count; a GONE, REVERTED or FAILED group keeps its last
+            // stored counts forever, so they are not shown (null reads as "not tracked", never 0).
             try {
-                if (g.getLastCapacity() != null && !g.getLastCapacity().isBlank()) {
+                if (g.getState() != null && SWEPT.contains(g.getState()) && g.getLastCapacity() != null && !g.getLastCapacity().isBlank()) {
                     JsonNode n = mapper.readTree(g.getLastCapacity());
                     spot = n.hasNonNull("spot") ? n.get("spot").asLong() : null;
                     od = n.hasNonNull("onDemand") ? n.get("onDemand").asLong() : null;
@@ -563,15 +546,18 @@ public class AnalyticsInsightsController {
             }
             rows.add(new GroupRow(g.getId(), g.getGroupKey(), g.getState() == null ? null : g.getState().name(),
                     List.copyOf(types.getOrDefault(g.getId(), Set.of())), spot, od, lastIrq.get(g.getId()),
-                    g.getState() == GroupState.FALLBACK));
+                    g.getState() == GroupState.FALLBACK, g.getLastReconciledAt()));
         }
         rows.sort(Comparator.comparing(GroupRow::groupKey));
         return new AnalyticsInsightsDto(base.from(), base.to(), base.hasEvents(), base.eventsDelivered(),
-                base.truncated(), base.spotShare(), base.spotHours(), base.onDemandHours(), base.fallback(), base.days(),
-                base.heatmap(), base.mix(), rows, base.events(), base.spotLaunches(), base.launchFailures(),
+                base.truncated(), base.spotShare(), base.spotHours(), base.onDemandHours(), base.unclassifiedHours(),
+                base.fallback(), base.days(), base.bucketMinutes(), base.buckets(), base.heatmap(), base.mix(), rows, base.events(), base.spotLaunches(), base.launchFailures(),
                 base.successRate(), base.groupSeries(), range);
     }
     private static double round(double v) {
         return Math.round(v * 100.0) / 100.0;
+    }
+    private static double round3(double v) {
+        return Math.round(v * 1000.0) / 1000.0;
     }
 }

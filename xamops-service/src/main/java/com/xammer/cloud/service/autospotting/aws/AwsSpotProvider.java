@@ -608,7 +608,7 @@ public class AwsSpotProvider implements SpotProvider {
         }
         return out;
     }
-    private static ObjectNode currentNode(AwsGroupFacts g, boolean ownsPolicy) {
+    static ObjectNode currentNode(AwsGroupFacts g, boolean ownsPolicy) {
         ObjectNode n = JSON.createObjectNode();
         n.put("shape", g.mixedInstancesPolicy() ? "MIXED_INSTANCES_POLICY" : "LAUNCH_TEMPLATE");
         n.set("launchTemplate", spec(g.launchTemplate()));

@@ -2,6 +2,7 @@ package com.xammer.cloud.autospotting.pg;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xammer.cloud.domain.autospotting.GroupState;
 import com.xammer.cloud.domain.autospotting.SpotGroup;
+import com.xammer.cloud.service.autospotting.aws.InstanceEventSql;
 import com.xammer.cloud.service.autospotting.aws.AwsLaunchEventRecorder;
 import com.xammer.cloud.service.autospotting.aws.events.AwsEventStore;
 import com.xammer.cloud.service.autospotting.core.reconcile.GroupInstanceIndex;
@@ -200,5 +201,26 @@ class LaunchEventDedupeIT {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    void aSweepFactForAPreManagedInstanceFillsThePollRowAndInsertsNothing() {
+        Instant before = CREATED.minusSeconds(3600);
+        InstanceEventSql.upsert(jdbc, group, "LAUNCH", "act-1", "i-old", null, null, null, null, before, "POLL", SWEEP_AT);
+        jdbc.update("INSERT INTO spot_group_event (provider, group_id, event_type, event_key, instance_id, occurred_at,"
+                + " source, recorded_at) VALUES ('AWS', ?, 'INTERRUPTION_WARNING', 'w1', 'i-old', ?, 'EVENT', now())",
+                group, Timestamp.from(SWEEP_AT));
+        index.sync(spotGroup, health("i-old", "m5.large", "on-demand", before), SWEEP_AT);
+        List<Map<String, Object>> rows = launches();
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0)).containsEntry("instance_type", "m5.large").containsEntry("lifecycle", "on-demand")
+                .containsEntry("source", "POLL");
+        assertThat(jdbc.queryForObject("SELECT instance_type FROM spot_group_event WHERE event_type = 'INTERRUPTION_WARNING'",
+                String.class)).isEqualTo("m5.large");
+        // a pre-managed instance with no row at all gets none
+        index.sync(spotGroup, health("i-none", "m5.large", "on-demand", before), SWEEP_AT.plusSeconds(300));
+        assertThat(launches()).hasSize(1);
+        assertThat(jdbc.queryForObject("SELECT platform_details FROM spot_group WHERE id = ?", String.class, group))
+                .isEqualTo("Linux/UNIX");
     }
 }

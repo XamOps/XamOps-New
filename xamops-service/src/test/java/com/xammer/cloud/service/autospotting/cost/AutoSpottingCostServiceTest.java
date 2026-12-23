@@ -275,4 +275,36 @@ class AutoSpottingCostServiceTest {
         svc.view(account);
         org.mockito.Mockito.verify(groups, org.mockito.Mockito.times(1)).findByCloudAccountId(7L);
     }
+
+    @Test
+    void instancesWithNoRecordedTypeGiveOneCountedNotPricedReasonNeverAPartialSum() {
+        SpotGroup g = group("ap-south-1/web", Provider.AWS, LINUX);
+        CostViewDto v = view(List.of(g), List.of(
+                run(g, "i-1", "c5a.large", "ap-south-1a", "spot", "2026-12-23T00:00:00Z", null),
+                run(g, "i-2", null, null, "on-demand", "2026-12-23T00:00:00Z", null),
+                run(g, "i-3", null, null, "on-demand", "2026-12-23T00:00:00Z", null)));
+        Figure today = v.groups().get(0).periods().get(CostViewDto.TODAY);
+        assertThat(today.status()).isEqualTo("NOT_PRICED");
+        assertThat(today.reason()).isEqualTo("2 instances with no recorded type");
+        assertThat(today.youPay()).isNull();
+    }
+
+    @Test
+    void aDeletedGroupWithAStoredPlatformIsPriced() {
+        SpotGroup g = group("ap-south-1/web", Provider.AWS, null); // no live instance facts any more
+        g.setPlatformDetails("Linux/UNIX");
+        CostViewDto v = view(List.of(g), List.of(
+                run(g, "i-1", "c5a.large", "ap-south-1a", "spot", "2026-12-23T00:00:00Z", "2026-12-23T10:00:00Z")));
+        Figure today = v.groups().get(0).periods().get(CostViewDto.TODAY);
+        assertThat(today.status()).isEqualTo("PRICED");
+        assertMoney(today.youPay(), "0.40");
+    }
+
+    @Test
+    void aGroupWithNoLiveFactsAndNoStoredPlatformStaysNotPriced() {
+        SpotGroup g = group("ap-south-1/web", Provider.AWS, null);
+        CostViewDto v = view(List.of(g), List.of(
+                run(g, "i-1", "c5a.large", "ap-south-1a", "spot", "2026-12-23T00:00:00Z", "2026-12-23T10:00:00Z")));
+        assertThat(v.groups().get(0).periods().get(CostViewDto.TODAY).reason()).isEqualTo("Platform unknown");
+    }
 }

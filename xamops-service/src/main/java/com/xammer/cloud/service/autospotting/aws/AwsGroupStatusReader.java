@@ -227,6 +227,10 @@ public class AwsGroupStatusReader {
                             .nextToken(next).build()));
             for (Reservation r : resp.reservations()) {
                 for (Instance i : r.instances()) {
+                    String state = i.state() == null ? null : i.state().nameAsString();
+                    if ("shutting-down".equals(state) || "terminated".equals(state)) {
+                        continue; // DescribeInstances keeps terminated instances for about an hour
+                    }
                     total++;
                     boolean isSpot = "spot".equals(i.instanceLifecycleAsString());
                     if (isSpot) {
