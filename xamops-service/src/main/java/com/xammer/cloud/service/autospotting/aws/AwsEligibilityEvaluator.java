@@ -393,9 +393,23 @@ public class AwsEligibilityEvaluator {
         return g.overrideTypes().size() > live;
     }
 
+    /** Stateful data preservation rules; set by Spring when the feature's beans exist (flag off: no findings). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.xammer.cloud.service.autospotting.aws.stateful.StatefulEligibilityService stateful;
+
     private Evaluation finish(CloudAccount account, EvalMode mode, EligibilityResult result, AutoScalingGroup raw,
                               AwsGroupFacts facts, AwsLaunchInfo launch, AwsPlanReader.TypePlan typePlan,
                               Sig<QuotaInfo> spot, Sig<QuotaInfo> od, String fingerprint) {
+        if (stateful != null && facts != null && mode != EvalMode.LIST) {
+            var found = stateful.evaluate(account, facts, mode);
+            if (found.any()) {
+                List<com.xammer.cloud.service.autospotting.spi.EligibilityResult.Check> blockers = new java.util.ArrayList<>(result.blockers());
+                List<com.xammer.cloud.service.autospotting.spi.EligibilityResult.Check> warnings = new java.util.ArrayList<>(result.warnings());
+                blockers.addAll(found.blockers());
+                warnings.addAll(found.warnings());
+                result = new EligibilityResult(blockers, warnings, result.deferred());
+            }
+        }
         if (mode == EvalMode.LIST) {
             result.blockers().forEach(b -> metrics.eligibilityBlocked(Provider.AWS, b.code()));
         }

@@ -41,7 +41,12 @@ public class AwsRolloutEvaluator {
     public enum Mode { PROGRESS, FALLBACK_EXIT }
 
     /** What one poll observed. {@code lastSpotFailureAt} is the latest Spot-capacity failure, or null. */
-    public record Observation(Instant now, int desired, int spotNow, int healthyInService, Instant lastSpotFailureAt) {
+    public record Observation(Instant now, int desired, int spotNow, int healthyInService, Instant lastSpotFailureAt,
+                              boolean handoffActive) {
+        /** An observation with no stateful handoff in flight (every caller before stateful data preservation). */
+        public Observation(Instant now, int desired, int spotNow, int healthyInService, Instant lastSpotFailureAt) {
+            this(now, desired, spotNow, healthyInService, lastSpotFailureAt, false);
+        }
     }
 
     /** What the evaluator carries between polls (persisted in the op's progress JSON). */
@@ -133,7 +138,9 @@ public class AwsRolloutEvaluator {
         boolean spotCause = o.lastSpotFailureAt() != null && !o.lastSpotFailureAt().isBefore(window);
 
         if (o.healthyInService() < o.desired()) {
-            Instant since = prior.unhealthySince() == null ? now : prior.unhealthySince();
+            // A held launch is Pending:Wait, not in service: while a stateful handoff runs, the unhealthy clock does
+            // not advance (stateful design 4.7). Every handoff ends by its own deadline, so the pause is bounded.
+            Instant since = o.handoffActive() || prior.unhealthySince() == null ? now : prior.unhealthySince();
             State next = withProgress(new State(since, prior.firstSpotFailureAt(), prior.spotMark(),
                     prior.spotMarkAt(), prior.lastSpotNow()), o, prior);
             if (!since.plus(props.shortfallWindow()).isAfter(now)) {

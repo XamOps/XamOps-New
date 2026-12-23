@@ -75,6 +75,10 @@ public class AwsStepLibrary {
         boolean converting = op.kind() == OperationKind.ENABLE || op.kind() == OperationKind.ADOPT;
         if (converting) {
             steps.add(new PersistSnapshotStep(services, p));
+            if (com.xammer.cloud.service.autospotting.aws.steps.StatefulProgramSteps.applies(services, p.groupId())) {
+                // Stateful opt-in (design 9.1): before the first mutation of UPDATE_DISTRIBUTION; tag before hooks.
+                steps.addAll(com.xammer.cloud.service.autospotting.aws.steps.StatefulProgramSteps.enableSteps(services, p));
+            }
         }
         steps.add(new UpdateDistributionStep(services, p));
         steps.add(new WaitRolloutStep(services, p));

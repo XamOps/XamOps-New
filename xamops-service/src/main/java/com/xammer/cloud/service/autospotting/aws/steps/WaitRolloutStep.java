@@ -56,7 +56,7 @@ public final class WaitRolloutStep extends AwsStep {
         recordEvents(s, now, view);
 
         AwsRolloutEvaluator.Observation o = new AwsRolloutEvaluator.Observation(now, s.desired(), s.spotNow(),
-                s.healthyInService(), s.lastSpotFailureAt());
+                s.healthyInService(), s.lastSpotFailureAt(), handoffActive());
         AwsRolloutEvaluator.State prior = AwsRolloutEvaluator.State.fromJson(previousProgress());
         int target = AwsRolloutEvaluator.spotTarget(s.desired(), program.base(), program.percentAboveBase());
 
@@ -71,6 +71,24 @@ public final class WaitRolloutStep extends AwsStep {
                     AwsRolloutEvaluator.progressJson(o, target, w.state(), w.message()));
             case AwsRolloutEvaluator.Failed f -> new StepOutcome.Failed(f.kind(), f.code(), messageFor(f.code()));
         };
+    }
+
+    /**
+     * True while a stateful handoff of this group is in flight and this operation has attempts left (stateful design
+     * 4.7). Once the planned operation has used its attempts the clock runs again, so the rollout fails by its own rule.
+     */
+    private boolean handoffActive() {
+        var store = services.statefulStore();
+        var props = services.statefulProperties();
+        if (store == null || props == null || !props.enabled()) {
+            return false;
+        }
+        try {
+            return store.hasActiveHandoff(program.groupId())
+                    && store.plannedAttempts(program.operationId()) < props.maxPlannedHandoffAttempts();
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     @Override

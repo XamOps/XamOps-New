@@ -181,7 +181,9 @@ public final class AwsEligibilityRules {
                     }
                 }
             });
-            sig("LIFECYCLE_HOOKS", in.lifecycleHooks(), blockers, deferred, hooks -> {
+            sig("LIFECYCLE_HOOKS", in.lifecycleHooks(), blockers, deferred, allHooks -> {
+                // The two hooks XamOps installs on a stateful group are not the customer's (stateful design 7.1).
+                List<HookInfo> hooks = allHooks.stream().filter(h -> h.name() == null || !h.name().startsWith("xamops-as-sf-")).toList();
                 if (!hooks.isEmpty()) {
                     String names = hooks.stream().map(HookInfo::name).sorted().reduce((a, b) -> a + "," + b).orElse("");
                     warnings.add(warning("LIFECYCLE_HOOKS", hooks.size() + " lifecycle hook"

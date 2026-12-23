@@ -11,7 +11,8 @@ public final class StatefulRecords {
     private StatefulRecords() {
     }
 
-    public enum OptInState { DECLARED, ACTIVE, DISABLING }
+    /** {@code STATELESS}: the customer chose "this group is stateless" for a suspected group (PD-02); no hook is ever installed. */
+    public enum OptInState { DECLARED, ACTIVE, DISABLING, STATELESS }
 
     public enum HandoffStatus {
         QUEUED, RUNNING, WAITING, SUCCEEDED, FAILED;

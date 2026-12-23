@@ -24,6 +24,9 @@ class AwsSessionPoliciesTest {
     @Test
     void eachSerializedPolicyFitsTheStsLimit() {
         for (AwsSessionPolicies.Mode mode : AwsSessionPolicies.Mode.values()) {
+            if (mode.stateful()) {
+                continue; // the stateful modes need a group scope: AwsSessionPoliciesStatefulTest
+            }
             assertThat(policies.serialize(mode).length())
                     .as("%s policy length", mode).isLessThanOrEqualTo(AwsSessionPolicies.MAX_POLICY_CHARS);
         }

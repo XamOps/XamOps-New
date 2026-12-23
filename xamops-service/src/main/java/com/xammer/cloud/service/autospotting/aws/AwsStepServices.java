@@ -37,6 +37,7 @@ public class AwsStepServices {
     private com.xammer.cloud.service.autospotting.aws.AwsStatefulSource statefulSource;
     private com.xammer.cloud.service.autospotting.aws.stateful.StatefulProperties statefulProperties;
     private com.xammer.cloud.service.autospotting.aws.stateful.StatefulStore statefulStore;
+    private com.xammer.cloud.service.autospotting.aws.events.AwsEventProperties eventProperties;
 
     @org.springframework.beans.factory.annotation.Autowired
     public AwsStepServices(CloudAccountRepository accounts, AwsViewSource views, AwsMutatingSource mutatingSource,
@@ -73,16 +74,25 @@ public class AwsStepServices {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setStateful(com.xammer.cloud.service.autospotting.aws.AwsStatefulSource source,
                      com.xammer.cloud.service.autospotting.aws.stateful.StatefulProperties properties,
-                     com.xammer.cloud.service.autospotting.aws.stateful.StatefulStore store) {
+                     com.xammer.cloud.service.autospotting.aws.stateful.StatefulStore store,
+                     com.xammer.cloud.service.autospotting.aws.events.AwsEventProperties events) {
         this.statefulSource = source;
         this.statefulProperties = properties;
         this.statefulStore = store;
+        this.eventProperties = events;
+    }
+
+    /** True when the listener consumes lifecycle events in non-record-only mode (design.md 7.2, EVENT_PATH). */
+    public boolean eventPathActive() {
+        return eventProperties != null && eventProperties.enabled() && !eventProperties.queueUrl().isBlank()
+                && !eventProperties.recordOnly();
     }
 
     /** Test seam for the stateful collaborators. */
     public void useStateful(AwsStatefulSource source, com.xammer.cloud.service.autospotting.aws.stateful.StatefulProperties properties,
-                            com.xammer.cloud.service.autospotting.aws.stateful.StatefulStore store) {
-        setStateful(source, properties, store);
+                            com.xammer.cloud.service.autospotting.aws.stateful.StatefulStore store,
+                            com.xammer.cloud.service.autospotting.aws.events.AwsEventProperties events) {
+        setStateful(source, properties, store, events);
     }
 
     /**

@@ -1,0 +1,384 @@
+package com.xammer.cloud.service.autospotting.aws.stateful;
+
+import com.xammer.cloud.service.autospotting.aws.stateful.StatefulRecords.StepRow;
+import com.xammer.cloud.service.autospotting.aws.stateful.StatefulRecords.Trigger;
+import com.xammer.cloud.service.autospotting.spi.ErrorKind;
+import com.xammer.cloud.service.autospotting.spi.Step;
+import com.xammer.cloud.service.autospotting.spi.StepOutcome;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.mockito.Mockito;
+import software.amazon.awssdk.services.autoscaling.model.CompleteLifecycleActionRequest;
+import software.amazon.awssdk.services.autoscaling.model.CompleteLifecycleActionResponse;
+import software.amazon.awssdk.services.autoscaling.model.DescribeAutoScalingInstancesResponse;
+import software.amazon.awssdk.services.autoscaling.model.AutoScalingInstanceDetails;
+import software.amazon.awssdk.services.ec2.model.AttachVolumeRequest;
+import software.amazon.awssdk.services.ec2.model.AttachVolumeResponse;
+import software.amazon.awssdk.services.ec2.model.DescribeInstancesResponse;
+import software.amazon.awssdk.services.ec2.model.DescribeVolumesRequest;
+import software.amazon.awssdk.services.ec2.model.DescribeVolumesResponse;
+import software.amazon.awssdk.services.ec2.model.DetachVolumeRequest;
+import software.amazon.awssdk.services.ec2.model.DetachVolumeResponse;
+import software.amazon.awssdk.services.ec2.model.Instance;
+import software.amazon.awssdk.services.ec2.model.InstanceState;
+import software.amazon.awssdk.services.ec2.model.Reservation;
+import software.amazon.awssdk.services.ec2.model.Volume;
+import software.amazon.awssdk.services.ec2.model.VolumeAttachment;
+import software.amazon.awssdk.services.ssm.model.Command;
+import software.amazon.awssdk.services.ssm.model.GetCommandInvocationResponse;
+import software.amazon.awssdk.services.ssm.model.ListCommandsResponse;
+import software.amazon.awssdk.services.ssm.model.SendCommandRequest;
+import software.amazon.awssdk.services.ssm.model.SendCommandResponse;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/** Behavior of the handoff steps and the write-ahead executor against mocked AWS (AC-SF-12, AC-SF-13). */
+class HandoffStepsTest {
+
+    private static final String VOL = "vol-0123456789abcdef0";
+
+    private static Volume volume(String state, String attachedTo, boolean dot) {
+        Volume.Builder b = Volume.builder().volumeId(VOL).state(state);
+        if (attachedTo != null) {
+            b.attachments(VolumeAttachment.builder().instanceId(attachedTo).volumeId(VOL).state("attached").deleteOnTermination(dot).build());
+        }
+        return b.build();
+    }
+
+    private static void volumeIs(EnvFixture f, Volume v) {
+        when(f.aws.describeVolumesForHandoff(any(DescribeVolumesRequest.class)))
+                .thenReturn(DescribeVolumesResponse.builder().volumes(v).build());
+    }
+
+    private static void ssmAnswers(EnvFixture f, String status, int exit) {
+        when(f.aws.listCommands(any())).thenReturn(ListCommandsResponse.builder().commands(List.of()).build());
+        when(f.aws.sendCommand(any(SendCommandRequest.class))).thenReturn(SendCommandResponse.builder()
+                .command(Command.builder().commandId("cmd-1").build()).build());
+        when(f.aws.getCommandInvocation(any(software.amazon.awssdk.services.ssm.model.GetCommandInvocationRequest.class)))
+                .thenReturn(GetCommandInvocationResponse.builder().status(status).responseCode(exit).build());
+    }
+
+    private static void ec2State(EnvFixture f, String state) {
+        when(f.aws.describeInstances(any(software.amazon.awssdk.services.ec2.model.DescribeInstancesRequest.class)))
+                .thenReturn(DescribeInstancesResponse.builder().reservations(Reservation.builder()
+                        .instances(Instance.builder().instanceId("i-donor").state(InstanceState.builder().name(state).build()).build()).build()).build());
+    }
+
+    @Test
+    void attachRefusesAVolumeThatWouldBeDeletedAtTermination() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "CLAIM", null, "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.AVAILABLE, null, 4));
+        // available first, then attached to the recipient with DeleteOnTermination=true
+        when(f.aws.describeVolumesForHandoff(any(DescribeVolumesRequest.class)))
+                .thenReturn(DescribeVolumesResponse.builder().volumes(volume("available", null, false)).build())
+                .thenReturn(DescribeVolumesResponse.builder().volumes(volume("available", null, false)).build())
+                .thenReturn(DescribeVolumesResponse.builder().volumes(volume("in-use", "i-new", true)).build());
+        when(f.aws.attachVolume(any(AttachVolumeRequest.class))).thenReturn(AttachVolumeResponse.builder().build());
+        StepOutcome o = new HandoffSteps.Attach(f.env, false).execute(f.ctx(2));
+        assertThat(o).isInstanceOf(StepOutcome.Failed.class);
+        assertThat(((StepOutcome.Failed) o).code()).isEqualTo(HandoffCodes.VOLUME_DOT);
+    }
+
+    @Test
+    void detachIsNeverForcedAndWaitsForAvailable() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.FENCED, "i-donor", 4));
+        when(f.aws.describeVolumesForHandoff(any(DescribeVolumesRequest.class)))
+                .thenReturn(DescribeVolumesResponse.builder().volumes(volume("in-use", "i-donor", false)).build())
+                .thenReturn(DescribeVolumesResponse.builder().volumes(volume("in-use", "i-donor", false)).build())
+                .thenReturn(DescribeVolumesResponse.builder().volumes(volume("available", null, false)).build());
+        when(f.aws.detachVolume(any(DetachVolumeRequest.class))).thenReturn(DetachVolumeResponse.builder().build());
+        ec2State(f, "running");
+        StepOutcome o = new HandoffSteps.Detach(f.env).execute(f.ctx(3));
+        assertThat(o).isInstanceOf(StepOutcome.Done.class);
+        org.mockito.ArgumentCaptor<DetachVolumeRequest> cap = org.mockito.ArgumentCaptor.forClass(DetachVolumeRequest.class);
+        verify(f.aws).detachVolume(cap.capture());
+        assertThat(cap.getValue().force()).isNull();
+        assertThat(cap.getValue().instanceId()).isEqualTo("i-donor");
+    }
+
+    @Test
+    void fenceIsSkippedForADonorEc2SaysIsGone() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "shutting-down");
+        volumeIs(f, volume("in-use", "i-donor", false));
+        StepOutcome o = new HandoffSteps.Fence(f.env).execute(f.ctx(2));
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("donor_gone");
+        verify(f.aws, never()).sendCommand(any(SendCommandRequest.class));
+    }
+
+    @Test
+    void fenceRetriesPlannedFailuresTwiceThenFailsWithoutDetaching() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        volumeIs(f, volume("in-use", "i-donor", false));
+        ssmAnswers(f, "Failed", 10);
+        StepOutcome o = new HandoffSteps.Fence(f.env).execute(f.ctx(2));
+        assertThat(o).isInstanceOf(StepOutcome.Failed.class);
+        verify(f.aws, Mockito.times(3)).sendCommand(any(SendCommandRequest.class));
+        verify(f.aws, never()).detachVolume(any(DetachVolumeRequest.class));
+    }
+
+    @Test
+    void anInterruptionFenceNeverRetries() {
+        var row = EnvFixture.row(Trigger.INTERRUPTION, "FENCE_DETACH", "i-donor", null, EnvFixture.SLOT);
+        EnvFixture f = new EnvFixture(row, EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        f.now.set(EnvFixture.T0.plusSeconds(1));
+        ec2State(f, "running");
+        volumeIs(f, volume("in-use", "i-donor", false));
+        ssmAnswers(f, "Failed", 10);
+        new HandoffSteps.Fence(f.env).execute(f.ctx(1));
+        verify(f.aws, Mockito.times(1)).sendCommand(any(SendCommandRequest.class));
+    }
+
+    @Test
+    void theFenceSendsTheDeclaredParametersAndAtLeast30SecondsOfSsmTimeout() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 7));
+        ec2State(f, "running");
+        volumeIs(f, volume("in-use", "i-donor", false));
+        ssmAnswers(f, "Success", 0);
+        StepOutcome o = new HandoffSteps.Fence(f.env).execute(f.ctx(2));
+        assertThat(o).isInstanceOf(StepOutcome.Done.class);
+        org.mockito.ArgumentCaptor<SendCommandRequest> cap = org.mockito.ArgumentCaptor.forClass(SendCommandRequest.class);
+        verify(f.aws).sendCommand(cap.capture());
+        SendCommandRequest r = cap.getValue();
+        assertThat(r.timeoutSeconds()).isGreaterThanOrEqualTo(30);
+        assertThat(r.parameters().get("Action")).containsExactly("fence");
+        assertThat(r.parameters().get("Generation")).containsExactly("7");
+        assertThat(r.parameters().get("SlotOwner")).containsExactly("i-donor");
+        assertThat(r.parameters().get("SlotId")).containsExactly(EnvFixture.SLOT.toString());
+        assertThat(r.instanceIds()).containsExactly("i-donor");
+    }
+
+    @Test
+    void mountUsesTheNextGenerationAndNeverRetriesAPathInUse() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.FENCED, "i-new", 7));
+        ssmAnswers(f, "Failed", 6);
+        StepOutcome o = new HandoffSteps.MountResume(f.env, false).execute(f.ctx(5));
+        assertThat(((StepOutcome.Failed) o).code()).isEqualTo("PATH_IN_USE");
+        org.mockito.ArgumentCaptor<SendCommandRequest> cap = org.mockito.ArgumentCaptor.forClass(SendCommandRequest.class);
+        verify(f.aws, Mockito.times(1)).sendCommand(cap.capture());
+        assertThat(cap.getValue().parameters().get("Generation")).containsExactly("8");
+        assertThat(cap.getValue().parameters().get("Action")).containsExactly("attach");
+    }
+
+    @Test
+    void aProbeThatStaysPendingIsCancelledAtTheBudgetAndTheDonorIsUnreachable() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        volumeIs(f, volume("in-use", "i-donor", false));
+        ssmAnswers(f, "Pending", -1);
+        StepOutcome o = new HandoffSteps.CheckParties(f.env).execute(f.ctx(1));
+        assertThat(o).isInstanceOf(StepOutcome.Failed.class);
+        assertThat(((StepOutcome.Failed) o).code()).isEqualTo(HandoffCodes.ABANDONED_UNREACHABLE);
+        verify(f.aws).cancelCommand(any(software.amazon.awssdk.services.ssm.model.CancelCommandRequest.class));
+        // 10 s probe budget, sent with the AWS minimum of 30.
+        org.mockito.ArgumentCaptor<SendCommandRequest> cap = org.mockito.ArgumentCaptor.forClass(SendCommandRequest.class);
+        verify(f.aws).sendCommand(cap.capture());
+        assertThat(cap.getValue().timeoutSeconds()).isEqualTo(30);
+        // nothing mutated: no fence, no detach
+        verify(f.aws, never()).detachVolume(any(DetachVolumeRequest.class));
+    }
+
+    @Test
+    void completeHookIsDoneWhenTheInstanceAlreadyLeftTheWaitState() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "CLAIM", null, "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-new", 4));
+        when(f.aws.describeGroupInstances(any())).thenReturn(DescribeAutoScalingInstancesResponse.builder()
+                .autoScalingInstances(AutoScalingInstanceDetails.builder().instanceId("i-new").lifecycleState("InService").build()).build());
+        StepOutcome o = new HandoffSteps.CompleteHook(f.env, "CONTINUE").execute(f.ctx(6));
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("already_completed");
+        verify(f.aws, never()).completeLifecycleAction(any(CompleteLifecycleActionRequest.class));
+    }
+
+    @Test
+    void completeHookSendsTheResultAndTheTokenWhenTheInstanceIsHeld() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "ABANDON", null, "i-new", null), null);
+        when(f.aws.describeGroupInstances(any())).thenReturn(DescribeAutoScalingInstancesResponse.builder()
+                .autoScalingInstances(AutoScalingInstanceDetails.builder().instanceId("i-new").lifecycleState("Pending:Wait").build()).build());
+        when(f.aws.completeLifecycleAction(any(CompleteLifecycleActionRequest.class))).thenReturn(CompleteLifecycleActionResponse.builder().build());
+        new HandoffSteps.CompleteHook(f.env, "ABANDON").execute(f.ctx(1));
+        org.mockito.ArgumentCaptor<CompleteLifecycleActionRequest> cap = org.mockito.ArgumentCaptor.forClass(CompleteLifecycleActionRequest.class);
+        verify(f.aws).completeLifecycleAction(cap.capture());
+        assertThat(cap.getValue().lifecycleActionResult()).isEqualTo("ABANDON");
+        assertThat(cap.getValue().lifecycleActionToken()).isEqualTo("tok-1");
+        assertThat(cap.getValue().lifecycleHookName()).isEqualTo("xamops-as-sf-launch");
+    }
+
+    // ---- the write-ahead executor ------------------------------------------------------------
+
+    private static final class RecordingStep implements Step {
+        final java.util.List<String> calls = new java.util.ArrayList<>();
+        final boolean mutates;
+        StepOutcome probeResult = new StepOutcome.InProgress(java.time.Duration.ZERO, null);
+
+        RecordingStep(boolean mutates) {
+            this.mutates = mutates;
+        }
+
+        @Override
+        public String name() {
+            return "FENCE";
+        }
+
+        @Override
+        public boolean mutates() {
+            return mutates;
+        }
+
+        @Override
+        public StepOutcome execute(com.xammer.cloud.service.autospotting.spi.StepContext ctx) {
+            calls.add("execute");
+            return new StepOutcome.Done("{}", List.of());
+        }
+
+        @Override
+        public StepOutcome probe(com.xammer.cloud.service.autospotting.spi.StepContext ctx) {
+            calls.add("probe");
+            return probeResult;
+        }
+
+        @Override
+        public String describeIntent(com.xammer.cloud.service.autospotting.spi.StepContext ctx) {
+            return "x";
+        }
+    }
+
+    @Test
+    void theIntentRowIsWrittenBeforeTheStepExecutesAndAMutatingStepStampsFirstMutation() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        when(f.store.step(EnvFixture.HANDOFF, 2)).thenReturn(java.util.Optional.empty());
+        RecordingStep step = new RecordingStep(true);
+        HandoffStepExecutor exec = new HandoffStepExecutor(f.store, f.fenced, f.audit, f.clock);
+        StepOutcome o = exec.run(f.handle, f.env, step, 2, java.time.Duration.ofSeconds(70));
+        assertThat(o).isInstanceOf(StepOutcome.Done.class);
+        InOrder order = Mockito.inOrder(f.store);
+        order.verify(f.store).insertIntent(any(), org.mockito.ArgumentMatchers.eq(2), any(), any(), any(), org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.eq(true), any());
+        order.verify(f.store).completeStep(any(), org.mockito.ArgumentMatchers.eq(2), org.mockito.ArgumentMatchers.eq("DONE"), any(), any(), any());
+        assertThat(step.calls).containsExactly("execute");
+    }
+
+    @Test
+    void aReadOnlyStepDoesNotStampFirstMutation() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        when(f.store.step(EnvFixture.HANDOFF, 1)).thenReturn(java.util.Optional.empty());
+        new HandoffStepExecutor(f.store, f.fenced, f.audit, f.clock).run(f.handle, f.env, new RecordingStep(false), 1, java.time.Duration.ofSeconds(70));
+        verify(f.store).insertIntent(any(), org.mockito.ArgumentMatchers.eq(1), any(), any(), any(), org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.eq(false), any());
+    }
+
+    private static StepRow stepRow(String status) {
+        return new StepRow(EnvFixture.HANDOFF, 2, "FENCE", status, "tok", "{}", "{\"fenced\":true}", 1, 1, EnvFixture.T0, null);
+    }
+
+    @Test
+    void aResumedIntentRecordedStepProbesFirstAndAdoptsADoneProbe() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        when(f.store.step(EnvFixture.HANDOFF, 2)).thenReturn(java.util.Optional.of(stepRow("INTENT_RECORDED")));
+        RecordingStep step = new RecordingStep(true);
+        step.probeResult = new StepOutcome.Done("{\"adopted\":true}", List.of());
+        StepOutcome o = new HandoffStepExecutor(f.store, f.fenced, f.audit, f.clock).run(f.handle, f.env, step, 2, java.time.Duration.ofSeconds(70));
+        assertThat(o).isInstanceOf(StepOutcome.Done.class);
+        assertThat(step.calls).containsExactly("probe");
+        verify(f.store, never()).insertIntent(any(), org.mockito.ArgumentMatchers.anyInt(), any(), any(), any(), org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.anyBoolean(), any());
+    }
+
+    @Test
+    void aResumedStepWhoseProbeSaysNotYetReExecutesWithoutANewIntentRow() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        when(f.store.step(EnvFixture.HANDOFF, 2)).thenReturn(java.util.Optional.of(stepRow("INTENT_RECORDED")));
+        RecordingStep step = new RecordingStep(true);
+        new HandoffStepExecutor(f.store, f.fenced, f.audit, f.clock).run(f.handle, f.env, step, 2, java.time.Duration.ofSeconds(70));
+        assertThat(step.calls).containsExactly("probe", "execute");
+        verify(f.store, never()).insertIntent(any(), org.mockito.ArgumentMatchers.anyInt(), any(), any(), any(), org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.anyBoolean(), any());
+    }
+
+    @Test
+    void aDoneStepIsNotRunAgainOnResume() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        when(f.store.step(EnvFixture.HANDOFF, 2)).thenReturn(java.util.Optional.of(stepRow("DONE")));
+        RecordingStep step = new RecordingStep(true);
+        StepOutcome o = new HandoffStepExecutor(f.store, f.fenced, f.audit, f.clock).run(f.handle, f.env, step, 2, java.time.Duration.ofSeconds(70));
+        assertThat(o).isInstanceOf(StepOutcome.Done.class);
+        assertThat(step.calls).isEmpty();
+    }
+
+    // ---- programs --------------------------------------------------------------------------------
+
+    private static List<String> names(List<Step> steps) {
+        return steps.stream().map(Step::name).toList();
+    }
+
+    @Test
+    void theForwardProgramsFollowTheDecision() {
+        EnvFixture move = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-d", "i-n", EnvFixture.SLOT), EnvFixture.slot(SlotState.ATTACHED, "i-d", 1));
+        assertThat(names(HandoffPrograms.forward(move.env))).containsExactly("CHECK_PARTIES", "FENCE", "DETACH", "ATTACH",
+                "MOUNT_RESUME", "VERIFY_SLOT", "TAG_SLOT_STATE", "COMPLETE_HOOK");
+        EnvFixture claim = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "CLAIM", null, "i-n", EnvFixture.SLOT), EnvFixture.slot(SlotState.AVAILABLE, null, 1));
+        assertThat(names(HandoffPrograms.forward(claim.env))).containsExactly("CHECK_PARTIES", "ATTACH", "MOUNT_RESUME",
+                "VERIFY_SLOT", "TAG_SLOT_STATE", "COMPLETE_HOOK");
+        EnvFixture abandon = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "ABANDON", null, "i-n", null), null);
+        assertThat(names(HandoffPrograms.forward(abandon.env))).containsExactly("COMPLETE_HOOK");
+        EnvFixture release = new EnvFixture(EnvFixture.row(Trigger.TERMINATE_HOOK, "FENCE_DETACH", "i-d", null, EnvFixture.SLOT), EnvFixture.slot(SlotState.ATTACHED, "i-d", 1));
+        assertThat(names(HandoffPrograms.forward(release.env))).containsExactly("FENCE", "DETACH", "COMPLETE_HOOK");
+        EnvFixture interrupt = new EnvFixture(EnvFixture.row(Trigger.INTERRUPTION, "FENCE_DETACH", "i-d", null, EnvFixture.SLOT), EnvFixture.slot(SlotState.ATTACHED, "i-d", 1));
+        assertThat(names(HandoffPrograms.forward(interrupt.env))).containsExactly("FENCE", "DETACH");
+    }
+
+    private static StepRow done(String name, String status) {
+        return new StepRow(EnvFixture.HANDOFF, 1, name, status, "t", "{}", "{}", 1, 1, EnvFixture.T0, EnvFixture.T0);
+    }
+
+    @Test
+    void compensationFollowsTheStepReached() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-d", "i-n", EnvFixture.SLOT), EnvFixture.slot(SlotState.FENCED, "i-d", 1));
+        // fence ran, detach not: unfence the donor, abandon the new instance
+        assertThat(names(HandoffPrograms.compensation(f.env, List.of(done("FENCE", "DONE")), true)))
+                .containsExactly("UNFENCE_DONOR", "COMPLETE_HOOK");
+        // detach done, attach not: back to a donor that keeps running
+        assertThat(names(HandoffPrograms.compensation(f.env, List.of(done("FENCE", "DONE"), done("DETACH", "DONE")), true)))
+                .containsExactly("ATTACH_DONOR", "MOUNT_DONOR", "COMPLETE_HOOK");
+        // ... or leave the slot available when the donor is leaving
+        assertThat(names(HandoffPrograms.compensation(f.env, List.of(done("FENCE", "DONE"), done("DETACH", "DONE")), false)))
+                .containsExactly("RELEASE_SLOT", "COMPLETE_HOOK");
+        // attach done, mount failed: detach from the recipient first
+        assertThat(names(HandoffPrograms.compensation(f.env, List.of(done("FENCE", "DONE"), done("DETACH", "DONE"), done("ATTACH", "DONE")), true)))
+                .containsExactly("DETACH_RECIPIENT", "ATTACH_DONOR", "MOUNT_DONOR", "COMPLETE_HOOK");
+        // failure before any mutation: only abandon the new instance
+        assertThat(names(HandoffPrograms.compensation(f.env, List.of(), true))).containsExactly("COMPLETE_HOOK");
+        // a skipped fence (gone donor) does not call for an unfence
+        assertThat(names(HandoffPrograms.compensation(f.env, List.of(done("FENCE", "SKIPPED")), false))).containsExactly("COMPLETE_HOOK");
+    }
+
+    @Test
+    void anInterruptionNeverTriesToBringTheDonorBack() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.INTERRUPTION, "FENCE_DETACH", "i-d", null, EnvFixture.SLOT), EnvFixture.slot(SlotState.FENCED, "i-d", 1));
+        assertThat(names(HandoffPrograms.compensation(f.env, List.of(done("FENCE", "DONE")), true))).containsExactly("RELEASE_SLOT");
+    }
+
+    @Test
+    void aTerminateHookCompensationStillLetsTheInstanceTerminate() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.TERMINATE_HOOK, "FENCE_DETACH", "i-d", null, EnvFixture.SLOT), EnvFixture.slot(SlotState.FENCED, "i-d", 1));
+        assertThat(names(HandoffPrograms.compensation(f.env, List.of(done("FENCE", "DONE")), false))).containsExactly("COMPLETE_HOOK");
+    }
+}

@@ -63,7 +63,8 @@ public class StatefulEligibilityService {
 
     /** The findings for one group. Empty when the feature is off or the mode is LIST. */
     public Findings evaluate(CloudAccount account, AwsGroupFacts group, EvalMode mode) {
-        if (!props.enabled() || mode == EvalMode.LIST || group == null) {
+        if (!props.enabled() || mode == EvalMode.LIST || group == null
+                || (!props.accountAllowed(account.getId()) && store.optInForGroupKey(account.getId(), group.groupKey()).isEmpty())) {
             return Findings.none();
         }
         try {
@@ -78,7 +79,7 @@ public class StatefulEligibilityService {
 
     AwsStatefulEligibility.Inputs read(CloudAccount account, AwsGroupFacts group) {
         OptIn optIn = store.optInForGroupKey(account.getId(), group.groupKey()).orElse(null);
-        boolean declared = optIn != null;
+        boolean declared = optIn != null && optIn.state() != StatefulRecords.OptInState.STATELESS;
         Set<String> acks = null;
         boolean statelessAck = false;
         if (optIn != null) {
@@ -86,7 +87,8 @@ public class StatefulEligibilityService {
             try {
                 var node = JSON.readTree(optIn.ackJson());
                 node.path("acknowledgements").forEach(n -> parsed.add(n.asText()));
-                statelessAck = node.path("statelessAcknowledged").asBoolean(false);
+                statelessAck = optIn.state() == StatefulRecords.OptInState.STATELESS
+                        || node.path("statelessAcknowledged").asBoolean(false);
             } catch (Exception e) {
                 parsed.clear();
             }

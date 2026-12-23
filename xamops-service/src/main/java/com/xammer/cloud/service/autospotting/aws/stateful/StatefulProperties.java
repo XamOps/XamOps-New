@@ -180,6 +180,39 @@ public class StatefulProperties {
                 d.ssmPollInterval, d.leaseRowRetention, d.waitNoHandoffTimeout, d.documentNamePrefix);
     }
 
+    // The first release goes to selected accounts only (PD-19). Field-injected so the long constructor stays as is.
+    @Value("${autospotting.stateful.allowed-accounts:}")
+    private String allowedAccounts = "";
+    @Value("${autospotting.stateful.allowlist-enforced:true}")
+    private boolean allowlistEnforced = true;
+
+    /**
+     * Whether {@code cloudAccountId} may use the feature (PD-19). With the allowlist enforced (the default) an account
+     * must be listed in {@code autospotting.stateful.allowed-accounts}; an empty list then allows nobody. Existing
+     * opt-ins are never gated by this: a handoff already installed keeps being served (data first).
+     */
+    public boolean accountAllowed(Long cloudAccountId) {
+        if (!enabled || cloudAccountId == null) {
+            return false;
+        }
+        if (!allowlistEnforced) {
+            return true;
+        }
+        for (String part : allowedAccounts.split(",")) {
+            if (!part.isBlank() && part.trim().equals(Long.toString(cloudAccountId))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Test seam for the allowlist. */
+    public StatefulProperties withAllowlist(String accounts, boolean enforced) {
+        this.allowedAccounts = accounts == null ? "" : accounts;
+        this.allowlistEnforced = enforced;
+        return this;
+    }
+
     /** Startup validation (AC-SF-24): a bad value fails the context and names the property. */
     @PostConstruct
     public void validate() {

@@ -25,7 +25,7 @@ public class StatefulUsage {
         }
         try {
             Boolean b = jdbc.queryForObject(
-                    "SELECT EXISTS (SELECT 1 FROM spot_stateful_group WHERE cloud_account_id = ?)", Boolean.class,
+                    "SELECT EXISTS (SELECT 1 FROM spot_stateful_group WHERE cloud_account_id = ? AND state <> 'STATELESS')", Boolean.class,
                     cloudAccountId);
             return Boolean.TRUE.equals(b);
         } catch (org.springframework.dao.DataAccessException e) {

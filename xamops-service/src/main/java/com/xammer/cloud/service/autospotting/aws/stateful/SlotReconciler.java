@@ -72,13 +72,14 @@ public class SlotReconciler {
     private final AutoSpottingNotificationService notifications;
     private final StatefulGroupPauser pauser;
     private final LeaseRepository leaseRepository;
+    private final StatefulDisabler disabler;
     private final Clock clock = Clock.systemUTC();
 
     public SlotReconciler(StatefulStore store, StatefulProperties props, StatefulHandoffService handoffs,
                           AwsStepServices services, SpotGroupRepository groups, JobRunner jobRunner,
                           LeaseProperties leaseProperties, FencedTx fenced, StatefulAudit audit,
                           AutoSpottingNotificationService notifications, StatefulGroupPauser pauser,
-                          LeaseRepository leaseRepository) {
+                          LeaseRepository leaseRepository, StatefulDisabler disabler) {
         this.store = store;
         this.props = props;
         this.handoffs = handoffs;
@@ -91,6 +92,7 @@ public class SlotReconciler {
         this.notifications = notifications;
         this.pauser = pauser;
         this.leaseRepository = leaseRepository;
+        this.disabler = disabler;
     }
 
     /** Once at startup: resume what a crashed instance left open (design.md 9.1 "Recovery"). */
@@ -167,7 +169,11 @@ public class SlotReconciler {
         String[] parts = group.getGroupKey().split("/", 2);
         AwsStatefulClient aws = services.stateful(account, parts[0], parts[1]);
         if (optIn.state() == OptInState.DISABLING) {
-            return; // REMOVE_HOOKS runs inside the REVERT / STATEFUL_DISABLE program, which owns the order.
+            disabler.advance(optIn, group); // STATEFUL_DISABLE (PD-47): the recorded intent is the DISABLING state
+            return;
+        }
+        if (optIn.state() == OptInState.STATELESS) {
+            return;
         }
         List<SlotRow> slots = store.slots(optIn.groupId());
         AutoScalingGroup asg = aws.describeGroups(DescribeAutoScalingGroupsRequest.builder()

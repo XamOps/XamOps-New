@@ -39,6 +39,10 @@ public final class StatefulPropertiesValidator {
         notNull(bad, "engaged-hook-behavior", p.engagedHookBehavior());
         notNull(bad, "engaged-background-behavior", p.engagedBackgroundBehavior());
         notNull(bad, "hooks-during-fallback", p.hooksDuringFallback());
+        if (p.hooksDuringFallback() == StatefulProperties.FallbackHooks.REMOVE) {
+            // PD-40 keeps the hooks during FALLBACK, and FALLBACK needs handoffs. REMOVE is not built in v1.
+            bad.add("hooks-during-fallback=REMOVE is not supported (PD-40 keeps the hooks during fallback)");
+        }
         notNull(bad, "failed-handoff-group-action", p.failedHandoffGroupAction());
         range(bad, "launch-hook-timeout", p.launchHookTimeoutSeconds(), HOOK_TIMEOUT_MIN, HOOK_TIMEOUT_MAX);
         range(bad, "term-hook-timeout", p.termHookTimeoutSeconds(), HOOK_TIMEOUT_MIN, HOOK_TIMEOUT_MAX);

@@ -43,6 +43,7 @@ public class HandoffStepExecutor {
     private final StatefulAudit audit;
     private final Clock clock;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public HandoffStepExecutor(StatefulStore store, FencedTx fenced, StatefulAudit audit) {
         this(store, fenced, audit, Clock.systemUTC());
     }

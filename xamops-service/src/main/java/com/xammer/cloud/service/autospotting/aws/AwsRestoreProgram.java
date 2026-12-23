@@ -135,6 +135,10 @@ public class AwsRestoreProgram implements AwsRevertProgramFactory {
             steps.add(new RestoreShapeStep(services, p, in));
         }
         steps.add(new VerifyRevertedStep(services, p, in));
+        if (com.xammer.cloud.service.autospotting.aws.steps.StatefulProgramSteps.needsRemoval(services, p.groupId())) {
+            // The group is unmanaged again, so the hooks and the tag go, in a defined order (design 9.1).
+            steps.addAll(com.xammer.cloud.service.autospotting.aws.steps.StatefulProgramSteps.removalSteps(services, p, !compensation));
+        }
         steps.add(new RemoveMarkerStep(services, p, in, (compensation ? COMPENSATION_SEQ_BASE : 0) + steps.size()));
         return new StepProgram(steps);
     }
