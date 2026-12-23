@@ -30,7 +30,7 @@ export const ConfigTab: React.FC<{
           </div>
         )}
       </dl>
-      <adapter.ConfigFields group={detail} current={current} />
+      <adapter.ConfigFields group={detail} current={current ?? detail.currentConfig ?? null} />
       {adapter.provider === 'GCP' && onEditPolicy && (
         <GcpConfigTab detail={detail} current={current} onReview={onEditPolicy} />
       )}

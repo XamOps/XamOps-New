@@ -81,7 +81,7 @@ describe('AutoSpottingPage table and panel', () => {
 
   it('shows the three KPIs with their labels and "Not tracked" for the accruing figure', async () => {
     mount(list([row({ monthlySavings: 820 }), row({ id: 'g-2', name: 'b', groupKey: 'k2', monthlySavings: null, savingsUnknown: true })]));
-    await screen.findByText('Est. monthly savings');
+    await screen.findByText('Potential monthly savings');
     expect(screen.getByText('Accruing MTD (not final)')).toBeInTheDocument();
     expect(screen.getByText('Not tracked')).toBeInTheDocument();
     expect(screen.getByText('Groups', { selector: 'dt' })).toBeInTheDocument();
@@ -93,7 +93,7 @@ describe('AutoSpottingPage table and panel', () => {
     const { container } = mount(list([row({ monthlySavings: 820 })]), {
       summary: { month: '2026-11', accruingNotFinal: { amount: '9.72', currency: 'USD' }, label: 'Accruing (not final)' },
     });
-    await screen.findByText('Est. monthly savings');
+    await screen.findByText('Potential monthly savings');
     const kpi = (await screen.findByText('Accruing MTD (not final)')).parentElement as HTMLElement;
     await waitFor(() => expect(within(kpi).getByText('Accruing (not final)')).toBeInTheDocument());
     expect(within(kpi).getByText(/9\.72/)).toBeInTheDocument();
@@ -280,7 +280,7 @@ describe('load, empty, error and partial states', () => {
     );
     expect(await screen.findByText('web-asg')).toBeInTheDocument();
     expect(screen.getByText(/2 regions could not be read \(ap-east-1, me-south-1\)/)).toBeInTheDocument();
-    expect(screen.getByText('Est. monthly savings (partial)')).toBeInTheDocument();
+    expect(screen.getByText('Potential monthly savings (partial)')).toBeInTheDocument();
     expect(screen.getByText('Groups (partial)')).toBeInTheDocument();
   });
 

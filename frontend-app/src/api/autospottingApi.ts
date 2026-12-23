@@ -112,6 +112,8 @@ export interface GroupDetail {
   currentOperation: Operation | null;
   /** GCP: preemptions recorded in the last 7 days; null when nothing is tracked for the group yet. */
   preemptions7d?: number | null;
+  /** AWS: the group's live configuration (launchTemplate, instancesDistribution, overrides, capacityRebalance); null when unknown. */
+  currentConfig?: Record<string, unknown> | null;
 }
 
 export interface Plan {
@@ -631,6 +633,8 @@ export interface InsightsGroupRow {
   onDemandNow: number | null;
   lastInterruptionAt: string | null;
   inFallback: boolean;
+  /** When the live counts were last read; null when they are not tracked. */
+  capacityAsOf?: string | null;
 }
 export interface InsightsEvent {
   id: number;
@@ -646,7 +650,9 @@ export interface InsightsEvent {
   source: string;
 }
 export interface InsightsGroupDay { day: string; spot: number; onDemand: number }
-export interface InsightsGroupSeries { groupId: string; groupKey: string; days: InsightsGroupDay[] }
+/** A time-weighted average running count for one bucket (`at` is the UTC bucket start). */
+export interface InsightsBucket { at: string; spot: number; onDemand: number }
+export interface InsightsGroupSeries { groupId: string; groupKey: string; days: InsightsGroupDay[]; buckets?: InsightsBucket[] }
 /** The range's cost estimate: a total and one entry per UTC day. NOT_PRICED carries a reason and no money. */
 export interface InsightsCostDay {
   day: string;
@@ -673,8 +679,13 @@ export interface AnalyticsInsights {
   spotShare: number | null;
   spotHours: number;
   onDemandHours: number;
+  /** Hours of instances whose lifecycle is not recorded; not in the Spot or On-Demand hours. */
+  unclassifiedHours?: number;
   fallback: { count: number; hours: number };
   days: InsightsDay[];
+  /** Size of one entry of `buckets`, in minutes (15, 60, 360 or 1440). */
+  bucketMinutes?: number;
+  buckets?: InsightsBucket[];
   heatmap: InsightsHeatCell[];
   mix: InsightsMixRow[];
   groups: InsightsGroupRow[];
@@ -689,6 +700,19 @@ export interface AnalyticsInsights {
 }
 export const getAnalyticsInsights = (accountId: number, range: { from?: string; to?: string } = {}): Promise<AnalyticsInsights> =>
   request('GET', `${V2}/accounts/${accountId}/analytics/insights${query(range)}`);
+/** One page of the received events list. */
+export interface AnalyticsEventsPage {
+  page: number;
+  size: number;
+  total: number;
+  /** True when more than the newest 2000 events exist in the range. */
+  capped: boolean;
+  items: InsightsEvent[];
+}
+export const getAnalyticsEvents = (
+  accountId: number,
+  opts: { from?: string; to?: string; page?: number; size?: number } = {},
+): Promise<AnalyticsEventsPage> => request('GET', `${V2}/accounts/${accountId}/analytics/events${query(opts)}`);
 export const getAudit = (
   accountId: number,
   opts: { groupId?: string; from?: string; to?: string; limit?: number } = {},

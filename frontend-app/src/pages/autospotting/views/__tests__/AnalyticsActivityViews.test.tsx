@@ -82,6 +82,27 @@ describe('AnalyticsView', () => {
     expect(await screen.findByText(/Not tracked for this account: Rebalance recommendations/)).toBeInTheDocument();
   });
 
+  it('moves the received events to an Events sub-tab, 25 per page, and shows the total', async () => {
+    const items = Array.from({ length: 25 }, (_, i) => ({
+      id: i + 1, occurredAt: '2026-11-20T10:00:00Z', groupId: 'g-1', groupKey: 'us-east-1/web-asg', eventType: 'INTERRUPTION_WARNING',
+      outcome: `Interruption ${i + 1}`, instanceId: `i-${i}`, instanceType: 'm5.large', zone: 'us-east-1a', lifecycle: 'spot', source: 'EVENT',
+    }));
+    const fx = installFetch([
+      { match: /\/accounts\/7\/analytics\/events/, responses: [{ body: { page: 0, size: 25, total: 60, capped: false, items } }] },
+      { match: /\/accounts\/7\/analytics/, responses: [{ body: analytics() }] },
+    ]);
+    renderWithProviders(<AnalyticsView accountId={7} />);
+    await screen.findByText('web-asg');
+    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('table', { name: 'Received events' })).not.toBeInTheDocument();
+    expect(fx.calls.some(c => /analytics\/events/.test(c.url))).toBe(false);
+    await userEvent.click(screen.getByRole('tab', { name: 'Events' }));
+    expect(await screen.findByText('Showing 1 to 25 of 60')).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Received events' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Events (60)' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(await screen.findByText('web-asg')).toBeInTheDocument();
+  });
   it('says the charts failed to load and retries only the insights request', async () => {
     const fx = installFetch([
       { match: /\/accounts\/7\/analytics\/insights/, responses: [{ status: 500, body: { code: 'INTERNAL' } }, { status: 500, body: { code: 'INTERNAL' } }] },

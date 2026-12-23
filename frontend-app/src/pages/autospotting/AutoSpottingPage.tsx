@@ -25,6 +25,7 @@ import { awsAdapter } from './adapters/awsAdapter';
 import { gcpAdapter } from './adapters/gcpAdapter';
 import type { ProviderAdapter } from './adapters/types';
 import KpiStrip from './components/KpiStrip';
+import RunningInstancesCard from './components/RunningInstancesCard';
 import Filters, { EMPTY_FILTERS, type FilterValues } from './components/Filters';
 import GroupTable, { rowKey } from './components/GroupTable';
 import { DrawerShell } from '../../components/Dspm/datastores/drawer/DrawerShell';
@@ -375,6 +376,9 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
             accruingNotFinal={accruingNotFinal}
             cost={account?.provider === 'AWS' ? cost : null}
           />
+        )}
+        {accountId !== null && account?.provider === 'AWS' && !permissionError && (
+          <RunningInstancesCard accountId={accountId} />
         )}
         {items.length > 0 && (
           <Filters values={filters} locations={locations} locationLabel={adapter.locationLabel} onChange={setFilters} />

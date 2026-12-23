@@ -7,6 +7,8 @@ export const autoSpottingKeys = {
   groups: (accountId: number | null) => ['autospotting', 'groups', accountId] as const,
   group: (accountId: number | null, groupId: string | null) =>
     ['autospotting', 'group', accountId, groupId] as const,
+  analyticsEvents: (accountId: number | null, from: string, to: string, page: number, size: number) =>
+    ['autospotting', 'analytics-events', accountId, from, to, page, size] as const,
   insights: (accountId: number | null, from: string, to: string) =>
     ['autospotting', 'insights', accountId, from, to] as const,
   analytics: (accountId: number | null, from: string, to: string) =>

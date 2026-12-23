@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { useAnalytics } from '../../../hooks/autospotting/useAnalytics';
 import { useAnalyticsInsights } from '../../../hooks/autospotting/useAnalyticsInsights';
 import AnalyticsInsightsPanel from '../components/AnalyticsInsightsPanel';
+import AnalyticsEventsTable from '../components/AnalyticsEventsTable';
 import type { AnalyticsFigures } from '../../../api/autospottingApi';
 import { AutoSpottingApiError } from '../../../api/autospottingApi';
 import { RANGE_OPTIONS, lastDays } from './dateRange';
@@ -61,6 +62,8 @@ const Row: React.FC<{ name: string; sub?: string; f: AnalyticsFigures; indent?: 
 
 const AnalyticsView: React.FC<{ accountId: number | null }> = ({ accountId }) => {
   const [days, setDays] = useState<number>(30);
+  const [sub, setSub] = useState<'overview' | 'events'>('overview');
+  const [eventsTotal, setEventsTotal] = useState<number | null>(null);
   const { from, to } = lastDays(days);
   const q = useAnalytics(accountId, from, to);
   const insights = useAnalyticsInsights(accountId, from, to);
@@ -70,7 +73,9 @@ const AnalyticsView: React.FC<{ accountId: number | null }> = ({ accountId }) =>
   }
 
   let body: React.ReactNode;
-  if (q.isLoading) {
+  if (sub === 'events') {
+    body = <AnalyticsEventsTable accountId={accountId} from={from} to={to} onTotal={setEventsTotal} />;
+  } else if (q.isLoading) {
     body = (
       <div role="status" aria-label="Loading analytics" className={`${CARD} space-y-3 p-5`}>
         {[0, 1, 2].map(i => (
@@ -153,6 +158,24 @@ const AnalyticsView: React.FC<{ accountId: number | null }> = ({ accountId }) =>
 
   return (
     <section aria-label="Analytics" className="space-y-4">
+      <div role="tablist" aria-label="Analytics sections" className="flex gap-1 border-b border-[rgba(0,0,0,0.12)]">
+        {([['overview', 'Overview'], ['events', eventsTotal === null ? 'Events' : `Events (${eventsTotal})`]] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`analytics-tab-${id}`}
+            aria-selected={sub === id}
+            aria-controls="analytics-panel"
+            onClick={() => setSub(id)}
+            className={`-mb-px border-b-2 px-4 py-2 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 ${
+              sub === id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-[rgba(0,0,0,0.6)] hover:text-[rgba(0,0,0,0.88)]'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div className={`${CARD} flex items-center gap-2 px-4 py-3`}>
         <span className={`mr-1 ${CARD_TITLE}`}>Range (UTC day)</span>
         {RANGE_OPTIONS.map(o => (
@@ -167,7 +190,9 @@ const AnalyticsView: React.FC<{ accountId: number | null }> = ({ accountId }) =>
           </button>
         ))}
       </div>
-      {body}
+      <div id="analytics-panel" role="tabpanel" aria-labelledby={`analytics-tab-${sub}`} className="space-y-4">
+        {body}
+      </div>
     </section>
   );
 };

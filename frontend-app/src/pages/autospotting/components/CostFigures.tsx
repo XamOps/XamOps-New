@@ -14,7 +14,7 @@ export const COST_EXPLANATION =
   'Estimate from the instance-hours XamOps recorded at current AWS list and Spot prices. Your AWS bill is the final figure.';
 
 const COST_TOOLTIP =
-  'On-Demand = hours each instance ran x the On-Demand price of its type. You pay now = Spot hours x the latest Spot price of that type and zone, plus On-Demand hours x the On-Demand price. You save = the difference. Months are UTC; the projected month keeps running instances going to month end. Instances launched before XamOps managed the group are not counted.';
+  'On-Demand = hours each instance ran x the On-Demand price of its type. You pay now = Spot hours x the latest Spot price of that type and zone, plus On-Demand hours x the On-Demand price. You save = the difference. Months are UTC; the projected month keeps running instances going to month end. Hours before XamOps managed the group are not counted.';
 
 const amountOf = (m: { amount: string } | null | undefined): number | null =>
   m === null || m === undefined ? null : Number(m.amount);

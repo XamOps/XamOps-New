@@ -20,4 +20,34 @@ describe('awsAdapter', () => {
     expect(dd.querySelectorAll('li')).toHaveLength(12);
     expect(screen.getByText('Instance type overrides')).toHaveClass('shrink-0');
   });
+  it('shows the live configuration of an ACTIVE group from currentConfig', () => {
+    const { ConfigFields } = awsAdapter;
+    const group = { group: { state: 'ACTIVE' }, currentOperation: null } as unknown as GroupDetail;
+    render(
+      <ConfigFields
+        group={group}
+        current={{
+          launchTemplate: { name: 'web-lt', version: '7' },
+          instancesDistribution: { onDemandBaseCapacity: 1, onDemandPercentageAboveBaseCapacity: 20, spotAllocationStrategy: 'price-capacity-optimized' },
+          overrides: ['c5a.large', 'c6i.large'],
+          capacityRebalance: true,
+        }}
+      />,
+    );
+    expect(screen.getByText('web-lt (version 7)')).toBeInTheDocument();
+    expect(screen.getByText(/On-Demand base 1, 20% On-Demand above base, Spot strategy price-capacity-optimized/)).toBeInTheDocument();
+    expect(screen.getByText('c6i.large')).toBeInTheDocument();
+    expect(screen.getByText('On')).toBeInTheDocument();
+  });
+  it('says Not available right now for a live group with no configuration, and keeps the plan hint for an unmanaged one', () => {
+    const { ConfigFields } = awsAdapter;
+    const live = { group: { state: 'ACTIVE' }, currentOperation: null } as unknown as GroupDetail;
+    const { unmount } = render(<ConfigFields group={live} current={null} />);
+    expect(screen.getAllByText('Not available right now').length).toBe(4);
+    unmount();
+    const unmanaged = { group: { state: 'UNMANAGED' }, currentOperation: null } as unknown as GroupDetail;
+    render(<ConfigFields group={unmanaged} current={null} />);
+    expect(screen.getAllByText('Shown when you review a plan').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Not available right now')).not.toBeInTheDocument();
+  });
 });

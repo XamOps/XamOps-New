@@ -30,14 +30,15 @@ interface KpiStripProps {
 }
 
 const NUM = "font-['Bebas_Neue','Barlow_Condensed',sans-serif] text-[32px] font-normal leading-none text-[rgba(0,0,0,0.88)]";
-const Kpi: React.FC<{ label: string; icon: string; iconClass: string; children: React.ReactNode; sub?: React.ReactNode }> = ({
+const Kpi: React.FC<{ label: string; icon: string; iconClass: string; children: React.ReactNode; sub?: React.ReactNode; title?: string }> = ({
   label,
   icon,
   iconClass,
   children,
   sub,
+  title,
 }) => (
-  <div className={`${CARD} relative p-5`}>
+  <div className={`${CARD} relative p-5`} title={title}>
     <div aria-hidden="true" className={`absolute right-5 top-5 flex h-8 w-8 items-center justify-center rounded-lg ${iconClass}`}>
       <Icon icon={icon} width={18} />
     </div>
@@ -54,10 +55,16 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ rows, partial, accruingNotFi
     <>
     <dl className="mb-5 grid grid-cols-1 gap-4 md:grid-cols-3">
       <Kpi
-        label={`Est. monthly savings${suffix}`}
+        label={`Potential monthly savings${suffix}`}
+        title="A forecast of what the groups listed could save each month if they run on Spot. It is not what you saved so far."
+        sub={
+          <>
+            Forecast for the groups listed. Measured savings are in the cost card below and on the Analytics tab.
+            {unpriced > 0 && <span className="block">{`${unpriced} ${unpriced === 1 ? 'group' : 'groups'} not priced`}</span>}
+          </>
+        }
         icon="mdi:piggy-bank-outline"
         iconClass="bg-emerald-50 text-emerald-700"
-        sub={unpriced > 0 ? `${unpriced} ${unpriced === 1 ? 'group' : 'groups'} not priced` : undefined}
       >
         <span className="text-emerald-700">
           <MoneyFigure amount={total} label="Estimate" />

@@ -3,6 +3,9 @@ import { AWS_SERVICE_ICONS } from '../../../utils/awsServiceIcons';
 import type { ProviderAdapter } from './types';
 
 const NOT_READ = 'Shown when you review a plan';
+const NOT_AVAILABLE = 'Not available right now';
+/** States in which XamOps manages the group, so its live configuration should be readable. */
+const LIVE_STATES = new Set(['PLANNED', 'APPLYING', 'ACTIVE', 'DEGRADED', 'FALLBACK', 'PAUSED', 'REVERTING']);
 
 const str = (v: unknown): string | null => {
   if (v === null || v === undefined || v === '') return null;
@@ -34,7 +37,7 @@ const distributionText = (d: unknown): string | null => {
   return parts.length ? parts.join(', ') : null;
 };
 
-const Field: React.FC<{ label: string; value: string | null; list?: string[] | null }> = ({ label, value, list }) => (
+const Field: React.FC<{ label: string; value: string | null; list?: string[] | null; missing?: string }> = ({ label, value, list, missing = NOT_READ }) => (
   <div className="flex justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] py-2 text-[13px]">
     <dt className="shrink-0 text-[rgba(0,0,0,0.55)]">{label}</dt>
     <dd className="min-w-0 break-words text-right font-medium text-[rgba(0,0,0,0.88)] [overflow-wrap:anywhere]">
@@ -47,7 +50,7 @@ const Field: React.FC<{ label: string; value: string | null; list?: string[] | n
           ))}
         </ul>
       ) : (
-        value ?? NOT_READ
+        value ?? missing
       )}
     </dd>
   </div>
@@ -64,14 +67,16 @@ export const awsAdapter: ProviderAdapter = {
 
   ConfigFields: ({ group, current }) => {
     const c = current ?? {};
+    const missing = LIVE_STATES.has(String(group.group?.state)) ? NOT_AVAILABLE : NOT_READ;
     return (
       <dl>
-        <Field label="Launch template and version" value={launchTemplateText(c.launchTemplate)} />
-        <Field label="Distribution" value={distributionText(c.instancesDistribution)} />
-        <Field label="Instance type overrides" value={str(c.overrides)} list={listOf(c.overrides)} />
+        <Field label="Launch template and version" value={launchTemplateText(c.launchTemplate)} missing={missing} />
+        <Field label="Distribution" value={distributionText(c.instancesDistribution)} missing={missing} />
+        <Field label="Instance type overrides" value={str(c.overrides)} list={listOf(c.overrides)} missing={missing} />
         <Field
           label="Capacity Rebalancing"
-          value={c.capacityRebalance === undefined ? null : c.capacityRebalance ? 'On' : 'Off'}
+          value={c.capacityRebalance === undefined || c.capacityRebalance === null ? null : c.capacityRebalance ? 'On' : 'Off'}
+          missing={missing}
         />
         <Field label="Instance refresh status" value={group.currentOperation ? group.currentOperation.status : 'None running'} />
         <Field label="Stack template version" value={null} />
