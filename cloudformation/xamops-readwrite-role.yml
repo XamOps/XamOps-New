@@ -1,7 +1,15 @@
-# Template version rw-2026.11.2 (Metadata.XamOps.TemplateVersion and Outputs.TemplateVersion).
+# rw-2026.12.1: stateful data preservation (optional, parameter EnableAutoSpottingStateful, default false). New
+# permissions in XamOpsPolicySpots, three statements: lifecycle-hook calls on Auto Scaling groups that carry the tag
+# xamops:autospotting:stateful=true, ssm:SendCommand on the shipped XamOps-StatefulHandoff* document (and on instances)
+# and ssm:CancelCommand. The events nested stack creates the SSM document in every enabled region and a fourth event
+# rule for lifecycle actions. XamOps never deletes a volume, a snapshot or an instance with these statements; the
+# existing broad ec2 grants are unchanged and are narrowed in a later version. Outputs AutoSpottingStatefulEnabled and
+# AutoSpottingStatefulDocumentName tell XamOps what is deployed. Only an account with a stateful group needs this update.
+#
+# Template version rw-2026.12.1 (Metadata.XamOps.TemplateVersion and Outputs.TemplateVersion).
 # Bump both, identically in the prod, uat and local variants, on every permission change.
 #
-# rw-2026.11.2: XamOpsAutoSpottingRead gains ec2:DescribeTags. The event consumer falls back to it to find the
+# rw-2026.12.1: XamOpsAutoSpottingRead gains ec2:DescribeTags. The event consumer falls back to it to find the
 # Auto Scaling group of an instance that has already left its group (a terminated Spot instance); without it those
 # events were dead-lettered. Existing stacks need "Update stack" with this template.
 #
@@ -34,7 +42,7 @@ Metadata:
       ignore_checks:
         - W2001
   XamOps:
-    TemplateVersion: rw-2026.11.2
+    TemplateVersion: rw-2026.12.1
   AWS::CloudFormation::Interface:
     ParameterGroups:
       - Label:
@@ -58,6 +66,7 @@ Metadata:
           - XamOpsAutoSpottingFailureBusArn
           - XamOpsAutoSpottingResourceSuffix
           - XamOpsAutoSpottingTemplateUrl
+          - EnableAutoSpottingStateful
     ParameterLabels:
       XamOpsAccountId:
         default: "XamOps AWS Account ID"
@@ -75,6 +84,8 @@ Metadata:
         default: "AutoSpotting instance-profile roles (optional)"
       EnableAutoSpottingEvents:
         default: "AutoSpotting events"
+      EnableAutoSpottingStateful:
+        default: "AutoSpotting stateful data preservation"
       XamOpsAutoSpottingQueueUrl:
         default: "AutoSpotting event queue URL"
 
@@ -238,6 +249,15 @@ Parameters:
     Description: XamOps event bus that receives forwarder failure records. Blank for none.
     Default: 'arn:aws:events:ap-south-1:605134457560:event-bus/xamops-onboarding-events'
     AllowedPattern: '^$|^arn:aws:events:[a-z0-9-]+:[0-9]{12}:event-bus/[A-Za-z0-9._-]{1,256}$'
+  # Stateful data preservation for AutoSpotting (rw-2026.12.1). Off by default: turning it on deploys the SSM document
+  # and the lifecycle-action rule in every enabled region and adds the three permission statements. Needs the events stack.
+  EnableAutoSpottingStateful:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: >
+      Let XamOps keep the data of stateful Auto Scaling groups safe while it converts them to Spot: it holds a
+      replacement instance until the data volume has moved over. Needs the AutoSpotting events (EnableAutoSpottingEvents).
   XamOpsAutoSpottingResourceSuffix:
     Type: String
     Description: >
@@ -250,6 +270,10 @@ Parameters:
     Description: S3 URL of the nested AutoSpotting events template.
     Default: 'https://xamopscftemplate.s3.ap-south-1.amazonaws.com/xamops-autospotting-events-nested.yaml'
 Conditions:
+  # Stateful data preservation needs the events stack (it carries the rules and the document).
+  EnableStateful: !And
+    - !Equals [!Ref EnableAutoSpottingStateful, 'true']
+    - !Condition DeployAutoSpottingEvents
   # The events stack needs the switch on and a queue to send to. A blank queue (an environment
   # with no AutoSpotting queue) deploys nothing instead of failing the stack.
   DeployAutoSpottingEvents: !And
@@ -569,7 +593,39 @@ Resources:
               - 'ec2:CreateLaunchTemplateVersion'
               - 'ec2:ModifyLaunchTemplate'
             Resource: '*'
-
+          # rw-2026.12.1 stateful data preservation (optional). Only the actions that are new to the role are added;
+          # attach and detach, tag writes and every read already come from XamOpsPolicyEC2Manage, XamOpsPolicyTagging
+          # and ReadOnlyAccess. XamOps restricts its own use through session policies (the role is a union of allows).
+          - !If
+            - EnableStateful
+            - Sid: XamOpsStatefulHooks
+              Effect: Allow
+              Action:
+                - 'autoscaling:PutLifecycleHook'
+                - 'autoscaling:DeleteLifecycleHook'
+                - 'autoscaling:CompleteLifecycleAction'
+                - 'autoscaling:RecordLifecycleActionHeartbeat'
+              Resource: !Sub 'arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*'
+              Condition:
+                StringEquals:
+                  'autoscaling:ResourceTag/xamops:autospotting:stateful': 'true'
+            - !Ref 'AWS::NoValue'
+          - !If
+            - EnableStateful
+            - Sid: XamOpsStatefulSsmSend
+              Effect: Allow
+              Action: 'ssm:SendCommand'
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:document/XamOps-StatefulHandoff*'
+                - !Sub 'arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:instance/*'
+            - !Ref 'AWS::NoValue'
+          - !If
+            - EnableStateful
+            - Sid: XamOpsStatefulSsmCancel
+              Effect: Allow
+              Action: 'ssm:CancelCommand'
+              Resource: '*'
+            - !Ref 'AWS::NoValue'
   # -----------------------------------------------------------------
   # Policy 4: Cross-service tagging (mirrors Uniskai's Tagging policy)
   # All tag add/remove actions consolidated here for governance control
@@ -1589,6 +1645,7 @@ Resources:
         XamOpsAutoSpottingQueueUrl: !Ref XamOpsAutoSpottingQueueUrl
         XamOpsFailureBusArn: !Ref XamOpsAutoSpottingFailureBusArn
         ResourceSuffix: !Ref XamOpsAutoSpottingResourceSuffix
+        EnableStateful: !If [EnableStateful, 'true', 'false']
   # =================================================================
   # INVENTORY EVENTS (nested)
   #
@@ -1829,6 +1886,12 @@ Outputs:
       - !GetAtt XamOpsInventoryEvents.Outputs.RegionCount
       - '0'
 
+  AutoSpottingStatefulEnabled:
+    Description: 'true when stateful data preservation (document, rule and permissions) is deployed by this stack.'
+    Value: !If [EnableStateful, 'true', 'false']
+  AutoSpottingStatefulDocumentName:
+    Description: Name of the SSM document XamOps uses to fence and mount a slot volume.
+    Value: !Sub 'XamOps-StatefulHandoff${XamOpsAutoSpottingResourceSuffix}'
   TemplateVersion:
     Description: Version of this XamOps read-write template. XamOps reads it to know which permissions the stack carries.
-    Value: rw-2026.11.2
+    Value: rw-2026.12.1

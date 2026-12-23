@@ -297,12 +297,23 @@ def code_version(code):
     return hashlib.sha256(code.encode('utf-8')).hexdigest()[:12]
 
 
+def resolve_conditional_patterns(patterns):
+    """A rule wrapped in Fn::If (the stateful rule, only with EnableStateful) is checked as its 'on' branch."""
+    out = {}
+    for key, value in patterns.items():
+        if isinstance(value, dict) and set(value) == {'If'}:
+            branch = value['If'][1]
+            if isinstance(branch, dict) and set(branch) == {'Ref'}:
+                continue
+            value = branch
+        out[key] = value
+    return out
 def main(argv):
     template_path = argv[1] if len(argv) > 1 else DEFAULT_TEMPLATE
     fixtures_dir = argv[2] if len(argv) > 2 else DEFAULT_FIXTURES
     template = load_template(template_path)
     resources = template['Resources']
-    patterns = resources['RegionFanOut']['Properties']['RulePatterns']
+    patterns = resolve_conditional_patterns(resources['RegionFanOut']['Properties']['RulePatterns'])
     code = resources['ForwarderFunction']['Properties']['Code']['ZipFile']
     problems = []
     checked = 0

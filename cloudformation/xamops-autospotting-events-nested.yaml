@@ -53,7 +53,15 @@ Parameters:
       own ('-uat').
     AllowedPattern: '^$|^-[a-z0-9-]{1,20}$'
 
+  EnableStateful:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: >
+      Create the stateful handoff SSM document in every enabled region and the lifecycle-action event rule
+      (rw-2026.12.1). 'false' removes both.
 Conditions:
+  StatefulOn: !Equals [!Ref EnableStateful, 'true']
   HasFailureBus: !Not [!Equals [!Ref XamOpsFailureBusArn, '']]
 
 Resources:
@@ -189,6 +197,8 @@ Resources:
               'EC2 Instance Launch Successful': 'aws.autoscaling',
               'EC2 Instance Launch Unsuccessful': 'aws.autoscaling',
               'EC2 Instance Terminate Successful': 'aws.autoscaling',
+              'EC2 Instance-launch Lifecycle Action': 'aws.autoscaling',
+              'EC2 Instance-terminate Lifecycle Action': 'aws.autoscaling',
           }
 
           # SQS allows alphanumerics and these punctuation marks, up to 128 characters.
@@ -329,6 +339,18 @@ Resources:
                   - 'sqs:SetQueueAttributes'
                   - 'sqs:DeleteQueue'
                 Resource: !Sub 'arn:${AWS::Partition}:sqs:*:${AWS::AccountId}:xamops-as-events-dlq${ResourceSuffix}'
+              # The stateful handoff SSM document, by name prefix, only when stateful is on (rw-2026.12.1).
+              - !If
+                - StatefulOn
+                - Effect: Allow
+                  Action:
+                    - 'ssm:CreateDocument'
+                    - 'ssm:UpdateDocument'
+                    - 'ssm:UpdateDocumentDefaultVersion'
+                    - 'ssm:DeleteDocument'
+                    - 'ssm:DescribeDocument'
+                  Resource: !Sub 'arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:document/XamOps-StatefulHandoff*'
+                - !Ref 'AWS::NoValue'
               # Retention on this stack's two Lambda log groups, by exact name.
               - Effect: Allow
                 Action:
@@ -417,6 +439,23 @@ Resources:
                   pass
 
 
+          def ensure_document(region, name, content):
+              """Creates the SSM document, or updates it and makes the new version the default."""
+              ssm = boto3.client('ssm', region_name=region)
+              try:
+                  ssm.create_document(Content=content, Name=name, DocumentType='Command', DocumentFormat='JSON')
+              except ssm.exceptions.DocumentAlreadyExists:
+                  try:
+                      version = ssm.update_document(Content=content, Name=name, DocumentVersion='$LATEST',
+                                                    DocumentFormat='JSON')['DocumentDescription']['DocumentVersion']
+                      ssm.update_document_default_version(Name=name, DocumentVersion=version)
+                  except ssm.exceptions.DuplicateDocumentContent:
+                      pass
+          def delete_document(region, name):
+              try:
+                  boto3.client('ssm', region_name=region).delete_document(Name=name, Force=True)
+              except Exception:
+                  pass
           class RulesFailed(RuntimeError):
               """Raised after every rule was tried; rule_keys names the ones that were rolled back."""
 
@@ -425,7 +464,7 @@ Resources:
                   self.rule_keys = list(rule_keys)
 
 
-          def apply_region(region, account, hub_arn, role_arn, patterns):
+          def apply_region(region, account, hub_arn, role_arn, patterns, documents=()):
               dlq_arn = ensure_dlq(region, account)
               events = boto3.client('events', region_name=region)
               failed, detail = [], ''
@@ -466,6 +505,13 @@ Resources:
                       failed.append(key)
                       detail = detail or str(e)
                       print(f'Rule {name} failed in {region}: {e}')
+              for doc in documents:
+                  try:
+                      ensure_document(region, doc['Name'], doc['Content'])
+                  except Exception as e:
+                      failed.append('document-' + doc['Name'])
+                      detail = detail or str(e)
+                      print(f"Document {doc['Name']} failed in {region}: {e}")
               if failed:
                   raise RulesFailed(region, failed, detail)
 
@@ -523,6 +569,7 @@ Resources:
               print(f'Request: {event["RequestType"]}')
               props = event.get('ResourceProperties') or {}
               patterns = props.get('RulePatterns') or {}
+              documents = props.get('Documents') or []
               hub_arn = props.get('HubBusArn')
               role_arn = props.get('ForwardRoleArn')
               account = context.invoked_function_arn.split(':')[4]
@@ -540,6 +587,8 @@ Resources:
                   if event['RequestType'] == 'Delete':
                       for r in regions:
                           remove_rules(r, patterns.keys())
+                          for doc in documents:
+                              delete_document(r, doc['Name'])
                           delete_dlq(r)
                       respond(event, context, 'SUCCESS', {'RegionsCleaned': str(len(regions))})
                       return
@@ -549,13 +598,17 @@ Resources:
                   # A rule dropped from the set by an update must not be left behind.
                   old_keys = set((event.get('OldResourceProperties') or {}).get('RulePatterns') or {})
                   dropped = old_keys - set(patterns)
+                  old_docs = {d['Name'] for d in (event.get('OldResourceProperties') or {}).get('Documents') or []}
+                  dropped_docs = old_docs - {d['Name'] for d in documents}
 
                   ok, failed, rules_failed = [], {}, []
                   for r in regions:
                       try:
                           if dropped:
                               remove_rules(r, dropped)
-                          apply_region(r, account, hub_arn, role_arn, patterns)
+                          for name in dropped_docs:
+                              delete_document(r, name)
+                          apply_region(r, account, hub_arn, role_arn, patterns, documents)
                           ok.append(r)
                       except Exception as e:
                           failed[r] = str(e)[:200]
@@ -597,7 +650,7 @@ Resources:
       # CloudFormation re-invokes a custom resource only when
       # its properties change, so without this a stack update would ship new code and never run it
       # (D-23-02: stacks created before the RetryPolicy fix keep their target-less rules until then).
-      FanOutCodeVersion: 'c1f10c158c24'
+      FanOutCodeVersion: '5226919138b9'
       HubBusArn: !GetAtt AutoSpottingHubBus.Arn
       ForwardRoleArn: !GetAtt RegionalForwardRole.Arn
       RulePatterns:
@@ -613,6 +666,23 @@ Resources:
             - 'EC2 Instance Launch Successful'
             - 'EC2 Instance Launch Unsuccessful'
             - 'EC2 Instance Terminate Successful'
+        # Lifecycle actions of the two hooks XamOps installs on a stateful group (rw-2026.12.1). Only with
+        # EnableStateful; when it turns off, the update drops the key and the fan-out removes the rule.
+        asg-lifecycle-action: !If
+          - StatefulOn
+          - source: [aws.autoscaling]
+            detail-type:
+              - 'EC2 Instance-launch Lifecycle Action'
+              - 'EC2 Instance-terminate Lifecycle Action'
+          - !Ref 'AWS::NoValue'
+      # The SSM document, created in every enabled region by the same fan-out (SSM documents are regional).
+      # The content is StatefulDocument.json() of xamops-service; StatefulTemplateTest keeps the two equal.
+      Documents: !If
+        - StatefulOn
+        - - Name: !Sub 'XamOps-StatefulHandoff${ResourceSuffix}'
+            Content: |
+              {"schemaVersion":"2.2","description":"xamops-stateful-handoff v1: fence, attach, unfence or probe a slot volume for XamOps AutoSpotting.","parameters":{"Action":{"type":"String","description":"Action","allowedPattern":"^(fence|attach|unfence|probe)$"},"Token":{"type":"String","description":"Token","allowedPattern":"^[0-9a-f-]{36}$"},"SlotOwner":{"type":"String","description":"SlotOwner","allowedPattern":"^i-[0-9a-f]{8,17}$"},"SlotId":{"type":"String","description":"SlotId","allowedPattern":"^[0-9a-f-]{36}$","default":"00000000-0000-0000-0000-000000000000"},"Generation":{"type":"String","description":"Generation","allowedPattern":"^[0-9]{1,18}$","default":"0"},"MountPath":{"type":"String","description":"MountPath","allowedPattern":"^/[A-Za-z0-9/_.-]{1,255}$","default":"/data"},"VolumeIds":{"type":"String","description":"VolumeIds","allowedPattern":"^vol-[0-9a-f]{8,17}(,vol-[0-9a-f]{8,17})*$","default":"vol-00000000"},"Devices":{"type":"String","description":"Devices","allowedPattern":"^/dev/[A-Za-z0-9]{3,8}(,/dev/[A-Za-z0-9]{3,8})*$","default":"/dev/sdf"},"FormatIfBlank":{"type":"String","description":"FormatIfBlank","allowedPattern":"^(true|false)$","default":"false"},"ScriptTimeout":{"type":"String","description":"ScriptTimeout","allowedPattern":"^[0-9]{1,4}$","default":"30"}},"mainSteps":[{"action":"aws:runShellScript","name":"handoff","inputs":{"runCommand":["A='{{ Action }}'; T='{{ Token }}'; O='{{ SlotOwner }}'; S='{{ SlotId }}'; G='{{ Generation }}'","M='{{ MountPath }}'; V='{{ VolumeIds }}'; F='{{ FormatIfBlank }}'; TO='{{ ScriptTimeout }}'","W=${XAMOPS_STATE_DIR:-/var/lib/xamops/handoff}; H=${XAMOPS_HOOK_DIR:-/opt/xamops/hooks}","IMDS=${XAMOPS_IMDS:-http://169.254.169.254}","mkdir -p \"$W\"; exec 9>\"$W/lock\"; flock 9","tk=$(curl -sf -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' \"$IMDS/latest/api/token\") || exit 3","id=$(curl -sf -H \"X-aws-ec2-metadata-token: $tk\" \"$IMDS/latest/meta-data/instance-id\") || exit 3","[ \"$id\" = \"$O\" ] || exit 3","if [ \"$A\" = probe ]; then","  [ -x \"$H/pre-detach\" ] || { echo \"missing pre-detach\"; exit 8; }","  [ -x \"$H/post-attach\" ] || { echo \"missing post-attach\"; exit 8; }","  exit 0","fi","case \"$M\" in *..*) exit 3;; esac","st=\"$W/$S.json\"","if [ -f \"$st\" ]; then","  sg=$(sed -n 's/.*\"g\":\\([0-9]*\\).*/\\1/p' \"$st\"); sk=$(sed -n 's/.*\"t\":\"\\([^\"]*\\)\".*/\\1/p' \"$st\")","  [ \"$G\" -lt \"${sg:-0}\" ] && exit 4","  [ \"$G\" = \"$sg\" ] && [ \"$T\" = \"$sk\" ] && exit 0","fi","vol=${V%%,*}; d=\"/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${vol//-/}\"","inuse() {","  local p l r","  for p in /proc/[0-9]*; do for l in \"$p\"/fd/* \"$p/cwd\"; do","    r=$(readlink \"$l\" 2>/dev/null) || continue","    case \"$r\" in \"$M\"|\"$M\"/*) return 0;; esac","  done; done; return 1","}","fence() {","  if [ -x \"$H/pre-detach\" ]; then timeout \"$TO\" \"$H/pre-detach\" || exit 10; else echo \"no pre-detach\"; fi","  sync","  if mountpoint -q \"$M\"; then umount \"$M\" || exit 10; fi","  chattr +i \"$M\" || { mount \"$d\" \"$M\" 2>/dev/null; exit 7; }","}","mount_slot() {","  if mountpoint -q \"$M\"; then","    [ \"$(findmnt -n -o SOURCE --target \"$M\")\" = \"$(readlink -f \"$d\")\" ] || exit 6","  else","    inuse && exit 6","    chattr -i \"$M\" 2>/dev/null; mkdir -p \"$M\"","    for _ in $(seq 1 30); do [ -e \"$d\" ] && break; sleep 1; done","    [ -e \"$d\" ] || exit 11","    blkid -p \"$d\" >/dev/null 2>&1; rc=$?","    if [ $rc -eq 2 ]; then [ \"$F\" = true ] && { mkfs.xfs \"$d\" >/dev/null || exit 5; } || exit 5","    elif [ $rc -ne 0 ]; then exit 5; fi","    mount \"$d\" \"$M\" || exit 12","  fi","  [ -x \"$H/post-attach\" ] || exit 8","  timeout \"$TO\" \"$H/post-attach\" || exit 13","}","case \"$A\" in","  fence) fence;;","  attach|unfence) mount_slot;;","  *) exit 3;;","esac","printf '{\"g\":%s,\"t\":\"%s\"}\\n' \"$G\" \"$T\" > \"$st\"","exit 0"]}}]}
+        - []
 
 Outputs:
   ForwarderRoleId:

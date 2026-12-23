@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Contract for the three served read-write connection templates (prod, uat, local) at template
- * version rw-2026.11.2. Static: the templates are parsed from {@code cloudformation/}, no AWS call
+ * version rw-2026.12.1. Static: the templates are parsed from {@code cloudformation/}, no AWS call
  * is made, so this runs in CI.
  *
  * <p>Pins what an in-place "Update stack" must never change (anything that replaces the role or a
@@ -37,7 +37,7 @@ class ReadWriteTemplateContractTest {
     /** The module directory is the working directory of a surefire run. */
     private static final Path CLOUDFORMATION = Path.of("..", "cloudformation");
 
-    private static final String VERSION = "rw-2026.11.2";
+    private static final String VERSION = "rw-2026.12.1";
     private static final String ROLE = "XamOpsReadWriteRole";
     private static final String READ_ONLY_ROLE = "XamOpsReadOnlyRole";
     private static final String READ_ONLY_ACCESS = "arn:aws:iam::aws:policy/ReadOnlyAccess";
@@ -164,7 +164,10 @@ class ReadWriteTemplateContractTest {
 
     private static final List<String> SPOTS_ACTIONS = concat(KEPT_WRITES,
             "ec2:DescribeSpotInstanceRequests", "ec2:DescribeSpotFleetInstances", "ec2:DescribeSpotFleetRequests",
-            "ec2:DescribeSpotPriceHistory", "ec2:DescribeFleets", "ec2:DescribeFleetInstances");
+            "ec2:DescribeSpotPriceHistory", "ec2:DescribeFleets", "ec2:DescribeFleetInstances",
+            // rw-2026.12.1 stateful data preservation (EnableAutoSpottingStateful): the only actions new to the role.
+            "autoscaling:PutLifecycleHook", "autoscaling:DeleteLifecycleHook", "autoscaling:CompleteLifecycleAction",
+            "autoscaling:RecordLifecycleActionHeartbeat", "ssm:SendCommand", "ssm:CancelCommand");
 
     private static final Object ASG_ARN =
             sub("arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*");

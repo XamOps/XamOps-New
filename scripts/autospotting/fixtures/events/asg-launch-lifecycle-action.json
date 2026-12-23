@@ -1,6 +1,8 @@
 {
-  "description": "A lifecycle hook event is not a launch result",
-  "expect": [],
+  "description": "A lifecycle action of a stateful group (rw-2026.12.1): forwarded by the lifecycle-action rule",
+  "expect": [
+    "asg-lifecycle-action"
+  ],
   "event": {
     "version": "0",
     "id": "c4a1e0f2-6a70-4d1b-8d34-5f0e7a1b9c22",
