@@ -1,6 +1,7 @@
 import React from 'react';
 import { AutoSpottingApiError, type GroupInstance, type GroupInstances } from '../../../api/autospottingApi';
 import { useGroupInstances } from '../../../hooks/autospotting/useGroupInstances';
+import { useStateful } from '../../../hooks/autospotting/useStateful';
 import { reasonForError } from './reasons';
 import { IstTime } from './IstTime';
 import { BTN_SECONDARY, MUTED, Notice, TABLE, TD_SM, TH_SM, THEAD_ROW, TR } from './theme';
@@ -22,6 +23,10 @@ function stateClass(state: string | null): string {
   return 'border-neutral-200 bg-neutral-50 text-neutral-700';
 }
 
+/** The name of the slot an instance owns, or null. */
+export function slotOf(slots: { name: string; owner: string | null }[], instanceId: string): string | null {
+  return slots.find(s => s.owner === instanceId)?.name ?? null;
+}
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** "2 instances: 1 On-Demand, 1 Spot" (", N unknown" only when some are unknown). */
@@ -39,8 +44,13 @@ export function instancesSummary(s: GroupInstances['summary']): string {
  * Every instance in the group, read live from AWS (design-ux-ops.md drawer), with a clear Spot or On-Demand badge.
  * A failed read shows the reason and a retry, never an empty table.
  */
-export const InstancesTab: React.FC<{ accountId: number | null; groupKey: string }> = ({ accountId, groupKey }) => {
+export const InstancesTab: React.FC<{ accountId: number | null; groupKey: string; groupId?: string }> = ({ accountId, groupKey, groupId }) => {
   const q = useGroupInstances(accountId, groupKey);
+  // Stateful data preservation: which data volume each instance owns, and which serve without one (PD-22).
+  const stateful = useStateful(accountId, groupId ?? null, !!groupId);
+  const slots = stateful.status?.featureEnabled && stateful.status.state !== 'NONE' && stateful.status.state !== 'STATELESS'
+    ? stateful.status.slots
+    : null;
   if (q.isLoading) {
     return <p role="status" className={MUTED}>Loading instances</p>;
   }
@@ -80,6 +90,7 @@ export const InstancesTab: React.FC<{ accountId: number | null; groupKey: string
                 <th scope="col" className={TH_SM}>State</th>
                 <th scope="col" className={TH_SM}>Health</th>
                 <th scope="col" className={TH_SM}>Launched</th>
+                {slots && <th scope="col" className={TH_SM}>Data volume</th>}
               </tr>
             </thead>
             <tbody>
@@ -96,6 +107,17 @@ export const InstancesTab: React.FC<{ accountId: number | null; groupKey: string
                   </td>
                   <td className={TD_SM}>{i.healthStatus ?? '--'}</td>
                   <td className={`${TD_SM} ${MUTED}`}><IstTime value={i.launchTime} /></td>
+                  {slots && (
+                    <td className={TD_SM}>
+                      {slotOf(slots, i.instanceId) ? (
+                        slotOf(slots, i.instanceId)
+                      ) : i.lifecycleState === 'InService' ? (
+                        <span className={`${BADGE} border-amber-200 bg-amber-50 text-amber-800`}>Running without a data volume</span>
+                      ) : (
+                        '--'
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

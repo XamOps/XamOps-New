@@ -10,6 +10,7 @@ import SettingsTab from './SettingsTab';
 import TimelineTab from './TimelineTab';
 import SavingsTab from './SavingsTab';
 import InstancesTab from './InstancesTab';
+import StatefulPanel from './StatefulPanel';
 import { PAUSED_REASON } from './reasons';
 import { FALLBACK_WAIT_TEXT, plainStateOf } from './plainState';
 import { Notice } from './theme';
@@ -242,8 +243,9 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             onOpenTimeline={() => onTab('timeline')}
           />
         )}
-        {activeTab === 'instances' && adapter.supportsInstances && <InstancesTab accountId={accountId} groupKey={row.groupKey} />}
+        {activeTab === 'instances' && adapter.supportsInstances && <InstancesTab accountId={accountId} groupKey={row.groupKey} groupId={adapter.provider === 'AWS' ? row.id ?? undefined : undefined} />}
         {activeTab === 'settings' && <SettingsTab detail={effective} adapter={adapter} current={current} onEditPolicy={onEditPolicy} />}
+        {activeTab === 'settings' && adapter.provider === 'AWS' && accountId !== null && row.id && <StatefulPanel accountId={accountId} groupId={row.id} />}
         {activeTab === 'timeline' && <TimelineTab accountId={accountId} groupId={row.id} detail={effective} adapter={adapter} operationId={operationId} />}
         {activeTab === 'savings' && <SavingsTab row={row} accountId={accountId} />}
       </div>

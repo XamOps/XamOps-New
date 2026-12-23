@@ -624,6 +624,69 @@ export interface StackCapabilities {
 }
 export const getStackCapabilities = (accountId: number): Promise<StackCapabilities> =>
   request('GET', `${V2}/accounts/${accountId}/stack-capabilities`);
+// ---------------------------------------------------------------------------
+// Stateful data preservation (AWS): slot volumes that move with the group's instances
+// ---------------------------------------------------------------------------
+export interface StatefulCheck {
+  id: string;
+  code: string;
+  text: string;
+}
+export interface StatefulSlot {
+  name: string;
+  az: string;
+  state: 'ATTACHED' | 'FENCED' | 'DETACHING' | 'AVAILABLE' | 'PENDING_RELEASE' | 'STRANDED';
+  owner: string | null;
+  volumeIds: string[];
+  mountPath: string;
+  generation: number;
+  availableSince: string | null;
+}
+export interface StatefulHandoff {
+  id: string;
+  trigger: string;
+  status: 'QUEUED' | 'RUNNING' | 'WAITING' | 'SUCCEEDED' | 'FAILED';
+  decision: string | null;
+  decisionRow: string | null;
+  donor: string | null;
+  recipient: string | null;
+  errorCode: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+export interface StatefulStatus {
+  featureEnabled: boolean;
+  accountAllowed: boolean;
+  /** NONE, DECLARED, ACTIVE, DISABLING or STATELESS. */
+  state: string;
+  acknowledgements: string[];
+  requiredAcknowledgements: string[];
+  missingAcknowledgements: string[];
+  blockers: StatefulCheck[];
+  warnings: StatefulCheck[];
+  slots: StatefulSlot[];
+  handoffs: StatefulHandoff[];
+  maxSlots: number;
+  maxVolumesPerSlot: number;
+  documentName: string | null;
+}
+export interface StatefulDeclaration {
+  declared: boolean;
+  statelessAcknowledged: boolean;
+  dataOnInstanceStore: boolean;
+  acknowledgements: string[];
+  slots?: { name: string; volumeIds: string[] }[];
+}
+const statefulPath = (accountId: number, groupId: string) => `${V2}/accounts/${accountId}/groups/${groupId}/stateful`;
+export const getStateful = (accountId: number, groupId: string): Promise<StatefulStatus> =>
+  request('GET', statefulPath(accountId, groupId));
+export const declareStateful = (accountId: number, groupId: string, body: StatefulDeclaration): Promise<StatefulStatus> =>
+  request('PUT', statefulPath(accountId, groupId), { body });
+export const clearStateful = (accountId: number, groupId: string): Promise<StatefulStatus> =>
+  request('DELETE', statefulPath(accountId, groupId));
+/** Remove data preservation from a group that stays on Spot (PD-47). The removal finishes in the background. */
+export const disableStateful = (accountId: number, groupId: string): Promise<StatefulStatus> =>
+  request('POST', `${statefulPath(accountId, groupId)}/disable`, { body: {} });
 /** The AWS event pipeline's coverage per region (design-aws.md §9.4). Only COVERED lets a group convert. */
 export interface RegionCoverage {
   applicable: boolean;

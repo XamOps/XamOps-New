@@ -8,6 +8,8 @@ import { mergeTimeline, type TimelineEntry } from './timeline';
 import { describeState } from './groupState';
 import { reasonForError } from './reasons';
 import { BTN_SECONDARY, EmptyState, MUTED, Notice } from './theme';
+import { HandoffList } from './StatefulPanel';
+import { useStateful } from '../../../hooks/autospotting/useStateful';
 /** The group's audit rows (the audit endpoint's own access check decides who sees them). */
 export function useGroupAudit(accountId: number | null, groupId: string | null) {
   return useQuery<AuditEntry[]>({
@@ -47,6 +49,10 @@ interface Props {
 export const TimelineTab: React.FC<Props> = ({ accountId, groupId, detail, adapter, operationId }) => {
   const [showCodes, setShowCodes] = useState(false);
   const { entries, audit } = useTimeline(accountId, groupId, detail);
+  // Data volume moves of a stateful group (stateful design 10): AWS only, shown while the feature is on for the group.
+  const statefulGroup = adapter.provider === 'AWS' && !!groupId;
+  const stateful = useStateful(accountId, statefulGroup ? groupId : null, statefulGroup);
+  const moves = stateful.status?.featureEnabled && stateful.status.handoffs.length > 0 ? stateful.status : null;
   return (
     <div className="space-y-4 text-[13px]">
       {operationId && (
@@ -73,6 +79,7 @@ export const TimelineTab: React.FC<Props> = ({ accountId, groupId, detail, adapt
           {entries.map(e => <EntryLine key={e.key} e={e} showCodes={showCodes} />)}
         </ul>
       )}
+      {moves && <HandoffList status={moves} />}
     </div>
   );
 };

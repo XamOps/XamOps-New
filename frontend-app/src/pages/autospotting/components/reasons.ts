@@ -14,6 +14,9 @@ export function reasonForError(e: unknown, provider = 'AWS'): string {
   if (e.code === 'AS_PROVIDER_NOT_READY') return `AutoSpotting changes for ${provider} aren't available yet.`;
   if (e.code === 'AS_FORBIDDEN_ROLE') return 'Your role can view this plan but not confirm it.';
   if (e.code === 'PLAN_KIND_NOT_ALLOWED') return e.detail || 'This change is not available for the group in its current state.';
+  if (e.code === 'AS_STATEFUL_NOT_AVAILABLE') return 'Stateful data preservation is not available for this account yet.';
+  if (e.code === 'AS_STATEFUL_ACTIVE') return 'This group is protected now. Revert the group or turn off data protection first.';
+  if (e.code === 'AS_STATEFUL_DISABLING') return 'Data protection is being removed from this group. Try again when it has finished.';
   if (e.switch) return `AutoSpotting changes are paused for ${e.switch}.`;
   return e.detail || 'Request failed. Try again.';
 }

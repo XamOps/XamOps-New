@@ -73,3 +73,24 @@ describe('UpdateStackBanner', () => {
     expect(screen.queryByRole('button', { name: 'Update stack' })).toBeNull();
   });
 });
+describe('UpdateStackBanner for stateful data preservation (PD-48)', () => {
+  const stateful: StackCapabilities = {
+    applicable: true,
+    templateVersion: 'rw-2026.11.2',
+    latestVersion: 'rw-2026.12.1',
+    updateRequired: true,
+    missing: [{ code: 'AS_STATEFUL_HANDOFF', label: 'stateful data preservation', requiredForConversion: false }],
+  };
+  it('offers the optional capability without saying that conversion is held back', () => {
+    render(<UpdateStackBanner capabilities={stateful} onUpdate={() => {}} consoleHref="/x" />);
+    const text = screen.getByRole('status', { name: 'Update stack' }).textContent ?? '';
+    expect(text).toContain('stateful data preservation');
+    expect(text).toContain('rw-2026.12.1');
+    expect(text).not.toContain('to convert groups');
+  });
+  it('shows nothing for an account without a stateful group that is on rw-2026.11.2 (the backend lists nothing new)', () => {
+    const none: StackCapabilities = { ...stateful, latestVersion: 'rw-2026.11.2', updateRequired: false, missing: [] };
+    const { container } = render(<UpdateStackBanner capabilities={none} onUpdate={() => {}} consoleHref="/x" />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});

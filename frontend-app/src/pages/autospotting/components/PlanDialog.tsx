@@ -11,6 +11,7 @@ import { MAINTENANCE_POLICY_FIELD, MAINTENANCE_POLICY_HELP, POLICY_UNCHANGED } f
 import { Icon } from '@iconify/react';
 import { BTN_PRIMARY, BTN_SECONDARY, CHECKBOX, FIELD_LABEL, INPUT, MUTED, Notice } from './theme';
 import { BuildingPlan, DiffTable, Outcome } from './dialogParts';
+import StatefulPanel from './StatefulPanel';
 import CustomProfileForm, {
   DEFAULT_CUSTOM_FORM,
   defaultCustomTypes,
@@ -327,6 +328,9 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
             </Section>
           )}
 
+          {(kind === 'ENABLE' || kind === 'ADOPT') && adapter.provider === 'AWS' && (plan?.groupId ?? row.id) && (
+            <StatefulPanel accountId={accountId} groupId={(plan?.groupId ?? row.id) as string} compact onChanged={() => void flow.refreshPlan()} />
+          )}
           {showTypePicker && (
             <Section title="Instance types">
               <p className={`mb-2 ${MUTED}`}>
