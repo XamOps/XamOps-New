@@ -91,6 +91,14 @@ func (c *Client) cookieValue() (string, error) {
 // Get issues GET base+path?q. path must start with "/" and is used verbatim
 // (callers escape path segments).
 func (c *Client) Get(ctx context.Context, path string, q url.Values) (Response, error) {
+	return c.GetWithAccept(ctx, path, q, "application/json")
+}
+
+// GetWithAccept is Get with an explicit Accept header value (empty means application/json).
+func (c *Client) GetWithAccept(ctx context.Context, path string, q url.Values, accept string) (Response, error) {
+	if accept == "" {
+		accept = "application/json"
+	}
 	if !strings.HasPrefix(path, "/") {
 		return Response{}, &Error{Class: ClassClient, Message: "invalid path"}
 	}
@@ -109,7 +117,7 @@ func (c *Client) Get(ctx context.Context, path string, q url.Values) (Response, 
 	if ck != "" {
 		req.Header.Set("Cookie", ck)
 	}
-	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept", accept)
 	if c.tenant != "" {
 		req.Header.Set("X-Tenant-ID", c.tenant)
 	}

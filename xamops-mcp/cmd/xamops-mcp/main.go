@@ -15,6 +15,7 @@ import (
 	"github.com/xamops/mcp/internal/audit"
 	"github.com/xamops/mcp/internal/config"
 	"github.com/xamops/mcp/internal/gateway"
+	"github.com/xamops/mcp/internal/tools"
 )
 
 // version is overridable with -ldflags "-X main.version=...".
@@ -43,7 +44,9 @@ func run() error {
 
 	server := mcp.NewServer(&mcp.Implementation{Name: "xamops-mcp", Version: version}, nil)
 	// Tool registration is added by the tools package (FEAT-002); client and aud are wired there.
-	_, _ = client, aud
+	if err := tools.Register(server, cfg, client, aud); err != nil {
+		return err
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
