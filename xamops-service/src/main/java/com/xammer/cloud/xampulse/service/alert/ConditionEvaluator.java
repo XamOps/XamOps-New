@@ -63,7 +63,7 @@ public class ConditionEvaluator {
             case "LOG_COUNT" -> threshold(rows, cond, universe(accountId, rule), true);
             case "HEARTBEAT_MISSING" -> heartbeat(rows, universe(accountId, rule), c, now);
             case "METRIC_ANOMALY" -> anomalies(accountId, rule, rows, now);
-            case "FORECAST" -> forecasts(accountId, rows, cond.forecastDays());
+            case "FORECAST" -> forecasts(accountId, withoutGone(accountId, rows), cond.forecastDays());
             case "APM_ERROR_RATE", "APM_LATENCY" -> ApmAlertSignals.services(rows, cond);
             case "APM_OUTSIDE_ERRORS" -> ApmAlertSignals.outside(ApmAlertSignals.foldOutside(rows,
                     ApmAlertSignals.dnsNames(executor, builder, c.scope(), rows.stream().map(r -> Rows.s(r, "g0")).toList(), addressNames)), cond);
@@ -89,6 +89,25 @@ public class ConditionEvaluator {
         }
         return all.stream()
                 .filter(a -> "ACTIVE".equals(a.getState()) && a.getGoneAt() == null).map(XpAgent::getInstanceId).toList();
+    }
+
+    /**
+     * Forecast rows without the servers the incident cleanup marked gone ({@code gone_at} set), the way
+     * {@link #universe} leaves them out of "Host down". A forecast reads 14 days back and counts from a server's last
+     * point, so a deleted server kept its fill date: every cleanup run resolved its incident and the next minute's
+     * forecast opened a new one, with a new email. Its agent checking in again brings it back.
+     */
+    private List<Map<String, Object>> withoutGone(Long accountId, List<Map<String, Object>> rows) {
+        if (rows.isEmpty()) {
+            return rows;
+        }
+        java.util.Set<String> gone = new java.util.HashSet<>();
+        for (XpAgent a : agents.findByCloudAccountId(accountId)) {
+            if (a.getGoneAt() != null) {
+                gone.add(a.getInstanceId());
+            }
+        }
+        return gone.isEmpty() ? rows : rows.stream().filter(r -> !gone.contains(Rows.s(r, "g0"))).toList();
     }
 
     static List<Observation> threshold(List<Map<String, Object>> rows, XpCondition cond, List<String> universe, boolean fillZero) {
