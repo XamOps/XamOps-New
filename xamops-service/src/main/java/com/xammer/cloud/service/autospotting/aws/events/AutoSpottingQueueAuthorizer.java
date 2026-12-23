@@ -143,7 +143,7 @@ public class AutoSpottingQueueAuthorizer {
                 desired = buildPatternPolicy(queueArn);
             }
             String current = currentPolicy(queueUrl);
-            if (current != null && signature(current).equals(signature(desired))) {
+            if (current != null && syncSignature(current).equals(syncSignature(desired))) {
                 log.debug("[AutoSpottingAuth] Queue policy already current for {} account(s)", accountIds.size());
                 return;
             }
@@ -224,7 +224,7 @@ public class AutoSpottingQueueAuthorizer {
         consume.put("Effect", "Allow");
         consume.putObject("Principal").put("AWS", backendPrincipalArn);
         consume.putArray("Action").add("sqs:ReceiveMessage").add("sqs:DeleteMessage")
-                .add("sqs:GetQueueAttributes").add("sqs:SetQueueAttributes").add("sqs:GetQueueUrl");
+                .add("sqs:GetQueueAttributes").add("sqs:SetQueueAttributes");
         consume.put("Resource", queueArn);
     }
 
@@ -253,8 +253,9 @@ public class AutoSpottingQueueAuthorizer {
     }
 
     /**
-     * What the policy authorises, for comparison: the account set, or the role pattern. SQS reorders and
-     * normalises documents, so comparing the raw JSON would rewrite the policy on every sync.
+     * What the policy authorises, for comparison: the account set or the role pattern, and the backend consumer
+     * principal ({@code backend:<arn>}). SQS reorders and normalises documents, so comparing the raw JSON would
+     * rewrite the policy on every sync.
      */
     String signature(String policyJson) {
         try {
@@ -262,6 +263,14 @@ public class AutoSpottingQueueAuthorizer {
             Set<String> out = new java.util.TreeSet<>();
             if (statements.isArray()) {
                 for (JsonNode st : statements) {
+                    if (SID_BACKEND_CONSUME.equals(st.path("Sid").asText())) {
+                        JsonNode principal = st.path("Principal").path("AWS");
+                        JsonNode first = principal.isArray() && !principal.isEmpty() ? principal.get(0) : principal;
+                        if (first.isTextual()) {
+                            out.add(BACKEND_PREFIX + first.asText());
+                        }
+                        continue;
+                    }
                     if (!SID_CUSTOMER_SEND.equals(st.path("Sid").asText())) {
                         continue;
                     }
@@ -282,7 +291,21 @@ public class AutoSpottingQueueAuthorizer {
             return "unreadable";
         }
     }
-
+    private static final String BACKEND_PREFIX = "backend:";
+    /**
+     * The signature compared by a sync. The backend part counts only when a backend principal is configured: with
+     * a blank config the authorizer writes no backend statement, and a policy that still carries one (from the
+     * bootstrap) must not be rewritten on every sync.
+     */
+    private String syncSignature(String policyJson) {
+        String sig = signature(policyJson);
+        if (backendPrincipalArn != null && !backendPrincipalArn.isBlank() || "unreadable".equals(sig)) {
+            return sig;
+        }
+        return java.util.Arrays.stream(sig.replaceAll("[\\[\\]]", "").split(",\\s*"))
+                .filter(x -> !x.isEmpty() && !x.startsWith(BACKEND_PREFIX)).collect(java.util.stream.Collectors.toList())
+                .toString();
+    }
     /** The accounts the live policy authorises (the status view); empty when the pattern policy is in force. */
     public Set<String> authorizedAccounts() {
         String policy = currentPolicy(properties.queueUrl());

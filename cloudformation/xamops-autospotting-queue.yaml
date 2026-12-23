@@ -138,7 +138,6 @@ Resources:
               - 'sqs:DeleteMessage'
               - 'sqs:GetQueueAttributes'
               - 'sqs:SetQueueAttributes'
-              - 'sqs:GetQueueUrl'
             Resource: !GetAtt EventsQueue.Arn
   # The DLQ bootstrap grant. AwsEventDlqService (D-23d-06) replays dead-lettered messages in
   # place (ReceiveMessage, then DeleteMessage once processed), reads the DLQ depth and URL

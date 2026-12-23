@@ -72,6 +72,58 @@ class AutoSpottingQueueAuthorizerTest {
                 .doesNotContain("XamOpsAutoSpottingBackendConsume");
     }
 
+    private AutoSpottingQueueAuthorizer withPrincipal(String arn) {
+        SchedulingEnvironmentConfig env = mock(SchedulingEnvironmentConfig.class);
+        when(env.getCurrentTenantId()).thenReturn("customer1");
+        return new AutoSpottingQueueAuthorizer(sqs, repo, env, new ObjectMapper(),
+                new AwsEventProperties(false, true, FakeSqsClient.QUEUE_URL, true), mock(JobRunner.class),
+                mock(LeaseProperties.class), arn);
+    }
+    @Test
+    void aBlankToConfiguredBackendPrincipalRestoresTheBackendStatementWithTheSameAccounts() {
+        accounts.add(acct("111111111111", "CONNECTED"));
+        withPrincipal("").syncQueuePolicy();
+        assertThat(sqs.policy).doesNotContain("XamOpsAutoSpottingBackendConsume");
+        sqs.calls.clear();
+        withPrincipal("arn:aws:iam::000000000000:role/backend").syncQueuePolicy();
+        assertThat(sqs.calls).anyMatch(c -> c.startsWith("setAttributes"));
+        assertThat(sqs.policy).contains("XamOpsAutoSpottingBackendConsume", "arn:aws:iam::000000000000:role/backend")
+                .contains("sqs:ReceiveMessage").contains("sqs:DeleteMessage");
+        // The backend statement no longer asks for GetQueueUrl (the customer send statement still does).
+        com.fasterxml.jackson.databind.JsonNode backend = null;
+        try {
+            for (com.fasterxml.jackson.databind.JsonNode st : new ObjectMapper().readTree(sqs.policy).path("Statement")) {
+                if ("XamOpsAutoSpottingBackendConsume".equals(st.path("Sid").asText())) {
+                    backend = st;
+                }
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        assertThat(backend).isNotNull();
+        assertThat(backend.path("Action").toString()).doesNotContain("GetQueueUrl");
+        sqs.calls.clear();
+        withPrincipal("arn:aws:iam::000000000000:role/backend").syncQueuePolicy();
+        assertThat(sqs.calls).noneMatch(c -> c.startsWith("setAttributes"));
+    }
+    @Test
+    void aBlankBackendPrincipalDoesNotRewriteAPolicyThatStillHasTheBootstrapStatement() {
+        accounts.add(acct("111111111111", "CONNECTED"));
+        authorizer.syncQueuePolicy(); // configured: customer send plus backend consume
+        sqs.calls.clear();
+        withPrincipal("").syncQueuePolicy();
+        assertThat(sqs.calls).noneMatch(c -> c.startsWith("setAttributes"));
+        assertThat(sqs.policy).contains("XamOpsAutoSpottingBackendConsume");
+    }
+    @Test
+    void aChangedBackendPrincipalRewritesThePolicy() {
+        accounts.add(acct("111111111111", "CONNECTED"));
+        authorizer.syncQueuePolicy();
+        sqs.calls.clear();
+        withPrincipal("arn:aws:iam::000000000000:role/other").syncQueuePolicy();
+        assertThat(sqs.calls).anyMatch(c -> c.startsWith("setAttributes"));
+        assertThat(sqs.policy).contains("role/other");
+    }
     @Test
     void anEmptyAccountListLeavesThePolicyUnchanged() {
         sqs.policy = "{\"existing\":true}";

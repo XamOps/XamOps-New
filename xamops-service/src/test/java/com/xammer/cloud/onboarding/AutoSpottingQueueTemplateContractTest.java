@@ -35,8 +35,7 @@ class AutoSpottingQueueTemplateContractTest {
 
     /** Exactly what AutoSpottingEventListener (receive/delete) and AutoSpottingQueueAuthorizer (get/set) use. */
     private static final List<String> EVENTS_ACTIONS = List.of(
-            "sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:SetQueueAttributes",
-            "sqs:GetQueueUrl");
+            "sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:SetQueueAttributes");
     /** Exactly what AwsEventDlqService uses for the D-23d-06 replay; ListMessageMoveTasks guards concurrency. */
     private static final List<String> DLQ_ACTIONS = List.of(
             "sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:GetQueueUrl",
@@ -71,7 +70,7 @@ class AutoSpottingQueueTemplateContractTest {
         assertBackendPrincipal(statement);
         assertThat(statement.actions()).containsExactlyInAnyOrderElementsOf(EVENTS_ACTIONS);
         // No ChangeMessageVisibility: no AutoSpotting event path calls it.
-        assertThat(statement.actions()).doesNotContain("sqs:ChangeMessageVisibility");
+        assertThat(statement.actions()).doesNotContain("sqs:ChangeMessageVisibility", "sqs:GetQueueUrl");
         assertThat(canonical(statement.body().get("Resource")))
                 .isEqualTo(canonical(Map.of("Fn::GetAtt", "EventsQueue.Arn")));
     }
