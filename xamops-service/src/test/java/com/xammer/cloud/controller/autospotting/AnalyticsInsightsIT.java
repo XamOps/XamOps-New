@@ -91,4 +91,48 @@ class AnalyticsInsightsIT {
             assertThat(r.lastInterruptionAt()).isEqualTo(Instant.parse("2026-12-22T13:13:00Z"));
         });
     }
+    @Test
+    void moreThanTwentyThousandEventsKeepTheKpiEqualToTheTableCount() {
+        UUID id = UUID.randomUUID();
+        Instant created = Instant.parse("2026-12-20T00:00:00Z");
+        jdbc.update("INSERT INTO spot_group (id, provider, cloud_account_id, client_id, group_key, state,"
+                + " config_mode, state_changed_at, created_by, created_at, updated_at)"
+                + " VALUES (?, 'AWS', 7, 1, 'ap-south-1/web-asg', ?, 'MANAGED', now(), 't', ?, now())", id,
+                GroupState.ACTIVE.name(), Timestamp.from(created));
+        jdbc.update("INSERT INTO spot_group_event (provider, group_id, event_type, event_key, instance_id, instance_type,"
+                + " zone, lifecycle, occurred_at, source) SELECT 'AWS', ?, 'LAUNCH', 'k' || g, 'i-' || g, 'c5a.large',"
+                + " 'ap-south-1a', 'spot', ?::timestamptz + (g || ' seconds')::interval, 'SWEEP'"
+                + " FROM generate_series(1, 20500) g", id, Timestamp.from(Instant.parse("2026-12-21T00:00:00Z")));
+        jdbc.update("INSERT INTO spot_group_event (provider, group_id, event_type, event_key, instance_id, instance_type,"
+                + " zone, lifecycle, occurred_at, source) SELECT 'AWS', ?, 'INTERRUPTION_WARNING', 'w' || g, 'i-' || g,"
+                + " NULL, NULL, 'spot', ?::timestamptz + (g || ' seconds')::interval, 'EVENT'"
+                + " FROM generate_series(1, 300) g", id, Timestamp.from(Instant.parse("2026-12-21T12:00:00Z")));
+        SpotGroup g = new SpotGroup();
+        g.setId(id);
+        g.setCloudAccountId(7L);
+        g.setGroupKey("ap-south-1/web-asg");
+        g.setCreatedAt(created);
+        g.setState(GroupState.ACTIVE);
+        CloudAccountAccessService access = mock(CloudAccountAccessService.class);
+        CloudAccount account = new CloudAccount();
+        account.setId(7L);
+        ClientUserDetails user = new ClientUserDetails("o", "x", List.of(new SimpleGrantedAuthority("ROLE_USER")), 7L, 100L, "t");
+        when(access.requireAccess(user, 7L)).thenReturn(account);
+        SpotGroupRepository repo = mock(SpotGroupRepository.class);
+        when(repo.findByCloudAccountId(7L)).thenReturn(List.of(g));
+        AnalyticsInsightsDto d = new AnalyticsInsightsController(access, repo, jdbc, new ObjectMapper(),
+                Clock.fixed(NOW, ZoneOffset.UTC), null).insights(7L, null, null, user).getBody();
+        Long tableCount = jdbc.queryForObject("SELECT count(*) FROM spot_group_event WHERE event_type = 'LAUNCH'"
+                + " AND lower(lifecycle) = 'spot'", Long.class);
+        assertThat(tableCount).isEqualTo(20_500L);
+        assertThat(d.spotLaunches()).isEqualTo(tableCount);
+        assertThat(d.heatmap()).singleElement().satisfies(c -> {
+            assertThat(c.instanceType()).isEqualTo("c5a.large");
+            assertThat(c.zone()).isEqualTo("ap-south-1a");
+            assertThat(c.interruptions()).isEqualTo(300);
+            assertThat(c.events()).hasSize(AnalyticsInsightsController.HEAT_EVENT_LIMIT);
+        });
+        assertThat(d.events()).hasSize(AnalyticsInsightsController.EVENT_LIMIT);
+        assertThat(d.truncated()).isTrue();
+    }
 }

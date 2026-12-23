@@ -27,6 +27,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -59,7 +60,9 @@ import java.util.UUID;
 @RequestMapping("/api/autospotting/v2")
 public class AnalyticsInsightsController {
     static final int EVENT_LIMIT = 200;
+    /** Above this many events in the range the tab says only the newest are listed; no count is capped. */
     static final int ROW_LIMIT = 20_000;
+    static final int HEAT_EVENT_LIMIT = 20;
     private static final String UNKNOWN = "unknown";
     private static final Set<String> SHOWN_EVENTS = Set.of("INTERRUPTION_WARNING", "PREEMPTION",
             "REBALANCE_RECOMMENDATION", "LAUNCH", "TERMINATE", "LAUNCH_FAILED", "FALLBACK_ENTER", "FALLBACK_EXIT");
@@ -112,33 +115,35 @@ public class AnalyticsInsightsController {
             accountGroups.forEach(g -> byId.put(g.getId(), g));
             String in = "(" + String.join(",", java.util.Collections.nCopies(byId.size(), "?")) + ")";
             Object[] ids = byId.keySet().toArray();
+            Timestamp fromTs = Timestamp.from(fromAt);
+            Timestamp toTs = Timestamp.from(toAt);
+            // The newest rows for the event list: the only capped read, one past the cap tells "more exist".
             List<EventRow> events = jdbc.query("SELECT id, group_id, event_type, instance_id, instance_type, zone,"
                             + " lifecycle, failure_class, occurred_at, source FROM spot_group_event WHERE group_id IN " + in
-                            + " AND occurred_at >= ? AND occurred_at < ? ORDER BY occurred_at DESC, id DESC LIMIT " + ROW_LIMIT,
-                    (rs, i) -> {
-                        UUID gid = rs.getObject("group_id", UUID.class);
-                        String type = rs.getString("event_type");
-                        return new EventRow(rs.getLong("id"), rs.getTimestamp("occurred_at").toInstant(), gid,
-                                byId.get(gid).getGroupKey(), type, outcome(type, rs.getString("lifecycle"),
-                                rs.getString("failure_class")), rs.getString("instance_id"),
-                                rs.getString("instance_type"), rs.getString("zone"), rs.getString("lifecycle"),
-                                rs.getString("source"));
-                    }, append(ids, Timestamp.from(fromAt), Timestamp.from(toAt)));
+                            + " AND occurred_at >= ? AND occurred_at < ? AND event_type IN " + SHOWN_IN
+                            + " ORDER BY occurred_at DESC, id DESC LIMIT " + (EVENT_LIMIT + 1),
+                    (rs, i) -> eventRow(rs, byId), append(ids, fromTs, toTs));
             events = withLaunchFacts(events, in, ids);
+            EventAgg agg = aggregates(in, ids, fromTs, toTs, byId);
             boolean anyEver = Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM spot_group_event"
                     + " WHERE group_id IN " + in + ")", Boolean.class, ids));
-            List<Interval> intervals = jdbc.query("SELECT l.group_id, l.instance_type, l.lifecycle, l.occurred_at,"
+            IntervalAcc acc = new IntervalAcc(fromAt, clock.instant().isBefore(toAt) ? clock.instant() : toAt);
+            Map<UUID, Set<String>> types = new HashMap<>();
+            jdbc.query("SELECT l.group_id, l.instance_type, l.lifecycle, l.occurred_at,"
                             + " min(t.occurred_at) FROM spot_group_event l LEFT JOIN spot_group_event t"
                             + " ON t.group_id = l.group_id AND t.instance_id = l.instance_id"
                             + " AND t.event_type = 'TERMINATE' AND t.occurred_at >= l.occurred_at"
                             + " WHERE l.group_id IN " + in + " AND l.event_type = 'LAUNCH' AND l.instance_id IS NOT NULL"
                             + " AND l.occurred_at < ? GROUP BY l.id, l.group_id, l.instance_type, l.lifecycle, l.occurred_at"
-                            + " HAVING min(t.occurred_at) IS NULL OR min(t.occurred_at) >= ? LIMIT " + ROW_LIMIT,
-                    (rs, i) -> {
+                            + " HAVING min(t.occurred_at) IS NULL OR min(t.occurred_at) >= ?",
+                    (RowCallbackHandler) rs -> {
                         Timestamp ended = rs.getTimestamp(5);
-                        return new Interval(rs.getObject("group_id", UUID.class), rs.getString("instance_type"), rs.getString("lifecycle"),
-                                rs.getTimestamp("occurred_at").toInstant(), ended == null ? null : ended.toInstant());
-                    }, append(ids, Timestamp.from(toAt), Timestamp.from(fromAt)));
+                        Interval iv = new Interval(rs.getObject("group_id", UUID.class), rs.getString("instance_type"),
+                                rs.getString("lifecycle"), rs.getTimestamp("occurred_at").toInstant(),
+                                ended == null ? null : ended.toInstant());
+                        acc.add(iv);
+                        addType(types, iv);
+                    }, append(ids, toTs, fromTs));
             List<Transition> transitions = jdbc.query("SELECT group_id, to_state, effective_at, LEAD(effective_at)"
                             + " OVER (PARTITION BY group_id ORDER BY effective_at, id) FROM spot_group_transition"
                             + " WHERE group_id IN " + in,
@@ -147,12 +152,97 @@ public class AnalyticsInsightsController {
                         return new Transition(rs.getObject("group_id", UUID.class), rs.getString("to_state"), rs.getTimestamp("effective_at").toInstant(),
                                 next == null ? null : next.toInstant());
                     }, ids);
-            AnalyticsInsightsDto base = compute(fromAt, toAt, clock.instant(), events, intervals, transitions,
+            boolean capped = events.size() > EVENT_LIMIT;
+            List<EventRow> listed = capped ? events.subList(0, EVENT_LIMIT) : events;
+            AnalyticsInsightsDto base = compute(fromAt, toAt, clock.instant(), agg, listed, acc, transitions,
                     List.copyOf(accountGroups), anyEver);
-            return ok.body(withGroups(base, accountGroups, events, intervals, cost == null ? null
+            Map<UUID, Instant> lastIrq = new HashMap<>();
+            jdbc.query("SELECT group_id, max(occurred_at) FROM spot_group_event WHERE group_id IN " + in
+                            + " AND occurred_at >= ? AND occurred_at < ? AND event_type IN"
+                            + " ('INTERRUPTION_WARNING','PREEMPTION') GROUP BY group_id",
+                    (RowCallbackHandler) rs -> lastIrq.put(rs.getObject(1, UUID.class), rs.getTimestamp(2).toInstant()),
+                    append(ids, fromTs, toTs));
+            jdbc.query("SELECT DISTINCT group_id, instance_type FROM spot_group_event WHERE group_id IN " + in
+                            + " AND occurred_at >= ? AND occurred_at < ? AND event_type = 'LAUNCH'"
+                            + " AND instance_type IS NOT NULL",
+                    (RowCallbackHandler) rs -> types.computeIfAbsent(rs.getObject(1, UUID.class), k -> new TreeSet<>())
+                            .add(rs.getString(2)), append(ids, fromTs, toTs));
+            return ok.body(withGroups(base, accountGroups, lastIrq, types, cost == null ? null
                     : cost.range(account, fromAt, toAt)));
         }
     }
+
+    private static final String SHOWN_IN = "('INTERRUPTION_WARNING','PREEMPTION','REBALANCE_RECOMMENDATION','LAUNCH',"
+            + "'TERMINATE','LAUNCH_FAILED','FALLBACK_ENTER','FALLBACK_EXIT')";
+    /**
+     * Interruption and rebalance rows with the type and zone of the instance's LAUNCH row filled in when the event
+     * carries only the instance id (the heatmap would otherwise collapse into unknown|unknown).
+     */
+    private static final String IRQ_CTE = "WITH irq AS (SELECT e.id, e.group_id, e.event_type, e.instance_id,"
+            + " COALESCE(e.instance_type, (SELECT l.instance_type FROM spot_group_event l WHERE l.group_id = e.group_id"
+            + " AND l.event_type = 'LAUNCH' AND l.instance_id = e.instance_id AND l.instance_type IS NOT NULL"
+            + " ORDER BY l.occurred_at DESC LIMIT 1)) AS itype,"
+            + " COALESCE(e.zone, (SELECT l.zone FROM spot_group_event l WHERE l.group_id = e.group_id"
+            + " AND l.event_type = 'LAUNCH' AND l.instance_id = e.instance_id AND l.zone IS NOT NULL"
+            + " ORDER BY l.occurred_at DESC LIMIT 1)) AS izone,"
+            + " e.lifecycle, e.failure_class, e.occurred_at, e.source FROM spot_group_event e WHERE e.group_id IN %s"
+            + " AND e.occurred_at >= ? AND e.occurred_at < ? AND e.event_type IN"
+            + " ('INTERRUPTION_WARNING','PREEMPTION','REBALANCE_RECOMMENDATION')) ";
+
+    private static EventRow eventRow(java.sql.ResultSet rs, Map<UUID, SpotGroup> byId) throws java.sql.SQLException {
+        UUID gid = rs.getObject("group_id", UUID.class);
+        String type = rs.getString("event_type");
+        return new EventRow(rs.getLong("id"), rs.getTimestamp("occurred_at").toInstant(), gid,
+                byId.get(gid).getGroupKey(), type, outcome(type, rs.getString("lifecycle"),
+                rs.getString("failure_class")), rs.getString("instance_id"),
+                rs.getString("instance_type"), rs.getString("zone"), rs.getString("lifecycle"), rs.getString("source"));
+    }
+
+    /**
+     * Every count over the whole range by SQL {@code GROUP BY}, with no row cap, so a KPI always equals the table
+     * it summarises. Only the per-cell drill-down (newest {@value #HEAT_EVENT_LIMIT} per type|zone) is a capped read.
+     */
+    private EventAgg aggregates(String in, Object[] ids, Timestamp fromTs, Timestamp toTs, Map<UUID, SpotGroup> byId) {
+        Map<String, long[]> counts = new TreeMap<>();
+        Map<String, long[]> heat = new TreeMap<>();
+        Object[] args = append(ids, fromTs, toTs);
+        jdbc.query(String.format(IRQ_CTE, in) + "SELECT to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,"
+                        + " event_type, itype, izone, count(*) FROM irq GROUP BY 1, 2, 3, 4",
+                (RowCallbackHandler) rs -> {
+                    String type = rs.getString(2);
+                    int slot = "REBALANCE_RECOMMENDATION".equals(type) ? 1 : 0;
+                    long n = rs.getLong(5);
+                    counts.computeIfAbsent(rs.getString(1), k -> new long[2])[slot] += n;
+                    String key = (rs.getString(3) == null ? UNKNOWN : rs.getString(3)) + "|"
+                            + (rs.getString(4) == null ? UNKNOWN : rs.getString(4));
+                    heat.computeIfAbsent(key, k -> new long[2])[slot] += n;
+                }, args);
+        Map<String, List<HeatEvent>> heatEvents = new TreeMap<>();
+        jdbc.query(String.format(IRQ_CTE, in) + "SELECT event_type, itype, izone, occurred_at, instance_id, lifecycle,"
+                        + " failure_class FROM (SELECT irq.*, row_number() OVER (PARTITION BY itype, izone"
+                        + " ORDER BY occurred_at DESC, id DESC) AS rn FROM irq) x WHERE rn <= " + HEAT_EVENT_LIMIT
+                        + " ORDER BY occurred_at DESC, id DESC",
+                (RowCallbackHandler) rs -> {
+                    String type = rs.getString(1);
+                    String key = (rs.getString(2) == null ? UNKNOWN : rs.getString(2)) + "|"
+                            + (rs.getString(3) == null ? UNKNOWN : rs.getString(3));
+                    heatEvents.computeIfAbsent(key, k -> new ArrayList<>()).add(new HeatEvent(
+                            rs.getTimestamp(4).toInstant(), type, outcome(type, rs.getString(6), rs.getString(7)),
+                            rs.getString(5)));
+                }, args);
+        long[] launch = new long[4]; // spot launches, launch failures, delivered, all rows
+        jdbc.query("SELECT count(*) FILTER (WHERE event_type = 'LAUNCH' AND lower(lifecycle) = 'spot'),"
+                        + " count(*) FILTER (WHERE event_type = 'LAUNCH_FAILED'),"
+                        + " count(*) FILTER (WHERE source = 'EVENT'), count(*) FROM spot_group_event"
+                        + " WHERE group_id IN " + in + " AND occurred_at >= ? AND occurred_at < ?",
+                (RowCallbackHandler) rs -> {
+                    for (int i = 0; i < 4; i++) {
+                        launch[i] = rs.getLong(i + 1);
+                    }
+                }, args);
+        return new EventAgg(counts, heat, heatEvents, launch[0], launch[1], launch[2] > 0, launch[3] > ROW_LIMIT);
+    }
+
     /**
      * Interruption and rebalance events from AWS carry only the instance id; take the type and zone from the
      * instance's LAUNCH row so the heatmap does not collapse into unknown|unknown. Read failure keeps the rows as is.
@@ -231,22 +321,37 @@ public class AnalyticsInsightsController {
     record Transition(UUID groupId, String toState, Instant at, Instant next) {
     }
     /** Pure aggregation over what the queries returned; groups are added by {@link #withGroups}. */
-    private static final int HEAT_EVENT_LIMIT = 20;
 
     static AnalyticsInsightsDto compute(Instant from, Instant to, Instant now, List<EventRow> events,
                                         List<Interval> intervals, List<Transition> transitions,
                                         List<SpotGroup> accountGroups, boolean anyEver) {
-        Instant limit = now.isBefore(to) ? now : to;
-        Map<String, double[]> perDay = new TreeMap<>(); // day -> spot hours, on-demand hours
-        Map<String, Map<String, Double>> mix = new TreeMap<>();
-        Map<UUID, Map<String, double[]>> perGroupDay = new TreeMap<>();
-        double spotHours = 0;
-        double odHours = 0;
-        for (Interval iv : intervals) {
+        IntervalAcc acc = new IntervalAcc(from, now.isBefore(to) ? now : to);
+        intervals.forEach(acc::add);
+        EventAgg agg = aggregate(events);
+        return compute(from, to, now, agg.withTruncated(events.size() >= ROW_LIMIT), events, acc, transitions,
+                accountGroups, anyEver);
+    }
+
+    /** Hours per lifecycle, day, type and group, added one launched instance at a time (no list is held). */
+    static final class IntervalAcc {
+        final Instant from;
+        final Instant limit;
+        final Map<String, double[]> perDay = new TreeMap<>(); // day -> spot hours, on-demand hours
+        final Map<String, Map<String, Double>> mix = new TreeMap<>();
+        final Map<UUID, Map<String, double[]>> perGroupDay = new TreeMap<>();
+        double spotHours;
+        double odHours;
+
+        IntervalAcc(Instant from, Instant limit) {
+            this.from = from;
+            this.limit = limit;
+        }
+
+        void add(Interval iv) {
             Instant s = iv.start().isAfter(from) ? iv.start() : from;
             Instant e = iv.end() == null || iv.end().isAfter(limit) ? limit : iv.end();
             if (!e.isAfter(s)) {
-                continue;
+                return;
             }
             String life = iv.lifecycle() == null || iv.lifecycle().isBlank() ? UNKNOWN : iv.lifecycle().toLowerCase();
             String type = iv.instanceType() == null || iv.instanceType().isBlank() ? UNKNOWN : iv.instanceType();
@@ -280,10 +385,29 @@ public class AnalyticsInsightsController {
                 cursor = segEnd;
             }
         }
+    }
+
+    /** Event-derived counts: interruptions and rebalance per day and per type|zone, launch outcomes. */
+    record EventAgg(Map<String, long[]> counts, Map<String, long[]> heat, Map<String, List<HeatEvent>> heatEvents,
+                    long spotLaunches, long launchFailures, boolean delivered, boolean truncated) {
+        EventAgg withTruncated(boolean t) {
+            return new EventAgg(counts, heat, heatEvents, spotLaunches, launchFailures, delivered, t);
+        }
+    }
+
+    /** Counts from a list of events (newest first); the controller gets the same numbers from SQL. */
+    static EventAgg aggregate(List<EventRow> events) {
         Map<String, long[]> counts = new TreeMap<>(); // day -> interruptions, rebalance
         Map<String, long[]> heat = new TreeMap<>();   // type|zone -> interruptions, rebalance
         Map<String, List<HeatEvent>> heatEvents = new TreeMap<>();
+        long spotLaunches = 0;
+        long launchFailures = 0;
         for (EventRow ev : events) {
+            if ("LAUNCH".equals(ev.eventType()) && "spot".equalsIgnoreCase(ev.lifecycle())) {
+                spotLaunches++;
+            } else if ("LAUNCH_FAILED".equals(ev.eventType())) {
+                launchFailures++;
+            }
             boolean irq = "INTERRUPTION_WARNING".equals(ev.eventType()) || "PREEMPTION".equals(ev.eventType());
             boolean reb = "REBALANCE_RECOMMENDATION".equals(ev.eventType());
             if (!irq && !reb) {
@@ -301,6 +425,23 @@ public class AnalyticsInsightsController {
                 he.add(new HeatEvent(ev.occurredAt(), ev.eventType(), ev.outcome(), ev.instanceId()));
             }
         }
+        return new EventAgg(counts, heat, heatEvents, spotLaunches, launchFailures,
+                events.stream().anyMatch(e -> "EVENT".equals(e.source())), false);
+    }
+
+    /** {@code shownSource} holds the newest rows that may be listed; every count comes from {@code agg} and {@code acc}. */
+    static AnalyticsInsightsDto compute(Instant from, Instant to, Instant now, EventAgg agg,
+                                        List<EventRow> shownSource, IntervalAcc acc, List<Transition> transitions,
+                                        List<SpotGroup> accountGroups, boolean anyEver) {
+        Instant limit = now.isBefore(to) ? now : to;
+        Map<String, double[]> perDay = acc.perDay;
+        Map<String, Map<String, Double>> mix = acc.mix;
+        Map<UUID, Map<String, double[]>> perGroupDay = acc.perGroupDay;
+        double spotHours = acc.spotHours;
+        double odHours = acc.odHours;
+        Map<String, long[]> counts = agg.counts();
+        Map<String, long[]> heat = agg.heat();
+        Map<String, List<HeatEvent>> heatEvents = agg.heatEvents();
         List<Day> days = new ArrayList<>();
         Map<String, Double> coveredByDay = new LinkedHashMap<>();
         for (LocalDate d = from.atZone(ZoneOffset.UTC).toLocalDate(); d.isBefore(to.atZone(ZoneOffset.UTC).toLocalDate());
@@ -338,15 +479,8 @@ public class AnalyticsInsightsController {
             series.add(new GroupSeries(gid, keyById.getOrDefault(gid, gid.toString()), gdays));
         });
         series.sort(Comparator.comparing(GroupSeries::groupKey));
-        long spotLaunches = 0;
-        long launchFailures = 0;
-        for (EventRow ev : events) {
-            if ("LAUNCH".equals(ev.eventType()) && "spot".equalsIgnoreCase(ev.lifecycle())) {
-                spotLaunches++;
-            } else if ("LAUNCH_FAILED".equals(ev.eventType())) {
-                launchFailures++;
-            }
-        }
+        long spotLaunches = agg.spotLaunches();
+        long launchFailures = agg.launchFailures();
         List<EventRow> fallbackEvents = new ArrayList<>();
         long synthetic = 0;
         long entries = 0;
@@ -372,9 +506,9 @@ public class AnalyticsInsightsController {
             }
         }
         double total = spotHours + odHours;
-        boolean delivered = events.stream().anyMatch(e -> "EVENT".equals(e.source()));
-        boolean truncated = events.size() >= ROW_LIMIT || intervals.size() >= ROW_LIMIT;
-        List<EventRow> shown = java.util.stream.Stream.concat(events.stream(), fallbackEvents.stream())
+        boolean delivered = agg.delivered();
+        boolean truncated = agg.truncated();
+        List<EventRow> shown = java.util.stream.Stream.concat(shownSource.stream(), fallbackEvents.stream())
                 .filter(e -> SHOWN_EVENTS.contains(e.eventType()))
                 .sorted(Comparator.comparing(EventRow::occurredAt).reversed().thenComparing(EventRow::id,
                         Comparator.reverseOrder()))
@@ -400,10 +534,20 @@ public class AnalyticsInsightsController {
             }
         }
         for (Interval iv : intervals) { // includes instances launched before the range that kept running in it
-            if (iv.groupId() != null && iv.instanceType() != null && !iv.instanceType().isBlank()) {
-                types.computeIfAbsent(iv.groupId(), k -> new TreeSet<>()).add(iv.instanceType());
-            }
+            addType(types, iv);
         }
+        return withGroups(base, accountGroups, lastIrq, types, range);
+    }
+
+    private static void addType(Map<UUID, Set<String>> types, Interval iv) {
+        if (iv.groupId() != null && iv.instanceType() != null && !iv.instanceType().isBlank()) {
+            types.computeIfAbsent(iv.groupId(), k -> new TreeSet<>()).add(iv.instanceType());
+        }
+    }
+
+    AnalyticsInsightsDto withGroups(AnalyticsInsightsDto base, List<SpotGroup> accountGroups,
+                                            Map<UUID, Instant> lastIrq, Map<UUID, Set<String>> types,
+                                            com.xammer.cloud.dto.autospotting.v2.CostViewDto.Range range) {
         List<GroupRow> rows = new ArrayList<>();
         for (SpotGroup g : accountGroups) {
             Long spot = null;

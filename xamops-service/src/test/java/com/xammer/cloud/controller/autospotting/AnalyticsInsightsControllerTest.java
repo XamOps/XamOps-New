@@ -144,6 +144,23 @@ class AnalyticsInsightsControllerTest {
         });
     }
     @Test
+    void kpisComeFromTheAggregatesNotFromTheCappedEventList() {
+        java.util.Map<String, long[]> counts = new java.util.TreeMap<>(java.util.Map.of("2026-12-21", new long[] {30_000, 0}));
+        java.util.Map<String, long[]> heat = new java.util.TreeMap<>(java.util.Map.of("c5a.large|ap-south-1a", new long[] {30_000, 0}));
+        AnalyticsInsightsController.EventAgg agg = new AnalyticsInsightsController.EventAgg(counts, heat,
+                java.util.Map.of(), 25_000, 5_000, true, true);
+        List<EventRow> newest = List.of(ev("LAUNCH", "c5a.large", "ap-south-1a", "2026-12-22T01:00:00Z", "SWEEP"));
+        AnalyticsInsightsDto d = AnalyticsInsightsController.compute(FROM, TO, NOW, agg, newest,
+                new AnalyticsInsightsController.IntervalAcc(FROM, NOW), List.of(), List.of(), true);
+        assertThat(d.spotLaunches()).isEqualTo(25_000);
+        assertThat(d.launchFailures()).isEqualTo(5_000);
+        assertThat(d.successRate()).isEqualTo(83.3);
+        assertThat(d.heatmap()).singleElement().satisfies(c -> assertThat(c.interruptions()).isEqualTo(30_000));
+        assertThat(d.days().get(1).interruptions()).isEqualTo(30_000);
+        assertThat(d.events()).hasSize(1);
+        assertThat(d.truncated()).isTrue();
+    }
+    @Test
     void noLaunchOutcomesIsNullSuccessRate() {
         AnalyticsInsightsDto d = AnalyticsInsightsController.compute(FROM, TO, NOW, List.of(), List.of(), List.of(), List.of(), false);
         assertThat(d.successRate()).isNull();
