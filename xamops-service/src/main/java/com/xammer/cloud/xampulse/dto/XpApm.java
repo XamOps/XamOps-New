@@ -92,6 +92,9 @@ public final class XpApm {
     /** Services, the map between them, and what was seen. */
     public record Overview(List<Service> services, List<MapNode> nodes, List<MapEdge> edges, boolean mapSampled, List<String> notes) {}
 
+    /** A host that sent spans in the range: the APM page's host filter lists these. services leaves out system processes. */
+    public record TracedHost(long accountId, String instanceId, int services, long calls) {}
+
     /**
      * An operation of a service: an endpoint or job (entry), a call out (client/producer) or inner work. held: listed,
      * but not part of the service's requests and response times, because it is held open by design (SockJS polling,

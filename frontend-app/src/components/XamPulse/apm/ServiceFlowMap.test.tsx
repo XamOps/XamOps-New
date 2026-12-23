@@ -209,3 +209,27 @@ describe('ServiceFlowMap', () => {
       '← messages from kafka, 0.5/min']));
   });
 });
+
+describe('a host outside the hosts in view', () => {
+  it('shows the service it stands for, or how many, where other cards show their addresses', () => {
+    const narrowed: XpApmOverview = {
+      services: [{ accountId: 1, service: 'api', calls: 600, errors: 0, errorPct: 0, perMinute: 10, p95Ms: 90, hosts: 1 }],
+      nodes: [
+        { id: 'svc:1:api', label: 'api', kind: 'SERVICE', accountId: 1, service: 'api' },
+        { id: 'in:1:host:i-b', label: 'web-box', kind: 'ENTRY', accountId: 1, place: 'NETWORK',
+          members: [{ label: 'web', calls: 300, errors: 0 }, { label: 'cron', calls: 60, errors: 0 }] },
+        { id: 'host:1:i-b', label: 'web-box', kind: 'EXTERNAL', accountId: 1, place: 'NETWORK', members: [{ label: 'billing', calls: 120, errors: 0 }] },
+      ],
+      edges: [
+        { from: 'in:1:host:i-b', to: 'svc:1:api', calls: 360, errors: 0, p95Ms: 80, measured: true },
+        { from: 'svc:1:api', to: 'host:1:i-b', calls: 120, errors: 0, p95Ms: 40, measured: true },
+      ],
+      mapSampled: false, notes: [],
+    };
+    render(<ServiceFlowMap overview={narrowed} minutes={60} focus={null} onSelect={() => undefined} />);
+    expect(screen.getByRole('button', { name: 'web-box: 2 services · 6.0/min' })).toBeInTheDocument(); // called in: web and cron
+    expect(screen.getByRole('button', { name: 'web-box: billing · 2.0/min' })).toBeInTheDocument(); // answered: billing
+    expect(screen.queryByText(/addresses/)).toBeNull();
+  });
+});
+

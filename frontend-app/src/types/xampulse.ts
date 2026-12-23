@@ -444,7 +444,11 @@ export interface XpApmTrace {
   accountId: number; traceId: string; start: string; durationMs: number; services: number; errors: number;
   spans: XpApmSpan[]; truncated: boolean; notes: string[];
 }
-export interface XpApmTraceQuery { service?: string; operation?: string; errors?: boolean; minMs?: number; instanceId?: string; sort?: 'SLOWEST' | 'RECENT'; limit?: number }
+/** instanceIds: the hosts the page is narrowed to (none: every host). */
+export interface XpApmTraceQuery { service?: string; operation?: string; errors?: boolean; minMs?: number; instanceIds?: readonly string[]; sort?: 'SLOWEST' | 'RECENT'; limit?: number }
+
+/** A host that sent spans in the range: its requests and the services (not system processes) that served them. */
+export interface XpApmTracedHost { accountId: number; instanceId: string; services: number; calls: number }
 
 /** Container 360: one container (by name on one host) through every redeploy in the range. */
 export interface XpContainerSummary {

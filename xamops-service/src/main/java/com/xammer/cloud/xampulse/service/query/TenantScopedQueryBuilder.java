@@ -1005,6 +1005,22 @@ public final class TenantScopedQueryBuilder {
         q.add(" AND ts >= fromUnixTimestamp64Milli(?) AND ts < fromUnixTimestamp64Milli(?)", scope.from().toEpochMilli(), scope.to().toEpochMilli() + extraEndMs);
     }
 
+    /**
+     * The hosts that sent spans in the range, busiest first: each one's requests and the services that served them, as
+     * the service list counts them (system processes too: the caller leaves those out). A host whose spans are all
+     * calls out (a job runner) is listed with none. What the APM page's host filter offers; at most {@link #APM_MAX_HOSTS}.
+     */
+    public ScopedSql apmTracedHosts(QueryScope scope) {
+        Q q = start("SELECT instance_id, groupUniqArrayIf(200)(service, entry = 1 AND held = 0) AS svcs, "
+                + "sumIf(calls, entry = 1 AND held = 0) AS n_calls FROM xp_span_stats_1m", scope);
+        q.add(" AND instance_id != ''");
+        statsWindow(q, scope);
+        q.add(" GROUP BY instance_id ORDER BY n_calls DESC, instance_id LIMIT " + APM_MAX_HOSTS);
+        return q.build(scope);
+    }
+
+    public static final int APM_MAX_HOSTS = 500;
+
     /** Services with requests in the range: their entry spans, errors, latency and hosts. */
     public ScopedSql apmServices(QueryScope scope) {
         Q q = start("SELECT service, sum(calls) AS n_calls, sum(errors) AS n_errors, sum(time_ms) AS t_ms, max(max_ms) AS mx_ms, "
@@ -1347,11 +1363,16 @@ public final class TenantScopedQueryBuilder {
         if (sample < 1 || sample > 1000) {
             throw new IllegalArgumentException("sample " + sample);
         }
-        Q q = start("SELECT c.service AS caller, s.service AS callee, c.peer AS via, c.port AS via_port, count() AS n_calls, countIf(s.status = 'ERROR') AS n_errors, "
-                + "quantileTDigestIf(0.95)(s.duration_ns / 1e6, s.held = 0) AS p95 FROM (SELECT trace_id, span_id, service, peer, attrs['server.port'] AS port FROM xp_spans", scope);
+        // Narrowed to some hosts: a call between services counts when either end ran on one of them (a caller elsewhere
+        // sent requests into the view, a callee elsewhere answered calls out of it), and each end says where it ran.
+        List<String> hosts = scope.instanceIds();
+        boolean narrowed = !hosts.isEmpty();
+        Q q = start("SELECT c.service AS caller, s.service AS callee, c.peer AS via, c.port AS via_port, "
+                + (narrowed ? "c.instance_id AS caller_host, s.instance_id AS callee_host, " : "")
+                + "count() AS n_calls, countIf(s.status = 'ERROR') AS n_errors, quantileTDigestIf(0.95)(s.duration_ns / 1e6, s.held = 0) AS p95 "
+                + "FROM (SELECT trace_id, span_id, service, peer, attrs['server.port'] AS port" + (narrowed ? ", instance_id" : "") + " FROM xp_spans", scope);
         q.add(" AND kind IN ('CLIENT', 'PRODUCER')");
         spanWindow(q, scope, 0);
-        inList(q, "instance_id", scope.instanceIds());
         if (sample > 1) {
             q.add(" AND cityHash64(trace_id) % ? = 0", sample);
         }
@@ -1359,16 +1380,18 @@ public final class TenantScopedQueryBuilder {
         for (int i = 0; i < q.tenants.size(); i++) {
             ph.append(i == 0 ? "?" : ", ?");
         }
-        q.add(") AS c INNER JOIN (SELECT trace_id, parent_span_id, service, status, duration_ns, held FROM xp_spans WHERE "
-                + ScopedSql.TENANT_MARKER + ph + ")");
+        q.add(") AS c INNER JOIN (SELECT trace_id, parent_span_id, service, status, duration_ns, held" + (narrowed ? ", instance_id" : "")
+                + " FROM xp_spans WHERE " + ScopedSql.TENANT_MARKER + ph + ")");
         q.params.addAll(q.tenants);
         q.add(" AND kind IN ('SERVER', 'CONSUMER')");
         spanWindow(q, scope, 60_000L);
         if (sample > 1) {
             q.add(" AND cityHash64(trace_id) % ? = 0", sample);
         }
-        q.add(") AS s ON c.trace_id = s.trace_id AND c.span_id = s.parent_span_id WHERE c.service != s.service "
-                + "GROUP BY caller, callee, via, via_port ORDER BY n_calls DESC LIMIT 500");
+        q.add(") AS s ON c.trace_id = s.trace_id AND c.span_id = s.parent_span_id");
+        eitherEndOn(q, hosts);
+        q.add(narrowed ? " AND c.service != s.service" : " WHERE c.service != s.service");
+        q.add(" GROUP BY caller, callee, via, via_port" + (narrowed ? ", caller_host, callee_host" : "") + " ORDER BY n_calls DESC LIMIT 500");
         return q.build(scope);
     }
 
@@ -1383,6 +1406,7 @@ public final class TenantScopedQueryBuilder {
         Q q = start("SELECT service, peer, any(attrs['server.port']) AS port FROM xp_spans", scope);
         q.add(" AND kind = 'CLIENT'");
         spanWindow(q, scope, 0);
+        inList(q, "instance_id", scope.instanceIds());
         StringBuilder ph = new StringBuilder();
         List<Object> ps = new ArrayList<>();
         for (String p : peers) {
@@ -1435,6 +1459,7 @@ public final class TenantScopedQueryBuilder {
             q.add(" AND service = ?", apmName(caller, "caller"));
         }
         spanWindow(q, scope, 0);
+        inList(q, "instance_id", scope.instanceIds());
         peerIn(q, peers);
         q.add(byPeer ? " GROUP BY service, peer, request ORDER BY n_failed DESC, n_calls DESC LIMIT 200"
                 : " GROUP BY service, request ORDER BY n_calls DESC LIMIT 100");
@@ -1446,27 +1471,44 @@ public final class TenantScopedQueryBuilder {
      * server/consumer span that names the work performed by the selected callee.
      */
     public ScopedSql apmServiceCalls(QueryScope scope, String caller, String callee) {
+        // Narrowed to some hosts: the calls with either end on one of them, as the map counts the line between the two.
+        List<String> hosts = scope.instanceIds();
+        boolean narrowed = !hosts.isEmpty();
         Q q = start("SELECT s.name AS request, count() AS n_calls, countIf(s.status = 'ERROR') AS n_errors, "
                 + "arraySort(groupUniqArray(8)(s.http_status)) AS codes, quantile(0.5)(s.duration_ns / 1e6) AS p50, "
                 + "quantile(0.95)(s.duration_ns / 1e6) AS p95, toUnixTimestamp64Milli(max(s.ts)) AS last_ms, "
                 + "argMax(s.trace_id, (s.status = 'ERROR', s.ts)) AS ex_trace, "
                 + "toUnixTimestamp64Milli(argMax(s.ts, (s.status = 'ERROR', s.ts))) AS ex_ms, "
-                + "max(s.status = 'ERROR') AS ex_failed FROM (SELECT trace_id, span_id FROM xp_spans", scope);
+                + "max(s.status = 'ERROR') AS ex_failed FROM (SELECT trace_id, span_id" + (narrowed ? ", instance_id" : "") + " FROM xp_spans", scope);
         q.add(" AND service = ? AND kind IN ('CLIENT', 'PRODUCER')", apmName(caller, "caller"));
         spanWindow(q, scope, 0);
-        inList(q, "instance_id", scope.instanceIds());
         StringBuilder ph = new StringBuilder();
         for (int i = 0; i < q.tenants.size(); i++) {
             ph.append(i == 0 ? "?" : ", ?");
         }
-        q.add(") AS c INNER JOIN (SELECT trace_id, parent_span_id, name, status, http_status, duration_ns, ts FROM xp_spans WHERE "
-                + ScopedSql.TENANT_MARKER + ph + ")");
+        q.add(") AS c INNER JOIN (SELECT trace_id, parent_span_id, name, status, http_status, duration_ns, ts" + (narrowed ? ", instance_id" : "")
+                + " FROM xp_spans WHERE " + ScopedSql.TENANT_MARKER + ph + ")");
         q.params.addAll(q.tenants);
         q.add(" AND service = ? AND kind IN ('SERVER', 'CONSUMER')", apmName(callee, "callee"));
         spanWindow(q, scope, 60_000L);
-        q.add(") AS s ON c.trace_id = s.trace_id AND c.span_id = s.parent_span_id "
-                + "GROUP BY request ORDER BY n_calls DESC LIMIT 100");
+        q.add(") AS s ON c.trace_id = s.trace_id AND c.span_id = s.parent_span_id");
+        eitherEndOn(q, hosts);
+        q.add(" GROUP BY request ORDER BY n_calls DESC LIMIT 100");
         return q.build(scope);
+    }
+
+    /** After a join of calls (c) to the spans that answered them (s): only those with either end on one of the hosts. */
+    private static void eitherEndOn(Q q, List<String> hosts) {
+        if (hosts.isEmpty()) {
+            return;
+        }
+        if (hosts.size() > 500) {
+            throw XamPulseException.invalid("Too many values for instance_id.");
+        }
+        String in = String.join(", ", java.util.Collections.nCopies(hosts.size(), "?"));
+        q.add(" WHERE (c.instance_id IN (" + in + ") OR s.instance_id IN (" + in + "))");
+        q.params.addAll(hosts);
+        q.params.addAll(hosts);
     }
 
     /** A few request paths per remote address, to recognise a well-known API behind a bare IP. */
@@ -1477,6 +1519,7 @@ public final class TenantScopedQueryBuilder {
         Q q = start("SELECT peer, groupUniqArray(5)(" + PEER_REQUEST_PATH + ") AS paths FROM xp_spans", scope);
         q.add(" AND kind = 'CLIENT'");
         spanWindow(q, scope, 0);
+        inList(q, "instance_id", scope.instanceIds());
         peerIn(q, peers);
         q.add(" GROUP BY peer");
         return q.build(scope);

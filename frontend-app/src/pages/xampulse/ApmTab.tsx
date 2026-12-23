@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Network } from 'lucide-react';
 import { inPageState } from '../../utils/inPageNavigation';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
-import { useApmAwsCalls, useApmPeerCalls, useApmService, useApmServiceCalls, useApmServiceChanges, useApmServices, useApmTrace, useApmTraces, useInstanceCandidates } from '../../hooks/xampulse/useXamPulseQueries';
+import { useApmAwsCalls, useApmHosts, useApmPeerCalls, useApmService, useApmServiceCalls, useApmServiceChanges, useApmServices, useApmTrace, useApmTraces, useHostNames,
+  useInstanceCandidates } from '../../hooks/xampulse/useXamPulseQueries';
+import { AddFilter } from '../../components/XamPulse/ui/AddFilter';
 import { ChangeList, changeMarkers } from '../../components/XamPulse/hosts/ChangeList';
 import { TRACING, tracingCoverage } from '../../components/XamPulse/setup/tracing';
 import { Card, Drawer, EmptyState, ErrorState, KpiTile, PageHead, SkeletonBlock } from '../../components/XamPulse/ui/ui';
@@ -16,7 +18,9 @@ import { OperationDrawer, operationKeyOf } from '../../components/XamPulse/apm/O
 import { isCallOut } from '../../utils/xampulse/apmOperation';
 import { xamPulseHostPath, xamPulsePath } from '../../constants/xampulseTabs';
 import { formatAgo, formatClock, formatCount } from '../../utils/xampulse/format';
-import { around, changePct, COMPARE_MIN_CALLS, edgeLabel, endpointChanges, endpointDelta, errorHealth, formatMs, formatPerMin, mapServiceCounts, namedAddresses, opKey, tracedBy, visibleMap } from '../../utils/xampulse/apm';
+import { apmHostDimension, around, changePct, COMPARE_MIN_CALLS, edgeLabel, endpointChanges, endpointDelta, errorHealth, formatMs, formatPerMin, hostOfNode, hostsLine,
+  mapServiceCounts, namedAddresses, opKey, parseHosts, tracedBy, visibleMap } from '../../utils/xampulse/apm';
+import type { FilterState } from '../../utils/xampulse/listFilters';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
 import type { XpApmComparison, XpApmMapEdge, XpApmMapNode, XpApmMember, XpApmOperation, XpApmOperationKey, XpApmOverview, XpApmPeerCalls, XpApmService, XpApmServiceCall, XpApmTraceRow } from '../../types/xampulse';
 import '../../styles/xampulse-apm.css';
@@ -46,9 +50,16 @@ function useApmParams() {
   const opHeld = Number(sp.get('opHeld') ?? 0);
   const opBase = opName && opKind ? { kind: opKind, name: opName, held: [0, 1, 2].includes(opHeld) ? opHeld : 0 } : undefined;
   const op: XpApmOperationKey | undefined = opBase && isCallOut(opBase.kind) ? { ...opBase, dbSystem: sp.get('opDb') ?? '', peer: sp.get('opPeer') ?? '' } : opBase;
-  return { service: sp.get('service') ?? undefined, serviceAccount: num('serviceAccount'), host: sp.get('host') ?? undefined,
+  // The hosts the page is narrowed to (none: every host), kept across the map, a service's page and back.
+  const hostsParam = sp.get('hosts');
+  const hosts = useMemo(() => parseHosts(hostsParam), [hostsParam]);
+  return { service: sp.get('service') ?? undefined, serviceAccount: num('serviceAccount'), host: sp.get('host') ?? undefined, hosts,
     trace: sp.get('trace') ?? undefined, traceAccount: num('traceAccount'), at: sp.get('at') ?? undefined, op, set };
 }
+
+/** The hosts the page is narrowed to (none: every host): every read under it, the map's drawers too, keeps to them. */
+const NO_HOSTS: readonly string[] = [];
+const ApmHosts = createContext<readonly string[]>(NO_HOSTS);
 
 /** The services list: requests, errors and latency of each, busiest first. */
 const ServiceTable: React.FC<{ services: XpApmService[]; multiAccount: boolean; onOpen: (s: XpApmService) => void }> = ({ services, multiAccount, onOpen }) => (
@@ -155,21 +166,24 @@ export const OperationTable: React.FC<{ ops: XpApmOperation[]; label: string; ou
 };
 
 /** One service: requests, errors and latency over time, its endpoints, what it calls, its hosts and its traces. */
-const ServiceView: React.FC<{ accountId: number; service: string; host?: string; onBack: () => void; onTrace: (r: XpApmTraceRow) => void;
+const ServiceView: React.FC<{ accountId: number; service: string; onBack: () => void; onTrace: (r: XpApmTraceRow) => void;
   /** The endpoint whose drawer is open, and opening or closing one. */
   op?: XpApmOperationKey; onOp: (op: XpApmOperationKey | null) => void;
   /** A trace drawer is open over the page: the endpoint's drawer waits under it and comes back when it closes. */
-  traceOpen: boolean }> = ({ accountId, service, host, onBack, onTrace, op, onOp, traceOpen }) => {
+  traceOpen: boolean }> = ({ accountId, service, onBack, onTrace, op, onOp, traceOpen }) => {
   const ctx = useViewContext();
-  const q = useApmService(accountId, service, ctx.from, ctx.to, host);
+  const hosts = useContext(ApmHosts);
+  const names = useHostNames(hosts.length ? [accountId] : []).data ?? {};
+  const q = useApmService(accountId, service, ctx.from, ctx.to, hosts);
   const [list, setList] = useState<'slowest' | 'failed' | 'search'>('slowest');
   const [minMs, setMinMs] = useState('');
   const [operation, setOperation] = useState('');
-  const search = useApmTraces(accountId, ctx.from, ctx.to, { service, operation: operation || undefined, minMs: Number(minMs) || undefined, sort: 'SLOWEST', limit: 50 }, list === 'search');
+  const search = useApmTraces(accountId, ctx.from, ctx.to, { service, operation: operation || undefined, minMs: Number(minMs) || undefined, instanceIds: hosts, sort: 'SLOWEST', limit: 50 },
+    list === 'search');
   const minutes = Math.max(1, (ctx.toMs - ctx.fromMs) / 60_000);
   // Another service or host starts the endpoint and calls-out tables over at their first page.
-  const pageKey = `${accountId}:${service}:${host ?? ''}`;
-  const changes = useApmServiceChanges(accountId, service, ctx.from, ctx.to, host);
+  const pageKey = `${accountId}:${service}:${hosts.join(',')}`;
+  const changes = useApmServiceChanges(accountId, service, ctx.from, ctx.to, hosts);
   const markers = useMemo(() => changeMarkers(changes.data), [changes.data]);
   // Compared with the same hours yesterday by default (when the range allows it), last week, or nothing.
   const [compareWith, setCompareWith] = useState<string | null>(null);
@@ -200,7 +214,12 @@ const ServiceView: React.FC<{ accountId: number; service: string; host?: string;
     <div className="xp-apm">
       <button type="button" className="xp-btn xp-btn--ghost xp-btn--sm" onClick={onBack}><ArrowLeft size={13} aria-hidden="true" /> All services</button>
       <h1 className="xp-h1" style={{ margin: '10px 0 2px' }}>{service}</h1>
-      {host && <p className="xp-muted" style={{ margin: 0 }}>On host <Link to={ctx.link(xamPulseHostPath(host, accountId))}>{host}</Link> only</p>}
+      {hosts.length > 0 && (
+        <p className="xp-muted" style={{ margin: 0 }}>
+          {hosts.length === 1 ? 'On host ' : `On ${hosts.length} hosts: `}
+          {hosts.map((h, i) => <React.Fragment key={h}>{i ? ', ' : ''}<Link to={ctx.link(xamPulseHostPath(h, accountId))}>{names[h] ?? h}</Link></React.Fragment>)} only
+        </p>
+      )}
       {q.isLoading && <SkeletonBlock height={260} label="Loading the service" />}
       {q.error && (q.error.status === 404
         ? <Card><EmptyState title="No spans from this service in this range" body="Widen the time range, or check that the app still sends traces." /></Card>
@@ -293,7 +312,7 @@ const ServiceView: React.FC<{ accountId: number; service: string; host?: string;
         </>
       )}
       {op && !traceOpen && (
-        <OperationDrawer accountId={accountId} service={service} host={host} op={op} onClose={() => onOp(null)} onTrace={onTrace} onOpenEndpoint={onOp}
+        <OperationDrawer accountId={accountId} service={service} hosts={hosts} op={op} onClose={() => onOp(null)} onTrace={onTrace} onOpenEndpoint={onOp}
           destination={callRow ? [callRow.dbSystem, callRow.peer].filter(Boolean).join(' on ') || undefined : undefined}
           compare={cmp ? { label: cmp.label, before: before.get(`${op.kind}:${op.name}`) } : undefined} />
       )}
@@ -370,7 +389,7 @@ const PeerCallsTable: React.FC<{ accountId: number; data: XpApmPeerCalls; headin
 
 const PeerCalls: React.FC<{ accountId: number; peers: string[]; caller?: string; onTrace: (r: XpApmTraceRow) => void }> = ({ accountId, peers, caller, onTrace }) => {
   const ctx = useViewContext();
-  const q = useApmPeerCalls(accountId, ctx.from, ctx.to, peers, caller);
+  const q = useApmPeerCalls(accountId, ctx.from, ctx.to, peers, caller, useContext(ApmHosts));
   if (q.isLoading) return <SkeletonBlock height={90} label="Loading what was called" />;
   if (q.error) return <ErrorState error={q.error} compact onRetry={() => { void q.refetch(); }} />;
   if (!q.data || !q.data.calls.length) return <p className="xp-muted" style={{ margin: 0 }}>No calls in this range.</p>;
@@ -381,7 +400,7 @@ const PeerCalls: React.FC<{ accountId: number; peers: string[]; caller?: string;
 /** What was asked of one AWS service, endpoint by endpoint (so region by region), and why calls failed. */
 const AwsCalls: React.FC<{ accountId: number; service: string; caller?: string; onTrace: (r: XpApmTraceRow) => void }> = ({ accountId, service, caller, onTrace }) => {
   const ctx = useViewContext();
-  const q = useApmAwsCalls(accountId, ctx.from, ctx.to, service, caller);
+  const q = useApmAwsCalls(accountId, ctx.from, ctx.to, service, caller, useContext(ApmHosts));
   if (q.isLoading) return <SkeletonBlock height={90} label={`Loading what was asked of AWS ${service}`} />;
   if (q.error) return <ErrorState error={q.error} compact onRetry={() => { void q.refetch(); }} />;
   if (!q.data || !q.data.calls.length) return <p className="xp-muted" style={{ margin: '6px 0 0' }}>No calls to AWS {service}{caller ? ` from ${caller}` : ''} in this range.</p>;
@@ -417,15 +436,16 @@ const AwsMembers: React.FC<{ members: XpApmMember[]; minutes: number; accountId?
 };
 
 /** Operations on one parent-linked service-to-service connection, loaded only after its line is selected. */
-const ServiceConnectionCalls: React.FC<{ accountId: number; caller: string; callee: string; onTrace: (r: XpApmTraceRow) => void }> = ({ accountId, caller, callee, onTrace }) => {
+const ServiceConnectionCalls: React.FC<{ accountId: number; caller: string; callee: string; onTrace: (r: XpApmTraceRow) => void; heading?: string }> = ({ accountId, caller, callee, onTrace,
+  heading = 'Observed operations on this connection' }) => {
   const ctx = useViewContext();
-  const q = useApmServiceCalls(accountId, caller, callee, ctx.from, ctx.to);
+  const q = useApmServiceCalls(accountId, caller, callee, ctx.from, ctx.to, true, useContext(ApmHosts));
   if (q.isLoading) return <SkeletonBlock height={100} label="Loading connected operations" />;
   if (q.error) return <ErrorState error={q.error} compact onRetry={() => { void q.refetch(); }} />;
   if (!q.data?.calls.length) return <p className="xp-muted" style={{ margin: 0 }}>No parent-linked server operation was received for this connection. The line may have been inferred from its destination and port, or the downstream span may be missing.</p>;
   return (
     <div className="xp-apm-sel__members">
-      <h4>Observed operations on this connection</h4>
+      <h4>{heading}</h4>
       <div className="xp-table-wrap"><table className="xp-table xp-table--compact">
         <caption className="xp-sr">Operations called from {caller} to {callee}, busiest first</caption>
         <thead><tr><th scope="col">Endpoint or operation</th><th scope="col" className="xp-num">Calls</th><th scope="col">Outcome</th>
@@ -454,7 +474,7 @@ const ServiceConnectionCalls: React.FC<{ accountId: number; caller: string; call
 
 /** The selected map line: aggregate traffic plus the concrete operations observed on that caller-to-callee path. */
 const EdgeDetails: React.FC<{ o: XpApmOverview; edge: XpApmMapEdge; minutes: number; onClose: () => void; onTrace: (r: XpApmTraceRow) => void;
-  onOpen?: (accountId: number, service: string) => void }> = ({ o, edge, minutes, onClose, onTrace, onOpen }) => {
+  onOpen?: (accountId: number, service: string) => void; onAddHost?: (instanceId: string) => void }> = ({ o, edge, minutes, onClose, onTrace, onOpen, onAddHost }) => {
   const ctx = useViewContext();
   const from = o.nodes.find((n) => n.id === edge.from);
   const to = o.nodes.find((n) => n.id === edge.to);
@@ -464,7 +484,14 @@ const EdgeDetails: React.FC<{ o: XpApmOverview; edge: XpApmMapEdge; minutes: num
   const callee = to.kind === 'SERVICE' ? to.service : undefined;
   const peers = peersOf(to).slice(0, 50);
   const aws = to.id.startsWith('aws:');
-  const infraHref = accountId !== undefined && caller ? withParams(ctx.link(xamPulsePath('infrastructure'), { accountIds: [accountId] }), {
+  // A host outside the hosts in view stands for its services: the line's operations are those between each of them and
+  // the other end.
+  const fromHost = hostOfNode(from);
+  const toHost = hostOfNode(to);
+  const outside = fromHost ?? toHost;
+  const pairs: [string, string][] = fromHost && callee ? (from.members ?? []).slice(0, 5).map((m) => [m.label, callee])
+    : toHost && caller ? (to.members ?? []).slice(0, 5).map((m) => [caller, m.label]) : [];
+  const infraHref = accountId !== undefined && caller && !outside ? withParams(ctx.link(xamPulsePath('infrastructure'), { accountIds: [accountId] }), {
     view: 'layers', traffic: caller, trafficAccount: accountId, peer: to.kind === 'EXTERNAL' ? 'Internet' : to.label,
   }) : null;
   return (
@@ -474,13 +501,16 @@ const EdgeDetails: React.FC<{ o: XpApmOverview; edge: XpApmMapEdge; minutes: num
         <span className="xp-muted">{edgeLabel(edge, minutes)}</span>
         <span className="xp-spacer" />
         {infraHref && <Link className="xp-btn xp-btn--sm" to={infraHref}><Network size={13} aria-hidden="true" /> View network traffic</Link>}
+        {outside && onAddHost && <button type="button" className="xp-btn xp-btn--sm" onClick={() => onAddHost(outside)}>Add {(fromHost ? from : to).label} to the view</button>}
         <button type="button" className="xp-btn xp-btn--ghost xp-btn--sm" onClick={onClose}>Clear connection</button>
       </div>
       <div className="xp-apm-sel__cols">
         {from.kind === 'ENTRY' && (
           <div className="xp-row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <p className="xp-muted" style={{ margin: 0 }}>
-              Requests {to.label} took from {from.label}, with no traced service before them.{from.note ? ` ${from.note}` : ''}
+              {fromHost
+                ? `Requests ${to.label} took from services on ${from.label}, a host outside the hosts in view.`
+                : `Requests ${to.label} took from ${from.label}, with no traced service before them.${from.note ? ` ${from.note}` : ''}`}
             </p>
             {callee && accountId !== undefined && onOpen && (
               <button type="button" className="xp-btn xp-btn--sm" onClick={() => onOpen(accountId, callee)}>Open {callee} for its endpoints</button>
@@ -488,12 +518,15 @@ const EdgeDetails: React.FC<{ o: XpApmOverview; edge: XpApmMapEdge; minutes: num
           </div>
         )}
         {accountId !== undefined && caller && callee && <ServiceConnectionCalls accountId={accountId} caller={caller} callee={callee} onTrace={onTrace} />}
+        {accountId !== undefined && pairs.map(([a, b]) => (
+          <ServiceConnectionCalls key={`${a}>${b}`} accountId={accountId} caller={a} callee={b} onTrace={onTrace} heading={`Observed operations from ${a} to ${b}`} />
+        ))}
         {accountId !== undefined && caller && !callee && peers.length > 0 && <PeerCalls accountId={accountId} peers={peers} caller={caller} onTrace={onTrace} />}
         {aws && to.members && to.members.length > 0 && (
           <AwsMembers members={to.members} minutes={minutes} accountId={accountId} caller={caller} onTrace={onTrace}
             heading="AWS services represented by this node" note="These member totals cover all callers represented by the grouped AWS node." />
         )}
-        {!callee && peers.length === 0 && !aws && from.kind !== 'ENTRY' && <p className="xp-muted" style={{ margin: 0 }}>No operation-level details were recorded for this connection.</p>}
+        {!callee && peers.length === 0 && !aws && !outside && from.kind !== 'ENTRY' && <p className="xp-muted" style={{ margin: 0 }}>No operation-level details were recorded for this connection.</p>}
       </div>
     </section>
   );
@@ -501,7 +534,7 @@ const EdgeDetails: React.FC<{ o: XpApmOverview; edge: XpApmMapEdge; minutes: num
 
 /** The selected map node: what it is, its calls in and out, what a grouped node stands for, and a way in. */
 const MapDetails: React.FC<{ o: XpApmOverview; node: XpApmMapNode; minutes: number; onOpen: (accountId: number, service: string) => void; onClose: () => void;
-  onTrace: (r: XpApmTraceRow) => void }> = ({ o, node, minutes, onOpen, onClose, onTrace }) => {
+  onTrace: (r: XpApmTraceRow) => void; onAddHost?: (instanceId: string) => void }> = ({ o, node, minutes, onOpen, onClose, onTrace, onAddHost }) => {
   const ctx = useViewContext();
   const label = useMemo(() => new Map(o.nodes.map((n) => [n.id, n.label])), [o.nodes]);
   const into = o.edges.filter((e) => e.to === node.id);
@@ -514,7 +547,9 @@ const MapDetails: React.FC<{ o: XpApmOverview; node: XpApmMapNode; minutes: numb
     : node.kind === 'SERVICE' ? (node.system ? 'System process' : 'Service') : node.kind === 'DATABASE' ? 'Database (seen from the calls to it)'
     : node.kind === 'QUEUE' ? 'Queue (seen from the messages sent to it)'
     : namedAddresses(node).length ? 'Remote API (named from the DNS lookups on its callers\' hosts)' : 'Remote host (seen from the calls to it)';
-  const membersAre = node.id.startsWith('aws:') ? ['AWS services called', 'Service'] : node.id.startsWith('ext-more:') ? ['Hosts', 'Host']
+  const host = hostOfNode(node);
+  const membersAre = host ? [node.kind === 'ENTRY' ? 'Services on this host that sent requests' : 'Services on this host that answered', 'Service']
+    : node.id.startsWith('aws:') ? ['AWS services called', 'Service'] : node.id.startsWith('ext-more:') ? ['Hosts', 'Host']
     : node.id.startsWith('in-more:') ? ['Callers', 'Caller'] : node.id.startsWith('in:') ? ['Sent from', 'Address'] : ['Reached at', 'Address'];
   const row = (e: typeof o.edges[number], other: string) => (
     <li key={`${e.from}>${e.to}`}>{label.get(other) ?? other}: {e.measured ? '' : '≈'}{formatPerMin(e.calls / minutes)}
@@ -531,6 +566,8 @@ const MapDetails: React.FC<{ o: XpApmOverview; node: XpApmMapNode; minutes: numb
           <button type="button" className="xp-btn xp-btn--sm xp-btn--primary" onClick={() => onOpen(node.accountId!, node.service!)}>Open {node.service}</button>
         )}
         {infraHref && <Link className="xp-btn xp-btn--sm" to={infraHref}><Network size={13} aria-hidden="true" /> View network traffic</Link>}
+        {host && onAddHost && <button type="button" className="xp-btn xp-btn--sm xp-btn--primary" onClick={() => onAddHost(host)}>Add to the view</button>}
+        {host && node.accountId !== undefined && <Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulseHostPath(host, node.accountId))}>Open host</Link>}
         <button type="button" className="xp-btn xp-btn--ghost xp-btn--sm" onClick={onClose}>Clear selection</button>
       </div>
       <div className="xp-apm-sel__cols">
@@ -591,10 +628,26 @@ const TracingCoverageLine: React.FC<{ accountId: number | undefined }> = ({ acco
 const ApmTab: React.FC = () => {
   const ctx = useViewContext();
   const p = useApmParams();
-  const overview = useApmServices(ctx.effectiveAccountIds, ctx.from, ctx.to);
+  const traced = useApmHosts(ctx.effectiveAccountIds, ctx.from, ctx.to);
+  // A server from before the host filter has no host list (404) and would ignore the hosts: then the page shows every
+  // host, and says so, rather than numbers it did not narrow.
+  const canNarrow = !(traced.error && traced.error.status === 404);
+  const picked = canNarrow ? p.hosts : NO_HOSTS;
+  const overview = useApmServices(ctx.effectiveAccountIds, ctx.from, ctx.to, picked);
+  const hostNames = useHostNames(ctx.effectiveAccountIds);
   const trace = useApmTrace(p.traceAccount, p.trace, p.at);
   const [focus, setFocus] = useState<string | null>(null);
   const [edgeFocus, setEdgeFocus] = useState<string | null>(null);
+  // The host filter: every host that sent spans in the range, by name; the page shows those picked (none: every host).
+  const tracedHosts = useMemo(() => traced.data ?? [], [traced.data]);
+  const names = useMemo(() => hostNames.data ?? {}, [hostNames.data]);
+  const hostDimension = useMemo(() => apmHostDimension(tracedHosts, picked, names), [tracedHosts, picked, names]);
+  const hostFilters = useMemo((): FilterState => (picked.length ? { host: { mode: 'include', values: [...picked] } } : {}), [picked]);
+  const setHosts = (list: readonly string[]) => { setFocus(null); setEdgeFocus(null); p.set({ hosts: list.length ? list.join(',') : null }); };
+  const addHost = (instanceId: string) => setHosts([...picked, instanceId]);
+  const narrowedTo = hostsLine(picked, tracedHosts, names);
+  // A service opened on one host (a link from the network view) is read on that host; anything else on the hosts picked.
+  const viewHosts = useMemo(() => (p.service && p.host ? [p.host] : picked), [p.service, p.host, picked]);
   const [showSystem, setShowSystem] = useState(false);
   const minutes = Math.max(1, (ctx.toMs - ctx.fromMs) / 60_000);
   const visible = useMemo(() => (overview.data ? visibleMap(overview.data, showSystem) : undefined), [overview.data, showSystem]);
@@ -618,20 +671,37 @@ const ApmTab: React.FC = () => {
   const multiAccount = ctx.effectiveAccountIds.length > 1;
 
   return (
-    <>
+    <ApmHosts.Provider value={viewHosts}>
       {p.service && p.serviceAccount
-        ? <ServiceView accountId={p.serviceAccount} service={p.service} host={p.host} onBack={() => p.set({ service: null, serviceAccount: null, host: null, ...noOp })} onTrace={openTrace}
+        ? <ServiceView accountId={p.serviceAccount} service={p.service} onBack={() => p.set({ service: null, serviceAccount: null, host: null, ...noOp })} onTrace={openTrace}
             op={p.op} traceOpen={!!(p.trace && p.traceAccount)}
             onOp={(o) => p.set(o ? { op: o.name, opKind: o.kind, opHeld: o.held || null, opDb: o.dbSystem || null, opPeer: o.peer || null } : noOp)} />
         : (
           <div className="xp-apm">
             <PageHead sub={pageSub} />
+            {!canNarrow && p.hosts.length > 0 && (
+              <p className="xp-status-line" role="status">This server cannot narrow APM to some hosts yet, so every host is shown. It can once XamPulse is updated.</p>
+            )}
+            {canNarrow && (tracedHosts.length > 1 || picked.length > 0) && (
+              <div className="xp-apm-toolbar">
+                <AddFilter dimensions={[hostDimension]} filters={hostFilters} onChange={(next) => setHosts(next.host?.values ?? [])}
+                  disabled={!traced.data && !picked.length} emptyText="No host sent traces in this range" />
+                {narrowedTo && (
+                  <p className="xp-status-line" role="status">
+                    {narrowedTo} Calls to and from services on other hosts are drawn as those hosts.
+                  </p>
+                )}
+              </div>
+            )}
             {!multiAccount && <TracingCoverageLine accountId={ctx.effectiveAccountIds[0]} />}
             {overview.isLoading && <SkeletonBlock height={320} label="Loading services" />}
             {overview.error && <ErrorState error={overview.error} onRetry={() => { void overview.refetch(); }} />}
-            {overview.data && overview.data.services.length === 0 && (
-              <Card><EmptyState title="No traces in this range" body={<TraceSetupHelp />}
-                action={<Link className="xp-btn" to={ctx.link(xamPulsePath('setup'))}>Open Setup</Link>} /></Card>
+            {overview.data && overview.data.services.length === 0 && (picked.length
+              ? <Card><EmptyState title={`No traces from ${picked.length === 1 ? 'this host' : 'these hosts'} in this range`}
+                  body="Pick other hosts or widen the time range. A host sends traces once its apps take requests and the tracer runs there (see Setup, Agents)."
+                  action={<button type="button" className="xp-btn" onClick={() => setHosts([])}>Show every host</button>} /></Card>
+              : <Card><EmptyState title="No traces in this range" body={<TraceSetupHelp />}
+                  action={<Link className="xp-btn" to={ctx.link(xamPulsePath('setup'))}>Open Setup</Link>} /></Card>
             )}
             {overview.data && visible && overview.data.services.length > 0 && (
               <>
@@ -646,9 +716,9 @@ const ApmTab: React.FC = () => {
                     onSelect={(n) => { setEdgeFocus(null); setFocus(n.id === focus ? null : n.id); }}
                     onSelectEdge={(e) => { setFocus(null); const key = mapEdgeKey(e); setEdgeFocus(key === edgeFocus ? null : key); }} />
                   {selected
-                    ? <MapDetails o={visible} node={selected} minutes={minutes} onOpen={openService} onClose={() => setFocus(null)} onTrace={openTrace} />
+                    ? <MapDetails o={visible} node={selected} minutes={minutes} onOpen={openService} onClose={() => setFocus(null)} onTrace={openTrace} onAddHost={addHost} />
                     : selectedEdge
-                      ? <EdgeDetails o={visible} edge={selectedEdge} minutes={minutes} onClose={() => setEdgeFocus(null)} onTrace={openTrace} onOpen={openService} />
+                      ? <EdgeDetails o={visible} edge={selectedEdge} minutes={minutes} onClose={() => setEdgeFocus(null)} onTrace={openTrace} onOpen={openService} onAddHost={addHost} />
                       : <p className="xp-muted" style={{ margin: '10px 0 0', fontSize: 12 }}>
                           {isLoopbackKey(focus)
                             ? 'Loopback: calls to 127.0.0.1, which stay on the caller\'s own host. These calls were not linked to a traced service, so the map shows the port, not a guess at what listens there. Select a port for its calls. '
@@ -674,7 +744,7 @@ const ApmTab: React.FC = () => {
           {trace.data && <TraceView trace={trace.data} />}
         </Drawer>
       )}
-    </>
+    </ApmHosts.Provider>
   );
 };
 

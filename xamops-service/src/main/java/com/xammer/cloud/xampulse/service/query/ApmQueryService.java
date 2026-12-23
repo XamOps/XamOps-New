@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -74,10 +75,33 @@ public class ApmQueryService {
         this.addressNames = addressNames;
     }
 
+    /** Optional: the EC2 Name tag and the Azure VM name, for a host outside the hosts in view. Without them, its id. */
+    private com.xammer.cloud.xampulse.service.insight.TopologyService topology;
+    private com.xammer.cloud.xampulse.service.azure.AzureHostFacts azureFacts;
+
+    @Autowired(required = false)
+    public void setTopology(com.xammer.cloud.xampulse.service.insight.TopologyService topology) {
+        this.topology = topology;
+    }
+
+    @Autowired(required = false)
+    public void setAzureFacts(com.xammer.cloud.xampulse.service.azure.AzureHostFacts azureFacts) {
+        this.azureFacts = azureFacts;
+    }
+
     // ---- services and the map ----
 
     public XpApm.Overview overview(ClientUserDetails user, List<Long> accountIds, Instant from, Instant to) {
-        QueryScope scope = scopes.build(user, accountIds, from, to);
+        return overview(user, accountIds, from, to, List.of());
+    }
+
+    /**
+     * The services, the map and the calls between them, on some hosts only (none: every host). A call from a host in
+     * view to a service on one that is not becomes a call out to that host, and a request from one that is not comes
+     * in as an entry point named by its host: what the hosts in view did, and nothing else counted.
+     */
+    public XpApm.Overview overview(ClientUserDetails user, List<Long> accountIds, Instant from, Instant to, List<String> instanceIds) {
+        QueryScope scope = scopes.build(user, accountIds, from, to, null, hosts(instanceIds), null, null);
         double minutes = Math.max(1.0, scope.rangeSeconds() / 60.0);
         List<XpApm.Service> services = new ArrayList<>();
         for (ClickHouseExecutor.TenantRows tr : executor.queryEach(scope, builder::apmServices)) {
@@ -117,8 +141,12 @@ public class ApmQueryService {
         }
         // Instrumented callees: a client span answered by another service's server span.
         Set<String> answered = new HashSet<>(); // account|caller|peer
-        Map<String, String> answeredBy = new HashMap<>(); // account|caller|peer -> the service that answered
-        Map<String, String> byPort = new HashMap<>(); // account|caller|port -> the one service reached there ("" if several)
+        Map<String, String> answeredBy = new HashMap<>(); // account|caller|peer -> the node that answered
+        Map<String, String> byPort = new HashMap<>(); // account|caller|port -> the one node reached there ("" if several)
+        // Narrowed to some hosts: a service that ran elsewhere is drawn as its host, an entry point when it called into
+        // the view and a destination in the account's network when it answered a call out of it.
+        Set<String> inView = scope.instanceIds().isEmpty() ? null : Set.copyOf(scope.instanceIds());
+        Map<Long, Set<String>> elsewhere = new HashMap<>(); // hosts outside the view that the calls touched
         long[] folded = new long[2]; // destinations beyond each service's busiest, and their calls (not drawn one by one)
         Set<String> foldedBy = new java.util.TreeSet<>();
         if (!services.isEmpty()) {
@@ -126,25 +154,61 @@ public class ApmQueryService {
                 for (Map<String, Object> r : tr.rows()) {
                     String caller = Rows.s(r, "caller");
                     String callee = Rows.s(r, "callee");
-                    answered.add(tr.tenantId() + "|" + caller + "|" + Rows.s(r, "via"));
-                    answeredBy.merge(tr.tenantId() + "|" + caller + "|" + Rows.s(r, "via"), callee, (a, b) -> a);
-                    String port = Rows.s(r, "via_port");
-                    if (!port.isEmpty()) {
-                        byPort.merge(tr.tenantId() + "|" + caller + "|" + port, callee, (a, b) -> a.equals(b) ? a : "");
+                    String callerHost = Rows.s(r, "caller_host");
+                    String calleeHost = Rows.s(r, "callee_host");
+                    boolean callerIn = inView == null || inView.contains(callerHost);
+                    boolean calleeIn = inView == null || inView.contains(calleeHost);
+                    if (!callerIn && !calleeIn) {
+                        continue; // the query leaves these out: neither end is in view
                     }
-                    String from1 = svcId(tr.tenantId(), caller);
-                    String to1 = svcId(tr.tenantId(), callee);
-                    ensureService(nodes, tr.tenantId(), caller);
-                    ensureService(nodes, tr.tenantId(), callee);
-                    String key = from1 + ">" + to1;
-                    XpApm.MapEdge prev = edges.get(key);
                     long calls = Rows.l(r, "n_calls") * sample;
                     long errors = Rows.l(r, "n_errors") * sample;
+                    String from1;
+                    if (callerIn) {
+                        from1 = svcId(tr.tenantId(), caller);
+                        ensureService(nodes, tr.tenantId(), caller);
+                    } else {
+                        from1 = hostIn(tr.tenantId(), callerHost);
+                        nodes.putIfAbsent(from1, new XpApm.MapNode(from1, callerHost, "ENTRY", tr.tenantId(), null, null, null, null, false, List.of(),
+                                "Requests from services on this host, which is outside the hosts in view."));
+                        places.put(from1, ApmPeers.NETWORK);
+                        grouped.computeIfAbsent(from1, k -> new LinkedHashMap<>()).computeIfAbsent(caller, k -> new Agg())
+                                .add(calls, errors, Rows.dOrNull(r, "p95"), null);
+                        elsewhere.computeIfAbsent(tr.tenantId(), k -> new HashSet<>()).add(callerHost);
+                    }
+                    String to1;
+                    if (calleeIn) {
+                        to1 = svcId(tr.tenantId(), callee);
+                        ensureService(nodes, tr.tenantId(), callee);
+                    } else {
+                        to1 = hostOut(tr.tenantId(), calleeHost);
+                        nodes.putIfAbsent(to1, new XpApm.MapNode(to1, calleeHost, "EXTERNAL", tr.tenantId(), null, null, null, null, false, List.of(),
+                                "Services on this host, which is outside the hosts in view: calls to them are counted here."));
+                        places.put(to1, ApmPeers.NETWORK);
+                        grouped.computeIfAbsent(to1, k -> new LinkedHashMap<>()).computeIfAbsent(callee, k -> new Agg())
+                                .add(calls, errors, Rows.dOrNull(r, "p95"), null);
+                        elsewhere.computeIfAbsent(tr.tenantId(), k -> new HashSet<>()).add(calleeHost);
+                    }
+                    if (callerIn) { // what the callers in view reached: their calls out below are matched against it
+                        answered.add(tr.tenantId() + "|" + caller + "|" + Rows.s(r, "via"));
+                        answeredBy.merge(tr.tenantId() + "|" + caller + "|" + Rows.s(r, "via"), to1, (a, b) -> a);
+                        String port = Rows.s(r, "via_port");
+                        if (!port.isEmpty()) {
+                            byPort.merge(tr.tenantId() + "|" + caller + "|" + port, to1, (a, b) -> a.equals(b) ? a : "");
+                        }
+                    }
+                    String key = from1 + ">" + to1;
+                    XpApm.MapEdge prev = edges.get(key);
                     edges.put(key, prev == null
                             ? new XpApm.MapEdge(from1, to1, calls, errors, Rows.dOrNull(r, "p95"), sample == 1)
                             : new XpApm.MapEdge(from1, to1, prev.calls() + calls, prev.errors() + errors, max(prev.p95Ms(), Rows.dOrNull(r, "p95")), sample == 1));
                 }
             }
+            elsewhere.forEach((account, ids) -> hostNames(account, ids).forEach((id, name) -> {
+                for (String nid : List.of(hostIn(account, id), hostOut(account, id))) {
+                    nodes.computeIfPresent(nid, (k, n) -> new XpApm.MapNode(k, name, n.kind(), n.accountId(), null, null, null, null, false, n.members(), n.note()));
+                }
+            }));
             // What is not instrumented: databases, queues and remote hosts, from the client spans themselves (exact).
             Set<String> stats = new HashSet<>();
             Map<String, Map<String, Agg>> members = grouped;
@@ -177,7 +241,7 @@ public class ApmQueryService {
                     for (Map<String, Object> r : executor.query(builder.apmPeerPorts(scope.forTenant(tr.tenantId()), peers.stream().limit(500).toList()))) {
                         String caller = Rows.s(r, "service");
                         String callee = byPort.get(tr.tenantId() + "|" + caller + "|" + Rows.s(r, "port"));
-                        if (callee != null && !callee.isEmpty() && !callee.equals(caller)) {
+                        if (callee != null && !callee.isEmpty() && !callee.equals(svcId(tr.tenantId(), caller))) {
                             unansweredService.put(tr.tenantId() + "|" + caller + "|" + Rows.s(r, "peer"), callee);
                         }
                     }
@@ -228,7 +292,7 @@ public class ApmQueryService {
                         continue;
                     }
                     String by = answeredBy.get(tr.tenantId() + "|" + caller + "|" + peer);
-                    String target = by != null ? svcId(tr.tenantId(), by) : "db:" + tr.tenantId() + ":" + db + ":" + peer;
+                    String target = by != null ? by : "db:" + tr.tenantId() + ":" + db + ":" + peer;
                     String k = tr.tenantId() + "|" + caller + "|" + db;
                     long c = busiestCalls.merge(k + "|" + target, Rows.l(r, "n_calls"), Long::sum);
                     if (c > busiestCalls.getOrDefault(k, -1L)) {
@@ -266,9 +330,8 @@ public class ApmQueryService {
                     String reached = unansweredService.get(tr.tenantId() + "|" + caller + "|" + peer);
                     if (reached != null) {
                         String from1 = svcId(tr.tenantId(), caller);
-                        String to1 = svcId(tr.tenantId(), reached);
+                        String to1 = reached; // a node the calls between services drew already
                         ensureService(nodes, tr.tenantId(), caller);
-                        ensureService(nodes, tr.tenantId(), reached);
                         XpApm.MapEdge prev = edges.get(from1 + ">" + to1);
                         long calls = Rows.l(r, "n_calls");
                         long errors = Rows.l(r, "n_errors");
@@ -400,11 +463,12 @@ public class ApmQueryService {
     /** What a service page compares with: the same window this long ago, when the range is no longer than that. */
     static final List<Map.Entry<String, Duration>> COMPARE = List.of(Map.entry("yesterday", Duration.ofDays(1)), Map.entry("last week", Duration.ofDays(7)));
 
-    public XpApm.ServiceDetail service(ClientUserDetails user, long accountId, String service, Instant from, Instant to, String instanceId) {
+    /** One service on some hosts only (none: every host it ran on). */
+    public XpApm.ServiceDetail service(ClientUserDetails user, long accountId, String service, Instant from, Instant to, List<String> instanceIds) {
         if (service == null || service.isBlank()) {
             throw XamPulseException.notFound();
         }
-        QueryScope scope = scopes.build(user, List.of(accountId), from, to, null, instanceId == null ? null : List.of(instanceId), null, null);
+        QueryScope scope = scopes.build(user, List.of(accountId), from, to, null, hosts(instanceIds), null, null);
         XpApm.Service summary = summary(scope, accountId, service);
         int step = stepFor(scope.rangeSeconds());
         List<XpApm.Point> series = new ArrayList<>();
@@ -508,11 +572,11 @@ public class ApmQueryService {
      * endpoints and jobs made it (from one trace in N on long ranges, as the map does).
      */
     public XpApm.OperationDetail operation(ClientUserDetails user, long accountId, String service, TenantScopedQueryBuilder.OperationKey key,
-                                           Instant from, Instant to, String instanceId) {
+                                           Instant from, Instant to, List<String> instanceIds) {
         if (service == null || service.isBlank()) {
             throw XamPulseException.notFound();
         }
-        QueryScope scope = scopes.build(user, List.of(accountId), from, to, null, instanceId == null ? null : List.of(instanceId), null, null);
+        QueryScope scope = scopes.build(user, List.of(accountId), from, to, null, hosts(instanceIds), null, null);
         XpApm.Operation summary = null;
         for (Map<String, Object> r : executor.query(builder.apmOperationSummary(scope, service, key))) {
             long calls = Rows.l(r, "n_calls");
@@ -599,8 +663,8 @@ public class ApmQueryService {
      * restarts, reboots, data gaps, package changes, EC2 state and agent updates. Empty when change detection is off.
      */
     public List<com.xammer.cloud.xampulse.dto.XpChange> serviceChanges(ClientUserDetails user, long accountId, String service, Instant from, Instant to,
-                                                                    String instanceId) {
-        QueryScope scope = scopes.build(user, List.of(accountId), from, to, null, instanceId == null ? null : List.of(instanceId), null, null);
+                                                                    List<String> instanceIds) {
+        QueryScope scope = scopes.build(user, List.of(accountId), from, to, null, hosts(instanceIds), null, null);
         if (changes == null || service == null || service.isBlank()) {
             return List.of();
         }
@@ -635,7 +699,13 @@ public class ApmQueryService {
     }
 
     public XpApm.PeerCalls peerCalls(ClientUserDetails user, long accountId, Instant from, Instant to, List<String> peers, String caller) {
-        QueryScope scope = scopes.build(user, List.of(accountId), from, to);
+        return peerCalls(user, accountId, from, to, peers, caller, List.of());
+    }
+
+    /** As above, made from some hosts only (none: every host), as the map in view counts them. */
+    public XpApm.PeerCalls peerCalls(ClientUserDetails user, long accountId, Instant from, Instant to, List<String> peers, String caller,
+                                     List<String> instanceIds) {
+        QueryScope scope = scopes.build(user, List.of(accountId), from, to, null, hosts(instanceIds), null, null);
         // A name (an API named from DNS answers) also stands for the addresses it was looked up to, since an eBPF
         // tracer recorded those calls by address. What was asked comes first; at most 50 in all.
         java.util.LinkedHashSet<String> look = new java.util.LinkedHashSet<>(peers);
@@ -668,7 +738,12 @@ public class ApmQueryService {
      * one of them. The busiest {@link #MAX_AWS_ENDPOINTS}.
      */
     public XpApm.PeerCalls awsCalls(ClientUserDetails user, long accountId, Instant from, Instant to, String awsService, String caller) {
-        QueryScope scope = scopes.build(user, List.of(accountId), from, to);
+        return awsCalls(user, accountId, from, to, awsService, caller, List.of());
+    }
+
+    public XpApm.PeerCalls awsCalls(ClientUserDetails user, long accountId, Instant from, Instant to, String awsService, String caller,
+                                    List<String> instanceIds) {
+        QueryScope scope = scopes.build(user, List.of(accountId), from, to, null, hosts(instanceIds), null, null);
         Map<String, Long> byPeer = new HashMap<>();
         for (Map<String, Object> r : executor.query(builder.apmCallsOut(scope))) {
             String peer = Rows.s(r, "peer");
@@ -708,7 +783,12 @@ public class ApmQueryService {
 
     /** The concrete endpoints and operations seen between two service cards on the map. */
     public XpApm.ServiceCalls serviceCalls(ClientUserDetails user, long accountId, String caller, String callee, Instant from, Instant to) {
-        QueryScope scope = scopes.build(user, List.of(accountId), from, to);
+        return serviceCalls(user, accountId, caller, callee, from, to, List.of());
+    }
+
+    public XpApm.ServiceCalls serviceCalls(ClientUserDetails user, long accountId, String caller, String callee, Instant from, Instant to,
+                                           List<String> instanceIds) {
+        QueryScope scope = scopes.build(user, List.of(accountId), from, to, null, hosts(instanceIds), null, null);
         List<XpApm.ServiceCall> calls = new ArrayList<>();
         for (Map<String, Object> r : executor.query(builder.apmServiceCalls(scope, caller, callee))) {
             long ex = Rows.l(r, "ex_ms");
@@ -766,8 +846,39 @@ public class ApmQueryService {
 
     public List<XpApm.TraceRow> traces(ClientUserDetails user, long accountId, Instant from, Instant to,
                                        TenantScopedQueryBuilder.TraceFilter filter, TenantScopedQueryBuilder.TraceSort sort, int limit) {
-        QueryScope scope = scopes.build(user, List.of(accountId), from, to);
+        return traces(user, accountId, from, to, filter, sort, limit, List.of());
+    }
+
+    /** As above, with requests on some hosts only (none: every host). */
+    public List<XpApm.TraceRow> traces(ClientUserDetails user, long accountId, Instant from, Instant to,
+                                       TenantScopedQueryBuilder.TraceFilter filter, TenantScopedQueryBuilder.TraceSort sort, int limit,
+                                       List<String> instanceIds) {
+        QueryScope scope = scopes.build(user, List.of(accountId), from, to, null, hosts(instanceIds), null, null);
         return traceRows(scope, accountId, filter, sort, limit);
+    }
+
+    // ---- the hosts the APM page can be narrowed to ----
+
+    /**
+     * The hosts that sent spans in the range, busiest first, with how many services (not system processes) ran on each:
+     * the APM page's host filter. Every host, whatever the page is narrowed to.
+     */
+    public List<XpApm.TracedHost> tracedHosts(ClientUserDetails user, List<Long> accountIds, Instant from, Instant to) {
+        QueryScope scope = scopes.build(user, accountIds, from, to);
+        List<XpApm.TracedHost> out = new ArrayList<>();
+        for (ClickHouseExecutor.TenantRows tr : executor.queryEach(scope, builder::apmTracedHosts)) {
+            for (Map<String, Object> r : tr.rows()) {
+                int apps = (int) stringList(r.get("svcs")).stream().filter(n -> !ApmPeers.isSystem(n)).count();
+                out.add(new XpApm.TracedHost(tr.tenantId(), Rows.s(r, "instance_id"), apps, Rows.l(r, "n_calls")));
+            }
+        }
+        out.sort(java.util.Comparator.comparingLong(XpApm.TracedHost::calls).reversed().thenComparing(XpApm.TracedHost::instanceId));
+        return out;
+    }
+
+    /** A host list as the scope takes it: null for every host. */
+    private static List<String> hosts(List<String> instanceIds) {
+        return instanceIds == null || instanceIds.isEmpty() ? null : instanceIds;
     }
 
     public XpApm.Trace trace(ClientUserDetails user, long accountId, String traceId, Instant at) {
@@ -1041,7 +1152,7 @@ public class ApmQueryService {
         List<ClickHouseExecutor.TenantRows> since;
         try {
             rows = executor.queryEach(scope, builder::apmCallers);
-            since = executor.queryEach(scope, builder::apmCallersSince);
+            since = executor.queryEach(scope.onEveryHost(), builder::apmCallersSince); // when counting began: account-wide
         } catch (RuntimeException e) {
             log.debug("XamPulse APM: callers unavailable: {}", e.getMessage());
             return null;
@@ -1234,6 +1345,32 @@ public class ApmQueryService {
 
     static String svcId(long accountId, String service) {
         return "svc:" + accountId + ":" + service;
+    }
+
+    /** A host outside the hosts in view, as the entry point its services' requests came from. */
+    static String hostIn(long accountId, String instanceId) {
+        return "in:" + accountId + ":host:" + instanceId;
+    }
+
+    /** A host outside the hosts in view, as the destination of the calls its services answered. */
+    static String hostOut(long accountId, String instanceId) {
+        return "host:" + accountId + ":" + instanceId;
+    }
+
+    /** What the Hosts page calls each host: its VM's name or EC2 Name tag, else its id. Never throws. */
+    private Map<String, String> hostNames(long accountId, Collection<String> instanceIds) {
+        Map<String, String> out = new HashMap<>();
+        try {
+            Map<String, com.xammer.cloud.xampulse.service.aws.Ec2FactsService.PeerKey> ec2 = topology == null ? Map.of() : topology.keys(accountId, instanceIds);
+            Map<String, com.xammer.cloud.xampulse.service.azure.AzureVmDirectory.AzureVm> azure = azureFacts == null
+                    || instanceIds.stream().noneMatch(com.xammer.cloud.xampulse.service.platform.HostIds::isAzure) ? Map.of() : azureFacts.byHostId(accountId);
+            for (String id : instanceIds) {
+                out.put(id, HostQueryService.hostName(azure.get(id), ec2.get(id), id));
+            }
+        } catch (RuntimeException e) {
+            log.debug("XamPulse APM: host names unavailable: {}", e.getMessage());
+        }
+        return out;
     }
 
     /** About 120 points across the range, on a step the queries accept. */

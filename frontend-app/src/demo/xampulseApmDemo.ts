@@ -4,7 +4,8 @@
  * then, which fails the checkout up the chain. Deterministic, built with the server's rules. DEMO figures.
  */
 import type {
-  XpApmErrorGroup, XpApmMapEdge, XpApmMapNode, XpApmOperation, XpApmOperationDetail, XpApmOverview, XpApmPeerCall, XpApmPeerCalls, XpApmPoint, XpApmService, XpApmServiceCalls, XpApmServiceDetail, XpApmSpan, XpApmTrace, XpApmTraceRow,
+  XpApmErrorGroup, XpApmMapEdge, XpApmMapNode, XpApmMember, XpApmOperation, XpApmOperationDetail, XpApmOverview, XpApmPeerCall, XpApmPeerCalls, XpApmPoint, XpApmService, XpApmServiceCalls,
+  XpApmServiceDetail, XpApmSpan, XpApmTrace, XpApmTraceRow, XpApmTracedHost,
 } from '../types/xampulse';
 
 const ACCOUNT_ID = 1;
@@ -32,7 +33,80 @@ const SERVICES: DemoService[] = [
 const svcId = (s: string) => `svc:${ACCOUNT_ID}:${s}`;
 const round = (v: number) => Math.round(v * 100) / 100;
 
-export function apmOverview(from: number, to: number): XpApmOverview {
+/** The hosts that sent spans in the range, busiest first: each one's share of its services' requests (DEMO figures). */
+export function apmHosts(from: number, to: number): XpApmTracedHost[] {
+  const minutes = Math.max(1, (to - from) / MIN);
+  const by = new Map<string, { calls: number; services: number }>();
+  SERVICES.forEach((s) => s.hosts.forEach((h) => {
+    const v = by.get(h) ?? { calls: 0, services: 0 };
+    by.set(h, { calls: v.calls + Math.round((s.perMin * minutes) / s.hosts.length), services: v.services + 1 });
+  }));
+  return [...by.entries()].map(([instanceId, v]) => ({ accountId: ACCOUNT_ID, instanceId, ...v }))
+    .sort((a, b) => b.calls - a.calls || a.instanceId.localeCompare(b.instanceId));
+}
+
+/**
+ * The map on some hosts only, by the server's rules: a service's numbers are its picked hosts' share, a call is split
+ * evenly over the hosts at each end, and an end on a host not picked is drawn as that host (an entry point when it
+ * called in, a card in the account's network when it answered).
+ */
+function narrowOverview(o: XpApmOverview, picked: readonly string[], hostName: (id: string) => string): XpApmOverview {
+  const set = new Set(picked);
+  const hostsOf = new Map(SERVICES.map((s) => [svcId(s.name), s.hosts]));
+  const shareOf = (id: string) => { const h = hostsOf.get(id); return h ? h.filter((x) => set.has(x)).length / h.length : 1; };
+  const services = o.services.filter((s) => shareOf(svcId(s.service)) > 0).map((s) => {
+    const k = shareOf(svcId(s.service));
+    return { ...s, calls: Math.round(s.calls * k), errors: Math.round(s.errors * k), perMinute: round(s.perMinute * k), hosts: Math.round(s.hosts * k) };
+  });
+  const nodes = new Map<string, XpApmMapNode>();
+  o.nodes.forEach((n) => {
+    if (n.kind !== 'SERVICE') { nodes.set(n.id, n); return; }
+    const svc = services.find((x) => svcId(x.service) === n.id);
+    if (svc) nodes.set(n.id, { ...n, calls: svc.calls, errors: svc.errors });
+  });
+  const edges = new Map<string, XpApmMapEdge>();
+  const members = new Map<string, Map<string, XpApmMember>>();
+  const add = (from: string, to: string, calls: number, errors: number, e: XpApmMapEdge) => {
+    if (calls <= 0) return;
+    const prev = edges.get(`${from}>${to}`);
+    edges.set(`${from}>${to}`, prev ? { ...prev, calls: prev.calls + calls, errors: prev.errors + errors } : { ...e, from, to, calls, errors });
+  };
+  const hostNode = (id: string, host: string, entry: boolean, service: string, calls: number, errors: number, p95?: number | null) => {
+    nodes.set(id, nodes.get(id) ?? { id, label: hostName(host), kind: entry ? 'ENTRY' : 'EXTERNAL', accountId: ACCOUNT_ID, place: 'NETWORK',
+      note: entry ? 'Requests from services on this host, which is outside the hosts in view.'
+        : 'Services on this host, which is outside the hosts in view: calls to them are counted here.' });
+    const m = members.get(id) ?? new Map<string, XpApmMember>();
+    const prev = m.get(service);
+    m.set(service, { label: service, calls: (prev?.calls ?? 0) + calls, errors: (prev?.errors ?? 0) + errors, p95Ms: p95 ?? undefined });
+    members.set(id, m);
+  };
+  o.edges.forEach((e) => {
+    const a = hostsOf.get(e.from);
+    const b = hostsOf.get(e.to);
+    if (!a) { if (shareOf(e.to) > 0) add(e.from, e.to, Math.round(e.calls * shareOf(e.to)), Math.round(e.errors * shareOf(e.to)), e); return; }
+    if (!b) { if (shareOf(e.from) > 0) add(e.from, e.to, Math.round(e.calls * shareOf(e.from)), Math.round(e.errors * shareOf(e.from)), e); return; }
+    a.forEach((ha) => b.forEach((hb) => {
+      const w = 1 / (a.length * b.length);
+      const calls = Math.round(e.calls * w);
+      const errors = Math.round(e.errors * w);
+      const caller = e.from.slice(svcId('').length);
+      const callee = e.to.slice(svcId('').length);
+      if (set.has(ha) && set.has(hb)) add(e.from, e.to, calls, errors, e);
+      else if (set.has(ha)) { const id = `host:${ACCOUNT_ID}:${hb}`; hostNode(id, hb, false, callee, calls, errors, e.p95Ms); add(e.from, id, calls, errors, e); }
+      else if (set.has(hb)) { const id = `in:${ACCOUNT_ID}:host:${ha}`; hostNode(id, ha, true, caller, calls, errors, e.p95Ms); add(id, e.to, calls, errors, e); }
+    }));
+  });
+  members.forEach((m, id) => { const n = nodes.get(id); if (n) nodes.set(id, { ...n, members: [...m.values()].sort((x, y) => y.calls - x.calls) }); });
+  const linked = new Set([...edges.values()].flatMap((e) => [e.from, e.to]));
+  return { ...o, services, nodes: [...nodes.values()].filter((n) => n.kind === 'SERVICE' || linked.has(n.id)), edges: [...edges.values()] };
+}
+
+export function apmOverview(from: number, to: number, picked: readonly string[] = [], hostName: (id: string) => string = (id) => id): XpApmOverview {
+  const all = allHostsOverview(from, to);
+  return picked.length ? narrowOverview(all, picked, hostName) : all;
+}
+
+function allHostsOverview(from: number, to: number): XpApmOverview {
   const minutes = Math.max(1, (to - from) / MIN);
   const services: XpApmService[] = SERVICES.map((s) => {
     const calls = Math.round(s.perMin * minutes);

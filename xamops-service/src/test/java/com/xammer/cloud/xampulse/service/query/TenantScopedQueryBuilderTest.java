@@ -111,6 +111,8 @@ class TenantScopedQueryBuilderTest {
         out.add(b.apmDnsAddresses(s, List.of("management.azure.com" + SENTINEL)));
         out.add(b.apmEdges(s, 1));
         out.add(b.apmEdges(s, 4));
+        out.add(b.apmEdges(s.onEveryHost(), 4));
+        out.add(b.apmTracedHosts(s));
         out.add(b.traceSearch(s, new TenantScopedQueryBuilder.TraceFilter("svc" + SENTINEL, "op" + SENTINEL, true, 250L, "i-1"),
                 TenantScopedQueryBuilder.TraceSort.SLOWEST, 50));
         out.add(b.traceSearch(s, null, TenantScopedQueryBuilder.TraceSort.RECENT, 20));
@@ -153,6 +155,38 @@ class TenantScopedQueryBuilderTest {
         ScopedSql byId = b.search(scope(List.of(7L)), FilterDslParser.parse("container:bbbfbd3ba3e4"), true, 10, null);
         assertTrue(byId.sql().contains("startsWith(container_id, ?)"), byId.sql());
         assertTrue(byId.params().contains("bbbfbd3ba3e4"));
+    }
+
+    /**
+     * Narrowed to some hosts, a call between services counts when either end ran on one of them, and says where each
+     * end ran; the reads of calls to an address keep to the hosts too. The whole account reads exactly as before.
+     */
+    @Test
+    void theMapsCallsAreNarrowedToTheHostsPickedAtEitherEnd() {
+        QueryScope two = new QueryScope(List.of(7L), from, to, List.of(), List.of("i-a", "i-b"), List.of(), List.of());
+        ScopedSql edges = b.apmEdges(two, 1);
+        assertTrue(edges.sql().contains("WHERE (c.instance_id IN (?, ?) OR s.instance_id IN (?, ?)) AND c.service != s.service"), edges.sql());
+        assertTrue(edges.sql().contains("c.instance_id AS caller_host, s.instance_id AS callee_host"), edges.sql());
+        assertTrue(edges.sql().contains("GROUP BY caller, callee, via, via_port, caller_host, callee_host"), edges.sql());
+        assertEquals(List.of("i-a", "i-b", "i-a", "i-b"), edges.params().subList(edges.params().size() - 4, edges.params().size()));
+        assertFalse(edges.sql().substring(0, edges.sql().indexOf(") AS c")).contains("instance_id IN"),
+                "every caller is read: one elsewhere may have called into the hosts in view");
+
+        ScopedSql whole = b.apmEdges(two.onEveryHost(), 1);
+        assertFalse(whole.sql().contains("instance_id"), whole.sql());
+        assertTrue(whole.sql().endsWith("WHERE c.service != s.service GROUP BY caller, callee, via, via_port ORDER BY n_calls DESC LIMIT 500"), whole.sql());
+
+        for (ScopedSql q : List.of(b.apmPeerCalls(two, List.of("10.0.0.9")), b.apmPeerCalls(two, List.of("10.0.0.9"), "web", true),
+                b.apmPeerPorts(two, List.of("10.0.0.9")), b.apmPeerSamples(two, List.of("10.0.0.9")))) {
+            assertTrue(q.sql().contains("instance_id IN (?, ?)") && q.params().containsAll(List.of("i-a", "i-b")), q.sql());
+        }
+        ScopedSql calls = b.apmServiceCalls(two, "cron", "api");
+        assertTrue(calls.sql().contains("WHERE (c.instance_id IN (?, ?) OR s.instance_id IN (?, ?)) GROUP BY request"), calls.sql());
+        assertFalse(calls.sql().substring(0, calls.sql().indexOf(") AS c")).contains("instance_id IN"), "a caller elsewhere is read too");
+        assertFalse(b.apmServiceCalls(two.onEveryHost(), "cron", "api").sql().contains("instance_id"));
+        ScopedSql hosts = b.apmTracedHosts(two.onEveryHost());
+        assertTrue(hosts.sql().contains("FROM xp_span_stats_1m") && hosts.sql().contains("GROUP BY instance_id"), hosts.sql());
+        assertTrue(hosts.sql().endsWith("LIMIT " + TenantScopedQueryBuilder.APM_MAX_HOSTS), hosts.sql());
     }
 
     @Test

@@ -26,6 +26,8 @@ import java.util.Locale;
 public class XamPulseApmController {
 
     private static final String INSTANCE_ID = "^[A-Za-z0-9._\\-]{1,64}$";
+    /** The most hosts one view can be narrowed to; a view of more is a view of every host. */
+    static final int MAX_HOSTS = 100;
 
     private final ApmQueryService apm;
 
@@ -37,8 +39,18 @@ public class XamPulseApmController {
     @PreAuthorize(XamPulseRoles.VIEWER)
     public XpApm.Overview services(@AuthenticationPrincipal ClientUserDetails user, @RequestParam List<Long> accountIds,
                                    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
-                                   @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
-        return apm.overview(user, accountIds, from, to);
+                                   @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+                                   @RequestParam(required = false) List<String> instanceIds) {
+        return apm.overview(user, accountIds, from, to, hosts(null, instanceIds));
+    }
+
+    /** The hosts that sent spans in the range, busiest first: what the page's host filter offers. */
+    @GetMapping("/hosts")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public List<XpApm.TracedHost> hosts(@AuthenticationPrincipal ClientUserDetails user, @RequestParam List<Long> accountIds,
+                                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        return apm.tracedHosts(user, accountIds, from, to);
     }
 
     @GetMapping("/services/{service}")
@@ -46,8 +58,9 @@ public class XamPulseApmController {
     public XpApm.ServiceDetail service(@AuthenticationPrincipal ClientUserDetails user, @PathVariable String service, @RequestParam Long accountId,
                                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
                                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
-                                       @RequestParam(required = false) String instanceId) {
-        return apm.service(user, accountId, name(service, "service"), from, to, instance(instanceId));
+                                       @RequestParam(required = false) String instanceId,
+                                       @RequestParam(required = false) List<String> instanceIds) {
+        return apm.service(user, accountId, name(service, "service"), from, to, hosts(instanceId, instanceIds));
     }
 
     /** What changed where the service runs, in the range: the markers on its charts. */
@@ -57,8 +70,9 @@ public class XamPulseApmController {
                                                                      @RequestParam Long accountId,
                                                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
                                                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
-                                                                     @RequestParam(required = false) String instanceId) {
-        return apm.serviceChanges(user, accountId, name(service, "service"), from, to, instance(instanceId));
+                                                                     @RequestParam(required = false) String instanceId,
+                                                                     @RequestParam(required = false) List<String> instanceIds) {
+        return apm.serviceChanges(user, accountId, name(service, "service"), from, to, hosts(instanceId, instanceIds));
     }
 
     /**
@@ -73,10 +87,11 @@ public class XamPulseApmController {
                                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
                                            @RequestParam String kind, @RequestParam String name, @RequestParam(defaultValue = "0") int held,
                                            @RequestParam(required = false) String dbSystem, @RequestParam(required = false) String peer,
-                                           @RequestParam(required = false) String instanceId) {
+                                           @RequestParam(required = false) String instanceId,
+                                           @RequestParam(required = false) List<String> instanceIds) {
         return apm.operation(user, accountId, name(service, "service"),
                 new TenantScopedQueryBuilder.OperationKey(kind == null ? null : kind.toUpperCase(Locale.ROOT), name(name, "operation"), held, dbSystem, peer),
-                from, to, instance(instanceId));
+                from, to, hosts(instanceId, instanceIds));
     }
 
     @GetMapping("/peer-calls")
@@ -84,12 +99,13 @@ public class XamPulseApmController {
     public XpApm.PeerCalls peerCalls(@AuthenticationPrincipal ClientUserDetails user, @RequestParam Long accountId,
                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
-                                     @RequestParam List<String> peer, @RequestParam(required = false) String caller) {
+                                     @RequestParam List<String> peer, @RequestParam(required = false) String caller,
+                                     @RequestParam(required = false) List<String> instanceIds) {
         if (peer == null || peer.isEmpty() || peer.size() > 50) {
             throw XamPulseException.invalid("Name between 1 and 50 addresses.");
         }
         return apm.peerCalls(user, accountId, from, to, peer.stream().map(p -> name(p, "address")).toList(),
-                caller == null ? null : name(caller, "caller"));
+                caller == null ? null : name(caller, "caller"), hosts(null, instanceIds));
     }
 
     /** What was asked of one AWS service (as the map groups AWS APIs), endpoint by endpoint, by one caller or all. */
@@ -98,11 +114,12 @@ public class XamPulseApmController {
     public XpApm.PeerCalls awsCalls(@AuthenticationPrincipal ClientUserDetails user, @RequestParam Long accountId,
                                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
                                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
-                                    @RequestParam String service, @RequestParam(required = false) String caller) {
+                                    @RequestParam String service, @RequestParam(required = false) String caller,
+                                    @RequestParam(required = false) List<String> instanceIds) {
         if (!service.matches("^[A-Za-z0-9 ._-]{1,64}$")) {
             throw XamPulseException.invalid("Invalid AWS service.");
         }
-        return apm.awsCalls(user, accountId, from, to, service, caller == null ? null : name(caller, "caller"));
+        return apm.awsCalls(user, accountId, from, to, service, caller == null ? null : name(caller, "caller"), hosts(null, instanceIds));
     }
 
     @GetMapping("/service-calls")
@@ -110,8 +127,9 @@ public class XamPulseApmController {
     public XpApm.ServiceCalls serviceCalls(@AuthenticationPrincipal ClientUserDetails user, @RequestParam Long accountId,
                                            @RequestParam String caller, @RequestParam String callee,
                                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
-                                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
-        return apm.serviceCalls(user, accountId, name(caller, "caller"), name(callee, "callee"), from, to);
+                                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+                                           @RequestParam(required = false) List<String> instanceIds) {
+        return apm.serviceCalls(user, accountId, name(caller, "caller"), name(callee, "callee"), from, to, hosts(null, instanceIds));
     }
 
     @GetMapping("/traces")
@@ -121,8 +139,8 @@ public class XamPulseApmController {
                                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
                                        @RequestParam(required = false) String service, @RequestParam(required = false) String operation,
                                        @RequestParam(defaultValue = "false") boolean errors, @RequestParam(required = false) Long minMs,
-                                       @RequestParam(required = false) String instanceId, @RequestParam(defaultValue = "SLOWEST") String sort,
-                                       @RequestParam(defaultValue = "50") int limit) {
+                                       @RequestParam(required = false) String instanceId, @RequestParam(required = false) List<String> instanceIds,
+                                       @RequestParam(defaultValue = "SLOWEST") String sort, @RequestParam(defaultValue = "50") int limit) {
         TenantScopedQueryBuilder.TraceSort s;
         try {
             s = TenantScopedQueryBuilder.TraceSort.valueOf(sort.toUpperCase(Locale.ROOT));
@@ -132,9 +150,10 @@ public class XamPulseApmController {
         if (minMs != null && (minMs < 0 || minMs > 86_400_000L)) {
             throw XamPulseException.invalid("minMs must be between 0 and 86400000.");
         }
+        // The hosts narrow the scope, as on every other read; the filter's own one host is left for other callers.
         return apm.traces(user, accountId, from, to, new TenantScopedQueryBuilder.TraceFilter(
                 service == null ? null : name(service, "service"), operation == null ? null : name(operation, "operation"),
-                errors, minMs, instance(instanceId)), s, limit);
+                errors, minMs, null), s, limit, hosts(instanceId, instanceIds));
     }
 
     @GetMapping("/traces/{traceId}")
@@ -155,10 +174,29 @@ public class XamPulseApmController {
         return v;
     }
 
-    private static String instance(String v) {
-        if (v == null || v.isBlank()) {
-            return null;
+    /**
+     * The hosts a read is narrowed to, from the one-host parameter older links send and the list the page sends: each
+     * checked, in order, once. Empty means every host.
+     */
+    static List<String> hosts(String instanceId, List<String> instanceIds) {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        if (instanceId != null && !instanceId.isBlank()) {
+            out.add(instance(instanceId));
         }
+        if (instanceIds != null) {
+            for (String v : instanceIds) {
+                if (v != null && !v.isBlank()) {
+                    out.add(instance(v.trim()));
+                }
+            }
+        }
+        if (out.size() > MAX_HOSTS) {
+            throw XamPulseException.invalid("Pick at most " + MAX_HOSTS + " hosts.");
+        }
+        return List.copyOf(out);
+    }
+
+    private static String instance(String v) {
         if (!v.matches(INSTANCE_ID)) {
             throw XamPulseException.invalid("Invalid instance.");
         }

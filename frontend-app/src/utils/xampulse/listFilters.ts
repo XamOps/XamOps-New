@@ -19,6 +19,8 @@ export interface FilterDimension {
   options: FilterOption[];
   /** Values a machine wrote (ids, images): shown in the mono face. */
   mono?: boolean;
+  /** Only Include: the page reads the values as the ones to show (the APM page's hosts), so there is no Exclude. */
+  includeOnly?: boolean;
 }
 
 const EMPTY: FilterSelection = { mode: 'include', values: [] };

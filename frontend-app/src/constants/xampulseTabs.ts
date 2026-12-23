@@ -61,6 +61,10 @@ export const xamPulseTracePath = (traceId: string, accountId: number, at?: strin
   return `${XAMPULSE_BASE_PATH}/apm?${p.toString()}`;
 };
 
+/** The APM tab narrowed to some hosts: their services, and calls to and from other hosts drawn as those hosts. */
+export const xamPulseApmHostsPath = (instanceIds: readonly string[]): string =>
+  `${XAMPULSE_BASE_PATH}/apm?${new URLSearchParams({ hosts: instanceIds.join(',') }).toString()}`;
+
 /** A service's page in the APM tab. */
 export const xamPulseServicePath = (service: string, accountId: number, host?: string): string => {
   const p = new URLSearchParams({ service, serviceAccount: String(accountId) });

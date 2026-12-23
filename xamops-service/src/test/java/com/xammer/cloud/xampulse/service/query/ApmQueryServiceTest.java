@@ -296,7 +296,7 @@ class ApmQueryServiceTest {
             return List.of();
         };
         ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
-        XpApm.ServiceDetail d = svc.service(user, ACCOUNT, "web", TO.minusSeconds(3600), TO, null);
+        XpApm.ServiceDetail d = svc.service(user, ACCOUNT, "web", TO.minusSeconds(3600), TO, List.of());
         assertEquals(List.of("GET /api/dashboard", "CostSync.run", "POST /xamops-ws/{id}/{id}/xhr", "GET /health"), d.endpoints().stream().map(XpApm.Operation::name).toList(),
                 "requests and jobs, then what is held open or from itself");
         assertTrue(d.endpoints().get(2).held());
@@ -518,7 +518,7 @@ class ApmQueryServiceTest {
             return List.of();
         };
         ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
-        assertEquals("api.upwind.io (3.213.224.246)", svc.service(user, ACCOUNT, "web", TO.minusSeconds(3600), TO, null).callsOut().get(0).peer());
+        assertEquals("api.upwind.io (3.213.224.246)", svc.service(user, ACCOUNT, "web", TO.minusSeconds(3600), TO, List.of()).callsOut().get(0).peer());
         assertEquals("api.upwind.io (3.213.224.246)", svc.trace(user, ACCOUNT, "0123456789abcdef0123456789abcdef", TO).spans().get(0).peer());
     }
 
@@ -543,7 +543,7 @@ class ApmQueryServiceTest {
         List<ScopedSql> seen = new ArrayList<>();
         ApmQueryService svc = new ApmQueryService(scopes, executor(data, seen));
         Instant from = TO.minusSeconds(3600);
-        XpApm.ServiceDetail d = svc.service(user, ACCOUNT, "web", from, TO, null);
+        XpApm.ServiceDetail d = svc.service(user, ACCOUNT, "web", from, TO, List.of());
 
         assertEquals(List.of("GET /api/reports", "37 more endpoints (fewest by time, together)"), d.endpoints().stream().map(XpApm.Operation::name).toList());
         assertEquals(37, d.endpoints().get(1).folded());
@@ -562,9 +562,9 @@ class ApmQueryServiceTest {
         assertEquals(from.minusSeconds(7 * 86_400), d.comparisons().get(1).from());
         assertTrue(seen.stream().anyMatch(q -> q.params().contains(from.minusSeconds(7 * 86_400).getEpochSecond())), "last week's window was read");
 
-        assertEquals(List.of("last week"), svc.service(user, ACCOUNT, "web", TO.minusSeconds(2 * 86_400), TO, null).comparisons().stream()
+        assertEquals(List.of("last week"), svc.service(user, ACCOUNT, "web", TO.minusSeconds(2 * 86_400), TO, List.of()).comparisons().stream()
                 .map(XpApm.Comparison::label).toList(), "two days compare only with last week");
-        assertTrue(svc.service(user, ACCOUNT, "web", TO.minusSeconds(8 * 86_400), TO, null).comparisons().isEmpty(), "longer ranges compare with nothing");
+        assertTrue(svc.service(user, ACCOUNT, "web", TO.minusSeconds(8 * 86_400), TO, List.of()).comparisons().isEmpty(), "longer ranges compare with nothing");
     }
 
     @Test
@@ -715,10 +715,10 @@ class ApmQueryServiceTest {
         when(changes.changesForService(org.mockito.ArgumentMatchers.eq(ACCOUNT), org.mockito.ArgumentMatchers.eq(List.of("i-1", "i-2")),
                 org.mockito.ArgumentMatchers.eq(java.util.Set.of("api")), any(), any())).thenReturn(List.of(restart));
         ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
-        assertTrue(svc.serviceChanges(user, ACCOUNT, "api", TO.minusSeconds(3600), TO, null).isEmpty(), "no change detection: no markers");
+        assertTrue(svc.serviceChanges(user, ACCOUNT, "api", TO.minusSeconds(3600), TO, List.of()).isEmpty(), "no change detection: no markers");
         svc.setContainerNames(containers);
         svc.setChanges(changes);
-        assertEquals(List.of(restart), svc.serviceChanges(user, ACCOUNT, "api", TO.minusSeconds(3600), TO, null));
+        assertEquals(List.of(restart), svc.serviceChanges(user, ACCOUNT, "api", TO.minusSeconds(3600), TO, List.of()));
     }
 
     /** An AWS service on the map opens like any outside host: what was asked of it, region by region, and why it failed. */
@@ -854,7 +854,7 @@ class ApmQueryServiceTest {
         ApmQueryService svc = new ApmQueryService(scopes, executor(data, seen));
         svc.setContainerNames(names);
         XpApm.OperationDetail d = svc.operation(user, ACCOUNT, "payments", new TenantScopedQueryBuilder.OperationKey("SERVER", "POST /charge", 0),
-                TO.minusSeconds(3600), TO, null);
+                TO.minusSeconds(3600), TO, List.of());
 
         assertEquals("POST /charge", d.summary().name());
         assertEquals(200, d.summary().calls());
@@ -910,7 +910,7 @@ class ApmQueryServiceTest {
         List<ScopedSql> seen = new ArrayList<>();
         ApmQueryService svc = new ApmQueryService(scopes, executor(data, seen));
         XpApm.OperationDetail d = svc.operation(user, ACCOUNT, "payments", new TenantScopedQueryBuilder.OperationKey("CLIENT", "POST", 0, null, "192.0.2.10"),
-                TO.minusSeconds(24 * 3600), TO, null);
+                TO.minusSeconds(24 * 3600), TO, List.of());
 
         assertFalse(d.summary().entry(), "a call out is not one of the service's requests");
         assertEquals("192.0.2.10", d.peer());
@@ -932,7 +932,7 @@ class ApmQueryServiceTest {
         // A producer cannot go unanswered the way an HTTP call can: its no-response count is not read.
         seen.clear();
         svc.operation(user, ACCOUNT, "orders-api", new TenantScopedQueryBuilder.OperationKey("PRODUCER", "orders.created publish", 0, null, "kafka"),
-                TO.minusSeconds(3600), TO, null);
+                TO.minusSeconds(3600), TO, List.of());
         assertTrue(seen.stream().noneMatch(q -> q.sql().contains("attrs['xp.outcome']")));
     }
 
@@ -949,7 +949,7 @@ class ApmQueryServiceTest {
             return List.of();
         };
         ApmQueryService svc = new ApmQueryService(scopes, executor(data, new ArrayList<>()));
-        XpApm.Operation call = svc.service(user, ACCOUNT, "web", TO.minusSeconds(3600), TO, null).callsOut().get(0);
+        XpApm.Operation call = svc.service(user, ACCOUNT, "web", TO.minusSeconds(3600), TO, List.of()).callsOut().get(0);
         assertEquals("api.upwind.io (3.213.224.246)", call.peer());
         assertEquals("3.213.224.246", call.address(), "the drawer asks for the call by the address it was recorded at");
     }
@@ -962,7 +962,7 @@ class ApmQueryServiceTest {
         List<ScopedSql> seen = new ArrayList<>();
         ApmQueryService svc = new ApmQueryService(scopes, executor(data, seen));
         XpApm.OperationDetail d = svc.operation(user, ACCOUNT, "web", new TenantScopedQueryBuilder.OperationKey("SERVER", "GET /health", 2),
-                TO.minusSeconds(3600), TO, null);
+                TO.minusSeconds(3600), TO, List.of());
         assertTrue(d.errors().isEmpty() && d.failed().isEmpty());
         assertTrue(d.summary().fromItself());
         assertTrue(seen.stream().noneMatch(q -> q.sql().contains("AS template") || q.sql().contains("status = 'ERROR' ORDER BY")), "no failures to read");
@@ -970,7 +970,7 @@ class ApmQueryServiceTest {
         ApmQueryService empty = new ApmQueryService(scopes, executor(sql -> sql.contains("n_hosts")
                 ? List.of(row("n_calls", 0L, "n_errors", 0L, "t_ms", 0.0, "mx_ms", 0.0, "n_hosts", 0L, "last_min", 0L)) : List.of(), new ArrayList<>()));
         org.junit.jupiter.api.Assertions.assertThrows(com.xammer.cloud.xampulse.exception.XamPulseException.class, () -> empty.operation(user, ACCOUNT, "web",
-                new TenantScopedQueryBuilder.OperationKey("SERVER", "GET /gone", 0), TO.minusSeconds(3600), TO, null));
+                new TenantScopedQueryBuilder.OperationKey("SERVER", "GET /gone", 0), TO.minusSeconds(3600), TO, List.of()));
     }
 
     @Test
@@ -987,5 +987,113 @@ class ApmQueryServiceTest {
                 "container_id", cid, "http_method", "GET", "http_route", "/api/dashboard", "http_status", 500L, "url_path", "",
                 "peer", "", "db_system", "", "db_name", "", "db_statement", "", "messaging_system", "", "exception_type", "",
                 "exception_message", "", "exception_stack", "", "attrs", Map.of("k", "v"), "resource", Map.of());
+    }
+
+    /**
+     * Narrowed to one host: its services only, with their numbers from it; a service on another host that answered a
+     * call out of it is drawn as that host (named as the Hosts page names it), in the account's network, and one that
+     * called into it is an entry point named after its host. When counting entry points began is still the account's.
+     */
+    @Test
+    void narrowedToOneHostServicesElsewhereAreDrawnAsTheirHosts() {
+        List<ScopedSql> seen = new ArrayList<>();
+        Function<String, List<Map<String, Object>>> data = sql -> {
+            if (sql.contains("c.service AS caller")) {
+                return List.of(
+                        row("caller", "web", "callee", "api", "via", "api", "via_port", "", "caller_host", "i-a", "callee_host", "i-a", "n_calls", 1000L, "n_errors", 3L, "p95", 95.0),
+                        row("caller", "web", "callee", "billing", "via", "10.0.0.9", "via_port", "8080", "caller_host", "i-a", "callee_host", "i-b", "n_calls", 40L, "n_errors", 1L, "p95", 50.0),
+                        row("caller", "cron", "callee", "api", "via", "10.0.0.5", "via_port", "8080", "caller_host", "i-b", "callee_host", "i-a", "n_calls", 30L, "n_errors", 0L, "p95", 20.0));
+            }
+            if (sql.contains("GROUP BY service, kind, db_system, peer")) {
+                return List.of(
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "api", "n_calls", 1000L, "n_errors", 3L, "p95", 97.0),
+                        row("service", "web", "kind", "CLIENT", "db_system", "", "peer", "10.0.0.9", "n_calls", 40L, "n_errors", 1L, "p95", 51.0));
+            }
+            if (sql.contains("FROM xp_span_stats_1m") && sql.contains("GROUP BY service ORDER BY")) {
+                return services();
+            }
+            if (sql.contains("first_min")) {
+                return List.of(row("first_min", TO.minusSeconds(86_400).getEpochSecond(), "n_rows", 10L));
+            }
+            return List.of();
+        };
+        ApmQueryService svc = new ApmQueryService(scopes, executor(data, seen));
+        com.xammer.cloud.xampulse.service.insight.TopologyService topology = mock(com.xammer.cloud.xampulse.service.insight.TopologyService.class);
+        when(topology.keys(anyLong(), any())).thenReturn(Map.of("i-b", new com.xammer.cloud.xampulse.service.aws.Ec2FactsService.PeerKey("i-b", "t3.small", null, "billing-box")));
+        svc.setTopology(topology);
+
+        XpApm.Overview o = svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO, List.of("i-a"));
+
+        Map<String, XpApm.MapNode> nodes = o.nodes().stream().collect(Collectors.toMap(XpApm.MapNode::id, n -> n));
+        assertEquals(Set.of("svc:7:web", "svc:7:api", "host:7:i-b", "in:7:host:i-b"), nodes.keySet(),
+                "no card for billing or cron, which did not run on the host in view, and none for the address billing was reached at");
+        XpApm.MapNode out = nodes.get("host:7:i-b");
+        assertEquals("EXTERNAL", out.kind());
+        assertEquals("billing-box", out.label(), "named as the Hosts page names it");
+        assertEquals("NETWORK", out.place());
+        assertEquals(List.of(new XpApm.Member("billing", 40L, 1L, 50.0)), out.members(), "what it answered, by service");
+        XpApm.MapNode in = nodes.get("in:7:host:i-b");
+        assertEquals("ENTRY", in.kind());
+        assertEquals("billing-box", in.label());
+        assertEquals("NETWORK", in.place());
+        assertEquals(List.of("cron"), in.members().stream().map(XpApm.Member::label).toList());
+        Map<String, XpApm.MapEdge> edges = o.edges().stream().collect(Collectors.toMap(e -> e.from() + ">" + e.to(), e -> e));
+        assertEquals(Set.of("svc:7:web>svc:7:api", "svc:7:web>host:7:i-b", "in:7:host:i-b>svc:7:api"), edges.keySet());
+        assertEquals(40L, edges.get("svc:7:web>host:7:i-b").calls(), "counted once: the call out is the one the join saw");
+        assertEquals(1L, edges.get("svc:7:web>host:7:i-b").errors());
+
+        for (ScopedSql q : seen) {
+            boolean narrowed = q.sql().contains("instance_id IN (?)") && q.params().contains("i-a");
+            if (q.sql().contains("first_min")) {
+                assertFalse(q.sql().contains("instance_id"), "when counting began is the account's, whatever the view: " + q.sql());
+            } else if (q.sql().contains("FROM xp_span_stats_1m") || q.sql().contains("FROM xp_span_callers_1m") || q.sql().contains("c.service AS caller")) {
+                assertTrue(narrowed, "every read of the map is narrowed to the host: " + q.sql());
+            }
+        }
+    }
+
+    @Test
+    void theWholeAccountIsDrawnAsBeforeWhenNoHostIsPicked() {
+        List<ScopedSql> seen = new ArrayList<>();
+        ApmQueryService svc = new ApmQueryService(scopes, executor(mapData(), seen));
+        XpApm.Overview all = svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO, List.of());
+        assertTrue(all.nodes().stream().noneMatch(n -> n.id().startsWith("host:") || n.id().contains(":host:")));
+        assertTrue(seen.stream().noneMatch(q -> q.sql().contains("instance_id IN")), "nothing narrowed");
+        assertEquals(svc.overview(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO).nodes(), all.nodes());
+    }
+
+    @Test
+    void theHostsListCountsEachHostsRequestsAndServicesButNotSystemProcesses() {
+        List<ScopedSql> seen = new ArrayList<>();
+        ApmQueryService svc = new ApmQueryService(scopes, executor(sql -> sql.contains("GROUP BY instance_id") ? List.of(
+                row("instance_id", "i-a", "svcs", List.of("web", "api", "sshd"), "n_calls", 900L),
+                row("instance_id", "i-b", "svcs", new String[] {"billing"}, "n_calls", 1200L),
+                row("instance_id", "i-c", "svcs", List.of(), "n_calls", 0L)) : List.of(), seen));
+        List<XpApm.TracedHost> hosts = svc.tracedHosts(user, List.of(ACCOUNT), TO.minusSeconds(3600), TO);
+        assertEquals(List.of("i-b", "i-a", "i-c"), hosts.stream().map(XpApm.TracedHost::instanceId).toList(), "busiest first");
+        assertEquals(new XpApm.TracedHost(ACCOUNT, "i-a", 2, 900L), hosts.get(1), "sshd is a system process");
+        assertEquals(0, hosts.get(2).services(), "a host whose spans are all calls out");
+        assertFalse(seen.get(0).sql().contains("instance_id IN"), "every host, whatever the page is narrowed to");
+    }
+
+    @Test
+    void theServiceReadsAndDrawersAreNarrowedToTheHostsPicked() {
+        List<ScopedSql> seen = new ArrayList<>();
+        ApmQueryService svc = new ApmQueryService(scopes, executor(sql -> sql.contains("GROUP BY service") ? services() : List.of(), seen));
+        List<String> two = List.of("i-a", "i-b");
+        svc.service(user, ACCOUNT, "web", TO.minusSeconds(3600), TO, two);
+        svc.peerCalls(user, ACCOUNT, TO.minusSeconds(3600), TO, List.of("10.0.0.9"), "web", two);
+        svc.awsCalls(user, ACCOUNT, TO.minusSeconds(3600), TO, "S3", null, two);
+        svc.serviceCalls(user, ACCOUNT, "web", "api", TO.minusSeconds(3600), TO, two);
+        svc.traces(user, ACCOUNT, TO.minusSeconds(3600), TO, new TenantScopedQueryBuilder.TraceFilter("web", null, false, null, null),
+                TenantScopedQueryBuilder.TraceSort.SLOWEST, 20, two);
+        List<ScopedSql> hostReads = seen.stream().filter(q -> q.sql().contains("FROM xp_span")).toList();
+        assertFalse(hostReads.isEmpty());
+        for (ScopedSql q : hostReads) {
+            if (q.sql().contains("trace_id IN") || q.sql().contains("dns")) {
+                continue; // a whole trace, and what an address was looked up as, are read wherever they were
+            }
+            assertTrue(q.sql().contains("instance_id IN (?, ?)") && q.params().containsAll(two), q.sql());
+        }
     }
 }

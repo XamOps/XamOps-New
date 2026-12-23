@@ -44,6 +44,8 @@ class ClickHouseRoundTripIT {
     private static final long T2 = 9_000_002L;
     /** Backtest data has its own tenant: its counters must not add to other tests' unfiltered reads. */
     private static final long T3 = 9_000_003L;
+    /** The two-host APM data has its own tenant too: its call between hosts must not add to other tests' unfiltered maps. */
+    private static final long T4 = 9_000_004L;
 
     private static ClickHouseConnections connections;
     private static ClickHouseExecutor executor;
@@ -81,13 +83,13 @@ class ClickHouseRoundTripIT {
     static void cleanup() throws Exception {
         if (connections != null) {
             try {
-                mutations.execute("ALTER TABLE xp_events DELETE WHERE tenant_id IN (?, ?, ?)", List.of(T1, T2, T3));
+                mutations.execute("ALTER TABLE xp_events DELETE WHERE tenant_id IN (?, ?, ?, ?)", List.of(T1, T2, T3, T4));
                 for (String t : List.of("xp_metric_points", "xp_metrics_1m", "xp_metrics_5m", "xp_metrics_1h", "xp_spans", "xp_span_stats_1m", "xp_span_callers_1m", "xp_logs", "xp_dns_names")) {
-                    mutations.execute("ALTER TABLE " + t + " DELETE WHERE tenant_id IN (?, ?, ?)", List.of(T1, T2, T3));
+                    mutations.execute("ALTER TABLE " + t + " DELETE WHERE tenant_id IN (?, ?, ?, ?)", List.of(T1, T2, T3, T4));
                 }
                 for (String t : List.of("xp_land_metrics_sum", "xp_land_metrics_gauge", "xp_land_traces", "xp_land_logs")) {
-                    mutations.execute("ALTER TABLE " + t + " DELETE WHERE ResourceAttributes['xp.tenant_id'] IN (?, ?, ?)",
-                            List.of(String.valueOf(T1), String.valueOf(T2), String.valueOf(T3)));
+                    mutations.execute("ALTER TABLE " + t + " DELETE WHERE ResourceAttributes['xp.tenant_id'] IN (?, ?, ?, ?)",
+                            List.of(String.valueOf(T1), String.valueOf(T2), String.valueOf(T3), String.valueOf(T4)));
                 }
             } finally {
                 connections.close();
@@ -411,6 +413,84 @@ class ClickHouseRoundTripIT {
 
         List<Map<String, Object>> logs = executor.query(builder.search(scope, FilterDslParser.parse("trace_id:" + trace), true, 10, null));
         assertEquals(1, logs.size(), "the log line that printed the trace id is found by it");
+    }
+
+    /**
+     * The APM page narrowed to some hosts: a call between services on two hosts is seen from either end, and says where
+     * each end ran; the hosts a page can be narrowed to are those that sent spans. Real SQL against the live reader.
+     */
+    @Test
+    void aCallBetweenTwoHostsIsSeenFromEitherHostAndTheTracedHostsAreListed() throws Exception {
+        long t = Instant.now().truncatedTo(ChronoUnit.MINUTES).minusSeconds(14 * 60).getEpochSecond();
+        String tenant = String.valueOf(T4);
+        String trace = "5cf92f3577b34da6a3ce929d0e0e4737";
+        String insert = "INSERT INTO xp_land_traces (Timestamp, TraceId, SpanId, ParentSpanId, TraceState, SpanName, SpanKind, ServiceName, "
+                + "ResourceAttributes, ScopeName, ScopeVersion, SpanAttributes, Duration, StatusCode, StatusMessage, "
+                + "`Events.Timestamp`, `Events.Name`, `Events.Attributes`, `Links.TraceId`, `Links.SpanId`, `Links.TraceState`, `Links.Attributes`) "
+                + "SELECT toDateTime64(? + ?, 9, 'UTC'), ?, ?, ?, '', ?, ?, ?, map('xp.tenant_id', ?, 'xp.instance_id', ?, 'xp.retain_days', '3'), "
+                + "'it', '1', map('http.request.method', 'GET', 'server.address', '10.9.0.2'), ?, ?, '', [], [], [], [], [], [], []";
+        Object[][] spans = {
+                // offset s, span, parent, name, kind, service, host, duration ns, status
+                {0.0, "e1e1e1e1e1e1e1e1", "", "GET /cart", "Server", "it-hf-web", "i-it-hf-a", 200_000_000L, "Unset"},
+                {0.01, "e2e2e2e2e2e2e2e2", "e1e1e1e1e1e1e1e1", "GET", "Client", "it-hf-web", "i-it-hf-a", 150_000_000L, "Error"},
+                {0.02, "e3e3e3e3e3e3e3e3", "e2e2e2e2e2e2e2e2", "GET /stock", "Server", "it-hf-api", "i-it-hf-b", 120_000_000L, "Error"},
+        };
+        for (Object[] sp : spans) {
+            mutations.execute(insert, List.of(t, sp[0], trace, sp[1], sp[2], sp[3], sp[4], sp[5], tenant, sp[6], sp[7], sp[8]));
+        }
+        QueryScope all = QueryScope.of(List.of(T4), Instant.ofEpochSecond(t - 60), Instant.ofEpochSecond(t + 300));
+        QueryScope onA = new QueryScope(List.of(T4), all.from(), all.to(), List.of(), List.of("i-it-hf-a"), List.of(), List.of());
+        QueryScope onB = new QueryScope(List.of(T4), all.from(), all.to(), List.of(), List.of("i-it-hf-b"), List.of(), List.of());
+        QueryScope elsewhere = new QueryScope(List.of(T4), all.from(), all.to(), List.of(), List.of("i-it-hf-none"), List.of(), List.of());
+        java.util.function.Function<QueryScope, List<Map<String, Object>>> edges = sc -> executor.query(builder.apmEdges(sc, 1)).stream()
+                .filter(r -> String.valueOf(r.get("caller")).startsWith("it-hf-")).toList();
+        List<Map<String, Object>> fromA = List.of();
+        for (int i = 0; i < 10 && fromA.isEmpty(); i++) {
+            fromA = edges.apply(onA);
+            if (fromA.isEmpty()) {
+                Thread.sleep(300);
+            }
+        }
+        assertEquals(1, fromA.size(), String.valueOf(fromA));
+        assertEquals("it-hf-api", fromA.get(0).get("callee"));
+        assertEquals("i-it-hf-a", fromA.get(0).get("caller_host"));
+        assertEquals("i-it-hf-b", fromA.get(0).get("callee_host"), "the callee ran on a host outside the view");
+        assertEquals(1L, ((Number) fromA.get(0).get("n_errors")).longValue());
+        List<Map<String, Object>> fromB = edges.apply(onB);
+        assertEquals(1, fromB.size(), "the same call, seen from the host that answered it: " + fromB);
+        assertEquals("i-it-hf-a", fromB.get(0).get("caller_host"));
+        assertEquals(List.of(), edges.apply(elsewhere), "neither end in view");
+        assertFalse(edges.apply(all).get(0).containsKey("caller_host"), "the whole account reads as before");
+
+        Map<String, Object> a = null;
+        Map<String, Object> b = null;
+        for (int i = 0; i < 10 && (a == null || b == null); i++) {
+            for (Map<String, Object> r : executor.query(builder.apmTracedHosts(all))) {
+                if ("i-it-hf-a".equals(r.get("instance_id"))) {
+                    a = r;
+                } else if ("i-it-hf-b".equals(r.get("instance_id"))) {
+                    b = r;
+                }
+            }
+            if (a == null || b == null) {
+                Thread.sleep(300);
+            }
+        }
+        assertNotNull(a, "host A sent spans");
+        assertNotNull(b, "host B sent spans");
+        assertEquals(List.of("it-hf-web"), ApmQueryService.stringList(a.get("svcs")));
+        assertEquals(1L, ((Number) a.get("n_calls")).longValue(), "one request on host A");
+        assertEquals(List.of("it-hf-api"), ApmQueryService.stringList(b.get("svcs")));
+        assertTrue(executor.query(builder.apmTracedHosts(QueryScope.of(List.of(T2), all.from(), all.to()))).stream()
+                .noneMatch(r -> String.valueOf(r.get("instance_id")).startsWith("i-it-hf-")), "another tenant sees none of them");
+        // The line's operations, opened from the host that answered: the caller ran elsewhere.
+        List<Map<String, Object>> ops = executor.query(builder.apmServiceCalls(onB, "it-hf-web", "it-hf-api"));
+        assertEquals(1, ops.size(), String.valueOf(ops));
+        assertEquals("GET /stock", ops.get(0).get("request"));
+        assertEquals(List.of(), executor.query(builder.apmServiceCalls(elsewhere, "it-hf-web", "it-hf-api")));
+        // The peer reads follow the hosts in view: host B made no calls out.
+        assertTrue(executor.query(builder.apmPeerPorts(onB, List.of("10.9.0.2"))).isEmpty());
+        assertEquals(1, executor.query(builder.apmPeerPorts(onA, List.of("10.9.0.2"))).size());
     }
 
     /**

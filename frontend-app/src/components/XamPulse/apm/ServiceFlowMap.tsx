@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CircleHelp, Clock, Cloud, Cog, Database, Globe, Inbox, Layers, Monitor, Network, Pause, Play, Search, Server, Split, type LucideIcon } from 'lucide-react';
 import { ARROW, layoutServiceMap, neighbourhood, sampleCurve, type Curve, type Icon, type MapBox, type MapCard, type MapLayout, type MapLine, type MapTip, type Place } from '../../../utils/xampulse/serviceMapLayout';
-import { edgeLabel, formatMs, formatPerMin, namedAddresses } from '../../../utils/xampulse/apm';
+import { edgeLabel, formatMs, formatPerMin, hostOfNode, namedAddresses } from '../../../utils/xampulse/apm';
 import { usePrefersReducedMotion } from '../ui/tokens';
 import type { XpApmMapEdge, XpApmMapNode, XpApmOverview } from '../../../types/xampulse';
 
@@ -56,6 +56,15 @@ function title(n: XpApmMapNode): string {
  * to it. A failure share shows whenever there were failures, coloured from 1%.
  */
 function cardParts(c: MapCard, callsOut: Set<string>): Part[] {
+  // A host outside the hosts in view: the service it stands for (or how many), then the calls to or from it.
+  if (hostOfNode(c.node)) {
+    const m = c.node.members ?? [];
+    const what = m.length === 1 ? { text: m[0].label, give: 2 } : m.length > 1 ? { text: plural(m.length, 'service', 'services'), give: 2 } : null;
+    const entry = c.role === 'entry';
+    const rate = entry ? c.outPerMinute : c.inPerMinute;
+    const err = (entry ? c.outErrorPct : c.inErrorPct) ?? 0;
+    return [what, rate ? { text: formatPerMin(rate) } : null, failedPart(err, err > 0)].filter(isPart);
+  }
   if (c.role === 'entry') {
     const folded = c.node.id.startsWith('in-more:');
     const tag = c.place && !folded ? ENTRY_TAG[c.place] : undefined;

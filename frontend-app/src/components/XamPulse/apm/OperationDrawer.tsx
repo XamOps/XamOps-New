@@ -228,8 +228,8 @@ const Callers: React.FC<{ d: XpApmOperationDetail; onOpenEndpoint?: (op: XpApmOp
   );
 };
 
-const Body: React.FC<{ d: XpApmOperationDetail; compare?: { label: string; before?: XpApmOperation }; onTrace: (r: XpApmTraceRow) => void; host?: string;
-  onOpenEndpoint?: (op: XpApmOperationKey) => void }> = ({ d, compare, onTrace, host, onOpenEndpoint }) => {
+const Body: React.FC<{ d: XpApmOperationDetail; compare?: { label: string; before?: XpApmOperation }; onTrace: (r: XpApmTraceRow) => void;
+  hosts: readonly string[]; onOpenEndpoint?: (op: XpApmOperationKey) => void }> = ({ d, compare, onTrace, hosts, onOpenEndpoint }) => {
   const ctx = useViewContext();
   const [list, setList] = useState<'slowest' | 'failed'>(d.failed.length ? 'failed' : 'slowest');
   const s = d.summary;
@@ -238,7 +238,8 @@ const Body: React.FC<{ d: XpApmOperationDetail; compare?: { label: string; befor
   const unknown = d.call?.noResponse ?? 0;
   const toMs = Date.parse(d.to);
   const minutes = Math.max(1, (toMs - Date.parse(d.from)) / 60_000);
-  const scope: XpScope = useMemo(() => ({ accountIds: [d.accountId], from: d.from, to: d.to, ...(host ? { resource: { instanceIds: [host] } } : {}) }), [d.accountId, d.from, d.to, host]);
+  const scope: XpScope = useMemo(() => ({ accountIds: [d.accountId], from: d.from, to: d.to, ...(hosts.length ? { resource: { instanceIds: [...hosts] } } : {}) }),
+    [d.accountId, d.from, d.to, hosts]);
   const series = useMemo(() => {
     const req: ChartSeries[] = [
       { key: 'req', name: isCallOut(d.kind) ? 'Calls per minute' : 'Requests per minute', points: d.series.map((p) => [p.t, p.perMinute]) },
@@ -256,7 +257,7 @@ const Body: React.FC<{ d: XpApmOperationDetail; compare?: { label: string; befor
   const top = d.places[0];
   const concentrated = d.places.length > 1 && top && top.errors > 0 && top.errors * 2 >= s.errors;
   const health = errorHealth(s.errorPct, s.calls);
-  const hosts = new Set(d.places.map((p) => p.instanceId)).size;
+  const ranOn = new Set(d.places.map((p) => p.instanceId)).size;
   return (
     <>
       <p className="xp-apm-op__lead" role="status">{operationSummary(d, toMs, compare)}</p>
@@ -278,7 +279,7 @@ const Body: React.FC<{ d: XpApmOperationDetail; compare?: { label: string; befor
         <KpiTile label="Errors" value={<ErrorRate errors={s.errors} calls={s.calls} />} hint={`${formatCount(s.errors)} failed`}
           tone={health === 'CRIT' ? 'red' : health === 'WARN' ? 'amber' : 'green'} />
         <KpiTile label="p95 latency" value={formatMs(s.p95Ms)} hint={`p50 ${formatMs(s.p50Ms)} · p99 ${formatMs(s.p99Ms)}`} />
-        <KpiTile label="Slowest" value={formatMs(s.maxMs)} hint={`on ${hosts} host${hosts === 1 ? '' : 's'}`} />
+        <KpiTile label="Slowest" value={formatMs(s.maxMs)} hint={`on ${ranOn} host${ranOn === 1 ? '' : 's'}`} />
       </div>
       <div className="xp-apm-op__charts">
         <TimeSeriesChart showLegend series={series.req} height={140} format={(v) => `${v.toFixed(v < 10 ? 1 : 0)}/min`}
@@ -360,8 +361,12 @@ const Body: React.FC<{ d: XpApmOperationDetail; compare?: { label: string; befor
  * Logs page groups lines), its numbers and trend, the logs related to it, where it ran and examples. A call out also
  * says what it sent and which endpoints make it (each opens its own drawer). Opening a request shows its trace.
  */
+const NO_HOSTS: readonly string[] = [];
+
 export const OperationDrawer: React.FC<{
-  accountId: number; service: string; host?: string; op: XpApmOperationKey;
+  accountId: number; service: string; op: XpApmOperationKey;
+  /** The hosts the page is narrowed to (none: every host the service ran on). */
+  hosts?: readonly string[];
   /** Where a call out went, as its row shows it (with the name it was looked up as); else from its key. */
   destination?: string;
   /** The same window earlier, and this endpoint's numbers then (none when it had no requests). */
@@ -369,15 +374,15 @@ export const OperationDrawer: React.FC<{
   onClose: () => void; onTrace: (r: XpApmTraceRow) => void;
   /** Opens one of the service's endpoints in this drawer instead (from a call out's list of where it was made). */
   onOpenEndpoint?: (op: XpApmOperationKey) => void;
-}> = ({ accountId, service, host, op, destination, compare, onClose, onTrace, onOpenEndpoint }) => {
+}> = ({ accountId, service, hosts = NO_HOSTS, op, destination, compare, onClose, onTrace, onOpenEndpoint }) => {
   const ctx = useViewContext();
-  const q = useApmOperation(accountId, service, op, ctx.from, ctx.to, host);
+  const q = useApmOperation(accountId, service, op, ctx.from, ctx.to, hosts);
   const out = isCallOut(op.kind);
   const to = destination ?? destinationText(op.dbSystem, op.peer);
   const kind = operationKindLabel(op.kind);
   const title = (
     <div>
-      <span className="xp-eyebrow">{out ? `${kind} out of ${service}` : `${kind} of ${service}`}{host ? ` on ${host}` : ''}</span>
+      <span className="xp-eyebrow">{out ? `${kind} out of ${service}` : `${kind} of ${service}`}{hosts.length === 1 ? ` on ${hosts[0]}` : hosts.length > 1 ? ` on ${hosts.length} hosts` : ''}</span>
       <div className="xp-row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <strong className="xp-mono xp-apm-op__name">{op.name}</strong>
         {out && <span className="xp-muted">to {to}</span>}
@@ -392,7 +397,7 @@ export const OperationDrawer: React.FC<{
       {q.error && (q.error.status === 404
         ? <EmptyState title={out ? 'No calls like this in this range' : 'No requests to it in this range'} body={`Widen the time range, or pick another ${out ? 'call' : 'endpoint'}.`} />
         : <ErrorState error={q.error} onRetry={() => { void q.refetch(); }} />)}
-      {q.data && <Body d={q.data} compare={out ? undefined : compare} onTrace={onTrace} host={host} onOpenEndpoint={onOpenEndpoint} />}
+      {q.data && <Body d={q.data} compare={out ? undefined : compare} onTrace={onTrace} hosts={hosts} onOpenEndpoint={onOpenEndpoint} />}
     </Drawer>
   );
 };

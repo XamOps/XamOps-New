@@ -2,7 +2,8 @@
  * APM helpers: a trace's spans as a tree for the waterfall, the time each span spent itself (not waiting on its
  * children), where a trace's time went, and the wording the APM pages share. Pure functions, unit-tested.
  */
-import type { XpApmMapEdge, XpApmMapNode, XpApmOperation, XpApmOverview, XpApmService, XpApmSpan } from '../../types/xampulse';
+import type { XpApmMapEdge, XpApmMapNode, XpApmOperation, XpApmOverview, XpApmService, XpApmSpan, XpApmTracedHost } from '../../types/xampulse';
+import type { FilterDimension, FilterOption } from './listFilters';
 
 export interface WaterfallRow { span: XpApmSpan; depth: number; children: number; selfMs: number }
 
@@ -156,6 +157,48 @@ export function tracedBy(s: Pick<XpApmService, 'sdk' | 'language'>): string {
  * An outside API named from DNS answers: the agent saw its callers' hosts look the name up, so calls an eBPF tracer
  * recorded only by IP are drawn under the name, with the addresses (and the name, for calls made by name) as members.
  */
+/**
+ * The host a card stands for when the page is narrowed to some hosts: a host outside them whose services answered calls
+ * out of the view ("host:7:i-0abc") or called into it ("in:7:host:i-0abc"). Undefined for any other card.
+ */
+export function hostOfNode(n: XpApmMapNode): string | undefined {
+  const m = /^(?:host:\d+:|in:\d+:host:)(.+)$/.exec(n.id);
+  return m ? m[1] : undefined;
+}
+
+/** The hosts in the URL's list: real instance ids only, each once, at most 100 (what the server takes). */
+export function parseHosts(v: string | null | undefined): string[] {
+  if (!v) return [];
+  return [...new Set(v.split(',').map((h) => h.trim()).filter((h) => /^[A-Za-z0-9._-]{1,64}$/.test(h)))].slice(0, 100);
+}
+
+/**
+ * The Host dimension of the APM page's filter: each host that sent spans in the range, busiest first, by name with its
+ * instance id under it, counted by requests; then any host picked that sent none (count 0), so it can still be cleared.
+ */
+export function apmHostDimension(traced: readonly XpApmTracedHost[], picked: readonly string[], names: Readonly<Record<string, string>>): FilterDimension {
+  const seen = new Set<string>();
+  const options: FilterOption[] = [];
+  const add = (id: string, count: number) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const name = names[id];
+    options.push(name && name !== id ? { value: id, label: name, detail: id, count } : { value: id, label: id, count });
+  };
+  traced.forEach((h) => add(h.instanceId, h.calls));
+  picked.forEach((id) => add(id, 0));
+  return { key: 'host', label: 'Host', options, includeOnly: true };
+}
+
+/** What the APM page is narrowed to, in words: "Showing 1 of 2 hosts: app-1." Null when it shows every host. */
+export function hostsLine(picked: readonly string[], traced: readonly XpApmTracedHost[], names: Readonly<Record<string, string>>): string | null {
+  if (!picked.length) return null;
+  const all = new Set([...traced.map((h) => h.instanceId), ...picked]).size;
+  const shown = picked.slice(0, 3).map((id) => names[id] ?? id);
+  const more = picked.length > shown.length ? ` and ${picked.length - shown.length} more` : '';
+  return `Showing ${picked.length} of ${all} host${all === 1 ? '' : 's'} with traces: ${shown.join(', ')}${more}.`;
+}
+
 export function namedAddresses(n: XpApmMapNode): string[] {
   return n.id.startsWith('ext:') || n.id.startsWith('queue:') ? (n.members ?? []).map((m) => m.label) : [];
 }

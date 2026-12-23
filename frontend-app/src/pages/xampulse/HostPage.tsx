@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { inPageState } from '../../utils/inPageNavigation';
-import { ArrowLeft, ExternalLink, Search } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Route, Search } from 'lucide-react';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
 import { useAzureSetup, useConnections, useHostChanges, useHostContainerCosts, useHostDisk, useHostDiskPerf, useHostJvms, useHostLimits, useHostMemory, useHostNetHealth, useHostProcesses, useHostSummary, useInvestigation, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
@@ -30,7 +30,7 @@ import { compareLabel, compareOffsetSec } from '../../utils/xampulse/compare';
 import { Sparkline } from '../../components/XamPulse/charts/Visuals';
 import { formatAgo, formatBytes, formatClock, formatPct, formatRate } from '../../utils/xampulse/format';
 import { cpuVerdict } from '../../utils/xampulse/cpuVerdict';
-import { requestedXpAccount, xamPulseContainerPath } from '../../constants/xampulseTabs';
+import { requestedXpAccount, xamPulseApmHostsPath, xamPulseContainerPath } from '../../constants/xampulseTabs';
 import type { XpChange, XpHostSummary, XpLane } from '../../types/xampulse';
 import { isAzureHost } from '../../utils/xampulse/hostIds';
 
@@ -524,6 +524,12 @@ const HostPage: React.FC = () => {
           {azureVm?.portalUrl && <a className="xp-btn xp-btn--ghost xp-btn--sm" href={azureVm.portalUrl} target="_blank" rel="noopener noreferrer">Azure portal <ExternalLink size={12} aria-hidden="true" /></a>}
           <span className="xp-spacer" />
           {summary.data && <ChartControls id="xp-host-compare" />}
+          {summary.data && accountId !== undefined && (
+            <Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulseApmHostsPath([instanceId]), { accountIds: [accountId] })}
+              title="The services on this host, what calls them and what they call">
+              <Route size={13} aria-hidden="true" /> Open in APM
+            </Link>
+          )}
           {summary.data && accountId !== undefined && section !== 'investigate' && (
             <button type="button" className="xp-btn xp-btn--sm" onClick={() => select('investigate')}
               title="Check limits, changes, saturation, errors and peers for this range">

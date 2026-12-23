@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { around, changePct, edgeLabel, endpointChanges, endpointDelta, errorHealth, formatMs, formatPerMin, mapServiceCounts, outsideKey, selfTime, spanWhat, timeShares, tracedBy, visibleMap, waterfall } from './apm';
+import { apmHostDimension, around, changePct, edgeLabel, hostOfNode, hostsLine, parseHosts, endpointChanges, endpointDelta, errorHealth, formatMs, formatPerMin, mapServiceCounts, outsideKey, selfTime, spanWhat, timeShares, tracedBy, visibleMap, waterfall } from './apm';
 import { DEP_W, ENT_W, ROW_H, SPLIT_DEP_W, SVC_W, layoutServiceMap, loopbackPort, neighbourhood, placeOf, sampleCurve } from './serviceMapLayout';
 import type { XpApmOperation, XpApmOverview, XpApmSpan } from '../../types/xampulse';
 
@@ -409,3 +409,40 @@ describe('APM: endpoints against the same hours earlier', () => {
     expect(outsideKey({ id: 'ext:7:2001:db8::1', label: '2001:db8::1' })).toBe('2001:db8::1');
   });
 });
+
+describe('the APM page narrowed to some hosts', () => {
+  it('reads the host a card stands for from its id, and nothing from any other card', () => {
+    expect(hostOfNode({ id: 'host:7:i-0abc', label: 'billing-box', kind: 'EXTERNAL' })).toBe('i-0abc');
+    expect(hostOfNode({ id: 'in:7:host:vm-1.westeurope', label: 'vm-1', kind: 'ENTRY' })).toBe('vm-1.westeurope');
+    expect(hostOfNode({ id: 'in:7:internet', label: 'Internet', kind: 'ENTRY' })).toBeUndefined();
+    expect(hostOfNode({ id: 'ext:7:api.stripe.com', label: 'api.stripe.com', kind: 'EXTERNAL' })).toBeUndefined();
+    expect(hostOfNode({ id: 'svc:7:host', label: 'host', kind: 'SERVICE' })).toBeUndefined();
+  });
+
+  it('takes from the URL only real instance ids, each once, at most 100', () => {
+    expect(parseHosts(null)).toEqual([]);
+    expect(parseHosts('i-a, i-b,,i-a')).toEqual(['i-a', 'i-b']);
+    expect(parseHosts("i-a,i-1' OR 1=1,<script>")).toEqual(['i-a']);
+    expect(parseHosts(Array.from({ length: 120 }, (_, i) => `i-${i}`).join(','))).toHaveLength(100);
+  });
+
+  it('lists the traced hosts busiest first by name with the id under it, then a picked host that sent nothing', () => {
+    const d = apmHostDimension([{ accountId: 1, instanceId: 'i-b', services: 2, calls: 900 }, { accountId: 1, instanceId: 'i-a', services: 1, calls: 40 }],
+      ['i-a', 'i-gone'], { 'i-b': 'app-2', 'i-a': 'i-a' });
+    expect(d).toMatchObject({ key: 'host', label: 'Host', includeOnly: true });
+    expect(d.options).toEqual([
+      { value: 'i-b', label: 'app-2', detail: 'i-b', count: 900 },
+      { value: 'i-a', label: 'i-a', count: 40 }, // a host named by its id shows it once
+      { value: 'i-gone', label: 'i-gone', count: 0 },
+    ]);
+  });
+
+  it('says what the page shows, and nothing when it shows every host', () => {
+    const traced = [{ accountId: 1, instanceId: 'i-a', services: 1, calls: 1 }, { accountId: 1, instanceId: 'i-b', services: 1, calls: 1 }];
+    expect(hostsLine([], traced, {})).toBeNull();
+    expect(hostsLine(['i-a'], traced, { 'i-a': 'app-1' })).toBe('Showing 1 of 2 hosts with traces: app-1.');
+    expect(hostsLine(['i-c'], traced, {})).toBe('Showing 1 of 3 hosts with traces: i-c.');
+    expect(hostsLine(['a', 'b', 'c', 'd'], [], {})).toBe('Showing 4 of 4 hosts with traces: a, b, c and 1 more.');
+  });
+});
+

@@ -1,9 +1,42 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import XamPulsePage from '../XamPulsePage';
+import { xampulseApi } from '../../api/xampulseApi';
+import { XpApiError } from '../../api/xampulseErrors';
 import { OPERATIONS_PER_PAGE, OperationTable } from './ApmTab';
 import type { XpApmOperation } from '../../types/xampulse';
 
-afterEach(cleanup);
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ hasAnyRole: () => true }) }));
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); window.localStorage?.clear?.(); });
+
+// Page-level demo tests get 5 s waits: they flake under a loaded full-suite run otherwise.
+const WAIT = { timeout: 5000 };
+
+function renderAt(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes><Route path="/xampulse/:tab" element={<XamPulsePage />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function demoSession() {
+  const map = new Map<string, string>();
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      get length() { return map.size; }, clear: () => map.clear(), getItem: (k: string) => (map.has(k) ? map.get(k)! : null),
+      key: (i: number) => Array.from(map.keys())[i] ?? null, removeItem: (k: string) => void map.delete(k), setItem: (k: string, v: string) => void map.set(k, String(v)),
+    } as Storage,
+  });
+  window.localStorage.setItem('xp:demo', '1');
+}
 
 const op = (i: number): XpApmOperation => ({
   name: `GET /item/${i}`, kind: 'SERVER', entry: true, calls: 100 - i, errors: 0, errorPct: 0, timeMs: 1000 - i, timeSharePct: 5,
@@ -56,5 +89,41 @@ describe('OperationTable pages', () => {
     render(<OperationTable ops={ops.slice(0, OPERATIONS_PER_PAGE)} label="Endpoints and jobs" minutes={60} />);
     expect(bodyRows()).toHaveLength(OPERATIONS_PER_PAGE);
     expect(screen.queryByRole('navigation')).toBeNull();
+  });
+});
+
+describe('APM narrowed to some hosts (demo)', () => {
+  it('shows only the services on the host picked, draws the other hosts as hosts, and says so', async () => {
+    demoSession();
+    renderAt('/xampulse/apm?hosts=i-demo0004');
+    expect(await screen.findByText(/^Showing 1 of 4 hosts with traces: demo-api-1\./, undefined, WAIT)).toBeInTheDocument();
+    const list = await screen.findByRole('table', { name: /Services with requests/ }, WAIT);
+    expect(within(list).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['orders-api', 'payments']);
+    // storefront runs on the web hosts: its requests come in from them, by name; inventory-worker answers on demo-api-2.
+    expect(screen.getAllByRole('button', { name: /^demo-web-1: storefront/ }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: /^demo-api-2: / }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /^storefront: / })).toBeNull();
+    expect(screen.getByRole('button', { name: /Remove Host/ })).toBeInTheDocument();
+  });
+
+  it('shows every host by default, with the host filter offered when more than one sent traces', async () => {
+    demoSession();
+    renderAt('/xampulse/apm');
+    const list = await screen.findByRole('table', { name: /Services with requests/ }, WAIT);
+    expect(within(list).getAllByRole('row')).toHaveLength(5);
+    expect(screen.queryByText(/^Showing \d+ of/)).toBeNull();
+    expect(screen.getByRole('button', { name: /Add filter/ })).toBeInTheDocument();
+  });
+
+  it('on a server from before the host filter, shows every host and says so rather than numbers it did not narrow', async () => {
+    demoSession();
+    vi.spyOn(xampulseApi, 'apmHosts').mockRejectedValue(new XpApiError('XP_UNKNOWN', 'Not found', 404));
+    const services = vi.spyOn(xampulseApi, 'apmServices');
+    renderAt('/xampulse/apm?hosts=i-demo0004');
+    expect(await screen.findByText(/cannot narrow APM to some hosts yet, so every host is shown/, undefined, WAIT)).toBeInTheDocument();
+    const list = await screen.findByRole('table', { name: /Services with requests/ }, WAIT);
+    expect(within(list).getAllByRole('row')).toHaveLength(5);
+    expect(services.mock.calls[services.mock.calls.length - 1]?.[3]).toEqual([]);
+    expect(screen.queryByText(/^Showing \d+ of/)).toBeNull();
   });
 });

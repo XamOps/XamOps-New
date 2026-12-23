@@ -8,7 +8,7 @@ import type {
   XpLogFacetsResponse, XpLogHistogramResponse, XpLogNoise, XpExplain, XpLogPatternsResponse, XpLogSearchResponse, XpMetricCatalogEntry,
   XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow, XpScope, XpSilence, XpStatus,
   XpTrustPanel, XpUsage, XpSetupOverview, XpAzureSetup, XpInstanceCandidate, XpBucketCandidate, XpLogSource, XpAuditEntry, XpEvent, XpInvestigation, XpExposure, XpCostPerf, XpInfrastructure,
-  XpApmOverview, XpApmServiceDetail, XpApmOperationDetail, XpApmOperationKey, XpApmTrace, XpApmTraceQuery, XpApmTraceRow, XpApmPeerCalls, XpApmServiceCalls,
+  XpApmOverview, XpApmServiceDetail, XpApmOperationDetail, XpApmOperationKey, XpApmTrace, XpApmTraceQuery, XpApmTraceRow, XpApmPeerCalls, XpApmServiceCalls, XpApmTracedHost,
 } from '../../types/xampulse';
 
 /** Do not retry client errors (4xx); retry transient failures once. */
@@ -218,34 +218,47 @@ export function useHostExplain(accountId: number | undefined, instanceId: string
 }
 
 /** APM: services with requests in the range and the map between them. */
-export function useApmServices(accountIds: number[], from: string, to: string): UseQueryResult<XpApmOverview, XpApiError> {
+// The APM reads take the hosts the page is narrowed to: none (the default) is every host.
+const NO_HOSTS: readonly string[] = [];
+
+export function useApmServices(accountIds: number[], from: string, to: string, hosts: readonly string[] = NO_HOSTS): UseQueryResult<XpApmOverview, XpApiError> {
   return useQuery<XpApmOverview, XpApiError>({
-    ...base, queryKey: ['xp', demoKey(), 'apm', accountIds, from, to], enabled: accountIds.length > 0,
-    queryFn: () => xampulseApi.apmServices(accountIds, from, to),
+    ...base, queryKey: ['xp', demoKey(), 'apm', accountIds, from, to, hosts], enabled: accountIds.length > 0,
+    queryFn: () => xampulseApi.apmServices(accountIds, from, to, hosts),
   });
 }
 
-export function useApmService(accountId: number | undefined, service: string | undefined, from: string, to: string, instanceId?: string): UseQueryResult<XpApmServiceDetail, XpApiError> {
+/** The hosts that sent spans in the range, busiest first: the APM page's host filter. */
+export function useApmHosts(accountIds: number[], from: string, to: string): UseQueryResult<XpApmTracedHost[], XpApiError> {
+  return useQuery<XpApmTracedHost[], XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'apm-hosts', accountIds, from, to], enabled: accountIds.length > 0,
+    queryFn: () => xampulseApi.apmHosts(accountIds, from, to),
+  });
+}
+
+export function useApmService(accountId: number | undefined, service: string | undefined, from: string, to: string,
+  hosts: readonly string[] = NO_HOSTS): UseQueryResult<XpApmServiceDetail, XpApiError> {
   return useQuery<XpApmServiceDetail, XpApiError>({
-    ...base, queryKey: ['xp', demoKey(), 'apm-service', accountId, service, from, to, instanceId ?? null], enabled: accountId !== undefined && !!service,
-    queryFn: () => xampulseApi.apmService(accountId as number, service as string, from, to, instanceId),
+    ...base, queryKey: ['xp', demoKey(), 'apm-service', accountId, service, from, to, hosts], enabled: accountId !== undefined && !!service,
+    queryFn: () => xampulseApi.apmService(accountId as number, service as string, from, to, hosts),
   });
 }
 
 /** One endpoint or job of a service in the range (its drawer): numbers, series, failures grouped, where it ran, examples. */
 export function useApmOperation(accountId: number | undefined, service: string | undefined, op: XpApmOperationKey | undefined, from: string, to: string,
-  instanceId?: string): UseQueryResult<XpApmOperationDetail, XpApiError> {
+  hosts: readonly string[] = NO_HOSTS): UseQueryResult<XpApmOperationDetail, XpApiError> {
   return useQuery<XpApmOperationDetail, XpApiError>({
-    ...base, queryKey: ['xp', demoKey(), 'apm-operation', accountId, service, op?.kind, op?.name, op?.held, op?.dbSystem ?? null, op?.peer ?? null, from, to, instanceId ?? null],
+    ...base, queryKey: ['xp', demoKey(), 'apm-operation', accountId, service, op?.kind, op?.name, op?.held, op?.dbSystem ?? null, op?.peer ?? null, from, to, hosts],
     enabled: accountId !== undefined && !!service && !!op,
-    queryFn: () => xampulseApi.apmOperation(accountId as number, service as string, op as XpApmOperationKey, from, to, instanceId),
+    queryFn: () => xampulseApi.apmOperation(accountId as number, service as string, op as XpApmOperationKey, from, to, hosts),
   });
 }
 
-export function useApmServiceChanges(accountId: number | undefined, service: string | undefined, from: string, to: string, instanceId?: string): UseQueryResult<XpChange[], XpApiError> {
+export function useApmServiceChanges(accountId: number | undefined, service: string | undefined, from: string, to: string,
+  hosts: readonly string[] = NO_HOSTS): UseQueryResult<XpChange[], XpApiError> {
   return useQuery<XpChange[], XpApiError>({
-    ...base, queryKey: ['xp', demoKey(), 'apm-service-changes', accountId, service, from, to, instanceId ?? null], enabled: accountId !== undefined && !!service,
-    queryFn: () => xampulseApi.apmServiceChanges(accountId as number, service as string, from, to, instanceId),
+    ...base, queryKey: ['xp', demoKey(), 'apm-service-changes', accountId, service, from, to, hosts], enabled: accountId !== undefined && !!service,
+    queryFn: () => xampulseApi.apmServiceChanges(accountId as number, service as string, from, to, hosts),
   });
 }
 
@@ -256,26 +269,28 @@ export function useApmTraces(accountId: number | undefined, from: string, to: st
   });
 }
 
-export function useApmPeerCalls(accountId: number | undefined, from: string, to: string, peers: string[], caller?: string): UseQueryResult<XpApmPeerCalls, XpApiError> {
+export function useApmPeerCalls(accountId: number | undefined, from: string, to: string, peers: string[], caller?: string,
+  hosts: readonly string[] = NO_HOSTS): UseQueryResult<XpApmPeerCalls, XpApiError> {
   return useQuery<XpApmPeerCalls, XpApiError>({
-    ...base, queryKey: ['xp', demoKey(), 'apm-peer-calls', accountId, from, to, peers, caller ?? null], enabled: accountId !== undefined && peers.length > 0,
-    queryFn: () => xampulseApi.apmPeerCalls(accountId as number, from, to, peers, caller),
+    ...base, queryKey: ['xp', demoKey(), 'apm-peer-calls', accountId, from, to, peers, caller ?? null, hosts], enabled: accountId !== undefined && peers.length > 0,
+    queryFn: () => xampulseApi.apmPeerCalls(accountId as number, from, to, peers, caller, hosts),
   });
 }
 
-export function useApmAwsCalls(accountId: number | undefined, from: string, to: string, service: string | undefined, caller?: string): UseQueryResult<XpApmPeerCalls, XpApiError> {
+export function useApmAwsCalls(accountId: number | undefined, from: string, to: string, service: string | undefined, caller?: string,
+  hosts: readonly string[] = NO_HOSTS): UseQueryResult<XpApmPeerCalls, XpApiError> {
   return useQuery<XpApmPeerCalls, XpApiError>({
-    ...base, queryKey: ['xp', demoKey(), 'apm-aws-calls', accountId, from, to, service ?? null, caller ?? null], enabled: accountId !== undefined && !!service,
-    queryFn: () => xampulseApi.apmAwsCalls(accountId as number, from, to, service as string, caller),
+    ...base, queryKey: ['xp', demoKey(), 'apm-aws-calls', accountId, from, to, service ?? null, caller ?? null, hosts], enabled: accountId !== undefined && !!service,
+    queryFn: () => xampulseApi.apmAwsCalls(accountId as number, from, to, service as string, caller, hosts),
   });
 }
 
 export function useApmServiceCalls(accountId: number | undefined, caller: string | undefined, callee: string | undefined, from: string, to: string,
-  enabled = true): UseQueryResult<XpApmServiceCalls, XpApiError> {
+  enabled = true, hosts: readonly string[] = NO_HOSTS): UseQueryResult<XpApmServiceCalls, XpApiError> {
   return useQuery<XpApmServiceCalls, XpApiError>({
-    ...base, queryKey: ['xp', demoKey(), 'apm-service-calls', accountId, caller, callee, from, to],
+    ...base, queryKey: ['xp', demoKey(), 'apm-service-calls', accountId, caller, callee, from, to, hosts],
     enabled: enabled && accountId !== undefined && !!caller && !!callee,
-    queryFn: () => xampulseApi.apmServiceCalls(accountId as number, caller as string, callee as string, from, to),
+    queryFn: () => xampulseApi.apmServiceCalls(accountId as number, caller as string, callee as string, from, to, hosts),
   });
 }
 

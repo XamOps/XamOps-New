@@ -6,7 +6,7 @@
  * shows the DEMO banner and pills. Hosts are named demo-* with instance ids i-demo*.
  */
 import { XpApiError } from '../api/xampulseErrors';
-import { apmAwsCalls, apmOperation, apmOverview, apmPeerCalls, apmService, apmServiceCalls, apmServicePlaces, apmTrace, apmTraces } from './xampulseApmDemo';
+import { apmAwsCalls, apmHosts, apmOperation, apmOverview, apmPeerCalls, apmService, apmServiceCalls, apmServicePlaces, apmTrace, apmTraces } from './xampulseApmDemo';
 import type {
   XpAccountRef, XpAlertRule, XpAttentionItem, XpLogNoise, XpLogNoiseFinding, XpInfraConnection, XpInfraProcess, XpInfraRelation, XpInfraResource, XpInfrastructure, XpBucketCandidate, XpChange, XpChannel, XpChecklistCheck, XpContainerRow, XpContainerSummary, XpEvent,
   XpForecast, XpHealth, XpDiskFilesystem, XpHostDisk, XpHostJvms, XpHostLimits, XpHostMemory, XpHostRow, XpMemoryOwner, XpJvm, XpJvmPoint, XpHostSummary, XpIncident, XpInsight, XpInstanceCandidate, XpLane, XpLimitFinding, XpLimitSignal, XpLogRow,
@@ -1607,7 +1607,13 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     }
     return demoPredefined().find((a) => a.key === k) as T;
   }
-  if (key === 'GET /apm/services') return apmOverview(Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
+  // The hosts an APM read is narrowed to, as the page sends them (comma-separated; none: every host).
+  const apmHostsPicked = String(q.instanceIds ?? '').split(',').filter(Boolean);
+  const apmOneHost = apmHostsPicked.length === 1 ? apmHostsPicked[0] : undefined;
+  if (key === 'GET /apm/services') {
+    return apmOverview(Date.parse(String(q.from)), Date.parse(String(q.to)), apmHostsPicked, (id) => HOSTS.find((h) => h.id === id)?.name ?? id) as T;
+  }
+  if (key === 'GET /apm/hosts') return apmHosts(Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
   if (key === 'GET /apm/peer-calls') {
     return apmPeerCalls(String(q.peer ?? '').split(',').filter(Boolean), Date.parse(String(q.from)), Date.parse(String(q.to)), q.caller ? String(q.caller) : undefined) as T;
   }
@@ -1624,7 +1630,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
   const apmOp = /^GET \/apm\/services\/([^/]+)\/operation$/.exec(key);
   if (apmOp) {
     const d = apmOperation(decodeURIComponent(apmOp[1]), String(q.kind ?? ''), String(q.name ?? ''), Date.parse(String(q.from)), Date.parse(String(q.to)),
-      q.instanceId ? String(q.instanceId) : undefined, q.dbSystem ? String(q.dbSystem) : undefined, q.peer ? String(q.peer) : undefined);
+      apmOneHost, q.dbSystem ? String(q.dbSystem) : undefined, q.peer ? String(q.peer) : undefined);
     if (!d) throw notFound();
     return d as T;
   }
@@ -1633,7 +1639,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     // As the server reads them: the service's hosts' own changes, and only its own container's, newest first, no effects.
     const places = apmServicePlaces(decodeURIComponent(apmChanges[1]));
     if (!places) return [] as T;
-    return places.hosts.filter((h) => !q.instanceId || h === String(q.instanceId))
+    return places.hosts.filter((h) => !apmHostsPicked.length || apmHostsPicked.includes(h))
       .flatMap((h) => changesFor(h, Date.parse(String(q.from)), Date.parse(String(q.to))))
       .filter((c) => !c.subject || c.subject === places.container)
       .map((c) => ({ ...c, verdict: undefined, effects: [] }))
@@ -1641,7 +1647,11 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
   }
   const apmSvc = /^GET \/apm\/services\/([^/]+)$/.exec(key);
   if (apmSvc) {
-    const d = apmService(decodeURIComponent(apmSvc[1]), Date.parse(String(q.from)), Date.parse(String(q.to)), q.instanceId ? String(q.instanceId) : undefined);
+    // On the hosts picked: one of the service's hosts reads as that host, all of them (or none picked) as every host.
+    const svcName = decodeURIComponent(apmSvc[1]);
+    const on = apmHostsPicked.length ? (apmServicePlaces(svcName)?.hosts ?? []).filter((h) => apmHostsPicked.includes(h)) : [];
+    const d = apmService(svcName, Date.parse(String(q.from)), Date.parse(String(q.to)), on.length === 1 && (apmServicePlaces(svcName)?.hosts.length ?? 0) > 1 ? on[0]
+      : apmHostsPicked.length && !on.length ? '-' : undefined);
     if (!d) throw notFound();
     return d as T;
   }

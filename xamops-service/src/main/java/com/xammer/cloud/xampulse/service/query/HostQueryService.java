@@ -181,6 +181,13 @@ public class HostQueryService {
         };
     }
 
+    /** What a host is called: its Azure VM's name, else its EC2 Name tag, else its id (as the agent reports it). */
+    static String hostName(com.xammer.cloud.xampulse.service.azure.AzureVmDirectory.AzureVm vm,
+                           com.xammer.cloud.xampulse.service.aws.Ec2FactsService.PeerKey key, String instanceId) {
+        String vmName = vm == null || vm.name() == null ? "" : vm.name().strip();
+        return !vmName.isEmpty() ? vmName : key != null && key.name() != null && !key.name().isBlank() ? key.name() : instanceId;
+    }
+
     /** All hosts for already-authorised accounts. {@code scope} must be a short live window ending at {@code now}. */
     public List<XpHostRow> hosts(QueryScope scope, Instant now) {
         long since = scope.from().getEpochSecond();
@@ -215,9 +222,7 @@ public class HostQueryService {
             for (XpAgent a : tenantAgents) {
                 var vm = azure.get(a.getInstanceId());
                 var key = vm != null ? null : ec2.get(a.getInstanceId());
-                String vmName = vm == null || vm.name() == null ? "" : vm.name().strip();
-                String name = !vmName.isEmpty() ? vmName
-                        : key != null && key.name() != null && !key.name().isBlank() ? key.name() : a.getInstanceId();
+                String name = hostName(vm, key, a.getInstanceId());
                 String type = vm != null ? vm.size() : key == null ? null : key.instanceType();
                 // Azure's own power-state words (running, stopped, deallocated, ...), as EC2 rows carry EC2's.
                 String powerState = vm != null ? vm.powerState() : key == null ? null : key.state();

@@ -34,6 +34,11 @@ public record QueryScope(List<Long> accountIds, Instant from, Instant to,
         return new QueryScope(accountIds, newFrom, newTo, regions, instanceIds, services, containers);
     }
 
+    /** The same accounts, range and filters on every host: what a query about the whole account reads. */
+    public QueryScope onEveryHost() {
+        return new QueryScope(accountIds, from, to, regions, List.of(), services, containers);
+    }
+
     public long rangeSeconds() {
         return Math.max(1, to.getEpochSecond() - from.getEpochSecond());
     }

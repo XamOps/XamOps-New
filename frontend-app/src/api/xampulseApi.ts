@@ -12,7 +12,7 @@ export { XpApiError };
 import type {
   XpAccountRef, XpChange, XpConnections, XpContainerCosts, XpContainerDisk, XpContainerMemory, XpContainerProcesses, XpContainerRequests, XpDiskFleet, XpCloudWatchView, XpContainerSummary, XpEc2Facts, XpErrorEnvelope, XpEvent, XpForecast, XpHealthScore, XpHostDisk, XpHostDiskPerf, XpHostJvms, XpHostLimits, XpHostMemory, XpHostNetHealth, XpHostRow, XpHostSummary,
   XpInsight, XpLogContextResponse, XpLogFacetsRequest, XpLogFacetsResponse, XpLogHistogramRequest,
-  XpLogHistogramResponse, XpLogNoise, XpScope, XpExplain, XpApmOverview, XpApmServiceDetail, XpApmOperationDetail, XpApmOperationKey, XpApmTraceRow, XpApmTrace, XpApmTraceQuery, XpApmPeerCalls, XpApmServiceCalls, XpLogPatternsRequest, XpLogPatternsResponse, XpLogSearchRequest, XpLogSearchResponse,
+  XpLogHistogramResponse, XpLogNoise, XpScope, XpExplain, XpApmOverview, XpApmServiceDetail, XpApmOperationDetail, XpApmOperationKey, XpApmTraceRow, XpApmTrace, XpApmTraceQuery, XpApmPeerCalls, XpApmServiceCalls, XpApmTracedHost, XpLogPatternsRequest, XpLogPatternsResponse, XpLogSearchRequest, XpLogSearchResponse,
   XpMetricCatalogEntry, XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow,
   XpContainerRow, XpStatus, XpTailTicket, XpTailTicketRequest, XpTrustPanel, XpUsage, XpArchiveSearchRequest,
   XpArchiveEstimate, XpSavedView, XpInvestigation, XpPeers, XpExposure, XpCostPerf,
@@ -68,6 +68,11 @@ export function parseErrorBody(text: string, status: number): XpApiError {
 }
 
 export type XpQuery = Record<string, string | number | boolean | null | undefined | (string | number)[]>;
+
+/** A host list as the APM reads take it: left out of the URL when empty (every host). */
+const hostList = (hosts?: readonly string[]): string[] | undefined => (hosts && hosts.length ? [...hosts] : undefined);
+/** One host also as the older one-host parameter, which a server from before the host list still reads (it merges both). */
+const oneHost = (hosts?: readonly string[]): string | undefined => (hosts && hosts.length === 1 ? hosts[0] : undefined);
 
 export function toQueryString(q?: XpQuery): string {
   if (!q) return '';
@@ -163,28 +168,34 @@ export const xampulseApi = {
   explain: (accountId: number, instanceId: string, from: string, to: string, signal: 'CPU' | 'MEMORY', at?: string) =>
     xpGet<XpExplain>(`/hosts/${encodeURIComponent(instanceId)}/explain`, { accountId, from, to, signal, at }),
   // APM: services and the map, one service's page, trace lists and whole traces.
-  apmServices: (accountIds: number[], from: string, to: string) => xpGet<XpApmOverview>('/apm/services', { accountIds, from, to }),
-  apmService: (accountId: number, service: string, from: string, to: string, instanceId?: string) =>
-    xpGet<XpApmServiceDetail>(`/apm/services/${encodeURIComponent(service)}`, { accountId, from, to, instanceId }),
+  // Each APM read below takes the hosts the page is narrowed to (none: every host).
+  apmServices: (accountIds: number[], from: string, to: string, instanceIds?: readonly string[]) =>
+    xpGet<XpApmOverview>('/apm/services', { accountIds, from, to, instanceIds: hostList(instanceIds) }),
+  /** The hosts that sent spans in the range, busiest first: what the APM page can be narrowed to. */
+  apmHosts: (accountIds: number[], from: string, to: string) => xpGet<XpApmTracedHost[]>('/apm/hosts', { accountIds, from, to }),
+  apmService: (accountId: number, service: string, from: string, to: string, instanceIds?: readonly string[]) =>
+    xpGet<XpApmServiceDetail>(`/apm/services/${encodeURIComponent(service)}`, { accountId, from, to, instanceId: oneHost(instanceIds), instanceIds: hostList(instanceIds) }),
   /** What changed where a service runs (deploys, restarts, reboots, agent updates): the markers on its charts. */
-  apmServiceChanges: (accountId: number, service: string, from: string, to: string, instanceId?: string) =>
-    xpGet<XpChange[]>(`/apm/services/${encodeURIComponent(service)}/changes`, { accountId, from, to, instanceId }),
-  apmOperation: (accountId: number, service: string, op: XpApmOperationKey, from: string, to: string, instanceId?: string) =>
+  apmServiceChanges: (accountId: number, service: string, from: string, to: string, instanceIds?: readonly string[]) =>
+    xpGet<XpChange[]>(`/apm/services/${encodeURIComponent(service)}/changes`, { accountId, from, to, instanceId: oneHost(instanceIds), instanceIds: hostList(instanceIds) }),
+  apmOperation: (accountId: number, service: string, op: XpApmOperationKey, from: string, to: string, instanceIds?: readonly string[]) =>
     // A call out's empty destination is left out of the URL; the server reads a missing one as the empty one.
     xpGet<XpApmOperationDetail>(`/apm/services/${encodeURIComponent(service)}/operation`, { accountId, from, to, kind: op.kind, name: op.name, held: op.held,
-      dbSystem: op.dbSystem, peer: op.peer, instanceId }),
-  apmTraces: (accountId: number, from: string, to: string, q: XpApmTraceQuery) =>
-    xpGet<XpApmTraceRow[]>('/apm/traces', { accountId, from, to, ...q }),
+      dbSystem: op.dbSystem, peer: op.peer, instanceId: oneHost(instanceIds), instanceIds: hostList(instanceIds) }),
+  apmTraces: (accountId: number, from: string, to: string, q: XpApmTraceQuery) => {
+    const { instanceIds, ...rest } = q;
+    return xpGet<XpApmTraceRow[]>('/apm/traces', { accountId, from, to, ...rest, instanceId: oneHost(instanceIds), instanceIds: hostList(instanceIds) });
+  },
   apmTrace: (accountId: number, traceId: string, at?: string) => xpGet<XpApmTrace>(`/apm/traces/${encodeURIComponent(traceId)}`, { accountId, at }),
   /** What was asked of one AWS service (as the map groups AWS APIs), endpoint by endpoint, by one caller or all. */
-  apmAwsCalls: (accountId: number, from: string, to: string, service: string, caller?: string) =>
-    xpGet<XpApmPeerCalls>('/apm/aws-calls', { accountId, from, to, service, caller }),
+  apmAwsCalls: (accountId: number, from: string, to: string, service: string, caller?: string, instanceIds?: readonly string[]) =>
+    xpGet<XpApmPeerCalls>('/apm/aws-calls', { accountId, from, to, service, caller, instanceIds: hostList(instanceIds) }),
   /** What callers asked of one or more remote addresses (an outside node on the service map). */
-  apmPeerCalls: (accountId: number, from: string, to: string, peers: string[], caller?: string) =>
-    xpGet<XpApmPeerCalls>('/apm/peer-calls', { accountId, from, to, peer: peers, caller }),
+  apmPeerCalls: (accountId: number, from: string, to: string, peers: string[], caller?: string, instanceIds?: readonly string[]) =>
+    xpGet<XpApmPeerCalls>('/apm/peer-calls', { accountId, from, to, peer: peers, caller, instanceIds: hostList(instanceIds) }),
   /** Endpoints and operations observed specifically between two traced service cards. */
-  apmServiceCalls: (accountId: number, caller: string, callee: string, from: string, to: string) =>
-    xpGet<XpApmServiceCalls>('/apm/service-calls', { accountId, caller, callee, from, to }),
+  apmServiceCalls: (accountId: number, caller: string, callee: string, from: string, to: string, instanceIds?: readonly string[]) =>
+    xpGet<XpApmServiceCalls>('/apm/service-calls', { accountId, caller, callee, from, to, instanceIds: hostList(instanceIds) }),
   // Exposure: listening sockets against security groups (EC2 API, not billed). Cost: list price against use.
   hostExposure: (accountId: number, instanceId: string) =>
     xpGet<XpExposure>(`/hosts/${encodeURIComponent(instanceId)}/exposure`, { accountId }),

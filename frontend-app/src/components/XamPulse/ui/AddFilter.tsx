@@ -18,7 +18,7 @@ function clippingParent(el: HTMLElement): HTMLElement | null {
 /** One dimension's values: a search over the labels, Include / Exclude, "Select all" and a checkbox per value. */
 const ValuePane: React.FC<{ dimension: FilterDimension; filters: FilterState; onChange: (next: FilterState) => void; emptyText: string }> = ({ dimension, filters, onChange, emptyText }) => {
   const [query, setQuery] = useState('');
-  const { key, label, options, mono } = dimension;
+  const { key, label, options, mono, includeOnly } = dimension;
   const mode: FilterMode = filters[key]?.mode ?? 'include';
   const selected = filters[key]?.values ?? [];
   const needle = query.trim().toLowerCase();
@@ -36,10 +36,12 @@ const ValuePane: React.FC<{ dimension: FilterDimension; filters: FilterState; on
           <Search size={13} strokeWidth={1.75} aria-hidden="true" />
           <input className="xp-input" aria-label={`Search ${label.toLowerCase()} values`} placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
         </div>
-        <select className="xp-select" aria-label="Include or exclude" value={mode} onChange={(e) => onChange(setMode(filters, key, e.target.value as FilterMode))}>
-          <option value="include">Include</option>
-          <option value="exclude">Exclude</option>
-        </select>
+        {!includeOnly && (
+          <select className="xp-select" aria-label="Include or exclude" value={mode} onChange={(e) => onChange(setMode(filters, key, e.target.value as FilterMode))}>
+            <option value="include">Include</option>
+            <option value="exclude">Exclude</option>
+          </select>
+        )}
       </div>
       <div className="xp-af__list">
         {visible.length > 0 && (
