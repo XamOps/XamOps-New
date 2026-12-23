@@ -73,7 +73,8 @@ class AutoSpottingArchitectureTest {
         ArchRule rule = noClasses()
                 .that().resideOutsideOfPackages("..repository.autospotting..", "..service.autospotting.core..",
                         "..controller.autospotting..", "..service.autospotting.ledger..",
-                        "..service.autospotting.notify..")
+                        "..service.autospotting.notify..", "..service.autospotting.cost..")
+                // The customer cost service reads spot_group for per-group cost and savings estimates.
                 // Phase 24: the waste delete reads spot_group to guard managed groups (design-core.md §7.6).
                 .and().doNotHaveFullyQualifiedName("com.xammer.cloud.service.WasteDeleteService")
                 .should().dependOnClassesThat().resideInAPackage("..repository.autospotting..")
