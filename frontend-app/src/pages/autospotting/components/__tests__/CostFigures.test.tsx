@@ -73,4 +73,8 @@ describe('CostFigures', () => {
     render(<CostFigures periods={periods(unpricedFigure('Platform unknown'), unpricedFigure('Platform unknown'), unpricedFigure('Platform unknown'))} />);
     expect(screen.getByText('Platform unknown')).toBeInTheDocument();
   });
+  it('F9: names the paused groups and says they save USD 0 now', () => {
+    render(<CostFigures periods={costView().account} paused={['ap-south-1/sl']} />);
+    expect(screen.getByTestId('paused-savings')).toHaveTextContent('Paused: in fallback or reverted: ap-south-1/sl. This group saves USD 0 now');
+  });
 });

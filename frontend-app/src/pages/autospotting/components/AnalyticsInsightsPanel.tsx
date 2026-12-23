@@ -10,6 +10,7 @@ import { formatMoney, NOT_PRICED } from '../../../utils/formatMoney';
 import TimeSeriesChart, { type ChartPoint, type ChartSeries } from './charts/TimeSeriesChart';
 import ChartLegend from './charts/ChartLegend';
 import { RUNNING_SERIES } from './charts/series';
+import { savingsPauseLabel } from './savingsPause';
 import { CARD, CARD_TITLE, EmptyState, MUTED, Notice, TABLE, TD, TH, THEAD_ROW, TR } from './theme';
 const NOT_TRACKED = 'Not tracked';
 const IST = new Intl.DateTimeFormat('en-IN', {
@@ -222,6 +223,7 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
   const costPriced = cost?.status === 'PRICED';
   const cur = cost?.saved?.currency ?? 'USD';
   const unclassified = data.unclassifiedHours ?? 0;
+  const pausedGroups = (data.groups ?? []).filter(g => g.inFallback || savingsPauseLabel(g.state)).map(g => g.groupKey);
   if (groups.length === 0 && !data.hasEvents) {
     return (
       <EmptyState icon="mdi:chart-areaspline" title="No managed groups yet.">
@@ -262,9 +264,10 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
           hint="Times a group fell back to On-Demand and how long it stayed there." />
         <Card label="Estimated savings"
           value={costPriced ? `${money(cost?.saved, cur)}${cost?.savedPercent == null ? '' : ` (${cost.savedPercent.toFixed(1)}%)`}` : NOT_PRICED}
-          hint={costPriced
+          hint={`${costPriced
             ? `Estimate: what On-Demand would have cost minus what you paid in this range.${cost?.reason ? ` ${cost.reason}.` : ''}`
-            : (cost?.reason ?? 'The cost estimate is not available.')} />
+            : (cost?.reason ?? 'The cost estimate is not available.')}${pausedGroups.length > 0
+            ? ` Paused: in fallback or reverted: ${pausedGroups.join(', ')}, saving USD 0 now.` : ''}`} />
         <Card label="Spot launches" value={String(data.spotLaunches ?? 0)}
           hint="Spot instances launched in this range, from the recorded launch events." />
         <Card label="Launch success rate" value={data.successRate == null ? NOT_TRACKED : `${data.successRate}%`}

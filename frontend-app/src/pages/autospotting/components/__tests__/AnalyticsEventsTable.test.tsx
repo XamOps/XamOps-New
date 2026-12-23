@@ -52,4 +52,23 @@ describe('AnalyticsEventsTable', () => {
     expect(await screen.findByText("Couldn't load the events.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
+  it('F12: clicking an event opens its full details and clicking again closes them', async () => {
+    installFetch([{ match: /analytics\/events/, responses: [{ body: pageBody(0, 2) }] }]);
+    renderWithProviders(<AnalyticsEventsTable accountId={7} from="2026-12-01" to="2026-12-23" />);
+    await screen.findByText('Showing 1 to 2 of 2');
+    expect(screen.queryByRole('region', { name: 'Event details' })).not.toBeInTheDocument();
+    const btn = screen.getByRole('button', { name: /Details of Event 1 at/ });
+    await userEvent.click(btn);
+    expect(btn).toHaveAttribute('aria-expanded', 'true');
+    const details = screen.getByRole('region', { name: 'Event details' });
+    expect(details).toHaveTextContent('INTERRUPTION_WARNING');
+    expect(details).toHaveTextContent('i-1');
+    expect(details).toHaveTextContent('spot');
+    expect(details).toHaveTextContent('EVENT');
+    await userEvent.click(screen.getAllByText('Event 2')[0]);
+    expect(screen.getAllByRole('region', { name: 'Event details' })).toHaveLength(1);
+    expect(screen.getByRole('region', { name: 'Event details' })).toHaveTextContent('i-2');
+    await userEvent.click(screen.getAllByText('Event 2')[0]);
+    expect(screen.queryByRole('region', { name: 'Event details' })).not.toBeInTheDocument();
+  });
 });

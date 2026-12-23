@@ -69,4 +69,14 @@ describe('GroupTable ineligible reason', () => {
     expect(reason).toHaveAttribute('title', expect.stringContaining('Second reason'));
     expect(screen.getAllByTestId('ineligible-reason')).toHaveLength(1);
   });
+  it('F9: a group in fallback shows EST./MO USD 0 with the paused label and the forecast apart', () => {
+    const fb = [row({ id: 'g-1', name: 'sl', state: 'FALLBACK', managed: true, monthlySavings: 29.86 }), row({ id: 'g-2', name: 'api-asg', monthlySavings: 100 })];
+    render(<GroupTable rows={fb} adapter={AWS_ADAPTER} selectedKey={null} onSelect={() => undefined} cost={costView()} />);
+    const cell = within(screen.getByRole('row', { name: /sl/ })).getByTestId('est-paused');
+    expect(cell).toHaveTextContent('USD 0.00');
+    expect(cell).toHaveTextContent('Paused: in fallback');
+    expect(cell).toHaveTextContent('Expected when back on Spot: USD 29.86/mo');
+    const names = screen.getAllByRole('row').slice(1).map(r => r.textContent ?? '');
+    expect(names[0]).toMatch(/api-asg/);
+  });
 });

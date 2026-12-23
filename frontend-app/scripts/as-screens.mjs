@@ -95,9 +95,26 @@ async function run(browser, kind) {
   await page.getByRole('tab', { name: 'Overview' }).waitFor({ timeout: 30000 });
   await page.waitForTimeout(1200);
   await page.screenshot({ path: `${OUT}/${kind}-analytics-overview.png`, fullPage: true });
+  // F12: a heatmap cell opens its events.
+  const cell = page.getByRole('table', { name: 'Interruptions by instance type and zone' }).getByRole('button').first();
+  if (await cell.count()) {
+    await cell.click();
+    const opened = await page.getByRole('region', { name: 'Cell events' }).isVisible();
+    check(opened, `${kind}: clicking a heatmap cell opens its events`);
+    await page.getByRole('region', { name: 'Cell events' }).screenshot({ path: `${OUT}/${kind}-heatmap-drilldown.png` }).catch(() => undefined);
+    await page.screenshot({ path: `${OUT}/${kind}-heatmap-drilldown-page.png`, fullPage: true });
+  }
   await page.getByRole('tab', { name: /^Events/ }).click();
   await page.getByText(/Showing 1 to/).waitFor({ timeout: 30000 });
   await page.screenshot({ path: `${OUT}/${kind}-events-page1.png`, fullPage: true });
+  // F12: an event row opens its details.
+  const first = page.getByRole('button', { name: /^Details of / }).first();
+  if (await first.count()) {
+    await first.click();
+    check(await page.getByRole('region', { name: 'Event details' }).isVisible(), `${kind}: clicking an event opens its details`);
+    await page.screenshot({ path: `${OUT}/${kind}-events-drilldown.png`, fullPage: true });
+    await first.click();
+  }
   const next = page.getByRole('button', { name: /next/i });
   if (await next.isEnabled().catch(() => false)) {
     await next.click();
@@ -106,6 +123,16 @@ async function run(browser, kind) {
   } else {
     check(kind === 'little', `${kind}: Next is enabled with more than one page`);
   }
+  // F10: Activity shows one row per operation; expand the first one.
+  await page.getByRole('tab', { name: /^Activity/ }).or(page.getByRole('button', { name: /^Activity/ })).first().click();
+  const steps = page.getByRole('button', { name: /^\d+ steps$/ }).first();
+  await steps.waitFor({ timeout: 30000 });
+  await steps.click();
+  check((await page.getByTestId('activity-step').count()) >= 2, `${kind}: an Activity operation expands to its steps`);
+  await page.waitForTimeout(500);
+  if ((await page.getByTestId('activity-step').count()) === 0) await steps.click();
+  await page.getByTestId('activity-step').first().waitFor({ timeout: 10000 });
+  await page.getByRole('region', { name: 'Activity' }).screenshot({ path: `${OUT}/${kind}-activity-expanded.png` });
   await ctx.close();
 }
 

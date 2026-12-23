@@ -4,20 +4,45 @@ import { Icon } from '@iconify/react';
 import { MoneyFigure } from './MoneyLabel';
 import CostFigures from './CostFigures';
 import { CARD } from './theme';
+import { formatMoney } from '../../../utils/formatMoney';
+import { expectedBackOnSpot, savingsPauseLabel } from './savingsPause';
 
-/** Sum of the table's Est./mo column: priced rows only. Unpriced rows are counted, never added as 0. */
-export function summarizeSavings(rows: GroupRow[]): { total: number | null; unpriced: number } {
+export interface SavingsSummary {
+  total: number | null;
+  unpriced: number;
+  /** Groups in fallback or reverted: counted as 0 in {@link total}. */
+  paused: number;
+  /** The forecast of the paused groups once back on Spot; never part of {@link total}. Null when none is priced. */
+  expectedPaused: number | null;
+}
+
+/**
+ * Sum of the table's Est./mo column: priced rows only. Unpriced rows are counted, never added as 0. A group in
+ * fallback or reverted saves 0 now (F9): it adds 0 to the total and its forecast is returned apart.
+ */
+export function summarizeSavings(rows: GroupRow[]): SavingsSummary {
   let total = 0;
   let priced = 0;
   let unpriced = 0;
+  let paused = 0;
+  let expected = 0;
+  let expectedPriced = 0;
   for (const r of rows) {
-    if (r.savingsUnknown) unpriced += 1;
-    else if (r.monthlySavings !== null && r.monthlySavings !== undefined) {
-      total += r.monthlySavings;
+    const has = !r.savingsUnknown && r.monthlySavings !== null && r.monthlySavings !== undefined;
+    if (savingsPauseLabel(r.state)) {
+      paused += 1;
+      priced += 1;
+      if (has) {
+        expected += r.monthlySavings as number;
+        expectedPriced += 1;
+      }
+    } else if (r.savingsUnknown) unpriced += 1;
+    else if (has) {
+      total += r.monthlySavings as number;
       priced += 1;
     }
   }
-  return { total: priced > 0 ? total : null, unpriced };
+  return { total: priced > 0 ? total : null, unpriced, paused, expectedPaused: expectedPriced > 0 ? expected : null };
 }
 
 interface KpiStripProps {
@@ -49,7 +74,8 @@ const Kpi: React.FC<{ label: string; icon: string; iconClass: string; children: 
 );
 /** Three figures only, each with its label (design-ux-ops.md §2.2, FR-UI-05). */
 export const KpiStrip: React.FC<KpiStripProps> = ({ rows, partial, accruingNotFinal, cost }) => {
-  const { total, unpriced } = summarizeSavings(rows);
+  const { total, unpriced, paused, expectedPaused } = summarizeSavings(rows);
+  const pausedNames = rows.filter(r => savingsPauseLabel(r.state)).map(r => r.name);
   const suffix = partial ? ' (partial)' : '';
   return (
     <>
@@ -61,6 +87,12 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ rows, partial, accruingNotFi
           <>
             Forecast for the groups listed. Measured savings are in the cost card below and on the Analytics tab.
             {unpriced > 0 && <span className="block">{`${unpriced} ${unpriced === 1 ? 'group' : 'groups'} not priced`}</span>}
+            {paused > 0 && (
+              <span className="block" data-testid="kpi-paused">
+                {`Paused: ${paused} ${paused === 1 ? 'group' : 'groups'} in fallback or reverted, counted as USD 0.`}
+                {expectedPaused !== null && ` ${expectedBackOnSpot(formatMoney(expectedPaused, 'USD'))} (not included).`}
+              </span>
+            )}
           </>
         }
         icon="mdi:piggy-bank-outline"
@@ -93,6 +125,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ rows, partial, accruingNotFi
           currency={cost.data?.currency}
           ledger={cost.data?.ledger}
           loading={cost.isLoading}
+          paused={pausedNames}
         />
       </div>
     )}

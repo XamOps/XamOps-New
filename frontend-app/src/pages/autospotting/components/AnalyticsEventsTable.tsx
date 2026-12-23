@@ -1,6 +1,6 @@
 /**
  * The Analytics "Events" sub-tab: the received events for the range, 25 per page with Previous and Next. Times
- * are IST. "Type not recorded" and "No instance (launch failed)" are muted: they say the value was not recorded.
+ * are IST. Clicking a row opens its full details. "Type not recorded" and "No instance (launch failed)" are muted: they say the value was not recorded.
  */
 import React, { useEffect, useState } from 'react';
 import { useAnalyticsEvents } from '../../../hooks/autospotting/useAnalyticsEvents';
@@ -16,7 +16,9 @@ const AnalyticsEventsTable: React.FC<{ accountId: number | null; from: string; t
   accountId, from, to, onTotal,
 }) => {
   const [page, setPage] = useState(0);
+  const [openId, setOpenId] = useState<number | null>(null);
   useEffect(() => setPage(0), [from, to, accountId]);
+  useEffect(() => setOpenId(null), [page, from, to, accountId]);
   const q = useAnalyticsEvents(accountId, from, to, page, EVENTS_PAGE_SIZE);
   const total = q.data?.total;
   useEffect(() => {
@@ -59,16 +61,55 @@ const AnalyticsEventsTable: React.FC<{ accountId: number | null; from: string; t
             </tr>
           </thead>
           <tbody>
-            {items.map(e => (
-              <tr key={e.id} className={TR}>
-                <td className={TD}>{istText(e.occurredAt)}</td>
-                <td className={TD}>{e.groupKey}</td>
-                <td className={TD}>{e.outcome}</td>
-                <td className={TD}>{e.instanceId ?? ''}</td>
-                <td className={TD}><Cell value={e.instanceType} /></td>
-                <td className={TD}><Cell value={e.zone} /></td>
-              </tr>
-            ))}
+            {items.map(e => {
+              const open = openId === e.id;
+              return (
+                <React.Fragment key={e.id}>
+                  <tr className={`${TR} cursor-pointer`} onClick={() => setOpenId(open ? null : e.id)}>
+                    <td className={TD}>
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        aria-label={`Details of ${e.outcome} at ${istText(e.occurredAt)}`}
+                        onClick={ev => { ev.stopPropagation(); setOpenId(open ? null : e.id); }}
+                        className="rounded text-left hover:text-indigo-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+                      >
+                        {istText(e.occurredAt)}
+                      </button>
+                    </td>
+                    <td className={TD}>{e.groupKey}</td>
+                    <td className={TD}>{e.outcome}</td>
+                    <td className={TD}>{e.instanceId ?? ''}</td>
+                    <td className={TD}><Cell value={e.instanceType} /></td>
+                    <td className={TD}><Cell value={e.zone} /></td>
+                  </tr>
+                  {open && (
+                    <tr className="bg-indigo-50/40">
+                      <td colSpan={6} className={`${TD} text-[12px]`}>
+                        <dl role="region" aria-label="Event details" className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
+                          {([
+                            ['Event type', e.eventType],
+                            ['Outcome', e.outcome],
+                            ['Time (IST)', istText(e.occurredAt)],
+                            ['Group', e.groupKey],
+                            ['Instance', e.instanceId ?? 'None'],
+                            ['Instance type', e.instanceType ?? 'Type not recorded'],
+                            ['Zone', e.zone ?? 'Zone not recorded'],
+                            ['Lifecycle', e.lifecycle ?? 'Not recorded'],
+                            ['Source', e.source],
+                          ] as const).map(([k, v]) => (
+                            <div key={k}>
+                              <dt className={`text-[11px] font-semibold uppercase tracking-wide ${MUTED}`}>{k}</dt>
+                              <dd><Cell value={v} /></dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
+              );
+            })}
           </tbody>
         </table>
       )}

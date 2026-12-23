@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { installFetch, renderWithProviders } from '../../__tests__/helpers';
 import AnalyticsView from '../AnalyticsView';
-import ActivityView from '../ActivityView';
+import ActivityView, { groupOperations } from '../ActivityView';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -165,5 +165,37 @@ describe('ActivityView', () => {
     renderWithProviders(<ActivityView accountId={7} groupId="g-1" />);
     await screen.findByText('No activity in this range.');
     expect(fx.calls[0].url).toContain('groupId=g-1');
+  });
+  it('F10: shows one row per operation that expands to every audit step', async () => {
+    const step = (id: number, action: string, at: string, over: Record<string, unknown> = {}) => ({
+      ...audit(id), eventType: 'OPERATION', actorType: 'SYSTEM', groupId: 'g-1', groupKey: 'ap-south-1/sl', action, occurredAt: at, ...over,
+    });
+    installFetch([{ match: /\/accounts\/7\/audit/, responses: [{ body: [
+      step(6, 'FALLBACK_ENTER', '2026-12-23T09:57:30Z'),
+      step(5, 'FALLBACK_APPLIED', '2026-12-23T09:57:20Z'),
+      step(4, 'FALLBACK', '2026-12-23T09:57:10Z'),
+      step(3, 'FALLBACK QUEUED', '2026-12-23T09:57:00Z'),
+      step(2, 'OP_ENABLE_VERIFIED', '2026-12-22T07:00:30Z', { operationId: 'op-1' }),
+      step(1, 'ENABLE', '2026-12-22T07:00:00Z', { operationId: 'op-1' }),
+    ] }] }]);
+    renderWithProviders(<ActivityView accountId={7} />);
+    const fallback = await screen.findByRole('button', { name: '4 steps' });
+    expect(screen.getByRole('button', { name: '2 steps' })).toBeInTheDocument();
+    expect(screen.getAllByRole('row')).toHaveLength(3);
+    expect(screen.queryByText('FALLBACK_APPLIED')).not.toBeInTheDocument();
+    await userEvent.click(fallback);
+    expect(fallback).toHaveAttribute('aria-expanded', 'true');
+    const steps = screen.getAllByTestId('activity-step');
+    expect(steps.map(s => within(s).getAllByRole('cell')[1].firstChild?.textContent)).toEqual(
+      ['FALLBACK QUEUED', 'FALLBACK', 'FALLBACK_APPLIED', 'FALLBACK_ENTER']);
+    expect(steps[0]).toHaveTextContent('OPERATION');
+  });
+  it('F10: groups ENABLE and OP_ENABLE_VERIFIED of one group into one operation, newest first', () => {
+    const ops = groupOperations([
+      { ...audit(2, 'FAILED'), groupKey: 'g', action: 'OP_ENABLE_VERIFIED' },
+      { ...audit(1), groupKey: 'g', action: 'ENABLE' },
+    ]);
+    expect(ops).toHaveLength(1);
+    expect(ops[0].steps.map(s => s.id)).toEqual([2, 1]);
   });
 });

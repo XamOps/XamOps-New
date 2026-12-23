@@ -5,6 +5,7 @@ import { formatMoney, NOT_PRICED } from '../../../utils/formatMoney';
 import { Icon } from '@iconify/react';
 import { COST_EXPLANATION } from './CostFigures';
 import StateBadge from './StateBadge';
+import { expectedBackOnSpot, savingsPauseLabel } from './savingsPause';
 import { CARD, MUTED, TABLE, TD as TD_BASE, TH as TH_BASE, THEAD_ROW } from './theme';
 /** Tighter horizontal padding than the page tables, (the detail drawer overlays the page). */
 const TH = TH_BASE.replace('px-5', 'px-3 first:pl-5 last:pr-5');
@@ -12,9 +13,10 @@ const TD = TD_BASE.replace('px-5', 'px-3 first:pl-5 last:pr-5');
 
 export const rowKey = (r: GroupRow): string => r.id ?? `${r.location}/${r.groupKey}`;
 
-/** Estimated savings descending; unpriced and empty rows last. */
+/** Estimated savings descending; unpriced and empty rows last. A paused group (fallback, reverted) saves 0 now. */
 export function sortRows(rows: GroupRow[], dir: 'desc' | 'asc' = 'desc'): GroupRow[] {
-  const val = (r: GroupRow) => (r.monthlySavings === null || r.monthlySavings === undefined ? null : r.monthlySavings);
+  const val = (r: GroupRow) =>
+    savingsPauseLabel(r.state) ? 0 : r.monthlySavings === null || r.monthlySavings === undefined ? null : r.monthlySavings;
   return [...rows].sort((a, b) => {
     const av = val(a);
     const bv = val(b);
@@ -196,6 +198,15 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
                   </td>
                 </>
               )}
+              {savingsPauseLabel(r.state) ? (
+                <td className={`${TD} text-right tabular-nums`} data-testid="est-paused">
+                  <span className={`font-semibold ${MUTED}`}>{formatMoney(0, 'USD')}</span>
+                  <span className="block text-[11px] font-semibold text-amber-800">{savingsPauseLabel(r.state)}</span>
+                  {!r.savingsUnknown && r.monthlySavings !== null && r.monthlySavings !== undefined && (
+                    <span className={`block text-[11px] ${MUTED}`}>{expectedBackOnSpot(formatMoney(r.monthlySavings, 'USD'))}</span>
+                  )}
+                </td>
+              ) : (
               <td className={`${TD} text-right font-semibold tabular-nums ${!r.savingsUnknown && r.monthlySavings ? 'text-emerald-700' : MUTED}`}>
                 {r.savingsUnknown
                   ? NOT_PRICED
@@ -203,6 +214,7 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
                     ? '--'
                     : formatMoney(r.monthlySavings, 'USD')}
               </td>
+              )}
             </tr>
           );
         })}

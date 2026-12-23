@@ -27,7 +27,17 @@ interface CostFiguresProps {
   ledger?: CostLedger | null;
   loading?: boolean;
   title?: string;
+  /** Groups in fallback or reverted (F9): they save 0 now; named under the figures. */
+  paused?: string[];
 }
+
+/** The F9 note: these groups run no Spot now, so they add nothing to savings from now on. */
+export const PausedSavingsNote: React.FC<{ names: string[] }> = ({ names }) =>
+  names.length === 0 ? null : (
+    <p className="mt-2 text-[12px] font-semibold text-amber-800" data-testid="paused-savings">
+      {`Paused: in fallback or reverted: ${names.join(', ')}. ${names.length === 1 ? 'This group saves' : 'These groups save'} USD 0 now; the figures count only hours already run on Spot.`}
+    </p>
+  );
 
 const Cell: React.FC<{ label: string; children: React.ReactNode; sub?: React.ReactNode }> = ({ label, children, sub }) => (
   <div className="min-w-0">
@@ -42,7 +52,7 @@ const Cell: React.FC<{ label: string; children: React.ReactNode; sub?: React.Rea
  * Estimate; an unknown price shows "Not priced" with the reason, never 0. The ledger figure (billing) is shown
  * apart with its own label.
  */
-export const CostFigures: React.FC<CostFiguresProps> = ({ periods, currency = 'USD', ledger, loading, title }) => {
+export const CostFigures: React.FC<CostFiguresProps> = ({ periods, currency = 'USD', ledger, loading, title, paused = [] }) => {
   const [period, setPeriod] = useState<CostPeriod>('MONTH_TO_DATE');
   const fig = periods?.[period];
   const priced = fig?.status === 'PRICED';
@@ -94,6 +104,7 @@ export const CostFigures: React.FC<CostFiguresProps> = ({ periods, currency = 'U
         </dl>
       )}
       {priced && reason && <p className={`mt-2 ${MUTED}`}>{reason}</p>}
+      <PausedSavingsNote names={paused} />
       <p className={`mt-3 ${MUTED}`}>{COST_EXPLANATION}</p>
       {ledger?.enabled && (
         <p className="mt-2 text-[12px] text-[rgba(0,0,0,0.7)]" data-testid="cost-ledger">

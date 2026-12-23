@@ -131,4 +131,27 @@ describe('AnalyticsInsightsPanel', () => {
     render(<AnalyticsInsightsPanel data={data({ eventsDelivered: false })} />);
     expect(screen.getByText(/No events have been delivered by AWS/)).toBeInTheDocument();
   });
+  it('F9: the Estimated savings card names groups in fallback as saving USD 0 now', () => {
+    render(<AnalyticsInsightsPanel data={data({ groups: [{ groupId: 'g1', groupKey: 'ap-south-1/sl', state: 'FALLBACK', instanceTypes: ['c6i.large'],
+      spotNow: 0, onDemandNow: 2, lastInterruptionAt: null, inFallback: true }] })} />);
+    expect(screen.getByText(/Paused: in fallback or reverted: ap-south-1\/sl, saving USD 0 now\./)).toBeInTheDocument();
+  });
+  it('F12: clicking a heatmap cell opens its events, clicking again closes; a rebalance-only cell opens its counts', async () => {
+    render(<Heatmap cells={[
+      { instanceType: 'c5a.large', zone: 'ap-south-1a', interruptions: 3, rebalance: 1,
+        events: [{ occurredAt: '2026-12-22T13:13:00Z', eventType: 'INTERRUPTION_WARNING', outcome: 'Interruption warning', instanceId: 'i-1' }] },
+      { instanceType: 'c5a.large', zone: 'ap-south-1b', interruptions: 0, rebalance: 2 },
+    ]} />);
+    expect(screen.queryByText(/hover for rebalance/i)).not.toBeInTheDocument();
+    const cell = screen.getByTitle(/^c5a\.large in ap-south-1a: 3 interruptions, 1 rebalance/);
+    expect(cell).toHaveTextContent('+1 rebalance');
+    expect(screen.queryByRole('region', { name: 'Cell events' })).not.toBeInTheDocument();
+    await userEvent.click(cell);
+    expect(cell).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('region', { name: 'Cell events' })).toHaveTextContent('Interruption warning (i-1)');
+    await userEvent.click(cell);
+    expect(screen.queryByRole('region', { name: 'Cell events' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTitle(/^c5a\.large in ap-south-1b/));
+    expect(screen.getByRole('region', { name: 'Cell events' })).toHaveTextContent('0 interruptions and 2 rebalance recommendations');
+  });
 });
