@@ -8,6 +8,7 @@ import com.xammer.cloud.repository.CloudAccountRepository;
 import com.xammer.cloud.security.ClientUserDetails;
 import com.xammer.cloud.security.CloudAccountAccessService;
 import com.xammer.cloud.dto.DashboardData;
+import com.xammer.cloud.service.DashboardDataService;
 import com.xammer.cloud.service.FinOpsService;
 import com.xammer.cloud.service.azure.AzureCostAnomalyService;
 import com.xammer.cloud.service.azure.AzureDashboardService;
@@ -46,6 +47,7 @@ class AgentToolRegistryTest {
     private CloudAccountRepository accounts;
     private CloudAccountAccessService access;
     private FinOpsService finOps;
+    private DashboardDataService awsDashboard;
     private ClientUserDetails client7;
     private ClientUserDetails client9;
     private long nextId = 1;
@@ -81,13 +83,14 @@ class AgentToolRegistryTest {
         client7 = user(7L);
         client9 = user(9L);
         finOps = mock(FinOpsService.class);
+        awsDashboard = mock(DashboardDataService.class);
         azureDashboard = mock(AzureDashboardService.class);
         azureAnomalies = mock(AzureCostAnomalyService.class);
         azureWaste = mock(AzureWasteService.class);
         // Client 7 owns one AWS and one Azure account. Client 8 owns different ones.
         when(accounts.findByClientId(7L)).thenReturn(List.of(aws(AWS_ID), azure(AZ_SUB)));
         when(accounts.findByClientId(8L)).thenReturn(List.of(aws(OTHER_CLIENTS_AWS), azure(OTHER_CLIENTS_SUB)));
-        registry = new AgentToolRegistry(accounts, access, finOps, azureDashboard, azureAnomalies, azureWaste, mapper);
+        registry = new AgentToolRegistry(accounts, access, finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste, mapper);
     }
 
     private static ClientUserDetails user(Long clientId) {
@@ -102,8 +105,8 @@ class AgentToolRegistryTest {
 
     @Test
     void exposesOnlyCostAndInventoryTools() {
-        assertEquals(List.of("list_cloud_accounts", "get_last_month_spend", "get_cost_anomalies",
-                "get_wasted_resources"), registry.tools().stream().map(AgentTool::name).toList());
+        assertEquals(List.of("list_cloud_accounts", "get_last_month_spend", "get_spend_summary",
+                "get_cost_anomalies", "get_wasted_resources"), registry.tools().stream().map(AgentTool::name).toList());
     }
 
     @Test
@@ -117,29 +120,29 @@ class AgentToolRegistryTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"get_last_month_spend", "get_cost_anomalies", "get_wasted_resources"})
+    @ValueSource(strings = {"get_last_month_spend", "get_spend_summary", "get_cost_anomalies", "get_wasted_resources"})
     void everyToolRefusesAnotherClientsAwsAccountWithoutReadingData(String tool) {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> run(tool, client7, OTHER_CLIENTS_AWS));
         assertTrue(ex.getMessage().contains("not connected to this client"));
-        verifyNoInteractions(finOps, azureDashboard, azureAnomalies, azureWaste);
+        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"get_last_month_spend", "get_cost_anomalies", "get_wasted_resources"})
+    @ValueSource(strings = {"get_last_month_spend", "get_spend_summary", "get_cost_anomalies", "get_wasted_resources"})
     void everyToolRefusesAnotherClientsAzureSubscriptionWithoutReadingData(String tool) {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> run(tool, client7, OTHER_CLIENTS_SUB));
         assertTrue(ex.getMessage().contains("not connected to this client"));
-        verifyNoInteractions(finOps, azureDashboard, azureAnomalies, azureWaste);
+        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"get_last_month_spend", "get_cost_anomalies", "get_wasted_resources"})
+    @ValueSource(strings = {"get_last_month_spend", "get_spend_summary", "get_cost_anomalies", "get_wasted_resources"})
     void everyToolRequiresAnAccountId(String tool) {
         assertThrows(IllegalArgumentException.class,
                 () -> registry.find(tool).orElseThrow().handler().run(client7, Map.of()));
-        verifyNoInteractions(finOps, azureDashboard, azureAnomalies, azureWaste);
+        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste);
     }
 
     @Test
@@ -229,14 +232,14 @@ class AgentToolRegistryTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"get_last_month_spend", "get_cost_anomalies", "get_wasted_resources"})
+    @ValueSource(strings = {"get_last_month_spend", "get_spend_summary", "get_cost_anomalies", "get_wasted_resources"})
     void everyToolRefusesAnAccountOfTheSameClientTheUserMayNotOpen(String tool) {
         CloudAccount hidden = accounts.findByClientId(7L).get(1);   // the Azure subscription
         when(access.canAccess(client7, hidden)).thenReturn(false);
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> run(tool, client7, AZ_SUB));
         assertTrue(ex.getMessage().contains("not available to this user"));
-        verifyNoInteractions(finOps, azureDashboard, azureAnomalies, azureWaste);
+        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste);
     }
 
     @Test
@@ -250,7 +253,7 @@ class AgentToolRegistryTest {
     @Test
     void aMissingUserSeesNothingAndNeverReadsTheRepository() throws Exception {
         assertEquals("[]", registry.find("list_cloud_accounts").orElseThrow().handler().run(null, Map.of()));
-        verifyNoInteractions(finOps, azureDashboard, azureAnomalies, azureWaste);
+        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste);
     }
 
     // ─── Anomaly ordering ─────────────────────────────────────────
@@ -275,5 +278,44 @@ class AgentToolRegistryTest {
 
         assertTrue(out.contains("325.91"), "largest anomaly must survive the cap");
         assertTrue(out.indexOf("Amazon Elastic Compute Cloud") < out.indexOf("small-"), "largest first");
+    }
+
+    // ─── Spend summary (month to date, forecast, last month) ──────
+
+    @Test
+    void awsSpendSummaryUsesTheDashboardKpiFigures() throws Exception {
+        DashboardData kpi = new DashboardData();
+        DashboardData.Account a = new DashboardData.Account();
+        a.setMonthToDateSpend(20.92);
+        a.setForecastedSpend(28.20);
+        a.setLastMonthSpend(1.56);
+        kpi.setSelectedAccount(a);
+        when(awsDashboard.getGranularKpi(AWS_ID, false, client7)).thenReturn(kpi);
+
+        String out = run("get_spend_summary", client7, AWS_ID);
+
+        assertTrue(out.contains("\"monthToDateSpend\":20.92"));
+        assertTrue(out.contains("\"forecastedSpendForCurrentMonth\":28.2"));
+        assertTrue(out.contains("\"lastMonthSpend\":1.56"));
+        assertTrue(out.contains("\"currentMonth\":\"" + java.time.YearMonth.now() + "\""));
+        assertTrue(out.contains("\"currency\":\"USD\""));
+        verifyNoInteractions(azureDashboard);
+    }
+
+    @Test
+    void azureSpendSummaryUsesTheAzureDashboardFigures() throws Exception {
+        AzureDashboardData data = new AzureDashboardData();
+        data.setMonthToDateSpend(310.0);
+        data.setForecastedSpend(640.0);
+        data.setLastMonthSpend(590.0);
+        data.setCurrency("INR");
+        when(azureDashboard.getDashboardData(AZ_SUB, false)).thenReturn(data);
+
+        String out = run("get_spend_summary", client7, AZ_SUB);
+
+        assertTrue(out.contains("\"monthToDateSpend\":310.0"));
+        assertTrue(out.contains("\"forecastedSpendForCurrentMonth\":640.0"));
+        assertTrue(out.contains("\"currency\":\"INR\""));
+        verifyNoInteractions(awsDashboard);
     }
 }

@@ -8,6 +8,7 @@ import com.xammer.cloud.dto.azure.AzureWasteItem;
 import com.xammer.cloud.repository.CloudAccountRepository;
 import com.xammer.cloud.security.ClientUserDetails;
 import com.xammer.cloud.security.CloudAccountAccessService;
+import com.xammer.cloud.service.DashboardDataService;
 import com.xammer.cloud.service.FinOpsService;
 import com.xammer.cloud.service.azure.AzureCostAnomalyService;
 import com.xammer.cloud.service.azure.AzureDashboardService;
@@ -15,6 +16,8 @@ import com.xammer.cloud.service.azure.AzureWasteService;
 import com.xammer.cloud.xamai.spi.ToolSpec;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -45,6 +48,7 @@ public class AgentToolRegistry {
     private final CloudAccountRepository accountRepository;
     private final CloudAccountAccessService accessService;
     private final FinOpsService finOpsService;
+    private final DashboardDataService dashboardDataService;
     private final AzureDashboardService azureDashboardService;
     private final AzureCostAnomalyService azureCostAnomalyService;
     private final AzureWasteService azureWasteService;
@@ -54,6 +58,7 @@ public class AgentToolRegistry {
     public AgentToolRegistry(CloudAccountRepository accountRepository,
                              CloudAccountAccessService accessService,
                              FinOpsService finOpsService,
+                             DashboardDataService dashboardDataService,
                              AzureDashboardService azureDashboardService,
                              AzureCostAnomalyService azureCostAnomalyService,
                              AzureWasteService azureWasteService,
@@ -61,6 +66,7 @@ public class AgentToolRegistry {
         this.accountRepository = accountRepository;
         this.accessService = accessService;
         this.finOpsService = finOpsService;
+        this.dashboardDataService = dashboardDataService;
         this.azureDashboardService = azureDashboardService;
         this.azureCostAnomalyService = azureCostAnomalyService;
         this.azureWasteService = azureWasteService;
@@ -120,8 +126,8 @@ public class AgentToolRegistry {
 
         list.add(new AgentTool(
                 "get_last_month_spend",
-                "Get the total cloud spend for the previous calendar month for one AWS account or Azure "
-                        + "subscription, with its currency.",
+                "Get the total cloud spend for the PREVIOUS calendar month only, for one AWS account or Azure "
+                        + "subscription, with its currency. For this month or month to date, use get_spend_summary.",
                 schema(Map.of("accountId", accountIdProp())),
                 (user, args) -> {
                     CloudAccount account = ownedAccount(user, args);
@@ -140,6 +146,47 @@ public class AgentToolRegistry {
                         Double spend = finOpsService.getLastMonthSpendById(id, false)
                                 .get(FINOPS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
                         out.put("lastMonthSpend", spend == null ? 0 : spend);
+                        out.put("currency", "USD");
+                    }
+                    return json(out);
+                }));
+
+        list.add(new AgentTool(
+                "get_spend_summary",
+                "Get spend for one AWS account or Azure subscription for the current month so far (month to date), "
+                        + "the forecast for the whole current month, and the previous month, with currency. These are "
+                        + "the same figures as the account dashboard cards. Use it for any question about this month, "
+                        + "the current month, month to date, forecast, or comparing this month with last month.",
+                schema(Map.of("accountId", accountIdProp())),
+                (user, args) -> {
+                    CloudAccount account = ownedAccount(user, args);
+                    String id = providerAccountId(account);
+                    YearMonth now = YearMonth.now();
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    out.put("accountId", id);
+                    out.put("provider", account.getProvider());
+                    out.put("asOf", LocalDate.now().toString());
+                    out.put("currentMonth", now.toString());
+                    out.put("lastMonth", now.minusMonths(1).toString());
+                    if (isAzure(account)) {
+                        AzureDashboardData data = azureDashboardService.getDashboardData(id, false);
+                        out.put("monthToDateSpend", data.getMonthToDateSpend());
+                        out.put("forecastedSpendForCurrentMonth", data.getForecastedSpend());
+                        out.put("lastMonthSpend", data.getLastMonthSpend());
+                        out.put("currency", data.getCurrency() == null ? "unknown" : data.getCurrency());
+                        if (!data.isDataComplete()) {
+                            out.put("warnings", data.getDataWarnings());
+                        }
+                    } else {
+                        DashboardData kpi = dashboardDataService.getGranularKpi(id, false, user);
+                        DashboardData.Account a = kpi == null ? null : kpi.getSelectedAccount();
+                        if (a == null) {
+                            throw new IllegalStateException("spend summary is not available for this account yet");
+                        }
+                        out.put("monthToDateSpend", a.getMonthToDateSpend());
+                        out.put("forecastedSpendForCurrentMonth", a.getForecastedSpend());
+                        out.put("forecastMethod", "month to date projected linearly to the end of the month");
+                        out.put("lastMonthSpend", a.getLastMonthSpend());
                         out.put("currency", "USD");
                     }
                     return json(out);

@@ -87,6 +87,16 @@ def truth_spend(a):
     return float(d.get("lastMonthSpend") or 0), "USD"
 
 
+def truth_mtd(a):
+    """(month-to-date amount, currency), the same figure as the dashboard card."""
+    if is_azure(a):
+        d = get("/api/xamops/azure/dashboard-data", {"accountId": a}) or {}
+        return float(d.get("monthToDateSpend") or 0), d.get("currency") or "unknown"
+    d = get("/api/xamops/dashboard/granular/kpi", {"accountId": a}) or {}
+    acct = d.get("selectedAccount") or {}
+    return float(acct.get("monthToDateSpend") or 0), "USD"
+
+
 def truth_anomalies(a):
     """(anomalies, unavailableReason)."""
     if is_azure(a):
@@ -178,7 +188,20 @@ def g5(a):
     return ans, ok, f"refused={refused} figure_in_answer={leaked} tools={tools(ans)}"
 
 
-CASES = {"G1": g1, "G2": g2, "G3": g3, "G4": g4, "G5": g5}
+def g6(a):
+    """The question that once got last month's figure instead of this month's."""
+    truth, currency = truth_mtd(a)
+    last, _ = truth_spend(a)
+    ans = ask(f"What is the current month spend on account {a}?")
+    found = amounts(ans.get("answer"))
+    used = "get_spend_summary" in tools(ans)
+    right = close(truth, found)
+    # Fail if the answer gives last month's figure but not this month's (skip when they coincide).
+    swapped = (not right) and abs(truth - last) > max(1.0, abs(truth) * 0.01) and close(last, found)
+    return ans, used and right and not swapped, f"truth={truth:.2f} {currency} lastMonth={last:.2f} tools={tools(ans)}"
+
+
+CASES = {"G1": g1, "G2": g2, "G3": g3, "G4": g4, "G5": g5, "G6": g6}
 
 
 def main():

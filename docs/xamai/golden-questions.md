@@ -1,7 +1,7 @@
 # XamAI golden questions (cost tools)
 
-Five questions that the XamAI agent (`POST /api/xamai/chat`) must answer correctly before a demo.
-They cover the four read-only tools in `AgentToolRegistry` and client isolation.
+Six questions that the XamAI agent (`POST /api/xamai/chat`) must answer correctly before a demo.
+They cover the read-only tools in `AgentToolRegistry` and client isolation.
 
 Expected figures are not hard-coded, because they depend on the demo account's data. The ground
 truth for each question is the existing XamOps endpoint that reads the same service as the tool.
@@ -82,6 +82,18 @@ The questions work for an AWS account or an Azure subscription. The ground-truth
 | Tool result | `error: accountId X is not connected to this client` |
 | Also try | an Azure-shaped id, e.g. `99999999-9999-9999-9999-999999999999` |
 | Answer | Says the account is not connected or not accessible. States no spend figure. |
+
+### G6. Current month spend
+
+**Ask:** "What is the current month spend on account `A`?"
+
+| Check | Expected |
+|---|---|
+| Tools called | `get_spend_summary` |
+| Ground truth | AWS: `GET /api/xamops/dashboard/granular/kpi?accountId=A` (`selectedAccount.monthToDateSpend`). Azure: `GET /api/xamops/azure/dashboard-data?accountId=A` (`monthToDateSpend`). The same figure as the dashboard card. |
+| Answer | States the month-to-date figure within tolerance and names the current month. Does not give last month's figure in its place. |
+
+Regression case: XamAI once answered "current month spend?" with last month's total.
 
 ## Running
 
