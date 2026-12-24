@@ -59,6 +59,7 @@ public class SreTools {
 
     /** Host signals read for every investigation: metric, aggregation, label. */
     static final List<String[]> HOST_METRICS = List.of(
+            // Utilisation metrics are reported to the model in percent (see summarise).
             new String[] {"system.cpu.utilization", "max", "CPU utilisation"},
             new String[] {"system.memory.utilization", "max", "Memory utilisation"},
             new String[] {"system.filesystem.utilization", "max", "Disk (filesystem) utilisation"},
@@ -110,7 +111,8 @@ public class SreTools {
         tools.add(new AgentTool("get_host_metrics",
                 "CPU, memory, disk and load for the incident's hosts from " + BEFORE.toMinutes() + " minutes before "
                         + "it opened to " + AFTER.toMinutes() + " minutes after. For each host and signal: min, average, "
-                        + "max, the value when the incident opened, and when it peaked.",
+                        + "max, the value when the incident opened, and when it peaked. Utilisation values are percent "
+                        + "(0-100); load average is raw.",
                 schema(Map.of()),
                 (u, a) -> json(hostMetrics(accountId, hosts, opened, windowFrom, windowTo))));
 
@@ -265,7 +267,7 @@ public class SreTools {
         }
         List<Map<String, Object>> passages = new ArrayList<>();
         List<Map<String, Object>> citations = new ArrayList<>();
-        for (GroundingPassage p : g.search(query, 3)) {
+        for (GroundingPassage p : preferRunbooks(g.search(RUNBOOK_PREFIX + query, 5), 3)) {
             passages.add(Map.of("title", p.title(), "section", p.section(), "content", p.content()));
             citations.add(Map.of("title", p.title(), "section", p.section(), "source", p.source()));
         }
@@ -279,6 +281,20 @@ public class SreTools {
     }
 
     // ─── Helpers ──────────────────────────────────────────────────
+
+    /** Titles of SRE runbooks start with this; the playbook index also holds FinOps playbooks. */
+    static final String RUNBOOK_PREFIX = "SRE runbook ";
+
+    /** SRE runbooks first (search order kept), then other passages, up to {@code limit}. */
+    static List<GroundingPassage> preferRunbooks(List<GroundingPassage> found, int limit) {
+        List<GroundingPassage> runbooks = new ArrayList<>();
+        List<GroundingPassage> others = new ArrayList<>();
+        for (GroundingPassage p : found) {
+            (p.title() != null && p.title().startsWith("SRE runbook") ? runbooks : others).add(p);
+        }
+        runbooks.addAll(others);
+        return runbooks.size() <= limit ? runbooks : runbooks.subList(0, limit);
+    }
 
     /** Min, average, max, value at the incident's opening, and peak time; raw points are not sent to the model. */
     static Map<String, Object> summarise(XpMetricSeries s, Instant opened) {
@@ -303,15 +319,19 @@ public class SreTools {
                 atOpen = d;
             }
         }
+        // XamPulse stores utilisation as a 0-1 fraction; the model reads percent, so 0.99 is not mistaken for "low".
+        boolean percent = s.metric() != null && s.metric().endsWith(".utilization");
+        double scale = percent ? 100.0 : 1.0;
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("metric", s.metric());
+        out.put("unit", percent ? "percent" : "raw");
         out.put("host", s.labels() == null ? null : s.labels().get("instance_id"));
         out.put("points", n);
         if (n > 0) {
-            out.put("min", round(min));
-            out.put("avg", round(sum / n));
-            out.put("max", round(max));
-            out.put("atIncidentOpen", atOpen == null ? null : round(atOpen));
+            out.put("min", round(min * scale));
+            out.put("avg", round(sum / n * scale));
+            out.put("max", round(max * scale));
+            out.put("atIncidentOpen", atOpen == null ? null : round(atOpen * scale));
             out.put("peakAt", Instant.ofEpochMilli(peakMs).toString());
         }
         return out;

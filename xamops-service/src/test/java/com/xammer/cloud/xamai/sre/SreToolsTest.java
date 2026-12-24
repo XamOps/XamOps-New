@@ -156,19 +156,48 @@ class SreToolsTest {
     @Test
     void metricsAreSummarisedNotSentAsRawPoints() {
         List<Object[]> points = new ArrayList<>();
-        points.add(new Object[] {OPENED.minusSeconds(120).toEpochMilli(), 40.0});
-        points.add(new Object[] {OPENED.toEpochMilli(), 92.5});
-        points.add(new Object[] {OPENED.plusSeconds(60).toEpochMilli(), 98.0});
+        points.add(new Object[] {OPENED.minusSeconds(120).toEpochMilli(), 0.40});
+        points.add(new Object[] {OPENED.toEpochMilli(), 0.925});
+        points.add(new Object[] {OPENED.plusSeconds(60).toEpochMilli(), 0.98});
         points.add(new Object[] {OPENED.plusSeconds(120).toEpochMilli(), null});
         Map<String, Object> s = SreTools.summarise(
                 new XpMetricSeries("system.cpu.utilization", Map.of("instance_id", "i-web-1"), points, null, null), OPENED);
 
         assertEquals(3, s.get("points"));
+        assertEquals("percent", s.get("unit"), "utilisation is a 0-1 fraction in XamPulse; the model gets percent");
         assertEquals(40.0, s.get("min"));
         assertEquals(98.0, s.get("max"));
         assertEquals(92.5, s.get("atIncidentOpen"));
         assertEquals(OPENED.plusSeconds(60).toString(), s.get("peakAt"));
         assertEquals("i-web-1", s.get("host"));
+    }
+
+    @Test
+    void nonUtilisationMetricsKeepTheirRawValues() {
+        List<Object[]> points = new ArrayList<>();
+        points.add(new Object[] {OPENED.toEpochMilli(), 3.5});
+        Map<String, Object> s = SreTools.summarise(
+                new XpMetricSeries("system.cpu.load_average.1m", Map.of("instance_id", "i-web-1"), points, null, null), OPENED);
+        assertEquals("raw", s.get("unit"));
+        assertEquals(3.5, s.get("max"));
+    }
+
+    @Test
+    void runbookSearchPrefersSreRunbooksOverFinOpsPlaybooks() throws Exception {
+        when(grounding.search("SRE runbook disk storage pressure", 5)).thenReturn(List.of(
+                new GroundingPassage("Storage spend spike", "How to check", "FinOps", "a"),
+                new GroundingPassage("SRE runbook - Disk filling up", "How to check", "du -xh", "b"),
+                new GroundingPassage("Storage spend spike", "Common causes", "FinOps", "c"),
+                new GroundingPassage("SRE runbook - Disk filling up", "Common causes", "logs", "d")));
+
+        String out = run(tools.forIncident(incident, NOW), "search_runbooks", Map.of("query", "disk storage pressure"));
+
+        int sre = out.indexOf("SRE runbook - Disk filling up");
+        int finops = out.indexOf("Storage spend spike");
+        assertTrue(sre >= 0 && sre < finops, "SRE runbooks come first");
+        assertEquals(3, SreTools.preferRunbooks(List.of(
+                new GroundingPassage("a", "", "", ""), new GroundingPassage("SRE runbook - x", "", "", ""),
+                new GroundingPassage("b", "", "", ""), new GroundingPassage("c", "", "", "")), 3).size());
     }
 
     @Test
@@ -191,7 +220,7 @@ class SreToolsTest {
 
     @Test
     void runbookSearchReturnsCitations() throws Exception {
-        when(grounding.search("high cpu", 3)).thenReturn(List.of(new GroundingPassage("High CPU on a host",
+        when(grounding.search("SRE runbook high cpu", 5)).thenReturn(List.of(new GroundingPassage("High CPU on a host",
                 "How to check", "Run top.", "docs/xamai/playbooks/sre-high-cpu.md#how-to-check")));
 
         String out = run(tools.forIncident(incident, NOW), "search_runbooks", Map.of("query", "high cpu"));
