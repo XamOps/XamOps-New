@@ -39,6 +39,8 @@ interface Message {
 }
 
 const MAX_CHARS = 2000;
+/** Earlier turns sent with each question so follow-ups ("what should we do about it?") have context. */
+const HISTORY_TURNS = 8;
 // The backend allows up to six model turns, each with a 120s read timeout; keep the client above that.
 const AGENT_TIMEOUT_MS = 150_000;
 
@@ -65,6 +67,11 @@ const AgentChatWidget: React.FC = () => {
   const send = async () => {
     const text = input.trim();
     if (!text || busy) return;
+    // Only real questions and answers; errors and blocked messages are not conversation.
+    const history = messages
+      .filter((m) => m.role === 'user' || m.role === 'assistant')
+      .slice(-HISTORY_TURNS)
+      .map((m) => ({ role: m.role, content: m.text }));
     setInput('');
     append({ role: 'user', text });
     setBusy(true);
@@ -72,7 +79,7 @@ const AgentChatWidget: React.FC = () => {
       const data = await apiFetchJson<AgentAnswer>('/api/xamai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, accountId: selectedAccountId }),
+        body: JSON.stringify({ message: text, accountId: selectedAccountId, history }),
         timeoutMs: AGENT_TIMEOUT_MS,
       });
       append({

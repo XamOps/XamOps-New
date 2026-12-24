@@ -45,6 +45,9 @@ public class XamAiService {
 
     static final int MAX_STEPS = 6;
     static final int MAX_MESSAGE_CHARS = 2_000;
+    /** Earlier turns the client may send for follow-up questions. Older turns are dropped. */
+    static final int MAX_HISTORY_TURNS = 8;
+    static final int MAX_HISTORY_CHARS = 8_000;
 
     static final String SYSTEM_PROMPT = """
             You are XamAI, the assistant inside XamOps. You answer questions about the user's cloud cost \
@@ -99,6 +102,9 @@ public class XamAiService {
      * @param blocked    true when the user's message itself was refused by the safety screen
      * @param protection name of the safety screen that checked this request, or null if none is configured
      */
+    /** One earlier turn of the conversation, as sent by the client. Untrusted input. */
+    public record Turn(String role, String content) {}
+
     /** A knowledge passage the answer drew on. */
     public record Source(String title, String section, String source) {}
 
@@ -118,6 +124,15 @@ public class XamAiService {
      *                          user may open it; otherwise it is ignored, so it can never widen access.
      */
     public AgentAnswer chat(ClientUserDetails user, String userMessage, String selectedAccountId) {
+        return chat(user, userMessage, selectedAccountId, List.of());
+    }
+
+    /**
+     * @param history earlier user and assistant turns, oldest first, so follow-ups like "what should we do about
+     *                it?" have context. Treated as untrusted: only user/assistant roles are kept, it is capped,
+     *                and it is screened like a document. If the screen flags it, it is dropped.
+     */
+    public AgentAnswer chat(ClientUserDetails user, String userMessage, String selectedAccountId, List<Turn> history) {
         if (userMessage == null || userMessage.isBlank()) {
             throw new IllegalArgumentException("message is required");
         }
@@ -151,6 +166,21 @@ public class XamAiService {
         registry.describeOwnedAccount(user, selectedAccountId).ifPresent(described ->
                 messages.add(ChatMessage.system("The user has selected " + described + ". When they say \"this account\" "
                         + "or do not name an account, use its account id. If they ask about another account, use that one.")));
+        List<ChatMessage> earlier = sanitiseHistory(history);
+        if (!earlier.isEmpty()) {
+            StringBuilder joined = new StringBuilder();
+            for (ChatMessage m : earlier) {
+                joined.append(m.role().name().toLowerCase()).append(": ").append(m.content()).append('\n');
+            }
+            String historyText = joined.toString();
+            Screen historyScreen = screen(safety, () -> safety.screenToolOutput(historyText).attackDetected());
+            if (historyScreen == Screen.CLEAN) {
+                messages.addAll(earlier);
+            } else {
+                log.warn("XamAI dropped conversation history: client={} reason={}",
+                        user == null ? null : user.getClientId(), historyScreen);
+            }
+        }
         messages.add(ChatMessage.user(trimmed));
 
         List<AgentStep> steps = new ArrayList<>();
@@ -190,6 +220,36 @@ public class XamAiService {
                 false,
                 protection,
                 List.copyOf(sources.values()));
+    }
+
+    /** Keeps the newest user/assistant turns within the caps; drops anything else (system, tool, blank). */
+    static List<ChatMessage> sanitiseHistory(List<Turn> history) {
+        if (history == null || history.isEmpty()) {
+            return List.of();
+        }
+        List<ChatMessage> kept = new ArrayList<>();
+        int chars = 0;
+        for (int i = history.size() - 1; i >= 0 && kept.size() < MAX_HISTORY_TURNS; i--) {
+            Turn t = history.get(i);
+            if (t == null || t.content() == null || t.content().isBlank() || t.role() == null) {
+                continue;
+            }
+            String content = t.content().length() > MAX_MESSAGE_CHARS
+                    ? t.content().substring(0, MAX_MESSAGE_CHARS) : t.content();
+            if (chars + content.length() > MAX_HISTORY_CHARS) {
+                break;
+            }
+            ChatMessage m = switch (t.role().toLowerCase()) {
+                case "user" -> ChatMessage.user(content);
+                case "assistant" -> ChatMessage.assistant(content, List.of());
+                default -> null;
+            };
+            if (m != null) {
+                kept.add(0, m);
+                chars += content.length();
+            }
+        }
+        return kept;
     }
 
     /** Reads the optional top-level "citations" array a tool may return (see AgentTool). */

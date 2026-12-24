@@ -29,7 +29,8 @@ public class XamAiController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Not signed in"));
         }
         try {
-            return ResponseEntity.ok(xamAiService.chat(user, request.message(), request.accountId()));
+            return ResponseEntity.ok(xamAiService.chat(user, request.message(), request.accountId(),
+                    request.history() == null ? java.util.List.of() : request.history()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (IllegalStateException e) {
@@ -41,6 +42,9 @@ public class XamAiController {
         }
     }
 
-    /** {@code accountId} is the account selected in the UI (AWS account id or Azure subscription id); optional. */
-    public record ChatRequest(String message, String accountId) {}
+    /**
+     * @param accountId the account selected in the UI (AWS account id or Azure subscription id); optional
+     * @param history   earlier user/assistant turns, oldest first, for follow-up questions; optional, untrusted
+     */
+    public record ChatRequest(String message, String accountId, java.util.List<XamAiService.Turn> history) {}
 }

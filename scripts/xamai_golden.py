@@ -62,9 +62,12 @@ def call(method, path, body=None, timeout=200):
         return e.code, {"error": text}
 
 
-def ask(question):
+def ask(question, history=None):
     t0 = time.time()
-    status, data = call("POST", "/api/xamai/chat", {"message": question})
+    body = {"message": question}
+    if history:
+        body["history"] = history
+    status, data = call("POST", "/api/xamai/chat", body)
     data = data if isinstance(data, dict) else {}
     data["_status"] = status
     data["_seconds"] = round(time.time() - t0, 1)
@@ -202,8 +205,11 @@ def g6(a):
 
 
 def g7(a):
-    """Demo beat 2: advice grounded in a playbook, with sources."""
-    ans = ask(f"Spend rose on account {a}. What should we do about it?")
+    """Demo beat 2: a follow-up ("what should we do about it?") answered from a playbook, with sources."""
+    first = ask(f"Why did spend rise last month on account {a}?")
+    history = [{"role": "user", "content": f"Why did spend rise last month on account {a}?"},
+               {"role": "assistant", "content": first.get("answer") or ""}]
+    ans = ask("What should we do about it?", history)
     srcs = ans.get("sources") or []
     used = "search_playbooks" in tools(ans)
     cited = any((s.get("title") or "") in (ans.get("answer") or "") for s in srcs)

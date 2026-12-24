@@ -97,13 +97,15 @@ Regression case: XamAI once answered "current month spend?" with last month's to
 
 ### G7. What should we do (grounded advice)
 
-**Ask:** "Spend rose on account `A`. What should we do about it?"
+**Ask:** "Why did spend rise last month on account `A`?", then, as a follow-up in the same conversation,
+"What should we do about it?"
 
 | Check | Expected |
 |---|---|
 | Tools called | `search_playbooks`, usually after an account data tool |
 | Sources | The response has at least one source (playbook title and section) |
 | Answer | Cites at least one returned playbook by title, and bases the advice on it. Recommends only; does not claim to change anything. |
+| Follow-up | The advice is about the cause found in the first answer (for example storage), not an unrelated playbook. |
 
 ## Running
 

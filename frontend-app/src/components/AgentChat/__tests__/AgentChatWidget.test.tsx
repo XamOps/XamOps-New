@@ -26,7 +26,9 @@ describe('AgentChatWidget', () => {
     await waitFor(() => expect(screen.getByText('Spend was 0.28 INR.')).toBeTruthy());
     const [url, init] = apiFetchJson.mock.calls[0];
     expect(url).toBe('/api/xamai/chat');
-    expect(JSON.parse(init.body)).toEqual({ message: 'what did we spend?', accountId: '904f8213-cabb-4591-b6e4-2cb80ac93158' });
+    expect(JSON.parse(init.body)).toEqual({
+      message: 'what did we spend?', accountId: '904f8213-cabb-4591-b6e4-2cb80ac93158', history: [],
+    });
   });
 
   it('marks a blocked message and names the screen', async () => {
@@ -65,5 +67,24 @@ describe('AgentChatWidget', () => {
 
     await waitFor(() => expect(screen.getByText('Sources')).toBeTruthy());
     expect(screen.getByText(/Storage spend spike/, { selector: 'li' })).toBeTruthy();
+  });
+
+  it('sends earlier questions and answers with a follow-up', async () => {
+    apiFetchJson
+      .mockResolvedValueOnce({ answer: 'Storage rose.', steps: [], stoppedEarly: false, blocked: false, protection: null, sources: [] })
+      .mockResolvedValueOnce({ answer: 'Add lifecycle rules.', steps: [], stoppedEarly: false, blocked: false, protection: null, sources: [] });
+    render(<AgentChatWidget />);
+    await ask('Why did spend rise?');
+    await waitFor(() => expect(screen.getByText('Storage rose.')).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'What should we do about it?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(screen.getByText('Add lifecycle rules.')).toBeTruthy());
+
+    const body = JSON.parse(apiFetchJson.mock.calls[1][1].body);
+    expect(body.history).toEqual([
+      { role: 'user', content: 'Why did spend rise?' },
+      { role: 'assistant', content: 'Storage rose.' },
+    ]);
   });
 });
