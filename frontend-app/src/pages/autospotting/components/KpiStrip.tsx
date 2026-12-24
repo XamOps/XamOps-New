@@ -1,10 +1,9 @@
-import React from 'react';
-import type { CostView, GroupRow } from '../../../api/autospottingApi';
-import { Icon } from '@iconify/react';
-import { MoneyFigure } from './MoneyLabel';
-import CostFigures from './CostFigures';
-import { CARD } from './theme';
-import { formatMoney } from '../../../utils/formatMoney';
+import React, { useState } from 'react';
+import type { CostPeriod, CostView, GroupRow } from '../../../api/autospottingApi';
+import { MoneyFigure, MoneyLabel } from './MoneyLabel';
+import { COST_EXPLANATION, PERIODS } from './CostFigures';
+import { MUTED } from './theme';
+import { formatMoney, NOT_PRICED } from '../../../utils/formatMoney';
 import { expectedBackOnSpot, savingsPauseLabel } from './savingsPause';
 
 export interface SavingsSummary {
@@ -50,86 +49,144 @@ interface KpiStripProps {
   partial: boolean;
   /** `accruingNotFinal` of the open month from the ledger read service; "Not tracked" while it cannot be read. */
   accruingNotFinal?: number | null;
-  /** The account's cost estimate; when given (AWS), a second row shows the three cost figures. */
+  /** The account's cost estimate (AWS). Without it (GCP) the forecast is the headline figure. */
   cost?: { data?: CostView; isLoading?: boolean } | null;
 }
-
-const NUM = "font-['Bebas_Neue','Barlow_Condensed',sans-serif] text-[32px] font-normal leading-none text-[rgba(0,0,0,0.88)]";
-const Kpi: React.FC<{ label: string; icon: string; iconClass: string; children: React.ReactNode; sub?: React.ReactNode; title?: string }> = ({
-  label,
-  icon,
-  iconClass,
-  children,
-  sub,
-  title,
-}) => (
-  <div className={`${CARD} relative p-5`} title={title}>
-    <div aria-hidden="true" className={`absolute right-5 top-5 flex h-8 w-8 items-center justify-center rounded-lg ${iconClass}`}>
-      <Icon icon={icon} width={18} />
-    </div>
-    <dt className="mb-3 pr-10 text-[12px] font-semibold uppercase tracking-[0.09em] text-[rgba(0,0,0,0.88)]">{label}</dt>
-    <dd className={NUM}>{children}</dd>
-    {sub && <dd className="mt-1.5 text-[11px] text-[rgba(0,0,0,0.55)]">{sub}</dd>}
-  </div>
-);
-/** Three figures only, each with its label (design-ux-ops.md §2.2, FR-UI-05). */
+const amountOf = (m: { amount: string } | null | undefined): number | null => (m === null || m === undefined ? null : Number(m.amount));
+const BIG = 'text-[32px] font-semibold leading-none tabular-nums';
+/**
+ * One consolidated savings summary (replaces the three KPI cards and the cost block). Headline: what you save in
+ * the period you pick, with what you pay now against what On-Demand would cost as one bar. Below it, one forecast
+ * line (potential per month for the groups listed), and the honest edges: groups not priced, groups paused in
+ * fallback (counted as USD 0, F9) and the billing ledger. Every money figure is an Estimate (PD-21).
+ */
 export const KpiStrip: React.FC<KpiStripProps> = ({ rows, partial, accruingNotFinal, cost }) => {
+  const [period, setPeriod] = useState<CostPeriod>('MONTH_TO_DATE');
   const { total, unpriced, paused, expectedPaused } = summarizeSavings(rows);
   const pausedNames = rows.filter(r => savingsPauseLabel(r.state)).map(r => r.name);
   const suffix = partial ? ' (partial)' : '';
+  const fig = cost?.data?.account?.[period];
+  const currency = cost?.data?.currency ?? 'USD';
+  const priced = fig?.status === 'PRICED';
+  const od = priced ? amountOf(fig.onDemandCost) : null;
+  const pay = priced ? amountOf(fig.youPay) : null;
+  const saved = priced ? amountOf(fig.saved) : null;
+  const payPct = od && pay !== null ? Math.min(100, Math.max(0, (pay / od) * 100)) : null;
+  const groupsWord = `${rows.length} ${rows.length === 1 ? 'group' : 'groups'}${suffix}`;
   return (
-    <>
-    <dl className="mb-5 grid grid-cols-1 gap-4 md:grid-cols-3">
-      <Kpi
-        label={`Potential monthly savings${suffix}`}
-        title="A forecast of what the groups listed could save each month if they run on Spot. It is not what you saved so far."
-        sub={
-          <>
-            Forecast for the groups listed. Measured savings are in the cost card below and on the Analytics tab.
-            {unpriced > 0 && <span className="block">{`${unpriced} ${unpriced === 1 ? 'group' : 'groups'} not priced`}</span>}
-            {paused > 0 && (
-              <span className="block" data-testid="kpi-paused">
-                {`Paused: ${paused} ${paused === 1 ? 'group' : 'groups'} in fallback or reverted, counted as USD 0.`}
-                {expectedPaused !== null && ` ${expectedBackOnSpot(formatMoney(expectedPaused, 'USD'))} (not included).`}
-              </span>
-            )}
-          </>
-        }
-        icon="mdi:piggy-bank-outline"
-        iconClass="bg-emerald-50 text-emerald-700"
-      >
-        <span className="text-emerald-700">
-          <MoneyFigure amount={total} label="Estimate" />
-        </span>
-      </Kpi>
-      <Kpi
-        label="Accruing MTD (not final)"
-        icon="mdi:calendar-clock-outline"
-        iconClass="bg-indigo-50 text-indigo-700"
-      >
-        {accruingNotFinal === null || accruingNotFinal === undefined ? (
-          'Not tracked'
-        ) : (
-          <MoneyFigure amount={accruingNotFinal} label="Accruing (not final)" />
-        )}
-      </Kpi>
-      <Kpi label={`Groups${suffix}`} icon="mdi:server-network" iconClass="bg-[rgba(0,0,0,0.04)] text-[rgba(0,0,0,0.6)]">
-        {rows.length}
-      </Kpi>
-    </dl>
-    {cost && (
-      <div className={`${CARD} mb-5 p-5`}>
-        <CostFigures
-          title="Your cost and savings"
-          periods={cost.data?.account}
-          currency={cost.data?.currency}
-          ledger={cost.data?.ledger}
-          loading={cost.isLoading}
-          paused={pausedNames}
-        />
+    <section aria-label="Savings summary" data-testid="savings-summary" className="min-w-0 text-[13px]">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-[13px] font-semibold text-[rgba(0,0,0,0.88)]">{cost ? 'What you save' : `Potential monthly savings${suffix}`}</p>
+        <span className={`text-[12px] ${MUTED}`}>{groupsWord}</span>
       </div>
-    )}
-    </>
+      {cost && (
+        <div role="group" aria-label="Period" className="mt-2 inline-flex overflow-hidden rounded-lg border border-[rgba(0,0,0,0.12)]">
+          {PERIODS.map(p => (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={period === p.id}
+              onClick={() => setPeriod(p.id)}
+              className={`px-3 py-1 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 ${
+                period === p.id ? 'bg-indigo-50 text-indigo-700' : 'bg-white text-[rgba(0,0,0,0.65)] hover:bg-[rgba(0,0,0,0.03)]'
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {cost ? (
+        <div data-testid="cost-figures" title="You pay = Spot hours x the latest Spot price plus On-Demand hours x the On-Demand price. Months are UTC. Hours before XamOps managed a group are not counted.">
+          {cost.isLoading && !fig ? (
+            <p className={`mt-4 ${MUTED}`}>Working out your cost...</p>
+          ) : !fig ? (
+            <p className={`mt-4 ${MUTED}`}>{NOT_PRICED}. The cost estimate could not be loaded.</p>
+          ) : (
+            <>
+              <p className={`mt-4 text-emerald-800 ${BIG}`}>
+                {priced ? <MoneyFigure amount={saved} currency={currency} label="Estimate" /> : NOT_PRICED}
+              </p>
+              <p className={`mt-1.5 text-[12px] ${MUTED}`}>
+                {!priced
+                  ? fig.reason
+                  : fig.savedPercent === null
+                    ? 'No usage in this period'
+                    : `${fig.savedPercent.toFixed(1)}% less than On-Demand`}
+              </p>
+              {priced && payPct !== null && (
+                <div className="mt-4">
+                  <div
+                    role="img"
+                    aria-label={`You pay ${formatMoney(pay, currency)} of ${formatMoney(od, currency)} On-Demand, ${payPct.toFixed(0)} percent. The rest is your saving.`}
+                    className="flex h-3 overflow-hidden rounded-full bg-emerald-100"
+                  >
+                    <div className="h-full bg-indigo-600" style={{ width: `${payPct}%` }} />
+                  </div>
+                  <dl className="mt-2 grid grid-cols-2 gap-3">
+                    <div>
+                      <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[rgba(0,0,0,0.6)]">
+                        <span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-indigo-600" />You pay now
+                      </dt>
+                      <dd className="mt-0.5 text-[15px] font-semibold tabular-nums text-[rgba(0,0,0,0.88)]">{formatMoney(pay, currency)}</dd>
+                    </div>
+                    <div>
+                      <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[rgba(0,0,0,0.6)]">
+                        <span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-emerald-200" />On-Demand would be
+                      </dt>
+                      <dd className="mt-0.5 text-[15px] font-semibold tabular-nums text-[rgba(0,0,0,0.88)]">{formatMoney(od, currency)}</dd>
+                    </div>
+                  </dl>
+                </div>
+              )}
+              {priced && fig.reason && <p className={`mt-2 text-[11px] ${MUTED}`}>{fig.reason}</p>}
+            </>
+          )}
+        </div>
+      ) : (
+        <p className={`mt-4 text-emerald-800 ${BIG}`}>
+          <MoneyFigure amount={total} label="Estimate" />
+        </p>
+      )}
+      <dl className="mt-4 space-y-1.5 border-t border-[rgba(0,0,0,0.08)] pt-3 text-[12px]">
+        {cost && (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <dt className={MUTED}>{`Forecast for the groups listed${suffix}`}</dt>
+            <dd className="font-semibold tabular-nums text-[rgba(0,0,0,0.88)]">
+              {formatMoney(total, 'USD', { perMonth: true })}
+              {total !== null && <MoneyLabel label="Estimate" />}
+            </dd>
+          </div>
+        )}
+        {unpriced > 0 && (
+          <div className="flex justify-between gap-3" data-testid="kpi-unpriced">
+            <dt className={MUTED}>Not priced</dt>
+            <dd className="font-semibold text-[rgba(0,0,0,0.88)]">{`${unpriced} ${unpriced === 1 ? 'group' : 'groups'}`}</dd>
+          </div>
+        )}
+        {cost && (
+          <div className="flex justify-between gap-3" data-testid="kpi-ledger">
+            <dt className={MUTED}>Billing ledger, month so far</dt>
+            <dd className="font-semibold tabular-nums text-[rgba(0,0,0,0.88)]">
+              {accruingNotFinal === null || accruingNotFinal === undefined ? (
+                'Not tracked'
+              ) : (
+                <MoneyFigure amount={accruingNotFinal} label="Accruing (not final)" />
+              )}
+            </dd>
+          </div>
+        )}
+      </dl>
+      {paused > 0 && (
+        <p className="mt-2 text-[12px] font-semibold text-amber-800" data-testid="kpi-paused">
+          {`Paused: ${paused} ${paused === 1 ? 'group' : 'groups'} in fallback or reverted (${pausedNames.join(', ')}), counted as USD 0.`}
+          {expectedPaused !== null && ` ${expectedBackOnSpot(formatMoney(expectedPaused, 'USD'))} (not included).`}
+        </p>
+      )}
+      <p className={`mt-3 text-[11px] ${MUTED}`} data-testid="cost-explanation">
+        {cost ? COST_EXPLANATION : 'A forecast of what the groups listed could save each month on Spot. It is not what you saved so far.'}
+      </p>
+    </section>
   );
 };
 export default KpiStrip;

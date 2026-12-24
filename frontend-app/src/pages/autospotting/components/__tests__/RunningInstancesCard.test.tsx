@@ -13,19 +13,23 @@ const insights = (buckets: Array<{ at: string; spot: number; onDemand: number }>
 });
 
 describe('RunningInstancesCard', () => {
-  it('shows a Spot line and an On-Demand line, trimmed to the last 24 hours', async () => {
+  it('shows stacked Spot and On-Demand areas, trimmed to the last 24 hours, with the Spot share', async () => {
     installFetch([{ match: /\/accounts\/7\/analytics\/insights/, responses: [{ body: insights([
       { at: '2026-12-22T01:00:00Z', spot: 9, onDemand: 9 },
       { at: '2026-12-23T08:00:00Z', spot: 2, onDemand: 0 },
       { at: '2026-12-23T08:15:00Z', spot: 1, onDemand: 1 },
+      { at: '2026-12-23T08:30:00Z', spot: 3, onDemand: 1 },
     ]) }] }]);
     renderWithProviders(<RunningInstancesCard accountId={7} now={NOW} />);
     const svg = await screen.findByRole('img', { name: /Running Spot and On-Demand instances, last 24 hours/ });
-    expect(svg).toHaveAccessibleName(/2 points/);
-    const titles = [...svg.querySelectorAll('title')].map(t => t.textContent);
-    expect(titles).toContain('Spot');
-    expect(titles).toContain('On-Demand');
-    expect(screen.getAllByTestId('chart-point')).toHaveLength(4);
+    expect(svg).toHaveAccessibleName(/3 points/);
+    expect(svg).toHaveAccessibleName(/Spot peak 3, On-Demand peak 1/);
+    expect(screen.getByTestId('spot-share')).toHaveTextContent('75%');
+  });
+  it('shows the latest numbers instead of a lone line when there is under three readings', async () => {
+    installFetch([{ match: /\/accounts\/7\/analytics\/insights/, responses: [{ body: insights([{ at: '2026-12-23T08:00:00Z', spot: 2, onDemand: 1 }]) }] }]);
+    renderWithProviders(<RunningInstancesCard accountId={7} now={NOW} />);
+    expect(await screen.findByText('2 on Spot, 1 on On-Demand')).toBeInTheDocument();
   });
   it('shows the empty state when nothing ran, and switches the range', async () => {
     const fx = installFetch([{ match: /\/accounts\/7\/analytics\/insights/, responses: [{ body: insights([{ at: '2026-12-23T08:00:00Z', spot: 0, onDemand: 0 }]) }] }]);

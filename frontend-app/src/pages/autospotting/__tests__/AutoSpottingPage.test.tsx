@@ -79,13 +79,13 @@ describe('AutoSpottingPage table and panel', () => {
     expect(screen.getAllByText('Not priced').length).toBeGreaterThan(0);
   });
 
-  it('shows the three KPIs with their labels and "Not tracked" for the accruing figure', async () => {
+  it('shows one savings summary with the ledger row "Not tracked", the forecast and the unpriced count', async () => {
     mount(list([row({ monthlySavings: 820 }), row({ id: 'g-2', name: 'b', groupKey: 'k2', monthlySavings: null, savingsUnknown: true })]));
-    await screen.findByText('Potential monthly savings');
-    expect(screen.getByText('Accruing MTD (not final)')).toBeInTheDocument();
-    expect(screen.getByText('Not tracked')).toBeInTheDocument();
-    expect(screen.getByText('Groups', { selector: 'dt' })).toBeInTheDocument();
-    expect(screen.getByText('1 group not priced')).toBeInTheDocument();
+    await screen.findByText('What you save');
+    expect(screen.getByTestId('kpi-ledger')).toHaveTextContent('Not tracked');
+    expect(screen.getByText('2 groups')).toBeInTheDocument();
+    expect(screen.getByText('Forecast for the groups listed')).toBeInTheDocument();
+    expect(screen.getByTestId('kpi-unpriced')).toHaveTextContent('1 group');
     expect(screen.getAllByText('Estimate').length).toBeGreaterThan(0);
   });
 
@@ -93,11 +93,11 @@ describe('AutoSpottingPage table and panel', () => {
     const { container } = mount(list([row({ monthlySavings: 820 })]), {
       summary: { month: '2026-11', accruingNotFinal: { amount: '9.72', currency: 'USD' }, label: 'Accruing (not final)' },
     });
-    await screen.findByText('Potential monthly savings');
-    const kpi = (await screen.findByText('Accruing MTD (not final)')).parentElement as HTMLElement;
+    await screen.findByText('What you save');
+    const kpi = await screen.findByTestId('kpi-ledger');
     await waitFor(() => expect(within(kpi).getByText('Accruing (not final)')).toBeInTheDocument());
     expect(within(kpi).getByText(/9\.72/)).toBeInTheDocument();
-    expect(screen.queryByText('Not tracked')).not.toBeInTheDocument();
+    expect(within(kpi).queryByText('Not tracked')).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Billable|Realized/);
   });
   it('renders no "Billable" or "Realized" next to an open-month figure', async () => {
@@ -280,8 +280,7 @@ describe('load, empty, error and partial states', () => {
     );
     expect(await screen.findByText('web-asg')).toBeInTheDocument();
     expect(screen.getByText(/2 regions could not be read \(ap-east-1, me-south-1\)/)).toBeInTheDocument();
-    expect(screen.getByText('Potential monthly savings (partial)')).toBeInTheDocument();
-    expect(screen.getByText('Groups (partial)')).toBeInTheDocument();
+    expect(screen.getByText('1 group (partial)')).toBeInTheDocument();
   });
 
   it('keeps an empty partial result off the "no groups" message', async () => {

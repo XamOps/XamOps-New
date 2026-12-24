@@ -1,37 +1,55 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import KpiStrip, { summarizeSavings } from '../KpiStrip';
 import { row } from '../../__tests__/helpers';
-import { costView } from './costFixture';
+import { costView, unpricedFigure } from './costFixture';
 
-describe('KpiStrip cost row', () => {
-  it('keeps the three KPIs and adds the account cost figures', () => {
+describe('KpiStrip savings summary', () => {
+  it('is one summary: what you save, what you pay against On-Demand, a forecast and the ledger', () => {
     render(<KpiStrip rows={[row()]} partial={false} accruingNotFinal={null} cost={{ data: costView() }} />);
-    expect(screen.getByText('Accruing MTD (not final)')).toBeInTheDocument();
-    expect(screen.getByText('Not tracked')).toBeInTheDocument();
-    expect(screen.getByText(/Potential monthly savings/)).toBeInTheDocument();
-    expect(screen.getByText("What you'd pay on On-Demand")).toBeInTheDocument();
-    expect(screen.getByText('USD 40.00')).toBeInTheDocument();
+    expect(screen.getByText('What you save')).toBeInTheDocument();
     expect(screen.getByText('USD 21.60')).toBeInTheDocument();
-    expect(screen.queryByTestId('cost-ledger')).not.toBeInTheDocument();
+    expect(screen.getByText('54.0% less than On-Demand')).toBeInTheDocument();
+    expect(screen.getByText('USD 18.40')).toBeInTheDocument();
+    expect(screen.getByText('USD 40.00')).toBeInTheDocument();
+    expect(screen.getByText(/Forecast for the groups listed/)).toBeInTheDocument();
+    expect(screen.getByTestId('kpi-ledger')).toHaveTextContent('Not tracked');
+    expect(screen.queryByText('Accruing MTD (not final)')).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /You pay USD 18\.40 of USD 40\.00 On-Demand/ })).toBeInTheDocument();
   });
-
-  it('labels the forecast as potential savings and points to the measured figures', () => {
-    render(<KpiStrip rows={[row()]} partial={false} accruingNotFinal={null} />);
-    expect(screen.getByText('Potential monthly savings')).toBeInTheDocument();
-    expect(screen.getByText(/Forecast for the groups listed\. Measured savings are in the cost card below and on the Analytics tab\./)).toBeInTheDocument();
-    expect(screen.queryByText(/Est\. monthly savings/)).not.toBeInTheDocument();
+  it('switches the period', async () => {
+    render(<KpiStrip rows={[row()]} partial={false} cost={{ data: costView() }} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(screen.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('USD 0.72')).toBeInTheDocument();
   });
-  it('has no cost row without cost data (GCP)', () => {
-    render(<KpiStrip rows={[row()]} partial={false} />);
-    expect(screen.queryByTestId('cost-figures')).not.toBeInTheDocument();
-  });
-
-  it('shows the ledger line beside its own label when the writer is on', () => {
+  it('says Not priced with the reason, never 0, when the account cannot be priced', () => {
     const v = costView();
-    v.ledger = { enabled: true, mtd: { amount: '9.73', currency: 'USD' }, label: 'Accruing (not final)', reason: null };
-    render(<KpiStrip rows={[row()]} partial={false} accruingNotFinal={9.73} cost={{ data: v }} />);
-    expect(screen.getByTestId('cost-ledger')).toHaveTextContent('USD 9.73');
+    v.account.MONTH_TO_DATE = unpricedFigure('No Spot price for c5a.large in ap-south-1a');
+    render(<KpiStrip rows={[row()]} partial={false} cost={{ data: v }} />);
+    expect(screen.getAllByText('Not priced').length).toBeGreaterThan(0);
+    expect(screen.getByText('No Spot price for c5a.large in ap-south-1a')).toBeInTheDocument();
+  });
+  it('counts unpriced groups apart', () => {
+    render(<KpiStrip rows={[row(), row({ id: 'g-2', savingsUnknown: true, monthlySavings: null })]} partial={false} cost={{ data: costView() }} />);
+    expect(screen.getByTestId('kpi-unpriced')).toHaveTextContent('Not priced1 group');
+  });
+  it('labels the forecast as potential savings when there is no cost estimate (GCP)', () => {
+    render(<KpiStrip rows={[row()]} partial={false} />);
+    expect(screen.getByText('Potential monthly savings')).toBeInTheDocument();
+    expect(screen.queryByTestId('cost-figures')).not.toBeInTheDocument();
+    expect(screen.getByText(/It is not what you saved so far/)).toBeInTheDocument();
+  });
+  it('shows the ledger figure beside its own label when it is tracked', () => {
+    render(<KpiStrip rows={[row()]} partial={false} accruingNotFinal={9.73} cost={{ data: costView() }} />);
+    expect(screen.getByTestId('kpi-ledger')).toHaveTextContent('USD 9.73');
+    expect(screen.getByTestId('kpi-ledger')).toHaveTextContent('Accruing (not final)');
+  });
+  it('labels every money figure an Estimate (PD-21) and keeps the AWS bill as the final figure', () => {
+    render(<KpiStrip rows={[row()]} partial={false} cost={{ data: costView() }} />);
+    expect(screen.getAllByText('Estimate').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('cost-explanation')).toHaveTextContent('Your AWS bill is the final figure.');
   });
   it('F9: counts a group in fallback as USD 0 and shows its forecast apart, never in the total', () => {
     const rows = [
@@ -40,11 +58,10 @@ describe('KpiStrip cost row', () => {
     ];
     expect(summarizeSavings(rows)).toEqual({ total: 0, unpriced: 0, paused: 2, expectedPaused: 59.72 });
     render(<KpiStrip rows={rows} partial={false} cost={{ data: costView() }} />);
-    expect(screen.getByText('USD 0.00')).toBeInTheDocument();
+    expect(screen.getByText('USD 0.00/mo')).toBeInTheDocument();
     expect(screen.queryByText('USD 59.72')).not.toBeInTheDocument();
     expect(screen.getByTestId('kpi-paused')).toHaveTextContent(
-      'Paused: 2 groups in fallback or reverted, counted as USD 0. Expected when back on Spot: USD 59.72/mo (not included).');
-    expect(screen.getByTestId('paused-savings')).toHaveTextContent(/Paused: in fallback or reverted: sl, sf\. These groups save USD 0 now/);
+      'Paused: 2 groups in fallback or reverted (sl, sf), counted as USD 0. Expected when back on Spot: USD 59.72/mo (not included).');
   });
   it('F9: adds only the groups on Spot; a reverted group adds 0', () => {
     const rows = [row({ id: 'g-1', state: 'ACTIVE', monthlySavings: 10 }), row({ id: 'g-2', state: 'REVERTED', monthlySavings: 5 })];
