@@ -184,7 +184,7 @@ class SreToolsTest {
 
     @Test
     void runbookSearchPrefersSreRunbooksOverFinOpsPlaybooks() throws Exception {
-        when(grounding.search("SRE runbook disk storage pressure", 5)).thenReturn(List.of(
+        when(grounding.search("SRE runbook disk storage pressure how to check common causes", 5)).thenReturn(List.of(
                 new GroundingPassage("Storage spend spike", "How to check", "FinOps", "a"),
                 new GroundingPassage("SRE runbook - Disk filling up", "How to check", "du -xh", "b"),
                 new GroundingPassage("Storage spend spike", "Common causes", "FinOps", "c"),
@@ -198,6 +198,17 @@ class SreToolsTest {
         assertEquals(3, SreTools.preferRunbooks(List.of(
                 new GroundingPassage("a", "", "", ""), new GroundingPassage("SRE runbook - x", "", "", ""),
                 new GroundingPassage("b", "", "", ""), new GroundingPassage("c", "", "", "")), 3).size());
+    }
+
+    @Test
+    void howToCheckAndCommonCausesComeBeforeOtherRunbookSections() {
+        List<GroundingPassage> ordered = SreTools.preferRunbooks(List.of(
+                new GroundingPassage("Storage spend spike", "How to check", "", "1"),
+                new GroundingPassage("SRE runbook - Disk filling up", "When to use this runbook", "", "2"),
+                new GroundingPassage("SRE runbook - Disk filling up", "Common causes", "", "3"),
+                new GroundingPassage("SRE runbook - Disk filling up", "How to check", "", "4")), 3);
+
+        assertEquals(List.of("3", "4", "2"), ordered.stream().map(GroundingPassage::source).toList());
     }
 
     @Test
@@ -220,7 +231,7 @@ class SreToolsTest {
 
     @Test
     void runbookSearchReturnsCitations() throws Exception {
-        when(grounding.search("SRE runbook high cpu", 5)).thenReturn(List.of(new GroundingPassage("High CPU on a host",
+        when(grounding.search("SRE runbook high cpu how to check common causes", 5)).thenReturn(List.of(new GroundingPassage("High CPU on a host",
                 "How to check", "Run top.", "docs/xamai/playbooks/sre-high-cpu.md#how-to-check")));
 
         String out = run(tools.forIncident(incident, NOW), "search_runbooks", Map.of("query", "high cpu"));

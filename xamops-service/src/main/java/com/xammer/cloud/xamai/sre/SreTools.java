@@ -267,7 +267,7 @@ public class SreTools {
         }
         List<Map<String, Object>> passages = new ArrayList<>();
         List<Map<String, Object>> citations = new ArrayList<>();
-        for (GroundingPassage p : preferRunbooks(g.search(RUNBOOK_PREFIX + query, 5), 3)) {
+        for (GroundingPassage p : preferRunbooks(g.search(RUNBOOK_PREFIX + query + RUNBOOK_SECTIONS, 5), 3)) {
             passages.add(Map.of("title", p.title(), "section", p.section(), "content", p.content()));
             citations.add(Map.of("title", p.title(), "section", p.section(), "source", p.source()));
         }
@@ -285,15 +285,26 @@ public class SreTools {
     /** Titles of SRE runbooks start with this; the playbook index also holds FinOps playbooks. */
     static final String RUNBOOK_PREFIX = "SRE runbook ";
 
-    /** SRE runbooks first (search order kept), then other passages, up to {@code limit}. */
+    /** Added to the query: the index boosts section names, and these are the sections an engineer needs. */
+    static final String RUNBOOK_SECTIONS = " how to check common causes";
+    private static final Set<String> USEFUL_SECTIONS = Set.of("how to check", "common causes");
+
+    /**
+     * Order: SRE runbook "How to check" / "Common causes" sections, then other SRE runbook sections, then other
+     * passages; search order is kept within each group. Up to {@code limit}.
+     */
     static List<GroundingPassage> preferRunbooks(List<GroundingPassage> found, int limit) {
+        List<GroundingPassage> useful = new ArrayList<>();
         List<GroundingPassage> runbooks = new ArrayList<>();
         List<GroundingPassage> others = new ArrayList<>();
         for (GroundingPassage p : found) {
-            (p.title() != null && p.title().startsWith("SRE runbook") ? runbooks : others).add(p);
+            boolean sre = p.title() != null && p.title().startsWith("SRE runbook");
+            boolean usefulSection = p.section() != null && USEFUL_SECTIONS.contains(p.section().toLowerCase());
+            (sre && usefulSection ? useful : sre ? runbooks : others).add(p);
         }
-        runbooks.addAll(others);
-        return runbooks.size() <= limit ? runbooks : runbooks.subList(0, limit);
+        useful.addAll(runbooks);
+        useful.addAll(others);
+        return useful.size() <= limit ? useful : useful.subList(0, limit);
     }
 
     /** Min, average, max, value at the incident's opening, and peak time; raw points are not sent to the model. */

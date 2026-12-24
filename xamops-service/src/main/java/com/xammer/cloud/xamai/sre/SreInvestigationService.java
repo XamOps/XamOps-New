@@ -58,7 +58,8 @@ public class SreInvestigationService {
             Evidence:
             - one line per fact, with the value, the host and the time, from the tool data
             What to check next:
-            - steps an engineer can take to confirm, based on the runbooks; cite each as [Title > Section]
+            - steps an engineer can take to confirm, based on the runbook passages; cite each as [Title > Section] \
+            using the exact title and section returned by search_runbooks. Never cite a section that was not returned.
             Rules:
             - Quote utilisation as a percent, as the tools give it. Above 85% is high; say so.
             - Do not invent metrics, log lines, hosts or causes. If data is missing or a tool fails, say so and lower \
