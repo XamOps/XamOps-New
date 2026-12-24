@@ -24,7 +24,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -39,8 +38,19 @@ class SreInvestigationServiceTest {
     private SreInvestigationService service;
     private XpIncident incident;
 
+    /** Queued work, run only when a test asks, so nothing races the test's own steps. */
+    private final java.util.List<Runnable> queued = new java.util.ArrayList<>();
+
     private SreInvestigationService create(int maxPerHour) {
-        return new SreInvestigationService(agent, tools, incidents, repo, new ObjectMapper(), true, maxPerHour, 1, 5);
+        SreInvestigationService s = new SreInvestigationService(agent, tools, incidents, repo, new ObjectMapper(), true, maxPerHour, 1, 5);
+        s.useExecutor(queued::add);
+        return s;
+    }
+
+    private void runQueued() {
+        List<Runnable> now = new java.util.ArrayList<>(queued);
+        queued.clear();
+        now.forEach(Runnable::run);
     }
 
     @BeforeEach
@@ -86,9 +96,11 @@ class SreInvestigationServiceTest {
 
         service.onIncidentOpened(new XpIncidentOpenedEvent(42L, 7L));
         service.onIncidentOpened(new XpIncidentOpenedEvent(42L, 7L)); // a duplicate event is ignored
+        assertEquals(1, queued.size());
+        runQueued();
 
-        verify(agent, timeout(5_000)).runTask(anyList(), any());
-        verify(tools, timeout(5_000)).forIncident(org.mockito.ArgumentMatchers.eq(incident), any());
+        verify(agent).runTask(anyList(), any());
+        verify(tools).forIncident(org.mockito.ArgumentMatchers.eq(incident), any());
         assertEquals(1, store.size());
         XamaiInvestigation inv = store.values().iterator().next();
         assertEquals(42L, inv.getCloudAccountId());

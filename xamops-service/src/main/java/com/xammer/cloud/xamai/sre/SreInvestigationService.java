@@ -78,6 +78,8 @@ public class SreInvestigationService {
     private final boolean enabled;
     private final int maxPerAccountPerHour;
     private final ThreadPoolExecutor pool;
+    /** Where queued investigations run; the pool, or a test's own executor. */
+    private java.util.concurrent.Executor executor;
     private final Clock clock;
 
     public SreInvestigationService(XamAiService agent, SreTools tools, XpIncidentRepository incidents,
@@ -100,8 +102,14 @@ public class SreInvestigationService {
                     t.setDaemon(true);
                     return t;
                 });
+        this.executor = pool;
         log.info("XamAI SRE investigations: enabled={} workers={} queue={} maxPerAccountPerHour={}",
                 enabled, workers, queue, maxPerAccountPerHour);
+    }
+
+    /** Test seam: run queued investigations on the given executor instead of the pool. */
+    void useExecutor(java.util.concurrent.Executor executor) {
+        this.executor = executor;
     }
 
     @PreDestroy
@@ -200,7 +208,7 @@ public class SreInvestigationService {
     private void submit(XamaiInvestigation inv) {
         Long id = inv.getId();
         try {
-            pool.execute(() -> run(id));
+            executor.execute(() -> run(id));
         } catch (RejectedExecutionException busy) {
             investigations.findById(id).ifPresent(i -> {
                 i.setStatus(Status.SKIPPED.name());
