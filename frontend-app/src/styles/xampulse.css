@@ -340,6 +340,14 @@
 .xp-tip__r .xp-dot { width: 6px; height: 6px; }
 .xp-tip__v { margin-left: auto; padding-left: 14px; font-family: var(--xp-mono); font-size: 10.5px; color: var(--xp-text); }
 .xp-axis-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; font-family: var(--xp-mono); font-size: 10px; color: var(--xp-muted); }
+/* Log activity: volume above the line; errors and warnings below it on their own scale. */
+.xp-logact__legend { margin: 0 0 10px; }
+.xp-logact__legend b { font-family: var(--xp-mono); font-weight: 400; color: var(--xp-muted); }
+.xp-logact__legend > .xp-muted { font-size: 11px; }
+.xp-logact__axis { position: relative; height: 16px; margin-top: 6px; font-family: var(--xp-mono); font-size: 10px; color: var(--xp-muted); }
+.xp-logact__axis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.xp-logact__axis span[data-edge='start'] { transform: none; }
+.xp-logact__axis span[data-edge='end'] { transform: translateX(-100%); }
 .xp-hint { margin: 10px 0 0; font-size: 11.5px; color: var(--xp-muted); }
 .xp-dbars { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; height: 110px; }
 .xp-dbars > span { flex: 1; max-width: 44px; min-width: 4px; border-radius: 3px 3px 1px 1px; background: color-mix(in srgb, var(--xp-text) 16%, transparent); transition: background-color 150ms ease-out; }

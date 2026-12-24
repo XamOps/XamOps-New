@@ -4,7 +4,7 @@ import { Check, Minus, TriangleAlert, X } from 'lucide-react';
 import type { XpForecast, XpHealth, XpHeatTile, XpLogHistogramResponse, XpSeverity } from '../../../types/xampulse';
 import { HEALTH_LABEL, HEALTH_VAR, useCountUp } from '../ui/ui';
 import { formatCount, formatDateTime } from '../../../utils/xampulse/format';
-import { monotonePath } from './TimeSeriesChart';
+import { monotonePath, timeTicks } from './TimeSeriesChart';
 
 /** Tiny inline trend line with a soft fade underneath, for dense table rows. */
 export const Sparkline: React.FC<{ values: number[]; width?: number; height?: number; label: string; color?: string }> = ({ values, width = 88, height = 24, label, color = 'var(--xp-accent)' }) => {
@@ -44,11 +44,6 @@ export const ScoreRing: React.FC<{ score: number | null; label?: string }> = ({ 
 };
 
 const SEV_ORDER: XpSeverity[] = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'FATAL'];
-/** Volume is neutral slate; only warnings and errors get colour (the bright status fills), so a red stripe always means errors. */
-const SEV_COLOR: Record<XpSeverity, string> = {
-  TRACE: 'var(--xp-fill-volume-quiet)', DEBUG: 'var(--xp-fill-volume-quiet)',
-  INFO: 'var(--xp-fill-volume)', WARN: 'var(--xp-fill-warn)', ERROR: 'var(--xp-fill-crit)', FATAL: 'var(--xp-fill-crit)',
-};
 
 function useMeasuredWidth(): [React.RefObject<HTMLDivElement | null>, number] {
   const ref = useRef<HTMLDivElement>(null);
@@ -65,76 +60,117 @@ function useMeasuredWidth(): [React.RefObject<HTMLDivElement | null>, number] {
   return [ref, w];
 }
 
-/** Severity-stacked log volume ribbon: rounded bars at exact pixel size, hover readout, drag-to-select. */
-export const LogRibbon: React.FC<{ data: XpLogHistogramResponse; height?: number; onBrush?: (fromMs: number, toMs: number) => void }> = ({ data, height = 84, onBrush }) => {
+type SevCounts = Partial<Record<XpSeverity, number>>;
+const linesOf = (c: SevCounts): number => SEV_ORDER.reduce((s, k) => s + (c[k] ?? 0), 0);
+/** Errors count fatal lines too: both are drawn red. */
+const errorsOf = (c: SevCounts): number => (c.ERROR ?? 0) + (c.FATAL ?? 0);
+const warningsOf = (c: SevCounts): number => c.WARN ?? 0;
+
+/** A histogram's lines, errors (with fatal) and warnings over the whole range. */
+export function logActivityTotals(data: XpLogHistogramResponse): { lines: number; errors: number; warnings: number } {
+  return data.buckets.reduce((t, b) => ({ lines: t.lines + linesOf(b.counts), errors: t.errors + errorsOf(b.counts), warnings: t.warnings + warningsOf(b.counts) }),
+    { lines: 0, errors: 0, warnings: 0 });
+}
+
+/** "1 line", "2 lines", "12k lines". */
+const counted = (n: number, noun: string): string => `${formatCount(n)} ${noun}${n === 1 ? '' : 's'}`;
+
+/** Room between the volume above the line and the warnings and errors below it, and between an error and a warning bar. */
+const LA_GAP = 6;
+const LA_SEP = 2;
+
+/**
+ * Log activity: every line's volume as grey bars above the line; below it, on its own scale, errors (red, against the
+ * line, so they compare from one baseline) and warnings (amber, beyond them, a 2 px gap between). An interval with
+ * neither leaves a short quiet mark, so the baseline still reads. Hover reads an interval out; drag across bars to
+ * select a time window (onBrush). The legend gives the range's totals, so no colour stands alone.
+ */
+export const LogActivity: React.FC<{ data: XpLogHistogramResponse; height?: number; onBrush?: (fromMs: number, toMs: number) => void }> = ({ data, height = 120, onBrush }) => {
   const [wrapRef, W] = useMeasuredWidth();
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<{ a: number; b: number } | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const n = data.buckets.length;
   if (n === 0) return null;
-  const totals = data.buckets.map((b) => SEV_ORDER.reduce((s, k) => s + (b.counts[k] ?? 0), 0));
-  const max = Math.max(1, ...totals);
+  const lines = data.buckets.map((b) => linesOf(b.counts));
+  const errors = data.buckets.map((b) => errorsOf(b.counts));
+  const warnings = data.buckets.map((b) => warningsOf(b.counts));
+  const upMax = Math.max(1, ...lines);
+  const downMax = Math.max(1, ...errors.map((e, i) => e + warnings[i]));
+  const track = Math.max(8, (height - LA_GAP) / 2);
+  const base = track;
+  const low = track + LA_GAP;
   const slot = W / n;
-  const bw = Math.max(1.5, slot * 0.62);
+  const bw = Math.max(1.5, Math.min(14, slot * 0.58));
+  const t0 = Date.parse(data.buckets[0].t);
+  const t1 = Date.parse(data.buckets[n - 1].t) + data.bucketSec * 1000;
+  const ticks = timeTicks(t0, t1, W);
+  const totals = logActivityTotals(data);
   const idxOf = (clientX: number): number => {
     const r = svgRef.current?.getBoundingClientRect();
     if (!r || r.width === 0) return 0;
     return Math.min(n - 1, Math.max(0, Math.floor(((clientX - r.left) / r.width) * n)));
   };
-  const total = totals.reduce((s, v) => s + v, 0);
+  const pill = (x: number, y: number, h: number, fill: string, key: string) => <rect key={key} x={x} y={y} width={bw} height={h} rx={Math.min(bw / 2, h / 2)} fill={fill} />;
   const hb = hover !== null ? data.buckets[hover] : null;
   return (
-    <div ref={wrapRef} style={{ position: 'relative' }}>
-      <svg ref={svgRef} width={W} height={height} role="img"
-        aria-label={`Log volume over time, ${formatCount(total)} lines, peak ${formatCount(max)} per bucket`}
-        onPointerDown={(e) => { if (onBrush) { const i = idxOf(e.clientX); setDrag({ a: i, b: i }); (e.currentTarget as Element).setPointerCapture?.(e.pointerId); } }}
-        onPointerMove={(e) => { const i = idxOf(e.clientX); setHover(i); if (drag) setDrag({ a: drag.a, b: i }); }}
-        onPointerLeave={() => setHover(null)}
-        onPointerUp={() => {
-          if (drag && onBrush && Math.abs(drag.b - drag.a) >= 1) {
-            const lo = Math.min(drag.a, drag.b);
-            const hi = Math.max(drag.a, drag.b);
-            onBrush(Date.parse(data.buckets[lo].t), Date.parse(data.buckets[hi].t) + data.bucketSec * 1000);
-          }
-          setDrag(null);
-        }}
-        style={{ cursor: onBrush ? 'crosshair' : 'default', display: 'block' }}>
-        <line x1={0} x2={W} y1={height - 0.5} y2={height - 0.5} stroke="var(--xp-edge)" />
-        {data.buckets.map((b, i) => {
-          let y = height - 1;
-          const x = i * slot + (slot - bw) / 2;
-          const dim = hover !== null && hover !== i && !drag;
-          const parts = SEV_ORDER.map((k) => ({ k, c: b.counts[k] ?? 0 })).filter((p) => p.c > 0);
-          return (
-            <g key={b.t} opacity={dim ? 0.55 : 1} style={{ transition: 'opacity 150ms ease-out' }}>
-              {parts.map(({ k, c }, j) => {
-                const h = Math.max(1, (c / max) * (height - 6));
-                y -= h;
-                const top = j === parts.length - 1;
-                return <rect key={k} x={x} y={y} width={bw} height={h} rx={top ? Math.min(2, bw / 2) : 0} fill={SEV_COLOR[k]} />;
-              })}
-            </g>
-          );
+    <div ref={wrapRef} className="xp-logact">
+      <div className="xp-legend xp-logact__legend">
+        <span className="xp-legend__item"><span className="xp-dot" style={{ color: 'var(--xp-fill-volume)' }} aria-hidden="true" />log lines <b>{formatCount(totals.lines)}</b></span>
+        <span className="xp-legend__item"><span className="xp-dot" style={{ color: 'var(--xp-fill-crit)' }} aria-hidden="true" />error <b>{formatCount(totals.errors)}</b></span>
+        <span className="xp-legend__item"><span className="xp-dot" style={{ color: 'var(--xp-fill-warn)' }} aria-hidden="true" />warn <b>{formatCount(totals.warnings)}</b></span>
+        <span className="xp-muted">errors and warnings below the line, on their own scale</span>
+      </div>
+      <div style={{ position: 'relative' }}>
+        <svg ref={svgRef} width={W} height={low + track} role="img"
+          aria-label={totals.lines === 0 ? 'Log activity: no log lines in this range'
+            : `Log activity: ${counted(totals.lines, 'line')}, ${counted(totals.errors, 'error')} and ${counted(totals.warnings, 'warning')}; at most ${counted(Math.max(...lines), 'line')} in one interval`}
+          onPointerDown={(e) => { if (onBrush) { const i = idxOf(e.clientX); setDrag({ a: i, b: i }); (e.currentTarget as Element).setPointerCapture?.(e.pointerId); } }}
+          onPointerMove={(e) => { const i = idxOf(e.clientX); setHover(i); if (drag) setDrag({ a: drag.a, b: i }); }}
+          onPointerLeave={() => setHover(null)}
+          onPointerUp={() => {
+            if (drag && onBrush && Math.abs(drag.b - drag.a) >= 1) {
+              const lo = Math.min(drag.a, drag.b);
+              const hi = Math.max(drag.a, drag.b);
+              onBrush(Date.parse(data.buckets[lo].t), Date.parse(data.buckets[hi].t) + data.bucketSec * 1000);
+            }
+            setDrag(null);
+          }}
+          style={{ cursor: onBrush ? 'crosshair' : 'default', display: 'block' }}>
+          {data.buckets.map((b, i) => {
+            const x = i * slot + (slot - bw) / 2;
+            const dim = hover !== null && hover !== i && !drag;
+            const up = lines[i] > 0 ? Math.max(2, (lines[i] / upMax) * track) : 0;
+            const bad = errors[i] + warnings[i];
+            const h = bad > 0 ? Math.max(2, (bad / downMax) * track) : 0;
+            const he = errors[i] > 0 ? Math.max(2, (errors[i] / bad) * h) : 0;
+            const hw = warnings[i] > 0 ? Math.max(2, h - he - (he ? LA_SEP : 0)) : 0;
+            return (
+              <g key={b.t} data-bucket={i} opacity={dim ? 0.45 : 1} style={{ transition: 'opacity 150ms ease-out' }}>
+                {up > 0 && pill(x, base - up, up, 'var(--xp-fill-volume)', 'lines')}
+                {bad === 0 && pill(x, low, 2, 'var(--xp-track)', 'quiet')}
+                {he > 0 && pill(x, low, he, 'var(--xp-fill-crit)', 'error')}
+                {hw > 0 && pill(x, low + (he ? he + LA_SEP : 0), hw, 'var(--xp-fill-warn)', 'warn')}
+              </g>
+            );
+          })}
+          {drag && <rect x={Math.min(drag.a, drag.b) * slot} y={0} width={(Math.abs(drag.b - drag.a) + 1) * slot} height={low + track} fill="var(--xp-accent)" opacity={0.14} />}
+        </svg>
+        {hb && hover !== null && !drag && (
+          <div className="xp-tip" style={{ left: Math.min(W - 170, Math.max(0, hover * slot + 12)), top: -6 }} aria-hidden="true">
+            <div className="xp-tip__t">{formatDateTime(hb.t)}</div>
+            <div className="xp-tip__r"><span className="xp-dot" style={{ color: 'var(--xp-fill-volume)' }} />log lines<span className="xp-tip__v">{formatCount(lines[hover])}</span></div>
+            <div className="xp-tip__r"><span className="xp-dot" style={{ color: 'var(--xp-fill-crit)' }} />error<span className="xp-tip__v" style={{ color: errors[hover] > 0 ? 'var(--xp-crit)' : undefined }}>{formatCount(errors[hover])}</span></div>
+            <div className="xp-tip__r"><span className="xp-dot" style={{ color: 'var(--xp-fill-warn)' }} />warn<span className="xp-tip__v" style={{ color: warnings[hover] > 0 ? 'var(--xp-warn)' : undefined }}>{formatCount(warnings[hover])}</span></div>
+          </div>
+        )}
+      </div>
+      <div className="xp-logact__axis" aria-hidden="true">
+        {ticks.map((t, k) => {
+          const x = ((t.t - t0) / (t1 - t0)) * W;
+          const edge = k === 0 && x < 30 ? 'start' : k === ticks.length - 1 && x > W - 30 ? 'end' : undefined;
+          return <span key={t.t} style={{ left: x }} data-edge={edge}>{t.label}</span>;
         })}
-        {drag && <rect x={Math.min(drag.a, drag.b) * slot} y={0} width={(Math.abs(drag.b - drag.a) + 1) * slot} height={height} fill="var(--xp-accent)" opacity={0.14} />}
-      </svg>
-      {hb && hover !== null && !drag && (
-        <div className="xp-tip" style={{ left: Math.min(W - 170, Math.max(0, hover * slot + 12)), top: -6 }} aria-hidden="true">
-          <div className="xp-tip__t">{formatDateTime(hb.t)}</div>
-          <div className="xp-tip__r"><span className="xp-dot" style={{ color: 'var(--xp-fill-volume)' }} />lines<span className="xp-tip__v">{formatCount(totals[hover])}</span></div>
-          <div className="xp-tip__r"><span className="xp-dot" style={{ color: 'var(--xp-fill-warn)' }} />warn<span className="xp-tip__v">{formatCount(hb.counts.WARN ?? 0)}</span></div>
-          <div className="xp-tip__r"><span className="xp-dot" style={{ color: 'var(--xp-fill-crit)' }} />error<span className="xp-tip__v" style={{ color: (hb.counts.ERROR ?? 0) + (hb.counts.FATAL ?? 0) > 0 ? 'var(--xp-crit)' : undefined }}>{formatCount((hb.counts.ERROR ?? 0) + (hb.counts.FATAL ?? 0))}</span></div>
-        </div>
-      )}
-      <div className="xp-axis-row">
-        <span>{formatDateTime(data.buckets[0].t).replace(/:\d{2}$/, '')}</span>
-        <span className="xp-legend" style={{ fontFamily: 'var(--xp-font)' }}>
-          <span className="xp-legend__item"><span className="xp-dot" style={{ color: 'var(--xp-fill-volume)' }} aria-hidden="true" />info</span>
-          <span className="xp-legend__item"><span className="xp-dot" style={{ color: 'var(--xp-fill-warn)' }} aria-hidden="true" />warn</span>
-          <span className="xp-legend__item"><span className="xp-dot" style={{ color: 'var(--xp-fill-crit)' }} aria-hidden="true" />error</span>
-        </span>
-        <span>{formatDateTime(data.buckets[n - 1].t).replace(/:\d{2}$/, '')}</span>
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import { inPageState } from '../../utils/inPageNavigation';
 import { ArrowLeft, ExternalLink, Route, Search } from 'lucide-react';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
-import { useAzureSetup, useConnections, useHostChanges, useHostContainerCosts, useHostDisk, useHostDiskPerf, useHostJvms, useHostLimits, useHostMemory, useHostNetHealth, useHostProcesses, useHostSummary, useInvestigation, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
+import { useAzureSetup, useConnections, useHostChanges, useHostContainerCosts, useHostDisk, useHostDiskPerf, useHostJvms, useHostLimits, useHostMemory, useHostNetHealth, useHostProcesses, useHostSummary, useInvestigation, useLogHistogram, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { InvestigatePanel } from '../../components/XamPulse/hosts/InvestigatePanel';
 import { ExplainPanel } from '../../components/XamPulse/hosts/ExplainPanel';
 import { ExposureAndCost } from '../../components/XamPulse/hosts/ExposureCost';
@@ -27,11 +27,11 @@ import { seriesColor, TimeSeriesChart, type ChartSeries } from '../../components
 import { ChartControls } from '../../components/XamPulse/charts/ChartControls';
 import { usePrefs } from '../../hooks/xampulse/prefs';
 import { compareLabel, compareOffsetSec } from '../../utils/xampulse/compare';
-import { Sparkline } from '../../components/XamPulse/charts/Visuals';
+import { LogActivity, Sparkline } from '../../components/XamPulse/charts/Visuals';
 import { formatAgo, formatBytes, formatClock, formatPct, formatRate } from '../../utils/xampulse/format';
 import { cpuVerdict } from '../../utils/xampulse/cpuVerdict';
 import { requestedXpAccount, xamPulseApmHostsPath, xamPulseContainerPath } from '../../constants/xampulseTabs';
-import type { XpChange, XpHostSummary, XpLane } from '../../types/xampulse';
+import type { XpChange, XpHostSummary, XpLane, XpScope } from '../../types/xampulse';
 import { isAzureHost } from '../../utils/xampulse/hostIds';
 
 const pct = (v: number): string => `${v.toFixed(v < 10 ? 1 : 0)}%`;
@@ -297,9 +297,32 @@ const Processes: React.FC<{ accountId: number; instanceId: string }> = ({ accoun
   );
 };
 
-const Activity: React.FC<{ s: XpHostSummary }> = ({ s }) => {
+/** The host's log lines over the range: volume above the line, errors and warnings below it. Drag to zoom the page's range. */
+const HostLogActivity: React.FC<{ accountId: number; instanceId: string }> = ({ accountId, instanceId }) => {
+  const ctx = useViewContext();
+  const scope = useMemo<XpScope>(() => ({ accountIds: [accountId], from: ctx.scope.from, to: ctx.scope.to, resource: { instanceIds: [instanceId] } }),
+    [accountId, instanceId, ctx.scope.from, ctx.scope.to]);
+  const query = `instance:${instanceId}`;
+  const hist = useLogHistogram(scope, query, true);
+  const brush = (a: number, b: number) => ctx.update({ range: null, absFrom: new Date(a).toISOString(), absTo: new Date(b).toISOString() });
+  return (
+    <Card title="Log activity" id="xp-hlogs" actions={<>
+      <span className="xp-hint" style={{ margin: 0 }}>Drag across the bars to zoom into a time window</span>
+      <Link className="xp-btn xp-btn--sm" to={ctx.link('/xampulse/logs', { q: query })}>Open in Logs</Link>
+    </>}>
+      {hist.isLoading ? <SkeletonBlock height={120} label="Loading log activity" />
+        : hist.error ? <ErrorState error={hist.error} compact />
+        : hist.data && hist.data.buckets.some((b) => Object.values(b.counts).some((n) => (n ?? 0) > 0)) ? <LogActivity data={hist.data} height={88} onBrush={brush} />
+        : <p className="xp-muted" style={{ margin: 0 }}>No log lines from this host in this range.</p>}
+    </Card>
+  );
+};
+
+const Activity: React.FC<{ s: XpHostSummary; accountId: number }> = ({ s, accountId }) => {
   const ctx = useViewContext();
   return (
+    <>
+    <HostLogActivity accountId={accountId} instanceId={s.host.instanceId} />
     <div className="xp-grid xp-grid--2">
       <RecentErrors rows={s.recentErrors} logsLink={ctx.link('/xampulse/logs', { q: `instance:${s.host.instanceId} severity:>=warn` })} />
       <Card title="Events" id="xp-hev">
@@ -308,6 +331,7 @@ const Activity: React.FC<{ s: XpHostSummary }> = ({ s }) => {
         )}
       </Card>
     </div>
+    </>
   );
 };
 
@@ -445,7 +469,7 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
         </>
       );
     case 'activity':
-      return <Activity s={s} />;
+      return <Activity s={s} accountId={accountId} />;
     case 'aws':
       return (
         <>

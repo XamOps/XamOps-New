@@ -10,7 +10,7 @@ import { addFacetTerm } from '../../utils/xampulse/filterDsl';
 import { applyLogFilters, logFilterDimensions, logFiltersFromQuery, queryWithoutLogFilters } from '../../utils/xampulse/logFilters';
 import { formatBytes, formatCount } from '../../utils/xampulse/format';
 import { Card, EmptyState, ErrorState, SkeletonBlock, PageHead } from '../../components/XamPulse/ui/ui';
-import { LogRibbon } from '../../components/XamPulse/charts/Visuals';
+import { LogActivity } from '../../components/XamPulse/charts/Visuals';
 import { VirtualLogList } from '../../components/XamPulse/tables/VirtualLogList';
 import { FilterChips, QueryBar } from '../../components/XamPulse/logs/QueryBar';
 import { AddFilter } from '../../components/XamPulse/ui/AddFilter';
@@ -152,8 +152,8 @@ const LogsTab: React.FC = () => {
               <button type="button" className="xp-btn xp-btn--sm" onClick={() => setPinned({ selection, scope: ctx.scope })}>Show newer lines</button>
             </div>
           )}
-          <Card title="Volume" actions={<span className="xp-hint" style={{ margin: 0 }}>Drag across the bars to zoom into a time window</span>}>
-            {hist.isLoading ? <SkeletonBlock height={84} label="Loading volume" /> : hist.data ? <LogRibbon data={hist.data} onBrush={brush} /> : hist.error ? <ErrorState error={hist.error} compact /> : null}
+          <Card title="Log activity" actions={<span className="xp-hint" style={{ margin: 0 }}>Drag across the bars to zoom into a time window</span>}>
+            {hist.isLoading ? <SkeletonBlock height={150} label="Loading log activity" /> : hist.data ? <LogActivity data={hist.data} onBrush={brush} /> : hist.error ? <ErrorState error={hist.error} compact /> : null}
           </Card>
           <div className="xp-logs">
             <div>

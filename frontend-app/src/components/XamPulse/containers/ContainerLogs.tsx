@@ -6,7 +6,7 @@ import { useLogHistogram, useLogSearch } from '../../../hooks/xampulse/useXamPul
 import { useLogTail } from '../../../hooks/xampulse/useLogTail';
 import { setPrefs, usePrefs } from '../../../hooks/xampulse/prefs';
 import { Card, EmptyState, ErrorState, SkeletonBlock } from '../ui/ui';
-import { LogRibbon } from '../charts/Visuals';
+import { LogActivity } from '../charts/Visuals';
 import { VirtualLogList } from '../tables/VirtualLogList';
 import { LogDetailDrawer } from '../logs/LogDetailDrawer';
 import { lineToPatternQuery } from '../logs/PatternList';
@@ -79,9 +79,9 @@ export const ContainerLogs: React.FC<Props> = ({ scope, instanceId, containerIds
       <Link className="xp-btn xp-btn--sm" to={ctx.link('/xampulse/logs', { q: query })}>Open in Logs</Link>
     </>}>
       <div style={{ marginBottom: 10 }}>
-        {hist.isLoading ? <SkeletonBlock height={64} label="Loading log volume" />
+        {hist.isLoading ? <SkeletonBlock height={120} label="Loading log activity" />
           : hist.error ? <ErrorState error={hist.error} compact />
-          : hist.data && hist.data.buckets.some((b) => Object.values(b.counts).some((n) => (n ?? 0) > 0)) ? <LogRibbon data={hist.data} height={64} onBrush={brush} />
+          : hist.data && hist.data.buckets.some((b) => Object.values(b.counts).some((n) => (n ?? 0) > 0)) ? <LogActivity data={hist.data} height={88} onBrush={brush} />
           : null}
       </div>
 

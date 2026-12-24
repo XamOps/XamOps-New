@@ -190,6 +190,18 @@ describe('XamPulsePage in demo mode', () => {
     expect(within(costs).getByText(/for CPU and .* for memory at OpenCost's default rates/)).toBeInTheDocument();
   }, 20_000);
 
+  it("charts the host's own log activity on Logs & events, errors and warnings below the line, and opens the same lines in Logs", async () => {
+    renderAt('/xampulse/hosts/i-demo0005#activity');
+    const card = await screen.findByRole('region', { name: 'Log activity' }, { timeout: 5000 });
+    const chart = await within(card).findByRole('img', { name: /^Log activity: \S+ lines, \S+ errors and \S+ warnings; at most \S+ lines in one interval$/ }, { timeout: 5000 });
+    expect(chart.querySelector('rect[fill="var(--xp-fill-volume)"]')).not.toBeNull();
+    expect(chart.querySelector('rect[fill="var(--xp-fill-crit)"], rect[fill="var(--xp-fill-warn)"]')).not.toBeNull();
+    expect(within(card).getByText('error').closest('.xp-legend__item')).toHaveTextContent(/^error \S+$/);
+    expect(within(card).getByRole('link', { name: 'Open in Logs' })).toHaveAttribute('href', expect.stringContaining(`q=${encodeURIComponent('instance:i-demo0005')}`));
+    // The recent errors and events still follow it.
+    expect(screen.getByRole('heading', { name: 'Recent errors' })).toBeInTheDocument();
+  }, 20_000);
+
   it('opens Host 360 from the deep link, switches sections by click and arrow keys, and labels every control', async () => {
     renderAt('/xampulse/hosts/i-demo0006');
     expect(await screen.findByRole('heading', { level: 1, name: 'demo-db-1' })).toBeInTheDocument();
