@@ -76,7 +76,7 @@ const HealthLanes: React.FC<{ lanes: XpLane[]; onSelect: (id: SectionId) => void
     {lanes.slice().sort((a, b) => ({ CRIT: 0, WARN: 1, NO_DATA: 2, OK: 3 }[a.health] - { CRIT: 0, WARN: 1, NO_DATA: 2, OK: 3 }[b.health])).map((l) => (
       <button type="button" key={l.lane} className="xp-lane xp-lane--button" onClick={() => onSelect(laneSection(l.lane))}>
         <span className="xp-row"><span className="xp-eyebrow">{l.lane.charAt(0) + l.lane.slice(1).toLowerCase()}</span><span className="xp-spacer" /><StatusPill health={l.health} /></span>
-        <span className="xp-muted" style={{ fontSize: 12, marginTop: 8, textAlign: 'left' }}>{l.reason}</span>
+        <span className="xp-lane__reason">{l.reason}</span>
       </button>
     ))}
   </div>
@@ -184,13 +184,15 @@ const ChartCard: React.FC<{ title: string; series: ChartSeries[]; format: (v: nu
   /** Draw the normal range and the comparison for series that have them; `scale` converts them like the series. */
   extras?: boolean; scale?: (v: number) => number;
   /** Offers "Explain the peak" for this signal: what grew in the worst minute of the range against the hour before. */
-  explain?: 'CPU' | 'MEMORY' }> = ({ title, series: raw, format, max, missing, hint, stacked, refLines, extras, scale, explain }) => {
+  explain?: 'CPU' | 'MEMORY';
+  /** Say under the title what the shading is; off where the page says it once for all its charts (the overview). */
+  bandNote?: boolean }> = ({ title, series: raw, format, max, missing, hint, stacked, refLines, extras, scale, explain, bandNote = true }) => {
   const ctx = useViewContext();
   const markers = useContext(MarkersContext);
   const x = useContext(ExtrasContext);
   const openExplain = useContext(ExplainContext);
   const series = extras ? withExtras(raw, x, scale) : raw;
-  const banded = series.some((s) => s.band?.length);
+  const banded = bandNote && series.some((s) => s.band?.length);
   const brush = (a: number, b: number) => ctx.update({ range: null, absFrom: new Date(a).toISOString(), absTo: new Date(b).toISOString() });
   return (
     <Card title={title} actions={explain && openExplain && raw.length > 0
@@ -353,11 +355,23 @@ const Investigate: React.FC<{ accountId: number; instanceId: string; onSelect: (
   );
 };
 
-/** Says once, on the overview, why there is no shaded range yet (instead of silently drawing none). */
+/**
+ * Says once, above the overview's charts, that they share one crosshair and what their violet marks are; with the
+ * normal range on, also what the shading is, or why there is none yet (instead of silently drawing none).
+ */
 const NormalRangeNote: React.FC<{ s: XpHostSummary }> = ({ s }) => {
   const x = useContext(ExtrasContext);
-  if (!x.showBands || Object.keys(s.bands ?? {}).length > 0) return null;
-  return <p className="xp-hint" style={{ margin: 0 }}>No normal range yet. XamPulse learns it from this host's own history: the daily rhythm after three days of data, the weekly one after three weeks.</p>;
+  const follow = 'Hover a chart and the others follow; violet marks are changes on this host.';
+  if (!x.showBands) return <p className="xp-host__note">{follow}</p>;
+  if (Object.keys(s.bands ?? {}).length > 0) {
+    return <p className="xp-host__note">Shaded: the range this host usually stays in at this hour of the week. {follow}</p>;
+  }
+  return (
+    <>
+      <p className="xp-host__note">{follow}</p>
+      <p className="xp-hint" style={{ margin: 0 }}>No normal range yet. XamPulse learns it from this host's own history: the daily rhythm after three days of data, the weekly one after three weeks.</p>
+    </>
+  );
 };
 
 const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; changes?: XpChange[]; onSelect: (id: SectionId) => void }> = ({ id, s, accountId, changes, onSelect }) => {
@@ -390,17 +404,19 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
           <HealthLanes lanes={s.lanes} onSelect={onSelect} />
           <NormalRangeNote s={s} />
           <div className="xp-grid xp-grid--charts">
-            <ChartCard title="CPU" series={cpu} format={pct} max={100} extras explain="CPU" />
-            <ChartCard title="Memory and swap" series={mem} format={pct} max={100} extras explain="MEMORY" />
+            <ChartCard title="CPU" series={cpu} format={pct} max={100} extras explain="CPU" bandNote={false} />
+            <ChartCard title="Memory and swap" series={mem} format={pct} max={100} extras explain="MEMORY" bandNote={false} />
             <ChartCard title="Pressure" series={psiAll} format={pct} max={100} missing={PSI_MISSING} hint={psiHint} />
-            <ChartCard title="Network" series={net} format={bytesPerSec} extras />
+            <ChartCard title="Network" series={net} format={bytesPerSec} extras bandNote={false} />
           </div>
-          <Card title="What changed" id="xp-hchg" actions={<button type="button" className="xp-btn" onClick={() => onSelect('changes')}>All changes</button>}>
-            {changes ? <ChangeList changes={changes} limit={3} containerLink={(n) => containerPath(s.host.instanceId, n, accountId)} /> : <SkeletonBlock height={80} />}
-          </Card>
-          {s.openIncidents.length > 0 && (
-            <Card title="Open incidents" id="xp-hinc">{s.openIncidents.map((i) => <div key={i.id} className="xp-banner xp-banner--crit"><strong>{i.title}</strong><div className="xp-muted">{i.state} · {i.severity} · {i.summary}</div><Link className="xp-btn xp-btn--sm" to={ctx.link(`/xampulse/alerts?view=incidents&incident=${i.id}`)}>Open incident</Link></div>)}</Card>
-          )}
+          <div className={s.openIncidents.length > 0 ? 'xp-grid xp-grid--charts xp-host__pair' : 'xp-grid'}>
+            <Card title="What changed" id="xp-hchg" actions={<button type="button" className="xp-btn" onClick={() => onSelect('changes')}>All changes</button>}>
+              {changes ? <ChangeList changes={changes} limit={3} containerLink={(n) => containerPath(s.host.instanceId, n, accountId)} /> : <SkeletonBlock height={80} />}
+            </Card>
+            {s.openIncidents.length > 0 && (
+              <Card title="Open incidents" id="xp-hinc">{s.openIncidents.map((i) => <div key={i.id} className="xp-banner xp-banner--crit"><strong>{i.title}</strong><div className="xp-muted">{i.state} · {i.severity} · {i.summary}</div><Link className="xp-btn xp-btn--sm" to={ctx.link(`/xampulse/alerts?view=incidents&incident=${i.id}`)}>Open incident</Link></div>)}</Card>
+            )}
+          </div>
         </>
       );
     case 'investigate':
@@ -541,7 +557,7 @@ const HostPage: React.FC = () => {
       <div className="xp-host__head">
         <Link className="xp-btn xp-btn--ghost xp-btn--sm" to={ctx.link('/xampulse/hosts')}><ArrowLeft size={13} aria-hidden="true" /> All hosts</Link>
         <div className="xp-row" style={{ gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
-          <h1 className="xp-h1" style={{ margin: 0 }}>{h?.name ?? instanceId}</h1>
+          <h1 className="xp-h1 xp-host__title" style={{ margin: 0 }}>{h?.name ?? instanceId}</h1>
           {h && <StatusPill health={h.health} />}
           {instanceId.startsWith('i-demo') && <DemoPill />}
           {azure && <span className="xp-pill xp-pill--info">Azure VM</span>}
@@ -555,7 +571,7 @@ const HostPage: React.FC = () => {
             </Link>
           )}
           {summary.data && accountId !== undefined && section !== 'investigate' && (
-            <button type="button" className="xp-btn xp-btn--sm" onClick={() => select('investigate')}
+            <button type="button" className="xp-btn xp-btn--sm xp-btn--primary" onClick={() => select('investigate')}
               title="Check limits, changes, saturation, errors and peers for this range">
               <Search size={13} aria-hidden="true" /> Investigate
             </button>
@@ -569,7 +585,7 @@ const HostPage: React.FC = () => {
       {accountId === undefined && !accounts.isLoading && <Card><EmptyState title="Choose the host's account" body="This resource link is missing a valid authorized account. Return to Hosts and open it again." /></Card>}
       {accountId !== undefined && !notFound && <ThrottleRadar q={limits} />}
 
-      <div className="xp-seg xp-host__nav" role="tablist" aria-label="Host sections">
+      <div className="xp-host__nav" role="tablist" aria-label="Host sections">
         {sections.map((s, i) => (
           <button key={s.id} ref={(el) => { tabRefs.current[i] = el; }} type="button" role="tab" id={`xp-tab-${s.id}`} aria-controls="xp-host-panel"
             aria-selected={section === s.id} tabIndex={section === s.id ? 0 : -1}

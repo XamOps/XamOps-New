@@ -4,7 +4,7 @@ import { CircleCheck, CircleDashed, TriangleAlert } from 'lucide-react';
 import type { XpApiError } from '../../../api/xampulseApi';
 import type { XpHostLimits, XpLimitFinding, XpLimitSignal } from '../../../types/xampulse';
 import { ErrorState, SkeletonBlock } from '../ui/ui';
-import { formatBytes } from '../../../utils/xampulse/format';
+import { formatBytes, formatClock, formatDateTime } from '../../../utils/xampulse/format';
 
 const SOURCE_LABEL: Record<XpLimitFinding['source'], string> = { AWS: 'AWS limit', AZURE: 'Azure notice', KERNEL: 'Kernel', CONTAINER: 'Container limit' };
 
@@ -52,10 +52,17 @@ const SignalChip: React.FC<{ s: XpLimitSignal }> = ({ s }) => {
   );
 };
 
+/** The checked range in words: "16:41 to 17:41" on one day, with dates when it spans days; empty without times. */
+export function checkedRange(from: string, to: string): string {
+  const a = new Date(from); const b = new Date(to);
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return '';
+  return a.toDateString() === b.toDateString() ? `${formatClock(from).slice(0, 5)} to ${formatClock(to).slice(0, 5)}` : `${formatDateTime(from).slice(0, -3)} to ${formatDateTime(to).slice(0, -3)}`;
+}
+
 /**
- * "Is something capping this host, and who?" Findings first (each with what was measured and the fix), then every
- * signal the radar knows with its state. A signal that could not be measured says so and why: it is never shown as
- * a green "healthy".
+ * "What can throttle this host, and who?": every limit check as a chip (a hit one stands out), then what was hit, who
+ * imposed it, the fix and the measured evidence; or plainly that nothing was hit. A check that could not be measured
+ * says so and why: it is never shown as a green "healthy".
  */
 export const ThrottleRadar: React.FC<{ q: UseQueryResult<XpHostLimits, XpApiError> }> = ({ q }) => {
   if (q.isLoading) return <SkeletonBlock height={72} label="Checking limits" />;
@@ -64,9 +71,16 @@ export const ThrottleRadar: React.FC<{ q: UseQueryResult<XpHostLimits, XpApiErro
   if (!l) return null;
   const measured = l.signals.filter((s) => s.state !== 'NOT_MEASURED').length;
   const missing = l.signals.filter((s) => s.state === 'NOT_MEASURED');
+  const when = checkedRange(l.from, l.to);
   return (
-    <section className="xp-radar" aria-label="Throttle Radar: limits hit in this range">
-      <div className="xp-status-line">Evaluated {new Date(l.from).toLocaleString()} to {new Date(l.to).toLocaleString()}</div>
+    <section className="xp-card xp-radar" aria-labelledby="xp-radar-t">
+      <div className="xp-card__head xp-radar__head">
+        <h2 id="xp-radar-t">What can throttle this host</h2>
+        <span className="xp-radar__when">{when ? `Checked ${when}: ` : 'Checks: '}AWS, kernel and container limits</span>
+      </div>
+      <ul className="xp-radar__signals" aria-label="Limit checks">
+        {l.signals.map((s) => <SignalChip key={s.code} s={s} />)}
+      </ul>
       {l.findings.length > 0
         ? <div className="xp-radar__findings">{l.findings.map((f) => <LimitFinding key={f.code + f.title} f={f} />)}</div>
         : (
@@ -75,9 +89,6 @@ export const ThrottleRadar: React.FC<{ q: UseQueryResult<XpHostLimits, XpApiErro
             <span className="xp-muted">{measured} of {l.signals.length} limit checks could be measured on this host.</span>
           </div>
         )}
-      <ul className="xp-radar__signals" aria-label="Limit checks">
-        {l.signals.map((s) => <SignalChip key={s.code} s={s} />)}
-      </ul>
       {missing.length > 0 && (
         <details className="xp-radar__missing">
           <summary>{missing.length} check{missing.length === 1 ? '' : 's'} not measurable here: why</summary>

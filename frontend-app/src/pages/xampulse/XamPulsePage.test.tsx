@@ -105,12 +105,12 @@ describe('XamPulsePage in demo mode', () => {
     }
   }, 30_000);
 
-  it('opens the Host 360 page from the hosts table with Throttle Radar on top', async () => {
+  it('opens the Host 360 page from the hosts table with the throttle check on top', async () => {
     renderAt('/xampulse/hosts');
     const hostLink = await screen.findByRole('link', { name: 'demo-api-2' }, { timeout: 5000 });
     fireEvent.click(hostLink);
     expect(await screen.findByRole('heading', { level: 1, name: 'demo-api-2' }, { timeout: 5000 })).toBeInTheDocument();
-    const radar = await screen.findByRole('region', { name: /Throttle Radar/ }, { timeout: 5000 });
+    const radar = await screen.findByRole('region', { name: /What can throttle this host/ }, { timeout: 5000 });
     // The critical finding is announced; the measured evidence is shown with it.
     const alert = await within(radar).findByRole('alert', {}, { timeout: 5000 });
     expect(alert).toHaveTextContent(/stalled on memory/);
