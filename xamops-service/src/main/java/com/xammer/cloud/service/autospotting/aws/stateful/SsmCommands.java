@@ -5,6 +5,8 @@ import software.amazon.awssdk.services.ssm.model.CancelCommandRequest;
 import software.amazon.awssdk.services.ssm.model.Command;
 import software.amazon.awssdk.services.ssm.model.CommandInvocationStatus;
 import software.amazon.awssdk.services.ssm.model.GetCommandInvocationRequest;
+import software.amazon.awssdk.services.ssm.model.GetCommandInvocationResponse;
+import software.amazon.awssdk.services.ssm.model.InvocationDoesNotExistException;
 import software.amazon.awssdk.services.ssm.model.ListCommandsRequest;
 import software.amazon.awssdk.services.ssm.model.SendCommandRequest;
 
@@ -110,8 +112,15 @@ public final class SsmCommands {
     }
 
     private Result status(String commandId, String instanceId) {
-        var inv = aws.getCommandInvocation(GetCommandInvocationRequest.builder()
-                .commandId(commandId).instanceId(instanceId).build());
+        GetCommandInvocationResponse inv;
+        try {
+            inv = aws.getCommandInvocation(GetCommandInvocationRequest.builder()
+                    .commandId(commandId).instanceId(instanceId).build());
+        } catch (InvocationDoesNotExistException e) {
+            // Right after SendCommand the invocation is not registered yet (AWS answers InvocationDoesNotExist for
+            // a few seconds). It is still pending: the caller keeps polling until its budget ends.
+            return new Result(Result.Kind.IN_PROGRESS, null, commandId);
+        }
         CommandInvocationStatus st = inv.status();
         return switch (st == null ? CommandInvocationStatus.UNKNOWN_TO_SDK_VERSION : st) {
             case SUCCESS -> new Result(Result.Kind.SUCCESS, 0, commandId);

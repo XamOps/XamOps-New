@@ -152,6 +152,22 @@ class HandoffStepsTest {
     }
 
     @Test
+    void anInvocationNotYetRegisteredRightAfterSendIsPolledAgainNotFailed() {
+        // Live test 2026-12-24: GetCommandInvocation answers InvocationDoesNotExist for a few seconds after SendCommand.
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        volumeIs(f, volume("in-use", "i-donor", false));
+        ssmAnswers(f, "Success", 0);
+        when(f.aws.getCommandInvocation(any(software.amazon.awssdk.services.ssm.model.GetCommandInvocationRequest.class)))
+                .thenThrow(software.amazon.awssdk.services.ssm.model.InvocationDoesNotExistException.builder().message("not yet").build())
+                .thenReturn(GetCommandInvocationResponse.builder().status("Success").responseCode(0).build());
+        StepOutcome o = new HandoffSteps.Fence(f.env).execute(f.ctx(2));
+        assertThat(o).isInstanceOf(StepOutcome.Done.class);
+        verify(f.aws, Mockito.times(1)).sendCommand(any(SendCommandRequest.class));
+    }
+
+    @Test
     void anInterruptionFenceNeverRetries() {
         var row = EnvFixture.row(Trigger.INTERRUPTION, "FENCE_DETACH", "i-donor", null, EnvFixture.SLOT);
         EnvFixture f = new EnvFixture(row, EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
