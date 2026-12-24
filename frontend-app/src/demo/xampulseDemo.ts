@@ -1253,6 +1253,7 @@ function rules(): XpAlertRule[] {
     rule(1, 'CPU busy above 90%', 'HIGH', { watch: 'cpu', direction: 'above', value: 90, window: '5m', hold: '10m' }, '30m', [1, 2]),
     rule(2, 'Memory used above 90%', 'HIGH', { watch: 'memory', direction: 'above', value: 90, window: '5m', hold: '5m' }, '30m', [1]),
     rule(3, 'Server stops reporting', 'CRITICAL', { watch: 'heartbeat', direction: 'above', value: 0, window: '5m', hold: '0m' }, '1h', [1, 2]),
+    rule(4, 'storefront slower than 1 s (p95)', 'MEDIUM', { watch: 'svc_latency', direction: 'above', value: 1000, window: '5m', hold: '10m', target: 'storefront' }, '30m', [1]),
   ];
   return DEMO_RULES;
 }

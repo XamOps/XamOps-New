@@ -5,7 +5,7 @@ import { seriesColor } from '../charts/TimeSeriesChart';
 import { useViewContext } from '../../../hooks/xampulse/useViewContext';
 import { xamPulseContainerPath, xamPulseHostPath } from '../../../constants/xampulseTabs';
 import { formatClock } from '../../../utils/xampulse/format';
-import { around, formatMs, spanWhat, timeShares, waterfall } from '../../../utils/xampulse/apm';
+import { around, formatAxisMs, formatMs, spanReadout, spanWhat, timeShares, waterfall, waterfallAxis } from '../../../utils/xampulse/apm';
 import type { XpApmSpan, XpApmTrace } from '../../../types/xampulse';
 
 /** One colour per service, in the order services first appear in the trace. */
@@ -82,22 +82,85 @@ const SpanDetail: React.FC<{ span: XpApmSpan; selfMs: number; accountId: number 
 };
 
 /**
+ * A trace's spans on one time axis: a legend of its services (in the order they first appear, when there are two or
+ * more), a span / time header with even steps and gridlines through every row, each span as a bar from its start,
+ * coloured by service, its duration on the right, and under it the hovered (else the selected) span's timing in words,
+ * so a service is named in text as well as by colour. A span with spans under it folds them away.
+ */
+export const TraceWaterfall: React.FC<{ trace: Pick<XpApmTrace, 'spans' | 'durationMs'>; colors: Map<string, string>; selectedId: string;
+  onSelect: (spanId: string) => void }> = ({ trace, colors, selectedId, onSelect }) => {
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [hover, setHover] = useState<string | null>(null);
+  const rows = useMemo(() => waterfall(trace.spans, collapsed), [trace.spans, collapsed]);
+  const axis = useMemo(() => waterfallAxis(trace.durationMs), [trace.durationMs]);
+  const toggle = (id: string) => setCollapsed((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const steps = axis.ticks.length - 1;
+  const read = trace.spans.find((s) => s.spanId === hover) ?? trace.spans.find((s) => s.spanId === selectedId);
+  const pos = (ms: number) => (ms / axis.maxMs) * 100;
+  return (
+    <div className="xp-wfv">
+      {colors.size > 1 && (
+        <ul className="xp-wf-legend" aria-label="Services in this trace, in the order they first appear">
+          {[...colors.entries()].map(([service, color]) => (
+            <li key={service}><i style={{ background: color }} aria-hidden="true" />{service}</li>
+          ))}
+        </ul>
+      )}
+      <div className="xp-wf" role="tree" aria-label="Spans of this trace, in the order they started" onMouseLeave={() => setHover(null)}
+        style={{ '--xp-wf-step': `${100 / steps}%` } as React.CSSProperties}>
+        <div className="xp-wf__row xp-wf__row--axis" aria-hidden="true">
+          <span className="xp-wf__name">Span</span>
+          <div className="xp-wf__track">
+            {axis.ticks.map((t) => <em key={t} style={{ left: `${pos(t)}%` }}>{formatAxisMs(t)}</em>)}
+          </div>
+          <span className="xp-wf__dur">Time</span>
+        </div>
+        {rows.map((r) => {
+          const s = r.span;
+          const left = Math.min(pos(s.startMs), 99.7);
+          const width = Math.min(Math.max(0.3, pos(s.durationMs)), 100 - left);
+          return (
+            <div key={s.spanId} role="treeitem" aria-level={r.depth + 1} aria-selected={selectedId === s.spanId}
+              aria-expanded={r.children ? !collapsed.has(s.spanId) : undefined} onMouseEnter={() => setHover(s.spanId)}
+              className={`xp-wf__row${selectedId === s.spanId ? ' xp-wf__row--sel' : ''}${hover === s.spanId ? ' xp-wf__row--on' : ''}${s.status === 'ERROR' ? ' xp-wf__row--err' : ''}`}>
+              <div className="xp-wf__name" style={{ paddingLeft: 4 + r.depth * 14 }}>
+                {r.children > 0
+                  ? <button type="button" className="xp-wf__toggle" onClick={() => toggle(s.spanId)} aria-label={`${collapsed.has(s.spanId) ? 'Show' : 'Hide'} the ${r.children} span${r.children === 1 ? '' : 's'} under ${s.name}`}>
+                      {collapsed.has(s.spanId) ? <ChevronRight size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
+                    </button>
+                  : <span className="xp-wf__toggle" aria-hidden="true" />}
+                <span className="xp-wf__svc" style={{ background: colors.get(s.service) }} aria-hidden="true" />
+                <button type="button" className="xp-wf__label" onClick={() => onSelect(s.spanId)} onFocus={() => setHover(s.spanId)} onBlur={() => setHover(null)}
+                  title={`${s.name} (${s.service})`} aria-label={`${s.name} in ${s.service}, ${formatMs(s.durationMs)}${s.status === 'ERROR' ? ', failed' : ''}`}>
+                  {s.name}
+                </button>
+              </div>
+              <div className="xp-wf__track" aria-hidden="true">
+                <span className="xp-wf__bar" style={{ left: `${left}%`, width: `${width}%`, background: colors.get(s.service) }} />
+              </div>
+              <div className="xp-wf__dur xp-mono">{formatMs(s.durationMs)}</div>
+            </div>
+          );
+        })}
+      </div>
+      <p className="xp-wf-readout">{read ? spanReadout(read, trace.durationMs) : ''}</p>
+    </div>
+  );
+};
+
+/**
  * One trace: a waterfall of its spans (each under the span that started it, bars on the trace's time axis, coloured by
  * service), where its time went, and the selected span's details. Errors are marked on the row and the bar.
  */
 export const TraceView: React.FC<{ trace: XpApmTrace }> = ({ trace }) => {
   const ctx = useViewContext();
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const rows = useMemo(() => waterfall(trace.spans, collapsed), [trace.spans, collapsed]);
   const colors = useMemo(() => serviceColors(trace.spans), [trace.spans]);
   const shares = useMemo(() => timeShares(trace.spans, trace.durationMs).slice(0, 5), [trace.spans, trace.durationMs]);
-  const firstError = trace.spans.find((s) => s.status === 'ERROR');
-  const [selected, setSelected] = useState<string>(() => firstError?.spanId ?? rows[0]?.span.spanId ?? '');
   const all = useMemo(() => waterfall(trace.spans), [trace.spans]);
+  const firstError = trace.spans.find((s) => s.status === 'ERROR');
+  const [selected, setSelected] = useState<string>(() => firstError?.spanId ?? all[0]?.span.spanId ?? '');
   const sel = all.find((r) => r.span.spanId === selected) ?? all[0];
   const root = all[0]?.span;
-  const total = Math.max(trace.durationMs, 0.001);
-  const toggle = (id: string) => setCollapsed((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const startMs = Date.parse(trace.start);
   const logsLink = ctx.link('/xampulse/logs', { q: `trace_id:${trace.traceId}`, range: null,
     absFrom: new Date(startMs - 5 * 60_000).toISOString(), absTo: new Date(startMs + trace.durationMs + 5 * 60_000).toISOString() });
@@ -141,38 +204,7 @@ export const TraceView: React.FC<{ trace: XpApmTrace }> = ({ trace }) => {
         </section>
       )}
 
-      <div className="xp-wf" role="tree" aria-label="Spans of this trace, in the order they started">
-        <div className="xp-wf__axis" aria-hidden="true">
-          <span>0</span><span>{formatMs(total / 2)}</span><span>{formatMs(total)}</span>
-        </div>
-        {rows.map((r) => {
-          const s = r.span;
-          const left = (s.startMs / total) * 100;
-          const width = Math.max(0.3, (s.durationMs / total) * 100);
-          return (
-            <div key={s.spanId} role="treeitem" aria-level={r.depth + 1} aria-selected={sel?.span.spanId === s.spanId}
-              aria-expanded={r.children ? !collapsed.has(s.spanId) : undefined}
-              className={`xp-wf__row${sel?.span.spanId === s.spanId ? ' xp-wf__row--sel' : ''}${s.status === 'ERROR' ? ' xp-wf__row--err' : ''}`}>
-              <div className="xp-wf__name" style={{ paddingLeft: 4 + r.depth * 14 }}>
-                {r.children > 0
-                  ? <button type="button" className="xp-wf__toggle" onClick={() => toggle(s.spanId)} aria-label={`${collapsed.has(s.spanId) ? 'Show' : 'Hide'} the ${r.children} span${r.children === 1 ? '' : 's'} under ${s.name}`}>
-                      {collapsed.has(s.spanId) ? <ChevronRight size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
-                    </button>
-                  : <span className="xp-wf__toggle" aria-hidden="true" />}
-                <span className="xp-wf__svc" style={{ background: colors.get(s.service) }} aria-hidden="true" />
-                <button type="button" className="xp-wf__label" onClick={() => setSelected(s.spanId)} title={`${s.name} (${s.service})`}>
-                  {s.name} <span className="xp-muted">{s.service}</span>
-                </button>
-              </div>
-              <div className="xp-wf__track" aria-hidden="true">
-                <span className="xp-wf__bar" style={{ left: `${Math.min(left, 99.7)}%`, width: `${Math.min(width, 100 - Math.min(left, 99.7))}%`, background: colors.get(s.service) }} />
-              </div>
-              <div className="xp-wf__dur xp-mono">{formatMs(s.durationMs)}</div>
-            </div>
-          );
-        })}
-      </div>
-
+      <TraceWaterfall trace={trace} colors={colors} selectedId={sel?.span.spanId ?? ''} onSelect={setSelected} />
       {sel && <SpanDetail span={sel.span} selfMs={sel.selfMs} accountId={trace.accountId} />}
     </div>
   );

@@ -2,7 +2,7 @@
  * APM helpers: a trace's spans as a tree for the waterfall, the time each span spent itself (not waiting on its
  * children), where a trace's time went, and the wording the APM pages share. Pure functions, unit-tested.
  */
-import type { XpApmMapEdge, XpApmMapNode, XpApmOperation, XpApmOverview, XpApmService, XpApmSpan, XpApmTracedHost } from '../../types/xampulse';
+import type { XpAlertRule, XpApmMapEdge, XpApmMapNode, XpApmOperation, XpApmOverview, XpApmService, XpApmSpan, XpApmTracedHost } from '../../types/xampulse';
 import type { FilterDimension, FilterOption } from './listFilters';
 
 export interface WaterfallRow { span: XpApmSpan; depth: number; children: number; selfMs: number }
@@ -307,4 +307,76 @@ export function around(t: string | number, beforeMs: number, afterMs: number): {
  */
 export function outsideKey(n: Pick<XpApmMapNode, 'id' | 'label'>): string {
   return n.id.split(':').slice(2).join(':') || n.label;
+}
+
+/** A trace waterfall's time axis: from 0 to just past the trace's end, in 3 to 5 even steps of 1, 2, 2.5 or 5 × 10ⁿ. */
+export interface WaterfallAxis { maxMs: number; ticks: number[] }
+
+export function waterfallAxis(totalMs: number): WaterfallAxis {
+  const total = Number.isFinite(totalMs) && totalMs > 0 ? totalMs : 1;
+  const raw = total / 5;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const n = raw / p;
+  const step = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+  // The small allowance keeps 0.04 / 0.01 (4.000000000000001 in floating point) at 4 steps, not 5.
+  const count = Math.max(1, Math.ceil(total / step - 1e-9));
+  const ticks = Array.from({ length: count + 1 }, (_, i) => Number((i * step).toPrecision(12)));
+  return { maxMs: ticks[ticks.length - 1], ticks };
+}
+
+/** An axis label: 0, 0.01 ms, 250 ms, 1 s, 1.5 s, 2 min (no trailing zeros, unlike formatMs's 1.00 s). */
+export function formatAxisMs(ms: number): string {
+  if (ms === 0) return '0';
+  if (ms < 1000) return `${Number(ms.toPrecision(3))} ms`;
+  if (ms < 60_000) return `${Number((ms / 1000).toPrecision(3))} s`;
+  return `${Number((ms / 60_000).toPrecision(3))} min`;
+}
+
+/** One span's timing in words, for the line under the waterfall: "postgres · SELECT x · starts at 92 ms · 610 ms, 63% of the trace". */
+export function spanReadout(s: Pick<XpApmSpan, 'service' | 'name' | 'startMs' | 'durationMs'>, traceMs: number): string {
+  const share = traceMs > 0 ? (s.durationMs * 100) / traceMs : 100;
+  const pctText = share >= 99.5 ? 'all' : share < 1 ? 'under 1%' : `${Math.round(share)}%`;
+  const start = s.startMs < 0.005 ? '0 ms' : formatMs(s.startMs);
+  return `${s.service} · ${s.name} · starts at ${start} · ${formatMs(s.durationMs)}, ${pctText} of the trace`;
+}
+
+/** An endpoint needs this many requests in the range to be ranked by its p95: the floor the p95 alert judges with. */
+export const SLOWEST_MIN_CALLS = 5;
+
+/**
+ * A service's slowest endpoints by p95, slowest first: requests only (jobs and messages stay in the table), with at
+ * least SLOWEST_MIN_CALLS requests, and not held open, a call to itself or the folded row of the least busy, whose
+ * durations are not response times.
+ */
+export function slowestEndpoints(ops: readonly XpApmOperation[], limit = 6): XpApmOperation[] {
+  return ops
+    .filter((o) => o.kind === 'SERVER' && !o.held && !o.fromItself && !o.folded && o.calls >= SLOWEST_MIN_CALLS
+      && o.p95Ms != null && Number.isFinite(o.p95Ms))
+    .sort((a, b) => (b.p95Ms ?? 0) - (a.p95Ms ?? 0) || b.calls - a.calls || a.name.localeCompare(b.name))
+    .slice(0, limit);
+}
+
+/** The p95 alert that covers a service: the lowest threshold of the rules that watch it, and that rule. */
+export interface P95Alert { valueMs: number; rule: string; window: string }
+
+/**
+ * The "Service response time (p95)" alert that covers this service in this account, or null: an enabled APM_LATENCY
+ * rule above a threshold, for this service or every service. A rule kept to some hosts counts only when the page is
+ * narrowed to hosts that are all among them; a rule kept to a tag is left out (its hosts are not known here). When
+ * several cover it, the lowest threshold (the one that fires first).
+ */
+export function p95AlertFor(rules: readonly XpAlertRule[] | undefined, accountId: number, service: string, hosts: readonly string[]): P95Alert | null {
+  let best: P95Alert | null = null;
+  for (const r of rules ?? []) {
+    const c = r.condition;
+    if (!r.enabled || c.type !== 'APM_LATENCY' || (c.op !== '>' && c.op !== '>=') || c.value == null || !Number.isFinite(c.value) || c.value <= 0) continue;
+    if (!r.scope.accountIds.includes(accountId) || r.scope.tag) continue;
+    const only = r.scope.instanceIds ?? [];
+    if (only.length && (!hosts.length || !hosts.every((h) => only.includes(h)))) continue;
+    const filters = c.filters ?? [];
+    const forService = filters.length === 0 || (filters.length === 1 && filters[0].k === 'service' && filters[0].op === '=' && filters[0].v === service);
+    if (!forService) continue;
+    if (!best || c.value < best.valueMs) best = { valueMs: c.value, rule: r.name, window: c.window };
+  }
+  return best;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { apmHostDimension, around, changePct, edgeLabel, hostOfNode, hostsLine, parseHosts, endpointChanges, endpointDelta, errorHealth, formatMs, formatPerMin, mapServiceCounts, outsideKey, selfTime, spanWhat, timeShares, tracedBy, visibleMap, waterfall } from './apm';
+import { apmHostDimension, around, changePct, edgeLabel, hostOfNode, hostsLine, parseHosts, endpointChanges, endpointDelta, errorHealth, formatAxisMs, formatMs, formatPerMin, mapServiceCounts, outsideKey, p95AlertFor, selfTime, slowestEndpoints, spanReadout, spanWhat, timeShares, tracedBy, visibleMap, waterfall, waterfallAxis } from './apm';
 import { DEP_W, ENT_W, ROW_H, SPLIT_DEP_W, SVC_W, layoutServiceMap, loopbackPort, neighbourhood, placeOf, sampleCurve } from './serviceMapLayout';
-import type { XpApmOperation, XpApmOverview, XpApmSpan } from '../../types/xampulse';
+import type { XpAlertRule, XpApmOperation, XpApmOverview, XpApmSpan } from '../../types/xampulse';
 
 const span = (spanId: string, parentSpanId: string | undefined, startMs: number, durationMs: number, p: Partial<XpApmSpan> = {}): XpApmSpan => ({
   spanId, parentSpanId, service: 'web', name: spanId, kind: 'INTERNAL', ts: '2026-11-26T10:00:00Z', startMs, durationMs, status: 'UNSET',
@@ -446,3 +446,106 @@ describe('the APM page narrowed to some hosts', () => {
   });
 });
 
+
+describe('waterfallAxis', () => {
+  it('runs from 0 to just past the trace in 3 to 5 even steps', () => {
+    expect(waterfallAxis(962)).toEqual({ maxMs: 1000, ticks: [0, 200, 400, 600, 800, 1000] });
+    expect(waterfallAxis(336)).toEqual({ maxMs: 400, ticks: [0, 100, 200, 300, 400] });
+    expect(waterfallAxis(101)).toEqual({ maxMs: 125, ticks: [0, 25, 50, 75, 100, 125] });
+    expect(waterfallAxis(1000).maxMs).toBe(1000);
+    expect(waterfallAxis(7_400)).toEqual({ maxMs: 8000, ticks: [0, 2000, 4000, 6000, 8000] });
+  });
+
+  it('keeps sub-millisecond traces exact, without floating-point steps', () => {
+    expect(waterfallAxis(0.04)).toEqual({ maxMs: 0.04, ticks: [0, 0.01, 0.02, 0.03, 0.04] });
+  });
+
+  it('draws an axis even for a trace of no length', () => {
+    for (const t of [0, -5, Number.NaN]) {
+      const a = waterfallAxis(t);
+      expect(a.ticks[0]).toBe(0);
+      expect(a.maxMs).toBeGreaterThan(0);
+      expect(a.ticks.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+});
+
+describe('formatAxisMs', () => {
+  it('labels steps without trailing zeros', () => {
+    expect([0, 0.01, 25, 250, 1000, 1500, 12_500, 120_000].map(formatAxisMs))
+      .toEqual(['0', '0.01 ms', '25 ms', '250 ms', '1 s', '1.5 s', '12.5 s', '2 min']);
+  });
+});
+
+describe('spanReadout', () => {
+  it("says where a span sits in the trace and how much of it it took", () => {
+    expect(spanReadout({ service: 'postgres', name: 'SELECT ledger_entries', startMs: 92, durationMs: 610 }, 962))
+      .toBe('postgres · SELECT ledger_entries · starts at 92 ms · 610 ms, 63% of the trace');
+    expect(spanReadout({ service: 'web', name: 'GET /', startMs: 0, durationMs: 962 }, 962)).toBe('web · GET / · starts at 0 ms · 962 ms, all of the trace');
+    expect(spanReadout({ service: 'redis', name: 'GET k', startMs: 30, durationMs: 3 }, 962)).toBe('redis · GET k · starts at 30 ms · 3.0 ms, under 1% of the trace');
+  });
+});
+
+describe('slowestEndpoints', () => {
+  const ep = (name: string, p95Ms: number | undefined, p: Partial<XpApmOperation> = {}): XpApmOperation => ({
+    name, kind: 'SERVER', entry: true, calls: 50, errors: 0, errorPct: 0, timeMs: 1, timeSharePct: 1, p95Ms, ...p,
+  });
+
+  it('ranks requests by p95, slowest first, and keeps the top ones', () => {
+    const ops = [ep('GET /a', 40), ep('POST /b', 900), ep('GET /c', 120), ep('GET /d', 120, { calls: 400 }), ep('GET /e', 5)];
+    expect(slowestEndpoints(ops).map((o) => o.name)).toEqual(['POST /b', 'GET /d', 'GET /c', 'GET /a', 'GET /e']);
+    expect(slowestEndpoints(ops, 2).map((o) => o.name)).toEqual(['POST /b', 'GET /d']);
+  });
+
+  it('leaves out what is not a response time or has too few requests to rank', () => {
+    const ops = [
+      ep('GET /ok', 50),
+      ep('GET /ws', 60_000, { held: true }),
+      ep('GET /health', 2_000, { fromItself: true }),
+      ep('3 more', 9_000, { folded: 3 }),
+      ep('nightly export', 30_000, { kind: 'INTERNAL' }),
+      ep('orders.created process', 8_000, { kind: 'CONSUMER' }),
+      ep('GET /rare', 5_000, { calls: 4 }),
+      ep('GET /unknown', undefined),
+      ep('GET /five', 70, { calls: 5 }),
+    ];
+    expect(slowestEndpoints(ops).map((o) => o.name)).toEqual(['GET /five', 'GET /ok']);
+  });
+});
+
+describe('p95AlertFor', () => {
+  const rule = (p: Partial<XpAlertRule> & { value?: number; filters?: XpAlertRule['condition']['filters']; type?: XpAlertRule['condition']['type'] } = {}): XpAlertRule => ({
+    id: 1, name: p.name ?? 'p95 rule', enabled: p.enabled ?? true, severity: 'MEDIUM', scope: p.scope ?? { accountIds: [7] },
+    condition: { type: p.type ?? 'APM_LATENCY', op: '>', value: 'value' in p ? p.value : 1000, window: '5m', for: '10m', noData: 'OK', filters: p.filters ?? [] },
+    grouping: { by: ['instance_id'], dedupeWindow: '30m' }, routing: { channelIds: [], createTicket: false },
+  });
+  const forWeb = [{ k: 'service', op: '=' as const, v: 'web' }];
+
+  it('finds the p95 alert set for this service, or for every service', () => {
+    expect(p95AlertFor([rule({ filters: forWeb, value: 400, name: 'web p95' })], 7, 'web', [])).toEqual({ valueMs: 400, rule: 'web p95', window: '5m' });
+    expect(p95AlertFor([rule({ value: 2000, name: 'any service' })], 7, 'web', [])?.valueMs).toBe(2000);
+  });
+
+  it('takes the lowest threshold when several watch it', () => {
+    expect(p95AlertFor([rule({ value: 2000 }), rule({ filters: forWeb, value: 400, name: 'tight' }), rule({ filters: forWeb, value: 800 })], 7, 'web', [])?.rule).toBe('tight');
+  });
+
+  it('draws no line from a rule that does not watch this service here', () => {
+    expect(p95AlertFor(undefined, 7, 'web', [])).toBeNull();
+    expect(p95AlertFor([], 7, 'web', [])).toBeNull();
+    expect(p95AlertFor([rule({ enabled: false })], 7, 'web', [])).toBeNull();
+    expect(p95AlertFor([rule({ filters: [{ k: 'service', op: '=', v: 'api' }] })], 7, 'web', [])).toBeNull();
+    expect(p95AlertFor([rule({ filters: [{ k: 'service', op: '!=', v: 'api' }] })], 7, 'web', [])).toBeNull();
+    expect(p95AlertFor([rule({ type: 'APM_ERROR_RATE', value: 5 })], 7, 'web', [])).toBeNull();
+    expect(p95AlertFor([rule({ value: undefined })], 7, 'web', [])).toBeNull();
+    expect(p95AlertFor([rule({ scope: { accountIds: [8] } })], 7, 'web', [])).toBeNull();
+    expect(p95AlertFor([rule({ scope: { accountIds: [7], tag: 'env=prod' } })], 7, 'web', [])).toBeNull();
+  });
+
+  it('counts a rule kept to some hosts only on a page narrowed to hosts among them', () => {
+    const onA = [rule({ scope: { accountIds: [7], instanceIds: ['i-a', 'i-b'] } })];
+    expect(p95AlertFor(onA, 7, 'web', [])).toBeNull();
+    expect(p95AlertFor(onA, 7, 'web', ['i-a'])?.valueMs).toBe(1000);
+    expect(p95AlertFor(onA, 7, 'web', ['i-a', 'i-c'])).toBeNull();
+  });
+});

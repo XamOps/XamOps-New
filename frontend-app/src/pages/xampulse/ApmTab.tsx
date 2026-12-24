@@ -4,7 +4,7 @@ import { ArrowLeft, Network } from 'lucide-react';
 import { inPageState } from '../../utils/inPageNavigation';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useApmAwsCalls, useApmHosts, useApmPeerCalls, useApmService, useApmServiceCalls, useApmServiceChanges, useApmServices, useApmTrace, useApmTraces, useHostNames,
-  useInstanceCandidates } from '../../hooks/xampulse/useXamPulseQueries';
+  useInstanceCandidates, useRules } from '../../hooks/xampulse/useXamPulseQueries';
 import { AddFilter } from '../../components/XamPulse/ui/AddFilter';
 import { ChangeList, changeMarkers } from '../../components/XamPulse/hosts/ChangeList';
 import { TRACING, tracingCoverage } from '../../components/XamPulse/setup/tracing';
@@ -13,13 +13,14 @@ import { TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/cha
 import ServiceFlowMap, { isLoopbackKey, mapEdgeKey } from '../../components/XamPulse/apm/ServiceFlowMap';
 import { TraceView } from '../../components/XamPulse/apm/TraceView';
 import { TraceSetupHelp } from '../../components/XamPulse/apm/TraceSetupHelp';
+import { SlowestEndpoints, slowestEndpointsNote } from '../../components/XamPulse/apm/SlowestEndpoints';
 import { ErrorRate, TraceTable, pct } from '../../components/XamPulse/apm/ApmParts';
 import { OperationDrawer, operationKeyOf } from '../../components/XamPulse/apm/OperationDrawer';
 import { isCallOut } from '../../utils/xampulse/apmOperation';
 import { xamPulseHostPath, xamPulsePath } from '../../constants/xampulseTabs';
 import { formatAgo, formatClock, formatCount } from '../../utils/xampulse/format';
 import { apmHostDimension, around, changePct, COMPARE_MIN_CALLS, edgeLabel, endpointChanges, endpointDelta, errorHealth, formatMs, formatPerMin, hostOfNode, hostsLine,
-  mapServiceCounts, namedAddresses, opKey, parseHosts, tracedBy, visibleMap } from '../../utils/xampulse/apm';
+  mapServiceCounts, namedAddresses, opKey, p95AlertFor, parseHosts, slowestEndpoints, tracedBy, visibleMap } from '../../utils/xampulse/apm';
 import type { FilterState } from '../../utils/xampulse/listFilters';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
 import type { XpApmComparison, XpApmMapEdge, XpApmMapNode, XpApmMember, XpApmOperation, XpApmOperationKey, XpApmOverview, XpApmPeerCalls, XpApmService, XpApmServiceCall, XpApmTraceRow } from '../../types/xampulse';
@@ -185,6 +186,14 @@ const ServiceView: React.FC<{ accountId: number; service: string; onBack: () => 
   const pageKey = `${accountId}:${service}:${hosts.join(',')}`;
   const changes = useApmServiceChanges(accountId, service, ctx.from, ctx.to, hosts);
   const markers = useMemo(() => changeMarkers(changes.data), [changes.data]);
+  // The slowest endpoints by p95, against the service's p95 alert when one watches it. Without access to alerts (or
+  // before they load) there is simply no line.
+  const slow = useMemo(() => slowestEndpoints(q.data?.endpoints ?? []), [q.data]);
+  const accountIds = useMemo(() => [accountId], [accountId]);
+  const rules = useRules(accountIds);
+  const p95Alert = useMemo(() => p95AlertFor(rules.data, accountId, service, hosts), [rules.data, accountId, service, hosts]);
+  const hasChanges = (changes.data?.length ?? 0) > 0;
+  const showSlow = slow.length >= 2;
   // Compared with the same hours yesterday by default (when the range allows it), last week, or nothing.
   const [compareWith, setCompareWith] = useState<string | null>(null);
   const comparisons: XpApmComparison[] = q.data?.comparisons ?? [];
@@ -239,11 +248,21 @@ const ServiceView: React.FC<{ accountId: number; service: string; onBack: () => 
             <Card title="Requests and errors"><TimeSeriesChart showLegend series={series.req} height={180} format={(v) => `${v.toFixed(v < 10 ? 1 : 0)}/min`} ariaLabel="Requests and errors per minute" fromMs={ctx.fromMs} toMs={ctx.toMs} markers={markers} /></Card>
             <Card title="Latency"><TimeSeriesChart showLegend series={series.lat} height={180} format={(v) => formatMs(v)} ariaLabel="Latency p50, p95 and p99" fromMs={ctx.fromMs} toMs={ctx.toMs} markers={markers} /></Card>
           </div>
-          {(changes.data?.length ?? 0) > 0 && (
-            <Card title="What changed where it runs" actions={<span className="xp-muted" style={{ fontSize: 12 }}>Marked on the charts above</span>}>
-              <ChangeList changes={changes.data ?? []} limit={6} />
-              {(changes.data?.length ?? 0) > 6 && <p className="xp-muted" style={{ margin: '6px 0 0', fontSize: 12 }}>and {(changes.data?.length ?? 0) - 6} earlier; each host&apos;s page lists all of them with what followed.</p>}
-            </Card>
+          {(hasChanges || showSlow) && (
+            <div className={hasChanges && showSlow ? 'xp-grid xp-grid--2' : undefined}>
+              {hasChanges && (
+                <Card title="What changed where it runs" actions={<span className="xp-muted" style={{ fontSize: 12 }}>Marked on the charts above</span>}>
+                  <ChangeList changes={changes.data ?? []} limit={6} />
+                  {(changes.data?.length ?? 0) > 6 && <p className="xp-muted" style={{ margin: '6px 0 0', fontSize: 12 }}>and {(changes.data?.length ?? 0) - 6} earlier; each host&apos;s page lists all of them with what followed.</p>}
+                </Card>
+              )}
+              {showSlow && (
+                <Card title="Slowest endpoints">
+                  <p className="xp-muted xp-ep__note">{slowestEndpointsNote(p95Alert)}</p>
+                  <SlowestEndpoints ops={slow} minutes={minutes} alert={p95Alert} onOpen={(o) => onOp(operationKeyOf(o))} />
+                </Card>
+              )}
+            </div>
           )}
           <Card title="Endpoints and jobs" actions={comparisons.length > 0 && (
             <div className="xp-seg" role="group" aria-label="Compare with">

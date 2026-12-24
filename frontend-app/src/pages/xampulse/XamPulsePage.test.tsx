@@ -289,6 +289,24 @@ describe('XamPulsePage in demo mode', () => {
     expect(screen.getByText('What changed where it runs')).toBeInTheDocument();
   }, 20_000);
 
+  it('APM: a service page ranks its slowest endpoints against the p95 alert that watches it, and draws no line without one', async () => {
+    renderAt('/xampulse/apm?service=storefront&serviceAccount=1');
+    const slow = await screen.findByRole('table', { name: 'Slowest endpoints of this service by p95, slowest first, against the p95 alert at 1 s' }, { timeout: 5000 });
+    const rows = within(slow).getAllByRole('row').slice(1);
+    expect(rows.map((r) => within(r).getByRole('button').textContent)).toEqual(['GET /checkout', 'GET /products/{id}', 'GET /']);
+    expect(within(rows[0]).getByText('3.30 s')).toHaveAttribute('data-status', 'critical');
+    expect(within(rows[1]).getByText('120 ms')).not.toHaveAttribute('data-status');
+    expect(within(slow).getByText('p95 alert 1 s')).toBeInTheDocument();
+    expect(screen.getByText("p95 of each endpoint with at least 5 requests in the range · the red dashes are the service's p95 alert, 1 s")).toBeInTheDocument();
+    fireEvent.click(within(rows[0]).getByRole('button', { name: 'GET /checkout' }));
+    expect(await screen.findByRole('dialog', { name: 'Endpoint GET /checkout' }, { timeout: 5000 })).toBeInTheDocument();
+
+    cleanup();
+    renderAt('/xampulse/apm?service=orders-api&serviceAccount=1');
+    expect(await screen.findByText('p95 of each endpoint with at least 5 requests in the range · no p95 alert watches this service, so no line is drawn', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText(/^p95 alert /)).toBeNull();
+  }, 20_000);
+
   it('APM: an endpoint opens a drawer with what its errors are, related logs, where it ran and its requests', async () => {
     renderAt('/xampulse/apm?service=payments&serviceAccount=1');
     const endpoints = await screen.findByRole('table', { name: /Endpoints and jobs/ }, { timeout: 5000 });
