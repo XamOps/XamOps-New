@@ -10,6 +10,7 @@ import com.xammer.cloud.xampulse.dto.XpIncident;
 import com.xammer.cloud.xampulse.dto.XpPage;
 import com.xammer.cloud.xampulse.exception.XamPulseException;
 import com.xammer.cloud.xampulse.service.alert.IncidentService;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,7 +49,7 @@ public class SreController {
     private final ObjectMapper mapper;
 
     public SreController(IncidentService incidentService, SreInvestigationService investigations,
-                         CloudAccountRepository accounts, CloudAccountAccessService access, ObjectMapper mapper) {
+                         CloudAccountRepository accounts, CloudAccountAccessService access, @Qualifier("objectMapper") ObjectMapper mapper) {
         this.incidentService = incidentService;
         this.investigations = investigations;
         this.accounts = accounts;

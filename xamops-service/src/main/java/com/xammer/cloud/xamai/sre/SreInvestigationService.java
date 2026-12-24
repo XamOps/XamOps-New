@@ -10,6 +10,7 @@ import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -79,7 +80,7 @@ public class SreInvestigationService {
     private final Clock clock;
 
     public SreInvestigationService(XamAiService agent, SreTools tools, XpIncidentRepository incidents,
-                                   XamaiInvestigationRepository investigations, ObjectMapper mapper,
+                                   XamaiInvestigationRepository investigations, @Qualifier("objectMapper") ObjectMapper mapper,
                                    @Value("${xamai.sre.enabled:true}") boolean enabled,
                                    @Value("${xamai.sre.max-per-account-per-hour:30}") int maxPerAccountPerHour,
                                    @Value("${xamai.sre.workers:2}") int workers,

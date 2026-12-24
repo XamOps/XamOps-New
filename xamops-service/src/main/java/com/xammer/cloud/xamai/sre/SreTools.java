@@ -22,6 +22,7 @@ import com.xammer.cloud.xampulse.service.query.MetricQueryService;
 import com.xammer.cloud.xampulse.service.query.QueryScope;
 import com.xammer.cloud.xampulse.service.query.QueryScopeFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -74,7 +75,7 @@ public class SreTools {
 
     public SreTools(QueryScopeFactory scopes, MetricQueryService metrics, LogQueryService logs,
                     LogPatternService patterns, XpIncidentRepository incidents, XpIncidentEventRepository events,
-                    ObjectProvider<GroundingProvider> grounding, ObjectMapper mapper) {
+                    ObjectProvider<GroundingProvider> grounding, @Qualifier("objectMapper") ObjectMapper mapper) {
         this.scopes = scopes;
         this.metrics = metrics;
         this.logs = logs;
