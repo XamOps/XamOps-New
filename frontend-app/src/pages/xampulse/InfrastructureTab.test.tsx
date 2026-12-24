@@ -56,9 +56,10 @@ describe('Infrastructure (demo)', () => {
     expect(within(kpis).getByText('60%')).toBeInTheDocument(); // 6 of 10 discovered demo instances
     expect(within(kpis).getByText(/1 can be enabled now/)).toBeInTheDocument();
     expect(within(kpis).getByText('Connections seen by agents')).toBeInTheDocument();
-    const cov = screen.getByRole('region', { name: 'Coverage by category' });
+    const cov = screen.getByRole('region', { name: 'What XamPulse sees, by category' });
     expect(within(cov).getByText('Managed databases and caches')).toBeInTheDocument();
-    expect(within(cov).getAllByText('n/a').length).toBeGreaterThan(0); // no percentage where XamPulse cannot monitor
+    expect(within(cov).queryByText('n/a')).toBeNull(); // no percentage where XamPulse cannot monitor, and words instead
+    expect(within(cov).getAllByText('Inventory only').length).toBeGreaterThan(0);
 
     const legacy = screen.getByRole('button', { name: 'demo-legacy-1' }).closest('tr') as HTMLElement;
     expect(within(legacy).getByText('Discovered')).toBeInTheDocument();
@@ -66,6 +67,15 @@ describe('Infrastructure (demo)', () => {
     expect(within(legacy).queryByText(/CPU/)).toBeNull();
     const quiet = screen.getByRole('button', { name: 'demo-api-3' }).closest('tr') as HTMLElement;
     expect(within(quiet).getByText('Stale')).toBeInTheDocument();
+  });
+
+  it('sends the instances that can take the agent now from the EC2 row straight to Setup', async () => {
+    renderAt('/xampulse/infrastructure');
+    const cov = await screen.findByRole('region', { name: 'What XamPulse sees, by category' }, WAIT);
+    const ec2 = within(cov).getByRole('row', { name: /EC2 instances/ });
+    expect(within(ec2).getByText('60%')).toBeInTheDocument();
+    fireEvent.click(within(ec2).getByRole('button', { name: /Enable 1 now/ }));
+    expect((await screen.findByTestId('where', undefined, WAIT)).textContent).toMatch(/\/xampulse\/setup\?.*view=connect&enable=i-demo0007$/);
   });
 
   it('filters, explains a resource in its side panel, and sends a discovered instance to Setup', async () => {

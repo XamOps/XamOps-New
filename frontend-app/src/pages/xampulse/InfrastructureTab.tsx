@@ -8,6 +8,7 @@ import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { Card, EmptyState, KpiTile, PageHead, SkeletonBlock, StatusPill, VisibilityBadge } from '../../components/XamPulse/ui/ui';
 import { InfraDetail } from '../../components/XamPulse/infra/InfraDetail';
 import { InfraLayers, type LayersCanvas } from '../../components/XamPulse/infra/InfraLayers';
+import { CategoryCoverage } from '../../components/XamPulse/infra/CategoryCoverage';
 import { AGENT_LABEL, ALL, enableable, filterResources, formatPct1, statusCounts, typeLabel, typeOptionLabel, type InfraFilter, type InfraQuery } from '../../utils/xampulse/infra';
 import { isAzureHost } from '../../utils/xampulse/hostIds';
 import { formatAgo, formatPct } from '../../utils/xampulse/format';
@@ -42,10 +43,18 @@ export function sortResources(rs: XpInfraResource[]): XpInfraResource[] {
   return rs.slice().sort((a, b) => rank(a.resourceType) - rank(b.resourceType) || attention[a.visibility] - attention[b.visibility] || a.name.localeCompare(b.name));
 }
 
-const Coverage: React.FC<{ x: XpInfrastructure }> = ({ x }) => {
+const Coverage: React.FC<{ x: XpInfrastructure; onEnable: (ids: string[]) => void; onShowReady: () => void }> = ({ x, onEnable, onShowReady }) => {
   const ec2 = x.coverage.find((c) => c.category === 'EC2');
   const discoveredEc2 = x.resources.filter((r) => r.resourceType === 'EC2_INSTANCE' && r.visibility === 'DISCOVERED');
-  const ready = discoveredEc2.filter(enableable).length;
+  const readyEc2 = discoveredEc2.filter(enableable);
+  const ready = readyEc2.length;
+  const readyAccounts = new Set(readyEc2.map((r) => r.accountId)).size;
+  // Setup enables one account at a time: across accounts, the Explorer lists them to choose from instead.
+  const readyAction = readyAccounts === 1
+    ? { label: `Enable ${ready} now`, onClick: () => onEnable(readyEc2.map((r) => r.resourceId)),
+        title: `Opens Setup with the ${ready === 1 ? 'instance' : `${ready} instances`} that can take the agent now (Systems Manager online); it installs once you approve the change in your AWS account.` }
+    : { label: `Show ${ready} to enable`, onClick: onShowReady,
+        title: `${ready} instances in ${readyAccounts} accounts can take the agent now (Systems Manager online); Setup enables one account at a time.` };
   const agentsDown = x.agents.stale + x.agents.removed;
   const hosts = x.resources.filter((r) => r.resourceType === 'EC2_INSTANCE');
   const azureOnly = hosts.length > 0 && hosts.every((r) => isAzureHost(r.resourceId));
@@ -63,20 +72,7 @@ const Coverage: React.FC<{ x: XpInfrastructure }> = ({ x }) => {
         <KpiTile icon={ServerOff} tone="red" label="Agents stale or removed" status={agentsDown ? 'WARN' : 'OK'} value={agentsDown}
           hint={agentsDown ? `${x.agents.stale} stopped reporting · ${x.agents.removed} removed` : 'None'} />
       </div>
-      <Card title="Coverage by category" id="xp-infra-cov" actions={<span className="xp-hint" style={{ margin: 0 }}>Each category is counted on its own; nothing shares a denominator</span>}>
-        <div className="xp-table-wrap"><table className="xp-table">
-          <caption className="xp-sr">Resources per category by visibility, with monitoring coverage where XamPulse can monitor the category</caption>
-          <thead><tr><th scope="col">Category</th><th scope="col" className="xp-num">Total</th><th scope="col" className="xp-num">Monitored</th><th scope="col" className="xp-num">Stale</th><th scope="col" className="xp-num">Discovered</th><th scope="col" className="xp-num">Offline</th><th scope="col" className="xp-num">Coverage</th><th scope="col">Note</th></tr></thead>
-          <tbody>{x.coverage.filter((c) => c.total > 0 || c.category === 'EC2').map((c) => (
-            <tr key={c.category}>
-              <td>{c.label}</td><td className="xp-num xp-mono">{c.total}</td><td className="xp-num xp-mono">{c.monitored}</td><td className="xp-num xp-mono">{c.stale || ''}</td>
-              <td className="xp-num xp-mono">{c.discovered || ''}</td><td className="xp-num xp-mono">{c.offline || ''}</td>
-              <td className="xp-num xp-mono">{c.coveragePct != null ? formatPct1(c.coveragePct) : <span className="xp-muted">n/a</span>}</td>
-              <td className="xp-cell-sub--wrap xp-muted" style={{ fontSize: 12 }}>{c.category === 'EC2' && c.running != null ? `${c.running} running; ${azureOnly ? 'stopped and deallocated VMs' : 'stopped instances'} cannot report.` : c.note}</td>
-            </tr>
-          ))}</tbody>
-        </table></div>
-      </Card>
+      <CategoryCoverage coverage={x.coverage} azureOnly={azureOnly} ready={ready} readyAction={readyAction} />
     </>
   );
 };
@@ -184,6 +180,12 @@ const InfrastructureTab: React.FC = () => {
     const base = ctx.link('/xampulse/setup', { accountIds: [account] });
     navigate(`${base}${base.includes('?') ? '&' : '?'}view=connect&enable=${encodeURIComponent(forAccount.join(','))}`);
   };
+  // The coverage table's next step across accounts: list the discovered instances, where each one that can take the agent has a checkbox.
+  const showReady = () => {
+    setFilter({ ...ALL, entity: 'INFRASTRUCTURE', status: 'DISCOVERED', type: 'EC2_INSTANCE' });
+    if (view === 'explorer') scrollToTop(resourcesRef.current, true);
+    else switchView('explorer');
+  };
 
   return (
     <>
@@ -213,7 +215,7 @@ const InfrastructureTab: React.FC = () => {
                 {oldest !== undefined ? `AWS inventory read ${formatAgo(new Date(oldest).toISOString())}` : 'AWS inventory not read yet'} · agent telemetry from the last 15 minutes
               </div>
               {staleInventory && <div className="xp-banner xp-banner--warn" role="note">The AWS inventory was last read more than a day ago: resources created or removed since then may be missing or still listed.</div>}
-              <Coverage x={x} />
+              <Coverage x={x} onEnable={(ids) => enable(x, ids)} onShowReady={showReady} />
               <section className="xp-card" aria-label="Resources" ref={resourcesRef} style={{ scrollMarginTop: 12 }}>
                 <div className="xp-infra-toolbar">
                   {view === 'explorer' && <div className="xp-seg" role="group" aria-label="Show resources">

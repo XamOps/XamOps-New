@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '../../../utils/xampulse/contrast';
-import { XP_CHART, XP_LINES, XP_PALETTE, XP_SMAP, type XpChartPalette, type XpPalette, type XpSmapPalette, type XpTheme } from './tokens';
+import { XP_CHART, XP_LINES, XP_PALETTE, XP_SMAP, XP_VIS, type XpChartPalette, type XpPalette, type XpSmapPalette, type XpTheme, type XpVisPalette } from './tokens';
 
 const TEXT_ON_BG: (keyof XpPalette)[] = ['text', 'textMuted', 'accentText', 'ok', 'warn', 'crit', 'info', 'noData'];
 const BACKGROUNDS: (keyof XpPalette)[] = ['bg', 'surface', 'surface2'];
@@ -64,6 +64,17 @@ describe('css token parity', () => {
       expect(m?.[1]?.toLowerCase(), `${theme} ${v}`).toBe(XP_SMAP[theme][smapMap[v]].toLowerCase());
     });
   });
+
+  const visMap: Record<string, keyof XpVisPalette> = {
+    '--xp-vis-monitored': 'monitored', '--xp-vis-observed': 'observed', '--xp-vis-stale': 'stale', '--xp-vis-offline': 'offline', '--xp-vis-discovered': 'discovered',
+  };
+  it.each(['dark', 'light'] as XpTheme[])('%s visibility state tokens match XP_VIS', (theme) => {
+    const blocks = Array.from(css.matchAll(new RegExp(`\\.xp-root\\[data-theme='${theme}'\\] \\{([^}]*)\\}`, 'g')), (m) => m[1]).join(';');
+    Object.keys(visMap).forEach((v) => {
+      const m = new RegExp(`${v}:\\s*(#[0-9a-fA-F]{6})`).exec(blocks);
+      expect(m?.[1]?.toLowerCase(), `${theme} ${v}`).toBe(XP_VIS[theme][visMap[v]].toLowerCase());
+    });
+  });
 });
 
 // Chart lines and the error fill are graphics: WCAG 1.4.11 asks 3:1 against what they sit on. (The amber warn fill is a
@@ -103,5 +114,22 @@ describe.each(['dark', 'light'] as XpTheme[])('XamPulse %s service map', (theme)
   it('a passed and a failed call are different colours, and failing lines are not grey', () => {
     expect(m.pass).not.toBe(m.fail);
     expect(new Set([m.line, m.warn, m.crit]).size).toBe(3);
+  });
+});
+
+// The coverage bars' segments sit on the card. The four state hues are graphics, 3:1 on the page and card, and none is the
+// grey of "discovered"; that grey is the quiet remainder, lighter than the hues against the card, so it never reads as a state
+// that needs attention. Colour-blind separation is checked with dataviz validate_palette (see xampulse.css).
+describe.each(['dark', 'light'] as XpTheme[])('XamPulse %s visibility state fills', (theme) => {
+  const p = XP_PALETTE[theme];
+  const v = XP_VIS[theme];
+  const hues = [['monitored', v.monitored], ['observed', v.observed], ['stale', v.stale], ['offline', v.offline]] as const;
+  it.each(hues)('%s is at least 3:1 on the page and card', (_name, colour) => {
+    expect(contrastRatio(colour, p.bg)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(colour, p.surface)).toBeGreaterThanOrEqual(3);
+  });
+  it('has four distinct hues, and the discovered grey is quieter than each', () => {
+    expect(new Set(hues.map(([, c]) => c)).size).toBe(4);
+    hues.forEach(([name, c]) => expect(contrastRatio(v.discovered, p.surface), name).toBeLessThan(contrastRatio(c, p.surface)));
   });
 });

@@ -46,6 +46,13 @@ export const XP_SMAP: Record<XpTheme, XpSmapPalette> = {
   dark: { line: '#6b7896', lit: '#d5ddef', warn: '#fbbf24', crit: '#ff7b7b', pass: '#4ade80', passRing: '#4ade80', fail: '#ef4444' },
 };
 
+/** JS mirror of the visibility-state fills (--xp-vis-*): the coverage bars' segments and their key. Marks only, never text. */
+export interface XpVisPalette { monitored: string; observed: string; stale: string; offline: string; discovered: string }
+export const XP_VIS: Record<XpTheme, XpVisPalette> = {
+  light: { monitored: '#047857', observed: '#2563eb', stale: '#d97706', offline: '#b91c1c', discovered: '#aab5c4' },
+  dark: { monitored: '#10b981', observed: '#3b82f6', stale: '#d97706', offline: '#e11d48', discovered: '#4f5d75' },
+};
+
 export function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState<boolean>(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
