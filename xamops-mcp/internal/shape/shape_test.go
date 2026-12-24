@@ -108,3 +108,50 @@ func TestBadLimits(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestNonJSONBodiesRedacted(t *testing.T) {
+	const cookie = "JSESSIONID=sekret-session-value"
+	cases := []struct {
+		name     string
+		body     string
+		maxBytes int
+		banned   []string
+		keep     string
+		truncate bool
+	}{
+		{"plain text with bearer and cookie value", "upstream failed for user; Authorization: Bearer abc.def.ghi\nretry with sekret-session-value later", 10000,
+			[]string{"abc.def.ghi", "sekret-session-value"}, "upstream failed", false},
+		{"html error page", `<html><body><h1>502</h1><p>password=hunter2 token: tok123</p><script>var s="JSESSIONID=sekret-session-value"</script></body></html>`, 10000,
+			[]string{"hunter2", "tok123", "sekret-session-value"}, "<h1>502</h1>", false},
+		{"truncated json", `{"name":"a","apiKey":"AKIAABCDEFGHIJKLMNOP","items":[{"id":1},{"id":`, 10000,
+			[]string{"AKIAABCDEFGHIJKLMNOP"}, `"name":"a"`, false},
+		{"truncated json with cut-off secret value", `{"name":"a","clientSecret":"abcdef-unterminated`, 10000,
+			[]string{"abcdef-unterminated"}, `"name":"a"`, false},
+		{"set-cookie header in body", "Set-Cookie: JSESSIONID=zzz999; Path=/\nok", 10000,
+			[]string{"zzz999"}, "ok", false},
+		{"truncation still applies", strings.Repeat("x", 500) + " password=hunter2", 100,
+			[]string{"hunter2"}, "[truncated", true},
+		{"secret straddling the byte limit", strings.Repeat("x", 90) + " token=supersecretvalue", 100,
+			[]string{"supersecret", "secretvalue"}, "[truncated", true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			out, meta, err := ShapeWith([]byte(c.body), 50, c.maxBytes, cookie)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := string(out)
+			for _, bad := range c.banned {
+				if strings.Contains(s, bad) {
+					t.Fatalf("%q leaked: %s", bad, s)
+				}
+			}
+			if !strings.Contains(s, c.keep) {
+				t.Fatalf("missing %q: %s", c.keep, s)
+			}
+			if meta.Truncated != c.truncate {
+				t.Fatalf("truncated=%v want %v", meta.Truncated, c.truncate)
+			}
+		})
+	}
+}

@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"sort"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -26,6 +28,12 @@ type Meta struct {
 // to maxBytes. Truncated JSON results carry an "_mcp" metadata object.
 // Non-JSON bodies are truncated as text.
 func Shape(body []byte, maxItems, maxBytes int) ([]byte, Meta, error) {
+	return ShapeWith(body, maxItems, maxBytes)
+}
+
+// ShapeWith is Shape plus extra literal secrets (for example the session
+// cookie value) that are scrubbed from non-JSON bodies.
+func ShapeWith(body []byte, maxItems, maxBytes int, literals ...string) ([]byte, Meta, error) {
 	if maxItems <= 0 || maxBytes <= 0 {
 		return nil, Meta{}, fmt.Errorf("shape: maxItems and maxBytes must be positive")
 	}
@@ -33,7 +41,7 @@ func Shape(body []byte, maxItems, maxBytes int) ([]byte, Meta, error) {
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err != nil || dec.More() {
-		return truncateText(body, maxBytes)
+		return truncateText(redactText(body, literals), maxBytes)
 	}
 	v = redact(v)
 
@@ -145,4 +153,59 @@ func truncateText(b []byte, maxBytes int) ([]byte, Meta, error) {
 	}
 	out := append(append([]byte{}, cut...), []byte(fmt.Sprintf("\n...[truncated: %d of %d bytes shown]", len(cut), len(b)))...)
 	return out, Meta{Truncated: true, Hint: "response was cut at the byte limit; narrow the query"}, nil
+}
+
+const redactedText = "[REDACTED]"
+
+var textPatterns = []struct {
+	re   *regexp.Regexp
+	repl string
+}{
+	// Authorization / Cookie style header lines, whole value to end of line.
+	{regexp.MustCompile(`(?i)\b(authorization|proxy-authorization|cookie|set-cookie|x-api-key)(["']?\s*[:=]\s*)[^\r\n]*`), "${1}${2}" + redactedText},
+	{regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+`), "Bearer " + redactedText},
+	{regexp.MustCompile(`(?i)\bbasic\s+[A-Za-z0-9+/=]{8,}`), "Basic " + redactedText},
+	// JSON-ish "key": "value" (also cut off mid-value) and key=value pairs for sensitive keys.
+	{regexp.MustCompile(`(?i)(["']?[A-Za-z0-9_.-]*(?:externalId|secret|password|passwd|token|apiKey|accessKey|privateKey|credential|masterKey|session|jsessionid)[A-Za-z0-9_.-]*["']?\s*[:=]\s*)(?:"(?:[^"\\]|\\.)*"?|'[^']*'?|[^\s,;&<>"'}\]]+)`), "${1}\"" + redactedText + "\""},
+	{regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*`), redactedText},
+	{regexp.MustCompile(`\b(?:AKIA|ASIA)[A-Z0-9]{16}\b`), redactedText},
+}
+
+// redactText scrubs known secret patterns and the given literals from a
+// non-JSON body. It runs before truncation so a secret cut by the byte limit
+// is never partially exposed.
+func redactText(b []byte, literals []string) []byte {
+	s := string(b)
+	lits := literalVariants(literals)
+	for _, l := range lits {
+		s = strings.ReplaceAll(s, l, redactedText)
+	}
+	for _, p := range textPatterns {
+		s = p.re.ReplaceAllString(s, p.repl)
+	}
+	return []byte(s)
+}
+
+// literalVariants expands each literal (e.g. "JSESSIONID=abc; X=y") into the
+// whole string plus every cookie-pair value, longest first, ignoring short ones.
+func literalVariants(literals []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(v string) {
+		if v = strings.TrimSpace(v); len(v) >= 4 && !seen[v] {
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
+	for _, l := range literals {
+		add(l)
+		for _, pair := range strings.Split(l, ";") {
+			add(pair)
+			if i := strings.Index(pair, "="); i >= 0 {
+				add(pair[i+1:])
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return len(out[i]) > len(out[j]) })
+	return out
 }

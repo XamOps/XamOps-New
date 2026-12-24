@@ -395,7 +395,7 @@ func (s Spec) Handler(cfg config.Config, client *gateway.Client, aud *audit.Logg
 			return fail("network", "gateway request failed")
 		}
 		ev.Status = resp.Status
-		out, meta, err := shape.Shape(resp.Body, maxItems, cfg.MaxResponseBytes)
+		out, meta, err := shape.ShapeWith(resp.Body, maxItems, cfg.MaxResponseBytes, cfg.Cookie.Reveal())
 		if err != nil {
 			return fail("shape", "could not process the gateway response")
 		}
