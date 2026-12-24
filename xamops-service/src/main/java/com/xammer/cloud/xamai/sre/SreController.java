@@ -33,7 +33,7 @@ import java.util.Optional;
  * <p>Access: incidents are read through XamPulse's {@link IncidentService} as the signed-in user, which
  * authorises every account. An investigation is returned only for an incident the user can read.
  */
-@RestController
+@RestController("xamaiSreController")
 @RequestMapping("/api/xamai/sre")
 @ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
 public class SreController {

@@ -40,7 +40,7 @@ import java.util.regex.Pattern;
  * <p>Limits: a small worker pool with a bounded queue, and a per-account hourly cap, so an alert storm cannot
  * run up model cost. Work that does not fit is recorded as SKIPPED and can be rerun.
  */
-@Service
+@Service("xamaiSreInvestigationService")
 @ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
 public class SreInvestigationService {
 

@@ -65,6 +65,10 @@ class BeanNameUniquenessTest {
         StandardEnvironment environment = new StandardEnvironment();
         environment.setActiveProfiles("uat");
         environment.getPropertySources().addFirst(new ResourcePropertySource("classpath:application-uat.properties"));
+        // Feature flags that UAT turns on through env vars: without them, their beans are skipped here and a
+        // clash only shows at real startup (SreInvestigationService took UAT down that way).
+        environment.getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource("enabled-features",
+                java.util.Map.of("xampulse.enabled", "true")));
         environment.getPropertySources().addLast(new ResourcePropertySource("classpath:application.properties"));
         return environment;
     }

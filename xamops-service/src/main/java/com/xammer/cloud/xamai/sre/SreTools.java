@@ -43,7 +43,7 @@ import java.util.Set;
  * the tool box is built, from the incident row; no tool takes an account argument, so the model cannot widen
  * what is read. Time windows are fixed around the incident's opening and bounded.
  */
-@Component
+@Component("xamaiSreTools")
 @ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
 public class SreTools {
 
