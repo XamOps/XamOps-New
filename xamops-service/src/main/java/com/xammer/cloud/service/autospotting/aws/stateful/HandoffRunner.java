@@ -48,6 +48,8 @@ public class HandoffRunner {
     private static final Duration LEASE_HEARTBEAT = Duration.ofSeconds(25);
     private static final Duration CALL_TIMEOUT = Duration.ofSeconds(70);
     private static final int HOOK_COMPLETE_RETRIES = 3;
+    /** Persisted seq of the first compensation step; forward programs are far shorter. */
+    static final int COMPENSATION_SEQ_BASE = 100;
 
     private final StatefulStore store;
     private final HandoffStepExecutor executor;
@@ -212,7 +214,7 @@ public class HandoffRunner {
                     continue;
                 }
                 env.pauseDeadline(null);
-                return compensate(env, handle, f, program.size() + 1);
+                return compensate(env, handle, f, COMPENSATION_SEQ_BASE);
             }
             if (HandoffSteps.FENCE.equals(step.name()) && skippedOutput(env, seq)) {
                 env.pauseDeadline(null); // nothing was fenced: no write pause
@@ -287,13 +289,15 @@ public class HandoffRunner {
 
     private Result compensate(HandoffEnv env, LeaseHandle handle, StepOutcome.Failed failure, int nextSeq) {
         env.reload();
-        List<StepRow> done = store.steps(env.handoffId);
+        // Forward steps only: the undo program is derived from them, so a resumed compensation rebuilds the same list and
+        // finds its own rows (fixed seq base) instead of repeating them.
+        List<StepRow> done = store.steps(env.handoffId).stream().filter(r -> r.seq() < COMPENSATION_SEQ_BASE).toList();
         HandoffRow row = env.row();
         fencedPhase(env, handle, "COMPENSATING");
         String donor = row.donorInstanceId();
         boolean donorKeeps = donor != null && !HandoffFacts.ownerLeaving(env, donor);
         List<Step> undo = HandoffPrograms.compensation(env, done, donorKeeps);
-        int seq = Math.max(nextSeq, done.stream().mapToInt(StepRow::seq).max().orElse(0) + 1);
+        int seq = Math.max(COMPENSATION_SEQ_BASE, nextSeq);
         for (Step step : undo) {
             StepOutcome o = loop(env, handle, step, seq++);
             if (o instanceof StepOutcome.Failed f) {
