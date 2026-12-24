@@ -54,6 +54,13 @@ public final class WaitRolloutStep extends AwsStep {
         AwsRolloutObserver.Snapshot s = snap.get();
         Instant now = services.clock().instant();
         recordEvents(s, now, view);
+        if (!program.compensation() && attemptsExhausted()) {
+            // PD-34: after the planned handoff attempts of this operation, stop. Abandoned recipients are not Spot
+            // capacity failures, so the rollout's own Spot rule would wait forever (live test 2026-12-24).
+            return failed(ErrorKind.CONFLICT, com.xammer.cloud.service.autospotting.aws.stateful.HandoffCodes.ATTEMPTS_EXHAUSTED,
+                    "The stateful handoffs of this operation failed " + services.statefulProperties().maxPlannedHandoffAttempts()
+                            + " times, so the conversion was stopped and is being undone. The data volumes stayed with their instances.");
+        }
 
         AwsRolloutEvaluator.Observation o = new AwsRolloutEvaluator.Observation(now, s.desired(), s.spotNow(),
                 s.healthyInService(), s.lastSpotFailureAt(), handoffActive());
@@ -86,6 +93,20 @@ public final class WaitRolloutStep extends AwsStep {
         try {
             return store.hasActiveHandoff(program.groupId())
                     && store.plannedAttempts(program.operationId()) < props.maxPlannedHandoffAttempts();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** True when this operation has used all its planned stateful handoff attempts (PD-34). */
+    private boolean attemptsExhausted() {
+        var store = services.statefulStore();
+        var props = services.statefulProperties();
+        if (store == null || props == null || !props.enabled()) {
+            return false;
+        }
+        try {
+            return store.plannedAttempts(program.operationId()) >= props.maxPlannedHandoffAttempts();
         } catch (RuntimeException e) {
             return false;
         }

@@ -117,6 +117,26 @@ class StatefulProgramAndLeaseTest {
     }
 
     @Test
+    void waitRolloutStopsTheOperationOnceItsPlannedHandoffAttemptsAreUsed() {
+        // PD-34, live test 2026-12-24: abandoned recipients are not Spot capacity failures, so without this the
+        // rollout waited forever while every new Spot instance was abandoned.
+        CloudAccount account = mock(CloudAccount.class);
+        when(services.account(7L)).thenReturn(Optional.of(account));
+        com.xammer.cloud.service.autospotting.aws.AwsRolloutObserver observer = mock(com.xammer.cloud.service.autospotting.aws.AwsRolloutObserver.class);
+        when(services.observer()).thenReturn(observer);
+        when(observer.observe(any(), any())).thenReturn(Optional.of(new com.xammer.cloud.service.autospotting.aws.AwsRolloutObserver.Snapshot(
+                null, 2, 0, 2, null, null, List.of())));
+        when(services.clock()).thenReturn(java.time.Clock.systemUTC());
+        when(services.statefulStore()).thenReturn(store);
+        when(services.statefulProperties()).thenReturn(props);
+        when(store.plannedAttempts(program.operationId())).thenReturn(props.maxPlannedHandoffAttempts());
+        var step = new com.xammer.cloud.service.autospotting.aws.steps.WaitRolloutStep(services, program);
+        var o = step.execute(ctx(mock(LeaseHandle.class)));
+        assertThat(o).isInstanceOf(com.xammer.cloud.service.autospotting.spi.StepOutcome.Failed.class);
+        assertThat(((com.xammer.cloud.service.autospotting.spi.StepOutcome.Failed) o).code()).isEqualTo(HandoffCodes.ATTEMPTS_EXHAUSTED);
+    }
+
+    @Test
     void installHooksUsesTheApprovedTimeoutsAndDefaults() {
         when(services.statefulProperties()).thenReturn(props);
         StatefulProgramSteps.InstallHooks step = new StatefulProgramSteps.InstallHooks(services, program);
