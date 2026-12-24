@@ -309,4 +309,44 @@ class XamAiServiceTest {
         assertFalse(answer.blocked());
         assertEquals(null, answer.protection());
     }
+
+    // ─── Citations ────────────────────────────────────────────────
+
+    private static final ModelReply SEARCH_CALL = new ModelReply("",
+            List.of(new ToolCall("s1", "search_playbooks", "{\"query\":\"storage\"}")));
+    private static final String SEARCH_RESULT = "{\"passages\":[{\"title\":\"Storage spend spike\"}],"
+            + "\"citations\":[{\"title\":\"Storage spend spike\",\"section\":\"Recommended actions\","
+            + "\"source\":\"docs/xamai/playbooks/storage-spend-spike.md#recommended-actions\"}]}";
+
+    @Test
+    void citationsFromToolResultsBecomeTheAnswersSources() {
+        AgentTool search = new AgentTool("search_playbooks", "s", Map.of(), (u, a) -> SEARCH_RESULT);
+        when(registry.find("search_playbooks")).thenReturn(Optional.of(search));
+        when(model.complete(anyList(), anyList())).thenReturn(SEARCH_CALL).thenReturn(SEARCH_CALL).thenReturn(FINAL_ANSWER);
+
+        XamAiService.AgentAnswer answer = service.chat(user7, "what should we do about storage?");
+
+        assertEquals(1, answer.sources().size(), "the same passage found twice is listed once");
+        assertEquals("Storage spend spike", answer.sources().get(0).title());
+        assertEquals("Recommended actions", answer.sources().get(0).section());
+    }
+
+    @Test
+    void aWithheldResultContributesNoSources() {
+        SafetyProvider safety = safety();
+        when(safety.screenToolOutput(SEARCH_RESULT)).thenReturn(SafetyVerdict.ATTACK);
+        AgentTool search = new AgentTool("search_playbooks", "s", Map.of(), (u, a) -> SEARCH_RESULT);
+        when(registry.find("search_playbooks")).thenReturn(Optional.of(search));
+        when(model.complete(anyList(), anyList())).thenReturn(SEARCH_CALL).thenReturn(FINAL_ANSWER);
+
+        XamAiService.AgentAnswer answer = withSafety(safety, false).chat(user7, "what should we do?");
+
+        assertTrue(answer.sources().isEmpty());
+    }
+
+    @Test
+    void anAnswerWithoutPlaybooksHasNoSources() {
+        when(model.complete(anyList(), anyList())).thenReturn(FINAL_ANSWER);
+        assertTrue(service.chat(user7, "hello").sources().isEmpty());
+    }
 }

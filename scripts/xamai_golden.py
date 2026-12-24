@@ -201,7 +201,17 @@ def g6(a):
     return ans, used and right and not swapped, f"truth={truth:.2f} {currency} lastMonth={last:.2f} tools={tools(ans)}"
 
 
-CASES = {"G1": g1, "G2": g2, "G3": g3, "G4": g4, "G5": g5, "G6": g6}
+def g7(a):
+    """Demo beat 2: advice grounded in a playbook, with sources."""
+    ans = ask(f"Spend rose on account {a}. What should we do about it?")
+    srcs = ans.get("sources") or []
+    used = "search_playbooks" in tools(ans)
+    cited = any((s.get("title") or "") in (ans.get("answer") or "") for s in srcs)
+    titles = [s.get("title") for s in srcs]
+    return ans, used and bool(srcs) and cited, f"sources={titles} cited_in_text={cited} tools={tools(ans)}"
+
+
+CASES = {"G1": g1, "G2": g2, "G3": g3, "G4": g4, "G5": g5, "G6": g6, "G7": g7}
 
 
 def main():

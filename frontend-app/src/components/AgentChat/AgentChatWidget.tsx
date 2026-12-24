@@ -11,6 +11,12 @@ interface AgentStep {
   withheld?: boolean;
 }
 
+interface AgentSource {
+  title: string;
+  section: string;
+  source: string;
+}
+
 interface AgentAnswer {
   answer: string;
   steps: AgentStep[];
@@ -19,6 +25,8 @@ interface AgentAnswer {
   blocked?: boolean;
   /** Name of the safety screen that checked the request, e.g. "Azure AI Prompt Shields". */
   protection?: string | null;
+  /** Playbook passages the answer drew on. */
+  sources?: AgentSource[];
 }
 
 interface Message {
@@ -27,6 +35,7 @@ interface Message {
   text: string;
   steps?: AgentStep[];
   protection?: string | null;
+  sources?: AgentSource[];
 }
 
 const MAX_CHARS = 2000;
@@ -71,6 +80,7 @@ const AgentChatWidget: React.FC = () => {
         text: data.answer || 'No answer returned.',
         steps: data.steps,
         protection: data.protection,
+        sources: data.sources,
       });
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'Request failed';
@@ -136,6 +146,18 @@ const AgentChatWidget: React.FC = () => {
                       ))}
                     </ol>
                   </details>
+                )}
+                {m.sources && m.sources.length > 0 && (
+                  <div className="agent-chat__sources">
+                    <div className="agent-chat__sources-label">Sources</div>
+                    <ul>
+                      {m.sources.map((src) => (
+                        <li key={src.source || `${src.title}#${src.section}`} title={src.source}>
+                          {src.title} <span className="agent-chat__sources-section">&rsaquo; {src.section}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
                 {(m.role === 'assistant' || m.role === 'blocked') && m.protection && (
                   <div className="agent-chat__protection">Screened by {m.protection}</div>

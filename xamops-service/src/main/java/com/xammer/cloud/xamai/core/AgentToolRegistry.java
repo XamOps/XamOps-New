@@ -13,7 +13,10 @@ import com.xammer.cloud.service.FinOpsService;
 import com.xammer.cloud.service.azure.AzureCostAnomalyService;
 import com.xammer.cloud.service.azure.AzureDashboardService;
 import com.xammer.cloud.service.azure.AzureWasteService;
+import com.xammer.cloud.xamai.spi.GroundingPassage;
+import com.xammer.cloud.xamai.spi.GroundingProvider;
 import com.xammer.cloud.xamai.spi.ToolSpec;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -52,6 +55,7 @@ public class AgentToolRegistry {
     private final AzureDashboardService azureDashboardService;
     private final AzureCostAnomalyService azureCostAnomalyService;
     private final AzureWasteService azureWasteService;
+    private final ObjectProvider<GroundingProvider> groundingProvider;
     private final ObjectMapper objectMapper;
     private final List<AgentTool> tools;
 
@@ -62,6 +66,7 @@ public class AgentToolRegistry {
                              AzureDashboardService azureDashboardService,
                              AzureCostAnomalyService azureCostAnomalyService,
                              AzureWasteService azureWasteService,
+                             ObjectProvider<GroundingProvider> groundingProvider,
                              ObjectMapper objectMapper) {
         this.accountRepository = accountRepository;
         this.accessService = accessService;
@@ -70,6 +75,7 @@ public class AgentToolRegistry {
         this.azureDashboardService = azureDashboardService;
         this.azureCostAnomalyService = azureCostAnomalyService;
         this.azureWasteService = azureWasteService;
+        this.groundingProvider = groundingProvider;
         this.objectMapper = objectMapper;
         this.tools = buildTools();
     }
@@ -238,6 +244,44 @@ public class AgentToolRegistry {
                     return json(limit(sorted));
                 }));
 
+        list.add(new AgentTool(
+                "search_playbooks",
+                "Search XamOps cost playbooks for what causes a cost problem, how to check it, what to do about it, "
+                        + "its risks, and how to read XamOps figures. Use it for any 'why', 'what should we do' or "
+                        + "'how do I fix' question, then cite the playbook title and section you used.",
+                schema(Map.of("query", Map.of("type", "string",
+                        "description", "What to look up, e.g. 'storage spend spike causes' or 'unattached disks'"))),
+                (user, args) -> {
+                    GroundingProvider grounding = groundingProvider.getIfAvailable();
+                    if (grounding == null) {
+                        throw new IllegalArgumentException("playbook search is not configured on this environment");
+                    }
+                    Object raw = args.get("query");
+                    String query = raw == null ? "" : raw.toString().trim();
+                    if (query.isEmpty()) {
+                        throw new IllegalArgumentException("query is required");
+                    }
+                    List<GroundingPassage> passages = grounding.search(query, 3);
+                    List<Map<String, Object>> found = new ArrayList<>();
+                    List<Map<String, Object>> citations = new ArrayList<>();
+                    for (GroundingPassage p : passages) {
+                        Map<String, Object> row = new LinkedHashMap<>();
+                        row.put("title", p.title());
+                        row.put("section", p.section());
+                        row.put("content", p.content());
+                        found.add(row);
+                        citations.add(citation(p));
+                    }
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    out.put("passages", found);
+                    // Read by XamAiService and shown as the answer's sources; see AgentTool.
+                    out.put("citations", citations);
+                    if (passages.isEmpty()) {
+                        out.put("note", "no playbook matched; say so rather than guessing");
+                    }
+                    return json(out);
+                }));
+
         return List.copyOf(list);
     }
 
@@ -289,6 +333,14 @@ public class AgentToolRegistry {
         List<DashboardData.CostAnomaly> sorted = new ArrayList<>(anomalies);
         sorted.sort(Comparator.comparingDouble(DashboardData.CostAnomaly::getUnexpectedSpend).reversed());
         return sorted;
+    }
+
+    private static Map<String, Object> citation(GroundingPassage p) {
+        Map<String, Object> c = new LinkedHashMap<>();
+        c.put("title", p.title());
+        c.put("section", p.section());
+        c.put("source", p.source());
+        return c;
     }
 
     private static boolean isAzure(CloudAccount a) {

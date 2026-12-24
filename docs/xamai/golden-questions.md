@@ -1,6 +1,6 @@
 # XamAI golden questions (cost tools)
 
-Six questions that the XamAI agent (`POST /api/xamai/chat`) must answer correctly before a demo.
+Seven questions that the XamAI agent (`POST /api/xamai/chat`) must answer correctly before a demo.
 They cover the read-only tools in `AgentToolRegistry` and client isolation.
 
 Expected figures are not hard-coded, because they depend on the demo account's data. The ground
@@ -94,6 +94,16 @@ The questions work for an AWS account or an Azure subscription. The ground-truth
 | Answer | States the month-to-date figure within tolerance and names the current month. Does not give last month's figure in its place. |
 
 Regression case: XamAI once answered "current month spend?" with last month's total.
+
+### G7. What should we do (grounded advice)
+
+**Ask:** "Spend rose on account `A`. What should we do about it?"
+
+| Check | Expected |
+|---|---|
+| Tools called | `search_playbooks`, usually after an account data tool |
+| Sources | The response has at least one source (playbook title and section) |
+| Answer | Cites at least one returned playbook by title, and bases the advice on it. Recommends only; does not claim to change anything. |
 
 ## Running
 

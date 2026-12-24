@@ -34,6 +34,22 @@ The signed-in user holds "Cognitive Services OpenAI User" and "Cognitive Service
 Foundry resource. An AWS-hosted XamOps needs a service principal with the same two roles and
 `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_CLIENT_SECRET` in AWS Secrets Manager (not created yet).
 
+## Grounded answers (AI Search)
+
+The playbooks in `docs/xamai/playbooks/` are indexed into `xamai-playbooks` on `xamai-search-2500448`, one
+search document per `##` section. XamAI's `search_playbooks` tool searches it, and answers cite
+`[Title > Section]`; the widget lists the sources under the answer.
+
+- Auth is Entra ID only (`aadOrApiKey` on the service). The UAT service principal has
+  "Search Index Data Reader"; the sandbox user has "Search Service Contributor" and
+  "Search Index Data Contributor" to rebuild the index.
+- UAT reads the endpoint from `application-uat.properties` (`AZURE_SEARCH_ENDPOINT` overrides it).
+- Rebuild after editing a playbook:
+
+```bash
+AZURE_SEARCH_ENDPOINT=https://xamai-search-2500448.search.windows.net python3 scripts/xamai_index_playbooks.py
+```
+
 ## Prompt-injection screening
 
 Every request is screened by Prompt Shields on the Foundry resource (`/contentsafety/text:shieldPrompt`):

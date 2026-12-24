@@ -26,8 +26,12 @@ final class AzureEntraAuth {
     private static final Duration REFRESH_MARGIN = Duration.ofMinutes(5);
     private static final Duration TOKEN_TIMEOUT = Duration.ofSeconds(30);
 
+    /** Token audience for Azure AI Search. */
+    static final String SEARCH_SCOPE = "https://search.azure.com/.default";
+
     private final Supplier<TokenCredential> credentialFactory;
     private final Function<String, RuntimeException> errorFactory;
+    private final String scope;
     private volatile TokenCredential credential;
     private volatile AccessToken cached;
 
@@ -36,8 +40,15 @@ final class AzureEntraAuth {
      *                     reports failures in its own exception type
      */
     AzureEntraAuth(Supplier<TokenCredential> credentialFactory, Function<String, RuntimeException> errorFactory) {
+        this(credentialFactory, errorFactory, COGNITIVE_SCOPE);
+    }
+
+    /** @param scope token audience, e.g. {@link #COGNITIVE_SCOPE} or {@link #SEARCH_SCOPE} */
+    AzureEntraAuth(Supplier<TokenCredential> credentialFactory, Function<String, RuntimeException> errorFactory,
+                   String scope) {
         this.credentialFactory = credentialFactory;
         this.errorFactory = errorFactory;
+        this.scope = scope;
     }
 
     /** A service principal when all three values are set, otherwise {@code DefaultAzureCredential}. */
@@ -72,7 +83,7 @@ final class AzureEntraAuth {
             }
             AccessToken fresh;
             try {
-                fresh = credential.getToken(new TokenRequestContext().addScopes(COGNITIVE_SCOPE)).block(TOKEN_TIMEOUT);
+                fresh = credential.getToken(new TokenRequestContext().addScopes(scope)).block(TOKEN_TIMEOUT);
             } catch (RuntimeException e) {
                 RuntimeException wrapped = errorFactory.apply("Could not get an Entra ID token: " + e.getMessage());
                 wrapped.initCause(e);

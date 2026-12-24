@@ -220,3 +220,22 @@ html.dark .agent-chat__flag {
 html.dark .agent-chat__withheld {
   color: #fdb022;
 }
+
+/* Playbook sources the answer drew on. Monochrome. */
+.agent-chat__sources {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--agent-line);
+  font-size: 12px;
+}
+.agent-chat__sources-label {
+  color: var(--agent-muted);
+  margin-bottom: 2px;
+}
+.agent-chat__sources ul {
+  margin: 0;
+  padding-left: 16px;
+}
+.agent-chat__sources-section {
+  color: var(--agent-muted);
+}

@@ -13,6 +13,9 @@ import com.xammer.cloud.service.FinOpsService;
 import com.xammer.cloud.service.azure.AzureCostAnomalyService;
 import com.xammer.cloud.service.azure.AzureDashboardService;
 import com.xammer.cloud.service.azure.AzureWasteService;
+import com.xammer.cloud.xamai.spi.GroundingPassage;
+import com.xammer.cloud.xamai.spi.GroundingProvider;
+import org.springframework.beans.factory.ObjectProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -55,6 +58,8 @@ class AgentToolRegistryTest {
     private AzureCostAnomalyService azureAnomalies;
     private AzureWasteService azureWaste;
     private AgentToolRegistry registry;
+    private GroundingProvider grounding;
+    private ObjectProvider<GroundingProvider> groundingOp;
 
     private CloudAccount aws(String id) {
         CloudAccount a = new CloudAccount();
@@ -83,6 +88,8 @@ class AgentToolRegistryTest {
         client7 = user(7L);
         client9 = user(9L);
         finOps = mock(FinOpsService.class);
+        grounding = mock(GroundingProvider.class);
+        groundingOp = groundingOf(grounding);
         awsDashboard = mock(DashboardDataService.class);
         azureDashboard = mock(AzureDashboardService.class);
         azureAnomalies = mock(AzureCostAnomalyService.class);
@@ -90,7 +97,14 @@ class AgentToolRegistryTest {
         // Client 7 owns one AWS and one Azure account. Client 8 owns different ones.
         when(accounts.findByClientId(7L)).thenReturn(List.of(aws(AWS_ID), azure(AZ_SUB)));
         when(accounts.findByClientId(8L)).thenReturn(List.of(aws(OTHER_CLIENTS_AWS), azure(OTHER_CLIENTS_SUB)));
-        registry = new AgentToolRegistry(accounts, access, finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste, mapper);
+        registry = new AgentToolRegistry(accounts, access, finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste, groundingOp, mapper);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ObjectProvider<GroundingProvider> groundingOf(GroundingProvider g) {
+        ObjectProvider<GroundingProvider> op = mock(ObjectProvider.class);
+        when(op.getIfAvailable()).thenReturn(g);
+        return op;
     }
 
     private static ClientUserDetails user(Long clientId) {
@@ -106,7 +120,7 @@ class AgentToolRegistryTest {
     @Test
     void exposesOnlyCostAndInventoryTools() {
         assertEquals(List.of("list_cloud_accounts", "get_last_month_spend", "get_spend_summary",
-                "get_cost_anomalies", "get_wasted_resources"), registry.tools().stream().map(AgentTool::name).toList());
+                "get_cost_anomalies", "get_wasted_resources", "search_playbooks"), registry.tools().stream().map(AgentTool::name).toList());
     }
 
     @Test
@@ -317,5 +331,46 @@ class AgentToolRegistryTest {
         assertTrue(out.contains("\"forecastedSpendForCurrentMonth\":640.0"));
         assertTrue(out.contains("\"currency\":\"INR\""));
         verifyNoInteractions(awsDashboard);
+    }
+
+    // ─── Playbook search ──────────────────────────────────────────
+
+    @Test
+    void searchPlaybooksReturnsPassagesAndCitations() throws Exception {
+        when(grounding.search("storage spike", 3)).thenReturn(List.of(new GroundingPassage(
+                "Storage spend spike", "Recommended actions", "Add lifecycle rules.",
+                "docs/xamai/playbooks/storage-spend-spike.md#recommended-actions")));
+
+        String out = registry.find("search_playbooks").orElseThrow().handler().run(client7, Map.of("query", "storage spike"));
+
+        assertTrue(out.contains("\"content\":\"Add lifecycle rules.\""));
+        assertTrue(out.contains("\"citations\":[{\"title\":\"Storage spend spike\",\"section\":\"Recommended actions\""));
+        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste);
+    }
+
+    @Test
+    void searchPlaybooksSaysSoWhenNothingMatches() throws Exception {
+        when(grounding.search("quantum billing", 3)).thenReturn(List.of());
+
+        String out = registry.find("search_playbooks").orElseThrow().handler().run(client7, Map.of("query", "quantum billing"));
+
+        assertTrue(out.contains("no playbook matched"));
+    }
+
+    @Test
+    void searchPlaybooksIsRefusedClearlyWhenNoGroundingIsConfigured() {
+        AgentToolRegistry noGrounding = new AgentToolRegistry(accounts, access, finOps, awsDashboard, azureDashboard,
+                azureAnomalies, azureWaste, groundingOf(null), mapper);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                noGrounding.find("search_playbooks").orElseThrow().handler().run(client7, Map.of("query", "x")));
+        assertTrue(ex.getMessage().contains("not configured"));
+    }
+
+    @Test
+    void searchPlaybooksRequiresAQuery() {
+        assertThrows(IllegalArgumentException.class, () ->
+                registry.find("search_playbooks").orElseThrow().handler().run(client7, Map.of()));
+        verifyNoInteractions(grounding);
     }
 }

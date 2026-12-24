@@ -52,4 +52,18 @@ describe('AgentChatWidget', () => {
     await waitFor(() => expect(screen.getByText('1 result withheld for safety')).toBeTruthy());
     expect(screen.queryByText('Blocked')).toBeNull();
   });
+
+  it('lists the playbook sources the answer drew on', async () => {
+    apiFetchJson.mockResolvedValue({
+      answer: 'Add lifecycle rules [Storage spend spike > Recommended actions].',
+      steps: [{ tool: 'search_playbooks', arguments: '{"query":"storage"}', resultPreview: '{}', withheld: false }],
+      stoppedEarly: false, blocked: false, protection: 'Azure AI Prompt Shields',
+      sources: [{ title: 'Storage spend spike', section: 'Recommended actions', source: 'docs/xamai/playbooks/storage-spend-spike.md#recommended-actions' }],
+    });
+    render(<AgentChatWidget />);
+    await ask('what should we do?');
+
+    await waitFor(() => expect(screen.getByText('Sources')).toBeTruthy());
+    expect(screen.getByText(/Storage spend spike/, { selector: 'li' })).toBeTruthy();
+  });
 });

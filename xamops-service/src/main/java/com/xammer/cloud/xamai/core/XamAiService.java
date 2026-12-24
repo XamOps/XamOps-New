@@ -59,6 +59,10 @@ public class XamAiService {
             - Answer for exactly the period the user asked about. "This month" or "current month" means month to \
             date. Never answer with a different period in its place; if no tool returns the period asked, say so.
             - Name the period in every figure, for example "December 2026 to date" or "November 2026".
+            - For "why", "what should we do" or "how do I fix" questions, call search_playbooks and base the advice \
+            on the passages it returns. Cite each one you use as [Title > Section]. Cite only passages a tool returned; \
+            if none matched, say so and do not invent advice.
+            - Combine the account's data with the playbook: say what the data shows, then what the playbook advises.
             """;
 
     static final String WITHHELD_FOR_MODEL = "withheld: this tool result contained text that looks like "
@@ -95,8 +99,14 @@ public class XamAiService {
      * @param blocked    true when the user's message itself was refused by the safety screen
      * @param protection name of the safety screen that checked this request, or null if none is configured
      */
+    /** A knowledge passage the answer drew on. */
+    public record Source(String title, String section, String source) {}
+
+    /**
+     * @param sources    playbook passages returned by tools during this answer, in first-seen order
+     */
     public record AgentAnswer(String answer, List<AgentStep> steps, boolean stoppedEarly,
-                              boolean blocked, String protection) {}
+                              boolean blocked, String protection, List<Source> sources) {}
 
     public AgentAnswer chat(ClientUserDetails user, String userMessage) {
         return chat(user, userMessage, null);
@@ -132,7 +142,7 @@ public class XamAiService {
                     ? "I can't help with that. The message looks like an attempt to change my instructions, so "
                             + protection + " blocked it. Ask about cost, anomalies or wasted resources instead."
                     : "The safety check is unavailable, so I did not process this message. Try again shortly.";
-            return new AgentAnswer(why, List.of(), false, true, protection);
+            return new AgentAnswer(why, List.of(), false, true, protection, List.of());
         }
 
         List<ChatMessage> messages = new ArrayList<>();
@@ -144,13 +154,14 @@ public class XamAiService {
         messages.add(ChatMessage.user(trimmed));
 
         List<AgentStep> steps = new ArrayList<>();
+        java.util.LinkedHashMap<String, Source> sources = new java.util.LinkedHashMap<>();
         List<ToolSpec> specs = registry.specs();
 
         for (int i = 0; i < MAX_STEPS; i++) {
             ModelReply reply = model.complete(messages, specs);
 
             if (!reply.hasToolCalls()) {
-                return new AgentAnswer(reply.content(), steps, false, false, protection);
+                return new AgentAnswer(reply.content(), steps, false, false, protection, List.copyOf(sources.values()));
             }
 
             messages.add(ChatMessage.assistant(reply.content(), reply.toolCalls()));
@@ -159,6 +170,7 @@ public class XamAiService {
                 String result = execute(user, call.name(), call.argumentsJson());
                 Screen toolScreen = screen(safety, () -> safety.screenToolOutput(result).attackDetected());
                 if (toolScreen == Screen.CLEAN) {
+                    collectCitations(result, sources);
                     steps.add(new AgentStep(call.name(), call.argumentsJson(), preview(result), false));
                     messages.add(ChatMessage.tool(call.id(), result));
                 } else {
@@ -176,7 +188,24 @@ public class XamAiService {
                 steps,
                 true,
                 false,
-                protection);
+                protection,
+                List.copyOf(sources.values()));
+    }
+
+    /** Reads the optional top-level "citations" array a tool may return (see AgentTool). */
+    private void collectCitations(String result, java.util.Map<String, Source> into) {
+        if (result == null || !result.startsWith("{")) {
+            return;
+        }
+        try {
+            com.fasterxml.jackson.databind.JsonNode citations = objectMapper.readTree(result).path("citations");
+            for (com.fasterxml.jackson.databind.JsonNode c : citations) {
+                Source s = new Source(c.path("title").asText(""), c.path("section").asText(""), c.path("source").asText(""));
+                into.putIfAbsent(s.source().isEmpty() ? s.title() + "#" + s.section() : s.source(), s);
+            }
+        } catch (Exception e) {
+            // A result that is not JSON, or truncated JSON, simply has no citations.
+        }
     }
 
     private enum Screen { CLEAN, ATTACK, UNAVAILABLE }
