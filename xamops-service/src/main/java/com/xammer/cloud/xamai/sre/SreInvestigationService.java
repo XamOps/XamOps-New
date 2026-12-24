@@ -293,6 +293,7 @@ public class SreInvestigationService {
             inv.setConfidence(conf == null ? null : conf.toUpperCase(Locale.ROOT));
             inv.setStepsJson(mapper.writeValueAsString(answer.steps()));
             inv.setSourcesJson(mapper.writeValueAsString(answer.sources()));
+            inv.setTraceJson(mapper.writeValueAsString(answer.trace()));
             inv.setProtection(answer.protection());
             inv.setStatus(answer.stoppedEarly() ? Status.FAILED.name() : Status.DONE.name());
             inv.setError(answer.stoppedEarly() ? "The investigation did not finish within its step limit." : null);

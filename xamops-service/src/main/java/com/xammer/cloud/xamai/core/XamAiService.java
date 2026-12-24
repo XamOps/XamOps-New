@@ -116,7 +116,53 @@ public class XamAiService {
      * @param sources    playbook passages returned by tools during this answer, in first-seen order
      */
     public record AgentAnswer(String answer, List<AgentStep> steps, boolean stoppedEarly,
-                              boolean blocked, String protection, List<Source> sources) {}
+                              boolean blocked, String protection, List<Source> sources, Trace trace) {
+        public AgentAnswer {
+            trace = trace == null ? Trace.EMPTY : trace;
+        }
+
+        public AgentAnswer(String answer, List<AgentStep> steps, boolean stoppedEarly,
+                           boolean blocked, String protection, List<Source> sources) {
+            this(answer, steps, stoppedEarly, blocked, protection, sources, Trace.EMPTY);
+        }
+    }
+
+    /**
+     * What answering cost: model calls, tokens and wall time, and where the model ran.
+     *
+     * @param runtime     the provider's runtime label of the last model call, or null when no model was called
+     * @param responseIds the provider's id for each model call, in order, to find its trace (nulls skipped)
+     */
+    public record Trace(String runtime, int modelCalls, int inputTokens, int outputTokens, long latencyMs,
+                        List<String> responseIds) {
+        public static final Trace EMPTY = new Trace(null, 0, 0, 0, 0, List.of());
+
+        public Trace {
+            responseIds = responseIds == null ? List.of() : List.copyOf(responseIds);
+        }
+    }
+
+    /** Adds up the model calls of one answer. */
+    private static final class TraceBuilder {
+        private final long started = System.nanoTime();
+        private String runtime;
+        private int calls;
+        private int in;
+        private int out;
+        private final List<String> ids = new ArrayList<>();
+
+        void add(com.xammer.cloud.xamai.spi.ModelUsage u) {
+            calls++;
+            in += u.inputTokens();
+            out += u.outputTokens();
+            if (u.runtime() != null) runtime = u.runtime();
+            if (u.responseId() != null) ids.add(u.responseId());
+        }
+
+        Trace build() {
+            return new Trace(runtime, calls, in, out, (System.nanoTime() - started) / 1_000_000, ids);
+        }
+    }
 
     public AgentAnswer chat(ClientUserDetails user, String userMessage) {
         return chat(user, userMessage, null);
@@ -230,12 +276,17 @@ public class XamAiService {
         List<AgentStep> steps = new ArrayList<>();
         java.util.LinkedHashMap<String, Source> sources = new java.util.LinkedHashMap<>();
         List<ToolSpec> specs = tools.specs();
+        TraceBuilder trace = new TraceBuilder();
 
         for (int i = 0; i < MAX_STEPS; i++) {
             ModelReply reply = model.complete(messages, specs);
+            trace.add(reply.usage());
 
             if (!reply.hasToolCalls()) {
-                return new AgentAnswer(reply.content(), steps, false, false, protection, List.copyOf(sources.values()));
+                Trace t = trace.build();
+                log.info("XamAI answered: runtime={} modelCalls={} tools={} inputTokens={} outputTokens={} latencyMs={} responses={}",
+                        t.runtime(), t.modelCalls(), steps.size(), t.inputTokens(), t.outputTokens(), t.latencyMs(), t.responseIds());
+                return new AgentAnswer(reply.content(), steps, false, false, protection, List.copyOf(sources.values()), t);
             }
 
             messages.add(ChatMessage.assistant(reply.content(), reply.toolCalls()));
@@ -263,7 +314,8 @@ public class XamAiService {
                 true,
                 false,
                 protection,
-                List.copyOf(sources.values()));
+                List.copyOf(sources.values()),
+                trace.build());
     }
 
     /** Keeps the newest user/assistant turns within the caps; drops anything else (system, tool, blank). */

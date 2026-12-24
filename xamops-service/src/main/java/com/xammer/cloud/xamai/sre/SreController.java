@@ -170,9 +170,19 @@ public class SreController {
         m.put("steps", read(inv.getStepsJson()));
         m.put("sources", read(inv.getSourcesJson()));
         m.put("protection", inv.getProtection());
+        m.put("trace", readObject(inv.getTraceJson()));
         m.put("trigger", inv.getTriggerReason());
         m.put("startedAt", inv.getStartedAt());
         return m;
+    }
+
+    private Map<String, Object> readObject(String json) {
+        if (json == null || json.isBlank()) return null;
+        try {
+            return mapper.readValue(json, new TypeReference<Map<String, Object>>() {});
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private List<Map<String, Object>> read(String json) {

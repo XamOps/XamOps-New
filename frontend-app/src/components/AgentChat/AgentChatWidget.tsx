@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, KeyboardEvent } from 'react';
 import { apiFetchJson } from '../../utils/apiClient';
 import { useAccounts } from '../../contexts/AccountContext';
 import './AgentChatWidget.css';
+import { AgentTrace, formatTrace } from './agentTrace';
 
 interface AgentStep {
   tool: string;
@@ -27,6 +28,8 @@ interface AgentAnswer {
   protection?: string | null;
   /** Playbook passages the answer drew on. */
   sources?: AgentSource[];
+  /** Where the model ran and what the answer cost. */
+  trace?: AgentTrace | null;
 }
 
 interface Message {
@@ -36,6 +39,7 @@ interface Message {
   steps?: AgentStep[];
   protection?: string | null;
   sources?: AgentSource[];
+  trace?: AgentTrace | null;
 }
 
 const MAX_CHARS = 2000;
@@ -104,6 +108,7 @@ const AgentChatWidget: React.FC = () => {
         steps: data.steps,
         protection: data.protection,
         sources: data.sources,
+        trace: data.trace,
       });
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'Request failed';
@@ -190,6 +195,11 @@ const AgentChatWidget: React.FC = () => {
                 )}
                 {(m.role === 'assistant' || m.role === 'blocked') && m.protection && (
                   <div className="agent-chat__protection">Screened by {m.protection}</div>
+                )}
+                {m.role === 'assistant' && formatTrace(m.trace) && (
+                  <div className="agent-chat__trace" data-testid="agent-trace">
+                    {formatTrace(m.trace)}
+                  </div>
                 )}
               </div>
             ))}

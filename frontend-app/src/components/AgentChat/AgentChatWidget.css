@@ -213,6 +213,12 @@ html.dark .agent-chat {
   font-size: 11px;
   color: var(--agent-muted);
 }
+.agent-chat__trace {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--agent-muted);
+  font-variant-numeric: tabular-nums;
+}
 html.dark .agent-chat__flag {
   border-color: #b54708;
   color: #fdb022;

@@ -116,6 +116,32 @@ class XamAiServiceTest {
     }
 
     @Test
+    void addsUpModelCallsTokensAndResponseIdsInTheTrace() {
+        AgentTool spend = new AgentTool("get_last_month_spend", "spend", Map.of(), (u, a) -> "{}");
+        when(registry.find("get_last_month_spend")).thenReturn(Optional.of(spend));
+        when(model.complete(anyList(), anyList()))
+                .thenReturn(new ModelReply("", SPEND_CALL.toolCalls(),
+                        new com.xammer.cloud.xamai.spi.ModelUsage(100, 20, "resp_1", "Foundry Agent Service (xamai-a)")))
+                .thenReturn(new ModelReply("Spend was $120.", List.of(),
+                        new com.xammer.cloud.xamai.spi.ModelUsage(150, 30, "resp_2", "Foundry Agent Service (xamai-a)")));
+
+        XamAiService.Trace trace = service.chat(user7, "what did account 111 spend?").trace();
+
+        assertEquals("Foundry Agent Service (xamai-a)", trace.runtime());
+        assertEquals(2, trace.modelCalls());
+        assertEquals(250, trace.inputTokens());
+        assertEquals(50, trace.outputTokens());
+        assertEquals(List.of("resp_1", "resp_2"), trace.responseIds());
+        assertTrue(trace.latencyMs() >= 0);
+    }
+
+    @Test
+    void aBlockedMessageHasAnEmptyTrace() {
+        assertEquals(XamAiService.Trace.EMPTY,
+                new XamAiService.AgentAnswer("no", List.of(), false, true, "s", List.of()).trace());
+    }
+
+    @Test
     void stopsAtStepCapWhenModelNeverAnswers() throws Exception {
         AgentTool spend = new AgentTool("get_last_month_spend", "spend", Map.of(), (c, a) -> "{}");
         when(registry.find("get_last_month_spend")).thenReturn(Optional.of(spend));

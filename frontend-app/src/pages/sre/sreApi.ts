@@ -1,4 +1,5 @@
 import { apiFetchJson } from '../../utils/apiClient';
+import type { AgentTrace } from '../../components/AgentChat/agentTrace';
 
 /** A XamPulse incident, as returned by /api/xamai/sre. */
 export interface SreIncident {
@@ -26,6 +27,8 @@ export interface SreInvestigation {
   steps?: { tool: string; arguments: string; withheld?: boolean }[];
   sources?: { title: string; section: string; source: string }[];
   protection?: string | null;
+  /** Where the model ran and what the investigation cost. */
+  trace?: AgentTrace | null;
   trigger?: string | null;
 }
 

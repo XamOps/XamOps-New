@@ -51,6 +51,10 @@ public class XamaiInvestigation {
     @Column(name = "sources_json", columnDefinition = "text")
     private String sourcesJson;
 
+    /** Runtime, model calls, tokens and latency of the run, as JSON (XamAiService.Trace). */
+    @Column(name = "trace_json", columnDefinition = "text")
+    private String traceJson;
+
     @Column(name = "protection", length = 64)
     private String protection;
 

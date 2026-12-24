@@ -14,7 +14,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -45,7 +44,8 @@ import java.util.function.Supplier;
  * precedence and is meant for local development only.
  */
 @Component
-@ConditionalOnProperty(name = "xamai.provider", havingValue = "azure", matchIfMissing = true)
+@org.springframework.boot.autoconfigure.condition.ConditionalOnExpression(
+        "'${xamai.provider:azure}' == 'azure' && '${xamai.azure.runtime:chat}' != 'foundry-agent'")
 public class AzureOpenAiModelProvider implements ModelProvider {
 
     private static final Logger log = LoggerFactory.getLogger(AzureOpenAiModelProvider.class);
@@ -132,12 +132,16 @@ public class AzureOpenAiModelProvider implements ModelProvider {
         try {
             ResponseEntity<String> response = restTemplate.exchange(
                     url, HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
-            JsonNode message = objectMapper.readTree(response.getBody())
-                    .path("choices").path(0).path("message");
+            JsonNode root = objectMapper.readTree(response.getBody());
+            JsonNode message = root.path("choices").path(0).path("message");
             if (message.isMissingNode()) {
                 throw new ModelProviderException("Model response had no message");
             }
-            return fromWireMessage(message);
+            ModelReply reply = fromWireMessage(message);
+            JsonNode u = root.path("usage");
+            return new ModelReply(reply.content(), reply.toolCalls(), new com.xammer.cloud.xamai.spi.ModelUsage(
+                    u.path("prompt_tokens").asInt(0), u.path("completion_tokens").asInt(0),
+                    root.path("id").asText(null), "Azure OpenAI (" + deployment + ")"));
         } catch (RestClientException | JsonProcessingException e) {
             throw new ModelProviderException("Model call failed: " + e.getMessage(), e);
         }

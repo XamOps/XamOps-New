@@ -26,6 +26,9 @@ final class AzureEntraAuth {
     private static final Duration REFRESH_MARGIN = Duration.ofMinutes(5);
     private static final Duration TOKEN_TIMEOUT = Duration.ofSeconds(30);
 
+    /** Token audience for Foundry projects (agents and the Responses API). */
+    static final String FOUNDRY_SCOPE = "https://ai.azure.com/.default";
+
     /** Token audience for Azure AI Search. */
     static final String SEARCH_SCOPE = "https://search.azure.com/.default";
 

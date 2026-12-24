@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useTheme } from '../../contexts/ThemeContext';
 import { fetchSreIncident, investigateAgain, isInProgress, SreIncident, SreInvestigation } from './sreApi';
 import { formatTime, InvestigationBadge, Pill, severityClass } from './SreBits';
+import { formatTrace } from '../../components/AgentChat/agentTrace';
 
 const POLL_MS = 5_000;
 
@@ -162,6 +163,11 @@ const SreIncidentDetailPage: React.FC = () => {
         )}
 
         {inv?.protection && <div className={`mt-3 text-[11px] ${muted}`}>Screened by {inv.protection}</div>}
+        {formatTrace(inv?.trace) && (
+          <div className={`mt-1 text-[11px] tabular-nums ${muted}`} data-testid="sre-trace">
+            {formatTrace(inv?.trace)}
+          </div>
+        )}
       </section>
 
       {incident.timeline && incident.timeline.length > 0 && (

@@ -31,6 +31,19 @@ describe('AgentChatWidget', () => {
     });
   });
 
+  it('shows where the model ran and what the answer cost', async () => {
+    apiFetchJson.mockResolvedValue({
+      answer: 'Spend was 0.28 INR.', steps: [], stoppedEarly: false, blocked: false, protection: null,
+      trace: { runtime: 'Foundry Agent Service (xamai-1a2b3c4d5e)', modelCalls: 2, inputTokens: 3000, outputTokens: 210, latencyMs: 6240, responseIds: ['resp_1', 'resp_2'] },
+    });
+    render(<AgentChatWidget />);
+    await ask('what did we spend?');
+
+    await waitFor(() => expect(screen.getByTestId('agent-trace')).toBeTruthy());
+    expect(screen.getByTestId('agent-trace').textContent)
+      .toBe('Foundry Agent Service (xamai-1a2b3c4d5e) · 2 model calls · 3,210 tokens · 6.2 s');
+  });
+
   it('marks a blocked message and names the screen', async () => {
     apiFetchJson.mockResolvedValue({
       answer: "I can't help with that.", steps: [], stoppedEarly: false, blocked: true, protection: 'Azure AI Prompt Shields',
