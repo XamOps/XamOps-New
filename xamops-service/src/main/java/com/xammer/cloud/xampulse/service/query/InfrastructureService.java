@@ -708,10 +708,12 @@ public class InfrastructureService {
                     running = (int) list.stream().filter(r -> "running".equals(r.awsState()) || r.visibility() == Visibility.MONITORED).count();
                     runningPct = running == 0 ? null : round1(100.0 * monitored / running);
                 }
-                case "CONTAINERS" -> note = "Containers are seen only on hosts with the agent; those on other hosts cannot be counted.";
-                case "SERVICES" -> note = "Software detected on monitored hosts from container images and listening ports.";
-                case "DATABASES" -> note = "Discovered from AWS. Shown as observed once agents report connections to them.";
-                default -> note = "Discovered from AWS; XamPulse collects no telemetry for these yet.";
+                case "CONTAINERS" -> note = "Counted only on hosts with the agent; containers on other hosts are not seen.";
+                case "SERVICES" -> note = "Software found on monitored hosts from container images and listening ports.";
+                case "DATABASES" -> note = "From AWS. Seen in traffic once an agent reports a connection to one.";
+                // A load balancer is observed when its network interface calls a monitored host, so "no telemetry" is not true of them.
+                case "LOAD_BALANCING" -> note = "From AWS. Seen in traffic once one calls a monitored host.";
+                default -> note = "From AWS; XamPulse collects no telemetry for these yet.";
             }
             out.add(new Category(cat, "EC2".equals(cat) ? hostsLabel(list) : LABELS.get(cat), total, monitored, count(list, Visibility.OBSERVED), count(list, Visibility.DISCOVERED),
                     count(list, Visibility.STALE), count(list, Visibility.OFFLINE), count(list, Visibility.UNKNOWN), pct, running, runningPct, note));

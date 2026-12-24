@@ -81,13 +81,15 @@
    Mirrored in tokens.ts XP_SMAP and checked by contrast.test.ts. */
 .xp-root[data-theme='light'] { --xp-smap-line: #868c99; --xp-smap-lit: #3f3f46; --xp-smap-warn: #d97706; --xp-smap-crit: #d11f2f; --xp-smap-pass: #4ade80; --xp-smap-pass-ring: #16a34a; --xp-smap-fail: #d11f2f; }
 .xp-root[data-theme='dark'] { --xp-smap-line: #6b7896; --xp-smap-lit: #d5ddef; --xp-smap-warn: #fbbf24; --xp-smap-crit: #ff7b7b; --xp-smap-pass: #4ade80; --xp-smap-pass-ring: #4ade80; --xp-smap-fail: #ef4444; }
-/* Visibility states as fills: the segments of Infrastructure's coverage bars (CategoryCoverage) and their key. Status
-   colours, so every segment is also named in words under its bar, with a 2px gap between segments. Checked with dataviz
-   validate_palette: the four hues are 3:1 on the page and card and ΔE 8.4 apart for colour-blind readers on white
-   (offline red against monitored green, deutan), 9.4 on the dark card; the grey of "discovered" is the quiet remainder,
-   about 2:1 by design. Unknown is hatched in the no-data grey. Mirrored in tokens.ts XP_VIS and checked by contrast.test.ts. */
-.xp-root[data-theme='light'] { --xp-vis-monitored: #047857; --xp-vis-observed: #2563eb; --xp-vis-stale: #d97706; --xp-vis-offline: #b91c1c; --xp-vis-discovered: #aab5c4; }
-.xp-root[data-theme='dark'] { --xp-vis-monitored: #10b981; --xp-vis-observed: #3b82f6; --xp-vis-stale: #d97706; --xp-vis-offline: #e11d48; --xp-vis-discovered: #4f5d75; }
+/* Visibility states as fills: the segments of Infrastructure's coverage bars (CategoryCoverage) and their key, in the
+   colours of the Infrastructure design sketch. Status colours, so every segment is also named in words under its bar, with a
+   2px gap between segments. dataviz validate_palette on white: every pair that can sit side by side in a bar passes
+   (worst stale amber and offline red, deutan ΔE 19); monitored green and offline red are ΔE 5 for deuteranopes and only meet
+   where nothing is seen in traffic or stale, so the words carry them. The amber is under 3:1 on white by design, like
+   --xp-fill-warn; the grey of "inventory only" is the quiet remainder. Dark keeps the same hues, a step brighter.
+   Unknown is hatched. Mirrored in tokens.ts XP_VIS and checked by contrast.test.ts. */
+.xp-root[data-theme='light'] { --xp-vis-monitored: #16a34a; --xp-vis-observed: #2563eb; --xp-vis-stale: #f59e0b; --xp-vis-offline: #dc2626; --xp-vis-discovered: #d4d4d8; --xp-vis-unknown-ink: #a1a1aa; --xp-vis-unknown-bg: #f4f4f5; }
+.xp-root[data-theme='dark'] { --xp-vis-monitored: #22c55e; --xp-vis-observed: #3b82f6; --xp-vis-stale: #f59e0b; --xp-vis-offline: #ef4444; --xp-vis-discovered: #52525b; --xp-vis-unknown-ink: #71717a; --xp-vis-unknown-bg: #27272a; }
 .xp-root[data-density='compact'] { --xp-row-h: 32px; --xp-pad: 12px; font-size: 13px; }
 .xp-root *, .xp-root *::before, .xp-root *::after { box-sizing: border-box; }
 .xp-root ::selection { background: color-mix(in srgb, var(--xp-accent) 26%, transparent); }
@@ -698,43 +700,47 @@
 .xp-infra-topo__canvas { height: min(620px, 70vh); min-height: 360px; border: 1px solid var(--xp-edge); border-radius: var(--xp-radius, 10px); background: var(--xp-surface); }
 .xp-infra-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--xp-text2); }
 /* What XamPulse sees, by category: one bar per category split by visibility state, its counts in words under it. */
-.xp-vis-key { list-style: none; margin: -4px 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 12px; color: var(--xp-muted); }
-.xp-vis-key li { display: inline-flex; align-items: center; gap: 6px; }
+.xp-vis-find { margin: -6px 0 0; font-size: 15px; line-height: 1.5; color: var(--xp-text2); max-width: 80ch; }
+.xp-vis-find b { font-weight: 600; color: var(--xp-text); }
+.xp-vis-key { list-style: none; margin: 16px 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: var(--xp-muted); }
+.xp-vis-key li { display: inline-flex; align-items: center; gap: 7px; }
 .xp-vis-key b { font-weight: 500; color: var(--xp-text2); }
 .xp-vis-sw { display: block; flex: none; width: 10px; height: 10px; border-radius: 3px; }
-.xp-split { display: flex; gap: 2px; height: 8px; margin-top: 5px; }
-.xp-split i { display: block; flex: 1 1 0; min-width: 3px; border-radius: 2px; }
+.xp-split { display: flex; gap: 2px; height: 10px; margin-top: 5px; }
+.xp-split i { display: block; flex: 1 1 0; min-width: 3px; border-radius: 3px; }
 .xp-vis-sw[data-vis='MONITORED'], .xp-split i[data-vis='MONITORED'] { background: var(--xp-vis-monitored); }
 .xp-vis-sw[data-vis='OBSERVED'], .xp-split i[data-vis='OBSERVED'] { background: var(--xp-vis-observed); }
 .xp-vis-sw[data-vis='STALE'], .xp-split i[data-vis='STALE'] { background: var(--xp-vis-stale); }
 .xp-vis-sw[data-vis='OFFLINE'], .xp-split i[data-vis='OFFLINE'] { background: var(--xp-vis-offline); }
 .xp-vis-sw[data-vis='DISCOVERED'], .xp-split i[data-vis='DISCOVERED'] { background: var(--xp-vis-discovered); }
-.xp-vis-sw[data-vis='UNKNOWN'], .xp-split i[data-vis='UNKNOWN'] { background: repeating-linear-gradient(135deg, var(--xp-nodata) 0 1.5px, transparent 1.5px 4.5px);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--xp-nodata) 60%, transparent); }
-.xp-split__words { margin-top: 6px; font-size: 12px; color: var(--xp-text2); }
+.xp-vis-sw[data-vis='UNKNOWN'], .xp-split i[data-vis='UNKNOWN'] { background: repeating-linear-gradient(135deg, var(--xp-vis-unknown-ink) 0 1.5px, var(--xp-vis-unknown-bg) 1.5px 4.5px); }
+.xp-split__words { margin-top: 7px; font-size: 13px; color: var(--xp-text2); }
 .xp-split__words span { white-space: nowrap; }
 .xp-split__words span + span::before { content: ' · '; color: var(--xp-muted); }
-.xp-vis-table tbody th, .xp-vis-table td { height: auto; padding: 12px; vertical-align: top; white-space: normal; }
+.xp-vis-table thead th { height: 40px; padding: 0 14px 0 0; text-transform: none; letter-spacing: normal; font-size: 13px; font-weight: 500; color: var(--xp-muted); }
+.xp-vis-table tbody th, .xp-vis-table td { height: auto; padding: 15px 14px 15px 0; vertical-align: top; white-space: normal; }
 .xp-vis-table tbody th { position: static; z-index: auto; background: none; border-bottom: 1px solid var(--xp-line); text-transform: none; letter-spacing: normal;
-  font-size: 12.5px; font-weight: 400; color: var(--xp-text); width: 32%; }
+  font-size: 15px; font-weight: 400; color: var(--xp-text); width: 34%; }
+.xp-vis-table tbody tr:hover { background: none; }
+.xp-vis-table th:last-child, .xp-vis-table td:last-child { padding-right: 0; }
 .xp-vis-cat b { display: block; font-weight: 600; }
-.xp-vis-cat small, .xp-vis-cov small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--xp-muted); }
+.xp-vis-cat small, .xp-vis-cov small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.45; color: var(--xp-muted); }
 .xp-vis-cat small { max-width: 46ch; }
-.xp-vis-split { min-width: 220px; }
-.xp-vis-table td.xp-vis-total { white-space: nowrap; font-size: 13px; }
-.xp-vis-cov { min-width: 150px; }
-.xp-vis-cov b { display: block; font-size: 13px; font-weight: 600; color: var(--xp-text); }
+.xp-vis-split { min-width: 240px; }
+.xp-vis-table td.xp-vis-total { white-space: nowrap; padding-top: 16px; font-size: 14px; font-weight: 500; color: var(--xp-text); }
+.xp-vis-cov { min-width: 150px; font-size: 13.5px; color: var(--xp-text2); }
+.xp-vis-cov b { display: block; font-size: 15px; font-weight: 500; color: var(--xp-text); }
 .xp-vis-next { text-align: right; white-space: nowrap; width: 1%; }
-.xp-vis-next:empty { padding-inline: 0; }
+.xp-vis-btn { height: 36px; padding: 0 18px; border-radius: 999px; font-size: 14px; font-weight: 500; margin-top: -4px; }
 @media (max-width: 640px) {
-  .xp-vis-card .xp-card__head { flex-wrap: wrap; row-gap: 2px; }
-  .xp-vis-card .xp-card__head .xp-spacer { display: none; }
+  .xp-vis-find { font-size: 14px; }
   .xp-vis-table, .xp-vis-table tbody { display: block; }
   .xp-vis-table thead { display: none; }
-  .xp-vis-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--xp-line); }
+  .xp-vis-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--xp-line); }
   .xp-vis-table tbody th, .xp-vis-table td { display: block; width: auto; min-width: 0; padding: 0; border: 0; text-align: left; }
-  .xp-vis-table td.xp-vis-total { grid-column: 2; grid-row: 1; text-align: right; }
+  .xp-vis-table td.xp-vis-total { grid-column: 2; grid-row: 1; padding-top: 1px; text-align: right; }
   .xp-vis-split, .xp-vis-cov, .xp-vis-next { grid-column: 1 / -1; margin-top: 8px; }
+  .xp-vis-btn { margin-top: 4px; }
   .xp-vis-next:empty, .xp-vis-cov:empty { display: none; }
 }
 .xp-infra-legend li { display: inline-flex; align-items: center; gap: 6px; }

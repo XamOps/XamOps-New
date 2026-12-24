@@ -1,7 +1,6 @@
 import React from 'react';
-import { Radar } from 'lucide-react';
 import { Card } from '../ui/ui';
-import { VISIBILITY, formatPct1 } from '../../../utils/xampulse/infra';
+import { formatPct1 } from '../../../utils/xampulse/infra';
 import type { XpInfraCategory, XpVisibility } from '../../../types/xampulse';
 
 /** Bar order: what XamPulse hears from, then what went quiet, then what it only knows from the cloud. */
@@ -11,12 +10,17 @@ const COUNT: Record<XpVisibility, keyof XpInfraCategory> = {
   MONITORED: 'monitored', OBSERVED: 'observed', STALE: 'stale', OFFLINE: 'offline', DISCOVERED: 'discovered', UNKNOWN: 'unknown',
 };
 
+/** Each state in this table's own words: what a reader sees of the resource, not the API's state name. */
+export const STATE_LABEL: Record<XpVisibility, string> = {
+  MONITORED: 'Monitored', OBSERVED: 'Seen in traffic', STALE: 'Stale', OFFLINE: 'Offline', DISCOVERED: 'Inventory only', UNKNOWN: 'State not known',
+};
+
 const n = (v: number) => v.toLocaleString('en-US');
 
 /** The states a category's resources are in, in bar order, without the empty ones. Every resource has one state, so they add up to the total. */
 export function categoryParts(c: XpInfraCategory): { v: XpVisibility; count: number; words: string }[] {
   return SPLIT_ORDER.map((v) => ({ v, count: c[COUNT[v]] as number })).filter((p) => p.count > 0)
-    .map((p) => ({ ...p, words: `${n(p.count)} ${VISIBILITY[p.v].label.toLowerCase()}` }));
+    .map((p) => ({ ...p, words: `${n(p.count)} ${STATE_LABEL[p.v].toLowerCase()}` }));
 }
 
 /**
@@ -27,10 +31,20 @@ export function coverageWords(c: XpInfraCategory): { text: string; quiet: boolea
   if (c.total === 0) return null;
   const all = (what: string) => (c.total === 1 ? what[0].toUpperCase() + what.slice(1) : c.total === 2 ? `Both ${what}` : `All ${n(c.total)} ${what}`);
   const of = (k: number, what: string) => ({ text: k === c.total ? all(what) : `${n(k)} of ${n(c.total)} ${what}`, quiet: false });
-  if (c.monitored && !c.observed) return of(c.monitored, 'monitored');
-  if (c.observed && !c.monitored) return of(c.observed, 'observed');
-  if (c.monitored && c.observed) return of(c.monitored + c.observed, 'monitored or observed');
+  if (c.observed && !c.monitored) return of(c.observed, 'seen in traffic');
+  if (c.monitored || c.observed) return of(c.monitored + c.observed, 'seen');
   return c.stale ? { text: 'None reporting now', quiet: false } : { text: 'Inventory only', quiet: true };
+}
+
+/** The line under the title: how much of EC2 XamPulse monitors, what stopped reporting, and what can be enabled now. Null without hosts. */
+export function coverageFinding(ec2: XpInfraCategory | undefined, ready: number): { lead: string; rest: string } | null {
+  if (!ec2 || ec2.total === 0) return null;
+  const noun = ec2.label.startsWith('Servers') ? 'servers' : ec2.label;
+  const running = ec2.runningCoveragePct != null && ec2.running != null ? `, ${formatPct1(ec2.runningCoveragePct)} of the ${n(ec2.running)} that ${ec2.running === 1 ? 'is' : 'are'} running` : '';
+  // A count keeps its next word on its line (no "145" alone at a line's end).
+  const stale = ec2.stale ? ` ${n(ec2.stale)}\u00a0${ec2.stale === 1 ? 'has' : 'have'} stopped reporting.` : '';
+  const more = ready ? ` ${n(ready)}\u00a0more can be enabled now.` : '';
+  return { lead: `${n(ec2.monitored)} of ${n(ec2.total)} ${noun}`, rest: `${running}.${stale}${more}` };
 }
 
 export interface CategoryCoverageProps {
@@ -51,15 +65,16 @@ export const CategoryCoverage: React.FC<CategoryCoverageProps> = ({ coverage, az
   const cloud = azureOnly ? 'Azure' : 'AWS';
   const meaning: Record<XpVisibility, string> = {
     MONITORED: 'an agent reports now', OBSERVED: 'agents saw connections to it', STALE: 'its agent stopped reporting',
-    OFFLINE: `${cloud} reports it stopped`, DISCOVERED: `known from ${cloud}, no telemetry`, UNKNOWN: 'not enough information to tell',
+    OFFLINE: 'stopped or removed', DISCOVERED: `known from ${cloud}, no telemetry`, UNKNOWN: '',
   };
   const present = SPLIT_ORDER.filter((v) => rows.some((c) => (c[COUNT[v]] as number) > 0));
+  const finding = coverageFinding(rows.find((c) => c.category === 'EC2'), ready);
   return (
-    <Card title="What XamPulse sees, by category" id="xp-infra-cov" className="xp-vis-card"
-      actions={<span className="xp-hint" style={{ margin: 0 }}>Each category is counted on its own; nothing shares a denominator</span>}>
+    <Card title="What XamPulse sees, by category" id="xp-infra-cov" className="xp-vis-card">
+      {finding && <p className="xp-vis-find">XamPulse monitors <b>{finding.lead}</b>{finding.rest}</p>}
       {present.length > 0 && (
         <ul className="xp-vis-key" aria-label="What the colours mean">
-          {present.map((v) => <li key={v}><i className="xp-vis-sw" data-vis={v} aria-hidden="true" /><b>{VISIBILITY[v].label}</b> {meaning[v]}</li>)}
+          {present.map((v) => <li key={v}><i className="xp-vis-sw" data-vis={v} aria-hidden="true" /><b>{STATE_LABEL[v]}</b>{meaning[v] && ` ${meaning[v]}`}</li>)}
         </ul>
       )}
       <div className="xp-table-wrap"><table className="xp-table xp-vis-table">
@@ -90,7 +105,7 @@ export const CategoryCoverage: React.FC<CategoryCoverageProps> = ({ coverage, az
               </td>
               <td className="xp-vis-next">
                 {ec2 && ready > 0 && readyAction && (
-                  <button type="button" className="xp-btn xp-btn--sm" title={readyAction.title} onClick={readyAction.onClick}><Radar size={12} aria-hidden="true" /> {readyAction.label}</button>
+                  <button type="button" className="xp-btn xp-vis-btn" title={readyAction.title} onClick={readyAction.onClick}>{readyAction.label}</button>
                 )}
               </td>
             </tr>

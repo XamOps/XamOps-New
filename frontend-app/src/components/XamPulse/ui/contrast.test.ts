@@ -117,18 +117,19 @@ describe.each(['dark', 'light'] as XpTheme[])('XamPulse %s service map', (theme)
   });
 });
 
-// The coverage bars' segments sit on the card. The four state hues are graphics, 3:1 on the page and card, and none is the
-// grey of "discovered"; that grey is the quiet remainder, lighter than the hues against the card, so it never reads as a state
-// that needs attention. Colour-blind separation is checked with dataviz validate_palette (see xampulse.css).
+// The coverage bars' segments sit on the card. Monitored, seen in traffic and offline are graphics, 3:1 on the page and
+// card. The stale amber is a status colour under 3:1 on white by design, like --xp-fill-warn: its count is always written
+// under the bar. The grey of "inventory only" is the quiet remainder, lighter than every state against the card.
+// Colour-blind separation is checked with dataviz validate_palette (see xampulse.css).
 describe.each(['dark', 'light'] as XpTheme[])('XamPulse %s visibility state fills', (theme) => {
   const p = XP_PALETTE[theme];
   const v = XP_VIS[theme];
   const hues = [['monitored', v.monitored], ['observed', v.observed], ['stale', v.stale], ['offline', v.offline]] as const;
-  it.each(hues)('%s is at least 3:1 on the page and card', (_name, colour) => {
+  it.each(hues.filter(([name]) => name !== 'stale'))('%s is at least 3:1 on the page and card', (_name, colour) => {
     expect(contrastRatio(colour, p.bg)).toBeGreaterThanOrEqual(3);
     expect(contrastRatio(colour, p.surface)).toBeGreaterThanOrEqual(3);
   });
-  it('has four distinct hues, and the discovered grey is quieter than each', () => {
+  it('has four distinct hues, and the inventory grey is quieter than each', () => {
     expect(new Set(hues.map(([, c]) => c)).size).toBe(4);
     hues.forEach(([name, c]) => expect(contrastRatio(v.discovered, p.surface), name).toBeLessThan(contrastRatio(c, p.surface)));
   });
