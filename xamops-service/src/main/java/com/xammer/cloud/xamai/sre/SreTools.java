@@ -55,7 +55,8 @@ public class SreTools {
     static final int MAX_PATTERNS = 10;
     static final int MAX_SIMILAR = 5;
     static final Duration SIMILAR_LOOKBACK = Duration.ofDays(30);
-    static final String DEFAULT_LOG_FILTER = "severity>=WARN";
+    /** Note the colon: "severity>=WARN" without it parses as a free-text word and matches nothing. */
+    static final String DEFAULT_LOG_FILTER = "severity:>=WARN";
 
     /** Host signals read for every investigation: metric, aggregation, label. */
     static final List<String[]> HOST_METRICS = List.of(

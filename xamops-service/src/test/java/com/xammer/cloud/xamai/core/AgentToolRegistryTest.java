@@ -59,6 +59,7 @@ class AgentToolRegistryTest {
     private AzureWasteService azureWaste;
     private AgentToolRegistry registry;
     private GroundingProvider grounding;
+    private LogTools logTools;
     private ObjectProvider<GroundingProvider> groundingOp;
 
     private CloudAccount aws(String id) {
@@ -89,6 +90,7 @@ class AgentToolRegistryTest {
         client9 = user(9L);
         finOps = mock(FinOpsService.class);
         grounding = mock(GroundingProvider.class);
+        logTools = mock(LogTools.class);
         groundingOp = groundingOf(grounding);
         awsDashboard = mock(DashboardDataService.class);
         azureDashboard = mock(AzureDashboardService.class);
@@ -97,7 +99,7 @@ class AgentToolRegistryTest {
         // Client 7 owns one AWS and one Azure account. Client 8 owns different ones.
         when(accounts.findByClientId(7L)).thenReturn(List.of(aws(AWS_ID), azure(AZ_SUB)));
         when(accounts.findByClientId(8L)).thenReturn(List.of(aws(OTHER_CLIENTS_AWS), azure(OTHER_CLIENTS_SUB)));
-        registry = new AgentToolRegistry(accounts, access, finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste, groundingOp, mapper);
+        registry = new AgentToolRegistry(accounts, access, finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste, groundingOp, logTools, mapper);
     }
 
     @SuppressWarnings("unchecked")
@@ -120,7 +122,8 @@ class AgentToolRegistryTest {
     @Test
     void exposesOnlyCostAndInventoryTools() {
         assertEquals(List.of("list_cloud_accounts", "get_last_month_spend", "get_spend_summary",
-                "get_cost_anomalies", "get_wasted_resources", "search_playbooks"), registry.tools().stream().map(AgentTool::name).toList());
+                "get_cost_anomalies", "get_wasted_resources", "search_playbooks", "list_hosts", "search_logs",
+                "get_log_patterns"), registry.tools().stream().map(AgentTool::name).toList());
     }
 
     @Test
@@ -134,29 +137,29 @@ class AgentToolRegistryTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"get_last_month_spend", "get_spend_summary", "get_cost_anomalies", "get_wasted_resources"})
+    @ValueSource(strings = {"get_last_month_spend", "get_spend_summary", "get_cost_anomalies", "get_wasted_resources", "list_hosts", "search_logs", "get_log_patterns"})
     void everyToolRefusesAnotherClientsAwsAccountWithoutReadingData(String tool) {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> run(tool, client7, OTHER_CLIENTS_AWS));
         assertTrue(ex.getMessage().contains("not connected to this client"));
-        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste);
+        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste, logTools);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"get_last_month_spend", "get_spend_summary", "get_cost_anomalies", "get_wasted_resources"})
+    @ValueSource(strings = {"get_last_month_spend", "get_spend_summary", "get_cost_anomalies", "get_wasted_resources", "list_hosts", "search_logs", "get_log_patterns"})
     void everyToolRefusesAnotherClientsAzureSubscriptionWithoutReadingData(String tool) {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> run(tool, client7, OTHER_CLIENTS_SUB));
         assertTrue(ex.getMessage().contains("not connected to this client"));
-        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste);
+        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste, logTools);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"get_last_month_spend", "get_spend_summary", "get_cost_anomalies", "get_wasted_resources"})
+    @ValueSource(strings = {"get_last_month_spend", "get_spend_summary", "get_cost_anomalies", "get_wasted_resources", "list_hosts", "search_logs", "get_log_patterns"})
     void everyToolRequiresAnAccountId(String tool) {
         assertThrows(IllegalArgumentException.class,
                 () -> registry.find(tool).orElseThrow().handler().run(client7, Map.of()));
-        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste);
+        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste, logTools);
     }
 
     @Test
@@ -246,14 +249,14 @@ class AgentToolRegistryTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"get_last_month_spend", "get_spend_summary", "get_cost_anomalies", "get_wasted_resources"})
+    @ValueSource(strings = {"get_last_month_spend", "get_spend_summary", "get_cost_anomalies", "get_wasted_resources", "list_hosts", "search_logs", "get_log_patterns"})
     void everyToolRefusesAnAccountOfTheSameClientTheUserMayNotOpen(String tool) {
         CloudAccount hidden = accounts.findByClientId(7L).get(1);   // the Azure subscription
         when(access.canAccess(client7, hidden)).thenReturn(false);
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> run(tool, client7, AZ_SUB));
         assertTrue(ex.getMessage().contains("not available to this user"));
-        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste);
+        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste, logTools);
     }
 
     @Test
@@ -267,7 +270,7 @@ class AgentToolRegistryTest {
     @Test
     void aMissingUserSeesNothingAndNeverReadsTheRepository() throws Exception {
         assertEquals("[]", registry.find("list_cloud_accounts").orElseThrow().handler().run(null, Map.of()));
-        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste);
+        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste, logTools);
     }
 
     // ─── Anomaly ordering ─────────────────────────────────────────
@@ -345,7 +348,7 @@ class AgentToolRegistryTest {
 
         assertTrue(out.contains("\"content\":\"Add lifecycle rules.\""));
         assertTrue(out.contains("\"citations\":[{\"title\":\"Storage spend spike\",\"section\":\"Recommended actions\""));
-        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste);
+        verifyNoInteractions(finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste, logTools);
     }
 
     @Test
@@ -360,7 +363,7 @@ class AgentToolRegistryTest {
     @Test
     void searchPlaybooksIsRefusedClearlyWhenNoGroundingIsConfigured() {
         AgentToolRegistry noGrounding = new AgentToolRegistry(accounts, access, finOps, awsDashboard, azureDashboard,
-                azureAnomalies, azureWaste, groundingOf(null), mapper);
+                azureAnomalies, azureWaste, groundingOf(null), logTools, mapper);
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
                 noGrounding.find("search_playbooks").orElseThrow().handler().run(client7, Map.of("query", "x")));
@@ -372,5 +375,33 @@ class AgentToolRegistryTest {
         assertThrows(IllegalArgumentException.class, () ->
                 registry.find("search_playbooks").orElseThrow().handler().run(client7, Map.of()));
         verifyNoInteractions(grounding);
+    }
+
+    // ─── XamPulse log tools ───────────────────────────────────────
+
+    @Test
+    void searchLogsPassesTheOwnedAccountTheQueryAndTheWindow() throws Exception {
+        CloudAccount azure = accounts.findByClientId(7L).get(1);
+        when(logTools.searchLogs(client7, azure, "severity:>=ERROR", 30)).thenReturn(Map.of("query", "severity:>=ERROR", "rows", List.of()));
+
+        String out = registry.find("search_logs").orElseThrow().handler()
+                .run(client7, Map.of("accountId", AZ_SUB, "query", "severity:>=ERROR", "minutes", 30));
+
+        assertTrue(out.contains("severity:>=ERROR"));
+        verify(logTools).searchLogs(client7, azure, "severity:>=ERROR", 30);
+    }
+
+    @Test
+    void logToolsWorkForAGcpAccountTooBecauseXamPulseDecidesWhatItMonitors() throws Exception {
+        CloudAccount gcp = new CloudAccount();
+        gcp.setId(99L);
+        gcp.setProvider("GCP");
+        gcp.setAwsAccountId("gcp-as-id");
+        when(accounts.findByClientId(9L)).thenReturn(List.of(gcp));
+        when(logTools.listHosts(client9, gcp)).thenReturn(List.of());
+
+        registry.find("list_hosts").orElseThrow().handler().run(client9, Map.of("accountId", "gcp-as-id"));
+
+        verify(logTools).listHosts(client9, gcp);
     }
 }

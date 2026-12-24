@@ -148,7 +148,10 @@ class SreToolsTest {
 
         ArgumentCaptor<XpLogSearchRequest> req = ArgumentCaptor.forClass(XpLogSearchRequest.class);
         verify(logs).searchInScope(any(), req.capture());
-        assertEquals("severity>=WARN AND (service:nginx)", req.getValue().query());
+        assertEquals("severity:>=WARN AND (service:nginx)", req.getValue().query());
+        // The floor must parse as a severity filter, not a free-text word.
+        assertEquals("severity:>=WARN", com.xammer.cloud.xampulse.service.query.FilterDslParser.normalise(
+                com.xammer.cloud.xampulse.service.query.FilterDslParser.parse(SreTools.DEFAULT_LOG_FILTER)));
         assertTrue(req.getValue().limit() <= SreTools.MAX_LOG_ROWS);
         assertTrue(out.contains("upstream timed out"));
     }

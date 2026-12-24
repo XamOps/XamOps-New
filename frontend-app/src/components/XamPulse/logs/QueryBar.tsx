@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { MessageSquareText, Search, X } from 'lucide-react';
 import { DSL_FIELDS, parseFilter } from '../../../utils/xampulse/filterDsl';
-import { translate } from '../../../utils/xampulse/plainEnglish';
+import { presetFor, translate } from '../../../utils/xampulse/plainEnglish';
+import { apiFetchJson } from '../../../utils/apiClient';
 import type { RangePreset } from '../../../utils/xampulse/format';
 
 const RECENT_KEY = 'xp:recent-queries:v1';
@@ -52,11 +53,18 @@ export const QueryBar: React.FC<{
   value: string; onSubmit: (q: string) => void; serverError?: string | null; onRange?: (r: RangePreset) => void;
   /** Shown at the start of the Fields row, before the field helpers (the Logs page's "Add filter"). */
   lead?: React.ReactNode;
-}> = ({ value, onSubmit, serverError, onRange, lead }) => {
+  /**
+   * XamPulse account ids in view. When set, Plain English mode also offers "Ask XamAI", which sends the words to
+   * XamAI to write the query (the browser-only reading stays the default).
+   */
+  xamaiAccountIds?: number[];
+}> = ({ value, onSubmit, serverError, onRange, lead, xamaiAccountIds }) => {
   const [draft, setDraft] = useState(value);
   const [english, setEnglish] = useState(false);
   const [words, setWords] = useState('');
   const [recent, setRecent] = useState<string[]>([]);
+  const [asking, setAsking] = useState(false);
+  const [xamai, setXamai] = useState<{ explanation?: string; error?: string } | null>(null);
   useEffect(() => { setDraft(value); }, [value]);
   useEffect(() => { setRecent(readRecent()); }, [value]);
   const t = useMemo(() => (english ? translate(words) : null), [english, words]);
@@ -67,6 +75,32 @@ export const QueryBar: React.FC<{
   // Always in query mode: with no filters yet, how to write more than one; with filters, how to add one without losing them.
   const showTip = !english;
   const describedBy = [error ? 'xp-query-err' : '', showTip ? 'xp-query-tip' : ''].filter(Boolean).join(' ') || undefined;
+  const askXamAi = async () => {
+    if (!xamaiAccountIds || xamaiAccountIds.length === 0 || !words.trim() || asking) return;
+    setAsking(true);
+    setXamai(null);
+    try {
+      const r = await apiFetchJson<{ query: string; minutes: number; explanation: string }>('/api/xamai/logs/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: words.trim(), accountIds: xamaiAccountIds }),
+      });
+      // The query is shown and run like any typed query; the server validates it again.
+      pushRecent(r.query);
+      if (onRange) onRange(presetFor(r.minutes * 60_000));
+      setDraft(r.query);
+      setEnglish(false);
+      onSubmit(r.query);
+      setXamai({ explanation: r.explanation });
+    } catch (e) {
+      // apiClient errors read "HTTP 422: {json}"; show the server's own message.
+      const raw = e instanceof Error ? e.message : '';
+      const m = /"error"\s*:\s*"([^"]+)"/.exec(raw);
+      setXamai({ error: m ? m[1] : 'XamAI could not write a query. Try again.' });
+    } finally {
+      setAsking(false);
+    }
+  };
   const submit = () => {
     if (!parsed.ok) return;
     pushRecent(query);
@@ -93,6 +127,12 @@ export const QueryBar: React.FC<{
           onClick={() => { if (!english) setWords(''); setEnglish((x) => !x); }} title="Describe the logs in plain English; the query is built in your browser">
           <MessageSquareText size={14} aria-hidden="true" /> Plain English
         </button>
+        {english && xamaiAccountIds && xamaiAccountIds.length > 0 && (
+          <button type="button" className="xp-btn" style={{ height: 38, gap: 6 }} disabled={asking || !words.trim()} onClick={() => void askXamAi()}
+            title="Send these words to XamAI to write the query. The query is shown before results and can be edited.">
+            {asking ? 'Asking…' : 'Ask XamAI'}
+          </button>
+        )}
         <button type="submit" className="xp-btn xp-btn--primary" style={{ height: 38, padding: '0 20px' }} disabled={!parsed.ok || (english && !query)}>Search</button>
       </form>
       {english && (
@@ -103,6 +143,12 @@ export const QueryBar: React.FC<{
             : 'Describe what you are looking for: a severity (errors, warnings), a service ("from api"), an instance id, words or a "quoted phrase", and a time ("last 2 hours").'}
         </div>
       )}
+      {xamai?.explanation && !english && (
+        <div className="xp-muted" style={{ fontSize: 12, paddingLeft: 6 }} aria-live="polite">
+          Query written by XamAI: {xamai.explanation}
+        </div>
+      )}
+      {xamai?.error && <div className="xp-err" role="alert">{xamai.error}</div>}
       {error && <div id="xp-query-err" className="xp-err" role="alert">{error}</div>}
       {showTip && (
         <div id="xp-query-tip" className="xp-muted" style={{ fontSize: 12, paddingLeft: 6 }} aria-live="polite">

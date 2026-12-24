@@ -56,6 +56,7 @@ public class AgentToolRegistry implements ToolBox {
     private final AzureCostAnomalyService azureCostAnomalyService;
     private final AzureWasteService azureWasteService;
     private final ObjectProvider<GroundingProvider> groundingProvider;
+    private final LogTools logTools;
     private final ObjectMapper objectMapper;
     private final List<AgentTool> tools;
 
@@ -67,6 +68,7 @@ public class AgentToolRegistry implements ToolBox {
                              AzureCostAnomalyService azureCostAnomalyService,
                              AzureWasteService azureWasteService,
                              ObjectProvider<GroundingProvider> groundingProvider,
+                             LogTools logTools,
                              ObjectMapper objectMapper) {
         this.accountRepository = accountRepository;
         this.accessService = accessService;
@@ -76,6 +78,7 @@ public class AgentToolRegistry implements ToolBox {
         this.azureCostAnomalyService = azureCostAnomalyService;
         this.azureWasteService = azureWasteService;
         this.groundingProvider = groundingProvider;
+        this.logTools = logTools;
         this.objectMapper = objectMapper;
         this.tools = buildTools();
     }
@@ -284,6 +287,42 @@ public class AgentToolRegistry implements ToolBox {
                     return json(out);
                 }));
 
+        // ─── XamPulse logs and hosts (read-only, bounded) ─────────────
+
+        list.add(new AgentTool(
+                "list_hosts",
+                "List the hosts XamPulse monitors on one AWS account or Azure subscription: instance id, name, state, "
+                        + "health and current CPU, memory and disk percent. Use it to turn a host name into the instance id "
+                        + "that log searches need.",
+                schema(Map.of("accountId", accountIdProp())),
+                (user, args) -> json(logTools.listHosts(user, ownedAnyProvider(user, args)))));
+
+        list.add(new AgentTool(
+                "search_logs",
+                "Search XamPulse logs on one AWS account or Azure subscription, newest first, at most " + LogTools.MAX_ROWS
+                        + " lines, up to " + LogTools.MAX_MINUTES / 60 + " hours back. Write 'query' in the "
+                        + LogTools.QUERY_LANGUAGE + " Always show the user the exact query you ran.",
+                schemaWithOptional(Map.of(
+                        "accountId", accountIdProp(),
+                        "query", Map.of("type", "string", "description", "Log filter, e.g. 'severity:>=ERROR service:nginx'"),
+                        "minutes", Map.of("type", "integer", "description", "How far back to search, 1-" + LogTools.MAX_MINUTES
+                                + " minutes; default " + LogTools.DEFAULT_MINUTES)),
+                        List.of("accountId", "query")),
+                (user, args) -> json(logTools.searchLogs(user, ownedAnyProvider(user, args),
+                        str(args.get("query")), args.get("minutes")))));
+
+        list.add(new AgentTool(
+                "get_log_patterns",
+                "The most frequent log patterns on one AWS account or Azure subscription for an optional query, with counts "
+                        + "and change against the previous window. Use it for 'what is going wrong' or 'what changed' questions.",
+                schemaWithOptional(Map.of(
+                        "accountId", accountIdProp(),
+                        "query", Map.of("type", "string", "description", "Optional log filter, e.g. 'severity:>=WARN'"),
+                        "minutes", Map.of("type", "integer", "description", "Window in minutes, 1-" + LogTools.MAX_MINUTES)),
+                        List.of("accountId")),
+                (user, args) -> json(logTools.logPatterns(user, ownedAnyProvider(user, args),
+                        str(args.get("query")), args.get("minutes")))));
+
         return List.copyOf(list);
     }
 
@@ -307,6 +346,22 @@ public class AgentToolRegistry implements ToolBox {
                     + " are not supported by the cost tools yet");
         }
         return account;
+    }
+
+    /** Like {@link #ownedAccount} but for tools that work on any provider XamPulse monitors. */
+    private CloudAccount ownedAnyProvider(ClientUserDetails user, Map<String, Object> args) {
+        Object raw = args.get("accountId");
+        String accountId = raw == null ? "" : raw.toString().trim();
+        if (accountId.isEmpty()) {
+            throw new IllegalArgumentException("accountId is required; call list_cloud_accounts first");
+        }
+        return findOwned(user, accountId).orElseThrow(() ->
+                new IllegalArgumentException("accountId " + accountId + " is not connected to this client "
+                        + "or not available to this user"));
+    }
+
+    private static String str(Object o) {
+        return o == null ? null : o.toString();
     }
 
     private Optional<CloudAccount> findOwned(ClientUserDetails user, String accountId) {
@@ -381,6 +436,15 @@ public class AgentToolRegistry implements ToolBox {
     private static Map<String, Object> accountIdProp() {
         return Map.of("type", "string",
                 "description", "AWS account id or Azure subscription id, from list_cloud_accounts");
+    }
+
+    /** JSON Schema with only {@code required} properties required. */
+    private static Map<String, Object> schemaWithOptional(Map<String, Object> properties, List<String> required) {
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("properties", new LinkedHashMap<>(properties));
+        schema.put("required", required);
+        return schema;
     }
 
     /** JSON Schema for a tool with the given properties, all required. */

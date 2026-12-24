@@ -51,7 +51,8 @@ public class XamAiService {
 
     static final String SYSTEM_PROMPT = """
             You are XamAI, the assistant inside XamOps. You answer questions about the user's cloud cost \
-            (FinOps) and wasted resources for AWS accounts and Azure subscriptions, using the tools provided.
+            (FinOps), wasted resources, and the logs and hosts XamPulse monitors, for AWS accounts and Azure \
+            subscriptions, using the tools provided.
             Rules:
             - Use tools to get facts. Do not invent account ids, amounts, or findings.
             - If a tool returns an error, say what failed and continue with what you can answer.
@@ -66,6 +67,9 @@ public class XamAiService {
             on the passages it returns. Cite each one you use as [Title > Section]. Cite only passages a tool returned; \
             if none matched, say so and do not invent advice.
             - Combine the account's data with the playbook: say what the data shows, then what the playbook advises.
+            - For log questions, call search_logs (or get_log_patterns for "what is going wrong"). Turn a host name into its \
+            instance id with list_hosts first. Show the exact query you ran in backticks and the time window. If the tool \
+            reports a query error, fix the query and try once more. Summarise lines; quote at most five.
             """;
 
     static final String WITHHELD_FOR_MODEL = "withheld: this tool result contained text that looks like "
@@ -184,6 +188,22 @@ public class XamAiService {
         messages.add(ChatMessage.user(trimmed));
 
         return runLoop(model, safety, protection, user, messages, registry);
+    }
+
+    /**
+     * Screens text a user typed before a XamOps feature sends it to the model outside {@link #chat}.
+     *
+     * @return true when it must not be sent: an attack, or the screen could not run (unless fail-open is set)
+     */
+    public boolean isUserTextBlocked(String text) {
+        SafetyProvider safety = safetyProvider.getIfAvailable();
+        return screen(safety, () -> safety.screenUserPrompt(text == null ? "" : text).attackDetected()) != Screen.CLEAN;
+    }
+
+    /** Name of the safety screen in use, or null when none is configured. */
+    public String protectionName() {
+        SafetyProvider safety = safetyProvider.getIfAvailable();
+        return safety == null ? null : safety.displayName();
     }
 
     /**

@@ -136,6 +136,7 @@ const LogsTab: React.FC = () => {
           <SavedViews accountId={ctx.effectiveAccountIds[0]} q={ctx.q} onApply={setQ} />
         </>} />
       <QueryBar value={ctx.q} onSubmit={setQ} serverError={badFilter} onRange={(r) => ctx.update({ range: r, absFrom: null, absTo: null })}
+        xamaiAccountIds={isXpDemo() ? undefined : ctx.effectiveAccountIds}
         lead={<AddFilter dimensions={filterDimensions} filters={filters} onChange={(next) => setQ(applyLogFilters(ctx.q, next))}
           disabled={!facets.data} chips={false} emptyText="No values in this range" tall
           panes={[{
