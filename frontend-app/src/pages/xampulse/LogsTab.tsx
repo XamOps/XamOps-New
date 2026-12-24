@@ -8,7 +8,8 @@ import { useLogTail } from '../../hooks/xampulse/useLogTail';
 import { setPrefs, usePrefs } from '../../hooks/xampulse/prefs';
 import { addFacetTerm } from '../../utils/xampulse/filterDsl';
 import { applyLogFilters, logFilterDimensions, logFiltersFromQuery, queryWithoutLogFilters } from '../../utils/xampulse/logFilters';
-import { formatBytes, formatCount } from '../../utils/xampulse/format';
+import { formatCount } from '../../utils/xampulse/format';
+import { foldLogRows, logListSummary, type LogRepeat } from '../../utils/xampulse/logLine';
 import { Card, EmptyState, ErrorState, SkeletonBlock, PageHead } from '../../components/XamPulse/ui/ui';
 import { LogActivity } from '../../components/XamPulse/charts/Visuals';
 import { VirtualLogList } from '../../components/XamPulse/tables/VirtualLogList';
@@ -61,7 +62,10 @@ const LogsTab: React.FC = () => {
   const ctx = useViewContext();
   const prefs = usePrefs();
   const [view, setView] = useState<View>(ctx.live ? 'tail' : 'explorer');
-  const [selected, setSelected] = useState<XpLogRow | null>(null);
+  const [selected, setSelectedRow] = useState<XpLogRow | null>(null);
+  // How many lines the picked row stands for, when repeats were folded into it.
+  const [repeat, setRepeat] = useState<LogRepeat | null>(null);
+  const setSelected = (row: XpLogRow | null, rep?: LogRepeat) => { setSelectedRow(row); setRepeat(rep ?? null); };
   const [patternSampleError, setPatternSampleError] = useState<string | null>(null);
   const explorer = view === 'explorer';
   // The Explorer is kept once opened, and keeps the window it searched: the page's window moves on every minute,
@@ -95,16 +99,12 @@ const LogsTab: React.FC = () => {
     if (!pages.length) return undefined;
     const last = pages[pages.length - 1];
     return {
-      scanned: {
-        rows: pages.reduce((total, current) => total + current.scanned.rows, 0),
-        bytes: pages.reduce((total, current) => total + current.scanned.bytes, 0),
-      },
       tookMs: pages.reduce((total, current) => total + current.tookMs, 0),
-      truncated: pages.some((current) => current.truncated),
       parsed: last.parsed,
       pageCount: pages.length,
     };
   }, [search.data]);
+  const shownRows = useMemo(() => (prefs.logFold ? foldLogRows(searchRows).length : searchRows.length), [prefs.logFold, searchRows]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -131,6 +131,8 @@ const LogsTab: React.FC = () => {
         </div>}
         actions={<>
           <button type="button" className="xp-btn" aria-pressed={prefs.logWrap} onClick={() => setPrefs({ logWrap: !prefs.logWrap })}>Wrap lines</button>
+          <button type="button" className="xp-btn" aria-pressed={prefs.logFold} onClick={() => setPrefs({ logFold: !prefs.logFold })}
+            title="Fold repeats of one kind of line from one source into one row with a count">Fold repeats</button>
           <SavedViews accountId={ctx.effectiveAccountIds[0]} q={ctx.q} onApply={setQ} />
         </>} />
       <QueryBar value={ctx.q} onSubmit={setQ} serverError={badFilter} onRange={(r) => ctx.update({ range: r, absFrom: null, absTo: null })}
@@ -161,12 +163,14 @@ const LogsTab: React.FC = () => {
               {search.error && !badFilter && <ErrorState error={search.error} onRetry={() => { void search.refetch(); }} />}
               {search.data && searchMeta && (
                 <>
-                  <div className="xp-status-line" style={{ marginBottom: 8 }} role="status" aria-live="polite">
-                    {formatCount(searchRows.length)} lines loaded · scanned {formatCount(searchMeta.scanned.rows)} rows ({formatBytes(searchMeta.scanned.bytes)}) across {searchMeta.pageCount} {searchMeta.pageCount === 1 ? 'page' : 'pages'} · requests answered in {searchMeta.tookMs} ms total{searchMeta.truncated ? ' · one or more pages truncated, narrow your filter' : ''}{searchMeta.parsed?.normalised && searchMeta.parsed.normalised !== ctx.q.trim() ? ` · interpreted as ${searchMeta.parsed.normalised}` : ''}{search.isFetchingNextPage ? ' · loading more…' : search.hasNextPage ? ' · more available' : ' · end of results'}
+                  <div className="xp-status-line" style={{ marginBottom: 8 }} role="status" aria-live="polite"
+                    title={`${searchMeta.pageCount} ${searchMeta.pageCount === 1 ? 'page' : 'pages'} of results, answered in ${formatCount(searchMeta.tookMs)} ms in all`}>
+                    {logListSummary({ rows: searchRows, shownRows, more: !!search.hasNextPage, loadingMore: search.isFetchingNextPage })}
+                    {searchMeta.parsed?.normalised && searchMeta.parsed.normalised !== ctx.q.trim() ? ` · searched as ${searchMeta.parsed.normalised}` : ''}
                   </div>
                   {searchRows.length === 0
                     ? <Card><EmptyState title="No log lines match" body={ctx.q ? 'Loosen the filter or widen the time range.' : 'No logs arrived in this range. Check your log sources in Setup.'} /></Card>
-                    : <VirtualLogList rows={searchRows} selectedId={selected?.id} onSelect={setSelected} wrap={prefs.logWrap} label="Log lines" onNearEnd={() => { if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage(); }} />}
+                    : <VirtualLogList rows={searchRows} selectedId={selected?.id} onSelect={setSelected} wrap={prefs.logWrap} fold={prefs.logFold} hostNames={hostNames.data} label="Log lines" onNearEnd={() => { if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage(); }} />}
                 </>
               )}
             </div>
@@ -188,7 +192,7 @@ const LogsTab: React.FC = () => {
           {tail.notice && <div className="xp-banner xp-banner--warn" style={{ marginBottom: 8 }}>{tail.notice}</div>}
           {tail.status === 'error' && <ErrorState error={tail.failure ?? new Error('The live connection dropped. Check your network and retry.')} onRetry={tail.retry} compact />}
           {tail.status === 'connecting' && tail.rows.length === 0 ? <SkeletonBlock height={200} label="Connecting to live tail" /> : (
-            <VirtualLogList rows={tail.rows} selectedId={selected?.id} onSelect={setSelected} wrap={prefs.logWrap} followTop label="Live log lines" emptyText="Waiting for new log lines that match your filter." />
+            <VirtualLogList rows={tail.rows} selectedId={selected?.id} onSelect={setSelected} wrap={prefs.logWrap} fold={prefs.logFold} hostNames={hostNames.data} followTop label="Live log lines" emptyText="Waiting for new log lines that match your filter." />
           )}
         </Card>
       )}
@@ -212,7 +216,7 @@ const LogsTab: React.FC = () => {
           {noise.isLoading && <SkeletonBlock height={240} label="Looking for loops and noise" />}
           {noise.error && <ErrorState error={noise.error} onRetry={() => { void noise.refetch(); }} />}
           {patternSampleError && <div className="xp-banner xp-banner--warn" role="alert">{patternSampleError}</div>}
-          {noise.data && <NoisePanel data={noise.data} scope={ctx.scope} baseQuery={ctx.q} selectedId={selected?.id} onSelect={setSelected}
+          {noise.data && <NoisePanel data={noise.data} scope={ctx.scope} baseQuery={ctx.q} selectedId={selected?.id} onSelect={setSelected} hostNames={hostNames.data}
             onOpenInExplorer={(q) => choose('explorer', q)} onSample={(f) => {
             setPatternSampleError(null);
             void xampulseApi.logContext(f.sampleAccountId, f.sampleId, 20, 20)
@@ -225,7 +229,7 @@ const LogsTab: React.FC = () => {
       {view === 'archive' && <ArchiveEstimatePanel scope={ctx.scope} query={ctx.q} />}
 
       {selected && (
-        <LogDetailDrawer row={selected} onClose={() => setSelected(null)} permalink={permalink()}
+        <LogDetailDrawer row={selected} onClose={() => setSelected(null)} permalink={permalink()} hostName={hostNames.data?.[selected.instanceId]} repeat={repeat ?? undefined}
           onFilter={(f, v) => { filter(f, v); setSelected(null); }}
           onShowPattern={(r) => { setSelected(null); choose('explorer', `${ctx.q} ${lineToPatternQuery(r.body)}`.trim()); }} />
       )}

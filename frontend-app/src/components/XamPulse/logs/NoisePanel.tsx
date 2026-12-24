@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { EmptyState, ErrorState, SkeletonBlock } from '../ui/ui';
-import { VirtualLogList } from '../tables/VirtualLogList';
+import { VirtualLogList, logListHeight } from '../tables/VirtualLogList';
 import { useLogSearch } from '../../../hooks/xampulse/useXamPulseQueries';
 import { formatAgo, formatBytes, formatCount } from '../../../utils/xampulse/format';
 import { templateToQuery } from './PatternList';
@@ -26,13 +26,13 @@ const Kinds: React.FC<{ f: XpLogNoiseFinding }> = ({ f }) => (
 );
 
 /** A finding's own lines, newest first, under it in the list: the same search the Explorer would run. */
-const FindingLines: React.FC<{ scope: XpScope; query: string; label: string; selectedId?: string; onSelect: (r: XpLogRow) => void }> = ({ scope, query, label, selectedId, onSelect }) => {
+const FindingLines: React.FC<{ scope: XpScope; query: string; label: string; selectedId?: string; onSelect: (r: XpLogRow) => void; hostNames?: Readonly<Record<string, string>> }> = ({ scope, query, label, selectedId, onSelect, hostNames }) => {
   const search = useLogSearch(scope, query, true);
   const rows = useMemo(() => (search.data?.pages ?? []).flatMap((p) => p.rows), [search.data]);
   if (search.isLoading) return <SkeletonBlock height={160} label="Loading its lines" />;
   if (search.error) return <ErrorState error={search.error} compact onRetry={() => { void search.refetch(); }} />;
   return (
-    <VirtualLogList rows={rows} selectedId={selectedId} onSelect={onSelect} height={Math.min(320, Math.max(96, rows.length * 30 + 8))} label={label}
+    <VirtualLogList rows={rows} selectedId={selectedId} onSelect={onSelect} hostNames={hostNames} height={logListHeight(rows.length, false, 320)} label={label}
       emptyText="No lines of this pattern in the range." onNearEnd={() => { if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage(); }} />
   );
 };
@@ -42,7 +42,7 @@ const FindingLines: React.FC<{ scope: XpScope; query: string; label: string; sel
  * share of the logs, each with its volume and where it comes from. Rules, not guesses: hover a label for its rule.
  */
 export const NoisePanel: React.FC<{ data: XpLogNoise; scope: XpScope; baseQuery: string; selectedId?: string; onSelect: (r: XpLogRow) => void;
-  onOpenInExplorer: (query: string) => void; onSample: (f: XpLogNoiseFinding) => void }> = ({ data, scope, baseQuery, selectedId, onSelect, onOpenInExplorer, onSample }) => {
+  onOpenInExplorer: (query: string) => void; onSample: (f: XpLogNoiseFinding) => void; hostNames?: Readonly<Record<string, string>> }> = ({ data, scope, baseQuery, selectedId, onSelect, onOpenInExplorer, onSample, hostNames }) => {
   const [open, setOpen] = useState<string | null>(null);
   const hidden = data.findings.filter((f) => f.kinds.includes('HIDDEN_FAILURE')).length;
   const queryOf = (f: XpLogNoiseFinding) => `${baseQuery} ${templateToQuery(f.template)}`.trim();
@@ -76,7 +76,7 @@ export const NoisePanel: React.FC<{ data: XpLogNoise; scope: XpScope; baseQuery:
               <button type="button" className="xp-btn xp-btn--sm" onClick={() => onSample(f)}>Example in context</button>
               <button type="button" className="xp-btn xp-btn--sm" onClick={() => onOpenInExplorer(queryOf(f))}>Open in Explorer</button>
             </span>
-            {isOpen && <FindingLines scope={scope} query={queryOf(f)} label={`Lines of this pattern`} selectedId={selectedId} onSelect={onSelect} />}
+            {isOpen && <FindingLines scope={scope} query={queryOf(f)} label={`Lines of this pattern`} selectedId={selectedId} onSelect={onSelect} hostNames={hostNames} />}
           </li>
           );
         })}

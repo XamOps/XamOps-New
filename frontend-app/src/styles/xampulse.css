@@ -287,7 +287,13 @@
 .xp-logrow[data-sev='WARN'] { border-left-color: var(--xp-fill-warn); }
 .xp-logrow .ts { color: var(--xp-muted); flex: none; }
 .xp-logrow .svc { color: var(--xp-text2); flex: none; width: 9ch; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
-.xp-logrow .body { overflow: hidden; text-overflow: ellipsis; flex: 1; color: var(--xp-text); }
+.xp-logrow .body { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; color: var(--xp-text); }
+.xp-logrow[data-wrap='true'] .body { align-items: flex-start; height: 100%; overflow: hidden; }
+.xp-logrow .body > .xp-logmsg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.xp-logmsg__lg, .xp-logmsg__kv { color: var(--xp-muted); }
+.xp-redacted { display: inline-block; padding: 0 5px; border-radius: 4px; background: var(--xp-track); box-shadow: inset 0 0 0 1px var(--xp-edge); color: var(--xp-text2);
+  font-family: var(--xp-font); font-size: 11px; line-height: 16px; white-space: nowrap; }
+.xp-logrow__rep { flex: none; font-style: normal; padding: 0 7px; border: 1px solid var(--xp-edge); border-radius: 999px; line-height: 18px; font-size: 11px; color: var(--xp-text); background: var(--xp-surface); }
 .xp-status-line { font-size: 11.5px; color: var(--xp-muted); font-family: var(--xp-mono); }
 .xp-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 999px; border: 1px solid var(--xp-edge); background: var(--xp-surface);
   font-family: var(--xp-mono); font-size: 11.5px; color: var(--xp-text2); }
@@ -634,8 +640,10 @@
 .xp-banner--info { border-color: color-mix(in srgb, var(--xp-info) 35%, transparent); background: color-mix(in srgb, var(--xp-info) 5%, transparent); }
 .xp-banner--info::before { background: var(--xp-info); }
 .xp-table td[data-status='warning'] { color: var(--xp-warn); font-weight: 600; }
-.xp-logrow .svc { display: flex; flex-direction: column; justify-content: center; width: 18ch; line-height: 1.15; }
-.xp-logrow .svc small { color: var(--xp-muted); font-size: 9px; overflow: hidden; text-overflow: ellipsis; }
+.xp-logrow .svc { display: flex; flex-direction: column; justify-content: center; width: 18ch; line-height: 1.25; }
+.xp-logrow .svc > span, .xp-logrow .svc small { overflow: hidden; text-overflow: ellipsis; }
+.xp-logrow .svc small { color: var(--xp-muted); font-family: var(--xp-font); font-size: 11px; }
+.xp-logrow[data-wrap='true'] .svc { justify-content: flex-start; }
 .xp-rule-advanced { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--xp-line); }
 
 @media (max-width: 1100px) {
@@ -656,8 +664,9 @@
   .xp-fleet-list .xp-mono { width: 100%; padding-left: 0; }
   .xp-pagination { justify-content: space-between; }
   .xp-logrow { gap: 8px; padding-inline: 8px; }
-  .xp-logrow .svc { width: 11ch; }
-  .xp-logrow .ts { display: none; }
+  /* A phone keeps the time and drops the host name; the line's host is in its details. */
+  .xp-logrow .svc { width: 9ch; }
+  .xp-logrow .svc small { display: none; }
   .xp-card { padding: 12px; }
 }
 

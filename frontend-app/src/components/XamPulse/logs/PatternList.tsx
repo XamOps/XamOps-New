@@ -1,6 +1,7 @@
 import React from 'react';
 import type { XpLogPattern } from '../../../types/xampulse';
 import { formatAgo, formatCount } from '../../../utils/xampulse/format';
+import { parseLogBody } from '../../../utils/xampulse/logLine';
 import { EmptyState, SeverityBadge } from '../ui/ui';
 import { Sparkline } from '../charts/Visuals';
 
@@ -17,9 +18,12 @@ export function templateToQuery(template: string): string {
   return parts.filter((p, i) => keep.has(p) && parts.indexOf(p) === i).map((p) => `"${p}"`).join(' ');
 }
 
-/** The first literal words of a line, quoted, to filter by "this kind of line". */
+/**
+ * The first literal words of a line, quoted, to filter by "this kind of line". From its message only: the prefix an app
+ * writes before it (time, tenant, thread, logger) is shared by unrelated lines, so it would match them too.
+ */
 export function lineToPatternQuery(body: string): string {
-  const first = body.split('\n')[0];
+  const first = parseLogBody(body).message.split('\n')[0];
   return templateToQuery(first.replace(/\d+/g, '<N>'));
 }
 

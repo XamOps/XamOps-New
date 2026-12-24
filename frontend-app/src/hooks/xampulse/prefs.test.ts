@@ -22,6 +22,9 @@ describe('prefs', () => {
     expect(parsePrefs(null)).toEqual(DEFAULT_PREFS);
     expect(parsePrefs('{nope')).toEqual(DEFAULT_PREFS);
     expect(parsePrefs('{"theme":"neon","density":"compact"}')).toEqual({ ...DEFAULT_PREFS, density: 'compact' });
+    expect(DEFAULT_PREFS.logFold).toBe(true);
+    expect(parsePrefs('{"logFold":false}')).toEqual({ ...DEFAULT_PREFS, logFold: false });
+    expect(parsePrefs('{"logFold":"no"}')).toEqual(DEFAULT_PREFS);
   });
   it('persists under xp:prefs:v1', () => {
     setPrefs({ theme: 'light', density: 'compact' });

@@ -2,23 +2,24 @@ import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { useViewContext } from '../../../hooks/xampulse/useViewContext';
-import { useLogHistogram, useLogSearch } from '../../../hooks/xampulse/useXamPulseQueries';
+import { useHostNames, useLogHistogram, useLogSearch } from '../../../hooks/xampulse/useXamPulseQueries';
 import { useLogTail } from '../../../hooks/xampulse/useLogTail';
 import { setPrefs, usePrefs } from '../../../hooks/xampulse/prefs';
 import { Card, EmptyState, ErrorState, SkeletonBlock } from '../ui/ui';
 import { LogActivity } from '../charts/Visuals';
-import { VirtualLogList } from '../tables/VirtualLogList';
+import { VirtualLogList, logListHeight } from '../tables/VirtualLogList';
 import { LogDetailDrawer } from '../logs/LogDetailDrawer';
 import { lineToPatternQuery } from '../logs/PatternList';
 import { addFacetTerm } from '../../../utils/xampulse/filterDsl';
 import { containerLogQuery, type SeverityFilter, type SeverityTotals } from '../../../utils/xampulse/containerLogs';
 import { formatCount } from '../../../utils/xampulse/format';
+import { foldLogRows, logListSummary, type LogRepeat } from '../../../utils/xampulse/logLine';
 import type { XpLogRow, XpScope } from '../../../types/xampulse';
 
 const SEVERITIES: [SeverityFilter, string][] = [['all', 'All'], ['warn', 'Warn+'], ['error', 'Error+']];
 
-/** The loaded lines' own height (VirtualLogList rows are 30px, 56px wrapped), at least six rows, at most 420px; more lines scroll. */
-export const listHeight = (lines: number, wrap: boolean): number => Math.min(420, Math.max(6, lines) * (wrap ? 56 : 30) + 2);
+/** The loaded rows' own height, at least six rows, at most 420px; more rows scroll. */
+export const listHeight = (rows: number, wrap: boolean): number => logListHeight(rows, wrap, 420, 6);
 
 interface Props {
   scope: XpScope;
@@ -42,7 +43,10 @@ export const ContainerLogs: React.FC<Props> = ({ scope, instanceId, containerIds
   const [draft, setDraft] = useState('');
   const [text, setText] = useState('');
   const [live, setLive] = useState(false);
-  const [selected, setSelected] = useState<XpLogRow | null>(null);
+  const [selected, setSelectedRow] = useState<XpLogRow | null>(null);
+  const [repeat, setRepeat] = useState<LogRepeat | null>(null);
+  const setSelected = (row: XpLogRow | null, rep?: LogRepeat) => { setSelectedRow(row); setRepeat(rep ?? null); };
+  const hostNames = useHostNames(scope.accountIds);
   const query = containerLogQuery(instanceId, containerIds, severity, text);
   const search = useLogSearch(scope, query, !live);
   const hist = useLogHistogram(scope, query, true);
@@ -51,6 +55,7 @@ export const ContainerLogs: React.FC<Props> = ({ scope, instanceId, containerIds
     const seen = new Set<string>();
     return (search.data?.pages ?? []).flatMap((p) => p.rows).filter((r) => !seen.has(r.id) && !!seen.add(r.id));
   }, [search.data]);
+  const shownRows = useMemo(() => (prefs.logFold ? foldLogRows(rows).length : rows.length), [prefs.logFold, rows]);
   const toLogs = (q: string) => navigate(ctx.link('/xampulse/logs', { q }));
   const brush = (a: number, b: number) => ctx.update({ range: null, absFrom: new Date(a).toISOString(), absTo: new Date(b).toISOString() });
   const counts: Record<SeverityFilter, number | null> = totals && !text
@@ -76,6 +81,8 @@ export const ContainerLogs: React.FC<Props> = ({ scope, instanceId, containerIds
         <span className={`xp-dot${live && tail.status === 'live' ? ' xp-live-dot' : ''}`} aria-hidden="true" />{live ? 'Live on' : 'Live'}
       </button>
       <button type="button" className="xp-btn xp-btn--sm" aria-pressed={prefs.logWrap} onClick={() => setPrefs({ logWrap: !prefs.logWrap })}>Wrap</button>
+      <button type="button" className="xp-btn xp-btn--sm" aria-pressed={prefs.logFold} onClick={() => setPrefs({ logFold: !prefs.logFold })}
+        title="Fold repeats of one kind of line into one row with a count">Fold repeats</button>
       <Link className="xp-btn xp-btn--sm" to={ctx.link('/xampulse/logs', { q: query })}>Open in Logs</Link>
     </>}>
       <div style={{ marginBottom: 10 }}>
@@ -93,7 +100,7 @@ export const ContainerLogs: React.FC<Props> = ({ scope, instanceId, containerIds
             {(tail.status === 'live' || tail.status === 'paused') && <> · <button type="button" className="xp-linkbtn" onClick={() => (tail.status === 'paused' ? tail.resume() : tail.pause())}>{tail.status === 'paused' ? 'Resume' : 'Pause'}</button></>}
           </div>
           {tail.notice && <div className="xp-banner xp-banner--warn" style={{ marginBottom: 8 }}>{tail.notice}</div>}
-          <VirtualLogList rows={tail.rows} selectedId={selected?.id} onSelect={setSelected} wrap={prefs.logWrap} height={420} followTop label="Live container log lines" emptyText="Waiting for new lines from this container." />
+          <VirtualLogList rows={tail.rows} selectedId={selected?.id} onSelect={setSelected} wrap={prefs.logWrap} fold={prefs.logFold} hostNames={hostNames.data} height={420} followTop label="Live container log lines" emptyText="Waiting for new lines from this container." />
         </>
       ) : (
         <>
@@ -104,9 +111,9 @@ export const ContainerLogs: React.FC<Props> = ({ scope, instanceId, containerIds
                 body={filtered ? 'Choose All, clear the search, or widen the time range.' : 'Widen the time range, or check that log collection is on for this host (Setup).'} />
             : <>
                 <div className="xp-status-line" style={{ marginBottom: 8 }} role="status" aria-live="polite">
-                  {formatCount(rows.length)} lines loaded, newest first{search.isFetchingNextPage ? ' · loading more…' : search.hasNextPage ? ' · scroll for more' : ' · all lines in range'}
+                  {logListSummary({ rows, shownRows, more: !!search.hasNextPage, loadingMore: search.isFetchingNextPage })}
                 </div>
-                <VirtualLogList rows={rows} selectedId={selected?.id} onSelect={setSelected} wrap={prefs.logWrap} height={listHeight(rows.length, prefs.logWrap)} label="Container log lines"
+                <VirtualLogList rows={rows} selectedId={selected?.id} onSelect={setSelected} wrap={prefs.logWrap} fold={prefs.logFold} hostNames={hostNames.data} height={listHeight(shownRows, prefs.logWrap)} label="Container log lines"
                   onNearEnd={() => { if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage(); }} />
                 {search.hasNextPage && (
                   <div className="xp-row" style={{ justifyContent: 'center', marginTop: 8 }}>
@@ -118,7 +125,7 @@ export const ContainerLogs: React.FC<Props> = ({ scope, instanceId, containerIds
       )}
 
       {selected && (
-        <LogDetailDrawer row={selected} onClose={() => setSelected(null)} permalink={`${window.location.origin}${ctx.link('/xampulse/logs', { q: query })}`}
+        <LogDetailDrawer row={selected} onClose={() => setSelected(null)} hostName={hostNames.data?.[selected.instanceId]} repeat={repeat ?? undefined} permalink={`${window.location.origin}${ctx.link('/xampulse/logs', { q: query })}`}
           onFilter={(f, v) => { setSelected(null); toLogs(addFacetTerm(query, f, v, false)); }}
           onShowPattern={(r) => { setSelected(null); toLogs(`${query} ${lineToPatternQuery(r.body)}`); }} />
       )}

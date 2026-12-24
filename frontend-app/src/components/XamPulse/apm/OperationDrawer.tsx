@@ -4,15 +4,16 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { isXpDemo, xampulseApi } from '../../../api/xampulseApi';
 import { useViewContext } from '../../../hooks/xampulse/useViewContext';
-import { useApmOperation, useLogPatterns, useLogSearch } from '../../../hooks/xampulse/useXamPulseQueries';
+import { useApmOperation, useHostNames, useLogPatterns, useLogSearch } from '../../../hooks/xampulse/useXamPulseQueries';
 import { Drawer, EmptyState, ErrorState, KpiTile, SeverityBadge, SkeletonBlock, TonePill } from '../ui/ui';
 import { TimeSeriesChart, type ChartSeries } from '../charts/TimeSeriesChart';
-import { VirtualLogList } from '../tables/VirtualLogList';
+import { VirtualLogList, logListHeight } from '../tables/VirtualLogList';
 import { templateToQuery } from '../logs/PatternList';
+import { LogMessage } from '../logs/LogMessage';
 import { ErrorRate, TraceTable } from './ApmParts';
 import { xamPulseHostPath } from '../../../constants/xampulseTabs';
 import { around, errorHealth, formatMs, formatPerMin } from '../../../utils/xampulse/apm';
-import { formatAgo, formatCount, formatDateTime } from '../../../utils/xampulse/format';
+import { formatAgo, formatClock, formatCount } from '../../../utils/xampulse/format';
 import { quoteIfNeeded } from '../../../utils/xampulse/filterDsl';
 import {
   STILL_FAILING_MS, callerLabel, destinationText, failureState, isCallOut, logTraceIds, operationKindLabel, operationSummary, placesLogQuery, shortType,
@@ -44,7 +45,7 @@ const LineContext: React.FC<{ row: XpLogRow; service: string; onTrace: (r: XpApm
       {q.data && (
         <div className="xp-code" style={{ maxHeight: 220 }}>
           {lines.map((r) => (
-            <div key={r.id} data-anchor={r.id === row.id ? 'true' : undefined}><span className="xp-muted">{formatDateTime(r.ts)}</span> {r.body}</div>
+            <div key={r.id} data-anchor={r.id === row.id ? 'true' : undefined}><span className="xp-muted">{formatClock(r.ts, true)}</span> <span className={`xp-sev--${r.severity}`}>{r.severity}</span> <LogMessage row={r} /></div>
           ))}
         </div>
       )}
@@ -85,11 +86,12 @@ const PatternRow: React.FC<{ p: XpLogPattern; scope: XpScope; query: string; sho
 
 const PatternLines: React.FC<{ scope: XpScope; query: string; selectedId?: string; onSelect: (r: XpLogRow) => void }> = ({ scope, query, selectedId, onSelect }) => {
   const search = useLogSearch(scope, query, true);
+  const hostNames = useHostNames(scope.accountIds);
   const rows = useMemo(() => (search.data?.pages ?? []).flatMap((pg) => pg.rows), [search.data]);
   if (search.isLoading) return <SkeletonBlock height={120} label="Loading its lines" />;
   if (search.error) return <ErrorState error={search.error} compact onRetry={() => { void search.refetch(); }} />;
   return (
-    <VirtualLogList rows={rows} selectedId={selectedId} onSelect={onSelect} height={Math.min(240, Math.max(96, rows.length * 30 + 8))} label="Lines of this pattern"
+    <VirtualLogList rows={rows} selectedId={selectedId} onSelect={onSelect} hostNames={hostNames.data} height={logListHeight(rows.length, false, 240)} label="Lines of this pattern"
       emptyText="No lines of this pattern in the range." onNearEnd={() => { if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage(); }} />
   );
 };
