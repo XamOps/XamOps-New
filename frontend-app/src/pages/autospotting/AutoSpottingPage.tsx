@@ -20,7 +20,7 @@ import StackUpdateModal from '../../components/AccountManager/StackUpdateModal';
 import UpdateStackBanner from './components/UpdateStackBanner';
 import RegionCoverageList from './components/RegionCoverageList';
 import { useRegionCoverage } from '../../hooks/autospotting/useRegionCoverage';
-import { AutoSpottingApiError, disableLegacyGroup, type GroupRow } from '../../api/autospottingApi';
+import { AutoSpottingApiError, disableLegacyGroup, type CostPeriod, type GroupRow } from '../../api/autospottingApi';
 import { awsAdapter } from './adapters/awsAdapter';
 import { gcpAdapter } from './adapters/gcpAdapter';
 import type { ProviderAdapter } from './adapters/types';
@@ -83,6 +83,8 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
   const stackCapabilities = useStackCapabilities(adapter && account?.provider !== 'GCP' ? accountId : null);
   const regionCoverage = useRegionCoverage(adapter && account?.provider === 'AWS' ? accountId : null);
   const [updatingStack, setUpdatingStack] = useState(false);
+  // One Today / Month / Projected choice for the savings summary and the group table.
+  const [costPeriod, setCostPeriod] = useState<CostPeriod>('MONTH_TO_DATE');
   const accruingNotFinal = ledgerSummary.data ? Number(ledgerSummary.data.accruingNotFinal.amount) : null;
 
   const filters: FilterValues = {
@@ -295,6 +297,7 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
               selectedKey={selectedRow ? rowKey(selectedRow) : null}
               onSelect={select}
               cost={account?.provider === 'AWS' ? cost.data ?? null : undefined}
+              period={costPeriod}
             />
           )}
         </div>
@@ -374,6 +377,8 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
             partial={partial}
             accruingNotFinal={accruingNotFinal}
             cost={account?.provider === 'AWS' ? cost : null}
+            period={costPeriod}
+            onPeriodChange={setCostPeriod}
             accountId={account?.provider === 'AWS' && !permissionError ? accountId : null}
           />
         )}

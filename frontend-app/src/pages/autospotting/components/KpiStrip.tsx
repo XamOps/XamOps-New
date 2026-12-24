@@ -4,7 +4,7 @@ import { MoneyFigure, MoneyLabel } from './MoneyLabel';
 import { COST_EXPLANATION, PERIODS } from './CostFigures';
 import { MUTED } from './theme';
 import { formatMoney, NOT_PRICED } from '../../../utils/formatMoney';
-import { expectedBackOnSpot, savingsPauseLabel } from './savingsPause';
+import { expectedBackOnSpot, isManagedState, savingsPauseLabel } from './savingsPause';
 
 export interface SavingsSummary {
   total: number | null;
@@ -27,6 +27,8 @@ export function summarizeSavings(rows: GroupRow[]): SavingsSummary {
   let expected = 0;
   let expectedPriced = 0;
   for (const r of rows) {
+    // A group AutoSpotting does not manage (eligible, not enabled) saves nothing: not in the total, not counted.
+    if (!isManagedState(r.state)) continue;
     const has = !r.savingsUnknown && r.monthlySavings !== null && r.monthlySavings !== undefined;
     if (savingsPauseLabel(r.state)) {
       paused += 1;
@@ -51,6 +53,9 @@ interface KpiStripProps {
   accruingNotFinal?: number | null;
   /** The account's cost estimate (AWS). Without it (GCP) the forecast is the headline figure. */
   cost?: { data?: CostView; isLoading?: boolean } | null;
+  /** The period shown, shared with the group table. Without it the strip keeps its own. */
+  period?: CostPeriod;
+  onPeriodChange?: (p: CostPeriod) => void;
 }
 const amountOf = (m: { amount: string } | null | undefined): number | null => (m === null || m === undefined ? null : Number(m.amount));
 const BIG = 'text-[32px] font-semibold leading-none tabular-nums';
@@ -60,10 +65,20 @@ const BIG = 'text-[32px] font-semibold leading-none tabular-nums';
  * line (potential per month for the groups listed), and the honest edges: groups not priced, groups paused in
  * fallback (counted as USD 0, F9) and the billing ledger. Every money figure is an Estimate (PD-21).
  */
-export const KpiStrip: React.FC<KpiStripProps> = ({ rows, partial, accruingNotFinal, cost }) => {
-  const [period, setPeriod] = useState<CostPeriod>('MONTH_TO_DATE');
+export const KpiStrip: React.FC<KpiStripProps> = ({ rows: allRows, partial, accruingNotFinal, cost, period: periodProp, onPeriodChange }) => {
+  const [ownPeriod, setOwnPeriod] = useState<CostPeriod>('MONTH_TO_DATE');
+  const period = periodProp ?? ownPeriod;
+  const setPeriod = onPeriodChange ?? setOwnPeriod;
+  const rows = allRows.filter(r => isManagedState(r.state));
   const { total, unpriced, paused, expectedPaused } = summarizeSavings(rows);
-  const pausedNames = rows.filter(r => savingsPauseLabel(r.state)).map(r => r.name);
+  const pausedRows = rows.filter(r => savingsPauseLabel(r.state));
+  const pausedNames = pausedRows.map(r => r.name);
+  // What the paused groups saved on Spot earlier in the period: it is inside "What you save", as the table shows.
+  const pausedIds = new Set(pausedRows.map(r => r.id));
+  const pausedFigs = (cost?.data?.groups ?? []).filter(g => pausedIds.has(g.groupId)).map(g => g.periods[period]);
+  const pausedAccrued = pausedFigs.length > 0 && pausedFigs.every(f => f?.status === 'PRICED' && f.saved)
+    ? pausedFigs.reduce((sum, f) => sum + (amountOf(f.saved) ?? 0), 0)
+    : null;
   const suffix = partial ? ' (partial)' : '';
   const fig = cost?.data?.account?.[period];
   const currency = cost?.data?.currency ?? 'USD';
@@ -164,22 +179,25 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ rows, partial, accruingNotFi
             <dd className="font-semibold text-[rgba(0,0,0,0.88)]">{`${unpriced} ${unpriced === 1 ? 'group' : 'groups'}`}</dd>
           </div>
         )}
-        {cost && (
+        {cost && accruingNotFinal !== null && accruingNotFinal !== undefined && (
           <div className="flex justify-between gap-3" data-testid="kpi-ledger">
             <dt className={MUTED}>Billing ledger, month so far</dt>
             <dd className="font-semibold tabular-nums text-[rgba(0,0,0,0.88)]">
-              {accruingNotFinal === null || accruingNotFinal === undefined ? (
-                'Not tracked'
-              ) : (
-                <MoneyFigure amount={accruingNotFinal} label="Accruing (not final)" />
-              )}
+              <MoneyFigure amount={accruingNotFinal} label="Accruing (not final)" />
             </dd>
           </div>
         )}
       </dl>
       {paused > 0 && (
         <p className="mt-2 text-[12px] font-semibold text-amber-800" data-testid="kpi-paused">
-          {`Paused: ${paused} ${paused === 1 ? 'group' : 'groups'} in fallback or reverted (${pausedNames.join(', ')}), counted as USD 0.`}
+          {`Paused: ${paused} ${paused === 1 ? 'group' : 'groups'} in fallback or reverted (${pausedNames.join(', ')}), saving USD 0 now.`}
+          {cost
+            ? pausedAccrued === null
+              ? ' What you save counts only hours already run on Spot.'
+              : pausedAccrued > 0
+                ? ` What you save includes ${formatMoney(pausedAccrued, currency)} they saved on Spot earlier in this period. The forecast counts them as USD 0.`
+                : ' What you save includes nothing from them. The forecast counts them as USD 0.'
+            : ' The forecast counts them as USD 0.'}
           {expectedPaused !== null && ` ${expectedBackOnSpot(formatMoney(expectedPaused, 'USD'))} (not included).`}
         </p>
       )}

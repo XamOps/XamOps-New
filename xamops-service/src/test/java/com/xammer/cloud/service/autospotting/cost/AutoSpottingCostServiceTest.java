@@ -238,6 +238,19 @@ class AutoSpottingCostServiceTest {
     }
 
     @Test
+    void aGroupBackInUnmanagedSavesNothingAndIsLeftOutOfTheAccountSum() {
+        SpotGroup ok = group("ap-south-1/web", Provider.AWS, LINUX);
+        SpotGroup left = group("ap-south-1/search", Provider.AWS, LINUX);
+        left.setState(com.xammer.cloud.domain.autospotting.GroupState.UNMANAGED);
+        CostViewDto v = view(List.of(ok, left), List.of(
+                run(ok, "i-1", "c5a.large", "ap-south-1a", "spot", "2026-12-23T00:00:00Z", "2026-12-23T10:00:00Z"),
+                run(left, "i-2", "c5a.large", "ap-south-1a", "spot", "2026-12-23T00:00:00Z", null)));
+        assertThat(v.groups()).extracting(CostViewDto.GroupCost::groupId).containsExactly(ok.getId());
+        assertMoney(v.account().get(CostViewDto.MONTH_TO_DATE).saved(), "0.60");
+        assertThat(v.account().get(CostViewDto.MONTH_TO_DATE).reason()).isNull();
+        assertThat(v.unpricedGroups()).isEmpty();
+    }
+    @Test
     void anAccountWithNoGroupsIsNotPriced() {
         CostViewDto v = view(List.of(), List.of());
         assertThat(v.account().get(CostViewDto.TODAY).status()).isEqualTo("NOT_PRICED");

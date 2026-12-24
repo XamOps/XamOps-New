@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.xammer.cloud.domain.CloudAccount;
+import com.xammer.cloud.domain.autospotting.GroupState;
 import com.xammer.cloud.domain.autospotting.Provider;
 import com.xammer.cloud.domain.autospotting.SpotGroup;
 import com.xammer.cloud.dto.autospotting.v2.CostViewDto;
@@ -139,7 +140,7 @@ public class AutoSpottingCostService {
         windows.put(CostViewDto.MONTH_TO_DATE, new Window(monthStart, now, false));
         windows.put(CostViewDto.PROJECTED_MONTH, new Window(monthStart, monthEnd, true));
 
-        List<SpotGroup> all = groups.findByCloudAccountId(account.getId());
+        List<SpotGroup> all = managedGroups(account);
         List<Interval> rows = all.isEmpty() ? List.of() : intervals.read(account.getId(), monthStart, monthEnd);
         Map<UUID, List<Interval>> byGroup = new HashMap<>();
         for (Interval i : rows) {
@@ -187,6 +188,16 @@ public class AutoSpottingCostService {
                 ledgerBlock(account, monthStart, monthEnd));
     }
 
+    /**
+     * The account's groups XamOps manages or managed. A group back in UNMANAGED (enable dropped or undone) is not
+     * AutoSpotting's: it saves nothing here, is not listed and is not in the account sum, even if a plan was once
+     * confirmed for it (its intervals are not capped at that state).
+     */
+    private List<SpotGroup> managedGroups(CloudAccount account) {
+        return groups.findByCloudAccountId(account.getId()).stream()
+                .filter(g -> g.getState() != GroupState.UNMANAGED)
+                .toList();
+    }
     private Set<PriceKey> priceKeys(List<SpotGroup> all, Map<UUID, List<Interval>> byGroup,
                                     Map<UUID, Platform> platforms) {
         Set<PriceKey> keys = new LinkedHashSet<>();
@@ -229,7 +240,7 @@ public class AutoSpottingCostService {
     private CostViewDto.Range computeRange(CloudAccount account, Instant from, Instant to) {
         Instant now = clock.instant();
         Instant end = to.isAfter(now) ? now : to;
-        List<SpotGroup> all = groups.findByCloudAccountId(account.getId());
+        List<SpotGroup> all = managedGroups(account);
         if (all.isEmpty()) {
             return new CostViewDto.Range(CostViewDto.NOT_PRICED, CostViewDto.ESTIMATE, "No managed groups", null, null,
                     null, null, List.of());

@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { installFetch, renderWithProviders, row } from './helpers';
+import { costView } from '../components/__tests__/costFixture';
 
 vi.mock('../../../contexts/AccountContext', () => ({
   useAccounts: () => ({
@@ -44,9 +45,10 @@ const detailOf = (r = row(), over: Record<string, unknown> = {}) => ({
 
 const mount = (
   groups: unknown,
-  opts: { status?: number; cfg?: unknown; detail?: unknown; route?: string; summary?: unknown; groupSavings?: unknown } = {},
+  opts: { status?: number; cfg?: unknown; detail?: unknown; route?: string; summary?: unknown; groupSavings?: unknown; cost?: unknown } = {},
 ) => {
   const fx = installFetch([
+    ...(opts.cost ? [{ match: /\/accounts\/7\/cost$/, responses: [{ body: opts.cost }] }] : []),
     ...(opts.summary ? [{ match: /\/accounts\/7\/savings\/summary$/, responses: [{ body: opts.summary }] }] : []),
     ...(opts.groupSavings ? [{ match: /\/accounts\/7\/groups\/g-\d+\/savings$/, responses: [{ body: opts.groupSavings }] }] : []),
     { match: /\/v2\/config$/, responses: [{ body: opts.cfg ?? config() }] },
@@ -68,9 +70,9 @@ describe('AutoSpottingPage table and panel', () => {
   it('sorts rows by estimated savings, unpriced last', async () => {
     mount(
       list([
-        row({ id: 'g-1', name: 'low-asg', groupKey: 'us-east-1/low-asg', monthlySavings: 100 }),
-        row({ id: 'g-2', name: 'unpriced-asg', groupKey: 'us-east-1/unpriced-asg', monthlySavings: null, savingsUnknown: true }),
-        row({ id: 'g-3', name: 'top-asg', groupKey: 'us-east-1/top-asg', monthlySavings: 900 }),
+        row({ state: 'ACTIVE', managed: true, id: 'g-1', name: 'low-asg', groupKey: 'us-east-1/low-asg', monthlySavings: 100 }),
+        row({ state: 'ACTIVE', managed: true, id: 'g-2', name: 'unpriced-asg', groupKey: 'us-east-1/unpriced-asg', monthlySavings: null, savingsUnknown: true }),
+        row({ state: 'ACTIVE', managed: true, id: 'g-3', name: 'top-asg', groupKey: 'us-east-1/top-asg', monthlySavings: 900 }),
       ]),
     );
     await screen.findByText('top-asg');
@@ -79,18 +81,28 @@ describe('AutoSpottingPage table and panel', () => {
     expect(screen.getAllByText('Not priced').length).toBeGreaterThan(0);
   });
 
-  it('shows one savings summary with the ledger row "Not tracked", the forecast and the unpriced count', async () => {
-    mount(list([row({ monthlySavings: 820 }), row({ id: 'g-2', name: 'b', groupKey: 'k2', monthlySavings: null, savingsUnknown: true })]));
+  it('shows one savings summary with no ledger row until the ledger has data, the forecast and the unpriced count', async () => {
+    mount(list([row({ state: 'ACTIVE', managed: true, monthlySavings: 820 }), row({ state: 'ACTIVE', managed: true, id: 'g-2', name: 'b', groupKey: 'k2', monthlySavings: null, savingsUnknown: true })]));
     await screen.findByText('What you save');
-    expect(screen.getByTestId('kpi-ledger')).toHaveTextContent('Not tracked');
+    expect(screen.queryByTestId('kpi-ledger')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Not tracked/)).not.toBeInTheDocument();
     expect(screen.getByText('2 groups')).toBeInTheDocument();
     expect(screen.getByText('Forecast for the groups listed')).toBeInTheDocument();
     expect(screen.getByTestId('kpi-unpriced')).toHaveTextContent('1 group');
     expect(screen.getAllByText('Estimate').length).toBeGreaterThan(0);
   });
 
+  it('#4: one Today / Month / Projected toggle drives the summary and the table columns', async () => {
+    mount(list([row({ state: 'ACTIVE', managed: true, id: 'g-1' })]), { cost: costView() });
+    await screen.findByText('What you save');
+    await screen.findByRole('columnheader', { name: 'You save MTD' });
+    expect(screen.getAllByRole('button', { name: 'Today' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Projected month' })).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Today' }));
+    expect(await screen.findByRole('columnheader', { name: 'You save today' })).toBeInTheDocument();
+  });
   it('reads the accruing KPI from the ledger summary, labelled "Accruing (not final)", never Billable or Realized', async () => {
-    const { container } = mount(list([row({ monthlySavings: 820 })]), {
+    const { container } = mount(list([row({ state: 'ACTIVE', managed: true, monthlySavings: 820 })]), {
       summary: { month: '2026-11', accruingNotFinal: { amount: '9.72', currency: 'USD' }, label: 'Accruing (not final)' },
     });
     await screen.findByText('What you save');
@@ -270,7 +282,7 @@ describe('load, empty, error and partial states', () => {
 
   it('shows rows plus a partial banner naming the failed regions, and marks the KPIs (partial)', async () => {
     mount(
-      list([row()], {
+      list([row({ state: 'ACTIVE', managed: true, })], {
         partial: true,
         failedLocations: [
           { location: 'ap-east-1', code: 'TIMEOUT' },

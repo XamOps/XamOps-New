@@ -3,20 +3,21 @@ import type { CostFigure, CostPeriod, CostView, GroupRow } from '../../../api/au
 import type { ProviderAdapter } from '../adapters/types';
 import { formatMoney, NOT_PRICED } from '../../../utils/formatMoney';
 import { Icon } from '@iconify/react';
-import { COST_EXPLANATION } from './CostFigures';
 import StateBadge from './StateBadge';
-import { expectedBackOnSpot, savingsPauseLabel } from './savingsPause';
+import { expectedBackOnSpot, isManagedState, savingsPauseLabel } from './savingsPause';
 import { CARD, MUTED, TABLE, TD as TD_BASE, TH as TH_BASE, THEAD_ROW } from './theme';
 /** Tighter horizontal padding than the page tables, (the detail drawer overlays the page). */
-const TH = TH_BASE.replace('px-5', 'px-3 first:pl-5 last:pr-5');
-const TD = TD_BASE.replace('px-5', 'px-3 first:pl-5 last:pr-5');
+const TH = TH_BASE.replace('px-5', 'px-2 first:pl-4 last:pr-4');
+const TD = TD_BASE.replace('px-5', 'px-2 first:pl-4 last:pr-4');
 
+/** The Est./mo column stays in view when the table scrolls sideways; the shadow shows there is more to the left. */
+const STICKY = 'sticky right-0 bg-white shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.18)]';
 export const rowKey = (r: GroupRow): string => r.id ?? `${r.location}/${r.groupKey}`;
 
 /** Estimated savings descending; unpriced and empty rows last. A paused group (fallback, reverted) saves 0 now. */
 export function sortRows(rows: GroupRow[], dir: 'desc' | 'asc' = 'desc'): GroupRow[] {
   const val = (r: GroupRow) =>
-    savingsPauseLabel(r.state) ? 0 : r.monthlySavings === null || r.monthlySavings === undefined ? null : r.monthlySavings;
+    !isManagedState(r.state) ? null : savingsPauseLabel(r.state) ? 0 : r.monthlySavings === null || r.monthlySavings === undefined ? null : r.monthlySavings;
   return [...rows].sort((a, b) => {
     const av = val(a);
     const bv = val(b);
@@ -34,6 +35,8 @@ interface GroupTableProps {
   onSelect: (row: GroupRow) => void;
   /** AWS only: the cost estimate for the month so far (three columns). undefined hides them; null shows "--" while loading. */
   cost?: CostView | null;
+  /** The cost period of the three cost columns; the savings summary above owns the one toggle. */
+  period?: CostPeriod;
 }
 
 const COST_PERIODS: { id: CostPeriod; label: string; short: string }[] = [
@@ -63,35 +66,13 @@ function costCell(fig: CostFigure | undefined, pick: 'onDemandCost' | 'youPay' |
  * The group table (design-ux-ops.md §2.2, §2.7). No action buttons in rows. The name cell is the
  * keyboard route to the detail panel, and the Est./mo header is a sort button with aria-sort.
  */
-export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedKey, onSelect, cost }) => {
+export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedKey, onSelect, cost, period = 'MONTH_TO_DATE' }) => {
   const [dir, setDir] = useState<'desc' | 'asc'>('desc');
-  const [period, setPeriod] = useState<CostPeriod>('MONTH_TO_DATE');
   const short = COST_PERIODS.find(p => p.id === period)?.short ?? 'MTD';
   const costById = useMemo(() => new Map((cost?.groups ?? []).map(g => [g.groupId, g])), [cost]);
   const sorted = useMemo(() => sortRows(rows, dir), [rows, dir]);
   return (
     <div className={`${CARD} overflow-x-auto`}>
-    {cost !== undefined && (
-      <div className="flex flex-wrap items-center gap-3">
-      <div role="group" aria-label="Cost period" className="m-3 inline-flex overflow-hidden rounded-lg border border-[rgba(0,0,0,0.12)]">
-        {COST_PERIODS.map(p => (
-          <button
-            key={p.id}
-            type="button"
-            aria-pressed={period === p.id}
-            onClick={() => setPeriod(p.id)}
-            className={`px-3 py-1 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 ${
-              period === p.id ? 'bg-indigo-50 text-indigo-700' : 'bg-white text-[rgba(0,0,0,0.6)] hover:bg-[rgba(0,0,0,0.03)]'
-            }`}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-      <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">Estimate</span>
-      <p data-testid="cost-estimate-note" className={`m-0 ${MUTED}`}>{COST_EXPLANATION}</p>
-      </div>
-    )}
     <table className={TABLE}>
       <caption className="sr-only">{`${adapter.groupNoun}s`}</caption>
       <thead>
@@ -126,7 +107,7 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
               </th>
             </>
           )}
-          <th scope="col" aria-sort={dir === 'desc' ? 'descending' : 'ascending'} className={`${TH} text-right`}>
+          <th scope="col" aria-sort={dir === 'desc' ? 'descending' : 'ascending'} className={`${TH} text-right ${STICKY}`}>
             <button
               type="button"
               onClick={() => setDir(d => (d === 'desc' ? 'asc' : 'desc'))}
@@ -188,26 +169,30 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
               {cost !== undefined && (
                 <>
                   <td className={`${TD} text-right tabular-nums`} data-testid="cost-od">
-                    {costCell(r.id ? costById.get(r.id)?.periods[period] : undefined, 'onDemandCost', cost?.currency ?? 'USD')}
+                    {costCell(r.id && isManagedState(r.state) ? costById.get(r.id)?.periods[period] : undefined, 'onDemandCost', cost?.currency ?? 'USD')}
                   </td>
                   <td className={`${TD} text-right tabular-nums`} data-testid="cost-pay">
-                    {costCell(r.id ? costById.get(r.id)?.periods[period] : undefined, 'youPay', cost?.currency ?? 'USD')}
+                    {costCell(r.id && isManagedState(r.state) ? costById.get(r.id)?.periods[period] : undefined, 'youPay', cost?.currency ?? 'USD')}
                   </td>
                   <td className={`${TD} text-right tabular-nums text-emerald-700`} data-testid="cost-save">
-                    {costCell(r.id ? costById.get(r.id)?.periods[period] : undefined, 'saved', cost?.currency ?? 'USD')}
+                    {costCell(r.id && isManagedState(r.state) ? costById.get(r.id)?.periods[period] : undefined, 'saved', cost?.currency ?? 'USD')}
                   </td>
                 </>
               )}
               {savingsPauseLabel(r.state) ? (
-                <td className={`${TD} text-right tabular-nums`} data-testid="est-paused">
+                <td className={`${TD} text-right tabular-nums ${STICKY}`} data-testid="est-paused">
                   <span className={`font-semibold ${MUTED}`}>{formatMoney(0, 'USD')}</span>
-                  <span className="block text-[11px] font-semibold text-amber-800">{savingsPauseLabel(r.state)}</span>
+                  <span className="block whitespace-normal text-[11px] font-semibold text-amber-800">{savingsPauseLabel(r.state)}</span>
                   {!r.savingsUnknown && r.monthlySavings !== null && r.monthlySavings !== undefined && (
-                    <span className={`block text-[11px] ${MUTED}`}>{expectedBackOnSpot(formatMoney(r.monthlySavings, 'USD'))}</span>
+                    <span className={`block max-w-[140px] whitespace-normal text-[11px] ${MUTED}`}>{expectedBackOnSpot(formatMoney(r.monthlySavings, 'USD'))}</span>
                   )}
                 </td>
+              ) : !isManagedState(r.state) ? (
+                <td className={`${TD} text-right ${MUTED} ${STICKY}`} data-testid="est-unmanaged">
+                  Not managed
+                </td>
               ) : (
-              <td className={`${TD} text-right font-semibold tabular-nums ${!r.savingsUnknown && r.monthlySavings ? 'text-emerald-700' : MUTED}`}>
+              <td className={`${TD} text-right font-semibold tabular-nums ${STICKY} ${!r.savingsUnknown && r.monthlySavings ? 'text-emerald-700' : MUTED}`}>
                 {r.savingsUnknown
                   ? NOT_PRICED
                   : r.monthlySavings === null || r.monthlySavings === undefined

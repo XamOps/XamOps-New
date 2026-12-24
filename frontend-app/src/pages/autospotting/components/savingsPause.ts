@@ -17,3 +17,6 @@ export function savingsPauseLabel(state: string | null | undefined): string | nu
 
 /** The text for the forecast of a paused group; never part of current savings. */
 export const expectedBackOnSpot = (money: string): string => `Expected when back on Spot: ${money}/mo`;
+
+/** A group AutoSpotting does not manage (eligible, not enabled) saves nothing: no savings figure, not in any total or count. */
+export const isManagedState = (state: string | null | undefined): boolean => state !== 'UNMANAGED';
