@@ -1,11 +1,10 @@
-package com.xammer.cloud.service.autospotting.aws.stateful;
+package com.xammer.cloud.service.autospotting.core.lifecycle;
 
 import com.xammer.cloud.domain.autospotting.GroupState;
 import com.xammer.cloud.domain.autospotting.PauseReason;
 import com.xammer.cloud.domain.autospotting.SpotGroup;
 import com.xammer.cloud.repository.autospotting.SpotGroupRepository;
 import com.xammer.cloud.service.autospotting.core.audit.AutoSpottingAuditWriter.Actor;
-import com.xammer.cloud.service.autospotting.core.lifecycle.GroupLifecycleService;
 import com.xammer.cloud.service.autospotting.core.lifecycle.GroupLifecycleService.TransitionRequest;
 import org.springframework.stereotype.Component;
 

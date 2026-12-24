@@ -30,6 +30,11 @@ public class GroupLookup {
                 GroupState.GONE);
     }
 
+    /** The row of a group by id, if any (stateful data preservation reads the group key and client of a handoff). */
+    public Optional<SpotGroup> byId(java.util.UUID groupId) {
+        return groups.findById(groupId);
+    }
+
     /** Every row of an account for a provider (discovery uses it to apply rule 1). */
     public List<SpotGroup> forAccount(Provider provider, Long cloudAccountId) {
         return groups.findByProviderAndCloudAccountId(provider, cloudAccountId);

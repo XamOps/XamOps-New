@@ -2,8 +2,9 @@ package com.xammer.cloud.service.autospotting.aws.stateful;
 
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.domain.autospotting.SpotGroup;
-import com.xammer.cloud.repository.autospotting.LeaseRepository;
-import com.xammer.cloud.repository.autospotting.SpotGroupRepository;
+import com.xammer.cloud.service.autospotting.core.lease.LeaseService;
+import com.xammer.cloud.service.autospotting.core.lifecycle.StatefulGroupPauser;
+import com.xammer.cloud.service.autospotting.core.GroupLookup;
 import com.xammer.cloud.service.autospotting.aws.AwsStatefulClient;
 import com.xammer.cloud.service.autospotting.aws.AwsStepServices;
 import com.xammer.cloud.service.autospotting.aws.stateful.StatefulRecords.HandoffRow;
@@ -159,18 +160,18 @@ class StatefulServicesTest {
 
     private SlotReconciler reconciler(StatefulHandoffService handoffs, FencedTx fenced, AutoSpottingNotificationService notifications,
                                       StatefulGroupPauser pauser) {
-        return new SlotReconciler(store, StatefulProperties.approvedDefaults(), handoffs, services, mock(SpotGroupRepository.class),
+        return new SlotReconciler(store, StatefulProperties.approvedDefaults(), handoffs, services, mock(GroupLookup.class),
                 mock(JobRunner.class), mock(LeaseProperties.class), fenced, mock(StatefulAudit.class), notifications, pauser,
-                mock(LeaseRepository.class), mock(StatefulDisabler.class));
+                mock(LeaseService.class), mock(StatefulDisabler.class));
     }
 
     @Test
     void anAvailableSlotAndASlotlessInServiceInstanceOfTheSameZoneStartAReconcileClaim() {
-        SpotGroupRepository groups = mock(SpotGroupRepository.class);
+        GroupLookup groups = mock(GroupLookup.class);
         SpotGroup g = mock(SpotGroup.class);
         when(g.getGroupKey()).thenReturn("ap-south-1/web-asg");
         when(g.getId()).thenReturn(GROUP);
-        when(groups.findById(GROUP)).thenReturn(Optional.of(g));
+        when(groups.byId(GROUP)).thenReturn(Optional.of(g));
         CloudAccount account = mock(CloudAccount.class);
         when(services.account(7L)).thenReturn(Optional.of(account));
         AwsStatefulClient aws = mock(AwsStatefulClient.class);
@@ -189,7 +190,7 @@ class StatefulServicesTest {
         StatefulHandoffService handoffs = mock(StatefulHandoffService.class);
         SlotReconciler r = new SlotReconciler(store, StatefulProperties.approvedDefaults(), handoffs, services, groups,
                 mock(JobRunner.class), mock(LeaseProperties.class), mock(FencedTx.class), mock(StatefulAudit.class),
-                mock(AutoSpottingNotificationService.class), mock(StatefulGroupPauser.class), mock(LeaseRepository.class),
+                mock(AutoSpottingNotificationService.class), mock(StatefulGroupPauser.class), mock(LeaseService.class),
                 mock(StatefulDisabler.class));
         r.runOnce(mock(LeaseHandle.class));
         ArgumentCaptor<HandoffRow> cap = ArgumentCaptor.forClass(HandoffRow.class);
@@ -203,12 +204,12 @@ class StatefulServicesTest {
 
     @Test
     void aSlotAvailableForLongerThanTheStrandedWindowIsMarkedStrandedOnceAndTheCustomerIsAlerted() {
-        SpotGroupRepository groups = mock(SpotGroupRepository.class);
+        GroupLookup groups = mock(GroupLookup.class);
         SpotGroup g = mock(SpotGroup.class);
         when(g.getGroupKey()).thenReturn("ap-south-1/web-asg");
         when(g.getId()).thenReturn(GROUP);
         when(g.getClientId()).thenReturn(9L);
-        when(groups.findById(GROUP)).thenReturn(Optional.of(g));
+        when(groups.byId(GROUP)).thenReturn(Optional.of(g));
         CloudAccount account = mock(CloudAccount.class);
         when(services.account(7L)).thenReturn(Optional.of(account));
         AwsStatefulClient aws = mock(AwsStatefulClient.class);
@@ -226,7 +227,7 @@ class StatefulServicesTest {
         AutoSpottingNotificationService notifications = mock(AutoSpottingNotificationService.class);
         SlotReconciler r = new SlotReconciler(store, StatefulProperties.approvedDefaults(), mock(StatefulHandoffService.class), services, groups,
                 mock(JobRunner.class), mock(LeaseProperties.class), fenced, mock(StatefulAudit.class), notifications,
-                mock(StatefulGroupPauser.class), mock(LeaseRepository.class), mock(StatefulDisabler.class));
+                mock(StatefulGroupPauser.class), mock(LeaseService.class), mock(StatefulDisabler.class));
         r.runOnce(mock(LeaseHandle.class));
         verify(store).updateSlot(eq(old.id()), eq(2L), eq(SlotState.STRANDED), any(), any(), anyBoolean(), any(), any());
         verify(notifications).record(eq(NotificationEvent.STATEFUL_SLOT_STRANDED), eq(9L), eq(7L), eq(GROUP), any(), any(), any());
@@ -234,10 +235,10 @@ class StatefulServicesTest {
 
     @Test
     void aSlotAvailableForLessThanTheStrandedWindowIsLeftAlone() {
-        SpotGroupRepository groups = mock(SpotGroupRepository.class);
+        GroupLookup groups = mock(GroupLookup.class);
         SpotGroup g = mock(SpotGroup.class);
         when(g.getGroupKey()).thenReturn("ap-south-1/web-asg");
-        when(groups.findById(GROUP)).thenReturn(Optional.of(g));
+        when(groups.byId(GROUP)).thenReturn(Optional.of(g));
         CloudAccount account = mock(CloudAccount.class);
         when(services.account(7L)).thenReturn(Optional.of(account));
         AwsStatefulClient aws = mock(AwsStatefulClient.class);
@@ -248,7 +249,7 @@ class StatefulServicesTest {
         when(store.openHandoffs()).thenReturn(List.of());
         SlotReconciler r = new SlotReconciler(store, StatefulProperties.approvedDefaults(), mock(StatefulHandoffService.class), services, groups,
                 mock(JobRunner.class), mock(LeaseProperties.class), mock(FencedTx.class), mock(StatefulAudit.class),
-                mock(AutoSpottingNotificationService.class), mock(StatefulGroupPauser.class), mock(LeaseRepository.class), mock(StatefulDisabler.class));
+                mock(AutoSpottingNotificationService.class), mock(StatefulGroupPauser.class), mock(LeaseService.class), mock(StatefulDisabler.class));
         r.runOnce(mock(LeaseHandle.class));
         verify(store, never()).updateSlot(any(), anyLong(), eq(SlotState.STRANDED), any(), any(), anyBoolean(), any(), any());
     }

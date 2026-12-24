@@ -252,4 +252,12 @@ public class LeaseService {
             throw new IllegalArgumentException("expected a JOB handle, got " + handle.kind());
         }
     }
+
+    /**
+     * Delete the dynamic job-lease rows of stateful data preservation ({@code sfh:} and {@code sfg:}) whose lease ended
+     * more than {@code olderThan} ago. No other job-lease row is touched.
+     */
+    public int purgeJobRows(java.util.List<String> prefixes, Duration olderThan) {
+        return leases.purgeJobRows(prefixes, olderThan);
+    }
 }

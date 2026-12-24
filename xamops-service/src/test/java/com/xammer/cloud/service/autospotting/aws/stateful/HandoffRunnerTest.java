@@ -2,7 +2,7 @@ package com.xammer.cloud.service.autospotting.aws.stateful;
 
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.domain.autospotting.SpotGroup;
-import com.xammer.cloud.repository.autospotting.SpotGroupRepository;
+import com.xammer.cloud.service.autospotting.core.GroupLookup;
 import com.xammer.cloud.service.autospotting.aws.AwsStatefulClient;
 import com.xammer.cloud.service.autospotting.aws.AwsStepServices;
 import com.xammer.cloud.service.autospotting.aws.stateful.StatefulRecords.HandoffRow;
@@ -191,12 +191,12 @@ class HandoffRunnerTest {
         when(services.account(7L)).thenReturn(Optional.of(account));
         AwsStatefulClient client = aws();
         when(services.stateful(account, "ap-south-1", "web-asg")).thenReturn(client);
-        SpotGroupRepository groups = mock(SpotGroupRepository.class);
+        GroupLookup groups = mock(GroupLookup.class);
         SpotGroup g = mock(SpotGroup.class);
         when(g.getGroupKey()).thenReturn("ap-south-1/web-asg");
         when(g.getId()).thenReturn(GROUP);
         when(g.getClientId()).thenReturn(9L);
-        when(groups.findById(GROUP)).thenReturn(Optional.of(g));
+        when(groups.byId(GROUP)).thenReturn(Optional.of(g));
         HandoffRunner runner = new HandoffRunner(store, executor, leases, fenced, StatefulProperties.approvedDefaults(), services, groups,
                 audit, notifications);
         runner.useSleeper(d -> { });

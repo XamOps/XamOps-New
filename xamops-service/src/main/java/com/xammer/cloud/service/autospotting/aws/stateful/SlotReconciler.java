@@ -2,8 +2,7 @@ package com.xammer.cloud.service.autospotting.aws.stateful;
 
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.domain.autospotting.SpotGroup;
-import com.xammer.cloud.repository.autospotting.LeaseRepository;
-import com.xammer.cloud.repository.autospotting.SpotGroupRepository;
+import com.xammer.cloud.service.autospotting.core.GroupLookup;
 import com.xammer.cloud.service.autospotting.aws.AwsStatefulClient;
 import com.xammer.cloud.service.autospotting.aws.AwsStepServices;
 import com.xammer.cloud.service.autospotting.aws.stateful.StatefulRecords.HandoffRow;
@@ -18,6 +17,7 @@ import com.xammer.cloud.service.autospotting.core.lease.LeaseHandle;
 import com.xammer.cloud.service.autospotting.core.lease.LeaseProperties;
 import com.xammer.cloud.service.autospotting.notify.AutoSpottingNotificationService;
 import com.xammer.cloud.service.autospotting.notify.NotificationEvent;
+import com.xammer.cloud.service.autospotting.core.lifecycle.StatefulGroupPauser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -64,22 +64,22 @@ public class SlotReconciler {
     private final StatefulProperties props;
     private final StatefulHandoffService handoffs;
     private final AwsStepServices services;
-    private final SpotGroupRepository groups;
+    private final GroupLookup groups;
     private final JobRunner jobRunner;
     private final LeaseProperties leaseProperties;
     private final FencedTx fenced;
     private final StatefulAudit audit;
     private final AutoSpottingNotificationService notifications;
     private final StatefulGroupPauser pauser;
-    private final LeaseRepository leaseRepository;
+    private final com.xammer.cloud.service.autospotting.core.lease.LeaseService leaseRepository;
     private final StatefulDisabler disabler;
     private final Clock clock = Clock.systemUTC();
 
     public SlotReconciler(StatefulStore store, StatefulProperties props, StatefulHandoffService handoffs,
-                          AwsStepServices services, SpotGroupRepository groups, JobRunner jobRunner,
+                          AwsStepServices services, GroupLookup groups, JobRunner jobRunner,
                           LeaseProperties leaseProperties, FencedTx fenced, StatefulAudit audit,
                           AutoSpottingNotificationService notifications, StatefulGroupPauser pauser,
-                          LeaseRepository leaseRepository, StatefulDisabler disabler) {
+                          com.xammer.cloud.service.autospotting.core.lease.LeaseService leaseRepository, StatefulDisabler disabler) {
         this.store = store;
         this.props = props;
         this.handoffs = handoffs;
@@ -161,7 +161,7 @@ public class SlotReconciler {
     }
 
     private void reconcileGroup(LeaseHandle handle, OptIn optIn) {
-        SpotGroup group = groups.findById(optIn.groupId()).orElse(null);
+        SpotGroup group = groups.byId(optIn.groupId()).orElse(null);
         CloudAccount account = services.account(optIn.cloudAccountId()).orElse(null);
         if (group == null || account == null) {
             return;

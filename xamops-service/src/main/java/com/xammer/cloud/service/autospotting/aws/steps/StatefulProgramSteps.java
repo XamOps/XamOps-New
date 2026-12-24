@@ -284,7 +284,7 @@ public final class StatefulProgramSteps {
                         ids.add(r.responseMetadata().requestId());
                     }
                 } catch (software.amazon.awssdk.awscore.exception.AwsServiceException e) {
-                    String code = e.awsErrorDetails() == null ? "" : e.awsErrorDetails().errorCode();
+                    String code = errorCode(e) == null ? "" : errorCode(e);
                     if ("LimitExceeded".equals(code) || "ValidationError".equals(code)) {
                         return failed(ErrorKind.VALIDATION, "STATEFUL_HOOK_CONFLICT",
                                 "The lifecycle hook could not be added: a conflicting hook exists or the hook limit is reached.");
@@ -492,7 +492,7 @@ public final class StatefulProgramSteps {
                 aws.deleteLifecycleHook(DeleteLifecycleHookRequest.builder().autoScalingGroupName(program.groupName())
                         .lifecycleHookName(hookName()).build());
             } catch (software.amazon.awssdk.awscore.exception.AwsServiceException e) {
-                if (e.awsErrorDetails() != null && "ValidationError".equals(e.awsErrorDetails().errorCode())) {
+                if ("ValidationError".equals(errorCode(e))) {
                     return done("{\"removed\":true,\"alreadyAbsent\":true}");
                 }
                 throw e;

@@ -82,6 +82,7 @@ public class StatefulEligibilityService {
         boolean declared = optIn != null && optIn.state() != StatefulRecords.OptInState.STATELESS;
         Set<String> acks = null;
         boolean statelessAck = false;
+        boolean instanceStoreData = false;
         if (optIn != null) {
             Set<String> parsed = new HashSet<>();
             try {
@@ -89,6 +90,7 @@ public class StatefulEligibilityService {
                 node.path("acknowledgements").forEach(n -> parsed.add(n.asText()));
                 statelessAck = optIn.state() == StatefulRecords.OptInState.STATELESS
                         || node.path("statelessAcknowledged").asBoolean(false);
+                instanceStoreData = node.path("dataOnInstanceStore").asBoolean(false);
             } catch (Exception e) {
                 parsed.clear();
             }
@@ -113,15 +115,23 @@ public class StatefulEligibilityService {
         Sig<List<SlotVolume>> slots = attempt(() -> slotVolumes(aws, group.name()));
         Sig<Boolean> persistent = attempt(() -> persistentData(aws, inService));
         Sig<Set<String>> notOnline = attempt(() -> notOnline(aws, inService));
-        Sig<List<String>> nonNitro = attempt(() -> nonNitro(view, types));
+        Sig<TypeFacts> typeFacts = attempt(() -> typeFacts(view, types));
+        Sig<List<String>> nonNitro = typeFacts instanceof Sig.Ok<TypeFacts> tf ? Sig.ok(tf.value().nonNitro())
+                : Sig.failed(((Sig.Failed<TypeFacts>) typeFacts).kind());
+        boolean instanceStoreTypes = typeFacts instanceof Sig.Ok<TypeFacts> tf2 && tf2.value().instanceStore();
+        String doc = account.getAsStatefulDocumentName() == null || account.getAsStatefulDocumentName().isBlank()
+                ? props.documentNamePrefix() : account.getAsStatefulDocumentName();
+        Sig<Boolean> regionReady = attempt(() -> regionReady(aws, doc));
         Sig<Boolean> hookConflict = attempt(() -> hookConflict(aws, group.name()));
         final boolean statelessAcknowledged = statelessAck;
+        final boolean dataOnInstanceStore = instanceStoreData;
         boolean hint = group.tags().containsKey("xamops:stateful-hint");
         boolean elb = "ELB".equalsIgnoreCase(group.healthCheckType())
                 && (!group.targetGroupArns().isEmpty() || !group.loadBalancerNames().isEmpty());
-        return new AwsStatefulEligibility.Inputs(declared, statelessAcknowledged, false, acks, slots, persistent, false, hint,
-                notOnline, elb, inService, azOf, group.availabilityZones(), nonNitro, account.getStackTemplateVersion(),
-                stackFeatureEnabled(account), eventPathActive(), Sig.ok(Boolean.TRUE), group.region(), hookConflict,
+        return new AwsStatefulEligibility.Inputs(declared, statelessAcknowledged, dataOnInstanceStore, acks, slots, persistent,
+                instanceStoreTypes, hint, notOnline, elb, inService, azOf, group.availabilityZones(), nonNitro,
+                account.getStackTemplateVersion(), stackFeatureEnabled(account), eventPathActive(), regionReady,
+                group.region(), hookConflict,
                 props.maxSlotsPerGroup(), props.maxVolumeSizeGib());
     }
 
@@ -192,18 +202,51 @@ public class StatefulEligibilityService {
         return missing;
     }
 
-    private List<String> nonNitro(com.xammer.cloud.service.autospotting.aws.AwsReadOnlyView view, Set<String> types) {
+    /** Of the group's current and candidate types: the non-Nitro ones (carryover finding 6), and whether any has instance store. */
+    record TypeFacts(List<String> nonNitro, boolean instanceStore) {
+    }
+
+    private TypeFacts typeFacts(com.xammer.cloud.service.autospotting.aws.AwsReadOnlyView view, Set<String> types) {
         if (types.isEmpty()) {
-            return List.of();
+            return new TypeFacts(List.of(), false);
         }
         List<String> out = new ArrayList<>();
+        boolean[] store = {false};
         var res = view.ec2().describeInstanceTypes(DescribeInstanceTypesRequest.builder().instanceTypesWithStrings(types).build());
         res.instanceTypes().forEach(t -> {
             if (t.hypervisor() == null || !"nitro".equalsIgnoreCase(t.hypervisorAsString())) {
                 out.add(t.instanceTypeAsString());
             }
+            if (Boolean.TRUE.equals(t.instanceStorageSupported())) {
+                store[0] = true;
+            }
         });
-        return out;
+        return new TypeFacts(out, store[0]);
+    }
+
+    /**
+     * The group's region has the shipped document (Active, with the version marker) and the lifecycle-action rule
+     * (ENABLED). The rule carries the same suffix as the document name (design 8.3).
+     */
+    private Boolean regionReady(com.xammer.cloud.service.autospotting.aws.AwsStatefulClient aws, String documentName) {
+        try {
+            var d = aws.describeDocument(software.amazon.awssdk.services.ssm.model.DescribeDocumentRequest.builder()
+                    .name(documentName).build()).document();
+            if (d == null || !"Active".equals(d.statusAsString()) || d.description() == null
+                    || !d.description().startsWith(StatefulDocument.VERSION)) {
+                return Boolean.FALSE;
+            }
+        } catch (software.amazon.awssdk.services.ssm.model.InvalidDocumentException e) {
+            return Boolean.FALSE;
+        }
+        String suffix = documentName.startsWith(props.documentNamePrefix()) ? documentName.substring(props.documentNamePrefix().length()) : "";
+        try {
+            var rule = aws.describeRule(software.amazon.awssdk.services.eventbridge.model.DescribeRuleRequest.builder()
+                    .name("xamops-as-asg-lifecycle-action" + suffix).build());
+            return rule.state() == software.amazon.awssdk.services.eventbridge.model.RuleState.ENABLED;
+        } catch (software.amazon.awssdk.services.eventbridge.model.ResourceNotFoundException e) {
+            return Boolean.FALSE;
+        }
     }
 
     private Boolean hookConflict(com.xammer.cloud.service.autospotting.aws.AwsStatefulClient aws, String group) {

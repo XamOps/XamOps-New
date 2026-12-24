@@ -2,7 +2,7 @@ package com.xammer.cloud.service.autospotting.aws.stateful;
 
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.domain.autospotting.SpotGroup;
-import com.xammer.cloud.repository.autospotting.SpotGroupRepository;
+import com.xammer.cloud.service.autospotting.core.GroupLookup;
 import com.xammer.cloud.service.autospotting.aws.AwsStatefulClient;
 import com.xammer.cloud.service.autospotting.aws.AwsStepServices;
 import com.xammer.cloud.service.autospotting.aws.stateful.StatefulRecords.HandoffRow;
@@ -55,7 +55,7 @@ public class HandoffRunner {
     private final FencedTx fenced;
     private final StatefulProperties props;
     private final AwsStepServices services;
-    private final SpotGroupRepository groups;
+    private final GroupLookup groups;
     private final StatefulAudit audit;
     private final AutoSpottingNotificationService notifications;
     private final Clock clock;
@@ -69,7 +69,7 @@ public class HandoffRunner {
     };
 
     public HandoffRunner(StatefulStore store, HandoffStepExecutor executor, LeaseService leases, FencedTx fenced,
-                         StatefulProperties props, AwsStepServices services, SpotGroupRepository groups,
+                         StatefulProperties props, AwsStepServices services, GroupLookup groups,
                          StatefulAudit audit, AutoSpottingNotificationService notifications) {
         this.store = store;
         this.executor = executor;
@@ -117,7 +117,7 @@ public class HandoffRunner {
             return;
         }
         HandoffRow row = found.get();
-        SpotGroup group = groups.findById(row.groupId()).orElse(null);
+        SpotGroup group = groups.byId(row.groupId()).orElse(null);
         CloudAccount account = services.account(row.cloudAccountId()).orElse(null);
         if (group == null || account == null) {
             return;
