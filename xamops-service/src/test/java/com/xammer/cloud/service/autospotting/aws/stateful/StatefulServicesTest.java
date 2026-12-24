@@ -203,6 +203,37 @@ class StatefulServicesTest {
     }
 
     @Test
+    void aWaitingInstanceThatTheEventPathAlreadyServesGetsNoSecondHandoffAndAnUnservedOneDoes() {
+        // Live test 2026-12-24: a reconcile handoff keyed by the instance raced the event handoff keyed by the token.
+        GroupLookup groups = mock(GroupLookup.class);
+        SpotGroup g = mock(SpotGroup.class);
+        when(g.getGroupKey()).thenReturn("ap-south-1/web-asg");
+        when(g.getId()).thenReturn(GROUP);
+        when(groups.byId(GROUP)).thenReturn(Optional.of(g));
+        CloudAccount account = mock(CloudAccount.class);
+        when(services.account(7L)).thenReturn(Optional.of(account));
+        AwsStatefulClient aws = mock(AwsStatefulClient.class);
+        when(services.stateful(account, "ap-south-1", "web-asg")).thenReturn(aws);
+        when(aws.describeGroups(any())).thenReturn(DescribeAutoScalingGroupsResponse.builder().autoScalingGroups(AutoScalingGroup.builder()
+                .instances(Instance.builder().instanceId("i-served").lifecycleState("Pending:Wait").availabilityZone("ap-south-1a").build(),
+                        Instance.builder().instanceId("i-lost").lifecycleState("Pending:Wait").availabilityZone("ap-south-1a").build())
+                .build()).build());
+        when(store.optIns()).thenReturn(List.of(optIn(OptInState.ACTIVE)));
+        when(store.slots(GROUP)).thenReturn(List.of());
+        when(store.openHandoffs()).thenReturn(List.of());
+        when(store.hasHookHandoff(GROUP, Trigger.LAUNCH_HOOK, "i-served")).thenReturn(true);
+        StatefulHandoffService handoffs = mock(StatefulHandoffService.class);
+        SlotReconciler r = new SlotReconciler(store, StatefulProperties.approvedDefaults(), handoffs, services, groups,
+                mock(JobRunner.class), mock(LeaseProperties.class), mock(FencedTx.class), mock(StatefulAudit.class),
+                mock(AutoSpottingNotificationService.class), mock(StatefulGroupPauser.class), mock(LeaseService.class),
+                mock(StatefulDisabler.class));
+        r.runOnce(mock(LeaseHandle.class));
+        ArgumentCaptor<StatefulEvent> cap = ArgumentCaptor.forClass(StatefulEvent.class);
+        verify(handoffs).handle(cap.capture());
+        assertThat(cap.getValue().instanceId()).isEqualTo("i-lost");
+    }
+
+    @Test
     void aSlotAvailableForLongerThanTheStrandedWindowIsMarkedStrandedOnceAndTheCustomerIsAlerted() {
         GroupLookup groups = mock(GroupLookup.class);
         SpotGroup g = mock(SpotGroup.class);

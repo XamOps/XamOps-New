@@ -192,6 +192,15 @@ public class StatefulStore {
                 + " ORDER BY created_at", HANDOFF, groupId);
     }
 
+    /**
+     * Whether a hook handoff already exists for {@code instanceId} (as recipient of a LAUNCH_HOOK, as donor of a
+     * TERMINATE_HOOK), whatever its key: the event path keys by the lifecycle token, the reconciler by the instance.
+     */
+    public boolean hasHookHandoff(UUID groupId, Trigger trigger, String instanceId) {
+        String column = trigger == Trigger.LAUNCH_HOOK ? "recipient_instance_id" : "donor_instance_id";
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM spot_stateful_handoff WHERE group_id = ?"
+                + " AND trigger = ? AND " + column + " = ?)", Boolean.class, groupId, trigger.name(), instanceId));
+    }
     public boolean hasActiveHandoff(UUID groupId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM spot_stateful_handoff WHERE group_id = ?"
                 + " AND status IN ('QUEUED','RUNNING','WAITING'))", Boolean.class, groupId));

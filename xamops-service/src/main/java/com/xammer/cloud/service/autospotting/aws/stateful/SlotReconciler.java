@@ -207,6 +207,12 @@ public class SlotReconciler {
             } else {
                 continue;
             }
+            // The event path may already serve this hook under its lifecycle-token key; a second handoff would race
+            // it (live test 2026-12-24: the duplicate abandoned the recipient the first one was moving to).
+            Trigger trigger = kind == StatefulEvent.Kind.LAUNCH_HOOK ? Trigger.LAUNCH_HOOK : Trigger.TERMINATE_HOOK;
+            if (store.hasHookHandoff(optIn.groupId(), trigger, i.instanceId())) {
+                continue;
+            }
             String[] parts = group.getGroupKey().split("/", 2);
             handoffs.handle(new StatefulEvent(kind, optIn.cloudAccountId(), optIn.groupId(), parts[0], parts[1],
                     i.instanceId(), kind == StatefulEvent.Kind.LAUNCH_HOOK ? StatefulEventSink.LAUNCH_HOOK_NAME
