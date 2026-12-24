@@ -39,6 +39,8 @@ public class IncidentService {
     private final ObjectMapper mapper;
     /** Optional: groups firings on hosts of one tier; without it incidents group by instance and rule only. */
     private com.xammer.cloud.xampulse.service.insight.TopologyService topology;
+    /** Optional: tells listeners (XamAI's SRE investigations) that an incident opened. */
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     public IncidentService(XpIncidentRepository incidents, XpIncidentEventRepository events,
                            XamPulseAccessGuard guard, ObjectMapper objectMapper) {
@@ -46,6 +48,17 @@ public class IncidentService {
         this.events = events;
         this.guard = guard;
         this.mapper = objectMapper;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEventPublisher(org.springframework.context.ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
+
+    private void publishOpened(XpIncident i) {
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new com.xammer.cloud.xampulse.event.XpIncidentOpenedEvent(i.getCloudAccountId(), i.getId()));
+        }
     }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -216,6 +229,7 @@ public class IncidentService {
         i.setSummaryJson(write(s));
         i = incidents.save(i);
         addEvent(i.getId(), "OPENED", text);
+        publishOpened(i);
         return i;
     }
 
@@ -257,6 +271,7 @@ public class IncidentService {
         i.setSummaryJson(write(s));
         i = incidents.save(i);
         addEvent(i.getId(), "OPENED", text);
+        publishOpened(i);
         return i;
     }
 

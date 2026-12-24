@@ -183,9 +183,33 @@ public class XamAiService {
         }
         messages.add(ChatMessage.user(trimmed));
 
+        return runLoop(model, safety, protection, user, messages, registry);
+    }
+
+    /**
+     * Runs an agent task that XamOps itself starts (no user message), for example an SRE investigation. The
+     * caller supplies trusted instructions and a tool box whose tools are already locked to what the task may
+     * read. Tool results are screened exactly as in {@link #chat}.
+     *
+     * @throws IllegalStateException if no model provider is configured
+     */
+    public AgentAnswer runTask(List<ChatMessage> instructions, ToolBox tools) {
+        ModelProvider model = modelProvider.getIfAvailable();
+        if (model == null) {
+            throw new IllegalStateException("No XamAI model provider is available for xamai.provider='"
+                    + configuredProvider + "'");
+        }
+        SafetyProvider safety = safetyProvider.getIfAvailable();
+        return runLoop(model, safety, safety == null ? null : safety.displayName(), null,
+                new ArrayList<>(instructions), tools);
+    }
+
+    /** The shared loop: model turn, tool calls, screening of each result, until an answer or the step cap. */
+    private AgentAnswer runLoop(ModelProvider model, SafetyProvider safety, String protection, ClientUserDetails user,
+                                List<ChatMessage> messages, ToolBox tools) {
         List<AgentStep> steps = new ArrayList<>();
         java.util.LinkedHashMap<String, Source> sources = new java.util.LinkedHashMap<>();
-        List<ToolSpec> specs = registry.specs();
+        List<ToolSpec> specs = tools.specs();
 
         for (int i = 0; i < MAX_STEPS; i++) {
             ModelReply reply = model.complete(messages, specs);
@@ -197,7 +221,7 @@ public class XamAiService {
             messages.add(ChatMessage.assistant(reply.content(), reply.toolCalls()));
 
             for (ToolCall call : reply.toolCalls()) {
-                String result = execute(user, call.name(), call.argumentsJson());
+                String result = execute(tools, user, call.name(), call.argumentsJson());
                 Screen toolScreen = screen(safety, () -> safety.screenToolOutput(result).attackDetected());
                 if (toolScreen == Screen.CLEAN) {
                     collectCitations(result, sources);
@@ -290,7 +314,11 @@ public class XamAiService {
 
     /** Runs one tool call. Errors become text the model can read, so the loop can continue. */
     String execute(ClientUserDetails user, String name, String argsJson) {
-        Optional<AgentTool> tool = registry.find(name);
+        return execute(registry, user, name, argsJson);
+    }
+
+    private String execute(ToolBox tools, ClientUserDetails user, String name, String argsJson) {
+        Optional<AgentTool> tool = tools.find(name);
         if (tool.isEmpty()) {
             return "error: unknown tool '" + name + "'";
         }

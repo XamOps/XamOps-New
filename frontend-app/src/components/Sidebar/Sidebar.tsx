@@ -535,13 +535,13 @@ const Sidebar: React.FC = () => {
                 icon="fas fa-stethoscope"
                 label="SRE"
                 gradientClass="from-indigo-500 to-violet-600"
-                badge="Coming Soon"
                 isOpen={openDropdown === 'sre'}
                 onToggle={() => toggleDropdown('sre')}
               >
-                {isXamTabAllowed('sre-dashboard') && <NavItem href="/sre" icon="fas fa-chart-pie" label="Dashboard" isActive={location.pathname === '/sre'} />}
-                {isXamTabAllowed('sre-investigations') && <NavItem href="/sre/investigations" icon="fas fa-search" label="Investigations" isActive={isActive('/sre/investigations')} />}
-                {isXamTabAllowed('sre-setup') && <NavItem href="/sre/setup" icon="fas fa-cog" label="Setup" isActive={isActive('/sre/setup')} />}
+                {/* Incidents with XamAI's view-only investigations. Uses the sre-dashboard key, which guards /sre/*. */}
+                {isXamTabAllowed('sre-dashboard') && (
+                  <NavItem href="/sre" icon="fas fa-search" label="Incidents" isActive={location.pathname === '/sre' || isActive('/sre/incidents')} />
+                )}
               </NavSection>
               )}
 

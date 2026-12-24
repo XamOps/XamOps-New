@@ -34,8 +34,12 @@ public class MetricQueryService {
     }
 
     public XpMetricQueryResponse query(ClientUserDetails user, XpMetricQueryRequest req) {
+        return queryInScope(scopes.build(user, req.scope()), req);
+    }
+
+    /** Query within an already-authorised scope; {@code req.scope()} is ignored. */
+    public XpMetricQueryResponse queryInScope(QueryScope scope, XpMetricQueryRequest req) {
         long started = System.nanoTime();
-        QueryScope scope = scopes.build(user, req.scope());
         boolean multiAccount = scope.accountIds().size() > 1;
         List<XpMetricSeries> all = new ArrayList<>();
         int stepOut = 0;

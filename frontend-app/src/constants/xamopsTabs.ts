@@ -108,7 +108,7 @@ export const XAMOPS_MODULES: XamOpsModule[] = [
     label: 'SRE',
     icon: 'mdi:stethoscope',
     tabs: [
-      { key: 'sre-dashboard', label: 'Dashboard', icon: 'mdi:chart-pie' },
+      { key: 'sre-dashboard', label: 'Incidents', icon: 'mdi:chart-pie' },
       { key: 'sre-investigations', label: 'Investigations', icon: 'mdi:magnify' },
       { key: 'sre-setup', label: 'Setup', icon: 'mdi:cog-outline' },
     ],

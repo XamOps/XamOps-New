@@ -47,8 +47,12 @@ public class LogQueryService {
     }
 
     public XpLogSearchResponse search(ClientUserDetails user, XpLogSearchRequest req) {
+        return searchInScope(scopes.build(user, req.scope()), req);
+    }
+
+    /** Search within an already-authorised scope; {@code req.scope()} is ignored. */
+    public XpLogSearchResponse searchInScope(QueryScope scope, XpLogSearchRequest req) {
         long started = System.nanoTime();
-        QueryScope scope = scopes.build(user, req.scope());
         FilterAst filter = FilterDslParser.parse(req.query());
         boolean desc = !"TS_ASC".equalsIgnoreCase(req.sort());
         int limit = Math.min(req.limit() == null ? 200 : req.limit(), props.getLimits().getMaxRows());

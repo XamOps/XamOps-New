@@ -43,7 +43,7 @@ import java.util.concurrent.TimeUnit;
  * AnythingLLM, the LiteLLM gateway, the advisor) are deliberately not used.
  */
 @Component
-public class AgentToolRegistry {
+public class AgentToolRegistry implements ToolBox {
 
     private static final int MAX_ITEMS = 15;
     private static final long FINOPS_TIMEOUT_SECONDS = 30;
@@ -84,11 +84,13 @@ public class AgentToolRegistry {
         return tools;
     }
 
+    @Override
     public Optional<AgentTool> find(String name) {
         return tools.stream().filter(t -> t.name().equals(name)).findFirst();
     }
 
     /** Vendor-neutral tool specs, as offered to the model. Providers translate them to their own format. */
+    @Override
     public List<ToolSpec> specs() {
         List<ToolSpec> specs = new ArrayList<>();
         for (AgentTool tool : tools) {

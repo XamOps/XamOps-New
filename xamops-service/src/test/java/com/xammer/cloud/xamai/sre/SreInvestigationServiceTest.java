@@ -1,0 +1,179 @@
+package com.xammer.cloud.xamai.sre;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xammer.cloud.xamai.core.ToolBox;
+import com.xammer.cloud.xamai.core.XamAiService;
+import com.xammer.cloud.xampulse.domain.XpIncident;
+import com.xammer.cloud.xampulse.event.XpIncidentOpenedEvent;
+import com.xammer.cloud.xampulse.repository.XpIncidentRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class SreInvestigationServiceTest {
+
+    private XamAiService agent;
+    private SreTools tools;
+    private XpIncidentRepository incidents;
+    private XamaiInvestigationRepository repo;
+    private final Map<Long, XamaiInvestigation> store = new HashMap<>();
+    private final AtomicLong ids = new AtomicLong();
+    private SreInvestigationService service;
+    private XpIncident incident;
+
+    private SreInvestigationService create(int maxPerHour) {
+        return new SreInvestigationService(agent, tools, incidents, repo, new ObjectMapper(), true, maxPerHour, 1, 5);
+    }
+
+    @BeforeEach
+    void setUp() {
+        agent = mock(XamAiService.class);
+        tools = mock(SreTools.class);
+        incidents = mock(XpIncidentRepository.class);
+        repo = mock(XamaiInvestigationRepository.class);
+        when(tools.forIncident(any(), any())).thenReturn(ToolBox.of(List.of()));
+        when(repo.save(any())).thenAnswer(a -> {
+            XamaiInvestigation inv = a.getArgument(0);
+            if (inv.getId() == null) inv.setId(ids.incrementAndGet());
+            store.put(inv.getId(), inv);
+            return inv;
+        });
+        when(repo.findById(anyLong())).thenAnswer(a -> Optional.ofNullable(store.get((Long) a.getArgument(0))));
+        when(repo.findByIncidentId(anyLong())).thenAnswer(a -> store.values().stream()
+                .filter(i -> i.getIncidentId().equals(a.getArgument(0))).findFirst());
+
+        incident = new XpIncident();
+        incident.setId(7L);
+        incident.setCloudAccountId(42L);
+        incident.setTitle("CPU usage above 90%");
+        incident.setSeverity("CRITICAL");
+        incident.setState("OPEN");
+        incident.setOpenedAt(Instant.parse("2026-12-24T10:00:00Z"));
+        when(incidents.findById(7L)).thenReturn(Optional.of(incident));
+        service = create(30);
+    }
+
+    @AfterEach
+    void tearDown() {
+        service.shutdown();
+    }
+
+    private static XamAiService.AgentAnswer answer(String text) {
+        return new XamAiService.AgentAnswer(text, List.of(), false, false, "Test Shield", List.of());
+    }
+
+    @Test
+    void anOpenedIncidentGetsOneInvestigationLockedToItsAccount() {
+        when(agent.runTask(anyList(), any())).thenReturn(answer("Probable cause: a runaway process.\nConfidence: HIGH"));
+
+        service.onIncidentOpened(new XpIncidentOpenedEvent(42L, 7L));
+        service.onIncidentOpened(new XpIncidentOpenedEvent(42L, 7L)); // a duplicate event is ignored
+
+        verify(agent, timeout(5_000)).runTask(anyList(), any());
+        verify(tools, timeout(5_000)).forIncident(org.mockito.ArgumentMatchers.eq(incident), any());
+        assertEquals(1, store.size());
+        XamaiInvestigation inv = store.values().iterator().next();
+        assertEquals(42L, inv.getCloudAccountId());
+        assertEquals("AUTO", inv.getTriggerReason());
+    }
+
+    @Test
+    void theReportsCauseAndConfidenceAreStored() {
+        when(agent.runTask(anyList(), any())).thenReturn(answer("""
+                **Probable cause:** A cron job saturated CPU on i-web-1.
+                **Confidence:** Medium
+                Evidence:
+                - CPU max 98% at 10:01 on i-web-1
+                """));
+        XamaiInvestigation inv = service.request(7L, "AUTO").orElseThrow();
+        service.run(inv.getId());
+
+        assertEquals("DONE", inv.getStatus());
+        assertEquals("A cron job saturated CPU on i-web-1.", inv.getProbableCause());
+        assertEquals("MEDIUM", inv.getConfidence());
+        assertTrue(inv.getReport().contains("CPU max 98%"));
+        assertEquals("Test Shield", inv.getProtection());
+    }
+
+    @Test
+    void anAccountOverItsHourlyCapIsSkippedNotRun() {
+        when(repo.countByCloudAccountIdAndCreatedAtAfter(any(), any())).thenReturn(3L);
+        service.shutdown();
+        service = create(3);
+
+        XamaiInvestigation inv = service.request(7L, "AUTO").orElseThrow();
+
+        assertEquals("SKIPPED", inv.getStatus());
+        assertTrue(inv.getError().contains("last hour"));
+        org.mockito.Mockito.verifyNoInteractions(agent);
+    }
+
+    @Test
+    void aMissingModelIsRecordedAsNotConfigured() {
+        when(agent.runTask(anyList(), any())).thenThrow(new IllegalStateException("no provider"));
+        XamaiInvestigation inv = service.request(7L, "AUTO").orElseThrow();
+        service.run(inv.getId());
+
+        assertEquals("FAILED", inv.getStatus());
+        assertEquals("XamAI is not configured on this environment.", inv.getError());
+    }
+
+    @Test
+    void anyOtherFailureIsRecordedWithoutInternals() {
+        when(agent.runTask(anyList(), any())).thenThrow(new RuntimeException("jdbc://secret-host failed"));
+        XamaiInvestigation inv = service.request(7L, "AUTO").orElseThrow();
+        service.run(inv.getId());
+
+        assertEquals("FAILED", inv.getStatus());
+        assertTrue(!inv.getError().contains("secret-host"));
+    }
+
+    @Test
+    void anIncidentWhoseAccountChangedIsNotInvestigated() {
+        XamaiInvestigation inv = service.request(7L, "AUTO").orElseThrow();
+        incident.setCloudAccountId(99L);
+        service.run(inv.getId());
+
+        assertEquals("FAILED", inv.getStatus());
+        org.mockito.Mockito.verifyNoInteractions(agent);
+    }
+
+    @Test
+    void rerunResetsAFinishedInvestigation() {
+        when(agent.runTask(anyList(), any())).thenReturn(answer("Probable cause: x\nConfidence: LOW"));
+        XamaiInvestigation inv = service.request(7L, "AUTO").orElseThrow();
+        service.run(inv.getId());
+
+        XamaiInvestigation again = service.rerun(7L);
+
+        assertEquals("RERUN", again.getTriggerReason());
+        assertTrue(List.of("PENDING", "RUNNING", "DONE").contains(again.getStatus()));
+    }
+
+    @Test
+    void extractToleratesMarkdownAndMissingFields() {
+        assertEquals("disk full", SreInvestigationService.extract(
+                java.util.regex.Pattern.compile("(?im)^\\s*\\**\\s*probable cause\\s*\\**\\s*:\\s*\\**\\s*(.+)$"),
+                "## Report\n**Probable cause**: disk full"));
+        assertNull(SreInvestigationService.extract(
+                java.util.regex.Pattern.compile("(?im)^\\s*confidence\\s*:\\s*(high|medium|low)\\b"), "no confidence here"));
+    }
+}

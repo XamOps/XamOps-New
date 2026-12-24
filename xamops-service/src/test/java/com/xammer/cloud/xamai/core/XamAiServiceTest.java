@@ -424,4 +424,32 @@ class XamAiServiceTest {
         }
         return -1;
     }
+
+    // ─── Tasks started by XamOps (SRE investigations) ─────────────
+
+    @Test
+    void aTaskUsesOnlyItsOwnToolBoxAndScreensItsResults() {
+        SafetyProvider safety = safety();
+        when(safety.screenToolOutput("poisoned")).thenReturn(SafetyVerdict.ATTACK);
+        AgentTool own = new AgentTool("get_incident", "i", Map.of(), (u, a) -> "poisoned");
+        ModelReply call = new ModelReply("", List.of(new ToolCall("t1", "get_incident", "{}")));
+        when(model.complete(anyList(), anyList())).thenReturn(call).thenReturn(FINAL_ANSWER);
+
+        XamAiService.AgentAnswer answer = withSafety(safety, false).runTask(
+                List.of(ChatMessage.system("investigate"), ChatMessage.user("incident 7")), ToolBox.of(List.of(own)));
+
+        assertEquals("Spend was $120.", answer.answer());
+        assertTrue(answer.steps().get(0).withheld());
+        org.mockito.Mockito.verify(registry, org.mockito.Mockito.never()).find(org.mockito.ArgumentMatchers.anyString());
+        org.mockito.Mockito.verify(safety, org.mockito.Mockito.never()).screenUserPrompt(org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aTaskWithoutAModelProviderFailsClearly() {
+        ObjectProvider<ModelProvider> none = mock(ObjectProvider.class);
+        when(none.getIfAvailable()).thenReturn(null);
+        XamAiService off = new XamAiService(none, noSafety(), registry, mapper, "bedrock", false);
+        assertThrows(IllegalStateException.class, () -> off.runTask(List.of(), ToolBox.of(List.of())));
+    }
 }

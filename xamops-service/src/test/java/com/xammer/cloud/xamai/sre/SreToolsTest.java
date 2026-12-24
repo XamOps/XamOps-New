@@ -1,0 +1,211 @@
+package com.xammer.cloud.xamai.sre;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xammer.cloud.xamai.core.AgentTool;
+import com.xammer.cloud.xamai.core.ToolBox;
+import com.xammer.cloud.xamai.spi.GroundingPassage;
+import com.xammer.cloud.xamai.spi.GroundingProvider;
+import com.xammer.cloud.xampulse.domain.XpIncident;
+import com.xammer.cloud.xampulse.dto.XpLogPatternsResponse;
+import com.xammer.cloud.xampulse.dto.XpLogRow;
+import com.xammer.cloud.xampulse.dto.XpLogSearchRequest;
+import com.xammer.cloud.xampulse.dto.XpLogSearchResponse;
+import com.xammer.cloud.xampulse.dto.XpMetricQueryResponse;
+import com.xammer.cloud.xampulse.dto.XpMetricSeries;
+import com.xammer.cloud.xampulse.dto.XpSeverity;
+import com.xammer.cloud.xampulse.repository.XpIncidentEventRepository;
+import com.xammer.cloud.xampulse.repository.XpIncidentRepository;
+import com.xammer.cloud.xampulse.service.query.LogPatternService;
+import com.xammer.cloud.xampulse.service.query.LogQueryService;
+import com.xammer.cloud.xampulse.service.query.MetricQueryService;
+import com.xammer.cloud.xampulse.service.query.QueryScope;
+import com.xammer.cloud.xampulse.service.query.QueryScopeFactory;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.data.domain.PageImpl;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class SreToolsTest {
+
+    private static final Long ACCOUNT = 42L;
+    private static final Instant OPENED = Instant.parse("2026-12-24T10:00:00Z");
+    private static final Instant NOW = Instant.parse("2026-12-24T12:00:00Z");
+
+    private final ObjectMapper mapper = new ObjectMapper();
+    private QueryScopeFactory scopes;
+    private MetricQueryService metrics;
+    private LogQueryService logs;
+    private LogPatternService patterns;
+    private XpIncidentRepository incidents;
+    private XpIncidentEventRepository events;
+    private GroundingProvider grounding;
+    private SreTools tools;
+    private XpIncident incident;
+
+    @BeforeEach
+    @SuppressWarnings("unchecked")
+    void setUp() {
+        scopes = mock(QueryScopeFactory.class);
+        metrics = mock(MetricQueryService.class);
+        logs = mock(LogQueryService.class);
+        patterns = mock(LogPatternService.class);
+        incidents = mock(XpIncidentRepository.class);
+        events = mock(XpIncidentEventRepository.class);
+        grounding = mock(GroundingProvider.class);
+        ObjectProvider<GroundingProvider> op = mock(ObjectProvider.class);
+        when(op.getIfAvailable()).thenReturn(grounding);
+        when(scopes.forStoredIncident(any(), any(), any(), anyList()))
+                .thenAnswer(a -> QueryScope.of(List.of((Long) a.getArgument(0)), a.getArgument(1), a.getArgument(2)));
+        tools = new SreTools(scopes, metrics, logs, patterns, incidents, events, op, mapper);
+
+        incident = new XpIncident();
+        incident.setId(7L);
+        incident.setCloudAccountId(ACCOUNT);
+        incident.setTitle("CPU usage above 90%");
+        incident.setSeverity("CRITICAL");
+        incident.setState("OPEN");
+        incident.setOpenedAt(OPENED);
+        incident.setSummaryJson("{\"instanceIds\":[\"i-web-1\"]}");
+    }
+
+    private String run(ToolBox box, String name, Map<String, Object> args) throws Exception {
+        return box.find(name).orElseThrow().handler().run(null, args);
+    }
+
+    @Test
+    void noToolTakesAnAccountArgument() {
+        ToolBox box = tools.forIncident(incident, NOW);
+        for (var spec : box.specs()) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> props = (Map<String, Object>) spec.parametersSchema().get("properties");
+            assertFalse(props.keySet().stream().anyMatch(k -> k.toLowerCase().contains("account")),
+                    spec.name() + " must not accept an account");
+        }
+        assertEquals(List.of("get_incident", "get_host_metrics", "search_logs", "get_log_patterns",
+                "get_similar_incidents", "search_runbooks"), box.specs().stream().map(s -> s.name()).toList());
+    }
+
+    @Test
+    void everyDataToolReadsOnlyTheIncidentsStoredAccountAndHosts() throws Exception {
+        when(metrics.queryInScope(any(), any())).thenReturn(new XpMetricQueryResponse(60, List.of(), 1));
+        when(logs.searchInScope(any(), any())).thenReturn(new XpLogSearchResponse(List.of(), null, null, 1, false, null));
+        when(patterns.patternsInScope(any(), any())).thenReturn(new XpLogPatternsResponse(List.of()));
+        ToolBox box = tools.forIncident(incident, NOW);
+
+        // Even if the model passes an account, it is ignored.
+        run(box, "get_host_metrics", Map.of("accountId", 999L));
+        run(box, "search_logs", Map.of("accountId", 999L));
+        run(box, "get_log_patterns", Map.of());
+
+        ArgumentCaptor<Long> account = ArgumentCaptor.forClass(Long.class);
+        ArgumentCaptor<List<String>> hosts = ArgumentCaptor.forClass(List.class);
+        verify(scopes, atLeastOnce()).forStoredIncident(account.capture(), any(), any(), hosts.capture());
+        assertTrue(account.getAllValues().stream().allMatch(ACCOUNT::equals));
+        assertTrue(hosts.getAllValues().stream().allMatch(h -> h.equals(List.of("i-web-1"))));
+    }
+
+    @Test
+    void theWindowIsAnHourBeforeToHalfAnHourAfterOpening() throws Exception {
+        when(metrics.queryInScope(any(), any())).thenReturn(new XpMetricQueryResponse(60, List.of(), 1));
+        run(tools.forIncident(incident, NOW), "get_host_metrics", Map.of());
+        verify(scopes).forStoredIncident(eq(ACCOUNT), eq(OPENED.minusSeconds(3600)), eq(OPENED.plusSeconds(1800)), anyList());
+    }
+
+    @Test
+    void aFreshIncidentsWindowEndsNow() throws Exception {
+        when(metrics.queryInScope(any(), any())).thenReturn(new XpMetricQueryResponse(60, List.of(), 1));
+        Instant justNow = OPENED.plusSeconds(120);
+        run(tools.forIncident(incident, justNow), "get_host_metrics", Map.of());
+        verify(scopes).forStoredIncident(eq(ACCOUNT), eq(OPENED.minusSeconds(3600)), eq(justNow), anyList());
+    }
+
+    @Test
+    void logSearchAlwaysKeepsTheWarningFloorAndAddsTheModelsFilter() throws Exception {
+        XpLogRow row = new XpLogRow("id", OPENED, ACCOUNT, "us-east-1", "i-web-1", "nginx", "file",
+                XpSeverity.ERROR, "upstream timed out", Map.of(), null, null);
+        when(logs.searchInScope(any(), any())).thenReturn(new XpLogSearchResponse(List.of(row), null, null, 1, false, null));
+
+        String out = run(tools.forIncident(incident, NOW), "search_logs", Map.of("filter", "service:nginx"));
+
+        ArgumentCaptor<XpLogSearchRequest> req = ArgumentCaptor.forClass(XpLogSearchRequest.class);
+        verify(logs).searchInScope(any(), req.capture());
+        assertEquals("severity>=WARN AND (service:nginx)", req.getValue().query());
+        assertTrue(req.getValue().limit() <= SreTools.MAX_LOG_ROWS);
+        assertTrue(out.contains("upstream timed out"));
+    }
+
+    @Test
+    void metricsAreSummarisedNotSentAsRawPoints() {
+        List<Object[]> points = new ArrayList<>();
+        points.add(new Object[] {OPENED.minusSeconds(120).toEpochMilli(), 40.0});
+        points.add(new Object[] {OPENED.toEpochMilli(), 92.5});
+        points.add(new Object[] {OPENED.plusSeconds(60).toEpochMilli(), 98.0});
+        points.add(new Object[] {OPENED.plusSeconds(120).toEpochMilli(), null});
+        Map<String, Object> s = SreTools.summarise(
+                new XpMetricSeries("system.cpu.utilization", Map.of("instance_id", "i-web-1"), points, null, null), OPENED);
+
+        assertEquals(3, s.get("points"));
+        assertEquals(40.0, s.get("min"));
+        assertEquals(98.0, s.get("max"));
+        assertEquals(92.5, s.get("atIncidentOpen"));
+        assertEquals(OPENED.plusSeconds(60).toString(), s.get("peakAt"));
+        assertEquals("i-web-1", s.get("host"));
+    }
+
+    @Test
+    void similarIncidentsComeFromTheSameAccountOnly() {
+        XpIncident other = new XpIncident();
+        other.setId(3L);
+        other.setCloudAccountId(ACCOUNT);
+        other.setTitle("CPU usage above 90%");
+        other.setState("RESOLVED");
+        other.setOpenedAt(OPENED.minusSeconds(86_400));
+        other.setSummaryJson("{\"instanceIds\":[\"i-db-1\"]}");
+        when(incidents.findByCloudAccountIdIn(eq(List.of(ACCOUNT)), any())).thenReturn(new PageImpl<>(List.of(incident, other)));
+
+        List<Map<String, Object>> out = tools.similar(incident, NOW);
+
+        verify(incidents).findByCloudAccountIdIn(eq(List.of(ACCOUNT)), any());
+        assertEquals(1, out.size());
+        assertEquals("same title", out.get(0).get("match"));
+    }
+
+    @Test
+    void runbookSearchReturnsCitations() throws Exception {
+        when(grounding.search("high cpu", 3)).thenReturn(List.of(new GroundingPassage("High CPU on a host",
+                "How to check", "Run top.", "docs/xamai/playbooks/sre-high-cpu.md#how-to-check")));
+
+        String out = run(tools.forIncident(incident, NOW), "search_runbooks", Map.of("query", "high cpu"));
+
+        assertTrue(out.contains("\"citations\""));
+        assertTrue(out.contains("High CPU on a host"));
+    }
+
+    @Test
+    void isNotCreatedWhenXamPulseIsOff() {
+        new ApplicationContextRunner().withUserConfiguration(SreTools.class, SreInvestigationService.class, SreController.class)
+                .run(ctx -> assertThat(ctx).hasNotFailed()
+                        .doesNotHaveBean(SreTools.class)
+                        .doesNotHaveBean(SreInvestigationService.class)
+                        .doesNotHaveBean(SreController.class));
+    }
+}

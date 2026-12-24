@@ -53,6 +53,24 @@ public class QueryScopeFactory {
         return new QueryScope(authorised, from, to, clean(regions), clean(instances), clean(services), clean(containers));
     }
 
+    /**
+     * A scope for one incident's own account, with no signed-in user. Only for code that took the account id
+     * from a stored XamPulse incident (XamAI's automatic investigations), never from a request or a model. The
+     * time range is bounded exactly as for user queries.
+     */
+    public QueryScope forStoredIncident(Long cloudAccountId, Instant from, Instant to, List<String> instances) {
+        if (cloudAccountId == null) {
+            throw XamPulseException.invalid("An account is required.");
+        }
+        if (from == null || to == null || !to.isAfter(from)) {
+            throw XamPulseException.invalid("'to' must be after 'from'.");
+        }
+        if (Duration.between(from, to).compareTo(Duration.ofDays(props.getLimits().getMaxRangeDays())) > 0) {
+            throw XamPulseException.tooBroad(props.getLimits().getMaxRangeDays());
+        }
+        return new QueryScope(List.of(cloudAccountId), from, to, List.of(), clean(instances), List.of(), List.of());
+    }
+
     private static List<String> clean(List<String> values) {
         if (values == null || values.isEmpty()) {
             return List.of();

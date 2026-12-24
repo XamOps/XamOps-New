@@ -150,10 +150,9 @@ const SonarQubePage = lazy(() => import('./pages/SonarQubePage'));
 const AIOpsPage = lazy(() => import('./pages/AIOpsPage'));
 const AgentObservabilityPage = lazy(() => import('./pages/AgentObservabilityPage'));
 const DataOpsPage = lazy(() => import('./pages/DataOpsPage'));
-const SreDashboardPage = lazy(() => import('./pages/SreDashboardPage'));
-const SreInvestigationsPage = lazy(() => import('./pages/SreInvestigationsPage'));
-const SreInvestigationDetailPage = lazy(() => import('./pages/SreInvestigationDetailPage'));
-const SreSetupPage = lazy(() => import('./pages/SreSetupPage'));
+// SRE: XamPulse incidents with XamAI's view-only investigations. Replaces the earlier OpenSRE-based pages.
+const SreIncidentsPage = lazy(() => import('./pages/sre/SreIncidentsPage'));
+const SreIncidentDetailPage = lazy(() => import('./pages/sre/SreIncidentDetailPage'));
 const MediaOpsPage = lazy(() => import('./pages/MediaOpsPage'));
 const ComplianceOpsPage = lazy(() => import('./pages/ComplianceOpsPage'));
 const Soc2ProgramPage = lazy(() => import('./pages/Soc2ProgramPage'));
@@ -611,10 +610,12 @@ const AppContent: React.FC = () => {
                             <Route path="/dataops" element={<DataOpsPage />} />
                             <Route path="/gcp-dataops" element={<GcpDataOpsPage />} />
                             <Route path="/azure-dataops" element={<AzureDataOpsPage />} />
-                            <Route path="/sre" element={<SreDashboardPage />} />
-                            <Route path="/sre/investigations" element={<SreInvestigationsPage />} />
-                            <Route path="/sre/investigations/:id" element={<SreInvestigationDetailPage />} />
-                            <Route path="/sre/setup" element={<SreSetupPage />} />
+                            <Route path="/sre" element={<SreIncidentsPage />} />
+                            <Route path="/sre/incidents/:id" element={<SreIncidentDetailPage />} />
+                            {/* Old SRE paths (bookmarks) land on the new incident list. */}
+                            <Route path="/sre/investigations" element={<Navigate to="/sre" replace />} />
+                            <Route path="/sre/investigations/:id" element={<Navigate to="/sre" replace />} />
+                            <Route path="/sre/setup" element={<Navigate to="/sre" replace />} />
 
                             {/* MediaOps Routes */}
                             <Route path="/media-ops" element={<MediaOpsPage />} />

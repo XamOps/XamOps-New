@@ -30,7 +30,11 @@ public class LogPatternService {
     }
 
     public XpLogPatternsResponse patterns(ClientUserDetails user, XpLogPatternsRequest req) {
-        QueryScope scope = scopes.build(user, req.scope());
+        return patternsInScope(scopes.build(user, req.scope()), req);
+    }
+
+    /** Patterns within an already-authorised scope; {@code req.scope()} is ignored. */
+    public XpLogPatternsResponse patternsInScope(QueryScope scope, XpLogPatternsRequest req) {
         FilterAst filter = FilterDslParser.parse(req.query());
         int limit = req.limit() == null ? 30 : req.limit();
         boolean compare = req.compareToPrevious() == null || req.compareToPrevious();
