@@ -188,4 +188,61 @@ class SreInvestigationServiceTest {
         assertNull(SreInvestigationService.extract(
                 java.util.regex.Pattern.compile("(?im)^\\s*confidence\\s*:\\s*(high|medium|low)\\b"), "no confidence here"));
     }
+
+    // ─── Recovery after a restart (the queue is in memory) ────────
+
+    private XamaiInvestigation leftOver(String status, Instant since) {
+        XamaiInvestigation inv = new XamaiInvestigation();
+        inv.setIncidentId(7L);
+        inv.setCloudAccountId(42L);
+        inv.setStatus(status);
+        inv.setTriggerReason("AUTO");
+        inv.setCreatedAt(since);
+        if ("RUNNING".equals(status)) inv.setStartedAt(since);
+        return repo.save(inv);
+    }
+
+    @Test
+    void workLeftQueuedOrRunningByThePreviousStartRunsAgain() {
+        XamaiInvestigation lost = leftOver("RUNNING", Instant.now().minusSeconds(30));
+        when(repo.findByStatusIn(anyList())).thenReturn(List.of(lost));
+        when(agent.runTask(anyList(), any())).thenReturn(answer("Probable cause: x\nConfidence: LOW"));
+
+        service.resumeAfterRestart();
+        runQueued();
+
+        assertEquals("DONE", lost.getStatus());
+    }
+
+    @Test
+    void aStaleQueuedInvestigationIsRequeuedWhenItsIncidentIsViewed() {
+        XamaiInvestigation stale = leftOver("PENDING", Instant.now().minus(SreInvestigationService.STALE_AFTER).minusSeconds(60));
+        when(repo.findByIncidentIdIn(anyList())).thenReturn(List.of(stale));
+
+        service.backfill(List.of(7L), 5);
+
+        assertEquals(1, queued.size(), "requeued");
+    }
+
+    @Test
+    void aRecentQueuedInvestigationIsLeftAlone() {
+        XamaiInvestigation recent = leftOver("PENDING", Instant.now().minusSeconds(30));
+        when(repo.findByIncidentIdIn(anyList())).thenReturn(List.of(recent));
+
+        service.backfill(List.of(7L), 5);
+        XamaiInvestigation again = service.rerun(7L);
+
+        assertTrue(queued.isEmpty(), "a live investigation is not started twice");
+        assertEquals(recent, again);
+    }
+
+    @Test
+    void rerunRestartsAStaleOne() {
+        leftOver("RUNNING", Instant.now().minus(SreInvestigationService.STALE_AFTER).minusSeconds(60));
+
+        XamaiInvestigation again = service.rerun(7L);
+
+        assertEquals("PENDING", again.getStatus());
+        assertEquals(1, queued.size());
+    }
 }

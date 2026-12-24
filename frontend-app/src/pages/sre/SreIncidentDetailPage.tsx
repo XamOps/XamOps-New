@@ -96,20 +96,25 @@ const SreIncidentDetailPage: React.FC = () => {
         <button
           type="button"
           onClick={() => void again()}
-          disabled={requesting || busy}
+          disabled={requesting}
           className={`px-3 py-1.5 rounded-lg border text-[13px] whitespace-nowrap ${card} ${ink} disabled:opacity-50`}
         >
-          Investigate again
+          {inv ? 'Investigate again' : 'Investigate'}
         </button>
       </header>
 
       <section className={`rounded-xl border p-5 ${card}`} aria-label="Investigation">
         <div className="flex items-center justify-between">
           <h2 className={`text-[14px] font-semibold ${ink}`}>Investigation</h2>
-          <InvestigationBadge inv={inv} dark={dark} />
+          <InvestigationBadge inv={inv} dark={dark} resolved={incident.state === 'RESOLVED'} />
         </div>
 
-        {(!inv || inv.status === 'PENDING' || inv.status === 'RUNNING') && (
+        {!inv && incident.state === 'RESOLVED' && (
+          <p className={`mt-3 text-[13px] ${muted}`}>
+            This incident was resolved before XamAI looked at it. Use Investigate to run one now.
+          </p>
+        )}
+        {((!inv && incident.state !== 'RESOLVED') || inv?.status === 'PENDING' || inv?.status === 'RUNNING') && (
           <p className={`mt-3 text-[13px] ${muted}`}>
             XamAI is reading this incident's metrics, logs and history. This usually takes under a minute.
           </p>

@@ -239,3 +239,14 @@ html.dark .agent-chat__withheld {
 .agent-chat__sources-section {
   color: var(--agent-muted);
 }
+
+/* The exact log query an answer ran. Monochrome. */
+.agent-chat__logquery {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--agent-muted);
+}
+.agent-chat__logquery code {
+  color: var(--agent-ink);
+  word-break: break-all;
+}

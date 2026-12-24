@@ -133,7 +133,7 @@ const SreIncidentsPage: React.FC = () => {
                     <td className={`px-4 py-3 align-top whitespace-nowrap ${muted}`}>{formatTime(incident.openedAt)}</td>
                     <td className={`px-4 py-3 align-top ${muted}`}>{incident.state.toLowerCase()}</td>
                     <td className={`px-4 py-3 align-top ${ink}`}>
-                      <InvestigationBadge inv={investigation} dark={dark} />
+                      <InvestigationBadge inv={investigation} dark={dark} resolved={incident.state === 'RESOLVED'} />
                       {investigation?.probableCause && <div className="mt-0.5">{investigation.probableCause}</div>}
                     </td>
                   </tr>

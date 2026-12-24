@@ -14,8 +14,10 @@ export const Pill: React.FC<{ className: string; children: React.ReactNode }> = 
 );
 
 /** One-line state of an investigation, for the list and the detail header. */
-export const InvestigationBadge: React.FC<{ inv: SreInvestigation | null | undefined; dark: boolean }> = ({ inv, dark }) => {
+export const InvestigationBadge: React.FC<{ inv: SreInvestigation | null | undefined; dark: boolean; resolved?: boolean }> = ({ inv, dark, resolved }) => {
   const muted = dark ? 'text-[rgba(255,255,255,0.55)]' : 'text-[rgba(0,0,0,0.5)]';
+  // Resolved incidents are investigated only on request, so no investigation is not "queued".
+  if (!inv && resolved) return <span className={`text-[12px] ${muted}`}>Not investigated</span>;
   if (!inv || inv.status === 'PENDING') return <span className={`text-[12px] ${dark ? 'text-blue-300' : 'text-blue-700'}`}>Queued</span>;
   if (inv.status === 'RUNNING') return <span className={`text-[12px] ${dark ? 'text-blue-300' : 'text-blue-700'}`}>Investigating</span>;
   if (inv.status === 'FAILED') return <span className={`text-[12px] ${dark ? 'text-red-300' : 'text-red-700'}`}>Could not finish</span>;

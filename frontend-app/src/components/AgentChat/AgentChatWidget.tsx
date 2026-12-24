@@ -39,6 +39,22 @@ interface Message {
 }
 
 const MAX_CHARS = 2000;
+
+/** Log searches the answer ran, read from the steps, so the exact query is always on screen. */
+const LOG_TOOLS = new Set(['search_logs', 'get_log_patterns']);
+function logQueries(steps?: AgentStep[]): { query: string; minutes?: number }[] {
+  const out: { query: string; minutes?: number }[] = [];
+  for (const s of steps ?? []) {
+    if (!LOG_TOOLS.has(s.tool)) continue;
+    try {
+      const a = JSON.parse(s.arguments || '{}') as { query?: string; minutes?: number };
+      out.push({ query: a.query?.trim() || '(all lines)', minutes: typeof a.minutes === 'number' ? a.minutes : undefined });
+    } catch {
+      // arguments that are not JSON are shown in the steps list only
+    }
+  }
+  return out;
+}
 /** Earlier turns sent with each question so follow-ups ("what should we do about it?") have context. */
 const HISTORY_TURNS = 8;
 // The backend allows up to six model turns, each with a 120s read timeout; keep the client above that.
@@ -154,6 +170,12 @@ const AgentChatWidget: React.FC = () => {
                     </ol>
                   </details>
                 )}
+                {logQueries(m.steps).map((q, i) => (
+                  <div key={`q${i}`} className="agent-chat__logquery">
+                    Log query <code>{q.query}</code>
+                    {q.minutes ? <span> · last {q.minutes >= 60 && q.minutes % 60 === 0 ? `${q.minutes / 60} h` : `${q.minutes} min`}</span> : null}
+                  </div>
+                ))}
                 {m.sources && m.sources.length > 0 && (
                   <div className="agent-chat__sources">
                     <div className="agent-chat__sources-label">Sources</div>

@@ -113,6 +113,23 @@ public class SreInvestigationService {
         this.executor = executor;
     }
 
+    /** After a restart, run again what the previous process left queued or running. */
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void resumeAfterRestart() {
+        if (!enabled) return;
+        try {
+            List<XamaiInvestigation> left = investigations.findByStatusIn(List.of(Status.PENDING.name(), Status.RUNNING.name()));
+            int n = 0;
+            for (XamaiInvestigation inv : left) {
+                if (n >= 20) break; // the rest are picked up when their incidents are viewed
+                requeue(inv, "left over from the previous start");
+                n++;
+            }
+        } catch (RuntimeException e) {
+            log.warn("XamAI SRE: could not resume investigations after restart: {}", e.getMessage());
+        }
+    }
+
     @PreDestroy
     void shutdown() {
         pool.shutdownNow();
@@ -132,8 +149,14 @@ public class SreInvestigationService {
     public void backfill(List<Long> unresolvedIncidentIds, int limit) {
         if (unresolvedIncidentIds == null || unresolvedIncidentIds.isEmpty()) return;
         java.util.Set<Long> have = new java.util.HashSet<>();
-        investigations.findByIncidentIdIn(unresolvedIncidentIds).forEach(i -> have.add(i.getIncidentId()));
         int queued = 0;
+        for (XamaiInvestigation existing : investigations.findByIncidentIdIn(unresolvedIncidentIds)) {
+            have.add(existing.getIncidentId());
+            if (queued < limit && isStale(existing)) {
+                requeue(existing, "lost in a restart");
+                queued++;
+            }
+        }
         for (Long id : unresolvedIncidentIds) {
             if (queued >= limit) break;
             if (!have.contains(id) && request(id, "BACKFILL").isPresent()) {
@@ -145,7 +168,8 @@ public class SreInvestigationService {
     /** A user asked for a fresh investigation. The caller has already checked the user may see the incident. */
     public XamaiInvestigation rerun(Long incidentId) {
         XamaiInvestigation inv = investigations.findByIncidentId(incidentId).orElse(null);
-        if (inv != null && (Status.RUNNING.name().equals(inv.getStatus()) || Status.PENDING.name().equals(inv.getStatus()))) {
+        if (inv != null && !isStale(inv)
+                && (Status.RUNNING.name().equals(inv.getStatus()) || Status.PENDING.name().equals(inv.getStatus()))) {
             return inv;
         }
         if (inv != null) {
@@ -173,6 +197,31 @@ public class SreInvestigationService {
     // ─── Internals ────────────────────────────────────────────────
 
     private enum Status { PENDING, RUNNING, DONE, FAILED, SKIPPED }
+
+    /**
+     * The queue lives in memory, so a restart (every deploy) drops queued and running work. A PENDING or RUNNING row
+     * older than this is treated as lost and run again.
+     */
+    static final Duration STALE_AFTER = Duration.ofMinutes(10);
+
+    boolean isStale(XamaiInvestigation inv) {
+        if (inv == null) return false;
+        boolean waiting = Status.PENDING.name().equals(inv.getStatus()) || Status.RUNNING.name().equals(inv.getStatus());
+        Instant since = inv.getStartedAt() != null ? inv.getStartedAt() : inv.getCreatedAt();
+        return waiting && since != null && since.isBefore(clock.instant().minus(STALE_AFTER));
+    }
+
+    /** Puts a lost investigation back on the queue. */
+    private void requeue(XamaiInvestigation inv, String why) {
+        log.info("XamAI SRE: requeueing investigation {} for incident {} ({})", inv.getId(), inv.getIncidentId(), why);
+        inv.setStatus(Status.PENDING.name());
+        inv.setCreatedAt(clock.instant());
+        inv.setStartedAt(null);
+        inv.setFinishedAt(null);
+        inv.setError(null);
+        investigations.save(inv);
+        submit(inv);
+    }
 
     /** Creates the PENDING row (once per incident) and queues it. Returns empty if one already exists or SRE is off. */
     Optional<XamaiInvestigation> request(Long incidentId, String trigger) {

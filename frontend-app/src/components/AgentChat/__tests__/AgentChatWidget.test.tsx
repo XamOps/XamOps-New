@@ -87,4 +87,17 @@ describe('AgentChatWidget', () => {
       { role: 'assistant', content: 'Storage rose.' },
     ]);
   });
+
+  it('shows the exact log query an answer ran', async () => {
+    apiFetchJson.mockResolvedValue({
+      answer: 'Two systemd warnings repeated.',
+      steps: [{ tool: 'search_logs', arguments: '{"accountId":"x","query":"host:az-1 severity:>=WARN","minutes":360}', resultPreview: '{}' }],
+      stoppedEarly: false, blocked: false, protection: null, sources: [],
+    });
+    render(<AgentChatWidget />);
+    await ask('warnings on xp-test-2?');
+
+    await waitFor(() => expect(screen.getByText('host:az-1 severity:>=WARN')).toBeTruthy());
+    expect(screen.getByText(/last 6 h/)).toBeTruthy();
+  });
 });

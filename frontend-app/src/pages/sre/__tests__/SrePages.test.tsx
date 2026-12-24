@@ -74,9 +74,35 @@ describe('SRE pages', () => {
       </MemoryRouter>,
     );
     await waitFor(() => expect(screen.getByText('Investigate again')).toBeTruthy());
+    expect(screen.getByText('Investigate again').closest('button')?.hasAttribute('disabled')).toBe(false);
 
     fireEvent.click(screen.getByText('Investigate again'));
 
     await waitFor(() => expect(apiFetchJson.mock.calls.some((c) => c[0] === '/api/xamai/sre/incidents/7/investigate' && c[1]?.method === 'POST')).toBe(true));
+  });
+
+  it('labels a resolved incident without an investigation as not investigated, not queued', async () => {
+    apiFetchJson.mockResolvedValue({
+      items: [
+        { incident: { ...incident, id: 1, state: 'RESOLVED' }, investigation: null },
+        { incident: { ...incident, id: 2, state: 'OPEN' }, investigation: null },
+      ],
+      page: 0, size: 25, total: 2,
+    });
+    render(<MemoryRouter><SreIncidentsPage /></MemoryRouter>);
+
+    await waitFor(() => expect(screen.getByText('Not investigated')).toBeTruthy());
+    expect(screen.getAllByText('Queued')).toHaveLength(1);
+  });
+
+  it('offers Investigate on a resolved incident that has none', async () => {
+    apiFetchJson.mockResolvedValue({ incident: { ...incident, state: 'RESOLVED' }, investigation: null });
+    render(
+      <MemoryRouter initialEntries={['/sre/incidents/7']}>
+        <Routes><Route path="/sre/incidents/:id" element={<SreIncidentDetailPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByText(/resolved before XamAI looked at it/)).toBeTruthy());
+    expect(screen.getByRole('button', { name: 'Investigate' }).hasAttribute('disabled')).toBe(false);
   });
 });

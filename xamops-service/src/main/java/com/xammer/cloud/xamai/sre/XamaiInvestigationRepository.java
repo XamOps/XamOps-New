@@ -14,4 +14,6 @@ public interface XamaiInvestigationRepository extends JpaRepository<XamaiInvesti
     List<XamaiInvestigation> findByIncidentIdIn(Collection<Long> incidentIds);
 
     long countByCloudAccountIdAndCreatedAtAfter(Long cloudAccountId, Instant after);
+
+    List<XamaiInvestigation> findByStatusIn(Collection<String> statuses);
 }
