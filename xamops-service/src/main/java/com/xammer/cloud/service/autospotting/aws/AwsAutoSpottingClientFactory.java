@@ -146,6 +146,9 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
         return (AwsStatefulClient) statefulCache.get(key, k -> buildStateful(account, region, groupName, tg));
     }
 
+    private static final com.xammer.cloud.service.autospotting.core.audit.AuditRedactor REDACTOR =
+            new com.xammer.cloud.service.autospotting.core.audit.AuditRedactor(new com.fasterxml.jackson.databind.ObjectMapper());
+
     /** How long a read of a group's target groups is reused before the next DescribeAutoScalingGroups. */
     static final java.time.Duration TARGET_GROUP_TTL = java.time.Duration.ofMinutes(5);
 
@@ -175,9 +178,11 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
             targetGroupsLastGood.put(key, read);
             return new TargetGroupScope(read, null);
         } catch (RuntimeException e) {
-            String error = e instanceof software.amazon.awssdk.awscore.exception.AwsServiceException a && a.awsErrorDetails() != null
-                    && a.awsErrorDetails().errorCode() != null ? "AWS_" + a.awsErrorDetails().errorCode().replaceAll("[^A-Za-z0-9]", "_")
-                    .toUpperCase(java.util.Locale.ROOT) : e.getClass().getSimpleName();
+            // Only the AWS error code is kept, scrubbed by the redactor (FR-SEC-06); never the message.
+            String code = e instanceof software.amazon.awssdk.awscore.exception.AwsServiceException a && a.awsErrorDetails() != null
+                    ? REDACTOR.redactMessage(a.awsErrorDetails().errorCode()) : null;
+            String error = code != null ? "AWS_" + code.replaceAll("[^A-Za-z0-9]", "_").toUpperCase(java.util.Locale.ROOT)
+                    : e.getClass().getSimpleName();
             java.util.List<String> last = targetGroupsLastGood.getIfPresent(key);
             log.warn("could not read the target groups of {} in {} ({}); {}", groupName, region, error,
                     last == null ? "no ELB write in this session" : "using the last good list");
