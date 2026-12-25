@@ -3,8 +3,8 @@
  *
  * Labels and grouping only. Every link goes to a page that already exists, by its existing route, and each item is
  * shown under the same access check that gated its old sidebar entry: XamPulse tabs need the xampulse module and the
- * tab's xp-* key, SRE incidents need the sre module and sre-dashboard, Agent Observability needs what its CloudOps
- * entry needs. No new access keys.
+ * tab's xp-* key, SRE incidents need the sre module and sre-dashboard. No new access keys. Agent Observability is
+ * not here: it is Xammer's own agent data and stays under CloudOps > AIOps.
  */
 import { XAMPULSE_TABS, type XamPulseNavGroup, type XamPulseTab, type XamPulseTabDef } from './xampulseTabs';
 
@@ -20,7 +20,6 @@ export const XAMPULSE_NAV_GROUPS: { id: XamPulseNavGroup; label: string }[] = [
 
 /** The SRE incident list (also matched by /sre/incidents/:id). */
 export const SRE_INCIDENTS_PATH = '/sre';
-export const AGENT_OBSERVABILITY_PATH = '/aiops/agent-observability';
 const ALERTS_PATH = '/xampulse/alerts';
 
 const groupLabel = (id: XamPulseNavGroup): string => XAMPULSE_NAV_GROUPS.find((g) => g.id === id)?.label ?? id;
@@ -42,8 +41,6 @@ const OBSERVE_ORDER: XamPulseTab[] = ['overview', 'apm', 'hosts', 'containers', 
 export interface XamPulseNavAccess {
   isModuleAllowed: (moduleKey: string) => boolean;
   isTabAllowed: (tabKey: string) => boolean;
-  /** Whether CloudOps > AIOps > Agent Observability is listed for this user (AIOps visible and Kytte admits them). */
-  agentObservability: boolean;
 }
 
 export interface XamPulseNavItem {
@@ -110,15 +107,6 @@ export function visibleXamPulseNav(access: XamPulseNavAccess): XamPulseNavGroupV
   }
   if (tabAllowed(tabDef('setup'))) items.configure.push(tabItem(tabDef('setup')));
 
-  // Only inside an area the user already has: Agent Observability's own entry stays under CloudOps.
-  const hasArea = Object.values(items).some((list) => list.length > 0);
-  if (hasArea && access.agentObservability) {
-    items.reliability.push({
-      id: 'agent-observability', label: 'Agent Observability', icon: 'fas fa-satellite-dish', href: AGENT_OBSERVABILITY_PATH,
-      tooltip: "Xammer's agent traces, issues and detectors from Kytte (CloudOps > AIOps)",
-      isActive: (pathname) => pathname.startsWith(AGENT_OBSERVABILITY_PATH),
-    });
-  }
 
   return XAMPULSE_NAV_GROUPS
     .map((g) => ({ ...g, items: items[g.id] }))

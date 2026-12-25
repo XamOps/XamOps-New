@@ -35,7 +35,7 @@ describe('Command palette and the XamPulse area', () => {
     open();
     const paths = screen.getAllByRole('option').map((o) => o.textContent ?? '');
     const gate = makeXamTabGate(null);
-    const hrefs = visibleXamPulseNav({ isModuleAllowed: gate.isModuleAllowed, isTabAllowed: gate.isTabAllowed, agentObservability: true })
+    const hrefs = visibleXamPulseNav({ isModuleAllowed: gate.isModuleAllowed, isTabAllowed: gate.isTabAllowed })
       .flatMap((g) => g.items.map((i) => i.href));
     hrefs.forEach((href) => expect(paths.some((p) => p.endsWith(href)), href).toBe(true));
   });

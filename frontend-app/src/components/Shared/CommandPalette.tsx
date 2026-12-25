@@ -152,7 +152,7 @@ const COMMANDS: RouteCommand[] = [
   { path: '/xampulse/alerts?view=silences', label: 'Alert silences',  group: 'XamPulse',         icon: HiOutlineBell, keywords: 'configure xampulse alerts silences mute maintenance' },
   { path: '/xampulse/alerts?view=channels', label: 'Alert channels',  group: 'XamPulse',         icon: HiOutlineBell, keywords: 'configure xampulse alerts channels slack teams webhook email' },
   { path: '/xampulse/insights',   label: 'XamPulse Insights',         group: 'XamPulse',         icon: HiOutlineSearch, keywords: 'reliability forecast anomaly what changed' },
-  { path: '/aiops/agent-observability', label: 'Agent Observability', group: 'XamPulse',        icon: HiOutlineLightningBolt, keywords: 'reliability aiops kytte agent traces issues detectors' },
+  { path: '/aiops/agent-observability', label: 'Agent Observability', group: 'DevOps & Tools',        icon: HiOutlineLightningBolt, keywords: 'reliability aiops kytte agent traces issues detectors' },
   { path: '/xampulse/setup',      label: 'XamPulse Setup & Storage',  group: 'XamPulse',         icon: HiOutlineCog, keywords: 'configure connect onboarding s3 retention trust' },
   // Settings & Profile
   { path: '/tickets',             label: 'Support Tickets',           group: 'Settings',         icon: HiOutlineDocumentText },

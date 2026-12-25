@@ -135,9 +135,6 @@ const Sidebar: React.FC = () => {
   const xamPulseGroups = visibleXamPulseNav({
     isModuleAllowed: isXamModuleAllowed,
     isTabAllowed: isXamTabAllowed,
-    // Its second link (Reliability) is mounted only while the area is open, so the folded sidebar holds one
-    // Agent Observability link, the CloudOps one, as before.
-    agentObservability: showsAiops && kytteAccess === true && openDropdown === 'xampulse',
   });
   const [accountSelectorOpen, setAccountSelectorOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);

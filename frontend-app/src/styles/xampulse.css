@@ -99,7 +99,7 @@
 .xp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .xp-shell { min-height: 100vh; }
-.xp-main { padding: var(--xp-s5) 28px 48px; max-width: 1480px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.xp-main { padding: var(--xp-s5) 28px 48px; display: flex; flex-direction: column; gap: 20px; }
 
 /* ---------- top bar ---------- */
 .xp-demo { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 6px var(--xp-s5); font-size: 12px; font-weight: 500;

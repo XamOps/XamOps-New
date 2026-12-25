@@ -51,7 +51,7 @@ afterEach(() => { vi.restoreAllMocks(); sessionStorage.clear(); });
 describe('Sidebar XamPulse area', () => {
   it('lists the four groups for a full-access user, and no separate SRE section', async () => {
     renderAt('/xampulse/overview');
-    await waitFor(() => expect(screen.getByRole('group', { name: 'Reliability' })).toHaveTextContent('Agent Observability'));
+    await waitFor(() => expect(groupNames()).toEqual(['Observe', 'Respond', 'Reliability', 'Configure']));
     expect(groupNames()).toEqual(['Observe', 'Respond', 'Reliability', 'Configure']);
     expect(groupItems('Observe')).toEqual([
       ['Overview', '/xampulse/overview'], ['Services', '/xampulse/apm'], ['Hosts', '/xampulse/hosts'],
@@ -59,7 +59,7 @@ describe('Sidebar XamPulse area', () => {
       ['Infrastructure', '/xampulse/infrastructure'],
     ]);
     expect(groupItems('Respond')).toEqual([['Incidents', '/sre']]);
-    expect(groupItems('Reliability')).toEqual([['Insights', '/xampulse/insights'], ['Agent Observability', '/aiops/agent-observability']]);
+    expect(groupItems('Reliability')).toEqual([['Insights', '/xampulse/insights']]);
     expect(groupItems('Configure')).toEqual([
       ['Alert rules', '/xampulse/alerts?view=rules'], ['Silences', '/xampulse/alerts?view=silences'],
       ['Channels', '/xampulse/alerts?view=channels'], ['Setup', '/xampulse/setup'],
@@ -121,10 +121,13 @@ describe('Sidebar XamPulse area', () => {
     expect(area()).not.toBeInTheDocument();
   });
 
-  it('lists Agent Observability under Reliability only when the Kytte proxy admits the user', async () => {
-    kytteStatus = 403;
+  it('never lists Agent Observability in the XamPulse area, even when Kytte admits the user', async () => {
+    kytteStatus = 200;
     renderAt('/xampulse/insights');
     await waitFor(() => expect(vi.mocked(window.fetch).mock.calls.some((c) => String(c[0]).includes('/api/xamops/kytte/'))).toBe(true));
     await waitFor(() => expect(groupItems('Reliability')).toEqual([['Insights', '/xampulse/insights']]));
+    for (const name of groupNames()) {
+      expect(within(screen.getByRole('group', { name: name ?? '' })).queryByRole('link', { name: 'Agent Observability' })).not.toBeInTheDocument();
+    }
   });
 });
