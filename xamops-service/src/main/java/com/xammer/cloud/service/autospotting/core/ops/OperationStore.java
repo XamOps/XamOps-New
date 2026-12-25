@@ -175,6 +175,11 @@ public class OperationStore {
     /**
      * A RUNNING op whose runner lost the group lease: set it WAITING (BACKOFF) and due now, so the next holder claims
      * it. Guarded by {@code status = 'RUNNING'}, so a row another holder already moved on is left alone.
+     *
+     * <p>Safe only because {@link #claimForRun} is the one way into RUNNING (it accepts QUEUED or WAITING, see
+     * {@code SpotOperationRepository.claimForRun}): a RUNNING row is always this runner's own claim, and every
+     * {@code park} in the runner returns at once. A future resume path that set RUNNING without the claim could have
+     * a live op flipped to WAITING here; {@code OperationStoreRequeueIT} pins the guard.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean requeueAfterLeaseLoss(java.util.UUID operationId) {
