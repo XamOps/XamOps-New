@@ -1,0 +1,180 @@
+import { xamPulseHostPath, xamPulsePath } from '../../constants/xampulseTabs';
+import { isInProgress, SreIncident, SreInvestigation } from './sreApi';
+
+/** The list's default filter: every incident that still needs someone (sent as one comma-separated state). */
+export const ACTIVE_STATES = 'OPEN,ACKED,SNOOZED';
+
+export type ChipTone = 'red' | 'blue' | 'green' | 'amber' | 'grey';
+
+/** One chip per state: red open, blue acknowledged, green resolved, amber snoozed, grey no data. */
+export const stateChip = (state: string | null | undefined): { label: string; tone: ChipTone } => {
+  switch ((state || '').toUpperCase()) {
+    case 'OPEN': return { label: 'Open', tone: 'red' };
+    case 'ACKED': return { label: 'Acknowledged', tone: 'blue' };
+    case 'RESOLVED': return { label: 'Resolved', tone: 'green' };
+    case 'SNOOZED': return { label: 'Snoozed', tone: 'amber' };
+    default: return { label: 'No data', tone: 'grey' };
+  }
+};
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** A short duration: "under a minute", "12m", "3h 5m", "2d 4h". */
+export const formatDuration = (ms: number): string => {
+  const v = Math.max(0, ms);
+  if (v < MINUTE) return 'under a minute';
+  if (v < HOUR) return `${Math.floor(v / MINUTE)}m`;
+  if (v < DAY) {
+    const m = Math.floor((v % HOUR) / MINUTE);
+    return `${Math.floor(v / HOUR)}h${m ? ` ${m}m` : ''}`;
+  }
+  const h = Math.floor((v % DAY) / HOUR);
+  return `${Math.floor(v / DAY)}d${h ? ` ${h}h` : ''}`;
+};
+
+/** How long an incident has been open, or how long it took to close. */
+export const ageText = (incident: Pick<SreIncident, 'state' | 'openedAt' | 'resolvedAt'>, nowMs: number): string => {
+  const opened = Date.parse(incident.openedAt);
+  if (incident.state === 'RESOLVED') {
+    const resolved = incident.resolvedAt ? Date.parse(incident.resolvedAt) : NaN;
+    if (Number.isNaN(resolved) || Number.isNaN(opened)) return 'resolved';
+    return `closed in ${formatDuration(resolved - opened)}`;
+  }
+  if (Number.isNaN(opened)) return 'open';
+  return `open ${formatDuration(nowMs - opened)}`;
+};
+
+/** The investigation's status in words, with the time it applies to. */
+export const investigationStatus = (inv: SreInvestigation | null | undefined, resolved: boolean): { label: string; at: string | null } => {
+  if (!inv && resolved) return { label: 'Not investigated', at: null };
+  if (!inv || inv.status === 'PENDING') return { label: 'Queued', at: null };
+  if (inv.status === 'RUNNING') return { label: 'Running', at: inv.startedAt ?? null };
+  if (inv.status === 'DONE') return { label: inv.probableCause ? 'Done' : 'Inconclusive', at: inv.finishedAt ?? null };
+  if (inv.status === 'FAILED') return { label: 'Failed', at: inv.finishedAt ?? null };
+  return { label: 'Skipped', at: inv.finishedAt ?? null };
+};
+
+const hasCause = (inv: SreInvestigation | null | undefined): boolean => !!inv && inv.status === 'DONE' && !!inv.probableCause;
+
+/** One plain sentence saying what a person should do next, from the incident's real state. */
+export const nextStep = (incident: Pick<SreIncident, 'state'>, inv: SreInvestigation | null | undefined): string => {
+  if (incident.state === 'RESOLVED') return 'Nothing to do. This incident is resolved.';
+  if (incident.state === 'OPEN' || incident.state === 'SNOOZED') return 'Acknowledge this incident so others know someone is on it.';
+  if (isInProgress(inv)) return "Wait for XamAI. It is reading this incident's metrics, logs and history.";
+  if (hasCause(inv)) return 'Read the probable cause and act on it, then resolve the incident.';
+  return 'XamAI did not find a cause. Check the signals, or use Investigate again.';
+};
+
+export type StepStatus = 'done' | 'current' | 'todo' | 'unavailable';
+export interface ProgressStep { id: string; label: string; status: StepStatus }
+
+/** Signal → Alert → Incident → Root cause → Fix → Postmortem. Fix and Postmortem have no data, so are never done. */
+export const progressSteps = (incident: Pick<SreIncident, 'state'>, inv: SreInvestigation | null | undefined): ProgressStep[] => {
+  const resolved = incident.state === 'RESOLVED';
+  const handled = incident.state === 'ACKED' || resolved;
+  let rootCause: StepStatus = 'todo';
+  if (hasCause(inv)) rootCause = 'done';
+  else if (!resolved && isInProgress(inv)) rootCause = 'current';
+  return [
+    { id: 'signal', label: 'Signal', status: 'done' },
+    { id: 'alert', label: 'Alert', status: 'done' },
+    { id: 'incident', label: 'Incident', status: handled ? 'done' : 'current' },
+    { id: 'rootCause', label: 'Root cause', status: rootCause },
+    { id: 'fix', label: 'Fix', status: 'unavailable' },
+    { id: 'postmortem', label: 'Postmortem', status: 'unavailable' },
+  ];
+};
+
+export interface TimelineEntry { ts: string; kind: string; text: string }
+export type TimelineRow =
+  | { type: 'event'; entry: TimelineEntry }
+  | { type: 'folded'; kind: string; headline: string; count: number; firstTs: string; lastTs: string; entries: TimelineEntry[] };
+
+const FOLDABLE = new Set(['FIRING', 'RECOVERED']);
+const headlineOf = (text: string): string => (text || '').split(': ')[0];
+
+/**
+ * Folds repeated alert events into one row. Only FIRING and RECOVERED fold, grouped by kind and the text before
+ * the first ": " (the rule and host); any other event (state changes, comments) is its own row and splits groups.
+ */
+export const foldTimeline = (entries: TimelineEntry[] | null | undefined): TimelineRow[] => {
+  type Group = { kind: string; headline: string; entries: TimelineEntry[] };
+  const out: (TimelineRow | Group)[] = [];
+  let segment = new Map<string, Group>();
+  for (const entry of entries ?? []) {
+    if (!FOLDABLE.has(entry.kind)) {
+      out.push({ type: 'event', entry });
+      segment = new Map();
+      continue;
+    }
+    const headline = headlineOf(entry.text);
+    const key = `${entry.kind}\u0000${headline}`;
+    const group = segment.get(key);
+    if (group) {
+      group.entries.push(entry);
+    } else {
+      const g: Group = { kind: entry.kind, headline, entries: [entry] };
+      segment.set(key, g);
+      out.push(g);
+    }
+  }
+  return out.map((r): TimelineRow => {
+    if ('type' in r) return r;
+    if (r.entries.length === 1) return { type: 'event', entry: r.entries[0] };
+    return {
+      type: 'folded', kind: r.kind, headline: r.headline, count: r.entries.length,
+      firstTs: r.entries[0].ts, lastTs: r.entries[r.entries.length - 1].ts, entries: r.entries,
+    };
+  });
+};
+
+const clock = (d: Date): string => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+/** "Host down is firing on web-1, 5 times between 08:16 and 12:08" (dates added when the days differ). */
+export const foldedLabel = (row: Extract<TimelineRow, { type: 'folded' }>): string => {
+  const a = new Date(row.firstTs);
+  const b = new Date(row.lastTs);
+  const sameDay = a.toDateString() === b.toDateString();
+  const first = sameDay ? clock(a) : `${a.toLocaleDateString()} ${clock(a)}`;
+  const last = sameDay ? clock(b) : `${b.toLocaleDateString()} ${clock(b)}`;
+  return `${row.headline}, ${row.count} times between ${first} and ${last}`;
+};
+
+/** The bullet lines of the report's "Evidence:" section, stopping at the next "Heading words:" line. */
+export const parseEvidence = (report: string | null | undefined): string[] => {
+  if (!report) return [];
+  const lines = report.split(/\r?\n/);
+  const start = lines.findIndex((l) => /^\s*\**\s*evidence\s*\**\s*:/i.test(l));
+  if (start < 0) return [];
+  const out: string[] = [];
+  for (const raw of lines.slice(start + 1)) {
+    const l = raw.trim();
+    if (/^\**[A-Z][A-Za-z]*( [A-Za-z]+)*\**\s*:/.test(l)) break;
+    const m = /^[-*•]\s+(.*)$/.exec(l);
+    if (m && m[1].trim()) out.push(m[1].trim());
+  }
+  return out;
+};
+
+const MAX_WINDOW_MS = 7 * DAY;
+
+/** The time range to chart: 30 minutes before it opened to 15 minutes after it closed (or now), at most 7 days. */
+export const incidentWindow = (
+  incident: Pick<SreIncident, 'state' | 'openedAt' | 'resolvedAt'>, nowMs: number,
+): { from: string; to: string; fromMs: number; toMs: number } => {
+  const opened = Date.parse(incident.openedAt);
+  const resolved = incident.state === 'RESOLVED' && incident.resolvedAt ? Date.parse(incident.resolvedAt) : NaN;
+  const end = Number.isNaN(resolved) ? nowMs : Math.min(resolved + 15 * MINUTE, nowMs);
+  const toMs = Math.ceil(end / MINUTE) * MINUTE;
+  let fromMs = Math.floor(((Number.isNaN(opened) ? nowMs : opened) - 30 * MINUTE) / MINUTE) * MINUTE;
+  if (toMs - fromMs > MAX_WINDOW_MS) fromMs = toMs - MAX_WINDOW_MS;
+  return { from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString(), fromMs, toMs };
+};
+
+/** Links to XamPulse Logs (filtered to the host) and the host page, both for the incident window. */
+export const signalLinks = (instanceId: string, accountId: number, win: { from: string; to: string }): { logs: string; host: string } => ({
+  logs: xamPulsePath('logs', `?${new URLSearchParams({ q: `instance:${instanceId}`, from: win.from, to: win.to })}`),
+  host: xamPulseHostPath(instanceId, accountId, `?${new URLSearchParams({ from: win.from, to: win.to })}`),
+});

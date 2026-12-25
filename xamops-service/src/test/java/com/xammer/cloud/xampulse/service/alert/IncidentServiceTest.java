@@ -141,6 +141,26 @@ class IncidentServiceTest {
     }
 
     @Test
+    void listAcceptsACommaSeparatedStateList() {
+        XpIncident incident = listedIncident(12L, 7L, "ACKED", Instant.parse("2026-12-07T09:01:00Z"));
+        when(incidents.findByCloudAccountIdInAndStateIn(
+                eq(List.of(7L)), eq(List.of("OPEN", "ACKED", "SNOOZED")), any(Pageable.class)))
+                .thenAnswer(invocation -> new PageImpl<>(List.of(incident), invocation.getArgument(2), 1));
+
+        var result = service.list(user, List.of(7L), "open, acked,snoozed,open", null, null, 0, 10);
+
+        assertEquals(1, result.total());
+        verify(incidents).findByCloudAccountIdInAndStateIn(
+                eq(List.of(7L)), eq(List.of("OPEN", "ACKED", "SNOOZED")), any(Pageable.class));
+    }
+
+    @Test
+    void listRejectsAnUnknownStateInTheList() {
+        assertThrows(XamPulseException.class, () -> service.list(user, List.of(7L), "open,bogus", null, null, 0, 10));
+        verifyNoInteractions(incidents);
+    }
+
+    @Test
     void listRejectsIncompleteOrReversedTimeBounds() {
         Instant from = Instant.parse("2026-12-07T09:00:00Z");
         Instant to = Instant.parse("2026-12-07T10:00:00Z");

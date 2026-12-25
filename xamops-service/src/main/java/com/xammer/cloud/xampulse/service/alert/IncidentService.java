@@ -80,25 +80,31 @@ public class IncidentService {
         if ((from == null) != (to == null) || (from != null && !to.isAfter(from))) {
             throw XamPulseException.invalid("Choose a valid incident time range.");
         }
-        String normalisedState = null;
-        if (state != null && !state.isBlank()) {
-            normalisedState = state.toUpperCase(Locale.ROOT);
-            if (!Set.of("OPEN", "ACKED", "SNOOZED", "RESOLVED").contains(normalisedState)) {
-                throw XamPulseException.invalid("Unknown state.");
+        // One state or a comma-separated list ("OPEN,ACKED,SNOOZED"); empty means every state.
+        LinkedHashSet<String> wanted = new LinkedHashSet<>();
+        if (state != null) {
+            for (String part : state.split(",")) {
+                String s = part.trim().toUpperCase(Locale.ROOT);
+                if (s.isEmpty()) continue;
+                if (!Set.of("OPEN", "ACKED", "SNOOZED", "RESOLVED").contains(s)) {
+                    throw XamPulseException.invalid("Unknown state.");
+                }
+                wanted.add(s);
             }
         }
+        List<String> states = List.copyOf(wanted);
         PageRequest pr = PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size <= 0 ? PAGE_SIZE : size, PAGE_SIZE)),
                 Sort.by(Sort.Direction.DESC, "openedAt").and(Sort.by(Sort.Direction.DESC, "id")));
         org.springframework.data.domain.Page<XpIncident> res;
-        if (from == null && normalisedState == null) {
+        if (from == null && states.isEmpty()) {
             res = incidents.findByCloudAccountIdIn(ids, pr);
         } else if (from == null) {
-            res = incidents.findByCloudAccountIdInAndStateIn(ids, List.of(normalisedState), pr);
-        } else if (normalisedState == null) {
+            res = incidents.findByCloudAccountIdInAndStateIn(ids, states, pr);
+        } else if (states.isEmpty()) {
             res = incidents.findByCloudAccountIdInAndOpenedAtGreaterThanEqualAndOpenedAtLessThan(ids, from, to, pr);
         } else {
             res = incidents.findByCloudAccountIdInAndStateInAndOpenedAtGreaterThanEqualAndOpenedAtLessThan(
-                    ids, List.of(normalisedState), from, to, pr);
+                    ids, states, from, to, pr);
         }
         return new XpPage<>(res.getContent().stream().map(i -> toDto(i, false)).toList(), res.getNumber(), res.getSize(), res.getTotalElements());
     }

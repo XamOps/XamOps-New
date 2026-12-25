@@ -1,5 +1,6 @@
 import React from 'react';
 import type { SreInvestigation } from './sreApi';
+import { ChipTone, stateChip } from './sreModel';
 
 /** Colour only for meaning: red failure/critical, amber attention, blue in progress, green done. */
 export const severityClass = (severity: string, dark: boolean): string => {
@@ -33,4 +34,18 @@ export const formatTime = (iso?: string | null): string => {
   if (!iso) return '';
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+};
+
+const TONE: Record<ChipTone, [string, string]> = {
+  red: ['text-red-700 border-red-200 bg-red-50', 'text-red-300 border-red-800 bg-[rgba(248,113,113,0.1)]'],
+  blue: ['text-blue-700 border-blue-200 bg-blue-50', 'text-blue-300 border-blue-800 bg-[rgba(96,165,250,0.1)]'],
+  green: ['text-green-700 border-green-200 bg-green-50', 'text-green-300 border-green-800 bg-[rgba(74,222,128,0.1)]'],
+  amber: ['text-amber-700 border-amber-200 bg-amber-50', 'text-amber-300 border-amber-800 bg-[rgba(251,191,36,0.1)]'],
+  grey: ['text-[rgba(0,0,0,0.6)] border-[rgba(0,0,0,0.15)]', 'text-[rgba(255,255,255,0.7)] border-[rgba(255,255,255,0.2)]'],
+};
+
+/** The incident's state as one coloured chip. */
+export const StateChip: React.FC<{ state: string | null | undefined; dark: boolean }> = ({ state, dark }) => {
+  const { label, tone } = stateChip(state);
+  return <Pill className={TONE[tone][dark ? 1 : 0]}>{label}</Pill>;
 };

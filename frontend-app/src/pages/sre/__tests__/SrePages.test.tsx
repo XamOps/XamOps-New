@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
@@ -6,6 +6,14 @@ const apiFetchJson = vi.fn();
 vi.mock('../../../utils/apiClient', () => ({ apiFetchJson: (...a: unknown[]) => apiFetchJson(...a) }));
 vi.mock('../../../contexts/AccountContext', () => ({ useAccounts: () => ({ selectedAccountIds: ['904f8213-cabb-4591-b6e4-2cb80ac93158'] }) }));
 vi.mock('../../../contexts/ThemeContext', () => ({ useTheme: () => ({ theme: 'light' }) }));
+const useIncident = vi.fn();
+const useHostSummary = vi.fn();
+vi.mock('../../../hooks/xampulse/useXamPulseQueries', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../hooks/xampulse/useXamPulseQueries')>()),
+  useXpAccounts: () => ({ data: [{ cloudAccountId: 42, name: 'Prod', state: 'CONNECTED', demo: false }] }),
+  useIncident: (...a: unknown[]) => useIncident(...a),
+  useHostSummary: (...a: unknown[]) => useHostSummary(...a),
+}));
 
 import SreIncidentsPage from '../SreIncidentsPage';
 import SreIncidentDetailPage from '../SreIncidentDetailPage';
@@ -16,6 +24,12 @@ const incident = {
   timeline: [{ ts: '2026-12-24T10:00:00Z', kind: 'OPENED', text: 'CPU 96% on i-web-1' }],
 };
 
+beforeEach(() => {
+  useIncident.mockReset();
+  useIncident.mockReturnValue({ data: undefined, isLoading: true, error: null });
+  useHostSummary.mockReset();
+  useHostSummary.mockReturnValue({ data: undefined, isLoading: true, error: null });
+});
 describe('SRE pages', () => {
   beforeEach(() => apiFetchJson.mockReset());
 
@@ -28,9 +42,71 @@ describe('SRE pages', () => {
 
     await waitFor(() => expect(screen.getByText('A cron job saturated CPU.')).toBeTruthy());
     expect(screen.getByText('Done, medium confidence')).toBeTruthy();
-    expect(apiFetchJson.mock.calls[0][0]).toBe('/api/xamai/sre/incidents?accountId=904f8213-cabb-4591-b6e4-2cb80ac93158&page=0');
+    expect(apiFetchJson.mock.calls[0][0]).toBe('/api/xamai/sre/incidents?accountId=904f8213-cabb-4591-b6e4-2cb80ac93158&page=0&state=OPEN%2CACKED%2CSNOOZED');
   });
 
+  it('defaults to unresolved incidents and the All tab sends no state', async () => {
+    apiFetchJson.mockResolvedValue({ items: [], page: 0, size: 25, total: 0 });
+    render(<MemoryRouter><SreIncidentsPage /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByText(/No incidents for this account/)).toBeTruthy());
+    expect(screen.getByRole('tab', { name: 'Unresolved' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+    await waitFor(() => expect(apiFetchJson.mock.calls).toHaveLength(2));
+    expect(apiFetchJson.mock.calls[1][0]).not.toContain('state=');
+  });
+  it('shows the owner, the account name and the state with its age', async () => {
+    apiFetchJson.mockResolvedValue({
+      items: [
+        { incident: { ...incident, id: 1, title: 'Disk full' }, investigation: null },
+        { incident: { ...incident, id: 2, title: 'Host down', state: 'ACKED', ackBy: 'alice' }, investigation: null },
+      ],
+      page: 0, size: 25, total: 2,
+    });
+    render(<MemoryRouter><SreIncidentsPage /></MemoryRouter>);
+    expect(await screen.findByText('Unassigned')).toBeTruthy();
+    expect(screen.getByText('alice')).toBeTruthy();
+    expect(screen.getAllByText('Prod')).toHaveLength(2);
+    const table = within(screen.getByRole('table'));
+    expect(table.getByText('Open')).toBeTruthy();
+    expect(table.getByText('Acknowledged')).toBeTruthy();
+    expect(screen.getAllByText(/^open /)).toHaveLength(2);
+  });
+  it('expands a row to show its folded events without leaving the list', async () => {
+    apiFetchJson.mockResolvedValue({ items: [{ incident, investigation: null }], page: 0, size: 25, total: 1 });
+    useIncident.mockReturnValue({
+      data: {
+        ...incident,
+        timeline: [
+          { ts: '2026-12-24T10:00:00Z', kind: 'OPENED', text: 'Opened' },
+          { ts: '2026-12-24T10:01:00Z', kind: 'FIRING', text: 'Host down is firing on i-web-1: 0. x' },
+          { ts: '2026-12-24T10:02:00Z', kind: 'FIRING', text: 'Host down is firing on i-web-1: 0. y' },
+          { ts: '2026-12-24T10:03:00Z', kind: 'FIRING', text: 'Host down is firing on i-web-1: 0. z' },
+        ],
+      },
+      isLoading: false, error: null,
+    });
+    render(
+      <MemoryRouter initialEntries={['/sre']}>
+        <Routes>
+          <Route path="/sre" element={<SreIncidentsPage />} />
+          <Route path="/sre/incidents/:id" element={<p>Incident page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const toggle = await screen.findByRole('button', { name: `Show events for ${incident.title}` });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(await screen.findByText(/Host down is firing on i-web-1, 3 times between/)).toBeTruthy();
+    expect(useIncident).toHaveBeenCalledWith(7);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.queryByText('Incident page')).toBeNull();
+  });
+  it('points an empty list to the XamPulse alert rules', async () => {
+    apiFetchJson.mockResolvedValue({ items: [], page: 0, size: 25, total: 0 });
+    render(<MemoryRouter><SreIncidentsPage /></MemoryRouter>);
+    const link = await screen.findByRole('link', { name: 'Set up alert rules' });
+    expect(link.getAttribute('href')).toBe('/xampulse/alerts?view=rules');
+  });
   it('filters by state', async () => {
     apiFetchJson.mockResolvedValue({ items: [], page: 0, size: 25, total: 0 });
     render(<MemoryRouter><SreIncidentsPage /></MemoryRouter>);

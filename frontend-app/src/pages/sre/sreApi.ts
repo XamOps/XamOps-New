@@ -23,6 +23,7 @@ export interface SreInvestigation {
   probableCause?: string | null;
   confidence?: 'HIGH' | 'MEDIUM' | 'LOW' | null;
   error?: string | null;
+  startedAt?: string | null;
   finishedAt?: string | null;
   report?: string | null;
   steps?: { tool: string; arguments: string; withheld?: boolean }[];
