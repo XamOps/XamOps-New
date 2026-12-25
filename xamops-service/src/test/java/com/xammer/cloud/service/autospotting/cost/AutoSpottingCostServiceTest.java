@@ -327,6 +327,16 @@ class AutoSpottingCostServiceTest {
         assertThat(today.reason()).isEqualTo("1 instance with no recorded type");
         assertThat(today.totalHours()).isEqualByComparingTo("12");
     }
+    /** F9 limits the forecast (current savings USD 0 while in fallback); hours that already ran on Spot stay realised. */
+    @Test
+    void aGroupNowInFallbackKeepsTheSpotHoursThatAlreadyRanInTheRealisedTotal() {
+        SpotGroup fb = group("ap-south-1/sf", Provider.AWS, LINUX);
+        fb.setConfigMode(com.xammer.cloud.domain.autospotting.ConfigMode.FALLBACK);
+        CostViewDto v = view(List.of(fb), List.of(
+                run(fb, "i-1", "c5a.large", "ap-south-1a", "spot", "2026-12-23T00:00:00Z", "2026-12-23T10:00:00Z")));
+        assertThat(v.groups()).extracting(CostViewDto.GroupCost::groupId).containsExactly(fb.getId());
+        assertMoney(v.account().get(CostViewDto.MONTH_TO_DATE).saved(), "0.60");
+    }
     @Test
     void aNeverManagedGroupAndAnUnmanagedGroupAreNotGroupsAtAll() {
         SpotGroup ok = group("ap-south-1/web", Provider.AWS, LINUX);

@@ -27,7 +27,7 @@ public final class LaunchFailureReasons {
 
     static {
         add("SPOT_NO_CAPACITY", Bucket.AWS_CAPACITY, "AWS had no Spot capacity for this request");
-        add("SPOT_PRICE_TOO_LOW", Bucket.AWS_CAPACITY, "The maximum Spot price is lower than the current Spot price");
+        add("SPOT_PRICE_TOO_LOW", Bucket.SETUP, "The maximum Spot price is lower than the current Spot price");
         add("INSUFFICIENT_INSTANCE_CAPACITY", Bucket.AWS_CAPACITY, "AWS had no capacity of this instance type in the zone");
         add("CAPACITY_RESERVATION_EMPTY", Bucket.AWS_CAPACITY, "The capacity reservation had no capacity left");
         add("SPOT_INSTANCE_LIMIT_EXCEEDED", Bucket.SETUP, "The account's Spot instance limit was reached");

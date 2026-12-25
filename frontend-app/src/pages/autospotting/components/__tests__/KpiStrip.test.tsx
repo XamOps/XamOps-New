@@ -130,6 +130,12 @@ describe('KpiStrip savings summary', () => {
     render(<KpiStrip rows={rows} partial={false} />);
     expect(screen.getByText('1 group')).toBeInTheDocument();
   });
+  it('says so when the saved figure includes groups removed from AWS', () => {
+    const v = costView();
+    v.groups = [{ groupId: 'g-9', groupKey: 'r/gone', periods: costView().account, removed: true } as any];
+    render(<KpiStrip rows={[row({ state: 'ACTIVE', managed: true })]} partial={false} cost={{ data: v }} />);
+    expect(screen.getByTestId('removed-note')).toHaveTextContent('removed from AWS');
+  });
   it('F9: a group paused from fallback saves USD 0 and is left out of the total', () => {
     const rows = [
       row({ id: 'g-1', name: 'sf', state: 'PAUSED', managed: true, monthlySavings: 29.86, stateView: { state: 'PAUSED', configMode: 'MANAGED', inFallback: true, pausedFromState: 'FALLBACK', pauseReason: 'DRIFT', lastOperationId: null } }),

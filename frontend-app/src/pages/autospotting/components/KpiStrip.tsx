@@ -203,6 +203,11 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ rows: allRows, partial, accr
           {expectedPaused !== null && ` ${expectedBackOnSpot(formatMoney(expectedPaused, 'USD'))} (not included).`}
         </p>
       )}
+      {cost && (cost.data?.groups ?? []).some(g => g.removed) && (
+        <p className={`mt-3 text-[11px] ${MUTED}`} data-testid="removed-note">
+          What you save includes Spot hours of groups since removed from AWS. The forecast and the group count leave them out.
+        </p>
+      )}
       <p className={`mt-3 text-[11px] ${MUTED}`} data-testid="cost-explanation">
         {cost ? COST_EXPLANATION : 'A forecast of what the groups listed could save each month on Spot. It is not what you saved so far.'}
       </p>
