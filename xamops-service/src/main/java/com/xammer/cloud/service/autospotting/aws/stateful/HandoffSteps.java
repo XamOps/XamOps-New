@@ -1165,6 +1165,9 @@ final class HandoffSteps {
         }
     }
 
+    /** Target states in which a target is (or is about to be) served by its load balancer. */
+    static final java.util.Set<String> SERVING = java.util.Set.of("initial", "healthy", "unhealthy", "unavailable");
+
     /** REJOIN_DONOR (compensation of F-1): a donor that keeps its volume goes back into the group's target groups. */
     static final class RejoinDonor extends HandoffStep {
         RejoinDonor(HandoffEnv env) {
@@ -1190,12 +1193,18 @@ final class HandoffSteps {
             }
             int registered = 0;
             for (String tg : targetGroups(env)) {
-                if (!registrations(env, tg, d).isEmpty()) {
+                var regs = registrations(env, tg, d);
+                // A draining or absent target is not serving: register it again (ELB accepts RegisterTargets while a
+                // target drains). Review #1: a draining donor used to count as joined and was left out for good.
+                if (regs.stream().anyMatch(r -> r.targetHealth() != null && SERVING.contains(r.targetHealth().stateAsString()))) {
                     continue;
                 }
+                var targets = regs.isEmpty()
+                        ? List.of(software.amazon.awssdk.services.elasticloadbalancingv2.model.TargetDescription.builder().id(d).build())
+                        : regs.stream().map(r -> r.target()).toList();
                 ctx.leaseHandle().assertHeld(ctx.callTimeout());
                 env.aws.registerTargets(software.amazon.awssdk.services.elasticloadbalancingv2.model.RegisterTargetsRequest.builder()
-                        .targetGroupArn(tg).targets(t -> t.id(d)).build());
+                        .targetGroupArn(tg).targets(targets).build());
                 registered++;
             }
             return done("{\"registered\":" + registered + "}");

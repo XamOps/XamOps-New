@@ -379,6 +379,40 @@ class HandoffStepsTest {
     }
 
     @Test
+    void aDonorStillDrainingWhenTheMoveIsUndoneIsRegisteredAgain() {
+        // Review #1: DRAIN_DONOR's wait (120 s) is shorter than the default deregistration delay (300 s), so an undo can
+        // find the donor 'draining'. It must be registered again, or ELB drops it for good when the delay ends.
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        oneTargetGroup(f, "300");
+        when(f.aws.describeTargetHealth(any())).thenReturn(health("draining"));
+        StepOutcome o = new HandoffSteps.RejoinDonor(f.env).execute(f.ctx(101));
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("\"registered\":1");
+        org.mockito.ArgumentCaptor<software.amazon.awssdk.services.elasticloadbalancingv2.model.RegisterTargetsRequest> cap =
+                org.mockito.ArgumentCaptor.forClass(software.amazon.awssdk.services.elasticloadbalancingv2.model.RegisterTargetsRequest.class);
+        verify(f.aws).registerTargets(cap.capture());
+        assertThat(cap.getValue().targets()).singleElement().satisfies(t -> {
+            assertThat(t.id()).isEqualTo("i-donor");
+            assertThat(t.port()).isEqualTo(8080);
+        });
+    }
+
+    @Test
+    void aDonorAlreadyServingIsNotRegisteredTwice() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        oneTargetGroup(f, "300");
+        for (String state : List.of("initial", "healthy", "unhealthy", "unavailable")) {
+            when(f.aws.describeTargetHealth(any())).thenReturn(health(state));
+            assertThat(((StepOutcome.Done) new HandoffSteps.RejoinDonor(f.env).execute(f.ctx(101))).outputJson())
+                    .as(state).contains("\"registered\":0");
+        }
+        verify(f.aws, never()).registerTargets(any());
+    }
+
+    @Test
     void completeHookIsDoneWhenTheInstanceAlreadyLeftTheWaitState() {
         EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "CLAIM", null, "i-new", EnvFixture.SLOT),
                 EnvFixture.slot(SlotState.ATTACHED, "i-new", 4));
