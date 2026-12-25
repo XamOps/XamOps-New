@@ -73,9 +73,15 @@ public class AwsFallbackPrograms {
             AwsProgram p = program(op, parts, ownedPolicyConfig(g, deferredTarget(op, g)), false);
             // A group that was APPLYING carries the half-applied change of the op fallback preempted.
             boolean preempting = g.getState() == GroupState.APPLYING;
-            return new StepProgram(List.of(new VerifyFallbackPreconditionsStep(services, p, rules, preempting),
-                    new FallbackUpdateStep(services, p), new VerifyFallbackAppliedStep(services, p),
-                    new WaitCapacityStep(services, p, props)));
+            List<com.xammer.cloud.service.autospotting.spi.Step> steps = new java.util.ArrayList<>(List.of(
+                    new VerifyFallbackPreconditionsStep(services, p, rules, preempting),
+                    new FallbackUpdateStep(services, p), new VerifyFallbackAppliedStep(services, p)));
+            // A stateful group: keep the op live while AWS replaces Spot, so each launch is a planned MOVE (4.4 iii).
+            if (com.xammer.cloud.service.autospotting.aws.steps.StatefulProgramSteps.applies(services, p.groupId())) {
+                steps.add(new com.xammer.cloud.service.autospotting.aws.steps.StatefulFallbackDrainStep(services, p));
+            }
+            steps.add(new WaitCapacityStep(services, p, props));
+            return new StepProgram(steps);
         }
         if (compensating) {
             if (op.compensationTarget() != CompensationTarget.FALLBACK) {

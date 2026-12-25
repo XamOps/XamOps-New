@@ -143,6 +143,28 @@ class StatefulProgramAndLeaseTest {
     }
 
     @Test
+    void statefulFallbackEnterStaysLiveUntilAwsHasReplacedTheSpotInstancesThenStopsAtTheAttemptLimit() {
+        // Live test 2026-12-25: FALLBACK_ENTER ended at once, so every On-Demand replacement found no planned op.
+        CloudAccount account = mock(CloudAccount.class);
+        when(services.account(7L)).thenReturn(Optional.of(account));
+        com.xammer.cloud.service.autospotting.aws.AwsRolloutObserver observer = mock(com.xammer.cloud.service.autospotting.aws.AwsRolloutObserver.class);
+        when(services.observer()).thenReturn(observer);
+        when(services.statefulStore()).thenReturn(store);
+        when(services.statefulProperties()).thenReturn(props);
+        var step = new com.xammer.cloud.service.autospotting.aws.steps.StatefulFallbackDrainStep(services, program);
+        when(observer.observe(any(), any())).thenReturn(Optional.of(new com.xammer.cloud.service.autospotting.aws.AwsRolloutObserver.Snapshot(
+                null, 2, 1, 2, null, null, List.of())));
+        assertThat(step.execute(ctx(mock(LeaseHandle.class)))).isInstanceOf(com.xammer.cloud.service.autospotting.spi.StepOutcome.InProgress.class);
+        when(store.plannedAttempts(program.operationId())).thenReturn(props.maxPlannedHandoffAttempts());
+        assertThat(step.execute(ctx(mock(LeaseHandle.class)))).isInstanceOf(com.xammer.cloud.service.autospotting.spi.StepOutcome.Done.class);
+        when(store.plannedAttempts(program.operationId())).thenReturn(0);
+        when(observer.observe(any(), any())).thenReturn(Optional.of(new com.xammer.cloud.service.autospotting.aws.AwsRolloutObserver.Snapshot(
+                null, 2, 0, 2, null, null, List.of())));
+        assertThat(step.execute(ctx(mock(LeaseHandle.class)))).isInstanceOf(com.xammer.cloud.service.autospotting.spi.StepOutcome.Done.class);
+        assertThat(step.mutates()).isFalse();
+    }
+
+    @Test
     void installHooksUsesTheApprovedTimeoutsAndDefaults() {
         when(services.statefulProperties()).thenReturn(props);
         StatefulProgramSteps.InstallHooks step = new StatefulProgramSteps.InstallHooks(services, program);
