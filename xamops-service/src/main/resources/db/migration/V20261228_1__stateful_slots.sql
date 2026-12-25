@@ -30,7 +30,6 @@ CREATE TABLE IF NOT EXISTS spot_stateful_handoff (
   donor_instance_id VARCHAR(32), recipient_instance_id VARCHAR(32),
   hook_name VARCHAR(64), hook_action_token VARCHAR(64), event_id VARCHAR(64),
   planned_operation_id UUID,                        -- the spot_operation id of the planned operation (P) when decided; null otherwise
-  planned_operation_phase VARCHAR(12),              -- FORWARD | COMPENSATING: the leg of P that planned this handoff (review #7)
   idempotency_key VARCHAR(64) NOT NULL,
   status VARCHAR(16) NOT NULL,                      -- QUEUED | RUNNING | WAITING | SUCCEEDED | FAILED
   phase VARCHAR(12) NOT NULL DEFAULT 'FORWARD',     -- FORWARD | COMPENSATING

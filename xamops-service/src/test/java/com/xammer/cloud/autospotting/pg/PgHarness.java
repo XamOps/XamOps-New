@@ -162,6 +162,26 @@ public final class PgHarness {
         }
     }
 
+    /**
+     * As {@link #hibernateBase} but stops after {@code target} (an upgrade test then calls {@link Database#migrateRest}),
+     * so a test can start from the schema an older build left.
+     */
+    public static Database hibernateBaseUpTo(String target) {
+        Database db = Database.create("upgrade");
+        try {
+            buildSchemaWithHibernate(db);
+            db.migrate(Flyway.configure()
+                    .locations("classpath:" + MIGRATION_LOCATION)
+                    .baselineOnMigrate(true)
+                    .baselineVersion(BASELINE_VERSION)
+                    .target(MigrationVersion.fromVersion(target)));
+            return db;
+        } catch (Exception e) {
+            db.close();
+            throw e instanceof RuntimeException re ? re : new IllegalStateException("hibernateBaseUpTo failed", e);
+        }
+    }
+
     // ── migrations on the classpath ──────────────────────────────────────────
 
     /** Every versioned migration, in version order. */
@@ -329,6 +349,12 @@ public final class PgHarness {
             String name = "as_" + mode + "_" + UUID.randomUUID().toString().substring(0, 8);
             admin(server, "CREATE DATABASE " + name);
             return new Database(server, name);
+        }
+
+        /** Apply every remaining classpath migration (after {@link PgHarness#hibernateBaseUpTo}). */
+        public void migrateRest() {
+            migrate(Flyway.configure().locations("classpath:" + MIGRATION_LOCATION)
+                    .baselineOnMigrate(true).baselineVersion(BASELINE_VERSION));
         }
 
         void migrate(org.flywaydb.core.api.configuration.FluentConfiguration configuration) {
