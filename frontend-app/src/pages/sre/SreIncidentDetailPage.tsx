@@ -4,6 +4,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { fetchSreIncident, investigateAgain, isInProgress, SreIncident, SreInvestigation } from './sreApi';
 import { formatTime, InvestigationBadge, Pill, severityClass } from './SreBits';
 import { formatTrace } from '../../components/AgentChat/agentTrace';
+import { HostList, IncidentActions } from './SreActions';
 
 const POLL_MS = 5_000;
 
@@ -18,7 +19,8 @@ const TOOL_LABELS: Record<string, string> = {
 };
 
 /**
- * One incident and XamAI's investigation of it. View only: the page reads and explains, it changes nothing.
+ * One incident and XamAI's investigation of it. The investigation only reads and explains; the incident actions
+ * (acknowledge, snooze, resolve, comment) are XamPulse's own and go through its access checks.
  */
 const SreIncidentDetailPage: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
@@ -26,6 +28,7 @@ const SreIncidentDetailPage: React.FC = () => {
   const dark = theme === 'dark';
   const [incident, setIncident] = useState<SreIncident | null>(null);
   const [inv, setInv] = useState<SreInvestigation | null>(null);
+  const [hostNames, setHostNames] = useState<Record<string, string> | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [requesting, setRequesting] = useState(false);
 
@@ -34,6 +37,7 @@ const SreIncidentDetailPage: React.FC = () => {
       const data = await fetchSreIncident(id);
       setIncident(data.incident);
       setInv(data.investigation);
+      setHostNames(data.hostNames);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load the incident');
@@ -90,9 +94,8 @@ const SreIncidentDetailPage: React.FC = () => {
             <span className={`text-[12px] ${muted}`}>{incident.state.toLowerCase()} · opened {formatTime(incident.openedAt)}</span>
           </div>
           <h1 className={`mt-1 text-[18px] font-semibold ${ink}`}>{incident.title}</h1>
-          {incident.instanceIds && incident.instanceIds.length > 0 && (
-            <p className={`text-[13px] ${muted}`}>{incident.instanceIds.join(', ')}</p>
-          )}
+          <HostList ids={incident.instanceIds} names={hostNames} muted={muted} className={`text-[13px] ${ink}`} />
+          {incident.ackBy && <p className={`text-[12px] ${muted}`}>Acknowledged by {incident.ackBy}</p>}
         </div>
         <button
           type="button"
@@ -103,6 +106,8 @@ const SreIncidentDetailPage: React.FC = () => {
           {inv ? 'Investigate again' : 'Investigate'}
         </button>
       </header>
+
+      <IncidentActions incident={incident} dark={dark} onChanged={load} />
 
       <section className={`rounded-xl border p-5 ${card}`} aria-label="Investigation">
         <div className="flex items-center justify-between">

@@ -22,8 +22,10 @@ function scopedEvidencePath(path: string, accountId: number): string {
 const accountStateHealth = (state: XpOverview['state']): XpHealth => state === 'CONNECTED' ? 'OK' : state === 'DEGRADED' || state === 'VERIFYING' || state === 'DEPLOYING' ? 'WARN' : 'NO_DATA';
 const scoreHealth = (score: number | null): XpHealth => score == null ? 'NO_DATA' : score >= 80 ? 'OK' : score >= 60 ? 'WARN' : 'CRIT';
 
-const EstateStatus: React.FC<{ overview: XpOverview; accountLabel: string }> = ({ overview, accountLabel }) => {
+export const EstateStatus: React.FC<{ overview: XpOverview; accountLabel: string }> = ({ overview, accountLabel }) => {
   const health = scoreHealth(overview.healthScore);
+  const coverage = overview.scoreCoverage;
+  const reasons = overview.scoreReasons ?? [];
   const narrative = overview.narrative.length ? overview.narrative : [overview.lastDataAt ? 'No active narrative is available for this range.' : 'Health appears after telemetry starts reporting.'];
   return (
     <section className="xp-estate" aria-labelledby="xp-estate-title">
@@ -32,7 +34,20 @@ const EstateStatus: React.FC<{ overview: XpOverview; accountLabel: string }> = (
         <div className="xp-row" style={{ gap: 10 }}>
           <StatusPill health={health} />
           <strong id="xp-estate-title" className="xp-estate__score">{overview.healthScore == null ? 'No score' : `${overview.healthScore} / 100`}</strong>
+          {coverage?.partial && <TonePill tone="warn">Partial view</TonePill>}
         </div>
+        {coverage && coverage.hostsTotal > 0 && (
+          <span className="xp-muted" style={{ fontSize: 12 }} data-testid="xp-score-coverage">
+            {coverage.hostsScored} of {coverage.hostsTotal} {coverage.hostsTotal === 1 ? 'host' : 'hosts'} in the score
+            {coverage.hostsNoData > 0 && <> · {coverage.hostsNoData} unknown (no data)</>}
+            {coverage.openCriticalIncidents > 0 && <> · {coverage.openCriticalIncidents} open critical {coverage.openCriticalIncidents === 1 ? 'incident' : 'incidents'}</>}
+          </span>
+        )}
+        {reasons.length > 0 && (
+          <ul className="xp-muted" style={{ fontSize: 12, margin: '4px 0 0', paddingLeft: 16 }} aria-label="Why this score">
+            {reasons.map((r) => <li key={r}>{r}</li>)}
+          </ul>
+        )}
       </div>
       <div className="xp-estate__body">
         <strong>{narrative[0]}</strong>

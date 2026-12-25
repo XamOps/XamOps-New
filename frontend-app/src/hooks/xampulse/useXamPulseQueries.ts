@@ -427,7 +427,8 @@ export function useAlertRecipients(accountId: number | undefined): UseQueryResul
   return useQuery<XpRecipientCandidate[], XpApiError>({ ...base, queryKey: ['xp', demoKey(), 'alert-recipients', accountId], enabled: !!accountId,
     queryFn: () => xampulseAlertsApi.recipients(accountId as number) });
 }
-export function useIncidents(scope: XpScope, params: IncidentListParams = {}): UseQueryResult<XpPage<XpIncident>, XpApiError> {
+/** Incidents of the accounts; a scope without from/to lists every incident (as Overview counts and SRE lists them). */
+export function useIncidents(scope: Pick<XpScope, 'accountIds'> & Partial<Pick<XpScope, 'from' | 'to'>>, params: IncidentListParams = {}): UseQueryResult<XpPage<XpIncident>, XpApiError> {
   return useQuery<XpPage<XpIncident>, XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'incidents', scope.accountIds, scope.from, scope.to, params], enabled: scope.accountIds.length > 0,
     queryFn: () => xampulseAlertsApi.incidents(scope.accountIds, { ...params, from: scope.from, to: scope.to }), refetchInterval: 30_000,

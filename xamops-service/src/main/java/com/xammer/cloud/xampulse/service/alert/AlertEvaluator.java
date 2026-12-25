@@ -212,8 +212,8 @@ public class AlertEvaluator {
                           ConditionEvaluator.Observation obs, Instant now, boolean notifyNow) {
         String instance = instanceOf(group);
         String hostName = hostNameOf(entity.getCloudAccountId(), instance);
-        String text = rule.name() + " is firing on " + Notification.hostLabel(instance, hostName) + (obs != null && obs.value() != null
-                ? " (value " + String.format(java.util.Locale.ROOT, "%.2f", obs.value()) + ")" : "")
+        String value = obs == null ? null : AlertValueText.of(rule.condition(), obs.value());
+        String text = rule.name() + " is firing on " + Notification.hostLabel(instance, hostName) + (value != null ? ": " + value : "")
                 + (obs != null && obs.detail() != null ? ". " + obs.detail() : "");
         XpIncident inc = incidents.openOrJoin(entity.getCloudAccountId(), rule.severity(), rule.name(), entity.getId(),
                 instance, text, correlator, now);

@@ -85,10 +85,12 @@ public class OverviewService {
             }
         }
         int openIncidents = 0;
+        int openCritical = 0;
         List<XpIncident> active = new ArrayList<>();
         for (Long a : range.accountIds()) {
             openIncidents += (int) incidents.openCount(a);
             active.addAll(incidents.activeFor(a));
+            openCritical += (int) incidents.unresolvedFor(a).stream().filter(i -> "CRITICAL".equals(i.severity())).count();
         }
 
         XpHostRow worst = rows.stream().filter(h -> h.health() == XpHealth.CRIT || h.health() == XpHealth.WARN)
@@ -105,7 +107,48 @@ public class OverviewService {
         return new XpOverview(rows.stream().anyMatch(h -> h.instanceId().startsWith("i-demo")), accountState(range.accountIds()), lastData,
                 healthScore, new XpKpis(reporting, total, errors / minutes, bytes24h, openIncidents,
                 total == 0 ? 0 : reporting * 100.0 / total),
-                story, attention(rows, active, now), tiles);
+                story, attention(rows, active, now), tiles, coverage(rows, scores.size(), openCritical),
+                scoreReasons(rows, scores.size(), openCritical));
+    }
+
+    /** How much of the selection the health score covers (added beside {@code healthScore}, which is unchanged). */
+    static XpScoreCoverage coverage(List<XpHostRow> rows, int scored, int openCritical) {
+        int total = rows.size();
+        return new XpScoreCoverage(scored, total, total - scored, scored < total, openCritical);
+    }
+
+    /** Short reasons for the score: what it covers, what it leaves out, and the worst hosts. */
+    static List<String> scoreReasons(List<XpHostRow> rows, int scored, int openCritical) {
+        List<String> why = new ArrayList<>();
+        int total = rows.size();
+        if (total == 0) {
+            why.add("No hosts in this selection yet.");
+        } else if (scored == 0) {
+            why.add("None of the " + hosts(total) + " reports data, so there is no score.");
+        } else if (scored < total) {
+            why.add("Score covers " + scored + " of " + hosts(total) + "; " + (total - scored)
+                    + " with no data " + (total - scored == 1 ? "is" : "are") + " unknown and not counted.");
+        } else {
+            why.add("Score covers all " + hosts(total) + ".");
+        }
+        if (openCritical > 0) {
+            why.add(openCritical + " open critical " + (openCritical == 1 ? "incident is" : "incidents are") + " not counted in the score.");
+        }
+        rows.stream().filter(h -> h.health() == XpHealth.CRIT || h.health() == XpHealth.WARN)
+                .sorted(Comparator.comparing(XpHostRow::score, Comparator.nullsLast(Comparator.naturalOrder())))
+                .limit(2)
+                .forEach(h -> why.add(hostLabel(h) + (h.reason() == null || h.reason().isBlank() ? " needs attention" : ": " + h.reason())));
+        return why;
+    }
+
+    private static String hosts(int n) {
+        return n + (n == 1 ? " host" : " hosts");
+    }
+
+    /** "Name (instance-id)", or the instance id alone when the host has no name of its own. */
+    static String hostLabel(XpHostRow h) {
+        String name = h.name();
+        return name == null || name.isBlank() || name.equals(h.instanceId()) ? h.instanceId() : name + " (" + h.instanceId() + ")";
     }
 
     private List<XpAttentionItem> attention(List<XpHostRow> rows, List<XpIncident> active, Instant now) {
@@ -127,7 +170,7 @@ public class OverviewService {
             String sev = h.health() == XpHealth.CRIT ? "HIGH" : "MEDIUM";
             // We do not track when a host became unhealthy, so the start is "now" (ranked as a one-minute-old item).
             candidates.add(new AttentionRanker.Candidate(id, sev, "HIGH", 1, now, false, false));
-            items.put(id, new XpAttentionItem(id, sev, h.instanceId() + " needs attention", h.reason() == null ? "" : h.reason(),
+            items.put(id, new XpAttentionItem(id, sev, hostLabel(h) + " needs attention", h.reason() == null ? "" : h.reason(),
                     h.accountId(), h.instanceId(), now, "HIGH",
                     // xpAccount, not accountId: the app's account context reads accountId as the sidebar's AWS account.
                     List.of(new XpEvidence("METRIC", "Host health", "/xampulse/hosts/" + h.instanceId() + "?xpAccount=" + h.accountId()))));

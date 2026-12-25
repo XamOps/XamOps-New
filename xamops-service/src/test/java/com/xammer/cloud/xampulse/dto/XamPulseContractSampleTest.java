@@ -52,7 +52,8 @@ class XamPulseContractSampleTest {
         m.put("XpOverview", new XpOverview(false, XpAccountState.CONNECTED, T, 91,
                 new XpKpis(3, 4, 1.5, 1024L, 1, 75.0), List.of("All quiet."),
                 List.of(new XpAttentionItem("a1", "HIGH", "Disk filling", "detail", 1L, "i-0abc", T, "HIGH", List.of(evidence))),
-                List.of(new XpHeatTile(1L, "i-0abc", "web-1", XpHealth.OK, 92, 12.5, 40.0))));
+                List.of(new XpHeatTile(1L, "i-0abc", "web-1", XpHealth.OK, 92, 12.5, 40.0)),
+                new XpScoreCoverage(3, 4, 1, true, 1), List.of("Score covers 3 of 4 hosts.")));
         m.put("XpHostRow", host);
         m.put("XpHostSummary", new XpHostSummary(host, List.of(lane), Map.of("system.cpu.utilization", List.of(new double[] {1.0, 2.0})),
                 List.of(row), List.of(event), List.of(incident)));

@@ -156,7 +156,7 @@ class AlertEventEmissionTest {
         ev.evaluateRule(entity("METRIC_THRESHOLD"), now);
 
         verify(c.incidents).openOrJoin(anyLong(), anyString(), anyString(), anyLong(), eq("i-1"),
-                eq("High CPU is firing on web-prod-1 (i-1) (value 0.95)"), any(), any());
+                eq("High CPU is firing on web-prod-1 (i-1): CPU 95% (threshold 90%)"), any(), any());
         org.mockito.ArgumentCaptor<com.xammer.cloud.xampulse.service.alert.channel.Notification> sent =
                 org.mockito.ArgumentCaptor.forClass(com.xammer.cloud.xampulse.service.alert.channel.Notification.class);
         verify(c.router).route(anyLong(), anyLong(), anyString(), any(), any(), any(), sent.capture(), anyBoolean(), any());
@@ -189,7 +189,7 @@ class AlertEventEmissionTest {
         evaluator(new CapturingWrites(), c).evaluateRule(entity("METRIC_THRESHOLD"), now);
 
         verify(c.incidents).openOrJoin(anyLong(), anyString(), anyString(), anyLong(), eq("i-1"),
-                eq("High CPU is firing on i-1 (value 0.95)"), any(), any());
+                eq("High CPU is firing on i-1: CPU 95% (threshold 90%)"), any(), any());
     }
 
     /** Bundle of mocked collaborators with sensible defaults. */

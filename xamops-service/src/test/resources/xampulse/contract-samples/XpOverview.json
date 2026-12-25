@@ -35,5 +35,13 @@
     "score" : 92,
     "cpuPct" : 12.5,
     "memPct" : 40.0
-  } ]
+  } ],
+  "scoreCoverage" : {
+    "hostsScored" : 3,
+    "hostsTotal" : 4,
+    "hostsNoData" : 1,
+    "partial" : true,
+    "openCriticalIncidents" : 1
+  },
+  "scoreReasons" : [ "Score covers 3 of 4 hosts." ]
 }

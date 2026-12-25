@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAccounts } from '../../contexts/AccountContext';
 import { useTheme } from '../../contexts/ThemeContext';
-import { fetchSreIncidents, isInProgress, SreIncidentList } from './sreApi';
+import { actionError, fetchSreIncidents, incidentAction, isInProgress, SreIncident, SreIncidentList, SreIncidentVerb } from './sreApi';
+import { confirmResolve, HostList } from './SreActions';
 import { formatTime, InvestigationBadge, Pill, severityClass } from './SreBits';
 
 const STATES: { id: string | null; label: string }[] = [
@@ -16,7 +17,8 @@ const STATES: { id: string | null; label: string }[] = [
 const POLL_MS = 10_000;
 
 /**
- * SRE: XamPulse incidents for the selected account, each with XamAI's automatic, view-only investigation.
+ * SRE: XamPulse incidents for the selected account, each with XamAI's automatic, read-only investigation.
+ * Rows can be acknowledged or resolved here; the incident page also snoozes and takes comments.
  */
 const SreIncidentsPage: React.FC = () => {
   const { selectedAccountIds } = useAccounts();
@@ -28,6 +30,7 @@ const SreIncidentsPage: React.FC = () => {
   const [data, setData] = useState<SreIncidentList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [acting, setActing] = useState<number | null>(null);
 
   const load = useCallback(async (quiet = false) => {
     if (!accountId) return;
@@ -53,6 +56,20 @@ const SreIncidentsPage: React.FC = () => {
     return () => clearInterval(t);
   }, [busy, load]);
 
+  const act = async (e: React.MouseEvent, incident: SreIncident, verb: SreIncidentVerb) => {
+    e.stopPropagation();
+    if (verb === 'resolve' && !confirmResolve(incident)) return;
+    setActing(incident.id);
+    try {
+      await incidentAction(incident.id, verb);
+      await load(true);
+    } catch (err) {
+      setError(actionError(err, 'The action did not go through'));
+    } finally {
+      setActing(null);
+    }
+  };
+
   const card = dark ? 'bg-[#0b1220] border-[rgba(255,255,255,0.1)]' : 'bg-white border-[rgba(0,0,0,0.12)]';
   const ink = dark ? 'text-[rgba(255,255,255,0.9)]' : 'text-[rgba(0,0,0,0.88)]';
   const muted = dark ? 'text-[rgba(255,255,255,0.55)]' : 'text-[rgba(0,0,0,0.5)]';
@@ -64,7 +81,7 @@ const SreIncidentsPage: React.FC = () => {
         <div>
           <h1 className={`text-[18px] font-semibold ${ink}`}>Incidents</h1>
           <p className={`text-[13px] ${muted}`}>
-            XamAI investigates each XamPulse incident when it opens: probable cause, evidence and runbooks. View only.
+            XamAI investigates each XamPulse incident when it opens: probable cause, evidence and runbooks. Acknowledge or resolve an incident here, or open it to snooze and comment.
           </p>
         </div>
         <button
@@ -112,10 +129,11 @@ const SreIncidentsPage: React.FC = () => {
                   <th className="px-4 py-2 font-medium">Opened</th>
                   <th className="px-4 py-2 font-medium">State</th>
                   <th className="px-4 py-2 font-medium">Probable cause</th>
+                  <th className="px-4 py-2 font-medium"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
-                {data.items.map(({ incident, investigation }) => (
+                {data.items.map(({ incident, investigation, hostNames }) => (
                   <tr
                     key={incident.id}
                     onClick={() => navigate(`/sre/incidents/${incident.id}`)}
@@ -126,15 +144,29 @@ const SreIncidentsPage: React.FC = () => {
                     </td>
                     <td className={`px-4 py-3 align-top ${ink}`}>
                       <div className="font-medium">{incident.title}</div>
-                      {incident.instanceIds && incident.instanceIds.length > 0 && (
-                        <div className={`text-[12px] ${muted}`}>{incident.instanceIds.join(', ')}</div>
-                      )}
+                      <HostList ids={incident.instanceIds} names={hostNames} muted={muted} className="text-[12px]" />
                     </td>
                     <td className={`px-4 py-3 align-top whitespace-nowrap ${muted}`}>{formatTime(incident.openedAt)}</td>
                     <td className={`px-4 py-3 align-top ${muted}`}>{incident.state.toLowerCase()}</td>
                     <td className={`px-4 py-3 align-top ${ink}`}>
                       <InvestigationBadge inv={investigation} dark={dark} resolved={incident.state === 'RESOLVED'} />
                       {investigation?.probableCause && <div className="mt-0.5">{investigation.probableCause}</div>}
+                    </td>
+                    <td className="px-4 py-3 align-top whitespace-nowrap text-right">
+                      {(incident.state === 'OPEN' || incident.state === 'SNOOZED') && (
+                        <button type="button" className={`px-2 py-1 rounded-md border text-[12px] ${card} ${ink} disabled:opacity-50`}
+                          disabled={acting === incident.id} aria-label={`Acknowledge ${incident.title}`}
+                          onClick={(e) => void act(e, incident, 'ack')}>
+                          Acknowledge
+                        </button>
+                      )}
+                      {incident.state !== 'RESOLVED' && (
+                        <button type="button" className={`ml-2 px-2 py-1 rounded-md border text-[12px] ${card} ${ink} disabled:opacity-50`}
+                          disabled={acting === incident.id} aria-label={`Resolve ${incident.title}`}
+                          onClick={(e) => void act(e, incident, 'resolve')}>
+                          Resolve
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

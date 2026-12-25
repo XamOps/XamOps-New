@@ -46,6 +46,14 @@ export interface XpOverview {
   narrative: string[];
   attention: XpAttentionItem[];
   tiles: XpHeatTile[];
+  /** What healthScore covers (added; healthScore keeps its meaning). Absent on an older server. */
+  scoreCoverage?: XpScoreCoverage;
+  /** Short reasons for the score, including what it leaves out. */
+  scoreReasons?: string[];
+}
+/** Hosts in the health score, hosts with no data (unknown, not healthy) and open critical incidents the score leaves out. */
+export interface XpScoreCoverage {
+  hostsScored: number; hostsTotal: number; hostsNoData: number; partial: boolean; openCriticalIncidents: number;
 }
 export type XpAgentStatus = 'ACTIVE' | 'PENDING' | 'STALE' | 'REVOKED' | 'NONE';
 export type XpCollectionLevel = 'T0' | 'T1' | 'T2';

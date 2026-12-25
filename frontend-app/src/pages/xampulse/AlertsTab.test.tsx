@@ -15,12 +15,14 @@ const mocks = vi.hoisted(() => ({
   },
   useIncident: vi.fn(),
   useIncidents: vi.fn(),
+  useHostNames: vi.fn(),
 }));
 
 vi.mock('../../hooks/xampulse/useViewContext', () => ({ useViewContext: () => mocks.context }));
 vi.mock('../../hooks/xampulse/useXamPulseQueries', () => ({
   useIncident: mocks.useIncident,
   useIncidents: mocks.useIncidents,
+  useHostNames: mocks.useHostNames,
   useChannels: vi.fn(),
   useRules: vi.fn(),
   useSilences: vi.fn(),
@@ -59,6 +61,7 @@ beforeEach(() => {
   mocks.context.scope = { accountIds: [1], from: '2026-12-07T09:00:00.000Z', to: '2026-12-07T10:00:00.000Z' };
   mocks.context.range = '1h';
   mocks.useIncident.mockReset().mockReturnValue({ data: undefined, isLoading: false, error: null });
+  mocks.useHostNames.mockReset().mockReturnValue({ data: { 'i-2': 'web-prod-2' } });
   mocks.useIncidents.mockReset().mockImplementation((_scope: unknown, params: { page?: number; size?: number } = {}) => {
     const page = params.page ?? 0;
     const size = params.size ?? INCIDENT_PAGE_SIZE;
@@ -91,10 +94,7 @@ describe('Incidents pagination', () => {
     expect(screen.getByText('Showing 11–20 of 45 incidents')).toBeInTheDocument();
     expect(screen.getByText('Page 2 of 5')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
-    expect(mocks.useIncidents).toHaveBeenLastCalledWith(
-      { accountIds: [1], from: '2026-12-07T09:00:00.000Z', to: '2026-12-07T10:00:00.000Z' },
-      { page: 1, size: 10 },
-    );
+    expect(mocks.useIncidents).toHaveBeenLastCalledWith({ accountIds: [1] }, { page: 1, size: 10 });
 
     fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
     expect(screen.getByText('Page 1 of 5')).toBeInTheDocument();
@@ -134,9 +134,9 @@ describe('Incidents pagination', () => {
     render(view('/xampulse/alerts?view=incidents&incident=99'));
 
     expect(mocks.useIncident).toHaveBeenLastCalledWith(99);
-    expect(mocks.useIncidents).toHaveBeenLastCalledWith(mocks.context.scope, { page: 0, size: 10 });
+    expect(mocks.useIncidents).toHaveBeenLastCalledWith({ accountIds: [1] }, { page: 0, size: 10 });
     expect(screen.getByText('Linked incident 99')).toBeInTheDocument();
-    expect(screen.getByText('Linked incident 99 is outside the current page or selected time range.')).toBeInTheDocument();
+    expect(screen.getByText('Linked incident 99 is outside the current page.')).toBeInTheDocument();
     expect(screen.getByText('Linked incident fired again')).toBeInTheDocument();
     const card = screen.getByText('Linked incident 99').closest('.xp-card');
     expect(card).not.toBeNull();
@@ -146,23 +146,32 @@ describe('Incidents pagination', () => {
     expect(screen.getByText('Showing 1–10 of 45 incidents')).toBeInTheDocument();
   });
 
-  it('returns to page one when the account filter or selected range changes', async () => {
+  it('returns to page one when the account filter changes', async () => {
     const rendered = render(view());
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('Page 2 of 5')).toBeInTheDocument();
-
     mocks.context.effectiveAccountIds = [2];
     mocks.context.scope = { ...mocks.context.scope, accountIds: [2] };
     rendered.rerender(view());
     await waitFor(() => expect(screen.getByText('Page 1 of 5')).toBeInTheDocument());
-    expect(mocks.useIncidents).toHaveBeenLastCalledWith(mocks.context.scope, { page: 0, size: 10 });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByText('Page 2 of 5')).toBeInTheDocument();
-    mocks.context.range = '6h';
-    mocks.context.scope = { accountIds: [2], from: '2026-12-07T04:00:00.000Z', to: '2026-12-07T10:00:00.000Z' };
-    rendered.rerender(view());
-    await waitFor(() => expect(screen.getByText('Page 1 of 5')).toBeInTheDocument());
-    expect(mocks.useIncidents).toHaveBeenLastCalledWith(mocks.context.scope, { page: 0, size: 10 });
+    expect(mocks.useIncidents).toHaveBeenLastCalledWith({ accountIds: [2] }, { page: 0, size: 10 });
   });
+});
+
+describe('One incident list', () => {
+  it('lists incidents whatever the selected time range, so an older open incident is not hidden', () => {
+    mocks.context.range = '6h';
+    mocks.context.scope = { accountIds: [1], from: '2026-12-07T04:00:00.000Z', to: '2026-12-07T10:00:00.000Z' };
+    render(view());
+    const [scope] = mocks.useIncidents.mock.calls[mocks.useIncidents.mock.calls.length - 1];
+    expect(scope).toEqual({ accountIds: [1] });
+    expect(screen.getByRole('link', { name: /SRE/ })).toHaveAttribute('href', '/sre');
+  });
+
+  it('shows host names first with the instance id beside them', () => {
+    render(view());
+    const link = screen.getByRole('link', { name: /web-prod-2/ });
+    expect(link).toHaveTextContent('web-prod-2 i-2');
+  });
+
 });

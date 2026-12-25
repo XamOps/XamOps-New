@@ -66,6 +66,18 @@ class SreControllerTest {
     }
 
     @Test
+    void rowsCarryTheHostNamesSoTheListLeadsWithTheName() {
+        com.xammer.cloud.xampulse.service.alert.HostNames names = mock(com.xammer.cloud.xampulse.service.alert.HostNames.class);
+        when(names.nameOf(42L, "i-web-1")).thenReturn("web-prod-1");
+        controller.setHostNames(names);
+        when(incidentService.list(eq(user), eq(List.of(42L)), any(), anyInt(), anyInt()))
+                .thenReturn(new XpPage<>(List.of(incident(1, "OPEN")), 0, 25, 1));
+        ResponseEntity<?> res = controller.incidents(user, "904f8213-cabb-4591-b6e4-2cb80ac93158", null, 0);
+        Map<?, ?> row = (Map<?, ?>) ((List<?>) ((Map<?, ?>) res.getBody()).get("items")).get(0);
+        assertEquals(Map.of("i-web-1", "web-prod-1"), row.get("hostNames"));
+    }
+
+    @Test
     void listsIncidentsOfTheSelectedAccountAndBackfillsUnresolvedOnes() {
         when(incidentService.list(eq(user), eq(List.of(42L)), any(), anyInt(), anyInt()))
                 .thenReturn(new XpPage<>(List.of(incident(1, "OPEN"), incident(2, "RESOLVED")), 0, 25, 2));

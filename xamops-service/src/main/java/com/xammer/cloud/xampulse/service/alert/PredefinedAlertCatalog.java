@@ -7,7 +7,6 @@ import com.xammer.cloud.xampulse.dto.XpMetricFilter;
 import com.xammer.cloud.xampulse.service.insight.HealthScoreService;
 import com.xammer.cloud.xampulse.service.query.BaselineSignal;
 import java.util.List;
-import java.util.Locale;
 import org.springframework.stereotype.Service;
 
 /** Closed catalog of automatic infrastructure/resource conditions. Application and log errors are intentionally absent. */
@@ -210,11 +209,20 @@ public class PredefinedAlertCatalog {
     }
 
     public String describe(Definition definition, ConditionEvaluator.Observation observation) {
+        return describe(definition, observation, null);
+    }
+
+    /**
+     * The incident text for an observation: the value in its unit with the threshold in force beside it, e.g.
+     * "High CPU usage on i-1: CPU 99% busy (threshold 90%)". Display only; the condition is unchanged.
+     */
+    public String describe(Definition definition, ConditionEvaluator.Observation observation, Double threshold) {
+        String head = definition.title() + " on " + observation.group();
         if (observation.value() == null) {
-            return definition.title() + " on " + observation.group();
+            return observation.detail() == null ? head : head + " (" + observation.detail() + ")";
         }
-        return definition.title() + " on " + observation.group() + " (value "
-                + String.format(Locale.ROOT, "%.2f", observation.value()) + ")";
+        String value = AlertValueText.of(condition(definition, threshold), observation.value());
+        return value == null ? head : head + ": " + value;
     }
 
     private boolean critical(Double cpuPct, Double memoryPct, Double diskPct) {

@@ -9,6 +9,7 @@ import com.xammer.cloud.security.CloudAccountAccessService;
 import com.xammer.cloud.xampulse.dto.XpIncident;
 import com.xammer.cloud.xampulse.dto.XpPage;
 import com.xammer.cloud.xampulse.exception.XamPulseException;
+import com.xammer.cloud.xampulse.service.alert.HostNames;
 import com.xammer.cloud.xampulse.service.alert.IncidentService;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -57,6 +58,14 @@ public class SreController {
         this.mapper = mapper;
     }
 
+    /** Optional: the hosts' Name tags, so incident rows lead with the name; absent, only the instance ids are shown. */
+    private HostNames hostNames;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setHostNames(HostNames hostNames) {
+        this.hostNames = hostNames;
+    }
+
     /**
      * Incidents for the account selected in the UI, newest first, each with its investigation's status and
      * probable cause. Unresolved incidents without an investigation get one queued (a few per request).
@@ -90,6 +99,7 @@ public class SreController {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("incident", i);
             row.put("investigation", summary(byIncident.get(i.id())));
+            row.put("hostNames", namesOf(i));
             items.add(row);
         }
         Map<String, Object> body = new LinkedHashMap<>();
@@ -116,6 +126,7 @@ public class SreController {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("incident", incident);
         body.put("investigation", full(investigations.find(id).orElse(null)));
+        body.put("hostNames", namesOf(incident));
         return ResponseEntity.ok(body);
     }
 
@@ -140,6 +151,17 @@ public class SreController {
         } catch (XamPulseException | org.springframework.security.access.AccessDeniedException e) {
             return null;
         }
+    }
+
+    /** Instance id to host name for the incident's hosts that have one (display only). */
+    private Map<String, String> namesOf(XpIncident incident) {
+        Map<String, String> out = new LinkedHashMap<>();
+        if (hostNames == null || incident.instanceIds() == null) return out;
+        for (String instanceId : incident.instanceIds()) {
+            String name = hostNames.nameOf(incident.accountId(), instanceId);
+            if (name != null && !name.isBlank()) out.put(instanceId, name);
+        }
+        return out;
     }
 
     private Optional<CloudAccount> accessibleAccount(ClientUserDetails user, String providerId) {

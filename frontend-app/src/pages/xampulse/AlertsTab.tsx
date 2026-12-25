@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { describeRule, xampulseAlertsApi, type IncidentVerb } from '../../api/xampulseAlertsApi';
 import { isXpDemo } from '../../api/xampulseApi';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
-import { useAlertRecipients, useChannels, useIncident, useIncidents, useRules, useSilences } from '../../hooks/xampulse/useXamPulseQueries';
+import { useAlertRecipients, useChannels, useHostNames, useIncident, useIncidents, useRules, useSilences } from '../../hooks/xampulse/useXamPulseQueries';
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { Card, EmptyState, ErrorState, SkeletonBlock, friendlyError, TonePill, PageHead } from '../../components/XamPulse/ui/ui';
 import { PredefinedAlerts } from '../../components/XamPulse/alerts/PredefinedAlerts';
@@ -45,9 +45,11 @@ export const IncidentsView: React.FC = () => {
   const ctx = useViewContext();
   const [pageNumber, setPageNumber] = useState(0);
   const accountFilter = ctx.effectiveAccountIds.join(',');
-  const rangeFilter = ctx.range ?? `${ctx.absFrom ?? ''}/${ctx.absTo ?? ''}`;
-  useEffect(() => setPageNumber(0), [accountFilter, rangeFilter]);
-  const q = useIncidents(ctx.scope, { page: pageNumber, size: INCIDENT_PAGE_SIZE });
+  useEffect(() => setPageNumber(0), [accountFilter]);
+  // Not limited to the selected time range: an incident opened before it and still open is still open. This is the
+  // list Overview counts and SRE > Incidents shows (the same xp_incident rows, newest first).
+  const q = useIncidents({ accountIds: ctx.scope.accountIds }, { page: pageNumber, size: INCIDENT_PAGE_SIZE });
+  const hostNames = useHostNames(ctx.effectiveAccountIds);
   useEffect(() => {
     if (!q.data || q.data.total === 0) return;
     const lastPage = Math.max(0, Math.ceil(q.data.total / q.data.size) - 1);
@@ -81,7 +83,7 @@ export const IncidentsView: React.FC = () => {
       {i.instanceIds.length > 0 && <div className="xp-item__actions">{i.instanceIds.map((id) => (
         id.startsWith(SERVICE_GROUP) ? <Link key={id} className="xp-btn xp-btn--sm" to={ctx.link(xamPulseServicePath(id.slice(SERVICE_GROUP.length), i.accountId))}>{id.slice(SERVICE_GROUP.length)}</Link>
           : id.startsWith(OUTSIDE_GROUP) ? <span key={id} className="xp-pill xp-pill--info" title="An outside service your apps call">{id.slice(OUTSIDE_GROUP.length)}</span>
-            : <Link key={id} className="xp-btn xp-btn--sm" to={ctx.link(xamPulseHostPath(id, i.accountId))}>{id}</Link>
+            : <Link key={id} className="xp-btn xp-btn--sm" to={ctx.link(xamPulseHostPath(id, i.accountId))}>{hostNames.data?.[id] ? <>{hostNames.data[id]} <span className="xp-cell-sub" style={{ display: 'inline' }}>{id}</span></> : id}</Link>
       ))}</div>}
       <div className="xp-row">
         {i.state === 'OPEN' && <button type="button" className="xp-btn" disabled={act.isPending} onClick={() => act.mutate({ id: i.id, verb: 'ack' })}>Acknowledge</button>}
@@ -116,14 +118,15 @@ export const IncidentsView: React.FC = () => {
             {linkedIncident.error && <ErrorState error={linkedIncident.error} compact />}
             {linkedOutsidePage && (
               <section aria-label="Linked incident">
-                <div className="xp-banner" role="status">Linked incident {linkedIncident.data!.id} is outside the current page or selected time range.</div>
+                <div className="xp-banner" role="status">Linked incident {linkedIncident.data!.id} is outside the current page.</div>
                 {renderIncident(linkedIncident.data!)}
               </section>
             )}
+            <p className="xp-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>All incidents for the selected accounts, newest first, whatever the time range: the same list as <Link to="/sre">SRE &rsaquo; Incidents</Link>, where XamAI's investigation of each one is shown.</p>
             {act.error && <ErrorState error={act.error} compact />}
             {pageItems.length > 0
               ? <div className="xp-grid">{pageItems.map(renderIncident)}</div>
-              : !linkedOutsidePage && <Card><EmptyState title="No incidents" body="Related alerts are grouped into incidents. Nothing is open right now." /></Card>}
+              : !linkedOutsidePage && <Card><EmptyState title="No incidents" body="Related alerts are grouped into incidents. These accounts have none." /></Card>}
             {page.total > 0 && <nav className="xp-pagination" aria-label="Incident pages">
               <span className="xp-pagination__range" role="status">Showing {start}–{end} of {page.total.toLocaleString()} incidents</span>
               <button type="button" className="xp-btn xp-btn--sm" disabled={page.page === 0} onClick={() => setPageNumber(page.page - 1)}>Previous</button>

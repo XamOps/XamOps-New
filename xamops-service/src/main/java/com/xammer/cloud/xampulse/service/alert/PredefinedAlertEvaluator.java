@@ -109,7 +109,7 @@ public class PredefinedAlertEvaluator {
                         PredefinedAlertCatalog.Classification classification = catalog.classify(definition, observation);
                         String instanceId = AlertEvaluator.instanceOf(observation.group());
                         process(accountId, new Signal(definition.key(), observation.group(), instanceId,
-                                definition.title(), catalog.describe(definition, observation), classification.severity(),
+                                definition.title(), catalog.describe(definition, observation, mine.threshold()), classification.severity(),
                                 now, 1, classification.immediate(), mine.email(), mine.recipients()), now);
                     } catch (RuntimeException e) {
                         log.warn("XamPulse predefined condition {} failed for account {}: {}", definition.key(), accountId,

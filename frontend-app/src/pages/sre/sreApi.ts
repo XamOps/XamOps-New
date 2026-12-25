@@ -10,6 +10,7 @@ export interface SreIncident {
   state: string;
   openedAt: string;
   resolvedAt?: string | null;
+  ackBy?: string | null;
   instanceIds?: string[];
   timeline?: { ts: string; kind: string; text: string }[];
 }
@@ -35,6 +36,8 @@ export interface SreInvestigation {
 export interface SreIncidentRow {
   incident: SreIncident;
   investigation: SreInvestigation | null;
+  /** Instance id to host name, for hosts that have one (added; may be absent on an older server). */
+  hostNames?: Record<string, string>;
 }
 
 export interface SreIncidentList {
@@ -54,7 +57,8 @@ export const fetchSreIncidents = (accountId: string, state: string | null, page 
 };
 
 export const fetchSreIncident = (id: string) =>
-  apiFetchJson<{ incident: SreIncident; investigation: SreInvestigation | null }>(`/api/xamai/sre/incidents/${encodeURIComponent(id)}`);
+  apiFetchJson<{ incident: SreIncident; investigation: SreInvestigation | null; hostNames?: Record<string, string> }>(
+    `/api/xamai/sre/incidents/${encodeURIComponent(id)}`);
 
 export const investigateAgain = (id: string) =>
   apiFetchJson<{ investigation: SreInvestigation }>(`/api/xamai/sre/incidents/${encodeURIComponent(id)}/investigate`, {
@@ -62,3 +66,37 @@ export const investigateAgain = (id: string) =>
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
   });
+
+/** What a person can do to an incident: XamPulse's incident actions (IncidentService.act), not XamAI's. */
+export type SreIncidentVerb = 'ack' | 'unack' | 'snooze' | 'resolve' | 'comment';
+
+/** Runs one XamPulse incident action and returns the updated incident. */
+export const incidentAction = (id: number | string, verb: SreIncidentVerb, body: { comment?: string; snoozeUntil?: string } = {}) =>
+  apiFetchJson<SreIncident>(`/api/xamops/xampulse/alerts/incidents/${encodeURIComponent(String(id))}/${verb}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+/** The server's own message from an "HTTP 409: {...}" error, else the error text. */
+export const actionError = (e: unknown, fallback: string): string => {
+  const text = e instanceof Error ? e.message : '';
+  const json = text.indexOf('{');
+  if (json >= 0) {
+    try {
+      const parsed = JSON.parse(text.slice(json)) as { error?: { message?: string } | string; message?: string };
+      const message = typeof parsed.error === 'string' ? parsed.error : parsed.error?.message ?? parsed.message;
+      if (message) return message;
+    } catch {
+      /* not JSON */
+    }
+  }
+  if (/^HTTP 403/.test(text)) return 'You do not have permission to change this incident.';
+  return text || fallback;
+};
+
+/** A host shown name first: the name, with the instance id secondary; the id alone without a name. */
+export const hostLabel = (instanceId: string, names?: Record<string, string>): { name: string; id: string | null } => {
+  const name = names?.[instanceId];
+  return name && name !== instanceId ? { name, id: instanceId } : { name: instanceId, id: null };
+};

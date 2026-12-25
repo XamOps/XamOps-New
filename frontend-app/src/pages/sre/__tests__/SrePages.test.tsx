@@ -1,6 +1,6 @@
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const apiFetchJson = vi.fn();
 vi.mock('../../../utils/apiClient', () => ({ apiFetchJson: (...a: unknown[]) => apiFetchJson(...a) }));
@@ -104,5 +104,134 @@ describe('SRE pages', () => {
     );
     await waitFor(() => expect(screen.getByText(/resolved before XamAI looked at it/)).toBeTruthy());
     expect(screen.getByRole('button', { name: 'Investigate' }).hasAttribute('disabled')).toBe(false);
+  });
+});
+
+describe('SRE incident actions', () => {
+  const ACTION = '/api/xamops/xampulse/alerts/incidents/7/';
+  const detail = () => render(
+    <MemoryRouter initialEntries={['/sre/incidents/7']}>
+      <Routes><Route path="/sre/incidents/:id" element={<SreIncidentDetailPage />} /></Routes>
+    </MemoryRouter>,
+  );
+  const actionCalls = () => apiFetchJson.mock.calls.filter((c) => String(c[0]).startsWith(ACTION));
+  /** Answers reads with the incident in `state` and actions with the incident. */
+  const serve = (state: string, extra: Record<string, unknown> = {}) => {
+    apiFetchJson.mockImplementation((url: string) => Promise.resolve(String(url).startsWith(ACTION)
+      ? { ...incident, state }
+      : { incident: { ...incident, state }, investigation: { status: 'DONE', probableCause: 'x' }, ...extra }));
+  };
+
+  beforeEach(() => apiFetchJson.mockReset());
+  afterEach(() => vi.restoreAllMocks());
+
+  it('acknowledges an open incident through the XamPulse incident action', async () => {
+    serve('OPEN');
+    detail();
+    fireEvent.click(await screen.findByRole('button', { name: 'Acknowledge' }));
+    await waitFor(() => expect(actionCalls()).toHaveLength(1));
+    const [url, init] = actionCalls()[0];
+    expect(url).toBe(`${ACTION}ack`);
+    expect(init.method).toBe('POST');
+    expect(screen.queryByText(/View only/)).toBeNull();
+  });
+
+  it('unacknowledges an acknowledged incident', async () => {
+    serve('ACKED');
+    detail();
+    fireEvent.click(await screen.findByRole('button', { name: 'Unacknowledge' }));
+    await waitFor(() => expect(actionCalls().map((c) => c[0])).toEqual([`${ACTION}unack`]));
+    expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull();
+  });
+
+  it('snoozes for the chosen time', async () => {
+    serve('OPEN');
+    detail();
+    const select = await screen.findByLabelText('Snooze for');
+    fireEvent.change(select, { target: { value: '4' } });
+    const before = Date.now();
+    fireEvent.click(screen.getByRole('button', { name: 'Snooze' }));
+    await waitFor(() => expect(actionCalls()).toHaveLength(1));
+    const [url, init] = actionCalls()[0];
+    expect(url).toBe(`${ACTION}snooze`);
+    const until = Date.parse(JSON.parse(init.body).snoozeUntil);
+    expect(until - before).toBeGreaterThanOrEqual(4 * 3_600_000 - 1000);
+    expect(until - before).toBeLessThanOrEqual(4 * 3_600_000 + 5000);
+  });
+
+  it('resolves only after the person confirms', async () => {
+    serve('OPEN');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    detail();
+    fireEvent.click(await screen.findByRole('button', { name: 'Resolve' }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(actionCalls()).toHaveLength(0);
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+    await waitFor(() => expect(actionCalls().map((c) => c[0])).toEqual([`${ACTION}resolve`]));
+  });
+
+  it('posts a comment and clears the box', async () => {
+    serve('OPEN');
+    detail();
+    const box = await screen.findByLabelText('Comment');
+    expect(screen.getByRole('button', { name: 'Comment' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.change(box, { target: { value: '  Restarted the cron host  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Comment' }));
+    await waitFor(() => expect(actionCalls()).toHaveLength(1));
+    expect(actionCalls()[0][0]).toBe(`${ACTION}comment`);
+    expect(JSON.parse(actionCalls()[0][1].body)).toEqual({ comment: 'Restarted the cron host' });
+    await waitFor(() => expect((box as HTMLTextAreaElement).value).toBe(''));
+  });
+
+  it('a resolved incident offers only a comment', async () => {
+    serve('RESOLVED');
+    detail();
+    await screen.findByLabelText('Comment');
+    expect(screen.queryByRole('button', { name: 'Resolve' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Snooze' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull();
+  });
+
+  it("shows the server's reason when an action is refused", async () => {
+    apiFetchJson.mockImplementation((url: string) => String(url).startsWith(ACTION)
+      ? Promise.reject(new Error('HTTP 409: {"error":{"code":"XP_CONFLICT","message":"The incident is already resolved."}}'))
+      : Promise.resolve({ incident: { ...incident, state: 'OPEN' }, investigation: null }));
+    detail();
+    fireEvent.click(await screen.findByRole('button', { name: 'Acknowledge' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The incident is already resolved.');
+  });
+
+  it('shows the host name first with the instance id beside it', async () => {
+    serve('OPEN', { hostNames: { 'i-web-1': 'web-prod-1' } });
+    detail();
+    expect(await screen.findByText('web-prod-1')).toBeTruthy();
+    expect(screen.getByText('i-web-1')).toBeTruthy();
+  });
+
+  it('acknowledges and resolves (with confirmation) from the list without opening the incident', async () => {
+    const list = { items: [{ incident, investigation: null, hostNames: { 'i-web-1': 'web-prod-1' } }], page: 0, size: 25, total: 1 };
+    apiFetchJson.mockImplementation((url: string) => Promise.resolve(String(url).startsWith(ACTION) ? incident : list));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(
+      <MemoryRouter initialEntries={['/sre']}>
+        <Routes>
+          <Route path="/sre" element={<SreIncidentsPage />} />
+          <Route path="/sre/incidents/:id" element={<p>Incident page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('web-prod-1')).toBeTruthy();
+    expect(screen.queryByText(/View only/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: `Resolve ${incident.title}` }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(actionCalls()).toHaveLength(0);
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: `Resolve ${incident.title}` }));
+    await waitFor(() => expect(actionCalls().map((c) => c[0])).toEqual([`${ACTION}resolve`]));
+    await waitFor(() => expect(screen.getByRole('button', { name: `Acknowledge ${incident.title}` }).hasAttribute('disabled')).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: `Acknowledge ${incident.title}` }));
+    await waitFor(() => expect(actionCalls().map((c) => c[0])).toEqual([`${ACTION}resolve`, `${ACTION}ack`]));
+    expect(screen.queryByText('Incident page')).toBeNull();
   });
 });
