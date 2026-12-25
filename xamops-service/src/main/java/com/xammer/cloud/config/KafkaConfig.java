@@ -22,6 +22,15 @@ public class KafkaConfig {
     @Value("${sre.kafka.bootstrap-servers:localhost:9092}")
     private String bootstrapServers;
 
+    /**
+     * Whether the SRE detection consumer ({@code SreDetectionConsumer}) connects to Kafka at startup. This factory is
+     * our own bean, so Spring Boot's {@code spring.kafka.listener.auto-startup} does not apply to it; this flag does.
+     * Off where no broker runs, otherwise the consumer retries {@code bootstrap-servers} every few seconds and fills
+     * the logs with connection errors.
+     */
+    @Value("${sre.kafka.consumer.enabled:true}")
+    private boolean consumerEnabled;
+
     @Bean
     public ProducerFactory<String, String> sreKafkaProducerFactory() {
         Map<String, Object> props = new HashMap<>();
@@ -53,6 +62,7 @@ public class KafkaConfig {
             new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(new DefaultKafkaConsumerFactory<>(props));
         factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.MANUAL_IMMEDIATE);
+        factory.setAutoStartup(consumerEnabled);
         return factory;
     }
 }
