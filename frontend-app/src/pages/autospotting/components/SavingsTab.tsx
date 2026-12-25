@@ -4,6 +4,8 @@ import { useGroupSavings } from '../../../hooks/autospotting/useLedgerSavings';
 import { useCostView } from '../../../hooks/autospotting/useCostView';
 import CostFigures from './CostFigures';
 import { MoneyFigure } from './MoneyLabel';
+import { isManagedState } from './savingsPause';
+import { plainStateOf } from './plainState';
 import { NOT_PRICED } from '../../../utils/formatMoney';
 import { MUTED, TABLE, TD_SM, TH_SM, THEAD_ROW, TR } from './theme';
 import { useStateful } from '../../../hooks/autospotting/useStateful';
@@ -19,11 +21,31 @@ export function overlapLine(hours: number): string {
  * invoiced" for a closed shadow month. Invoiced amounts appear on the Statements screen, not here.
  */
 export const SavingsTab: React.FC<{ row: GroupRow; accountId?: number | null }> = ({ row, accountId = null }) => {
-  const months = useGroupSavings(accountId, accountId === null ? null : row.id);
-  const cost = useCostView(row.provider === 'GCP' ? null : accountId);
+  const managed = isManagedState(row.state);
+  const months = useGroupSavings(managed ? accountId : null, accountId === null || !managed ? null : row.id);
+  const cost = useCostView(row.provider === 'GCP' || !managed ? null : accountId);
   const groupCost = cost.data?.groups.find(g => g.groupId === row.id);
   const stateful = useStateful(accountId, row.provider === 'AWS' ? row.id : null, row.provider === 'AWS' && !!row.id);
   const held = stateful.status?.featureEnabled && stateful.status.state === 'ACTIVE' ? stateful.status.heldHours30d : null;
+  if (!managed) {
+    const plain = plainStateOf(row);
+    const canEnable = plain.bucket === 'notManaged' && !row.externalSpot && row.enableAllowed;
+    return (
+      <div className="space-y-3 text-[13px]" data-testid="savings-estimate">
+        <p className="text-[13px] font-semibold text-neutral-900">Estimated savings if enabled</p>
+        {!canEnable ? (
+          <p className={MUTED}>{plain.bucket === 'removed' ? 'This group is gone from AWS, so there is nothing to estimate.' : 'XamOps cannot manage this group yet, so it has no estimate. The Overview says what to fix.'}</p>
+        ) : row.savingsUnknown || row.monthlySavings === null ? (
+          <p className={MUTED}>{`${NOT_PRICED}. XamOps could not price this group yet. Review a plan to get an estimate.`}</p>
+        ) : (
+          <>
+            <p className="text-[20px] font-semibold text-green-700"><MoneyFigure amount={row.monthlySavings} label="Estimate" perMonth /></p>
+            <p className={MUTED}>This is an estimate of what the group could save each month if you turn Spot on. Nothing is saved until you do. Review a plan for the exact change.</p>
+          </>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="space-y-3 text-[13px]">
       {row.provider !== 'GCP' && (

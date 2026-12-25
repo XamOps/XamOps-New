@@ -48,7 +48,7 @@ const AutoSpottingHeader: React.FC<AutoSpottingHeaderProps> = ({ accountName, re
               <span>no events yet</span>
             )}
             {onToggleRegions && (
-              <button type="button" aria-expanded={regionsOpen} onClick={onToggleRegions} className="ml-1 rounded font-semibold text-neutral-900 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+              <button type="button" aria-expanded={regionsOpen} onClick={onToggleRegions} className="ml-1 rounded font-semibold text-indigo-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
                 Details
               </button>
             )}

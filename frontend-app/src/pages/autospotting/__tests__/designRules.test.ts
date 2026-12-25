@@ -14,7 +14,7 @@ const ROOT = join(__dirname, '..');
 const RISP = join(__dirname, '..', '..', '..', 'components', 'RispCoverage');
 const TOKENS = join('components', 'asTokens.ts');
 const MOCKUP_HEX = new Set(
-  ['F5F5F5', 'FFFFFF', 'E5E5E5', 'F0F0F0', 'FAFAFA', '171717', '525252', '737373', 'A3A3A3', '404040', '16A34A', '15803D', 'D97706', 'B45309', '2563EB', 'B91C1C', 'D4D4D4', 'FFF7ED', 'FDBA74'],
+  ['F5F5F5', 'FFFFFF', 'E5E5E5', 'F0F0F0', 'FAFAFA', '171717', '525252', '737373', 'A3A3A3', '404040', '16A34A', '15803D', 'D97706', 'B45309', '2563EB', 'B91C1C', 'D4D4D4', 'FFF7ED', 'FDBA74', 'CBD5E1', '4F46E5', '4338CA', '3730A3'],
 );
 
 function sourceFiles(dir: string): string[] {
@@ -33,7 +33,7 @@ function sourceFiles(dir: string): string[] {
 
 /** Mockup palette: neutral greys plus state colours (green, amber, blue, red, orange for the fallback shade). */
 const OFF_PALETTE_CLASS =
-  /(?:^|[^a-z])(?:indigo|emerald|yellow|lime|teal|cyan|sky|violet|purple|fuchsia|pink|rose|slate|zinc|stone|gray)-\d/;
+  /(?:^|[^a-z])(?:emerald|yellow|lime|teal|cyan|sky|violet|purple|fuchsia|pink|rose|zinc|stone|gray)-\d/;
 const GRADIENT = /\bbg-gradient-|\b(?:from|via|to)-(?:[a-z]+-\d|\[)/;
 const HEX = /#[0-9a-fA-F]{3,8}\b/;
 const HEX_G = /#([0-9a-fA-F]{3,8})\b/g;
@@ -70,15 +70,15 @@ describe('design rules (AC-UI-05, mockup colours)', () => {
 
   describe('the scanner itself', () => {
     it('rejects off-palette colours, gradients, raw colours, emoji, Font Awesome and currency symbols', () => {
-      expect(violations('class="text-indigo-600"')).not.toEqual([]);
+      expect(violations('class="text-violet-600"')).not.toEqual([]);
       expect(violations('class="bg-emerald-100"')).not.toEqual([]);
       expect(violations('class="border-purple-400"')).not.toEqual([]);
-      expect(violations('class="text-slate-500"')).not.toEqual([]);
+      expect(violations('class="text-zinc-500"')).not.toEqual([]);
       expect(violations('class="text-gray-500"')).not.toEqual([]);
-      expect(violations('class="bg-gradient-to-r from-indigo-500 to-emerald-500"')).not.toEqual([]);
+      expect(violations('class="bg-gradient-to-r from-violet-500 to-emerald-500"')).not.toEqual([]);
       expect(violations("color: '#4f46e5'")).not.toEqual([]);
       expect(violations("color: '#171717'", 'components/Other.tsx')).not.toEqual([]);
-      expect(violations("color: '#4f46e5'", TOKENS)).not.toEqual([]);
+      expect(violations("color: '#123456'", TOKENS)).not.toEqual([]);
       expect(violations('class="bg-[#111111]"')).not.toEqual([]);
       expect(violations("color: 'rgb(79, 70, 229)'")).not.toEqual([]);
       expect(violations('class="text-[rgba(255,255,255,0.7)]"')).not.toEqual([]);
@@ -89,6 +89,7 @@ describe('design rules (AC-UI-05, mockup colours)', () => {
     });
     it('accepts the mockup palette and translucent black', () => {
       expect(violations('class="bg-neutral-900 text-white hover:bg-neutral-700"')).toEqual([]);
+      expect(violations('class="bg-indigo-700 text-indigo-700 bg-slate-100 text-slate-700"')).toEqual([]);
       expect(violations('class="border-green-200 bg-green-50 text-green-700 bg-blue-600"')).toEqual([]);
       expect(violations('class="bg-amber-50 text-amber-900 bg-red-50 text-red-700 bg-orange-50"')).toEqual([]);
       expect(violations('class="text-[rgba(0,0,0,0.88)] border-neutral-200 top-2"')).toEqual([]);

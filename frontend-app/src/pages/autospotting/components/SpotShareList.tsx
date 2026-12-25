@@ -27,7 +27,7 @@ const SpotShareList: React.FC<{ rows: GroupRow[]; insights: AnalyticsInsights | 
                   <span className="shrink-0 font-semibold tabular-nums">{pct === null ? <span className={MUTED}>Not tracked</span> : `${pct}%`}</span>
                 </div>
                 <div className="mt-1.5 h-1 w-full rounded-sm bg-neutral-200" role="img" aria-label={pct === null ? 'Not tracked' : `${pct} percent on Spot`}>
-                  <div className="h-1 rounded-sm bg-neutral-900" style={{ width: `${pct ?? 0}%` }} />
+                  <div className="h-1 rounded-sm bg-green-600" style={{ width: `${pct ?? 0}%` }} />
                 </div>
               </li>
             );

@@ -17,15 +17,14 @@ import { Notice } from './theme';
 
 export type TabId = 'overview' | 'instances' | 'settings' | 'timeline' | 'savings';
 
-/** Managed groups get five tabs; a group XamOps does not manage (or cannot) gets Overview and Timeline only. */
-const MANAGED_TABS: Array<{ id: TabId; label: string }> = [
+/** Every group gets the same five tabs; a group XamOps does not manage shows its live AWS state read-only. */
+const TABS: Array<{ id: TabId; label: string }> = [
   { id: 'overview', label: 'Overview' },
   { id: 'instances', label: 'Instances' },
   { id: 'settings', label: 'Settings' },
   { id: 'timeline', label: 'Timeline' },
   { id: 'savings', label: 'Savings' },
 ];
-const UNMANAGED_TABS = MANAGED_TABS.filter(t => t.id === 'overview' || t.id === 'timeline');
 
 export type ActionKind = 'plan' | 'revert' | 'legacyDisable';
 export interface PanelAction {
@@ -189,8 +188,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   const actions = actionsFor(shown, { v2MutationsEnabled: providerCfg?.v2MutationsEnabled ?? false, drift });
   const operationId = activeOperationId ?? effective.currentOperation?.operationId ?? null;
   const plain = plainStateOf(shown);
-  const manageable = plain.bucket !== 'notManaged' && plain.bucket !== 'notSupported' && plain.bucket !== 'removed';
-  const tabs = (manageable ? MANAGED_TABS : UNMANAGED_TABS).filter(t => t.id !== 'instances' || adapter.supportsInstances);
+  const tabs = TABS.filter(t => t.id !== 'instances' || adapter.supportsInstances);
   const activeTab: TabId = tabs.some(t => t.id === tab) ? tab : 'overview';
   const subtitle = `${row.location}${row.desired !== null && row.desired !== undefined ? ` · ${row.desired} ${row.desired === 1 ? 'instance' : 'instances'}` : ''}${row.instanceType ? ` · ${row.instanceType}` : ''}`;
   return (
@@ -212,7 +210,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           onClick={onClose}
           aria-label="Close"
           title="Close"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
         >
           <Icon icon="mdi:close" width={18} aria-hidden="true" />
         </button>
@@ -243,8 +241,14 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             onOpenTimeline={() => onTab('timeline')}
           />
         )}
-        {activeTab === 'instances' && adapter.supportsInstances && <InstancesTab accountId={accountId} groupKey={row.groupKey} groupId={adapter.provider === 'AWS' ? row.id ?? undefined : undefined} />}
-        {activeTab === 'settings' && <SettingsTab detail={effective} adapter={adapter} current={current} onEditPolicy={onEditPolicy} />}
+        {activeTab === 'instances' && adapter.supportsInstances && (
+          plain.bucket === 'removed' ? (
+            <p className="text-[13px] text-neutral-600">This group is gone from AWS, so it has no instances.</p>
+          ) : (
+            <InstancesTab accountId={accountId} groupKey={row.groupKey} groupId={adapter.provider === 'AWS' ? row.id ?? undefined : undefined} />
+          )
+        )}
+        {activeTab === 'settings' && <SettingsTab detail={{ ...effective, group: shown }} adapter={adapter} current={current} onEditPolicy={onEditPolicy} />}
         {activeTab === 'settings' && adapter.provider === 'AWS' && accountId !== null && row.id && <StatefulPanel accountId={accountId} groupId={row.id} />}
         {activeTab === 'timeline' && <TimelineTab accountId={accountId} groupId={row.id} detail={effective} adapter={adapter} operationId={operationId} />}
         {activeTab === 'savings' && <SavingsTab row={row} accountId={accountId} />}

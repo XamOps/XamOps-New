@@ -60,12 +60,12 @@ describe('drawer Overview', () => {
     expect(screen.getByTestId('overview-note')).toHaveTextContent('Waiting for Spot capacity.');
     expect(screen.queryByRole('button', { name: 'Add types' })).toBeNull();
   });
-  it('an ineligible group: only Overview and Timeline, and the fix for each reason with no empty config rows', () => {
+  it('an ineligible group has all five tabs, and the fix for each reason with no empty config rows', () => {
     const g = row({ id: 'g-1', enableAllowed: false, blockers: [
       { id: 'b1', code: 'DESIRED_TOO_SMALL', text: 'x' }, { id: 'b2', code: 'KUBERNETES_NODES', text: 'y' }, { id: 'b3', code: 'WARM_POOL', text: 'z' },
     ] });
     mount(g);
-    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Overview', 'Timeline']);
+    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Overview', 'Instances', 'Settings', 'Timeline', 'Savings']);
     const items = screen.getAllByTestId('fix-item');
     expect(items).toHaveLength(3);
     expect(items[0]).toHaveTextContent('Needs 2 or more instances');

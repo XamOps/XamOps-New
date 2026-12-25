@@ -10,7 +10,7 @@ const BADGE = 'inline-block whitespace-nowrap rounded-full border px-2 py-0.5 te
 
 const PURCHASE: Record<GroupInstance['lifecycle'], { label: string; cls: string }> = {
   SPOT: { label: 'Spot', cls: 'border-green-200 bg-green-50 text-green-700' },
-  ON_DEMAND: { label: 'On-Demand', cls: 'border-neutral-200 bg-neutral-50 text-neutral-700' },
+  ON_DEMAND: { label: 'On-Demand', cls: 'border-blue-200 bg-blue-50 text-blue-800' },
   UNKNOWN: { label: 'Unknown', cls: 'border-amber-200 bg-amber-50 text-amber-800' },
 };
 

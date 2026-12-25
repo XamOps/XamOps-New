@@ -153,7 +153,7 @@ const DrawerOverview: React.FC<Props> = ({ row, detail, adapter, accountId, cost
             <>
               <div className="mt-2 flex h-2 overflow-hidden rounded-sm bg-neutral-200" role="img" aria-label={`${summary.spot} Spot, ${summary.onDemand} On-Demand`}>
                 <div className="h-2 bg-green-600" style={{ width: `${(summary.spot / summary.total) * 100}%` }} />
-                <div className="h-2 bg-neutral-400" style={{ width: `${(summary.onDemand / summary.total) * 100}%` }} />
+                <div className="h-2 bg-blue-500" style={{ width: `${(summary.onDemand / summary.total) * 100}%` }} />
               </div>
               <p className={`mt-1.5 text-[12px] ${MUTED}`}>{`${summary.spot} Spot · ${summary.onDemand} On-Demand${summary.unknown > 0 ? ` · ${summary.unknown} unknown` : ''}${spotPct !== null ? ` · ${spotPct}% on Spot` : ''}`}</p>
             </>
@@ -177,7 +177,7 @@ const DrawerOverview: React.FC<Props> = ({ row, detail, adapter, accountId, cost
       <section aria-label="Latest">
         <div className="flex items-center justify-between">
           <p className={CARD_TITLE}>Latest</p>
-          <button type="button" onClick={onOpenTimeline} className="rounded text-[12px] font-semibold text-neutral-900 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+          <button type="button" onClick={onOpenTimeline} className="rounded text-[12px] font-semibold text-indigo-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">
             See the whole timeline
           </button>
         </div>

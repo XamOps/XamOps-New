@@ -56,7 +56,7 @@ export const ProfilePicker: React.FC<ProfilePickerProps> = ({ estimates, selecte
             disabled={disabled || blocked}
             aria-describedby={blocked ? `${inputId}-reason` : undefined}
             onChange={() => onSelect(p.id)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-neutral-900"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-indigo-600"
           />
           <label htmlFor={inputId} className={`flex-1 ${blocked ? 'text-[rgba(0,0,0,0.5)]' : 'cursor-pointer text-neutral-900'}`}>
             <span className="font-semibold">{p.label}</span>
@@ -88,7 +88,7 @@ export const ProfilePicker: React.FC<ProfilePickerProps> = ({ estimates, selecte
           checked={selected === 'custom'}
           disabled={disabled}
           onChange={() => onSelect('custom')}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-neutral-900"
+          className="mt-0.5 h-4 w-4 shrink-0 accent-indigo-600"
         />
         <label htmlFor="as-profile-custom" className="flex-1 cursor-pointer text-neutral-900">
           <span className="font-semibold">Custom</span>

@@ -69,8 +69,8 @@ export const CostFigures: React.FC<CostFiguresProps> = ({ periods, currency = 'U
               type="button"
               aria-pressed={period === p.id}
               onClick={() => setPeriod(p.id)}
-              className={`px-3 py-1 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${
-                period === p.id ? 'bg-neutral-100 text-neutral-900' : 'bg-white text-neutral-600 hover:bg-neutral-50'
+              className={`px-3 py-1 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
+                period === p.id ? 'bg-indigo-50 text-indigo-700' : 'bg-white text-neutral-600 hover:bg-neutral-50'
               }`}
             >
               {p.label}

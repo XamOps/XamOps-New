@@ -24,6 +24,7 @@ export function awsSettingsRows(detail: GroupDetail): Row[] {
   const dist = (c.instancesDistribution ?? {}) as Record<string, unknown>;
   const overrides = Array.isArray(c.overrides) ? c.overrides.map(String) : null;
   const rows: Row[] = [];
+  if (g.location) rows.push({ key: 'region', label: 'Region', value: g.location, help: 'Where the group runs in AWS.' });
   const base = dist.onDemandBaseCapacity;
   if (base !== undefined && base !== null) {
     rows.push({ key: 'base', label: 'Always On-Demand', value: `${base} ${Number(base) === 1 ? 'instance' : 'instances'}`, help: 'Instances that always stay On-Demand, so the group keeps running if Spot runs out.' });
@@ -44,6 +45,9 @@ export function awsSettingsRows(detail: GroupDetail): Row[] {
       ),
       help: 'The types XamOps can pick from. More types means fewer Spot shortages.',
     });
+  }
+  if (!(overrides && overrides.length > 0) && g.instanceType) {
+    rows.push({ key: 'type', label: 'Instance type', value: g.instanceType, help: 'The type the group launches today.' });
   }
   const strategy = str(dist.spotAllocationStrategy);
   if (strategy) {
@@ -87,7 +91,11 @@ const SettingsTab: React.FC<{
   if (rows.length === 0) {
     return <p className={`text-[13px] ${MUTED}`}>XamOps has not read this group's settings yet. They show here once it has.</p>;
   }
+  const c = (detail.currentConfig ?? {}) as Record<string, unknown>;
+  const unread = !c.overrides && !c.instancesDistribution && c.capacityRebalance === undefined;
   return (
+    <>
+    <p className={`mb-1 text-[12px] ${MUTED}`}>The group's current settings in AWS. This view only reads them.</p>
     <dl className="text-[13px]" data-testid="settings">
       {rows.map(r => (
         <div key={r.key} className="border-b border-neutral-100 py-3" data-testid={`setting-${r.key}`}>
@@ -99,6 +107,8 @@ const SettingsTab: React.FC<{
         </div>
       ))}
     </dl>
+    {unread && <p className={`mt-3 text-[12px] ${MUTED}`} data-testid="settings-unread">XamOps has not read the instance types, Spot choice or rebalance setting for this group. They show once a plan reads them.</p>}
+    </>
   );
 };
 export default SettingsTab;

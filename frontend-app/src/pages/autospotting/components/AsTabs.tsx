@@ -7,7 +7,7 @@ export interface AsTabItem {
   ariaLabel?: string;
 }
 /**
- * Underline tabs of the mockup: 44px high, a 2px black underline on the selected tab. Built on react-aria
+ * Underline tabs of the mockup: 44px high, a 2px accent underline on the selected tab. Built on react-aria
  * (arrow keys, roving tabindex). Local to the AutoSpotting pages; the shared tab primitive is untouched.
  */
 const AsTabs: React.FC<{
@@ -27,8 +27,8 @@ const AsTabs: React.FC<{
           className={({ isSelected, isFocusVisible }) =>
             [
               '-mb-px flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 px-3.5 text-[13px] font-semibold outline-none transition-colors',
-              isSelected ? 'border-neutral-900 text-neutral-900' : 'border-transparent text-neutral-600 hover:border-neutral-300 hover:text-neutral-900',
-              isFocusVisible ? 'ring-2 ring-inset ring-neutral-900' : '',
+              isSelected ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-neutral-600 hover:border-indigo-200 hover:text-indigo-700',
+              isFocusVisible ? 'ring-2 ring-inset ring-indigo-600' : '',
             ].join(' ')
           }
         >

@@ -12,7 +12,7 @@ describe('SavingsTab cost block', () => {
       { match: /\/accounts\/7\/cost$/, responses: [{ body: costView() }] },
       { match: /\/accounts\/7\/groups\/g-1\/savings$/, responses: [{ body: [] }] },
     ]);
-    renderWithProviders(<SavingsTab row={row({ id: 'g-1' })} accountId={7} />);
+    renderWithProviders(<SavingsTab row={row({ id: 'g-1', state: 'ACTIVE' })} accountId={7} />);
     expect(await screen.findByText('USD 40.00')).toBeInTheDocument();
     expect(screen.getByText('USD 21.60')).toBeInTheDocument();
     expect(screen.getByText('Your cost and savings')).toBeInTheDocument();
@@ -23,7 +23,7 @@ describe('SavingsTab cost block', () => {
       { match: /\/accounts\/7\/cost$/, responses: [{ body: costView() }] },
       { match: /\/accounts\/7\/groups\/g-2\/savings$/, responses: [{ body: [] }] },
     ]);
-    renderWithProviders(<SavingsTab row={row({ id: 'g-2' })} accountId={7} />);
+    renderWithProviders(<SavingsTab row={row({ id: 'g-2', state: 'ACTIVE' })} accountId={7} />);
     expect(await screen.findByText('No Spot price for c5a.large in ap-south-1a')).toBeInTheDocument();
   });
 
@@ -39,7 +39,7 @@ describe('SavingsTab cost block', () => {
       { match: /\/accounts\/7\/cost$/, responses: [{ body: v }] },
       { match: /\/accounts\/7\/groups\/g-1\/savings$/, responses: [{ body: [] }] },
     ]);
-    renderWithProviders(<SavingsTab row={row({ id: 'g-1' })} accountId={7} />);
+    renderWithProviders(<SavingsTab row={row({ id: 'g-1', state: 'ACTIVE' })} accountId={7} />);
     expect(await screen.findByTestId('coverage-note')).toHaveTextContent('Based on 75% of recorded hours');
     expect(screen.getAllByText('Estimate').length).toBeGreaterThan(0);
     expect(screen.getByText(/2 instances with no recorded type/)).toBeInTheDocument();

@@ -39,7 +39,7 @@ const RunningInstancesCard: React.FC<{ accountId: number | null; now?: Date }> =
         <p className={CARD_TITLE}>Running instances</p>
         <ul className={`flex items-center gap-3 text-[11px] ${MUTED}`} aria-label="Legend">
           <li className="inline-flex items-center gap-1"><span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-green-600" />Spot</li>
-          <li className="inline-flex items-center gap-1"><span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-neutral-900" />On-Demand (stacked on top)</li>
+          <li className="inline-flex items-center gap-1"><span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-blue-600" />On-Demand (stacked on top)</li>
         </ul>
         <div role="group" aria-label="Range" className="ml-auto flex gap-1.5">
           {RANGES.map(r => (

@@ -43,15 +43,15 @@ const ChartCard: React.FC<{ title: string; note: string; children: React.ReactNo
   </div>
 );
 const INTERRUPTION_SERIES: ChartSeries[] = [
-  { label: 'Interruptions', line: 'stroke-neutral-900', fill: 'fill-neutral-900' },
-  { label: 'Rebalance', line: 'stroke-neutral-400', fill: 'fill-neutral-400' },
+  { label: 'Interruptions', line: 'stroke-red-700', fill: 'fill-red-600' },
+  { label: 'Rebalance', line: 'stroke-amber-600', fill: 'fill-amber-500' },
 ];
 const COST_SERIES: ChartSeries[] = [
-  { label: 'On-Demand', line: 'stroke-neutral-400', fill: 'fill-neutral-300' },
-  { label: 'You paid', line: 'stroke-neutral-900', fill: 'fill-neutral-900' },
+  { label: 'On-Demand', line: 'stroke-slate-400', fill: 'fill-slate-300' },
+  { label: 'You paid', line: 'stroke-indigo-700', fill: 'fill-indigo-600' },
 ];
-const INTERRUPTION_DOTS: Record<string, string> = { Interruptions: 'bg-neutral-900', Rebalance: 'bg-neutral-400' };
-const COST_DOTS: Record<string, string> = { 'On-Demand': 'bg-neutral-300', 'You paid': 'bg-neutral-900' };
+const INTERRUPTION_DOTS: Record<string, string> = { Interruptions: 'bg-red-600', Rebalance: 'bg-amber-500' };
+const COST_DOTS: Record<string, string> = { 'On-Demand': 'bg-slate-300', 'You paid': 'bg-indigo-600' };
 const NO_RUNNING = 'No instances recorded in this range yet';
 type RunningDay = { day: string; spot: number; onDemand: number };
 /** Running-instance points: the time buckets when the server sent them, else one point per day. */
@@ -87,9 +87,9 @@ const DayBars: React.FC<{ days: InsightsDay[] }> = ({ days }) => (
 const level = (n: number, max: number): string => {
   if (n === 0) return 'bg-neutral-50 text-neutral-500';
   const r = n / max;
-  if (r > 0.66) return 'bg-neutral-900 text-white';
-  if (r > 0.33) return 'bg-neutral-600 text-white';
-  return 'bg-neutral-200 text-neutral-900';
+  if (r > 0.66) return 'bg-red-700 text-white';
+  if (r > 0.33) return 'bg-orange-400 text-neutral-900';
+  return 'bg-amber-200 text-neutral-900';
 };
 const heatTitle = (t: string, z: string, n: number, c: InsightsHeatCell | undefined): string => {
   const head = `${t} in ${z}: ${n} interruptions, ${c?.rebalance ?? 0} rebalance recommendations`;
@@ -102,7 +102,7 @@ const labelClass = (v: string): string => (NOT_RECORDED.has(v) ? `italic font-no
 const HeatLegend: React.FC = () => (
   <div className={`mt-3 flex flex-wrap items-center gap-2 text-[11px] ${MUTED}`} aria-label="Heatmap legend">
     <span>Interruptions:</span>
-    {[['0', 'bg-neutral-50'], ['low', 'bg-neutral-200'], ['medium', 'bg-neutral-600'], ['high', 'bg-neutral-900']].map(([t, c]) => (
+    {[['0', 'bg-neutral-50'], ['low', 'bg-amber-200'], ['medium', 'bg-orange-400'], ['high', 'bg-red-700']].map(([t, c]) => (
       <span key={t} className="inline-flex items-center gap-1">
         <span aria-hidden="true" className={`inline-block h-3 w-3 rounded border border-neutral-200 ${c}`} />
         {t}
@@ -154,7 +154,7 @@ export const Heatmap: React.FC<{ cells: InsightsHeatCell[] }> = ({ cells }) => {
                           type="button"
                           aria-pressed={picked?.t === t && picked?.z === z}
                           onClick={() => setPicked(picked?.t === t && picked?.z === z ? null : { t, z })}
-                          className={`${cls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900`}
+                          className={`${cls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600`}
                           title={heatTitle(t, z, n, c)}
                         >
                           {body}
@@ -232,7 +232,7 @@ export const SpotShareBars: React.FC<{ series: GroupSeries[] }> = ({ series }) =
               <span className="shrink-0 font-semibold tabular-nums">{pct === null ? <span className={MUTED}>{NOT_TRACKED}</span> : `${pct}%`}</span>
             </div>
             <div className="mt-1 h-1 w-full rounded-sm bg-neutral-200" role="img" aria-label={pct === null ? `${g.groupKey}: not tracked` : `${g.groupKey}: ${pct} percent on Spot`}>
-              <div className="h-1 rounded-sm bg-neutral-900" style={{ width: `${pct ?? 0}%` }} />
+              <div className="h-1 rounded-sm bg-green-600" style={{ width: `${pct ?? 0}%` }} />
             </div>
           </li>
         );
@@ -316,7 +316,7 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
         <Kpi label="Hours tracked" value={hours(data.spotHours + data.onDemandHours)} sub={trackedSub} />
       </section>
       <details className="group">
-        <summary className="cursor-pointer text-[13px] font-semibold text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">More figures</summary>
+        <summary className="cursor-pointer text-[13px] font-semibold text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">More figures</summary>
       <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card label="Spot share" value={data.spotShare === null ? NOT_TRACKED : `${data.spotShare}%`}
           hint="Spot instance-hours divided by all instance-hours recorded in the range." />
@@ -360,8 +360,8 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
                 role="tab"
                 aria-selected={chart === id}
                 onClick={() => setChart(id)}
-                className={`rounded-md px-3 py-1.5 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${
-                  chart === id ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
+                className={`rounded-md px-3 py-1.5 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
+                  chart === id ? 'bg-indigo-700 text-white' : 'text-neutral-600 hover:bg-indigo-50 hover:text-indigo-700'
                 }`}
               >
                 {label}

@@ -148,7 +148,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ accountId, operationId
           className="h-2 w-full overflow-hidden rounded-full bg-neutral-100"
         >
           <div
-            className={`h-2 rounded-full transition-all ${op.status === 'FAILED' ? 'bg-red-600' : op.status === 'SUCCEEDED' ? 'bg-green-600' : 'bg-neutral-900'}`}
+            className={`h-2 rounded-full transition-all ${op.status === 'FAILED' ? 'bg-red-600' : op.status === 'SUCCEEDED' ? 'bg-green-600' : 'bg-indigo-600'}`}
             style={{ width: `${percent}%` }}
           />
         </div>

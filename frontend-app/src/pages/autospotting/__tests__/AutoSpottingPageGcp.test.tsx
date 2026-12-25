@@ -75,7 +75,7 @@ describe('AutoSpottingPage with GCP preselected', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'web-mig' }));
     const drawer = await screen.findByRole('dialog', { name: 'web-mig' });
-    expect(within(drawer).getAllByRole('tab').map(t => t.textContent)).toEqual(['Overview', 'Timeline']);
+    expect(within(drawer).getAllByRole('tab').map(t => t.textContent)).toEqual(['Overview', 'Settings', 'Timeline', 'Savings']);
     expect(within(drawer).getByText(/n2-standard-4/)).toBeInTheDocument();
     expect(calls.some(c => c.url.includes('/groups/instances'))).toBe(false);
   });

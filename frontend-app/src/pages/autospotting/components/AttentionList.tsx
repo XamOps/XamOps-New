@@ -30,7 +30,7 @@ const AttentionList: React.FC<{ rows: GroupRow[]; onAction: RowAction; onOpen: (
               <li key={r.id ?? `${r.location}/${r.groupKey}`} className="flex items-start gap-3 py-3" data-testid="attention-item">
                 <span className="mt-1.5"><StateDot dot={plain.dot} /></span>
                 <div className="min-w-0 flex-1">
-                  <button type="button" onClick={() => onOpen(r)} className="max-w-full rounded text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+                  <button type="button" onClick={() => onOpen(r)} className="max-w-full rounded text-left text-indigo-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">
                     <ShortName name={r.name} />
                   </button>
                   <p className="mt-0.5 text-[13px] text-neutral-600">{`${plain.label}. ${text}`}</p>

@@ -40,7 +40,7 @@ export function mergeTimeline(detail: Pick<GroupDetail, 'transitions'>, audit: A
       by: actorLabel(e.actorType, e.actorRole),
       sentence: auditSentence(e),
       failed: failed(e.outcome),
-      codes: [e.action, e.outcome, e.errorCode, e.operationId && `operation ${e.operationId}`, e.planId && `plan ${e.planId}`].filter((x): x is string => !!x),
+      codes: [e.action, e.outcome, e.errorCode, `actor ${e.actorRole ? `${e.actorType} (${e.actorRole})` : e.actorType}`, e.operationId && `operation ${e.operationId}`, e.planId && `plan ${e.planId}`].filter((x): x is string => !!x),
     });
   }
   return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));

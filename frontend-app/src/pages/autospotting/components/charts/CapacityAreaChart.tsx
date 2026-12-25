@@ -93,7 +93,7 @@ const CapacityAreaChart: React.FC<{ points: CapacityPoint[]; ariaLabel: string; 
         aria-label={`${ariaLabel}. Use the left and right arrow keys to read each point.`}
         onKeyDown={move}
         onBlur={() => setHover(null)}
-        className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+        className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
       >
         <svg role="img" aria-label={summary} viewBox={`0 0 ${W} ${H}`} className="w-full" onMouseLeave={() => setHover(null)}>
           <defs>
@@ -101,7 +101,7 @@ const CapacityAreaChart: React.FC<{ points: CapacityPoint[]; ariaLabel: string; 
               <stop offset="0" stopColor="currentColor" stopOpacity="0.55" />
               <stop offset="1" stopColor="currentColor" stopOpacity="0.12" />
             </linearGradient>
-            <linearGradient id={`${gid}o`} x1="0" x2="0" y1="0" y2="1" className="text-neutral-900">
+            <linearGradient id={`${gid}o`} x1="0" x2="0" y1="0" y2="1" className="text-blue-600">
               <stop offset="0" stopColor="currentColor" stopOpacity="0.5" />
               <stop offset="1" stopColor="currentColor" stopOpacity="0.15" />
             </linearGradient>
@@ -115,7 +115,7 @@ const CapacityAreaChart: React.FC<{ points: CapacityPoint[]; ariaLabel: string; 
           <path d={area(() => 0, p => p.spot)} fill={`url(#${gid}s)`} />
           <path d={area(p => p.spot, top_)} fill={`url(#${gid}o)`} />
           <path d={edge(p => p.spot)} fill="none" className="stroke-green-700" strokeWidth={1.75} strokeLinejoin="round" />
-          <path d={edge(top_)} fill="none" className="stroke-neutral-900" strokeWidth={1.75} strokeLinejoin="round" />
+          <path d={edge(top_)} fill="none" className="stroke-blue-700" strokeWidth={1.75} strokeLinejoin="round" />
           {xTicks.map(i => (
             <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} fontSize={10} fill="rgba(0,0,0,0.6)">
               {tickLabel(points[i].at, span)}
@@ -125,7 +125,7 @@ const CapacityAreaChart: React.FC<{ points: CapacityPoint[]; ariaLabel: string; 
             <g>
               <line x1={x(hover)} x2={x(hover)} y1={T} y2={y(0)} stroke="rgba(0,0,0,0.35)" />
               <circle cx={x(hover)} cy={y(points[hover].spot)} r={3.5} className="fill-green-700 stroke-white" strokeWidth={1.5} />
-              <circle cx={x(hover)} cy={y(top_(points[hover]))} r={3.5} className="fill-neutral-900 stroke-white" strokeWidth={1.5} />
+              <circle cx={x(hover)} cy={y(top_(points[hover]))} r={3.5} className="fill-blue-700 stroke-white" strokeWidth={1.5} />
             </g>
           )}
           {points.map((p, i) => (
@@ -143,7 +143,7 @@ const CapacityAreaChart: React.FC<{ points: CapacityPoint[]; ariaLabel: string; 
         >
           <p className="font-semibold text-neutral-900">{tipLabel(hp.at)}</p>
           <p className="text-green-700">{`Spot: ${fmt(hp.spot)}`}</p>
-          <p className="text-neutral-900">{`On-Demand: ${fmt(hp.onDemand)}`}</p>
+          <p className="text-blue-700">{`On-Demand: ${fmt(hp.onDemand)}`}</p>
           <p className={MUTED}>{`Spot share: ${Math.round((hp.spot / Math.max(1e-9, top_(hp))) * 100)}%`}</p>
         </div>
       )}

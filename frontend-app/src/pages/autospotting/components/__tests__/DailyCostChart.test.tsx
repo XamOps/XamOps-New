@@ -11,8 +11,8 @@ describe('DailyCostChart', () => {
   it('draws a pair of bars per day from the cost days, with the coverage in the caption', () => {
     const { container } = render(<DailyCostChart title="Daily cost, December" cost={cost([['2026-12-01', '4', '2'], ['2026-12-02', '5', '3']])} days={[]} />);
     expect(screen.getByRole('img', { name: /Daily cost, December/ })).toBeInTheDocument();
-    expect(container.querySelectorAll('rect[fill="#D4D4D4"]')).toHaveLength(2);
-    expect(container.querySelectorAll('rect[fill="#171717"]')).toHaveLength(2);
+    expect(container.querySelectorAll('rect[fill="#CBD5E1"]')).toHaveLength(2);
+    expect(container.querySelectorAll('rect[fill="#4F46E5"]')).toHaveLength(2);
     expect(screen.getByText(/98% of recorded hours priced/)).toBeInTheDocument();
     expect(screen.getByText(/Your AWS bill is final/)).toBeInTheDocument();
   });

@@ -37,8 +37,8 @@ const DailyCostChart: React.FC<{ title: string; cost: InsightsCost | null | unde
       <div className="flex flex-wrap items-center gap-3">
         <p className={CARD_TITLE}>{title}</p>
         <ul className={`ml-auto flex items-center gap-4 text-[12px] ${MUTED}`} aria-label="Legend">
-          <li className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-neutral-300" />On-Demand price</li>
-          <li className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-neutral-900" />You paid</li>
+          <li className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-slate-300" />On-Demand price</li>
+          <li className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-indigo-600" />You paid</li>
           <li className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm border border-dashed border-orange-300 bg-orange-50" />On-Demand for now</li>
         </ul>
       </div>

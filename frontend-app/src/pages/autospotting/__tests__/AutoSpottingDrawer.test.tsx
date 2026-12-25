@@ -83,8 +83,8 @@ describe('AutoSpotting detail drawer', () => {
     const drawer = await screen.findByRole('dialog', { name: 'web-asg' });
     expect(drawer).toHaveAttribute('aria-modal', 'true');
     expect(drawer).toHaveAttribute('aria-labelledby');
-    // A group that is not managed shows Overview and Timeline only, and opens on Overview.
-    expect(within(drawer).getAllByRole('tab').map(t => t.textContent)).toEqual(['Overview', 'Timeline']);
+    // Every group shows all five tabs, and the drawer opens on Overview.
+    expect(within(drawer).getAllByRole('tab').map(t => t.textContent)).toEqual(['Overview', 'Instances', 'Settings', 'Timeline', 'Savings']);
     expect(within(drawer).getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
     expect(within(drawer).getByRole('button', { name: 'Close' })).toHaveFocus();
     expect(screen.getByTestId('search')).toHaveTextContent('group=');

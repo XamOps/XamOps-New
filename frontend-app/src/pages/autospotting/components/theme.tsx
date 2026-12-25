@@ -11,10 +11,10 @@ import { Icon } from '@iconify/react';
 export const TEXT = 'text-neutral-900';
 export const MUTED = 'text-neutral-600';
 
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-1';
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1';
 
 export const BTN_PRIMARY =
-  `inline-flex items-center justify-center gap-1.5 rounded-md bg-neutral-900 px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-neutral-700 ${FOCUS}`;
+  `inline-flex items-center justify-center gap-1.5 rounded-md bg-indigo-700 px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-indigo-700 ${FOCUS}`;
 export const BTN_DANGER =
   `inline-flex items-center justify-center gap-1.5 rounded-md bg-red-700 px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-red-700 ${FOCUS}`;
 export const BTN_SECONDARY =
@@ -22,16 +22,16 @@ export const BTN_SECONDARY =
 /** A small text-weight button (Copy, Close) for dense rows. */
 export const BTN_SMALL =
   `inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-neutral-600 hover:text-neutral-900 ${FOCUS}`;
-export const LINK = `font-semibold text-neutral-900 underline-offset-2 hover:underline ${FOCUS} rounded`;
+export const LINK = `font-semibold text-indigo-700 underline-offset-2 hover:underline ${FOCUS} rounded`;
 
 export const CARD = 'rounded-lg border border-neutral-200 bg-white';
 export const CARD_TITLE = `text-[13px] font-semibold ${TEXT}`;
 
 /** Form controls: a 1px neutral-300 border, 36px high. */
 export const INPUT =
-  `rounded-md border border-neutral-300 bg-white px-2.5 py-2 text-[13px] ${TEXT} focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900`;
+  `rounded-md border border-neutral-300 bg-white px-2.5 py-2 text-[13px] ${TEXT} focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600`;
 export const FIELD_LABEL = `text-[11px] font-semibold uppercase tracking-wide ${MUTED}`;
-export const CHECKBOX = 'mt-0.5 h-4 w-4 shrink-0 accent-neutral-900';
+export const CHECKBOX = 'mt-0.5 h-4 w-4 shrink-0 accent-indigo-600';
 
 /** Table-card pieces (CloudSitter list table). */
 export const TABLE = `w-full text-left text-[13px] ${TEXT}`;
@@ -52,7 +52,7 @@ const TONES: Record<Tone, { box: string; icon: string; iconClass: string }> = {
   warning: { box: 'border-amber-200 bg-amber-50 text-amber-900', icon: 'mdi:alert-outline', iconClass: 'text-amber-700' },
   danger: { box: 'border-red-200 bg-red-50 text-red-900', icon: 'mdi:alert-circle-outline', iconClass: 'text-red-700' },
   success: { box: 'border-green-200 bg-green-50 text-green-700', icon: 'mdi:check-circle-outline', iconClass: 'text-green-700' },
-  info: { box: 'border-neutral-200 bg-neutral-50 text-neutral-900', icon: 'mdi:information-outline', iconClass: 'text-neutral-900' },
+  info: { box: 'border-blue-200 bg-blue-50 text-blue-900', icon: 'mdi:information-outline', iconClass: 'text-blue-700' },
   neutral: { box: `border-neutral-200 bg-neutral-50 ${TEXT}`, icon: 'mdi:information-outline', iconClass: 'text-neutral-600' },
 };
 
@@ -95,6 +95,6 @@ export const EmptyState: React.FC<{
 export const rangeButtonClass = (active: boolean): string =>
   `rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition-colors ${FOCUS} ${
     active
-      ? 'border-neutral-900 bg-neutral-900 text-white'
-      : 'border-neutral-200 bg-white text-neutral-600 hover:text-neutral-900'
+      ? 'border-indigo-700 bg-indigo-700 text-white'
+      : 'border-neutral-200 bg-white text-neutral-600 hover:border-indigo-300 hover:text-indigo-700'
   }`;

@@ -127,8 +127,8 @@ describe('AutoSpottingPage table and panel', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'web-asg' }));
     expect(await screen.findByRole('dialog', { name: 'web-asg' })).toBeInTheDocument();
-    // A group XamOps does not manage gets Overview and Timeline only.
-    expect(within(screen.getByRole('dialog')).getAllByRole('tab').map(t => t.textContent)).toEqual(['Overview', 'Timeline']);
+    // A group XamOps does not manage gets the same five tabs.
+    expect(within(screen.getByRole('dialog')).getAllByRole('tab').map(t => t.textContent)).toEqual(['Overview', 'Instances', 'Settings', 'Timeline', 'Savings']);
     expect(await screen.findByTestId('drawer-overview')).toBeInTheDocument();
   });
 

@@ -145,7 +145,7 @@ export const RevertAllBatch: React.FC<RevertAllBatchProps> = ({
             {batch.reverted} of {batch.total} reverted
           </p>
           <div aria-hidden="true" className="mb-4 h-2 w-full overflow-hidden rounded-full bg-neutral-100">
-            <div className="h-2 rounded-sm bg-neutral-900 transition-all" style={{ width: `${Math.round((batch.reverted / batch.total) * 100)}%` }} />
+            <div className="h-2 rounded-sm bg-indigo-600 transition-all" style={{ width: `${Math.round((batch.reverted / batch.total) * 100)}%` }} />
           </div>
           <ul className="divide-y divide-neutral-100 overflow-hidden rounded-xl border border-neutral-200">
             {batch.items.map(item => (

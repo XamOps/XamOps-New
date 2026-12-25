@@ -42,11 +42,11 @@ export const Filters: React.FC<FiltersProps> = ({ values, locations, locationLab
               type="button"
               aria-pressed={on}
               onClick={() => set({ state: b.id === 'all' ? '' : b.id })}
-              className={`h-9 border-r border-neutral-200 px-3 text-[13px] font-semibold last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-900 ${
-                on ? 'bg-neutral-900 text-white' : 'text-neutral-900 hover:bg-neutral-100'
+              className={`h-9 border-r border-neutral-200 px-3 text-[13px] font-semibold last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600 ${
+                on ? 'bg-indigo-700 text-white' : 'text-neutral-900 hover:bg-neutral-100'
               }`}
             >
-              {b.label} <span className={on ? 'text-neutral-300' : 'text-neutral-500'}>{n}</span>
+              {b.label} <span className={on ? 'text-indigo-100' : 'text-neutral-600'}>{n}</span>
             </button>
           );
         })}

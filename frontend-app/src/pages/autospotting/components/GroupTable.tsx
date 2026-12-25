@@ -73,7 +73,7 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
               <button
                 type="button"
                 onClick={() => setDir(d => (d === 'desc' ? 'asc' : 'desc'))}
-                className="inline-flex items-center gap-0.5 rounded font-semibold uppercase tracking-wide hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+                className="inline-flex items-center gap-0.5 rounded font-semibold uppercase tracking-wide hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
               >
                 Saves/mo est.
                 <Icon icon={dir === 'desc' ? 'mdi:arrow-down' : 'mdi:arrow-up'} width={12} aria-hidden="true" />
@@ -106,7 +106,7 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
                       type="button"
                       data-row-key={key}
                       title={r.name}
-                      className="min-w-0 truncate rounded text-left font-mono text-[12px] font-semibold text-neutral-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+                      className="min-w-0 truncate rounded text-left font-mono text-[12px] font-semibold text-indigo-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
                       onClick={e => {
                         e.stopPropagation();
                         onSelect(r);
@@ -132,7 +132,7 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
                   ) : (
                     <>
                       <div className="h-1 w-24 rounded-sm bg-neutral-200" role="img" aria-label={`${pct} percent on Spot`}>
-                        <div className="h-1 rounded-sm bg-neutral-900" style={{ width: `${pct}%` }} />
+                        <div className="h-1 rounded-sm bg-green-600" style={{ width: `${pct}%` }} />
                       </div>
                       <span className="mt-1 block text-[12px] tabular-nums">{`${counts?.spotNow}/${r.desired ?? total}`}</span>
                     </>

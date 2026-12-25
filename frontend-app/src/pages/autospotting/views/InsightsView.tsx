@@ -130,7 +130,7 @@ const InsightsView: React.FC<{ accountId: number | null }> = ({ accountId }) => 
         )}
         {insights.data && <AnalyticsInsightsPanel data={insights.data} />}
         <details className={`${CARD} group`} data-testid="launch-table">
-          <summary className="cursor-pointer px-4 py-3 text-[13px] font-semibold text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+          <summary className="cursor-pointer px-4 py-3 text-[13px] font-semibold text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">
             {`Launches per group (${data.groups.length} ${data.groups.length === 1 ? 'group' : 'groups'})`}
           </summary>
           <div className="overflow-x-auto border-t border-neutral-100">
@@ -159,7 +159,7 @@ const InsightsView: React.FC<{ accountId: number | null }> = ({ accountId }) => 
           </table>
           {data.groups.length > TOP_GROUPS && (
             <div className="border-t border-neutral-100 px-4 py-2">
-              <button type="button" aria-expanded={showAll} onClick={() => setShowAll(v => !v)} className="text-[12px] font-semibold text-neutral-900 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+              <button type="button" aria-expanded={showAll} onClick={() => setShowAll(v => !v)} className="text-[12px] font-semibold text-indigo-700 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">
                 {showAll ? `Show top ${TOP_GROUPS}` : `Show all ${data.groups.length} groups`}
               </button>
             </div>
@@ -185,8 +185,8 @@ const InsightsView: React.FC<{ accountId: number | null }> = ({ accountId }) => 
             aria-selected={sub === id}
             aria-controls="analytics-panel"
             onClick={() => setSub(id)}
-            className={`-mb-px border-b-2 px-4 py-2 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${
-              sub === id ? 'border-neutral-900 text-neutral-900' : 'border-transparent text-neutral-600 hover:text-neutral-900'
+            className={`-mb-px border-b-2 px-4 py-2 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
+              sub === id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-neutral-600 hover:text-neutral-900'
             }`}
           >
             {label}
