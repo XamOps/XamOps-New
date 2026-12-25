@@ -7,7 +7,7 @@ const LABEL: Record<string, string> = { COVERED: 'Rules installed', MISSING: 'Mi
 /**
  * Event coverage per region on the AWS account view (design-aws.md §9.4, FR-EVT-02, PO-22). One summary row
  * ("17 of 17 regions: Rules installed", the newest last event) with a Details disclosure for the per-region
- * list; the list opens by default only when a region is not covered. Only a region with its rules installed
+ * list; the list is collapsed by default; a gap still shows in the summary pill and the note below. Only a region with its rules installed
  * lets a group convert; any other status shows "Update stack" as the fix. "Rules installed" says the
  * EventBridge rules exist, not that events arrived: each region also shows its last event time or "No events
  * yet", and a quiet region is not a gap. Hidden for a read-only connection and before the first check.
@@ -18,7 +18,7 @@ const RegionCoverageList: React.FC<{ coverage: RegionCoverage | undefined }> = (
   const total = coverage.regions.length;
   const gaps = coverage.regions.filter(r => r.status !== 'COVERED').length;
   const covered = total - gaps;
-  const expanded = open ?? gaps > 0;
+  const expanded = open ?? false;
   const newest = coverage.regions.reduce<string | null>(
     (best, r) => (r.lastEventAt && (!best || Date.parse(r.lastEventAt) > Date.parse(best)) ? r.lastEventAt : best),
     null,

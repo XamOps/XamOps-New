@@ -344,7 +344,8 @@ function detail(k: FixtureKind, id: string): GroupDetail | null {
   const paused = g.view?.pauseReason === 'DRIFT';
   return {
     group: groupRow(g), configMode: inFallback(g) ? 'FALLBACK' : 'MANAGED', driftStatus: paused ? 'MATERIAL' : null, lastErrorCode: paused ? 'DRIFT' : null,
-    transitions: [
+    // A group XamOps never managed has no state history.
+    transitions: !isManaged(g) && g.state !== 'GONE' && !g.eligible ? [] : [
       ...(paused
         ? [{ fromState: 'FALLBACK', toState: 'PAUSED', reasonCode: 'DR2_MANAGED_FIELD', actorType: 'SYSTEM', operationId: 'op-fb-0', occurredAt: MIN_AGO(26 * HOUR) }]
         : []),
@@ -408,7 +409,10 @@ export function answerV2(kind: FixtureKind, pathAndQuery: string): FixtureAnswer
     return ok({ applicable: true, templateVersion: '1.4', latestVersion: '1.4', updateRequired: false, missing: [], versionStatus: 'RECORDED' });
   }
   if (/\/savings\/summary$/.test(path)) return ok(demoLedgerSummary());
-  if (/\/audit$/.test(path)) return ok(audit(kind));
+  if (/\/audit$/.test(path)) {
+    const gid = params.get('groupId');
+    return ok(gid ? audit(kind).filter(a => a.groupId === gid) : audit(kind));
+  }
   if (/\/commitments\/coverage$/.test(path)) {
     return ok(kind === 'little' ? { collected_at: new Date().toISOString(), has_commitments: false, has_ri: false, has_sp: false } : demoCommitmentCoverage);
   }

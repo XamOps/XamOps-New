@@ -76,7 +76,18 @@ async function run(browser, kind, width) {
   const shot = async name => {
     await page.waitForTimeout(700);
     const file = `${OUT}/${tag}-${name}.png`;
+    // The app shell scrolls inside a container, so fullPage alone stays one viewport tall. Grow the viewport by the
+    // largest hidden scroll height (not for the drawer, which scrolls on its own), shoot, then restore it.
+    const extra = name.startsWith('drawer')
+      ? 0
+      : await page.evaluate(() =>
+          Math.max(0, ...[...document.querySelectorAll('*')].filter(e => /(auto|scroll)/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1 && e.clientHeight > 300).map(e => e.scrollHeight - e.clientHeight)));
+    if (extra > 0) {
+      await page.setViewportSize({ width, height: 900 + extra });
+      await page.waitForTimeout(400);
+    }
     await page.screenshot({ path: file, fullPage: true });
+    if (extra > 0) await page.setViewportSize({ width, height: 900 });
     // The page itself must not scroll sideways: wide tables scroll inside their own card.
     const overflow = await page.evaluate(() => {
       const main = document.querySelector('[data-testid="as-page"]');

@@ -4,12 +4,13 @@ import userEvent from '@testing-library/user-event';
 import RegionCoverageList from '../RegionCoverageList';
 
 describe('RegionCoverageList', () => {
-  it('shows each region and the Update stack fix when one is not covered', () => {
+  it('shows each region and the Update stack fix when one is not covered', async () => {
     render(<RegionCoverageList coverage={{ applicable: true, regions: [
       { region: 'ap-south-1', status: 'COVERED', checkedAt: '2026-11-09T00:00:00Z', lastEventAt: null },
       { region: 'us-east-1', status: 'UNKNOWN', checkedAt: '2026-11-09T00:00:00Z', lastEventAt: null },
     ] }} />);
     expect(screen.getByText('1 of 2 regions: Rules installed, 1 need attention')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Details' }));
     expect(screen.getByText('ap-south-1: Rules installed')).toBeInTheDocument();
     expect(screen.getByText('us-east-1: Unknown')).toBeInTheDocument();
     expect(screen.getByText(/Update stack to cover them/)).toBeInTheDocument();
@@ -42,12 +43,14 @@ describe('RegionCoverageList', () => {
     ] }} />);
     expect(screen.getByText('No events yet')).toBeInTheDocument();
   });
-  it('opens the per-region list by default when a region is not covered', () => {
+  it('keeps the list collapsed when a region is not covered, with the gap in the summary', async () => {
     render(<RegionCoverageList coverage={{ applicable: true, regions: [
       { region: 'ap-south-1', status: 'COVERED', checkedAt: '2026-11-09T00:00:00Z', lastEventAt: null },
       { region: 'us-east-1', status: 'MISSING', checkedAt: '2026-11-09T00:00:00Z', lastEventAt: null },
     ] }} />);
-    expect(screen.getByRole('button', { name: 'Details' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Details' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText(/1 need attention/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Details' }));
     expect(screen.getByText('us-east-1: Missing')).toBeInTheDocument();
   });
   it('shows the last event in IST, or No events yet, and a quiet region is not a gap', async () => {
