@@ -172,6 +172,15 @@ public class OperationStore {
                 redactor.redactJson(progressJson), Instant.now());
     }
 
+    /**
+     * A RUNNING op whose runner lost the group lease: set it WAITING (BACKOFF) and due now, so the next holder claims
+     * it. Guarded by {@code status = 'RUNNING'}, so a row another holder already moved on is left alone.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean requeueAfterLeaseLoss(java.util.UUID operationId) {
+        return operations.requeueRunning(operationId, Instant.now()) == 1;
+    }
+
     /** Advance {@code step_seq} to at least {@code stepSeq} on a running op (after a step completes). */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void advanceStep(java.util.UUID operationId, int stepSeq) {

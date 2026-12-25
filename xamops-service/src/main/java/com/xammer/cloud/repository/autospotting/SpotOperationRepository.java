@@ -152,6 +152,15 @@ public interface SpotOperationRepository extends JpaRepository<SpotOperation, UU
              @Param("nextAttemptAt") Instant nextAttemptAt, @Param("stepSeq") int stepSeq,
              @Param("progress") String progress, @Param("now") Instant now);
 
+    /** A RUNNING op whose runner lost its lease: WAITING (BACKOFF), due now (core 4.5; stateful live test F-5). */
+    @Modifying
+    @Query(value = "UPDATE spot_operation"
+            + "   SET status = 'WAITING', wait_reason = 'BACKOFF', next_attempt_at = :now, updated_at = :now,"
+            + "       version = version + 1"
+            + " WHERE id = :id AND status = 'RUNNING'",
+            nativeQuery = true)
+    int requeueRunning(@Param("id") UUID id, @Param("now") Instant now);
+
     /** Advance {@code step_seq} to at least {@code stepSeq} on a running op (after a step completes). */
     @Modifying
     @Query(value = "UPDATE spot_operation"

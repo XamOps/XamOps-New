@@ -271,6 +271,18 @@ public class StatefulStore {
                 HANDOFF, HandoffCodes.ABANDONED_NO_SLOT);
     }
 
+    /**
+     * True when {@code operationId} has finished (SUCCEEDED, FAILED or CANCELLED) in its COMPENSATING phase: the
+     * operation already undid itself, so its failed handoffs need no group action (stateful live test F-3).
+     */
+    public boolean operationFinishedCompensated(UUID operationId) {
+        if (operationId == null) {
+            return false;
+        }
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM spot_operation WHERE id = ?"
+                + " AND phase = 'COMPENSATING' AND status IN ('SUCCEEDED','FAILED','CANCELLED'))", Boolean.class, operationId));
+    }
+
     public void markGroupActionApplied(UUID handoffId) {
         jdbc.update("UPDATE spot_stateful_handoff SET group_action_applied = true WHERE id = ?", handoffId);
     }

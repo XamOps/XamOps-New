@@ -142,7 +142,25 @@ public class OperationRunner {
                         : group.getProvider().name().toLowerCase(java.util.Locale.ROOT))
                 .cloudAccountId(group.getCloudAccountId())
                 .open()) {
-            runClaimedScoped(handle, operationId, op, group);
+            try {
+                runClaimedScoped(handle, operationId, op, group);
+            } catch (LeaseLostException lost) {
+                requeueAfterLeaseLoss(operationId, lost);
+            }
+        }
+    }
+
+    /**
+     * The lease was lost while this runner held the op RUNNING. Nobody else can be running it (a claim needs QUEUED or
+     * WAITING), so the op is set WAITING and due now: the next lease holder claims it and resumes the step by probe
+     * (section 4.5). Without this the op stayed RUNNING until a restart (stateful live test 2026-12-25, F-5).
+     */
+    private void requeueAfterLeaseLoss(UUID operationId, LeaseLostException lost) {
+        log.warn("op {} abandoned: lease lost ({}); requeued for the next lease holder", operationId, lost.getMessage());
+        try {
+            store.requeueAfterLeaseLoss(operationId);
+        } catch (RuntimeException e) {
+            log.warn("op {} could not be requeued after lease loss: {}", operationId, e.toString());
         }
     }
 
@@ -269,7 +287,7 @@ public class OperationRunner {
             } catch (LeaseLostException lost) {
                 // Lost the lease mid-step: stop at once. The op stays where it is; another instance
                 // acquires the lease after expiry and resumes the step by probe (§4.5, §3.4).
-                log.warn("op {} step {} abandoned: lease lost ({})", op.getId(), index, lost.getMessage());
+                requeueAfterLeaseLoss(op.getId(), lost);
                 return;
             }
 

@@ -303,6 +303,24 @@ class StatefulServicesTest {
         verify(store).markGroupActionApplied(failed.id());
     }
 
+    @Test
+    void theFailuresOfAnOperationThatFinishedCompensatingDoNotPauseTheGroup() {
+        // F-3 (live test 2026-12-25): a compensated ENABLE's failed handoffs paused the group after the next ENABLE.
+        StatefulGroupPauser pauser = mock(StatefulGroupPauser.class);
+        UUID op = UUID.randomUUID();
+        HandoffRow failed = new HandoffRow(UUID.randomUUID(), GROUP, 7L, null, Trigger.LAUNCH_HOOK, "MOVE", "2", "i-a", "i-b", "h", "t", "e",
+                op, "k", StatefulRecords.HandoffStatus.FAILED, "COMPENSATING", 3, 2, HandoffCodes.ABORTED, "x", "SYSTEM", null,
+                Instant.now(), Instant.now(), Instant.now(), Instant.now(), 1);
+        when(store.failedWithoutGroupAction()).thenReturn(List.of(failed));
+        when(store.optIns()).thenReturn(List.of());
+        when(store.openHandoffs()).thenReturn(List.of());
+        when(store.operationFinishedCompensated(op)).thenReturn(true);
+        SlotReconciler r = reconciler(mock(StatefulHandoffService.class), mock(FencedTx.class), mock(AutoSpottingNotificationService.class), pauser);
+        r.runOnce(mock(LeaseHandle.class));
+        verify(pauser, never()).pause(any());
+        verify(store).markGroupActionApplied(failed.id());
+    }
+
     // ---- opt-in ------------------------------------------------------------------------------------
 
     private StatefulOptInService optInService(StatefulProperties props) {
