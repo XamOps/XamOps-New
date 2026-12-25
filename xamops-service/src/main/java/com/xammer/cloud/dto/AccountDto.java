@@ -16,6 +16,29 @@ public class AccountDto {
     private Boolean billingDataAvailable;
     private String gcpAccessType;
 
+    /*
+     * Read by the Accounts page to say whether each connection can report spend, and how it signs
+     * in. Each is set only for the provider it belongs to and stays null for the others. All of
+     * them are already on CloudAccount; none is a credential.
+     */
+    /** AWS: where cost data is read from, resolved (accounts predating the column read COST_EXPLORER_ONLY). */
+    private String awsBillingSource;
+    /** AWS: the connection stack as last recorded, when known. */
+    private String stackName;
+    private String stackRegion;
+    private String stackStatus;
+    /** AWS: when the stack was last inspected, ISO-8601. */
+    private String stackCheckedAt;
+    private String azureTenantId;
+    /**
+     * Azure: whether onboarding created the cost export. False means no spend data arrives for
+     * the subscription, which every cost widget would otherwise show as a confident zero.
+     */
+    private Boolean azureCostExportConfigured;
+    private String gcpServiceAccountEmail;
+    /** GCP: KEY or WIF. */
+    private String gcpAuthMode;
+
     public AccountDto() {
     }
 
@@ -142,5 +165,77 @@ public class AccountDto {
 
     public void setGcpAccessType(String gcpAccessType) {
         this.gcpAccessType = gcpAccessType;
+    }
+
+    public String getAwsBillingSource() {
+        return awsBillingSource;
+    }
+
+    public void setAwsBillingSource(String awsBillingSource) {
+        this.awsBillingSource = awsBillingSource;
+    }
+
+    public String getStackName() {
+        return stackName;
+    }
+
+    public void setStackName(String stackName) {
+        this.stackName = stackName;
+    }
+
+    public String getStackRegion() {
+        return stackRegion;
+    }
+
+    public void setStackRegion(String stackRegion) {
+        this.stackRegion = stackRegion;
+    }
+
+    public String getStackStatus() {
+        return stackStatus;
+    }
+
+    public void setStackStatus(String stackStatus) {
+        this.stackStatus = stackStatus;
+    }
+
+    public String getStackCheckedAt() {
+        return stackCheckedAt;
+    }
+
+    public void setStackCheckedAt(String stackCheckedAt) {
+        this.stackCheckedAt = stackCheckedAt;
+    }
+
+    public String getAzureTenantId() {
+        return azureTenantId;
+    }
+
+    public void setAzureTenantId(String azureTenantId) {
+        this.azureTenantId = azureTenantId;
+    }
+
+    public Boolean getAzureCostExportConfigured() {
+        return azureCostExportConfigured;
+    }
+
+    public void setAzureCostExportConfigured(Boolean azureCostExportConfigured) {
+        this.azureCostExportConfigured = azureCostExportConfigured;
+    }
+
+    public String getGcpServiceAccountEmail() {
+        return gcpServiceAccountEmail;
+    }
+
+    public void setGcpServiceAccountEmail(String gcpServiceAccountEmail) {
+        this.gcpServiceAccountEmail = gcpServiceAccountEmail;
+    }
+
+    public String getGcpAuthMode() {
+        return gcpAuthMode;
+    }
+
+    public void setGcpAuthMode(String gcpAuthMode) {
+        this.gcpAuthMode = gcpAuthMode;
     }
 }

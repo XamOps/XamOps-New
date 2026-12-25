@@ -19,7 +19,8 @@ interface UseAccountManagerReturn {
   isJenkinsLoading: boolean;
 
   // Actions
-  fetchAccounts: () => Promise<void>;
+  /** `silent` refreshes in place, without the loading skeleton (after an action on one account). */
+  fetchAccounts: (options?: { silent?: boolean }) => Promise<void>;
   fetchGitHubConfigs: () => Promise<void>;
   fetchJenkinsConfigs: () => Promise<void>;
   removeAccount: (account: CloudAccount) => Promise<boolean>;
@@ -43,8 +44,8 @@ export function useAccountManager(): UseAccountManagerReturn {
   /**
    * Fetch cloud accounts
    */
-  const fetchAccounts = useCallback(async () => {
-    setIsLoading(true);
+  const fetchAccounts = useCallback(async (options?: { silent?: boolean }) => {
+    if (!options?.silent) setIsLoading(true);
     try {
       const data = await apiClient.get<CloudAccount[]>('/api/xamops/account-manager/accounts');
       setAccounts(data);
@@ -77,7 +78,6 @@ export function useAccountManager(): UseAccountManagerReturn {
     setIsJenkinsLoading(true);
     try {
       const data = await apiClient.get<JenkinsConfig[]>('/api/cicd/config/jenkins');
-      console.log('🏗️ Jenkins Configs received:', data);
       setJenkinsConfigs(data);
     } catch (err) {
       console.error('Failed to load Jenkins configs:', err);
@@ -194,7 +194,7 @@ export function useAccountManager(): UseAccountManagerReturn {
       }
 
       // Refresh accounts after verification
-      await fetchAccounts();
+      await fetchAccounts({ silent: true });
       // Notify AccountContext (sidebar) to refresh its account list
       globalThis.dispatchEvent(new CustomEvent('account-changed'));
       return { success: true };
@@ -220,7 +220,7 @@ export function useAccountManager(): UseAccountManagerReturn {
       }
 
       // Refresh accounts after update
-      await fetchAccounts();
+      await fetchAccounts({ silent: true });
       return { success: true };
     } catch (err) {
       return { success: false, error: err instanceof Error ? err.message : 'Unknown error' };
@@ -252,7 +252,6 @@ export function useAccountManager(): UseAccountManagerReturn {
 
   // Initialize data on mount
   useEffect(() => {
-    console.log('AccountManager: Initializing...');
     fetchAccounts();
     fetchGitHubConfigs();
     fetchJenkinsConfigs();

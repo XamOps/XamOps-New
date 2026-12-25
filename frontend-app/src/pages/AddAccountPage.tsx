@@ -1,324 +1,140 @@
 /**
- * AddAccountPage
+ * Add account: a picker of what can be connected, then a guided flow per provider.
  *
- * Main Add Account page component
- * Converted from: add-account.html
- *
- * Features:
- * - Multi-provider support (AWS, GCP, Azure, Jenkins)
- * - AWS CloudFormation cross-account role setup
- * - Azure Service Principal setup with PowerShell scripts
- * - Jenkins server connection
- * - GCP redirect to dedicated setup page
- * - Professional, modern UI with glass morphism design
- *
- * What changed:
- * - Migrated from Alpine.js to React with TypeScript
- * - Split into reusable sub-components
- * - Used custom hook for state management
- * - Added proper type safety
- * - Used React Router for navigation
- *
- * What stayed the same:
- * - All API endpoints remain identical
- * - Same business logic preserved exactly
- * - Same validation and error handling
- * - Same CloudFormation stack launch flow
- * - Same visual design with enhancements
+ * The chosen provider lives in the URL (?provider=aws), so a link can open a flow directly (the
+ * Accounts page sends "Run setup again" for Azure here) and the browser's Back button returns to the
+ * picker. Changing it keeps the page mounted (inPageState).
  */
-
-import React, { useEffect, useMemo, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
-import { Icon } from '@iconify/react';
-import { useAddAccount } from '../hooks/useAddAccount';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTopbarActions } from '../contexts/TopbarContext';
+import { useAccountManager } from '../hooks/useAccountManager';
+import { useAppIntegrations } from '../hooks/useAppIntegrations';
+import { fetchOnboardingAccounts } from '../hooks/useUpwindOnboarding';
+import { inPageState } from '../utils/inPageNavigation';
 import {
-  ConnectionSteps,
-  AWSForm,
-  GCPForm,
-  AzureForm,
-  JenkinsForm,
-  GitHubForm,
-  PolicyModal,
-  IntegrationsSection,
-  DataSourcesGrid,
-  XamSecureSection,
+  AwsFlow, AzureFlow, GcpFlow, GitHubFlow, JenkinsFlow, PICK_IDS, PICK_NAME, PICK_TAG, ProviderPicker, XamSecureSection,
+  type PickId,
 } from '../components/AddAccount';
-import type { Provider } from '../types/addAccount';
+import { BTN_SECONDARY, FONT_TITLE, INK, MUTED, ProviderTag } from '../components/Accounts/kit';
 
-// Import styles
-import '../styles/addAccount.css';
+const LEAD: Record<PickId, string> = {
+  aws: 'Four steps. XamOps lists the account as Pending once it creates the stack, and as Connected when the role works.',
+  gcp: 'Four steps. Nothing is saved until you connect on the last one.',
+  azure: 'Four steps. Nothing is saved until you connect on the last one.',
+  github: 'Two steps. Nothing is saved until you connect.',
+  jenkins: 'Two steps. Nothing is saved until you connect.',
+  xamsecure: 'Turn on security monitoring for an AWS account that is already connected. Each account gets its own stack.',
+};
 
 const AddAccountPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { setActions, clearActions } = useTopbarActions();
+  const { accounts, githubConfigs, jenkinsConfigs } = useAccountManager();
+  const apps = useAppIntegrations();
+  const [xamsecure, setXamsecure] = useState<{ protected: number; total: number } | null | 'error'>(null);
+  /** Bumped by "Add another", so the next flow starts empty. */
+  const [run, setRun] = useState(0);
 
-  const {
-    // State
-    provider,
-    accountName,
-    accessType,
-    isLoading,
-    isVerifying,
-    autoConnectStatus,
-    autoConnected,
-    isPolicyModalOpen,
-    verificationError,
-    verificationDetails,
-    curSource,
-    setCurSource,
-    azureDetails,
-    jenkinsDetails,
+  const requested = searchParams.get('provider') as PickId | null;
+  const provider: PickId | null = requested && PICK_IDS.includes(requested) ? requested : null;
 
-    // Setters
-    setProvider,
-    setAccountName,
-    setAccessType,
-    setIsPolicyModalOpen,
-    setVerificationDetails,
-    setAzureDetails,
-    setJenkinsDetails,
+  const choose = useCallback((next: PickId | null) => {
+    navigate({ search: next ? `?provider=${next}` : '' }, { state: inPageState(location) });
+  }, [navigate, location]);
 
-    // Actions
-    launchStack,
-    verifyAccount,
-    addAzureAccount,
-    addJenkinsAccount,
-    copyToClipboard,
-  } = useAddAccount();
-
-  const [showFormView, setShowFormView] = React.useState(false);
-  const shellRef = useRef<HTMLElement>(null);
-
-  const providerInfo = useMemo(() => {
-    switch (provider) {
-      case 'aws':
-        return { name: 'AWS', icon: 'mdi:aws', colorClass: 'aws' };
-      case 'gcp':
-        return { name: 'GCP', icon: 'mdi:google', colorClass: 'gcp' };
-      case 'azure':
-        return { name: 'Azure', icon: 'mdi:microsoft', colorClass: 'azure' };
-      case 'jenkins':
-        return { name: 'Jenkins', icon: 'simple-icons:jenkins', colorClass: 'jenkins' };
-      case 'github':
-        return { name: 'GitHub', icon: 'mdi:github', colorClass: 'github' };
-      default:
-        return { name: 'Cloud', icon: 'mdi:cloud-outline', colorClass: 'default' };
-    }
-  }, [provider]);
-
-  // Memoize the navigate handler to prevent re-renders
-  const handleBackToAccounts = useCallback(() => {
-    navigate('/account-manager');
-  }, [navigate]);
-
-  // Handle provider selection from grid → switch to form view
-  const handleGridProviderSelect = useCallback((p: Provider) => {
-    setProvider(p);
-    setShowFormView(true);
-  }, [setProvider]);
-
-  // Back to grid view
-  const handleBackToGrid = useCallback(() => {
-    setShowFormView(false);
-  }, []);
-
-  // Lock outer scroll and propagate a defined height through every ancestor
-  // wrapper so height:100% resolves correctly down to .aa-form-scroll.
   useEffect(() => {
-    const shell = document.getElementById('main-content');
-    const pageShell = shellRef.current;
-    if (!shell || !pageShell) return;
-
-    // Collect every wrapper element strictly between this page's root
-    // (.aa-page-shell) and #main-content that needs height:100% + overflow:hidden
-    // to form a proper height chain.
-    //
-    // Walk UP from the page shell rather than guessing by child index: siblings
-    // like <TrialBanner> can be inserted between <Topbar> and the content wrapper,
-    // which previously caused these styles to be applied to the banner (inflating
-    // it to full height) instead of the real content wrappers.
-    const wrappers: HTMLElement[] = [];
-    let el: HTMLElement | null = pageShell.parentElement;
-    while (el && el !== shell) {
-      wrappers.push(el);
-      el = el.parentElement;
-    }
-
-    // Save originals and apply
-    const originals = wrappers.map((w) => ({
-      display: w.style.display,
-      flexDirection: w.style.flexDirection,
-      height: w.style.height,
-      overflow: w.style.overflow,
-      paddingTop: w.style.paddingTop,
-    }));
-
-    wrappers.forEach((w) => {
-      w.style.display = 'flex';
-      w.style.flexDirection = 'column';
-      w.style.height = '100%';
-      w.style.overflow = 'hidden';
-      w.style.paddingTop = '0';
-    });
-
-    const prevShellOverflow = shell.style.overflowY;
-    shell.style.overflowY = 'hidden';
-
-    return () => {
-      shell.style.overflowY = prevShellOverflow;
-      wrappers.forEach((w, i) => {
-        w.style.display = originals[i].display;
-        w.style.flexDirection = originals[i].flexDirection;
-        w.style.height = originals[i].height;
-        w.style.overflow = originals[i].overflow;
-        w.style.paddingTop = originals[i].paddingTop;
-      });
-    };
+    let cancelled = false;
+    fetchOnboardingAccounts()
+      .then((rows) => {
+        if (cancelled) return;
+        const aws = rows.filter((a) => a.provider?.toUpperCase() === 'AWS');
+        setXamsecure({ total: aws.length, protected: aws.filter((a) => a.status === 'CONNECTED').length });
+      })
+      .catch(() => { if (!cancelled) setXamsecure('error'); });
+    return () => { cancelled = true; };
   }, []);
 
-  // Set topbar actions
+  // A new view starts at the top.
+  useEffect(() => {
+    document.getElementById('main-content')?.scrollTo({ top: 0 });
+  }, [provider, run]);
+
   useEffect(() => {
     setActions(
-      <div className="flex items-center gap-3">
-        {showFormView ? (
-          <button
-            onClick={handleBackToGrid}
-            className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-[rgba(0,0,0,0.6)] bg-[rgba(0,0,0,0.04)] border border-[rgba(0,0,0,0.08)] hover:bg-[rgba(0,0,0,0.07)] rounded-md transition-colors"
-          >
-            <Icon icon="mdi:arrow-left" width={14} />
-            Back to Integrations
-          </button>
-        ) : (
-          <button
-            onClick={handleBackToAccounts}
-            className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-[rgba(0,0,0,0.6)] bg-[rgba(0,0,0,0.04)] border border-[rgba(0,0,0,0.08)] hover:bg-[rgba(0,0,0,0.07)] rounded-md transition-colors"
-          >
-            <Icon icon="mdi:arrow-left" width={14} />
-            Back to Accounts
+      <div className="flex items-center gap-2">
+        {provider && (
+          <button type="button" onClick={() => choose(null)} className={`${BTN_SECONDARY} h-8 px-3 text-[12.5px]`}>
+            Change provider
           </button>
         )}
-        {showFormView && provider && (
-          <div className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium aa-provider-badge-topbar ${providerInfo.colorClass}`}>
-            <Icon icon={providerInfo.icon} width={14} />
-            <span>{providerInfo.name}</span>
-          </div>
-        )}
-      </div>
+        <Link to="/account-manager" className={`${BTN_SECONDARY} h-8 px-3 text-[12.5px]`}>Cancel</Link>
+      </div>,
     );
-
     return () => clearActions();
-  }, [provider, providerInfo, showFormView, setActions, clearActions, handleBackToAccounts, handleBackToGrid]);
+  }, [provider, choose, setActions, clearActions]);
 
-  const renderProviderForm = () => {
+  const addAnother = useCallback(() => {
+    setRun((n) => n + 1);
+    choose(null);
+  }, [choose]);
+
+  const flow = () => {
     switch (provider) {
       case 'aws':
-        return (
-          <AWSForm
-            accountName={accountName}
-            accessType={accessType}
-            isLoading={isLoading}
-            isVerifying={isVerifying}
-            autoConnectStatus={autoConnectStatus}
-            autoConnected={autoConnected}
-            verificationDetails={verificationDetails}
-            verificationError={verificationError}
-            onAccountNameChange={setAccountName}
-            onAccessTypeChange={setAccessType}
-            onVerificationDetailsChange={setVerificationDetails}
-            onLaunchStack={launchStack}
-            onVerifyAccount={verifyAccount}
-            onOpenPolicyModal={() => setIsPolicyModalOpen(true)}
-            curSource={curSource}
-            onCurSourceChange={setCurSource}
-          />
-        );
+        return <AwsFlow key={run} existingAccounts={accounts} onAddAnother={addAnother} />;
       case 'gcp':
-        return <GCPForm />;
+        return <GcpFlow key={run} existingAccounts={accounts} onAddAnother={addAnother} />;
       case 'azure':
         return (
-          <AzureForm
-            azureDetails={azureDetails}
-            isLoading={isLoading}
-            onAzureDetailsChange={setAzureDetails}
-            onSubmit={addAzureAccount}
-            onCopyToClipboard={copyToClipboard}
-          />
-        );
-      case 'jenkins':
-        return (
-          <JenkinsForm
-            jenkinsDetails={jenkinsDetails}
-            isLoading={isLoading}
-            onJenkinsDetailsChange={setJenkinsDetails}
-            onSubmit={addJenkinsAccount}
+          <AzureFlow
+            key={run}
+            existingAccounts={accounts}
+            onAddAnother={addAnother}
+            initialSubscriptionId={run === 0 ? searchParams.get('subscription') ?? '' : ''}
           />
         );
       case 'github':
-        return <GitHubForm />;
+        return <GitHubFlow key={run} existing={githubConfigs} onAddAnother={addAnother} />;
+      case 'jenkins':
+        return <JenkinsFlow key={run} existing={jenkinsConfigs} onAddAnother={addAnother} />;
+      case 'xamsecure':
+        return <div className="max-w-[900px]"><XamSecureSection embedded /></div>;
       default:
         return null;
     }
   };
 
-  const currentStep = useMemo(() => {
-    if (autoConnected) return 3;
-    if (isVerifying) return 3;
-    if (isLoading) return 2;
-    if (provider) return 1;
-    return 0;
-  }, [autoConnected, isVerifying, isLoading, provider]);
-
   return (
-    <main ref={shellRef} className="aa-page-shell">
-      {showFormView ? (
-        <>
-          {/* ── Form View: centered, no sidebar ── */}
-          <div className="flex-1 overflow-y-auto scrollbar-hide">
-            <div className="max-w-3xl mx-auto px-8 py-8">
-              {/* Horizontal stepper */}
-              <ConnectionSteps provider={provider} currentStep={currentStep} />
-
-              {/* Form */}
-              <div className="mt-8">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={provider || 'empty'}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -12 }}
-                    transition={{ duration: 0.2, ease: 'easeInOut' }}
-                  >
-                    {renderProviderForm()}
-                  </motion.div>
-                </AnimatePresence>
+    <div className="px-6 pb-12 pt-5">
+      <div className="mx-auto max-w-[1360px]">
+        {provider ? (
+          <>
+            <div className="mb-6 flex items-center gap-3">
+              <ProviderTag tag={PICK_TAG[provider]} size="lg" />
+              <div className="min-w-0">
+                <h1 className={`m-0 text-[28px] font-semibold leading-[1.05] ${INK} ${FONT_TITLE}`}>
+                  {provider === 'xamsecure' ? PICK_NAME.xamsecure : `Connect ${PICK_NAME[provider]}`}
+                </h1>
+                <p className={`m-0 mt-0.5 text-[13px] ${MUTED}`}>{LEAD[provider]}</p>
               </div>
             </div>
-          </div>
-        </>
-      ) : (
-        /* ── Grid View: Vantage-style integrations page ── */
-        <div className="flex-1 overflow-y-auto p-8 space-y-10">
-          {/* Data Sources */}
-          <DataSourcesGrid onSelectProvider={handleGridProviderSelect} />
-
-          {/* Security Monitoring — enables XamSecure on an already-connected account, so it
-              sits after Data Sources: there is nothing to protect until an account exists. */}
-          <XamSecureSection />
-
-          {/* Apps (Slack, Google Chat, Teams) */}
-          <IntegrationsSection />
-        </div>
-      )}
-
-      {/* Policy Modal */}
-      <PolicyModal
-        isOpen={isPolicyModalOpen}
-        onClose={() => setIsPolicyModalOpen(false)}
-        accessType={accessType}
-      />
-    </main>
+            {flow()}
+          </>
+        ) : (
+          <ProviderPicker
+            accounts={accounts}
+            githubCount={githubConfigs.length}
+            jenkinsCount={jenkinsConfigs.length}
+            xamsecure={xamsecure}
+            apps={apps}
+            onPick={choose}
+          />
+        )}
+      </div>
+    </div>
   );
 };
 

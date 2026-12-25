@@ -4,20 +4,7 @@
  * Types for the Add Account page - managing cloud provider connections
  */
 
-export type Provider = 'aws' | 'gcp' | 'azure' | 'jenkins' | 'github';
-
 export type AccessType = 'read-only' | 'read-write';
-
-export interface VerificationDetails {
-  awsAccountId: string;
-  roleName: string;
-  externalId: string;
-}
-
-export interface AzureDetails {
-  accountName: string;
-  azureCredentialsJson: string;
-}
 
 export interface AzureCredentials {
   tenantId: string;
@@ -30,12 +17,6 @@ export interface AzureCredentials {
   billingStorageAccountId?: string;
   principalId?: string;
   access?: string;
-}
-
-export interface JenkinsDetails {
-  url: string;
-  username: string;
-  token: string;
 }
 
 export interface GitHubDetails {
@@ -68,8 +49,8 @@ export interface GcpAccountState {
 /**
  * Whether we're still listening for the CloudFormation stack to report itself connected.
  *
- * This never gates the manual form — the customer can fill it in at any point. It only
- * drives the status banner above it.
+ * This never gates the manual test: the customer can run it at any point. It only drives the
+ * waiting notice.
  *
  * - `idle`     — not listening (EventBridge disabled on this environment, or not launched yet)
  * - `listening`— stack is within its expected build time
@@ -84,17 +65,4 @@ export interface StackUrlResponse {
   eventBridgeEnabled: string; // "true" or "false" from backend
   /** RoleName of the template this environment hands out. Absent on older backends. */
   roleName?: string;
-}
-
-export interface AddAccountState {
-  provider: Provider;
-  accountName: string;
-  accessType: AccessType;
-  isLoading: boolean;
-  isVerifying: boolean;
-  isPolicyModalOpen: boolean;
-  verificationError: string;
-  verificationDetails: VerificationDetails;
-  azureDetails: AzureDetails;
-  jenkinsDetails: JenkinsDetails;
 }

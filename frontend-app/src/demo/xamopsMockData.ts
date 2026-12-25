@@ -3,17 +3,20 @@
  */
 
 import type { Account } from '../types/account';
+import type { CloudAccount } from '../types/accountManager';
 import type { Budget } from '../types/finops';
 import type { FlexComputeCapacity } from '../types/flexCompute';
 import type { ResourceChange, ResourceLineChange, DailyCost } from '../api/curInsightsApi';
 import { demoWasteData } from './awsFinOpsMockData';
 
 // ─── /api/xamops/account-manager/accounts ────────────────────────────────────
-export const demoAccounts: Account[] = [
-  { id: 'demo-aws-001', dbId: 9001, name: 'Xammer Production',  provider: 'AWS',   status: 'CONNECTED', access: 'read-write' },
-  { id: 'demo-aws-002', dbId: 9002, name: 'Xammer Staging',     provider: 'AWS',   status: 'CONNECTED', access: 'read-only' },
-  { id: 'demo-gcp-001', dbId: 9101, name: 'GCP Analytics',      provider: 'GCP',   status: 'CONNECTED' },
-  { id: 'demo-azure-001', name: 'Azure Enterprise', provider: 'Azure', status: 'CONNECTED' },
+// The cost-source fields are what the Accounts page reads to say whether each account reports
+// spend; the demo's cost pages show spend for all four, so all four say they do.
+export const demoAccounts: (Account & Partial<CloudAccount>)[] = [
+  { id: 'demo-aws-001', dbId: 9001, name: 'Xammer Production',  provider: 'AWS',   status: 'CONNECTED', access: 'read-write', awsBillingSource: 'OWN_CUR' },
+  { id: 'demo-aws-002', dbId: 9002, name: 'Xammer Staging',     provider: 'AWS',   status: 'CONNECTED', access: 'read-only', awsBillingSource: 'OWN_CUR' },
+  { id: 'demo-gcp-001', dbId: 9101, name: 'GCP Analytics',      provider: 'GCP',   status: 'CONNECTED', access: 'read-only', billingSource: 'OWN_EXPORT', billingExportTable: 'demo-gcp-001.billing_export.gcp_billing_export_v1_DEMO01' },
+  { id: 'demo-azure-001', dbId: 9201, name: 'Azure Enterprise', provider: 'Azure', status: 'CONNECTED', access: 'Read', azureCostExportConfigured: true },
 ];
 
 // ─── /api/xamops/dashboard/granular/kpi ──────────────────────────────────────

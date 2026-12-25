@@ -648,6 +648,24 @@ public class AccountManagerController {
         dto.setBillingSource(account.resolveBillingSource().name());
         dto.setBillingDataAvailable(account.getBillingDataAvailable());
         dto.setGcpAccessType(account.getGcpAccessType());
+        // Per provider, so the Accounts page can say whether each connection reports spend.
+        String provider = account.getProvider();
+        if ("AWS".equalsIgnoreCase(provider)) {
+            dto.setAwsBillingSource(account.resolveAwsBillingSource().name());
+            dto.setStackName(account.getStackName());
+            dto.setStackRegion(account.getStackRegion());
+            dto.setStackStatus(account.getStackStatus());
+            dto.setStackCheckedAt(account.getStackCheckedAt() == null ? null : account.getStackCheckedAt().toString());
+        } else if ("Azure".equalsIgnoreCase(provider)) {
+            dto.setAzureTenantId(account.getAzureTenantId());
+            // The same signal the Azure dashboard uses: the container is only set once
+            // setupCostExports succeeded.
+            String container = account.getAzureBillingContainer();
+            dto.setAzureCostExportConfigured(container != null && !container.isBlank());
+        } else if ("GCP".equalsIgnoreCase(provider)) {
+            dto.setGcpServiceAccountEmail(account.getGcpServiceAccountEmail());
+            dto.setGcpAuthMode(account.getGcpAuthMode());
+        }
         return dto;
     }
 

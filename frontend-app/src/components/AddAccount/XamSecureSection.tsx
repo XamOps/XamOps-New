@@ -31,10 +31,18 @@ const PROVIDERS: { id: string; name: string; iconImg?: string; icon?: string; su
   { id: 'Azure', name: 'Azure', iconImg: '/icons/azure-icon.png', supported: false },
 ];
 
-const XamSecureSection: React.FC = () => {
+interface XamSecureSectionProps {
+  /**
+   * Shown as the Add account page's "XamSecure on AWS" view: AWS is preselected, and the heading and
+   * provider tiles are left to the page, which already says what this is.
+   */
+  embedded?: boolean;
+}
+
+const XamSecureSection: React.FC<XamSecureSectionProps> = ({ embedded = false }) => {
   const [accounts, setAccounts] = useState<OnboardingAccount[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(embedded ? 'AWS' : null);
 
   const load = useCallback(async () => {
     try {
@@ -70,16 +78,21 @@ const XamSecureSection: React.FC = () => {
 
   return (
     <div>
-      <h2 className="text-[18px] font-bold text-black mb-1">Security Monitoring</h2>
-      <p className="text-[13px] text-[rgba(0,0,0,0.45)] mb-5">
-        Enable XamSecure on a connected cloud account to get misconfiguration, vulnerability and
-        runtime threat findings.
-      </p>
+      {!embedded && (
+        <>
+          <h2 className="text-[18px] font-bold text-black mb-1">Security Monitoring</h2>
+          <p className="text-[13px] text-[rgba(0,0,0,0.45)] mb-5">
+            Enable XamSecure on a connected cloud account to get misconfiguration, vulnerability and
+            runtime threat findings.
+          </p>
+        </>
+      )}
 
       {loadError && (
         <p className="mb-4 text-[12px] text-red-600" role="alert">{loadError}</p>
       )}
 
+      {!embedded && (
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
         {PROVIDERS.map((p) => {
           const { total, connected } = countFor(p.id);
@@ -114,9 +127,10 @@ const XamSecureSection: React.FC = () => {
           );
         })}
       </div>
+      )}
 
       {selected && (
-        <div className="mt-5 space-y-2.5">
+        <div className={`${embedded ? '' : 'mt-5 '}space-y-2.5`}>
           {/* Only claim "none" once a load has actually succeeded. While loading or after a
               failure, say so instead — the two are not the same thing and only one of them is
               the customer's problem to fix. */}
