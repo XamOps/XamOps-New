@@ -232,6 +232,34 @@ class StatefulProgramAndLeaseTest {
     }
 
     @Test
+    void theAssembledStatefulEnterProgramRunsBothWaitsOnOneSharedBound() {
+        // Round-2 review #7: the program as AwsFallbackPrograms builds it; the stateful wait parks its progress, then
+        // WAIT_CAPACITY reads that same startedAt and ends at once when the shared bound has passed.
+        var fb = com.xammer.cloud.service.autospotting.core.FallbackProperties.defaults();
+        Instant started = Instant.parse("2026-12-25T16:30:00Z").minus(fb.enterWait()).minusSeconds(1);
+        var observer = fallbackFixture("{\"startedAt\":\"" + started + "\"}");
+        when(observer.observe(any(), any())).thenReturn(Optional.of(snap(2, 1, 2)));
+        when(store.optIn(GROUP)).thenReturn(Optional.of(new StatefulRecords.OptIn(GROUP, 7L, "u", Instant.now(), "{}", true, true,
+                StatefulRecords.OptInState.ACTIVE, 0)));
+        com.xammer.cloud.domain.autospotting.SpotGroup g = mock(com.xammer.cloud.domain.autospotting.SpotGroup.class);
+        when(g.getId()).thenReturn(GROUP);
+        when(g.getGroupKey()).thenReturn("ap-south-1/web-asg");
+        when(g.getCloudAccountId()).thenReturn(7L);
+        when(g.getState()).thenReturn(com.xammer.cloud.domain.autospotting.GroupState.ACTIVE);
+        var programs = new com.xammer.cloud.service.autospotting.aws.AwsFallbackPrograms(services,
+                new com.xammer.cloud.service.autospotting.aws.AwsFallbackRules(fb), fb);
+        var steps = programs.program(new com.xammer.cloud.service.autospotting.spi.OperationContext(program.operationId(),
+                OperationKind.FALLBACK_ENTER, g, null, null, com.xammer.cloud.domain.autospotting.OperationPhase.FORWARD,
+                UUID.randomUUID(), null)).steps();
+        assertThat(names(steps)).endsWith("WAIT_STATEFUL_SPOT_REPLACED", "WAIT_CAPACITY");
+        var spotWait = steps.get(steps.size() - 2).execute(ctx(mock(LeaseHandle.class)));
+        assertThat(((com.xammer.cloud.service.autospotting.spi.StepOutcome.Done) spotWait).outputJson()).contains("SPOT_REPLACEMENT_PENDING");
+        var capacity = steps.get(steps.size() - 1).execute(ctx(mock(LeaseHandle.class)));
+        assertThat(((com.xammer.cloud.service.autospotting.spi.StepOutcome.Done) capacity).outputJson())
+                .contains("CAPACITY_PENDING").contains("\"startedAt\":\"" + started + "\"").contains("\"capacity\":\"SHORT\"");
+    }
+
+    @Test
     void theStatefulFallbackWaitIsReportedToTheDegradeRuleUnderItsSharedName() {
         assertThat(com.xammer.cloud.service.autospotting.aws.steps.StatefulFallbackDrainStep.NAME)
                 .isEqualTo(com.xammer.cloud.service.autospotting.spi.FallbackSteps.WAIT_STATEFUL_SPOT_REPLACED);
