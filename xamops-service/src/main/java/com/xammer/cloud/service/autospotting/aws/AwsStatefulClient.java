@@ -85,16 +85,24 @@ public final class AwsStatefulClient implements AutoCloseable {
     private final String region;
     private final Sessions s;
     private final java.util.List<String> targetGroupArns;
-
+    private final String targetGroupScopeError;
     public AwsStatefulClient(String region, Sessions sessions) {
-        this(region, java.util.List.of(), sessions);
+        this(region, java.util.List.of(), null, sessions);
     }
-
-    /** {@code targetGroupArns}: the target groups the HANDOFF_ASG session may drain (review #4). */
-    public AwsStatefulClient(String region, java.util.List<String> targetGroupArns, Sessions sessions) {
+    /**
+     * {@code targetGroupArns}: the target groups the HANDOFF_ASG session may drain (review #4).
+     * {@code targetGroupScopeError}: the error of the last read of the group's target groups when the list is not
+     * fresh (round-2 review #4), else null.
+     */
+    public AwsStatefulClient(String region, java.util.List<String> targetGroupArns, String targetGroupScopeError, Sessions sessions) {
         this.region = region;
         this.targetGroupArns = targetGroupArns == null ? java.util.List.of() : java.util.List.copyOf(targetGroupArns);
+        this.targetGroupScopeError = targetGroupScopeError;
         this.s = Objects.requireNonNull(sessions, "sessions");
+    }
+    /** The error of the target-group read this client's scope came from, or null when the read was fresh. */
+    public String targetGroupScopeError() {
+        return targetGroupScopeError;
     }
 
     /** The target groups this client's HANDOFF_ASG session may register and deregister targets in. */

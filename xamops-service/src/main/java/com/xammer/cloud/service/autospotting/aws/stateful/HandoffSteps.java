@@ -1113,6 +1113,10 @@ final class HandoffSteps {
                     // groups changed since gets a new session at the next handoff.
                     incomplete(ctx, d, "target_group_not_in_session", null);
                 }
+                if (env.aws.targetGroupScopeError() != null) {
+                    // Round-2 review #4: the session's target groups come from a failed read (last good list or none).
+                    incomplete(ctx, d, "target_group_scope_read_failed", env.aws.targetGroupScopeError());
+                }
                 for (String tg : tgs) {
                     var regs = registrations(env, tg, d);
                     if (regs.isEmpty()) {
@@ -1276,15 +1280,18 @@ final class HandoffSteps {
                     lastCode = fail(e).code();
                 }
             }
-            if (!notInSession.isEmpty() || !failed.isEmpty()) {
-                String code = lastCode;
+            String scopeError = env.aws.targetGroupScopeError();
+            if (!notInSession.isEmpty() || !failed.isEmpty() || scopeError != null) {
+                String code = lastCode != null ? lastCode : scopeError;
                 int ok = registered;
                 env.fencedWrite(ctx.leaseHandle(), () -> env.audit.handoff("DONOR_REJOIN_FAILED", env.row(), env.groupName, code,
                         "{\"donor\":\"" + d + "\",\"reason\":\"" + (notInSession.isEmpty() ? "register_failed"
                                 : failed.isEmpty() ? "target_group_not_in_session" : "target_group_not_in_session,register_failed")
                                 + "\",\"registered\":" + ok + ",\"failedTargetGroups\":" + arns(failed)
-                                + ",\"notInSession\":" + arns(notInSession) + "}"));
-                return done("{\"registered\":" + registered + ",\"rejoin\":\"not_done\",\"failed\":" + failed.size()
+                                + ",\"notInSession\":" + arns(notInSession)
+                                + (scopeError == null ? "" : ",\"scopeReadError\":\"" + scopeError + "\"") + "}"));
+                return done("{\"registered\":" + registered + ",\"rejoin\":\""
+                        + (failed.isEmpty() && notInSession.isEmpty() ? "stale_scope" : "not_done") + "\",\"failed\":" + failed.size()
                         + ",\"notInSession\":" + notInSession.size() + (code == null ? "" : ",\"reason\":\"" + code + "\"") + "}");
             }
             return done("{\"registered\":" + registered + "}");

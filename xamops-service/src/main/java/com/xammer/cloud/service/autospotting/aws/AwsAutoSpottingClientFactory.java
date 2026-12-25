@@ -135,34 +135,70 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
      */
     @Override
     public AwsStatefulClient statefulClient(CloudAccount account, String region, String groupName) {
-        // Review #4: the HANDOFF_ASG session may drain only the group's own target groups, so they are read first
-        // (through the HOOKS session, which may describe the group) and are part of the cache key: a group whose
-        // target groups change gets a new client with a new session policy.
-        java.util.List<String> targetGroups = targetGroupsOf(account, region, groupName);
-        String key = account.getAwsAccountId() + ":" + region + ":STATEFUL:" + groupName + ":" + String.join(",", targetGroups);
-        return (AwsStatefulClient) statefulCache.get(key, k -> buildStateful(account, region, groupName, targetGroups));
+        // Review #4: the HANDOFF_ASG session may drain only the group's own target groups, so they are part of the
+        // session policy and of the cache key: a group whose target groups change gets a new client and session.
+        // Round-2 review #4: the read is cached (TARGET_GROUP_TTL) and a failed read keeps the last good list; only a
+        // group never read successfully gets an empty scope, and the client carries the read error so DRAIN and
+        // REJOIN audit it.
+        TargetGroupScope tg = targetGroupScope(account, region, groupName);
+        String key = account.getAwsAccountId() + ":" + region + ":STATEFUL:" + groupName + ":" + String.join(",", tg.arns())
+                + (tg.error() == null ? "" : ":ERR");
+        return (AwsStatefulClient) statefulCache.get(key, k -> buildStateful(account, region, groupName, tg));
     }
 
-    private java.util.List<String> targetGroupsOf(CloudAccount account, String region, String groupName) {
+    /** How long a read of a group's target groups is reused before the next DescribeAutoScalingGroups. */
+    static final java.time.Duration TARGET_GROUP_TTL = java.time.Duration.ofMinutes(5);
+
+    /** The target groups the HANDOFF_ASG session is built for, and the read error when the list is not fresh. */
+    record TargetGroupScope(java.util.List<String> arns, String error) {
+    }
+
+    private final Cache<String, java.util.List<String>> targetGroupsFresh = Caffeine.newBuilder()
+            .maximumSize(1024).expireAfterWrite(TARGET_GROUP_TTL).build();
+    private final Cache<String, java.util.List<String>> targetGroupsLastGood = Caffeine.newBuilder()
+            .maximumSize(1024).build();
+
+    /** Test seam: forget the fresh reads, as if TARGET_GROUP_TTL had passed (the last good lists are kept). */
+    void expireTargetGroupReads() {
+        targetGroupsFresh.invalidateAll();
+    }
+
+    TargetGroupScope targetGroupScope(CloudAccount account, String region, String groupName) {
+        String key = account.getAwsAccountId() + ":" + region + ":" + groupName;
+        java.util.List<String> fresh = targetGroupsFresh.getIfPresent(key);
+        if (fresh != null) {
+            return new TargetGroupScope(fresh, null);
+        }
+        try {
+            java.util.List<String> read = describeTargetGroups(account, region, groupName);
+            targetGroupsFresh.put(key, read);
+            targetGroupsLastGood.put(key, read);
+            return new TargetGroupScope(read, null);
+        } catch (RuntimeException e) {
+            String error = e instanceof software.amazon.awssdk.awscore.exception.AwsServiceException a && a.awsErrorDetails() != null
+                    && a.awsErrorDetails().errorCode() != null ? "AWS_" + a.awsErrorDetails().errorCode().replaceAll("[^A-Za-z0-9]", "_")
+                    .toUpperCase(java.util.Locale.ROOT) : e.getClass().getSimpleName();
+            java.util.List<String> last = targetGroupsLastGood.getIfPresent(key);
+            log.warn("could not read the target groups of {} in {} ({}); {}", groupName, region, error,
+                    last == null ? "no ELB write in this session" : "using the last good list");
+            return new TargetGroupScope(last == null ? java.util.List.of() : last, error);
+        }
+    }
+
+    /** DescribeAutoScalingGroups for the group's target groups, through the HOOKS session (may describe the group). */
+    java.util.List<String> describeTargetGroups(CloudAccount account, String region, String groupName) {
         AwsSessionPolicies.StatefulScope scope = new AwsSessionPolicies.StatefulScope(groupName, null);
         AwsSessionPolicies.Mode hooks = AwsSessionPolicies.Mode.HOOKS;
         String key = account.getAwsAccountId() + ":" + region + ":STATEFUL_TG_READ:" + groupName;
         AutoScalingClient asg = (AutoScalingClient) statefulCache.get(key, k -> client(AutoScalingClient.builder(),
                 credentials(account, hooks, scope), Region.of(region), hooks, account, "AutoScalingClient", region));
-        try {
-            return asg.describeAutoScalingGroups(r -> r.autoScalingGroupNames(groupName)).autoScalingGroups().stream()
-                    .findFirst().map(g -> g.targetGroupARNs().stream().sorted().toList()).orElse(java.util.List.of());
-        } catch (RuntimeException e) {
-            // No target group is writable then; DRAIN_DONOR records the refused drain and the move goes on.
-            log.warn("could not read the target groups of {} in {}: {}", groupName, region, e.getClass().getSimpleName());
-            return java.util.List.of();
-        }
+        return asg.describeAutoScalingGroups(r -> r.autoScalingGroupNames(groupName)).autoScalingGroups().stream()
+                .findFirst().map(g -> g.targetGroupARNs().stream().sorted().toList()).orElse(java.util.List.of());
     }
 
-    private AwsStatefulClient buildStateful(CloudAccount account, String region, String groupName,
-                                            java.util.List<String> targetGroups) {
+    private AwsStatefulClient buildStateful(CloudAccount account, String region, String groupName, TargetGroupScope tg) {
         AwsSessionPolicies.StatefulScope scope = new AwsSessionPolicies(account.getRoleArn())
-                .fitted(new AwsSessionPolicies.StatefulScope(groupName, null, targetGroups));
+                .fitted(new AwsSessionPolicies.StatefulScope(groupName, null, tg.arns()));
         Region r = Region.of(region);
         AwsSessionPolicies.Mode read = AwsSessionPolicies.Mode.STATEFUL_READ;
         AwsSessionPolicies.Mode hooks = AwsSessionPolicies.Mode.HOOKS;
@@ -174,7 +210,7 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
         AwsCredentialsProvider cAsg = credentials(account, asg, scope);
         AwsCredentialsProvider cVol = credentials(account, vol, scope);
         AwsCredentialsProvider cSsm = credentials(account, ssm, scope);
-        return new AwsStatefulClient(region, scope.targetGroupArns(), new AwsStatefulClient.Sessions(
+        return new AwsStatefulClient(region, scope.targetGroupArns(), tg.error(), new AwsStatefulClient.Sessions(
                 client(AutoScalingClient.builder(), cRead, r, read, account, "AutoScalingClient", region),
                 client(Ec2Client.builder(), cRead, r, read, account, "Ec2Client", region),
                 client(software.amazon.awssdk.services.ssm.SsmClient.builder(), cRead, r, read, account, "SsmClient", region),

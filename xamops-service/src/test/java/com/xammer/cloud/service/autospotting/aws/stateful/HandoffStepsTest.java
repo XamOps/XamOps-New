@@ -402,6 +402,22 @@ class HandoffStepsTest {
     }
 
     @Test
+    void aDrainUnderAScopeFromAFailedTargetGroupReadIsAudited() {
+        // Round-2 review #4: the session was built from the last good list after a failed read.
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        volumeIs(f, volume("in-use", "i-donor", false));
+        oneTargetGroup(f, "30");
+        when(f.aws.targetGroupScopeError()).thenReturn("AWS_THROTTLING");
+        when(f.aws.describeTargetHealth(any())).thenReturn(health("healthy"), health("unused"));
+        StepOutcome o = new HandoffSteps.DrainDonor(f.env, true).execute(f.ctx(2));
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("\"deregistered\":1");
+        verify(f.audit).handoff(org.mockito.ArgumentMatchers.eq("DONOR_DRAIN_INCOMPLETE"), any(), any(),
+                org.mockito.ArgumentMatchers.eq("AWS_THROTTLING"), org.mockito.ArgumentMatchers.contains("target_group_scope_read_failed"));
+    }
+
+    @Test
     void aDonorThatIsNotInAnyTargetGroupIsLeftAlone() {
         EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
                 EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
