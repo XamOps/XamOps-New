@@ -1109,7 +1109,9 @@ final class HandoffSteps {
                     deregistered++;
                 }
             } catch (software.amazon.awssdk.core.exception.SdkException e) {
-                return done("{\"drain\":\"not_done\",\"reason\":\"" + fail(e).code() + "\"}");
+                String code = fail(e).code();
+                incomplete(ctx, d, "not_done", code);
+                return done("{\"drain\":\"not_done\",\"reason\":\"" + code + "\"}");
             }
             if (!wait || deregistered == 0) {
                 return done("{\"targetGroups\":" + tgs.size() + ",\"deregistered\":" + deregistered + ",\"waited\":false}");
@@ -1142,8 +1144,20 @@ final class HandoffSteps {
                 drained = false;
             }
             long waited = Duration.between(start, env.clock.instant()).toSeconds();
+            if (!drained && cutShort == null) {
+                incomplete(ctx, d, "still_registered", null);
+            }
             return done("{\"targetGroups\":" + tgs.size() + ",\"deregistered\":" + deregistered + ",\"drained\":" + drained
                     + ",\"waitedSeconds\":" + waited + (cutShort == null ? "" : ",\"cutShort\":\"" + cutShort + "\"") + "}");
+        }
+
+        /**
+         * Review #8: a drain that AWS refused (for example a connection stack without the drain permission) or that did
+         * not finish is visible in the audit trail, not only in the step output.
+         */
+        private void incomplete(StepContext ctx, String donor, String what, String code) {
+            env.fencedWrite(ctx.leaseHandle(), () -> env.audit.handoff("DONOR_DRAIN_INCOMPLETE", env.row(), env.groupName, code,
+                    "{\"donor\":\"" + donor + "\",\"drain\":\"" + what + "\"}"));
         }
 
         /** Why the donor must be fenced now (an active interruption handoff names it, or EC2 is stopping it), or null. */

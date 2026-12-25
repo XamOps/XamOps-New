@@ -316,6 +316,8 @@ class HandoffStepsTest {
         when(f.aws.describeTargetHealth(any())).thenReturn(health("healthy"), health("draining"));
         StepOutcome o = new HandoffSteps.DrainDonor(f.env, true).execute(f.ctx(2));
         assertThat(((StepOutcome.Done) o).outputJson()).contains("\"drained\":false");
+        verify(f.audit).handoff(org.mockito.ArgumentMatchers.eq("DONOR_DRAIN_INCOMPLETE"), any(), any(), any(),
+                org.mockito.ArgumentMatchers.contains("still_registered"));
         assertThat(f.now.get()).isBetween(EnvFixture.T0.plusSeconds(10), EnvFixture.T0.plusSeconds(13));
     }
 
@@ -378,6 +380,8 @@ class HandoffStepsTest {
         StepOutcome o = new HandoffSteps.DrainDonor(f.env, true).execute(f.ctx(2));
         assertThat(o).isInstanceOf(StepOutcome.Done.class);
         assertThat(((StepOutcome.Done) o).outputJson()).contains("not_done").contains("AWS_ACCESSDENIED");
+        verify(f.audit).handoff(org.mockito.ArgumentMatchers.eq("DONOR_DRAIN_INCOMPLETE"), any(), any(),
+                org.mockito.ArgumentMatchers.eq("AWS_ACCESSDENIED"), org.mockito.ArgumentMatchers.contains("not_done"));
     }
 
     @Test
