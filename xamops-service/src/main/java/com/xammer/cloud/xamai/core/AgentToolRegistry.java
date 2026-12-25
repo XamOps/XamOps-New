@@ -39,8 +39,9 @@ import java.util.concurrent.TimeUnit;
  * Each tool picks the matching XamOps service for the account's provider. GCP accounts are listed
  * but the cost tools do not support them yet.
  *
- * <p>Built on cost and inventory data only. Existing AI-developed services (OpenSRE investigations,
- * AnythingLLM, the LiteLLM gateway, the advisor) are deliberately not used.
+ * <p>Cost, waste, playbook and log tools live here; the other XamOps tabs come from {@link TabTools}. Existing
+ * AI-developed services (OpenSRE investigations, AnythingLLM, the LiteLLM gateway, the advisor) are deliberately
+ * not used.
  */
 @Component
 public class AgentToolRegistry implements ToolBox {
@@ -58,6 +59,7 @@ public class AgentToolRegistry implements ToolBox {
     private final ObjectProvider<GroundingProvider> groundingProvider;
     private final LogTools logTools;
     private final ObjectMapper objectMapper;
+    private final TabTools tabTools;
     private final List<AgentTool> tools;
 
     public AgentToolRegistry(CloudAccountRepository accountRepository,
@@ -69,6 +71,7 @@ public class AgentToolRegistry implements ToolBox {
                              AzureWasteService azureWasteService,
                              ObjectProvider<GroundingProvider> groundingProvider,
                              LogTools logTools,
+                             TabTools tabTools,
                              ObjectMapper objectMapper) {
         this.accountRepository = accountRepository;
         this.accessService = accessService;
@@ -80,6 +83,7 @@ public class AgentToolRegistry implements ToolBox {
         this.groundingProvider = groundingProvider;
         this.logTools = logTools;
         this.objectMapper = objectMapper;
+        this.tabTools = tabTools;
         this.tools = buildTools();
     }
 
@@ -323,6 +327,12 @@ public class AgentToolRegistry implements ToolBox {
                 (user, args) -> json(logTools.logPatterns(user, ownedAnyProvider(user, args),
                         str(args.get("query")), args.get("minutes")))));
 
+        // ─── The other XamOps tabs (read-only, same data as each page) ─
+
+        if (tabTools != null) {
+            list.addAll(tabTools.tools(this::ownedAnyProvider));
+        }
+
         return List.copyOf(list);
     }
 
@@ -400,16 +410,16 @@ public class AgentToolRegistry implements ToolBox {
         return c;
     }
 
-    private static boolean isAzure(CloudAccount a) {
+    static boolean isAzure(CloudAccount a) {
         return "Azure".equalsIgnoreCase(a.getProvider());
     }
 
-    private static boolean isAws(CloudAccount a) {
+    static boolean isAws(CloudAccount a) {
         return a.getProvider() == null || "AWS".equalsIgnoreCase(a.getProvider());
     }
 
     /** The id the cost services expect: the Azure subscription id, or the AWS account id. */
-    private static String providerAccountId(CloudAccount a) {
+    static String providerAccountId(CloudAccount a) {
         if (isAzure(a)) {
             return a.getAzureSubscriptionId();
         }
@@ -433,13 +443,13 @@ public class AgentToolRegistry implements ToolBox {
         return items.size() <= MAX_ITEMS ? items : items.subList(0, MAX_ITEMS);
     }
 
-    private static Map<String, Object> accountIdProp() {
+    static Map<String, Object> accountIdProp() {
         return Map.of("type", "string",
                 "description", "AWS account id or Azure subscription id, from list_cloud_accounts");
     }
 
     /** JSON Schema with only {@code required} properties required. */
-    private static Map<String, Object> schemaWithOptional(Map<String, Object> properties, List<String> required) {
+    static Map<String, Object> schemaWithOptional(Map<String, Object> properties, List<String> required) {
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
         schema.put("properties", new LinkedHashMap<>(properties));
@@ -448,7 +458,7 @@ public class AgentToolRegistry implements ToolBox {
     }
 
     /** JSON Schema for a tool with the given properties, all required. */
-    private static Map<String, Object> schema(Map<String, Object> properties) {
+    static Map<String, Object> schema(Map<String, Object> properties) {
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
         schema.put("properties", properties);

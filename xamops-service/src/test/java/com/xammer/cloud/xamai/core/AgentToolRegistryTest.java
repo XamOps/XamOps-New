@@ -99,7 +99,7 @@ class AgentToolRegistryTest {
         // Client 7 owns one AWS and one Azure account. Client 8 owns different ones.
         when(accounts.findByClientId(7L)).thenReturn(List.of(aws(AWS_ID), azure(AZ_SUB)));
         when(accounts.findByClientId(8L)).thenReturn(List.of(aws(OTHER_CLIENTS_AWS), azure(OTHER_CLIENTS_SUB)));
-        registry = new AgentToolRegistry(accounts, access, finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste, groundingOp, logTools, mapper);
+        registry = new AgentToolRegistry(accounts, access, finOps, awsDashboard, azureDashboard, azureAnomalies, azureWaste, groundingOp, logTools, null, mapper);
     }
 
     @SuppressWarnings("unchecked")
@@ -363,7 +363,7 @@ class AgentToolRegistryTest {
     @Test
     void searchPlaybooksIsRefusedClearlyWhenNoGroundingIsConfigured() {
         AgentToolRegistry noGrounding = new AgentToolRegistry(accounts, access, finOps, awsDashboard, azureDashboard,
-                azureAnomalies, azureWaste, groundingOf(null), logTools, mapper);
+                azureAnomalies, azureWaste, groundingOf(null), logTools, null, mapper);
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
                 noGrounding.find("search_playbooks").orElseThrow().handler().run(client7, Map.of("query", "x")));
