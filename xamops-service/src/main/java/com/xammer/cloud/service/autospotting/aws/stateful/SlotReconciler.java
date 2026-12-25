@@ -155,7 +155,7 @@ public class SlotReconciler {
         for (HandoffRow h : store.failedWithoutGroupAction()) {
             // F-3: the failures of an operation that finished compensating were already answered by the compensation
             // (the group is back to its prior shape); pausing the group for them would stop a healthy group.
-            if (store.operationFinishedCompensated(h.plannedOperationId())) {
+            if (store.failureAnsweredByCompensation(h.id())) {
                 store.markGroupActionApplied(h.id());
                 audit.write("HANDOFF_FAILURE_COMPENSATED", null, null, null, null, h.groupId(), null, null, null,
                         "{\"handoff\":\"" + h.id() + "\",\"operation\":\"" + h.plannedOperationId() + "\"}");

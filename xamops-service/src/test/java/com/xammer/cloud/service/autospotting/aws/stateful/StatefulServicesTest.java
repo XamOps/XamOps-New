@@ -314,7 +314,7 @@ class StatefulServicesTest {
         when(store.failedWithoutGroupAction()).thenReturn(List.of(failed));
         when(store.optIns()).thenReturn(List.of());
         when(store.openHandoffs()).thenReturn(List.of());
-        when(store.operationFinishedCompensated(op)).thenReturn(true);
+        when(store.failureAnsweredByCompensation(failed.id())).thenReturn(true);
         SlotReconciler r = reconciler(mock(StatefulHandoffService.class), mock(FencedTx.class), mock(AutoSpottingNotificationService.class), pauser);
         r.runOnce(mock(LeaseHandle.class));
         verify(pauser, never()).pause(any());

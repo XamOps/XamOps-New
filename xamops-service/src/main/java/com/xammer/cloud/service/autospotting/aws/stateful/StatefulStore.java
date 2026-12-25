@@ -271,19 +271,28 @@ public class StatefulStore {
                 HANDOFF, HandoffCodes.ABANDONED_NO_SLOT);
     }
 
+    /** Record which leg of the planned operation planned this handoff (review #7). */
+    public void setPlannedPhase(UUID handoffId, String phase) {
+        jdbc.update("UPDATE spot_stateful_handoff SET planned_operation_phase = ? WHERE id = ?", phase, handoffId);
+    }
+
     /**
-     * True only when {@code operationId} positively undid itself (stateful live test F-3, review #3): it ended
-     * SUCCEEDED in its COMPENSATING phase, or it was CANCELLED while compensating by a REVERT that then SUCCEEDED (the
-     * REVERT restored the group). A compensation that FAILED left the group FAILED and keeps the safety pause.
+     * True only when the failed handoff {@code handoffId} was planned by the FORWARD leg of an operation that then
+     * positively undid itself (stateful live test F-3, reviews #3 and #7): the operation ended SUCCEEDED in its
+     * COMPENSATING phase, or it was CANCELLED while compensating by a REVERT that then SUCCEEDED. A compensation that
+     * FAILED keeps the safety pause, and so does a failure of a handoff the compensation leg planned itself (nothing
+     * undid it).
      */
-    public boolean operationFinishedCompensated(UUID operationId) {
-        if (operationId == null) {
+    public boolean failureAnsweredByCompensation(UUID handoffId) {
+        if (handoffId == null) {
             return false;
         }
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM spot_operation o WHERE o.id = ?"
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM spot_stateful_handoff h"
+                + " JOIN spot_operation o ON o.id = h.planned_operation_id WHERE h.id = ?"
+                + " AND h.planned_operation_phase = 'FORWARD'"
                 + " AND o.phase = 'COMPENSATING' AND (o.status = 'SUCCEEDED' OR (o.status = 'CANCELLED' AND EXISTS ("
                 + " SELECT 1 FROM spot_operation r WHERE r.id = o.preempted_by_op AND r.kind = 'REVERT'"
-                + " AND r.status = 'SUCCEEDED'))))", Boolean.class, operationId));
+                + " AND r.status = 'SUCCEEDED'))))", Boolean.class, handoffId));
     }
 
     public void markGroupActionApplied(UUID handoffId) {

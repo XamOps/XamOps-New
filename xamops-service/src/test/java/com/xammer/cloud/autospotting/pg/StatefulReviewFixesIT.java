@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The SQL of the stateful review fixes on real PostgreSQL (review of 2026-12-25): which finished operations count as
- * having undone themselves (F-3, review #3).
+ * having undone themselves, and which leg planned a failed handoff (F-3, reviews #3 and #7).
  */
 @Tag("containers")
 class StatefulReviewFixesIT {
@@ -37,25 +37,54 @@ class StatefulReviewFixesIT {
         return id;
     }
 
+    static UUID handoff(JdbcTemplate jdbc, UUID group, UUID op, String plannedPhase) {
+        UUID id = UUID.randomUUID();
+        Timestamp now = Timestamp.from(Instant.now());
+        jdbc.update("INSERT INTO spot_stateful_handoff (id, group_id, cloud_account_id, trigger, decision, planned_operation_id,"
+                        + " idempotency_key, status, deadline_at, created_at, updated_at) VALUES (?, ?, 7, 'LAUNCH_HOOK', 'MOVE', ?,"
+                        + " ?, 'FAILED', ?, ?, ?)", id, group, op, "k-" + id, now, now, now);
+        return id;
+    }
+
     @Test
-    void onlyAnOperationThatProvablyUndidItselfCountsAsCompensated() {
-        try (PgHarness.Database db = PgHarness.emptySchema()) {
+    void onlyAFailureOfTheForwardLegOfAnOperationThatProvablyUndidItselfIsAnswered() {
+        try (PgHarness.Database db = PgHarness.hibernateBase(jdbc0 -> { })) {
             JdbcTemplate jdbc = db.jdbc();
             StatefulStore store = new StatefulStore(jdbc.getDataSource());
             UUID g = group(jdbc);
             UUID succeeded = op(jdbc, g, "ENABLE", "SUCCEEDED", "COMPENSATING", null);
             UUID failed = op(jdbc, g, "ENABLE", "FAILED", "COMPENSATING", null);
-            UUID forward = op(jdbc, g, "ENABLE", "FAILED", "FORWARD", null);
+            UUID forwardOnly = op(jdbc, g, "FALLBACK_ENTER", "SUCCEEDED", "FORWARD", null);
             UUID revertOk = op(jdbc, g, "REVERT", "SUCCEEDED", "FORWARD", null);
             UUID revertFailed = op(jdbc, g, "REVERT", "FAILED", "FORWARD", null);
             UUID cancelledByGoodRevert = op(jdbc, g, "ENABLE", "CANCELLED", "COMPENSATING", revertOk);
             UUID cancelledByFailedRevert = op(jdbc, g, "ENABLE", "CANCELLED", "COMPENSATING", revertFailed);
-            assertThat(store.operationFinishedCompensated(succeeded)).isTrue();
-            assertThat(store.operationFinishedCompensated(cancelledByGoodRevert)).isTrue();
-            assertThat(store.operationFinishedCompensated(failed)).as("a failed compensation keeps the pause").isFalse();
-            assertThat(store.operationFinishedCompensated(forward)).isFalse();
-            assertThat(store.operationFinishedCompensated(cancelledByFailedRevert)).isFalse();
-            assertThat(store.operationFinishedCompensated(null)).isFalse();
+
+            UUID h1 = handoff(jdbc, g, succeeded, null);
+            store.setPlannedPhase(h1, "FORWARD");
+            assertThat(store.failureAnsweredByCompensation(h1)).isTrue();
+            UUID h2 = handoff(jdbc, g, cancelledByGoodRevert, null);
+            store.setPlannedPhase(h2, "FORWARD");
+            assertThat(store.failureAnsweredByCompensation(h2)).isTrue();
+            // review #3: a compensation that failed, or a REVERT that failed, keeps the pause
+            UUID h3 = handoff(jdbc, g, failed, null);
+            store.setPlannedPhase(h3, "FORWARD");
+            assertThat(store.failureAnsweredByCompensation(h3)).isFalse();
+            UUID h4 = handoff(jdbc, g, cancelledByFailedRevert, null);
+            store.setPlannedPhase(h4, "FORWARD");
+            assertThat(store.failureAnsweredByCompensation(h4)).isFalse();
+            // a forward-only op that succeeded did not undo its failed handoffs
+            UUID h5 = handoff(jdbc, g, forwardOnly, null);
+            store.setPlannedPhase(h5, "FORWARD");
+            assertThat(store.failureAnsweredByCompensation(h5)).isFalse();
+            // review #7: a handoff the compensation leg planned itself is not undone by that compensation
+            UUID h6 = handoff(jdbc, g, succeeded, null);
+            store.setPlannedPhase(h6, "COMPENSATING");
+            assertThat(store.failureAnsweredByCompensation(h6)).isFalse();
+            // no recorded leg (and no planned operation): keep the pause
+            assertThat(store.failureAnsweredByCompensation(handoff(jdbc, g, succeeded, null))).isFalse();
+            assertThat(store.failureAnsweredByCompensation(handoff(jdbc, g, null, null))).isFalse();
+            assertThat(store.failureAnsweredByCompensation(null)).isFalse();
         }
     }
 }

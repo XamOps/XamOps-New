@@ -176,6 +176,9 @@ final class HandoffSteps {
                     env.store.updateHandoff(row.id(), HandoffStatus.RUNNING, null, d.slot() == null ? null : d.slot().id(),
                             decision, d.row(), null, d.donor() == null ? null : d.donor().instanceId(),
                             facts.planned() == null ? null : facts.planned().operationId(), null, null, now);
+                    if (facts.planned() != null) {
+                        env.store.setPlannedPhase(row.id(), facts.planned().compensating() ? "COMPENSATING" : "FORWARD");
+                    }
                     env.audit.handoff("HANDOFF_DECISION", row, env.groupName, null,
                             "{\"row\":" + q(d.row()) + ",\"decision\":" + q(decision) + ",\"azHasSlots\":" + facts.azHasSlots() + "}");
                     if (d.auditCode() != null) {
