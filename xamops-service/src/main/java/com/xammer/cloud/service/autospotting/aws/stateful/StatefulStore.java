@@ -272,15 +272,18 @@ public class StatefulStore {
     }
 
     /**
-     * True when {@code operationId} has finished (SUCCEEDED, FAILED or CANCELLED) in its COMPENSATING phase: the
-     * operation already undid itself, so its failed handoffs need no group action (stateful live test F-3).
+     * True only when {@code operationId} positively undid itself (stateful live test F-3, review #3): it ended
+     * SUCCEEDED in its COMPENSATING phase, or it was CANCELLED while compensating by a REVERT that then SUCCEEDED (the
+     * REVERT restored the group). A compensation that FAILED left the group FAILED and keeps the safety pause.
      */
     public boolean operationFinishedCompensated(UUID operationId) {
         if (operationId == null) {
             return false;
         }
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM spot_operation WHERE id = ?"
-                + " AND phase = 'COMPENSATING' AND status IN ('SUCCEEDED','FAILED','CANCELLED'))", Boolean.class, operationId));
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM spot_operation o WHERE o.id = ?"
+                + " AND o.phase = 'COMPENSATING' AND (o.status = 'SUCCEEDED' OR (o.status = 'CANCELLED' AND EXISTS ("
+                + " SELECT 1 FROM spot_operation r WHERE r.id = o.preempted_by_op AND r.kind = 'REVERT'"
+                + " AND r.status = 'SUCCEEDED'))))", Boolean.class, operationId));
     }
 
     public void markGroupActionApplied(UUID handoffId) {
