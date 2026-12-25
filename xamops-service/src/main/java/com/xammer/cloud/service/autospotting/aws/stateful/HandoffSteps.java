@@ -1122,10 +1122,17 @@ final class HandoffSteps {
             Instant start = env.clock.instant();
             Instant end = start.plus(cap);
             boolean drained = false;
+            String cutShort = null;
             try {
                 while (true) {
                     drained = tgs.stream().allMatch(tg -> registrations(env, tg, d).isEmpty());
                     if (drained || !env.clock.instant().isBefore(end)) {
+                        break;
+                    }
+                    // Review #6: a Spot interruption of the donor while it drains: stop waiting and fence now, so the
+                    // flush keeps the time the 2-minute notice leaves.
+                    cutShort = interruptedOrLeaving(d);
+                    if (cutShort != null) {
                         break;
                     }
                     env.heartbeat();
@@ -1136,7 +1143,18 @@ final class HandoffSteps {
             }
             long waited = Duration.between(start, env.clock.instant()).toSeconds();
             return done("{\"targetGroups\":" + tgs.size() + ",\"deregistered\":" + deregistered + ",\"drained\":" + drained
-                    + ",\"waitedSeconds\":" + waited + "}");
+                    + ",\"waitedSeconds\":" + waited + (cutShort == null ? "" : ",\"cutShort\":\"" + cutShort + "\"") + "}");
+        }
+
+        /** Why the donor must be fenced now (an active interruption handoff names it, or EC2 is stopping it), or null. */
+        private String interruptedOrLeaving(String donor) {
+            boolean interrupted = env.store.activeHandoffs(env.groupId).stream()
+                    .anyMatch(h -> h.trigger() == Trigger.INTERRUPTION && donor.equals(h.donorInstanceId()));
+            if (interrupted) {
+                return "interruption";
+            }
+            String state = env.ec2State(donor);
+            return state != null && !"running".equals(state) ? "donor_" + state : null;
         }
 
         /** The longest {@code deregistration_delay.timeout_seconds} of the target groups (AWS default 300). */

@@ -320,6 +320,38 @@ class HandoffStepsTest {
     }
 
     @Test
+    void aSpotInterruptionOfTheDonorDuringTheDrainEndsTheWaitSoTheFenceStartsAtOnce() {
+        // Review #6: the drain must not eat the 2-minute notice.
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        volumeIs(f, volume("in-use", "i-donor", false));
+        oneTargetGroup(f, "300");
+        when(f.aws.describeTargetHealth(any())).thenReturn(health("healthy"), health("draining"));
+        when(f.store.activeHandoffs(EnvFixture.GROUP)).thenReturn(List.of(
+                EnvFixture.row(Trigger.INTERRUPTION, "FENCE_DETACH", "i-donor", null, EnvFixture.SLOT)));
+        StepOutcome o = new HandoffSteps.DrainDonor(f.env, true).execute(f.ctx(2));
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("\"cutShort\":\"interruption\"");
+        assertThat(f.now.get()).isEqualTo(EnvFixture.T0);
+    }
+
+    @Test
+    void aDonorThatEc2IsStoppingEndsTheDrainWait() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        when(f.aws.describeInstances(any(software.amazon.awssdk.services.ec2.model.DescribeInstancesRequest.class)))
+                .thenReturn(DescribeInstancesResponse.builder().reservations(Reservation.builder().instances(Instance.builder()
+                        .instanceId("i-donor").state(InstanceState.builder().name("running").build()).build()).build()).build())
+                .thenReturn(DescribeInstancesResponse.builder().reservations(Reservation.builder().instances(Instance.builder()
+                        .instanceId("i-donor").state(InstanceState.builder().name("shutting-down").build()).build()).build()).build());
+        volumeIs(f, volume("in-use", "i-donor", false));
+        oneTargetGroup(f, "300");
+        when(f.aws.describeTargetHealth(any())).thenReturn(health("healthy"), health("draining"));
+        StepOutcome o = new HandoffSteps.DrainDonor(f.env, true).execute(f.ctx(2));
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("\"cutShort\":\"donor_shutting-down\"");
+    }
+
+    @Test
     void anInterruptionOnlyDeregistersTheDonorAndDoesNotWait() {
         EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.INTERRUPTION, "FENCE_DETACH", "i-donor", null, EnvFixture.SLOT),
                 EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
