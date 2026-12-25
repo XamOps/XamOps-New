@@ -93,6 +93,23 @@ describe('CommitmentsView', () => {
     expect(screen.queryByText('AutoSpotting Strategy')).not.toBeInTheDocument();
     expect(screen.queryByText(/100\.0%/)).not.toBeInTheDocument();
   });
+  it('says there is nothing to protect when Respect is on and no commitments exist, and not when unknown', async () => {
+    installFetch([
+      { match: /\/accounts\/7\/commitments\/coverage$/, responses: [{ body: { collected_at: '2026-11-17T10:00:00Z', has_commitments: false, has_ri: false, has_sp: false } }] },
+      { match: /\/accounts\/7\/commitments\/settings$/, responses: [{ body: { respectRiSpCommitments: true, riSpUtilizationThreshold: 75 } }] },
+    ]);
+    renderWithProviders(<CommitmentsView accountId={7} accountLabel="NK8" />, '/autospotting?view=commitments');
+    expect(await screen.findByText('No commitments found, so nothing to protect.')).toBeInTheDocument();
+  });
+  it('shows no nothing-to-protect note when commitment data is unknown', async () => {
+    installFetch([
+      { match: /\/accounts\/7\/commitments\/coverage$/, responses: [{ body: { collected_at: '2026-11-17T10:00:00Z', has_commitments: null } }] },
+      { match: /\/accounts\/7\/commitments\/settings$/, responses: [{ body: { respectRiSpCommitments: true, riSpUtilizationThreshold: 75 } }] },
+    ]);
+    renderWithProviders(<CommitmentsView accountId={7} accountLabel="NK8" />, '/autospotting?view=commitments');
+    await screen.findByText(/RI\/SP Respect Settings/);
+    expect(screen.queryByText('No commitments found, so nothing to protect.')).not.toBeInTheDocument();
+  });
   it('shows the account name, never N/A', async () => {
     installFetch([
       { match: /\/accounts\/7\/commitments\/coverage$/, responses: [{ body: withCommitments }] },

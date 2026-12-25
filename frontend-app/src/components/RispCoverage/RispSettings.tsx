@@ -16,13 +16,15 @@ interface RispSettingsProps {
   v2AccountId?: number | null;
   /** Called with the setting as shown, on load and on every edit (before it is saved). */
   onChange?: (policy: { respect: boolean; threshold: number }) => void;
+  /** true: has RIs or Savings Plans; false: none found; null/undefined: unknown. */
+  hasCommitments?: boolean | null;
 }
 interface Settings {
   respectRiSpCommitments: boolean;
   riSpUtilizationThreshold: number;
 }
 
-const RispSettings: React.FC<RispSettingsProps> = ({ accountId, v2AccountId, onChange }) => {
+const RispSettings: React.FC<RispSettingsProps> = ({ accountId, v2AccountId, onChange, hasCommitments }) => {
   const [settings, setSettings] = useState<Settings>({
     respectRiSpCommitments: false,
     riSpUtilizationThreshold: 90,
@@ -113,6 +115,11 @@ const RispSettings: React.FC<RispSettingsProps> = ({ accountId, v2AccountId, onC
             description="When enabled, AutoSpotting will only convert to Spot when RI/SP utilization is high"
           />
 
+          {settings.respectRiSpCommitments && hasCommitments === false && (
+            <p className="text-xs text-[rgba(0,0,0,0.6)]" data-testid="no-commitments-note">
+              No commitments found, so nothing to protect.
+            </p>
+          )}
           {/* Threshold Slider */}
           <div className="p-4 bg-[rgba(0,0,0,0.02)] rounded-lg border border-[rgba(0,0,0,0.08)]">
             <AriaSlider

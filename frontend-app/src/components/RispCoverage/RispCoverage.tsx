@@ -130,7 +130,7 @@ const RispCoverage: React.FC<RispCoverageProps> = ({ accountId, v2AccountId, acc
           </div>
 
           {/* RI/SP Respect Settings */}
-          <RispSettings accountId={accountId} v2AccountId={v2AccountId} onChange={setPolicy} />
+          <RispSettings accountId={accountId} v2AccountId={v2AccountId} onChange={setPolicy} hasCommitments={data.hasCommitments} />
         </div>
       )}
     </div>

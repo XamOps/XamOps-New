@@ -1038,6 +1038,30 @@ public class AutoSpottingService {
         logger.info("✓ Cleared region cache for account {}", account.getAwsAccountId());
     }
 
+    /** PD-49: shown when Respect RI/SP is on and the account has no commitments. */
+    public static final String NO_COMMITMENTS_NOTE = "No commitments found, so nothing to protect.";
+
+    enum RespectOutcome { PASSED, UNDERUTILIZED, NONE, UNKNOWN }
+
+    record RespectCheck(RespectOutcome outcome, double averageUtilization) { }
+
+    /**
+     * The Respect RI/SP decision (PD-49). No commitments (has_commitments false) allows Enable; unknown (null, or the
+     * read failed) refuses and is never treated as none; otherwise the average utilization is held to the threshold.
+     */
+    static RespectCheck evaluateRespect(RiSpCoverageResponse coverage, int threshold) {
+        if (coverage == null || coverage.getHasCommitments() == null) {
+            return new RespectCheck(RespectOutcome.UNKNOWN, 0.0);
+        }
+        if (Boolean.FALSE.equals(coverage.getHasCommitments())) {
+            return new RespectCheck(RespectOutcome.NONE, 0.0);
+        }
+        double ri = coverage.getTotalRiUtilizationPercent() != null ? coverage.getTotalRiUtilizationPercent() : 0.0;
+        double sp = coverage.getTotalSpUtilizationPercent() != null ? coverage.getTotalSpUtilizationPercent() : 0.0;
+        double avg = (ri + sp) / 2.0;
+        return new RespectCheck(avg < threshold ? RespectOutcome.UNDERUTILIZED : RespectOutcome.PASSED, avg);
+    }
+
     // ================= ASG CONTROL (API-BASED) =================
     /**
      * Enable AutoSpotting: 1. Adds spot-enabled tag as a marker 2. Updates ASG
@@ -1078,37 +1102,33 @@ public class AutoSpottingService {
         if (settings != null && settings.isRespectRiSpCommitments()) {
             logger.info("RI/SP Respect is ENABLED for account {} - checking utilization before enabling Spot", account.getAwsAccountId());
             
+            RiSpCoverageResponse rispCoverage = null;
             try {
-                RiSpCoverageResponse rispCoverage = getRiSpCoverage(account, false);
-                double riUtilization = rispCoverage.getTotalRiUtilizationPercent() != null 
-                    ? rispCoverage.getTotalRiUtilizationPercent() : 0.0;
-                double spUtilization = rispCoverage.getTotalSpUtilizationPercent() != null 
-                    ? rispCoverage.getTotalSpUtilizationPercent() : 0.0;
-                double avgUtilization = (riUtilization + spUtilization) / 2.0;
-                
-                int threshold = settings.getRiSpUtilizationThreshold();
-                
-                logger.info("RI/SP Utilization Check: RI={}%, SP={}%, Average={}%, Threshold={}%", 
-                    riUtilization, spUtilization, avgUtilization, threshold);
-                
-                if (avgUtilization < threshold) {
+                rispCoverage = getRiSpCoverage(account, false);
+            } catch (Exception e) {
+                logger.warn("Failed to read RI/SP coverage for account {}: {}", account.getAwsAccountId(), e.getMessage());
+            }
+            RespectCheck check = evaluateRespect(rispCoverage, settings.getRiSpUtilizationThreshold());
+            switch (check.outcome()) {
+                case UNKNOWN -> {
                     String message = String.format(
-                        "Cannot enable Spot for ASG '%s': RI/SP commitments are underutilized (%.1f%% < %d%% threshold). " +
-                        "Using On-Demand to maximize commitment value. To override, disable 'Respect RI/SP Commitments' in settings.",
-                        asgName, avgUtilization, threshold
-                    );
+                        "Cannot enable Spot for ASG '%s': XamOps couldn't read your Reserved Instances and Savings Plans, " +
+                        "so it can't tell whether they would be wasted. Try again shortly, or turn off 'Respect RI/SP Commitments' in settings.",
+                        asgName);
                     logger.warn(message);
                     throw new RuntimeException(message);
                 }
-                
-                logger.info("✓ RI/SP utilization check passed ({}% >= {}%) - proceeding with Spot conversion", 
-                    avgUtilization, threshold);
-                    
-            } catch (Exception e) {
-                if (e.getMessage().contains("Cannot enable Spot")) {
-                    throw e; // Re-throw our own exception
+                case NONE -> logger.info("{} Proceeding with Spot conversion for ASG {}", NO_COMMITMENTS_NOTE, asgName);
+                case UNDERUTILIZED -> {
+                    String message = String.format(
+                        "Cannot enable Spot for ASG '%s': RI/SP commitments are underutilized (%.1f%% < %d%% threshold). " +
+                        "Using On-Demand to maximize commitment value. To override, disable 'Respect RI/SP Commitments' in settings.",
+                        asgName, check.averageUtilization(), settings.getRiSpUtilizationThreshold());
+                    logger.warn(message);
+                    throw new RuntimeException(message);
                 }
-                logger.warn("Failed to check RI/SP coverage, proceeding anyway: {}", e.getMessage());
+                default -> logger.info("RI/SP utilization check passed ({}% >= {}%) - proceeding with Spot conversion",
+                        check.averageUtilization(), settings.getRiSpUtilizationThreshold());
             }
         } else {
             logger.info("RI/SP Respect is DISABLED for account {} - proceeding with Spot conversion without RI/SP check", 
