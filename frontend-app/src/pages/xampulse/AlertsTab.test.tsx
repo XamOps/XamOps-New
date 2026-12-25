@@ -7,6 +7,8 @@ import type { XpIncident } from '../../types/xampulse';
 const mocks = vi.hoisted(() => ({
   context: {
     effectiveAccountIds: [1],
+    sidebarAccountIds: [] as number[],
+    accountsSettled: true,
     scope: { accountIds: [1], from: '2026-12-07T09:00:00.000Z', to: '2026-12-07T10:00:00.000Z' },
     range: '1h',
     absFrom: null,

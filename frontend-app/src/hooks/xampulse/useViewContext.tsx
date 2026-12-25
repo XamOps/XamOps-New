@@ -66,6 +66,10 @@ export function serializeViewState(s: Partial<ViewState>, base?: URLSearchParams
 export interface ViewContextValue extends ViewState {
   /** Resolved accounts: sidebar selection, else URL selection, else the first account. Empty while accounts are loading. */
   effectiveAccountIds: number[];
+  /** XamPulse accounts matched from the sidebar selection alone (empty when it matches none). */
+  sidebarAccountIds: number[];
+  /** False until the XamPulse account list has loaded or failed. */
+  accountsSettled: boolean;
   from: string;
   to: string;
   fromMs: number;
@@ -136,6 +140,7 @@ export const ViewContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return first ? [first.cloudAccountId] : [];
   }, [sidebarAccountIds, state.accountIds, accounts.data]);
 
+  const accountsSettled = accounts.data !== undefined || accounts.isError;
   const value = useMemo<ViewContextValue>(() => {
     const toMs = state.absTo ? Date.parse(state.absTo) : anchor;
     const fromMs = state.absFrom ? Date.parse(state.absFrom) : toMs - rangeMs(state.range ?? DEFAULT_RANGE);
@@ -157,8 +162,8 @@ export const ViewContextProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const qs = result.toString();
       return qs ? `${pathname}?${qs}` : pathname;
     };
-    return { ...state, effectiveAccountIds, from, to, fromMs, toMs, scope, update, refresh, refreshes, link };
-  }, [state, anchor, effectiveAccountIds, update, refresh, refreshes, sp]);
+    return { ...state, effectiveAccountIds, sidebarAccountIds, accountsSettled, from, to, fromMs, toMs, scope, update, refresh, refreshes, link };
+  }, [state, anchor, effectiveAccountIds, sidebarAccountIds, accountsSettled, update, refresh, refreshes, sp]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };

@@ -12,6 +12,7 @@ import { PredefinedAlerts } from '../../components/XamPulse/alerts/PredefinedAle
 import { RuleEditor, blankRule } from '../../components/XamPulse/alerts/RuleEditor';
 import { defaultRecipients, emailChannelIds, recipientCount, recipientSummary, sendsEmail, withEmail } from '../../components/XamPulse/alerts/watches';
 import { useAuth } from '../../contexts/AuthContext';
+import { useOptionalAccounts } from '../../contexts/AccountContext';
 import { useIsXpAdmin } from '../../components/XamPulse/shell/useXamTabAccess';
 import { xamPulseHostPath, xamPulseServicePath } from '../../constants/xampulseTabs';
 import { canOpenSreIncidents, RESPOND_INCIDENTS_TITLE, SRE_INCIDENTS_PATH } from '../../constants/xampulseNav';
@@ -320,12 +321,19 @@ const AlertsTab: React.FC = () => {
   }, [hasRuleIntent, location.hash, location.pathname, navigate, params]);
   // One incident list: the Incidents view hands over to Respond › Incidents (SRE), a linked incident to its own page.
   // Only for users the sidebar lets open SRE; anyone else keeps this list, as does demo mode (SRE has no demo data).
-  // Undecided until the access profile loads.
+  // SRE lists the first sidebar account only, so the list hands over only when this view's scope is that one account
+  // (one sidebar account matching one XamPulse account). Several accounts, an accounts= link or an unmatched selection
+  // keep this list, which links to Respond › Incidents. Undecided until the access profile and accounts load.
   const sidebarAccess = useSidebarTabAccess();
+  const ctx = useViewContext();
+  const sidebarSelection = useOptionalAccounts()?.selectedAccountIds ?? [];
   const linkedIncident = Number(params.get('incident'));
-  if (sub === 'incidents' && !isXpDemo() && sidebarAccess.loaded && canOpenSreIncidents(sidebarAccess.gate)) {
-    return <Navigate replace to={Number.isInteger(linkedIncident) && linkedIncident > 0 ? `/sre/incidents/${linkedIncident}` : SRE_INCIDENTS_PATH} />;
-  }
+  const hasLinkedIncident = Number.isInteger(linkedIncident) && linkedIncident > 0;
+  const toSre = sub === 'incidents' && !isXpDemo() && sidebarAccess.loaded && canOpenSreIncidents(sidebarAccess.gate);
+  const sameScope = sidebarSelection.length === 1 && ctx.sidebarAccountIds.length === 1;
+  if (toSre && hasLinkedIncident) return <Navigate replace to={`/sre/incidents/${linkedIncident}`} />;
+  if (toSre && ctx.accountsSettled && sameScope) return <Navigate replace to={SRE_INCIDENTS_PATH} />;
+  const incidentsReady = sidebarAccess.loaded && (!toSre || ctx.accountsSettled);
   const selectSub = (next: Sub) => setParams((current) => { const copy = new URLSearchParams(current); copy.set('view', next); if (next !== 'incidents') copy.delete('incident'); return copy; }, { replace: true, state: inPageState(location) });
   return (
     <>
@@ -333,7 +341,7 @@ const AlertsTab: React.FC = () => {
         extra={<div className="xp-seg" role="group" aria-label="Alerts view">{SUBS.map(([id, label]) => <button key={id} type="button" aria-pressed={sub === id} onClick={() => selectSub(id)}>{label}</button>)}</div>} />
       {isXpDemo() && sub !== 'channels' && <div className="xp-banner" role="note">DEMO: alerts created in demo mode never send external notifications.</div>}
       {sub === 'rules' && <RulesView initialPrefill={state?.prefill ?? null} startNew={!!state?.newRule} />}
-      {sub === 'incidents' && (sidebarAccess.loaded ? <IncidentsView /> : <SkeletonBlock height={200} />)}
+      {sub === 'incidents' && (incidentsReady ? <IncidentsView /> : <SkeletonBlock height={200} />)}
       {sub === 'silences' && <SilencesView />}
       {sub === 'channels' && <ChannelsView admin={admin} />}
     </>
