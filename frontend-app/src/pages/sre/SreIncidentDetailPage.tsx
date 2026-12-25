@@ -148,15 +148,18 @@ const SreIncidentDetailPage: React.FC = () => {
         ))}
       </ol>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-        <section className={`min-w-0 rounded-xl border p-5 ${card}`} aria-label="Timeline">
+      {/* Signals span the full width above; the investigation and the timeline sit side by side below it. */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <section className={`min-w-0 order-2 lg:order-3 rounded-xl border p-5 ${card}`} aria-label="Timeline">
           <h2 className={`text-[14px] font-semibold ${ink}`}>Timeline</h2>
           <div className="mt-2">
-            <FoldedTimeline entries={incident.timeline} dark={dark} />
+            <div className="max-h-[640px] overflow-y-auto pr-1">
+              <FoldedTimeline entries={incident.timeline} dark={dark} />
+            </div>
           </div>
         </section>
 
-        <section className={`min-w-0 rounded-xl border p-5 ${card}`} aria-label="Investigation">
+        <section className={`min-w-0 order-1 lg:order-2 rounded-xl border p-5 ${card}`} aria-label="Investigation">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className={`text-[14px] font-semibold ${ink}`}>XamAI investigation</h2>
@@ -255,7 +258,7 @@ const SreIncidentDetailPage: React.FC = () => {
           )}
         </section>
 
-        <section className={`min-w-0 rounded-xl border p-5 ${card}`} aria-label="Signals">
+        <section className={`min-w-0 order-3 lg:order-1 lg:col-span-2 rounded-xl border p-5 ${card}`} aria-label="Signals">
           <h2 className={`text-[14px] font-semibold ${ink}`}>Signals</h2>
           <p className={`text-[12px] ${muted}`}>From 30 minutes before the incident opened to 15 minutes after it closed, or to now while it is open (7 days at most).</p>
           <div className="mt-2">

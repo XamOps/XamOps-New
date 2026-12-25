@@ -95,9 +95,37 @@ export type TimelineRow =
 const FOLDABLE = new Set(['FIRING', 'RECOVERED']);
 const headlineOf = (text: string): string => (text || '').split(': ')[0];
 
+/** A standalone number: not part of an id such as i-056a5467 or a name such as web-1. */
+const NUMBER = /(?<![\w.-])-?\d+(?:\.\d+)?(?![\w.])/g;
+
+/** The headline with every standalone number replaced, so "Load averaged 5.1" and "Load averaged 4.0" group. */
+const shapeOf = (headline: string): string => headline.replace(NUMBER, '#');
+
+const fmtNum = (n: number): string => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100));
+
+/**
+ * One headline for a group whose entries differ only in their numbers: a number that never changes is kept,
+ * one that changes is shown as its range ("Load averaged 3.2–5.7 over 10 minutes on 2 CPU cores").
+ */
+export const mergedHeadline = (headlines: string[]): string => {
+  const first = headlines[0] ?? '';
+  const slots: number[][] = [];
+  for (const h of headlines) {
+    (h.match(NUMBER) ?? []).forEach((v, i) => (slots[i] ??= []).push(Number(v)));
+  }
+  let i = 0;
+  return first.replace(NUMBER, (v) => {
+    const vals = slots[i++] ?? [];
+    const lo = Math.min(...vals);
+    const hi = Math.max(...vals);
+    return vals.length === 0 || lo === hi ? v : `${fmtNum(lo)}–${fmtNum(hi)}`;
+  });
+};
+
 /**
  * Folds repeated alert events into one row. Only FIRING and RECOVERED fold, grouped by kind and the text before
- * the first ": " (the rule and host); any other event (state changes, comments) is its own row and splits groups.
+ * the first ": " (the rule and host) with its numbers ignored, so the same alert with a new value joins its group;
+ * any other event (state changes, comments) is its own row and splits groups.
  */
 export const foldTimeline = (entries: TimelineEntry[] | null | undefined): TimelineRow[] => {
   type Group = { kind: string; headline: string; entries: TimelineEntry[] };
@@ -110,7 +138,7 @@ export const foldTimeline = (entries: TimelineEntry[] | null | undefined): Timel
       continue;
     }
     const headline = headlineOf(entry.text);
-    const key = `${entry.kind}\u0000${headline}`;
+    const key = `${entry.kind}\u0000${shapeOf(headline)}`;
     const group = segment.get(key);
     if (group) {
       group.entries.push(entry);
@@ -124,7 +152,7 @@ export const foldTimeline = (entries: TimelineEntry[] | null | undefined): Timel
     if ('type' in r) return r;
     if (r.entries.length === 1) return { type: 'event', entry: r.entries[0] };
     return {
-      type: 'folded', kind: r.kind, headline: r.headline, count: r.entries.length,
+      type: 'folded', kind: r.kind, headline: mergedHeadline(r.entries.map((e) => headlineOf(e.text))), count: r.entries.length,
       firstTs: r.entries[0].ts, lastTs: r.entries[r.entries.length - 1].ts, entries: r.entries,
     };
   });

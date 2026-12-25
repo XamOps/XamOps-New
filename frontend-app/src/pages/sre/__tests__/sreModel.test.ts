@@ -96,6 +96,31 @@ describe('sreModel', () => {
     expect(foldTimeline(null)).toEqual([]);
   });
 
+  it('folds the same alert with changing values into one row and shows the range', () => {
+    const load = (ts: string, v: string) => ({ ts, kind: 'FIRING', text: `Load averaged ${v} over 10 minutes on 2 CPU cores` });
+    const cpu = (ts: string, v: string) => ({ ts, kind: 'FIRING', text: `High CPU usage on i-056a54676c53bbd0f (value ${v})` });
+    const rows = foldTimeline([
+      load('2026-12-09T16:20:00Z', '5.1'), cpu('2026-12-09T16:20:30Z', '0.04'),
+      load('2026-12-09T16:21:00Z', '5.4'), cpu('2026-12-09T16:21:19Z', '0.10'),
+      load('2026-12-09T16:26:00Z', '3.2'), load('2026-12-09T16:28:00Z', '5.7'),
+    ]);
+    expect(rows).toHaveLength(2);
+    const [a, b] = rows as Extract<TimelineRow, { type: 'folded' }>[];
+    expect(a).toMatchObject({ count: 4, headline: 'Load averaged 3.2–5.7 over 10 minutes on 2 CPU cores' });
+    // The instance id keeps its digits; only the value varies.
+    expect(b).toMatchObject({ count: 2, headline: 'High CPU usage on i-056a54676c53bbd0f (value 0.04–0.1)' });
+  });
+
+  it('keeps alerts on different hosts apart', () => {
+    const rows = foldTimeline([
+      { ts: '2026-12-24T10:01:00Z', kind: 'FIRING', text: 'Host down is firing on web-1' },
+      { ts: '2026-12-24T10:02:00Z', kind: 'FIRING', text: 'Host down is firing on web-2' },
+      { ts: '2026-12-24T10:03:00Z', kind: 'FIRING', text: 'Host down is firing on i-0abc12345' },
+      { ts: '2026-12-24T10:04:00Z', kind: 'FIRING', text: 'Host down is firing on i-0abc12399' },
+    ]);
+    expect(rows.every((r) => r.type === 'event')).toBe(true);
+  });
+
   it('adds the date to a fold that spans days', () => {
     const [row] = foldTimeline([fire('2026-12-24T10:00:00Z', '1'), fire('2026-12-27T10:00:00Z', '2')]);
     const label = foldedLabel(row as Extract<TimelineRow, { type: 'folded' }>);

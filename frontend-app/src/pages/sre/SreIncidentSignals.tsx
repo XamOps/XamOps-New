@@ -47,8 +47,10 @@ const HostSignals: React.FC<{
     );
     body = (
       <ChartSyncProvider>
-        {chart('CPU', cpu)}
-        {chart('Memory', mem)}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
+          {chart('CPU', cpu)}
+          {chart('Memory', mem)}
+        </div>
       </ChartSyncProvider>
     );
   }
