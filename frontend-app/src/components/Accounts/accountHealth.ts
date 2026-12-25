@@ -74,17 +74,6 @@ export interface Health {
   access: Access;
 }
 
-export const PROVIDER_TAG: Record<string, string> = {
-  AWS: 'AWS',
-  GCP: 'GCP',
-  Azure: 'AZ',
-  GitHub: 'GH',
-  Jenkins: 'JK',
-  Slack: 'SL',
-  GoogleChat: 'GC',
-  Teams: 'MT',
-};
-
 export const PROVIDER_NAME: Record<CloudProvider, string> = {
   AWS: 'Amazon Web Services',
   GCP: 'Google Cloud',

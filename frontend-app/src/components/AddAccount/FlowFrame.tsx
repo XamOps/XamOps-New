@@ -11,7 +11,7 @@ import {
 export const FlowFrame: React.FC<{ steps: StepItem[]; current: number; children: React.ReactNode }> = ({ steps, current, children }) => (
   <div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-7">
     <Stepper steps={steps} current={current} label="Setup steps" />
-    <div className="min-w-0 max-w-[680px]">{children}</div>
+    <div className="min-w-0">{children}</div>
   </div>
 );
 
@@ -89,7 +89,7 @@ export const FlowSuccess: React.FC<FlowSuccessProps> = ({ title, message, warnin
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
   return (
-    <div className="max-w-[680px] rounded border border-[#e4e4e4] p-6">
+    <div className="rounded border border-[#e4e4e4] p-6">
       <h2 ref={heading} tabIndex={-1} className={`m-0 mb-3 text-[28px] font-semibold leading-[1.1] outline-none ${INK} ${FONT_TITLE}`}>
         {title}
       </h2>

@@ -1,12 +1,13 @@
 /**
  * House style of the Accounts and Add account pages: black, white and grey, one accent (the black
- * primary button), colour only for status, 1px borders and 4px corners. Titles and numbers use
- * Barlow Condensed, IDs JetBrains Mono, everything else the app's Plus Jakarta Sans.
+ * primary button), colour only for status and provider logos, 1px borders and 4px corners. Titles
+ * and numbers use Barlow Condensed, IDs JetBrains Mono, everything else the app's Plus Jakarta Sans.
  *
  * One place for the class strings so both pages match. Colour is never the only signal: every
  * status also states its meaning in text.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import { Icon } from '@iconify/react';
 import { gooeyToast } from 'goey-toast';
 import type { Tone } from './accountHealth';
 
@@ -123,18 +124,45 @@ export const StatusLabel: React.FC<{ tone: Tone; children: React.ReactNode; clas
   </span>
 );
 
-/** The provider as a short monospace tag, in place of brand logos and brand colours. */
-export const ProviderTag: React.FC<{ tag: string; size?: 'sm' | 'lg'; title?: string }> = ({ tag, size = 'sm', title }) => (
-  <span
-    title={title}
-    aria-hidden={title ? undefined : true}
-    className={`inline-grid shrink-0 place-items-center rounded-[3px] border border-[#d4d4d4] bg-white font-medium ${MUTED} ${FONT_MONO} ${
-      size === 'lg' ? 'h-11 w-11 text-[12px]' : 'h-5 min-w-[34px] px-[5px] text-[11px]'
-    }`}
-  >
-    {tag}
-  </span>
-);
+export type LogoKey = 'AWS' | 'GCP' | 'Azure' | 'GitHub' | 'Jenkins' | 'Slack' | 'GoogleChat' | 'Teams';
+
+/** The logos the rest of the app already uses (public/icons, or the bundled Iconify brand icons). */
+const LOGOS: Record<LogoKey, { src?: string; icon?: string; color?: string }> = {
+  AWS: { src: '/icons/aws-icon.png' },
+  GCP: { src: '/icons/gcp-icon.png' },
+  Azure: { src: '/icons/azure-icon.png' },
+  GitHub: { icon: 'mdi:github', color: '#181717' },
+  Jenkins: { src: '/icons/jenkins-icon.png' },
+  Slack: { icon: 'mdi:slack', color: '#4A154B' },
+  GoogleChat: { src: '/icons/gchat-icon.png' },
+  Teams: { icon: 'mdi:microsoft-teams', color: '#464EB8' },
+};
+
+/**
+ * The provider's logo in a small white bordered square. Decorative: the provider's name is always
+ * written next to it, so screen readers skip it.
+ */
+export const ProviderLogo: React.FC<{ provider: string; size?: 'sm' | 'lg' }> = ({ provider, size = 'sm' }) => {
+  const logo = LOGOS[provider as LogoKey];
+  const lg = size === 'lg';
+  const px = lg ? 26 : 20;
+  return (
+    <span
+      aria-hidden="true"
+      // Large: a bordered tile (panel headers, picker cards). Small: the bare logo, as table rows always had it.
+      className={`inline-grid shrink-0 place-items-center ${lg ? 'h-11 w-11 rounded border border-[#e4e4e4] bg-white' : 'h-6 w-6'}`}
+    >
+      {logo?.src ? (
+        // Bounded, not fixed: the AWS mark is a wide wordmark and would shrink to a sliver in a square.
+        <img src={logo.src} alt="" style={{ maxWidth: lg ? 36 : 24, maxHeight: px, width: 'auto', height: 'auto' }} />
+      ) : logo?.icon ? (
+        <Icon icon={logo.icon} width={px} height={px} style={{ color: logo.color }} />
+      ) : (
+        <span className={`text-[10px] font-medium ${MUTED} ${FONT_MONO}`}>{provider.slice(0, 3).toUpperCase()}</span>
+      )}
+    </span>
+  );
+};
 
 /* ── Copy ──────────────────────────────────────────────────────────────────────────────── */
 

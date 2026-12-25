@@ -3,10 +3,10 @@ import type { GitHubConfig, JenkinsConfig } from '../../types/accountManager';
 import type { AppConnection, AppId } from '../../hooks/useAppIntegrations';
 import { SidePanel } from '../Accounts/overlays';
 import {
-  BTN_DANGER_OUTLINE, BTN_SECONDARY, Banner, DetailList, ExternalIcon, MUTED, PanelHeading, ProviderTag, SIZE_SM,
-  StatusLabel, type DetailItem,
+  BTN_DANGER_OUTLINE, BTN_SECONDARY, Banner, DetailList, ExternalIcon, MUTED, PanelHeading, ProviderLogo, SIZE_SM,
+  StatusLabel, type DetailItem, type LogoKey,
 } from '../Accounts/kit';
-import { PROVIDER_TAG, STATUS_LABEL, STATUS_TONE, jenkinsHealthOf, relativeTime } from '../Accounts/accountHealth';
+import { STATUS_LABEL, STATUS_TONE, jenkinsHealthOf, relativeTime } from '../Accounts/accountHealth';
 
 /** The host of a saved Jenkins URL, for the panel title; the URL itself when it does not parse. */
 export const jenkinsHost = (url: string): string => {
@@ -29,7 +29,7 @@ export const GitHubPanel: React.FC<{ config: GitHubConfig; onClose: () => void; 
     <SidePanel
       isOpen
       onClose={onClose}
-      leading={<ProviderTag tag={PROVIDER_TAG.GitHub} size="lg" />}
+      leading={<ProviderLogo provider="GitHub" size="lg" />}
       title={`${config.owner}/${config.repo}`}
       subtitle={<><span>GitHub Actions</span><span aria-hidden="true">·</span><StatusLabel tone="ok">Connected</StatusLabel></>}
       footer={
@@ -67,7 +67,7 @@ export const JenkinsPanel: React.FC<{ config: JenkinsConfig; onClose: () => void
     <SidePanel
       isOpen
       onClose={onClose}
-      leading={<ProviderTag tag={PROVIDER_TAG.Jenkins} size="lg" />}
+      leading={<ProviderLogo provider="Jenkins" size="lg" />}
       title={jenkinsHost(config.jenkinsUrl)}
       subtitle={
         <>
@@ -102,9 +102,9 @@ export const JenkinsPanel: React.FC<{ config: JenkinsConfig; onClose: () => void
   );
 };
 
-export const APP_META: Record<AppId, { name: string; tag: string; place: string }> = {
-  slack: { name: 'Slack', tag: PROVIDER_TAG.Slack, place: 'Workspace' },
-  gchat: { name: 'Google Chat', tag: PROVIDER_TAG.GoogleChat, place: 'Space' },
+export const APP_META: Record<AppId, { name: string; logo: LogoKey; place: string }> = {
+  slack: { name: 'Slack', logo: 'Slack', place: 'Workspace' },
+  gchat: { name: 'Google Chat', logo: 'GoogleChat', place: 'Space' },
 };
 
 export const AppPanel: React.FC<{ app: AppId; connection: AppConnection; onClose: () => void; onDisconnect: (app: AppId) => void }> = ({
@@ -119,7 +119,7 @@ export const AppPanel: React.FC<{ app: AppId; connection: AppConnection; onClose
     <SidePanel
       isOpen
       onClose={onClose}
-      leading={<ProviderTag tag={meta.tag} size="lg" />}
+      leading={<ProviderLogo provider={meta.logo} size="lg" />}
       title={meta.name}
       subtitle={<><span>App</span><span aria-hidden="true">·</span><StatusLabel tone="ok">Connected</StatusLabel></>}
       footer={<RemoveButton label="Disconnect" onClick={() => onDisconnect(app)} />}

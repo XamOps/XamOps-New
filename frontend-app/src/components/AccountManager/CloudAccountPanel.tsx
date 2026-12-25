@@ -3,11 +3,11 @@ import type { CloudAccount } from '../../types/accountManager';
 import type { StackVerdict } from '../../api/stackApi';
 import { SidePanel } from '../Accounts/overlays';
 import {
-  BTN_DANGER_OUTLINE, BTN_SECONDARY, Banner, DetailList, FONT_MONO, MUTED, PanelHeading, ProviderTag, SIZE_SM,
+  BTN_DANGER_OUTLINE, BTN_SECONDARY, Banner, DetailList, FONT_MONO, MUTED, PanelHeading, ProviderLogo, SIZE_SM,
   Spinner, StatusLabel, type DetailItem,
 } from '../Accounts/kit';
 import {
-  PROVIDER_NAME, PROVIDER_TAG, STATUS_LABEL, STATUS_TONE, healthOf, idLabelOf, identifierOf, relativeTime,
+  PROVIDER_NAME, STATUS_LABEL, STATUS_TONE, healthOf, idLabelOf, identifierOf, relativeTime,
   type FixKind, type Tone,
 } from '../Accounts/accountHealth';
 import type { useStackActions } from './useStackActions';
@@ -131,7 +131,7 @@ const CloudAccountPanel: React.FC<CloudAccountPanelProps> = ({ account, onClose,
     <SidePanel
       isOpen
       onClose={onClose}
-      leading={<ProviderTag tag={PROVIDER_TAG[account.provider] ?? account.provider} size="lg" />}
+      leading={<ProviderLogo provider={account.provider} size="lg" />}
       title={account.name}
       subtitle={
         <>

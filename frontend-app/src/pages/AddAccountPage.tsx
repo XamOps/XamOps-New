@@ -13,10 +13,10 @@ import { useAppIntegrations } from '../hooks/useAppIntegrations';
 import { fetchOnboardingAccounts } from '../hooks/useUpwindOnboarding';
 import { inPageState } from '../utils/inPageNavigation';
 import {
-  AwsFlow, AzureFlow, GcpFlow, GitHubFlow, JenkinsFlow, PICK_IDS, PICK_NAME, PICK_TAG, ProviderPicker, XamSecureSection,
+  AwsFlow, AzureFlow, GcpFlow, GitHubFlow, JenkinsFlow, PICK_IDS, PICK_LOGO, PICK_NAME, ProviderPicker, XamSecureSection,
   type PickId,
 } from '../components/AddAccount';
-import { BTN_SECONDARY, FONT_TITLE, INK, MUTED, ProviderTag } from '../components/Accounts/kit';
+import { BTN_SECONDARY, FONT_TITLE, INK, MUTED, ProviderLogo } from '../components/Accounts/kit';
 
 const LEAD: Record<PickId, string> = {
   aws: 'Four steps. XamOps lists the account as Pending once it creates the stack, and as Connected when the role works.',
@@ -101,7 +101,7 @@ const AddAccountPage: React.FC = () => {
       case 'jenkins':
         return <JenkinsFlow key={run} existing={jenkinsConfigs} onAddAnother={addAnother} />;
       case 'xamsecure':
-        return <div className="max-w-[900px]"><XamSecureSection embedded /></div>;
+        return <XamSecureSection embedded />;
       default:
         return null;
     }
@@ -109,11 +109,11 @@ const AddAccountPage: React.FC = () => {
 
   return (
     <div className="px-6 pb-12 pt-5">
-      <div className="mx-auto max-w-[1360px]">
+      <div>
         {provider ? (
           <>
             <div className="mb-6 flex items-center gap-3">
-              <ProviderTag tag={PICK_TAG[provider]} size="lg" />
+              <ProviderLogo provider={PICK_LOGO[provider]} size="lg" />
               <div className="min-w-0">
                 <h1 className={`m-0 text-[28px] font-semibold leading-[1.05] ${INK} ${FONT_TITLE}`}>
                   {provider === 'xamsecure' ? PICK_NAME.xamsecure : `Connect ${PICK_NAME[provider]}`}

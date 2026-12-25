@@ -6,8 +6,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { CloudAccount } from '../../types/accountManager';
 import type { useAppIntegrations } from '../../hooks/useAppIntegrations';
-import { Banner, FAINT, FONT_BODY, INK, MUTED, ProviderTag, Spinner } from '../Accounts/kit';
-import { PROVIDER_TAG } from '../Accounts/accountHealth';
+import { Banner, FAINT, FONT_BODY, INK, MUTED, ProviderLogo, Spinner, type LogoKey } from '../Accounts/kit';
 
 export type PickId = 'aws' | 'gcp' | 'azure' | 'github' | 'jenkins' | 'xamsecure';
 export const PICK_IDS: PickId[] = ['aws', 'gcp', 'azure', 'github', 'jenkins', 'xamsecure'];
@@ -21,17 +20,17 @@ export const PICK_NAME: Record<PickId, string> = {
   xamsecure: 'XamSecure on AWS',
 };
 
-export const PICK_TAG: Record<PickId, string> = {
-  aws: PROVIDER_TAG.AWS,
-  gcp: PROVIDER_TAG.GCP,
-  azure: PROVIDER_TAG.Azure,
-  github: PROVIDER_TAG.GitHub,
-  jenkins: PROVIDER_TAG.Jenkins,
-  xamsecure: PROVIDER_TAG.AWS,
+export const PICK_LOGO: Record<PickId, LogoKey> = {
+  aws: 'AWS',
+  gcp: 'GCP',
+  azure: 'Azure',
+  github: 'GitHub',
+  jenkins: 'Jenkins',
+  xamsecure: 'AWS',
 };
 
 interface CardProps {
-  tag: string;
+  logo: LogoKey;
   title: string;
   description: string;
   method: string;
@@ -44,10 +43,10 @@ interface CardProps {
 
 const CARD = 'block w-full rounded border bg-white p-3.5 text-left transition-colors hover:!transform-none hover:!shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f4fd1]';
 
-const Card: React.FC<CardProps> = ({ tag, title, description, method, status, onClick, href, disabled, busy }) => {
+const Card: React.FC<CardProps> = ({ logo, title, description, method, status, onClick, href, disabled, busy }) => {
   const body = (
     <span className="grid grid-cols-[44px_minmax(0,1fr)] gap-x-3">
-      <ProviderTag tag={tag} size="lg" />
+      <ProviderLogo provider={logo} size="lg" />
       <span className="min-w-0">
         <span className={`flex items-center gap-2 text-[14px] font-semibold ${INK}`}>
           {title}
@@ -112,32 +111,32 @@ const ProviderPicker: React.FC<ProviderPickerProps> = ({ accounts, githubCount, 
       <p className={`mb-5 mt-0 text-[13.5px] ${MUTED}`}>Choose what to connect. You can add more later.</p>
 
       <Group title="Cloud accounts">
-        <Card tag={PICK_TAG.aws} title={PICK_NAME.aws} description="Costs, usage and inventory through a cross-account IAM role." method="CloudFormation stack · about 5 minutes" status={connectedCount(accounts, 'AWS')} onClick={() => onPick('aws')} />
-        <Card tag={PICK_TAG.gcp} title={PICK_NAME.gcp} description="Costs from your BigQuery billing export, inventory through a service account." method="Cloud Shell script · about 10 minutes" status={connectedCount(accounts, 'GCP')} onClick={() => onPick('gcp')} />
-        <Card tag={PICK_TAG.azure} title={PICK_NAME.azure} description="Costs and inventory through a service principal with Reader access." method="PowerShell script · about 10 minutes" status={connectedCount(accounts, 'Azure')} onClick={() => onPick('azure')} />
+        <Card logo={PICK_LOGO.aws} title={PICK_NAME.aws} description="Costs, usage and inventory through a cross-account IAM role." method="CloudFormation stack · about 5 minutes" status={connectedCount(accounts, 'AWS')} onClick={() => onPick('aws')} />
+        <Card logo={PICK_LOGO.gcp} title={PICK_NAME.gcp} description="Costs from your BigQuery billing export, inventory through a service account." method="Cloud Shell script · about 10 minutes" status={connectedCount(accounts, 'GCP')} onClick={() => onPick('gcp')} />
+        <Card logo={PICK_LOGO.azure} title={PICK_NAME.azure} description="Costs and inventory through a service principal with Reader access." method="PowerShell script · about 10 minutes" status={connectedCount(accounts, 'Azure')} onClick={() => onPick('azure')} />
       </Group>
 
       <Group title="CI/CD">
-        <Card tag={PICK_TAG.github} title={PICK_NAME.github} description="Workflow runs and deployments for one repository." method="Personal access token · about 2 minutes" status={githubCount ? `${githubCount} connected` : undefined} onClick={() => onPick('github')} />
-        <Card tag={PICK_TAG.jenkins} title={PICK_NAME.jenkins} description="Build jobs and failures from your Jenkins server." method="API token · about 2 minutes" status={jenkinsCount ? `${jenkinsCount} connected` : undefined} onClick={() => onPick('jenkins')} />
+        <Card logo={PICK_LOGO.github} title={PICK_NAME.github} description="Workflow runs and deployments for one repository." method="Personal access token · about 2 minutes" status={githubCount ? `${githubCount} connected` : undefined} onClick={() => onPick('github')} />
+        <Card logo={PICK_LOGO.jenkins} title={PICK_NAME.jenkins} description="Build jobs and failures from your Jenkins server." method="API token · about 2 minutes" status={jenkinsCount ? `${jenkinsCount} connected` : undefined} onClick={() => onPick('jenkins')} />
       </Group>
 
       <Group title="Security">
         <Card
-          tag={PICK_TAG.xamsecure}
+          logo={PICK_LOGO.xamsecure}
           title={PICK_NAME.xamsecure}
           description="Misconfiguration, vulnerability and threat findings for a connected AWS account."
           method="CloudFormation stack per account"
           status={xamsecureStatus}
           onClick={() => onPick('xamsecure')}
         />
-        <Card tag={PROVIDER_TAG.GCP} title="XamSecure on Google Cloud" description="Security findings for Google Cloud projects." method="Not available yet" disabled />
-        <Card tag={PROVIDER_TAG.Azure} title="XamSecure on Azure" description="Security findings for Azure subscriptions." method="Not available yet" disabled />
+        <Card logo="GCP" title="XamSecure on Google Cloud" description="Security findings for Google Cloud projects." method="Not available yet" disabled />
+        <Card logo="Azure" title="XamSecure on Azure" description="Security findings for Azure subscriptions." method="Not available yet" disabled />
       </Group>
 
       <Group title="Apps">
         <Card
-          tag={PROVIDER_TAG.Slack}
+          logo="Slack"
           title="Slack"
           description="Your support messages and ticket updates in Slack."
           method={apps.slack.connected ? 'Manage it under Accounts, Apps' : 'Sign in with Slack · about 1 minute'}
@@ -148,7 +147,7 @@ const ProviderPicker: React.FC<ProviderPickerProps> = ({ accounts, githubCount, 
           disabled={apps.loading}
         />
         <Card
-          tag={PROVIDER_TAG.GoogleChat}
+          logo="GoogleChat"
           title="Google Chat"
           description="Your support messages and ticket updates in a Google Chat space."
           method={apps.gchat.connected ? 'Manage it under Accounts, Apps' : 'Sign in with Google · about 1 minute'}
@@ -158,7 +157,7 @@ const ProviderPicker: React.FC<ProviderPickerProps> = ({ accounts, githubCount, 
           onClick={() => void connectApp('gchat')}
           disabled={apps.loading}
         />
-        <Card tag={PROVIDER_TAG.Teams} title="Microsoft Teams" description="Support messages in a Teams channel." method="Not available yet" disabled />
+        <Card logo="Teams" title="Microsoft Teams" description="Support messages in a Teams channel." method="Not available yet" disabled />
       </Group>
       {appNote && <Banner tone={appNote.ok ? 'ok' : 'bad'} live className="-mt-3">{appNote.message}</Banner>}
     </div>

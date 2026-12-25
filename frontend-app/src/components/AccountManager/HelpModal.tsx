@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { DialogShell } from '../Accounts/overlays';
-import { BTN_SECONDARY, FONT_BODY, FONT_MONO, INK, LINK, MUTED, ProviderTag, SIZE_MD } from '../Accounts/kit';
+import { BTN_SECONDARY, FONT_BODY, FONT_MONO, INK, LINK, MUTED, ProviderLogo, SIZE_MD, type LogoKey } from '../Accounts/kit';
 
 interface HelpModalProps {
   isOpen: boolean;
@@ -13,9 +13,9 @@ interface HelpModalProps {
 
 const Mono: React.FC<{ children: React.ReactNode }> = ({ children }) => <span className={`${FONT_MONO} text-[12px]`}>{children}</span>;
 
-const GUIDES: { tag: string; title: string; time: string; body: React.ReactNode }[] = [
+const GUIDES: { logo: LogoKey; title: string; time: string; body: React.ReactNode }[] = [
   {
-    tag: 'AWS',
+    logo: 'AWS',
     title: 'Amazon Web Services',
     time: 'About 5 minutes',
     body: (
@@ -33,7 +33,7 @@ const GUIDES: { tag: string; title: string; time: string; body: React.ReactNode 
     ),
   },
   {
-    tag: 'GCP',
+    logo: 'GCP',
     title: 'Google Cloud',
     time: 'About 10 minutes',
     body: (
@@ -50,7 +50,7 @@ const GUIDES: { tag: string; title: string; time: string; body: React.ReactNode 
     ),
   },
   {
-    tag: 'AZ',
+    logo: 'Azure',
     title: 'Microsoft Azure',
     time: 'About 10 minutes',
     body: (
@@ -61,7 +61,7 @@ const GUIDES: { tag: string; title: string; time: string; body: React.ReactNode 
     ),
   },
   {
-    tag: 'GH',
+    logo: 'GitHub',
     title: 'GitHub Actions',
     time: 'About 2 minutes',
     body: (
@@ -72,7 +72,7 @@ const GUIDES: { tag: string; title: string; time: string; body: React.ReactNode 
     ),
   },
   {
-    tag: 'JK',
+    logo: 'Jenkins',
     title: 'Jenkins',
     time: 'About 2 minutes',
     body: (
@@ -95,8 +95,8 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => (
     <p className="mb-4">What each connection needs, and what XamOps creates on your side.</p>
     <div className="divide-y divide-[#e4e4e4] rounded border border-[#e4e4e4]">
       {GUIDES.map((g) => (
-        <section key={g.tag} className="grid grid-cols-[44px_minmax(0,1fr)] gap-3 px-3.5 py-3">
-          <ProviderTag tag={g.tag} size="lg" />
+        <section key={g.logo} className="grid grid-cols-[44px_minmax(0,1fr)] gap-3 px-3.5 py-3">
+          <ProviderLogo provider={g.logo} size="lg" />
           <div className="min-w-0 space-y-1.5 text-[13px]">
             <h3 className={`m-0 flex flex-wrap items-baseline gap-x-2 text-[14px] font-semibold ${INK} ${FONT_BODY}`}>
               {g.title}

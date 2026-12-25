@@ -26,11 +26,11 @@ import {
 } from '../components/AccountManager';
 import { ConfirmDialog } from '../components/Accounts/overlays';
 import {
-  BTN_GHOST, BTN_PRIMARY, EmptyState, FAINT, FONT_MONO, KpiStrip, MUTED, PlusIcon, ProviderTag, SELECT, SIZE_MD,
+  BTN_GHOST, BTN_PRIMARY, EmptyState, FAINT, FONT_MONO, KpiStrip, MUTED, PlusIcon, ProviderLogo, SELECT, SIZE_MD,
   SIZE_SM, StatusLabel, Tabs, INPUT_BASE, type Kpi,
 } from '../components/Accounts/kit';
 import {
-  PROVIDER_TAG, STATUS_LABEL, STATUS_TONE, healthOf, identifierOf, jenkinsHealthOf, shortId,
+  STATUS_LABEL, STATUS_TONE, healthOf, identifierOf, jenkinsHealthOf, shortId,
   type FixKind, type Health, type StatusKey,
 } from '../components/Accounts/accountHealth';
 
@@ -300,7 +300,7 @@ const AccountManagerPage: React.FC = () => {
       key: 'name',
       header: 'Account',
       cell: ({ account }) => (
-        <NameCell tag={<ProviderTag tag={PROVIDER_TAG[account.provider] ?? account.provider} />} name={account.name} sub={account.provider} />
+        <NameCell tag={<ProviderLogo provider={account.provider} />} name={account.name} sub={account.provider} />
       ),
     },
     {
@@ -347,7 +347,7 @@ const AccountManagerPage: React.FC = () => {
       header: 'Name',
       cell: (r) => (
         <NameCell
-          tag={<ProviderTag tag={r.kind === 'github' ? PROVIDER_TAG.GitHub : PROVIDER_TAG.Jenkins} />}
+          tag={<ProviderLogo provider={r.kind === 'github' ? 'GitHub' : 'Jenkins'} />}
           name={r.name}
           sub={r.kind === 'github' ? 'GitHub' : 'Jenkins'}
         />
@@ -378,7 +378,7 @@ const AccountManagerPage: React.FC = () => {
     {
       key: 'name',
       header: 'App',
-      cell: (r) => <NameCell tag={<ProviderTag tag={APP_META[r.app].tag} />} name={APP_META[r.app].name} sub="Support messages" />,
+      cell: (r) => <NameCell tag={<ProviderLogo provider={APP_META[r.app].logo} />} name={APP_META[r.app].name} sub="Support messages" />,
     },
     { key: 'where', header: 'Workspace or space', hideBelow: 'md', cell: (r) => <span className={MUTED}>{r.where ?? '—'}</span> },
     { key: 'status', header: 'Status', cell: () => <StatusLabel tone="ok">Connected</StatusLabel> },
@@ -403,7 +403,7 @@ const AccountManagerPage: React.FC = () => {
 
   return (
     <div className="px-6 pb-12 pt-5">
-      <div className="mx-auto max-w-[1360px] space-y-4">
+      <div className="space-y-4">
         <KpiStrip items={kpis} loading={isLoading} />
 
         {!isLoading && <NeedsActionList items={actionItems} />}
