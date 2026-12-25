@@ -1,9 +1,11 @@
 /**
- * Local screenshots of the AutoSpotting Groups dashboard and Analytics tab on seeded data.
- * Not part of the production build. Needs the `playwright` package (not a dependency of this app):
+ * Local screenshots of every AutoSpotting tab and the group drawer on seeded data, at 1280 and 1440 px, with a
+ * little-data and a lots-of-data fixture. Not part of the production build. Needs the `playwright` package (not a
+ * dependency of this app):
  *   PLAYWRIGHT_DIR=/path/with/node_modules/playwright  [CHROME_PATH=/path/to/chrome]  node scripts/as-screens.mjs
  * Starts `vite` on port 5199, answers every /api request from src/demo/autospottingScreenFixtures.ts
  * (no backend, no cloud) and writes PNGs to SCREENS_DIR (default ./as-screens, outside git in practice).
+ * Every shot also asserts: no page error, and no horizontal overflow of the page.
  */
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -13,6 +15,7 @@ import path from 'node:path';
 const PORT = 5199;
 const BASE = `http://localhost:${PORT}`;
 const OUT = process.env.SCREENS_DIR || path.resolve('as-screens');
+const WIDTHS = (process.env.WIDTHS || '1280,1440').split(',').map(Number);
 const require = createRequire(path.join(process.env.PLAYWRIGHT_DIR || process.cwd(), 'noop.js'));
 const { chromium } = require('playwright');
 mkdirSync(OUT, { recursive: true });
@@ -39,12 +42,15 @@ const check = (ok, msg) => {
   if (!ok) failures.push(msg);
 };
 
-async function run(browser, kind) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 3000 }, timezoneId: 'Asia/Kolkata' });
+async function run(browser, kind, width) {
+  const tag = `${kind}-${width}`;
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, timezoneId: 'Asia/Kolkata' });
   // A page on the dev origin that loads the fixtures module; the route handler asks it for answers.
   const helper = await ctx.newPage();
   await helper.goto(`${BASE}/__helper`);
   await helper.evaluate(() => import('/src/demo/autospottingScreenFixtures.ts').then(m => { window.fx = m; }));
+  const drawerGroups = await helper.evaluate(k => window.fx.DRAWER_GROUPS[k], kind);
   await ctx.route(u => u.pathname.startsWith('/api/'), async route => {
     const url = new URL(route.request().url());
     const v2 = url.pathname.indexOf('/api/autospotting/v2');
@@ -62,84 +68,87 @@ async function run(browser, kind) {
     return json({});
   });
   const page = await ctx.newPage();
-  page.on('pageerror', e => console.log(`[${kind}] pageerror: ${e.message}`));
-  await page.goto(`${BASE}/autospotting`);
-  page.on('console', m => m.type() === 'error' && console.log(`[${kind}] console: ${m.text().slice(0, 200)}`));
-  await page.getByRole('region', { name: 'Running instances' }).waitFor({ timeout: 30000 }).catch(async e => {
-    await page.screenshot({ path: `${OUT}/${kind}-debug.png` });
-    throw e;
+  page.on('pageerror', e => {
+    errors.push(e.message);
+    console.log(`[${tag}] pageerror: ${e.message}`);
   });
-  await page.waitForSelector('[data-testid="chart-point"], [role="status"]', { timeout: 30000 });
-  await page.waitForTimeout(800);
 
-  // Groups: strip collapsed, chart, strip expanded.
-  await page.screenshot({ path: `${OUT}/${kind}-groups-collapsed.png`, fullPage: true });
-  const chart = page.getByRole('region', { name: 'Running instances' });
-  const paths = await chart.locator('svg path').evaluateAll(ps =>
-    ps.map(p => {
-      const b = p.getBBox();
-      return { w: b.width, h: b.height, d: (p.getAttribute('d') || '').length };
-    }),
-  );
-  const drawn = paths.filter(p => p.w > 100 && p.d > 20);
-  check(drawn.length >= 2, `${kind}: Running instances chart has at least two drawn lines (widths ${paths.map(p => Math.round(p.w)).join(',')})`);
-  const details = page.getByRole('button', { name: /details/i }).first();
-  if (await details.count()) {
-    await details.click();
-    await page.waitForTimeout(300);
-  }
-  await page.screenshot({ path: `${OUT}/${kind}-groups-expanded.png`, fullPage: true });
+  const shot = async name => {
+    await page.waitForTimeout(700);
+    const file = `${OUT}/${tag}-${name}.png`;
+    await page.screenshot({ path: file, fullPage: true });
+    // The page itself must not scroll sideways: wide tables scroll inside their own card.
+    const overflow = await page.evaluate(() => {
+      const main = document.querySelector('[data-testid="as-page"]');
+      const box = main ? main.getBoundingClientRect() : null;
+      return { doc: document.documentElement.scrollWidth - window.innerWidth, main: main ? main.scrollWidth - main.clientWidth : 0, w: box ? box.width : 0 };
+    });
+    check(overflow.doc <= 1 && overflow.main <= 1, `${tag}: ${name} has no horizontal overflow (page +${overflow.doc}px, content +${overflow.main}px)`);
+  };
+  const open = async (view, extra = '') => {
+    await page.goto(`${BASE}/autospotting?view=${view}${extra}`);
+    await page.getByTestId('as-page').waitFor({ timeout: 30000 });
+  };
 
-  // Analytics.
-  await page.getByRole('tab', { name: /^Analytics/ }).or(page.getByRole('button', { name: /^Analytics/ })).first().click();
-  await page.getByRole('tab', { name: 'Overview' }).waitFor({ timeout: 30000 });
-  await page.waitForTimeout(1200);
-  await page.screenshot({ path: `${OUT}/${kind}-analytics-overview.png`, fullPage: true });
-  // F12: a heatmap cell opens its events.
-  const cell = page.getByRole('table', { name: 'Interruptions by instance type and zone' }).getByRole('button').first();
-  if (await cell.count()) {
-    await cell.click();
-    const opened = await page.getByRole('region', { name: 'Cell events' }).isVisible();
-    check(opened, `${kind}: clicking a heatmap cell opens its events`);
-    await page.getByRole('region', { name: 'Cell events' }).screenshot({ path: `${OUT}/${kind}-heatmap-drilldown.png` }).catch(() => undefined);
-    await page.screenshot({ path: `${OUT}/${kind}-heatmap-drilldown-page.png`, fullPage: true });
-  }
+  // Overview.
+  await open('overview');
+  await page.getByTestId('kpi-row').waitFor({ timeout: 30000 });
+  await page.getByTestId('daily-cost').waitFor({ timeout: 30000 });
+  await shot('overview');
+  // Groups.
+  await open('groups');
+  await page.getByRole('table').first().waitFor({ timeout: 30000 });
+  await shot('groups');
+  // Insights, and its Events sub-tab.
+  await open('insights');
+  await page.getByTestId('insights-kpis').waitFor({ timeout: 30000 });
+  await shot('insights');
   await page.getByRole('tab', { name: /^Events/ }).click();
   await page.getByText(/Showing 1 to/).waitFor({ timeout: 30000 });
-  await page.screenshot({ path: `${OUT}/${kind}-events-page1.png`, fullPage: true });
-  // F12: an event row opens its details.
-  const first = page.getByRole('button', { name: /^Details of / }).first();
-  if (await first.count()) {
-    await first.click();
-    check(await page.getByRole('region', { name: 'Event details' }).isVisible(), `${kind}: clicking an event opens its details`);
-    await page.screenshot({ path: `${OUT}/${kind}-events-drilldown.png`, fullPage: true });
-    await first.click();
+  await shot('insights-events');
+  // Activity.
+  await open('activity');
+  await page.getByRole('table').first().waitFor({ timeout: 30000 });
+  await shot('activity');
+  // Commitments.
+  await open('commitments');
+  await page.getByText('Protect my commitments').waitFor({ timeout: 30000 });
+  await shot('commitments');
+  // The drawer: a managed group on each tab.
+  await open('groups', `&group=${drawerGroups.managed}`);
+  const drawer = page.getByRole('dialog');
+  await drawer.waitFor({ timeout: 30000 });
+  await page.getByTestId('drawer-overview').waitFor({ timeout: 30000 });
+  await shot('drawer-overview');
+  for (const [tabName, file] of [['Instances', 'drawer-instances'], ['Settings', 'drawer-settings'], ['Timeline', 'drawer-timeline'], ['Savings', 'drawer-savings']]) {
+    await drawer.getByRole('tab', { name: tabName }).click();
+    await shot(file);
   }
-  const next = page.getByRole('button', { name: /next/i });
-  if (await next.isEnabled().catch(() => false)) {
-    await next.click();
-    await page.getByText(/Showing 26 to/).waitFor({ timeout: 30000 });
-    await page.screenshot({ path: `${OUT}/${kind}-events-page2.png`, fullPage: true });
-  } else {
-    check(kind === 'little', `${kind}: Next is enabled with more than one page`);
+  // A paused group (Re-apply / Keep) and an ineligible group (the fix for each reason).
+  if (drawerGroups.paused) {
+    await open('groups', `&group=${drawerGroups.paused}`);
+    await page.getByTestId('drawer-overview').waitFor({ timeout: 30000 });
+    check((await page.getByRole('button', { name: 'Re-apply XamOps settings' }).count()) === 1, `${tag}: a paused group offers Re-apply XamOps settings`);
+    await shot('drawer-paused');
   }
-  // F10: Activity shows one row per operation; expand the first one.
-  await page.getByRole('tab', { name: /^Activity/ }).or(page.getByRole('button', { name: /^Activity/ })).first().click();
-  const steps = page.getByRole('button', { name: /^\d+ steps$/ }).first();
-  await steps.waitFor({ timeout: 30000 });
-  await steps.click();
-  check((await page.getByTestId('activity-step').count()) >= 2, `${kind}: an Activity operation expands to its steps`);
-  await page.waitForTimeout(500);
-  if ((await page.getByTestId('activity-step').count()) === 0) await steps.click();
-  await page.getByTestId('activity-step').first().waitFor({ timeout: 10000 });
-  await page.getByRole('region', { name: 'Activity' }).screenshot({ path: `${OUT}/${kind}-activity-expanded.png` });
+  if (drawerGroups.ineligible) {
+    await open('groups', `&group=${drawerGroups.ineligible}`);
+    await page.getByTestId('fix-list').waitFor({ timeout: 30000 });
+    check((await page.getByTestId('fix-item').count()) >= 2, `${tag}: an ineligible group lists the fix for each reason`);
+    await shot('drawer-ineligible');
+  }
+  // The Glossary.
+  await open('overview');
+  await page.getByRole('button', { name: 'Glossary' }).click();
+  await shot('glossary');
+  check(errors.length === 0, `${tag}: no page errors (${errors.length})`);
   await ctx.close();
 }
 
 try {
   await waitForServer();
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
-  for (const kind of ['little', 'lots']) await run(browser, kind);
+  for (const kind of ['little', 'lots']) for (const w of WIDTHS) await run(browser, kind, w);
   await browser.close();
 } finally {
   stop();

@@ -76,6 +76,16 @@ class AuditQueryControllerTest {
     }
 
     @Test
+    void aDayIsAnIstDay() {
+        account();
+        when(audit.findByCloudAccountIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDescIdDesc(
+                eq(ACCOUNT_ID), any(), any(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+        controller.audit(ACCOUNT_ID, null, java.time.LocalDate.of(2026, 11, 19), java.time.LocalDate.of(2026, 11, 19), null, user);
+        // 19 Nov IST runs from 18 Nov 18:30 UTC to 19 Nov 18:30 UTC: a row at 18:31 UTC on 19 Nov belongs to 20 Nov IST.
+        verify(audit).findByCloudAccountIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDescIdDesc(
+                eq(ACCOUNT_ID), eq(Instant.parse("2026-11-18T18:30:00Z")), eq(Instant.parse("2026-11-19T18:30:00Z")), any(Pageable.class));
+    }
+    @Test
     void theLimitDefaultsTo50AndIsCappedAt200() {
         account();
         when(audit.findByCloudAccountIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDescIdDesc(

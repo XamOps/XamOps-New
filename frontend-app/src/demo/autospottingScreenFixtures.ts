@@ -1,13 +1,28 @@
 /**
  * Seeded API answers for the local screenshot script (`scripts/as-screens.mjs`). Two data sets:
- * "little" (1 day, 2 groups, 5 events) and "lots" (30 days, 6 groups, 17 regions, 400 events,
- * interruptions, a deleted group and a reverted group). Nothing here is imported by the app.
- * Shapes mirror `api/autospottingApi.ts`.
+ * "little" (2 groups, 5 events, 1 day of history) and "lots" (11 groups in every state and every kind of ineligible
+ * reason, a removed group, a 40-character group name, 17 regions, 400 events, 30 days). Nothing here is imported by the
+ * app. Shapes mirror `api/autospottingApi.ts`.
  */
-import type { AnalyticsEventsPage, AnalyticsInsights, GroupList, GroupRow, InsightsBucket, InsightsEvent } from '../api/autospottingApi';
-import { demoAnalytics, demoAutoSpottingConfig, demoAudit, demoCost, demoCommitmentCoverage, demoCommitmentSettings, demoLedgerSummary } from './autospottingDemoData';
+import type {
+  AnalyticsEventsPage,
+  AnalyticsInsights,
+  AuditEntry,
+  CheckDto,
+  CostFigure,
+  CostPeriod,
+  CostView,
+  GroupDetail,
+  GroupList,
+  GroupRow,
+  GroupStateView,
+  InsightsBucket,
+  InsightsEvent,
+} from '../api/autospottingApi';
+import { demoAutoSpottingConfig, demoCommitmentCoverage, demoCommitmentSettings, demoLedgerSummary } from './autospottingDemoData';
 
 export type FixtureKind = 'little' | 'lots';
+
 export interface FixtureAnswer {
   status: number;
   body: unknown;
@@ -27,20 +42,41 @@ interface G {
   desired: number;
   base: number;
   deleted?: boolean;
+  /** The state view the spine row carries (paused groups say why). */
+  view?: Partial<GroupStateView>;
+  /** A group XamOps cannot manage: the blocker codes. */
+  blockers?: Array<[string, string]>;
+  /** Eligible to enable (an unmanaged group). */
+  eligible?: boolean;
+  /** No cost estimate for this group. */
+  unpriced?: boolean;
 }
+
 const LITTLE: G[] = [
   { id: 'g-api', loc: 'us-east-1', name: 'api-asg', state: 'ACTIVE', type: 'c5.xlarge', desired: 8, base: 5 },
-  { id: 'g-web', loc: 'us-east-1', name: 'web-asg', state: 'ACTIVE', type: 'm5.large', desired: 4, base: 3 },
+  { id: 'g-web', loc: 'us-east-1', name: 'web-asg', state: 'UNMANAGED', type: 'm5.large', desired: 4, base: 3, eligible: true },
 ];
 const LOTS: G[] = [
   { id: 'g-api', loc: 'us-east-1', name: 'api-asg', state: 'ACTIVE', type: 'c5.xlarge', desired: 12, base: 8 },
-  { id: 'g-web', loc: 'us-east-1', name: 'web-asg', state: 'ACTIVE', type: 'm5.large', desired: 6, base: 4 },
-  { id: 'g-batch', loc: 'eu-west-1', name: 'batch-asg', state: 'FALLBACK', type: 'r5.large', desired: 10, base: 6 },
-  { id: 'g-work', loc: 'ap-south-1', name: 'worker-asg', state: 'ACTIVE', type: 'm5.xlarge', desired: 5, base: 3 },
+  { id: 'g-worker', loc: 'ap-south-1', name: 'worker-asg', state: 'ACTIVE', type: 'm5.xlarge', desired: 5, base: 3 },
+  { id: 'g-batch', loc: 'eu-west-1', name: 'batch-asg', state: 'FALLBACK', type: 'r5.large', desired: 10, base: 6, view: { state: 'FALLBACK', configMode: 'FALLBACK', inFallback: true } },
+  {
+    id: 'g-sf', loc: 'ap-south-1', name: 'e2e-as-asg-sf', state: 'PAUSED', type: 'c6i.large', desired: 4, base: 3,
+    view: { state: 'PAUSED', configMode: 'FALLBACK', inFallback: true, pausedFromState: 'FALLBACK', pauseReason: 'DRIFT' },
+  },
+  { id: 'g-apply', loc: 'us-east-2', name: 'ingest-asg', state: 'APPLYING', type: 'm5.large', desired: 4, base: 3 },
+  { id: 'g-failed', loc: 'us-west-2', name: 'cron-asg', state: 'FAILED', type: 'm5.large', desired: 2, base: 2 },
+  { id: 'g-planned', loc: 'us-east-1', name: 'search-asg', state: 'PLANNED', type: 'r5.xlarge', desired: 6, base: 4, eligible: true },
+  { id: 'g-eks', loc: 'us-east-1', name: 'eks-system-e0d144af-3b1c-4a77-9c2e-8f0d11aa22bb', state: 'UNMANAGED', type: 'm5.large', desired: 3, base: 2, blockers: [['KUBERNETES_NODES', 'Kubernetes nodes']] },
+  {
+    id: 'g-small', loc: 'eu-west-1', name: 'tiny-asg', state: 'UNMANAGED', type: 't3.medium', desired: 1, base: 1,
+    blockers: [['DESIRED_TOO_SMALL', 'Needs at least 2 instances'], ['WARM_POOL', 'Has a warm pool']],
+  },
   { id: 'g-old', loc: 'us-west-2', name: 'legacy-asg', state: 'GONE', type: 'm4.large', desired: 0, base: 2, deleted: true },
-  { id: 'g-rev', loc: 'us-east-2', name: 'edge-asg', state: 'REVERTED', type: 't3.medium', desired: 2, base: 2 },
+  { id: 'g-rev', loc: 'us-east-2', name: 'edge-asg', state: 'REVERTED', type: 't3.medium', desired: 2, base: 2, eligible: true },
 ];
 const LIVE = new Set(['PLANNED', 'APPLYING', 'ACTIVE', 'DEGRADED', 'FALLBACK', 'PAUSED', 'REVERTING']);
+const MANAGED = new Set(['APPLYING', 'ACTIVE', 'DEGRADED', 'FALLBACK', 'PAUSED', 'REVERTING', 'FAILED', 'LEGACY_UNCONFIRMED']);
 const ZONES = ['a', 'b', 'c'];
 const REGIONS = [
   'us-east-1', 'us-east-2', 'us-west-1', 'us-west-2', 'eu-west-1', 'eu-west-2', 'eu-central-1', 'ap-south-1', 'ap-southeast-1',
@@ -49,18 +85,30 @@ const REGIONS = [
 
 const groupsOf = (k: FixtureKind) => (k === 'little' ? LITTLE : LOTS);
 const keyOf = (g: G) => `${g.loc}/${g.name}`;
+const isManaged = (g: G) => MANAGED.has(g.state);
+const inFallback = (g: G) => g.view?.inFallback ?? (g.state === 'FALLBACK' || g.state === 'DEGRADED');
+
+function stateView(g: G): GroupStateView {
+  return {
+    state: g.state, configMode: inFallback(g) ? 'FALLBACK' : 'MANAGED', inFallback: inFallback(g), pausedFromState: null, pauseReason: null,
+    lastOperationId: null, ...g.view,
+  };
+}
 
 function groupRow(g: G): GroupRow {
-  const live = LIVE.has(g.state);
+  const live = LIVE.has(g.state) || g.state === 'FAILED';
+  const blockers: CheckDto[] = (g.blockers ?? []).map(([code, text]) => ({ id: `b-${code}`, code, text }));
   return {
-    id: g.id, provider: 'AWS', groupKey: keyOf(g), location: g.loc, name: g.name, state: g.state, managed: true, externalSpot: false,
-    desired: g.desired, min: 1, max: g.desired * 2, instanceType: g.type, enableAllowed: false, enableBlockedBy: null, blockers: [],
-    warnings: [], deferred: [], monthlySavings: live ? g.base * 90 : null, savingsUnknown: !live, savingsLabel: live ? 'Estimate' : 'Not priced',
+    id: g.id, provider: 'AWS', groupKey: keyOf(g), location: g.loc, name: g.name, state: g.state, managed: isManaged(g), externalSpot: false,
+    desired: g.desired, min: 1, max: g.desired * 2, instanceType: g.type, enableAllowed: !!g.eligible && blockers.length === 0,
+    enableBlockedBy: blockers[0]?.code ?? null, blockers, warnings: [], deferred: [],
+    monthlySavings: live || g.eligible ? g.base * 90 : null, savingsUnknown: !(live || g.eligible), savingsLabel: live ? 'Estimate' : 'Not priced',
+    stateView: stateView(g), removedFromAws: !!g.deleted,
   };
 }
 
 function groupList(k: FixtureKind): GroupList {
-  const items = groupsOf(k).filter(g => !g.deleted).map(groupRow);
+  const items = groupsOf(k).map(groupRow);
   const priced = items.filter(r => r.monthlySavings !== null);
   return {
     items, partial: false, failedLocations: [], asOf: new Date().toISOString(), blockedCounts: {},
@@ -75,7 +123,7 @@ function groupList(k: FixtureKind): GroupList {
 function counts(g: G, t: number): { spot: number; onDemand: number } {
   const wave = Math.sin(t / (9 * HOUR)) * 0.3 + Math.sin(t / (41 * HOUR) + g.base) * 0.2;
   const spot = Math.max(0, g.base * (1 + wave));
-  const od = g.state === 'FALLBACK' ? g.base * 0.8 : Math.max(0, 1 + wave * 1.5);
+  const od = inFallback(g) ? g.base * 0.8 : Math.max(0, 1 + wave * 1.5);
   return { spot: Math.round(spot * 1000) / 1000, onDemand: Math.round(od * 1000) / 1000 };
 }
 
@@ -87,12 +135,12 @@ function bucketMinutesFor(days: number): number {
 }
 
 function events(k: FixtureKind): InsightsEvent[] {
-  const gs = groupsOf(k).filter(g => LIVE.has(g.state) || g.state === 'REVERTED');
+  const gs = groupsOf(k).filter(g => isManaged(g) || g.state === 'REVERTED');
   const total = k === 'little' ? 5 : 400;
   const span = k === 'little' ? 20 * HOUR : 29 * DAY;
   const types: [string, string][] = [
-    ['SPOT_INTERRUPTION', 'TERMINATED'], ['REBALANCE_RECOMMENDATION', 'RECEIVED'], ['INSTANCE_LAUNCH', 'SPOT_LAUNCHED'],
-    ['INSTANCE_LAUNCH', 'SPOT_LAUNCHED'], ['INSTANCE_LAUNCH', 'ON_DEMAND_LAUNCHED'], ['LAUNCH_FAILED', 'INSUFFICIENT_CAPACITY'],
+    ['SPOT_INTERRUPTION', 'Interruption warning'], ['REBALANCE_RECOMMENDATION', 'Rebalance recommendation'], ['INSTANCE_LAUNCH', 'Spot instance launched'],
+    ['INSTANCE_LAUNCH', 'Spot instance launched'], ['INSTANCE_LAUNCH', 'On-Demand instance launched'], ['LAUNCH_FAILED', 'Launch failed: AWS had no Spot capacity'],
   ];
   return Array.from({ length: total }, (_, i) => {
     const g = gs[i % gs.length];
@@ -104,10 +152,42 @@ function events(k: FixtureKind): InsightsEvent[] {
       instanceId: eventType === 'LAUNCH_FAILED' ? null : `i-0${(1000000 + i * 37).toString(16)}abcdef`.slice(0, 19),
       instanceType: eventType === 'LAUNCH_FAILED' ? null : g.type,
       zone: eventType === 'LAUNCH_FAILED' ? null : `${g.loc}${ZONES[i % 3]}`,
-      lifecycle: eventType === 'LAUNCH_FAILED' ? null : outcome === 'ON_DEMAND_LAUNCHED' ? 'on-demand' : 'spot',
+      lifecycle: eventType === 'LAUNCH_FAILED' ? null : outcome.startsWith('On-Demand') ? 'on-demand' : 'spot',
       source: 'EVENTBRIDGE',
     };
   });
+}
+
+const costFigure = (od: number, pay: number): CostFigure => ({
+  status: 'PRICED', basis: 'ESTIMATE', reason: null, onDemandCost: usd(od), youPay: usd(pay), saved: usd(od - pay),
+  savedPercent: od > 0 ? Math.round(((od - pay) / od) * 1000) / 10 : null, asOf: new Date().toISOString(),
+  coveragePercent: 98, pricedHours: 980, totalHours: 1000,
+});
+
+function costView(k: FixtureKind): CostView {
+  const day = new Date(Date.now() + 330 * 60_000).getUTCDate();
+  const per = (g: G): Record<CostPeriod, CostFigure> => {
+    const od = g.base * 24 * day * 0.17;
+    const pay = inFallback(g) ? od * 0.97 : od * 0.42;
+    return { TODAY: costFigure(od / day, pay / day), MONTH_TO_DATE: costFigure(od, pay), PROJECTED_MONTH: costFigure(od * 1.4, pay * 1.4) };
+  };
+  const managed = groupsOf(k).filter(g => isManaged(g) && !g.unpriced);
+  const sum = (p: CostPeriod, f: (x: CostFigure) => number) => managed.reduce((a, g) => a + f(per(g)[p]), 0);
+  const account = (p: CostPeriod) => costFigure(sum(p, x => Number(x.onDemandCost?.amount)), sum(p, x => Number(x.youPay?.amount)));
+  return {
+    currency: 'USD', basis: 'ESTIMATE', asOf: new Date().toISOString(),
+    account: { TODAY: account('TODAY'), MONTH_TO_DATE: account('MONTH_TO_DATE'), PROJECTED_MONTH: account('PROJECTED_MONTH') },
+    groups: managed.map(g => ({ groupId: g.id, groupKey: keyOf(g), periods: per(g) })),
+    unpricedGroups: [],
+    ledger: { enabled: true, mtd: usd(managed.length * 41.3), label: 'Accruing (not final)', reason: null },
+  };
+}
+
+/** The fallback hours per IST day: the FALLBACK groups spent the last two days of the range on On-Demand. */
+function fallbackHoursOn(k: FixtureKind, day: string): number {
+  if (!groupsOf(k).some(inFallback)) return 0;
+  const age = Math.round((Date.now() - new Date(`${day}T12:00:00Z`).getTime()) / DAY);
+  return age >= 1 && age <= 2 ? 11.5 : 0;
 }
 
 function insights(k: FixtureKind, from: string, to: string): AnalyticsInsights {
@@ -119,7 +199,7 @@ function insights(k: FixtureKind, from: string, to: string): AnalyticsInsights {
   const step = bm * 60_000;
   const now = Date.now();
   const dataStart = now - (k === 'little' ? 24 * HOUR : 30 * DAY);
-  const managedGroups = gs.filter(g => !g.deleted);
+  const managedGroups = gs.filter(g => isManaged(g));
   const seriesFor = (list: G[]) => {
     const out: InsightsBucket[] = [];
     for (let t = start; t < Math.min(end, now); t += step) {
@@ -146,6 +226,7 @@ function insights(k: FixtureKind, from: string, to: string): AnalyticsInsights {
       day, spot: avg(b => b.spot), onDemand: avg(b => b.onDemand),
       interruptions: dayEvents.filter(e => e.eventType === 'SPOT_INTERRUPTION').length,
       rebalance: dayEvents.filter(e => e.eventType === 'REBALANCE_RECOMMENDATION').length,
+      fallbackHours: fallbackHoursOn(k, day),
     };
   });
   const cells = new Map<string, { instanceType: string; zone: string; interruptions: number; rebalance: number; events: { occurredAt: string; eventType: string; outcome: string; instanceId: string | null }[] }>();
@@ -160,7 +241,7 @@ function insights(k: FixtureKind, from: string, to: string): AnalyticsInsights {
   }
   const spotHours = Math.round(buckets.reduce((a, b) => a + (b.spot * bm) / 60, 0));
   const odHours = Math.round(buckets.reduce((a, b) => a + (b.onDemand * bm) / 60, 0));
-  const spotLaunches = evs.filter(e => e.outcome === 'SPOT_LAUNCHED').length;
+  const spotLaunches = evs.filter(e => e.outcome === 'Spot instance launched').length;
   const failures = evs.filter(e => e.eventType === 'LAUNCH_FAILED').length;
   const costDays = days.map(d => {
     const od = (d.spot + d.onDemand) * 24 * 0.17;
@@ -170,11 +251,12 @@ function insights(k: FixtureKind, from: string, to: string): AnalyticsInsights {
   const sum = (f: (d: (typeof costDays)[number]) => string) => costDays.reduce((a, d) => a + Number(f(d)), 0);
   const odTotal = sum(d => d.onDemandCost.amount);
   const payTotal = sum(d => d.youPay.amount);
+  const fbHours = days.reduce((a, d) => a + d.fallbackHours, 0);
   return {
     from: `${from}T00:00:00Z`, to: `${to}T23:59:59Z`, hasEvents: evs.length > 0, eventsDelivered: true, truncated: false,
     spotShare: spotHours + odHours > 0 ? Math.round((spotHours / (spotHours + odHours)) * 1000) / 10 : null,
     spotHours, onDemandHours: odHours, unclassifiedHours: k === 'lots' ? 14 : 0,
-    fallback: { count: k === 'lots' ? 1 : 0, hours: k === 'lots' ? 52 : 0 },
+    fallback: { count: fbHours > 0 ? 1 : 0, hours: fbHours },
     days, bucketMinutes: bm, buckets,
     heatmap: Array.from(cells.values()),
     mix: managedGroups.flatMap(g => [
@@ -183,13 +265,15 @@ function insights(k: FixtureKind, from: string, to: string): AnalyticsInsights {
     ]),
     groups: gs.map(g => ({
       groupId: g.id, groupKey: keyOf(g), state: g.state, instanceTypes: [g.type],
-      spotNow: LIVE.has(g.state) ? Math.round(g.base) : null, onDemandNow: LIVE.has(g.state) ? 1 : null,
-      lastInterruptionAt: g.deleted ? null : MIN_AGO(5 * HOUR), inFallback: g.state === 'FALLBACK',
-      capacityAsOf: LIVE.has(g.state) ? MIN_AGO(12 * 60_000) : null,
+      spotNow: isManaged(g) ? Math.round(inFallback(g) ? 0 : g.base) : null, onDemandNow: isManaged(g) ? (inFallback(g) ? g.desired : 1) : null,
+      lastInterruptionAt: g.deleted ? null : MIN_AGO(5 * HOUR), inFallback: inFallback(g),
+      capacityAsOf: isManaged(g) ? MIN_AGO(12 * 60_000) : null, stateView: stateView(g),
     })),
     events: evs.slice(0, 200),
     spotLaunches, launchFailures: failures,
     successRate: spotLaunches + failures > 0 ? Math.round((spotLaunches / (spotLaunches + failures)) * 1000) / 10 : null,
+    launchFailuresCapacity: failures, launchFailuresSetup: 0, launchFailuresUnknown: 0,
+    setupSuccessRate: spotLaunches > 0 ? 100 : null,
     groupSeries: managedGroups.map(g => ({
       groupId: g.id, groupKey: keyOf(g),
       days: dayKeys.map(day => ({ day, spot: counts(g, new Date(`${day}T12:00:00Z`).getTime()).spot, onDemand: counts(g, new Date(`${day}T12:00:00Z`).getTime()).onDemand })),
@@ -197,7 +281,7 @@ function insights(k: FixtureKind, from: string, to: string): AnalyticsInsights {
     })),
     cost: {
       status: 'PRICED', basis: 'ESTIMATE', reason: null, onDemandCost: usd(odTotal), youPay: usd(payTotal), saved: usd(odTotal - payTotal),
-      savedPercent: odTotal > 0 ? Math.round(((odTotal - payTotal) / odTotal) * 1000) / 10 : null, days: costDays,
+      savedPercent: odTotal > 0 ? Math.round(((odTotal - payTotal) / odTotal) * 1000) / 10 : null, days: costDays, coveragePercent: 98,
     },
   };
 }
@@ -217,34 +301,127 @@ const regionCoverage = (k: FixtureKind) => ({
   })),
 });
 
+function analytics(k: FixtureKind, from: string, to: string) {
+  const evs = events(k).filter(e => Date.parse(e.occurredAt) >= new Date(`${from}T00:00:00Z`).getTime());
+  const fig = (list: InsightsEvent[]) => ({
+    spotLaunches: list.filter(e => e.outcome === 'Spot instance launched').length,
+    launchFailures: list.filter(e => e.eventType === 'LAUNCH_FAILED').length,
+    failuresByCause: { SPOT_NO_CAPACITY: list.filter(e => e.eventType === 'LAUNCH_FAILED').length },
+    interruptions: list.filter(e => e.eventType === 'SPOT_INTERRUPTION').length,
+    rebalanceRecommendations: list.filter(e => e.eventType === 'REBALANCE_RECOMMENDATION').length,
+    successRate: 90,
+  });
+  return {
+    from: `${from}T00:00:00Z`, to: `${to}T00:00:00Z`, notTracked: [] as string[], totals: fig(evs),
+    groups: groupsOf(k).filter(isManaged).map(g => ({
+      groupId: g.id, groupKey: keyOf(g), name: g.name, location: g.loc, figures: fig(evs.filter(e => e.groupId === g.id)), byType: [],
+    })),
+  };
+}
+
+function audit(k: FixtureKind): AuditEntry[] {
+  const gs = groupsOf(k).filter(g => isManaged(g));
+  const row = (id: number, ago: number, g: G, action: string, outcome: string, actorType: string, over: Partial<AuditEntry> = {}): AuditEntry => ({
+    id, occurredAt: MIN_AGO(ago), eventType: 'OPERATION', actorType, actorRole: actorType === 'USER' ? 'ROLE_USER' : null,
+    operationId: `op-${id.toString(16).padStart(4, '0')}-uuid`, planId: null, groupId: g.id, groupKey: keyOf(g), action, outcome, errorCode: null, ...over,
+  });
+  const out: AuditEntry[] = [];
+  gs.forEach((g, i) => {
+    out.push(row(100 + i * 5 + 4, (i + 1) * 2 * HOUR, g, 'OP_ENABLE_VERIFIED', 'OK', 'SYSTEM'));
+    out.push(row(100 + i * 5 + 3, (i + 1) * 2 * HOUR + 60_000, g, 'ENABLE', 'OK', 'USER'));
+    if (inFallback(g)) {
+      out.push(row(100 + i * 5 + 2, (i + 1) * 3 * HOUR, g, 'FALLBACK_ENTER', 'OK', 'SYSTEM', { operationId: `op-fb-${i}` }));
+      out.push(row(100 + i * 5 + 1, (i + 1) * 3 * HOUR + 30_000, g, 'FALLBACK', 'OK', 'SYSTEM', { operationId: `op-fb-${i}` }));
+    }
+    if (g.state === 'FAILED') out.push(row(100 + i * 5, (i + 1) * 5 * HOUR, g, 'REVERT', 'FAILED', 'USER', { errorCode: 'REVERT_NEEDS_PERMISSION' }));
+  });
+  return out.sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt));
+}
+
+function detail(k: FixtureKind, id: string): GroupDetail | null {
+  const g = groupsOf(k).find(x => x.id === id);
+  if (!g) return null;
+  const paused = g.view?.pauseReason === 'DRIFT';
+  return {
+    group: groupRow(g), configMode: inFallback(g) ? 'FALLBACK' : 'MANAGED', driftStatus: paused ? 'MATERIAL' : null, lastErrorCode: paused ? 'DRIFT' : null,
+    transitions: [
+      ...(paused
+        ? [{ fromState: 'FALLBACK', toState: 'PAUSED', reasonCode: 'DR2_MANAGED_FIELD', actorType: 'SYSTEM', operationId: 'op-fb-0', occurredAt: MIN_AGO(26 * HOUR) }]
+        : []),
+      ...(inFallback(g) && !paused
+        ? [{ fromState: 'ACTIVE', toState: 'FALLBACK', reasonCode: 'FALLBACK_ENTERED', actorType: 'SYSTEM', operationId: 'op-fb-0', occurredAt: MIN_AGO(30 * HOUR) }]
+        : []),
+      { fromState: 'APPLYING', toState: 'ACTIVE', reasonCode: 'OP_ENABLE_VERIFIED', actorType: 'SYSTEM', operationId: 'op-0001-uuid', occurredAt: MIN_AGO(9 * DAY) },
+    ],
+    currentOperation: null,
+    currentConfig: isManaged(g)
+      ? {
+          instancesDistribution: { onDemandBaseCapacity: Math.max(1, Math.round(g.desired / 4)), spotAllocationStrategy: 'price-capacity-optimized' },
+          overrides: [g.type, g.type.replace(/^(\w)5/, '$16i'), g.type.replace(/^(\w)5/, '$15a'), g.type.replace(/^(\w)5/, '$15n')],
+          capacityRebalance: true,
+        }
+      : null,
+  };
+}
+
+function instances(k: FixtureKind, groupKey: string) {
+  const g = groupsOf(k).find(x => keyOf(x) === groupKey);
+  if (!g) return null;
+  const fb = inFallback(g);
+  const items = Array.from({ length: g.desired }, (_, i) => {
+    const spot = !fb && i >= Math.ceil(g.desired * 0.25);
+    return {
+      instanceId: `i-0${(0xa1b2c3 + i * 7919).toString(16)}fx`, instanceType: spot ? g.type.replace(/^(\w)5/, i % 2 ? '$16i' : '$15a') : g.type,
+      lifecycle: spot ? 'SPOT' : 'ON_DEMAND', availabilityZone: `${g.loc}${ZONES[i % 3]}`, lifecycleState: 'InService', healthStatus: 'Healthy',
+      launchTime: MIN_AGO((i + 1) * 3 * HOUR), protectedFromScaleIn: false,
+    };
+  });
+  const spotCount = items.filter(i => i.lifecycle === 'SPOT').length;
+  return { groupKey, asOf: new Date().toISOString(), summary: { total: items.length, onDemand: items.length - spotCount, spot: spotCount, unknown: 0 }, items };
+}
+
 /** The answer for one `/api/autospotting/v2/...` request, or null when the path is not one the shell needs. */
 export function answerV2(kind: FixtureKind, pathAndQuery: string): FixtureAnswer | null {
   const [path, qs = ''] = pathAndQuery.split('?');
   const params = new URLSearchParams(qs);
   const ok = (body: unknown): FixtureAnswer => ({ status: 200, body });
+  const from = params.get('from') ?? new Date(Date.now() - 29 * DAY).toISOString().slice(0, 10);
+  const to = params.get('to') ?? new Date().toISOString().slice(0, 10);
   if (path === '/config') return ok(demoAutoSpottingConfig);
   if (/\/groups\/potential$/.test(path)) {
     const l = groupList(kind);
     return ok({ potentialMonthlySavings: l.kpis?.potentialMonthlySavings ?? null, pricedGroups: l.items.length, unpricedGroups: 0, ineligibleGroups: 0, partial: false, asOf: l.asOf });
   }
-  if (/\/groups$/.test(path)) return ok(groupList(kind));
-  if (/\/analytics\/insights$/.test(path)) {
-    return ok(insights(kind, params.get('from') ?? new Date(Date.now() - 29 * DAY).toISOString().slice(0, 10), params.get('to') ?? new Date().toISOString().slice(0, 10)));
+  if (/\/groups\/instances$/.test(path)) return ok(instances(kind, params.get('groupKey') ?? '') ?? { groupKey: '', asOf: '', summary: { total: 0, onDemand: 0, spot: 0, unknown: 0 }, items: [] });
+  const savings = /\/groups\/([^/]+)\/savings$/.exec(path);
+  if (savings) return ok([{ month: '2026-12', status: 'OPEN', amount: usd(310), label: 'Accruing (not final)' }, { month: '2026-11', status: 'CLOSED', amount: usd(1190), label: 'Not invoiced' }]);
+  const one = /\/groups\/([^/]+)$/.exec(path);
+  if (one && one[1] !== 'potential') {
+    const d = detail(kind, decodeURIComponent(one[1]));
+    return d ? ok(d) : { status: 404, body: { code: 'NOT_FOUND' } };
   }
+  if (/\/groups$/.test(path)) return ok(groupList(kind));
+  if (/\/analytics\/insights$/.test(path)) return ok(insights(kind, from, to));
   if (/\/analytics\/events$/.test(path)) return ok(eventsPage(kind, params));
   if (/\/region-coverage$/.test(path)) return ok(regionCoverage(kind));
   if (/\/stack-capabilities$/.test(path)) {
     return ok({ applicable: true, templateVersion: '1.4', latestVersion: '1.4', updateRequired: false, missing: [], versionStatus: 'RECORDED' });
   }
   if (/\/savings\/summary$/.test(path)) return ok(demoLedgerSummary());
-  if (/\/audit$/.test(path)) return ok(demoAudit('AWS'));
-  if (/\/commitments\/coverage$/.test(path)) return ok(demoCommitmentCoverage);
-  if (/\/commitments\/settings$/.test(path)) return ok(demoCommitmentSettings());
-  if (/\/cost$/.test(path)) return ok(demoCost());
-  if (/\/analytics$/.test(path)) {
-    return ok(demoAnalytics(params.get('from') ?? new Date(Date.now() - 29 * DAY).toISOString().slice(0, 10), params.get('to') ?? new Date().toISOString().slice(0, 10), 'AWS'));
+  if (/\/audit$/.test(path)) return ok(audit(kind));
+  if (/\/commitments\/coverage$/.test(path)) {
+    return ok(kind === 'little' ? { collected_at: new Date().toISOString(), has_commitments: false, has_ri: false, has_sp: false } : demoCommitmentCoverage);
   }
+  if (/\/commitments\/settings$/.test(path)) return ok(demoCommitmentSettings());
+  if (/\/cost$/.test(path)) return ok(costView(kind));
+  if (/\/analytics$/.test(path)) return ok(analytics(kind, from, to));
   return { status: 404, body: { code: 'NOT_FOUND', detail: 'Not in this fixture.' } };
 }
 
 export const fixtureAccounts = [{ id: 'fx-aws-001', dbId: 9001, name: 'Fixture account', provider: 'AWS', status: 'CONNECTED', access: 'read-write' }];
+
+/** The group the drawer shots open for each state of interest (by id). */
+export const DRAWER_GROUPS: Record<FixtureKind, { managed: string; paused: string | null; ineligible: string | null }> = {
+  little: { managed: 'g-api', paused: null, ineligible: null },
+  lots: { managed: 'g-api', paused: 'g-sf', ineligible: 'g-small' },
+};

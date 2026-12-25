@@ -135,11 +135,12 @@ class AnalyticsControllerTest {
     }
 
     @Test
-    void theDefaultRangeIsThirtyUtcDaysEndingToday() {
+    void theDefaultRangeIsThirtyIstDaysEndingToday() {
         account();
         AnalyticsDto dto = controller.analytics(ACCOUNT_ID, null, null, user).getBody();
-        assertThat(dto.from()).isEqualTo(Instant.parse("2026-10-22T00:00:00Z"));
-        assertThat(dto.to()).isEqualTo(Instant.parse("2026-11-21T00:00:00Z"));
+        // IST days (decision D8): 22 Oct 00:00 IST to the end of 20 Nov IST.
+        assertThat(dto.from()).isEqualTo(Instant.parse("2026-10-21T18:30:00Z"));
+        assertThat(dto.to()).isEqualTo(Instant.parse("2026-11-20T18:30:00Z"));
     }
 
     @Test

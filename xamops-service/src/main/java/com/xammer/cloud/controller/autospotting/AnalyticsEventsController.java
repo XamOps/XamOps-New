@@ -1,5 +1,6 @@
 package com.xammer.cloud.controller.autospotting;
 
+import com.xammer.cloud.service.autospotting.core.AsDayZone;
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.domain.autospotting.SpotGroup;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsEventsPageDto;
@@ -25,7 +26,6 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -80,8 +80,8 @@ public class AnalyticsEventsController {
         int pageNo = Math.max(0, page);
         ResponseEntity.BodyBuilder ok = ResponseEntity.ok().cacheControl(CacheControl.noStore());
         try (AutoSpottingMdc.Scope ignored = AutoSpottingMdc.builder().cloudAccountId(account.getId()).open()) {
-            Instant fromAt = range[0].atStartOfDay(ZoneOffset.UTC).toInstant();
-            Instant toAt = range[1].plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+            Instant fromAt = range[0].atStartOfDay(AsDayZone.IST).toInstant();
+            Instant toAt = range[1].plusDays(1).atStartOfDay(AsDayZone.IST).toInstant();
             List<SpotGroup> accountGroups = groups.findByCloudAccountId(account.getId());
             if (accountGroups.isEmpty()) {
                 return ok.body(new AnalyticsEventsPageDto(pageNo, pageSize, 0, false, List.of()));

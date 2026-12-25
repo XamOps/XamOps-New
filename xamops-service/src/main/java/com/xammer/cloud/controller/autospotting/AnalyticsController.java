@@ -1,5 +1,6 @@
 package com.xammer.cloud.controller.autospotting;
 
+import com.xammer.cloud.service.autospotting.core.AsDayZone;
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.domain.autospotting.SpotGroup;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsDto;
@@ -27,7 +28,6 @@ import org.springframework.web.bind.annotation.RestController;
 import com.xammer.cloud.service.autospotting.spi.LaunchFailureReasons;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -41,7 +41,7 @@ import java.util.UUID;
 /**
  * {@code GET /api/autospotting/v2/accounts/{accountId}/analytics?from&to} (plan-phase-14.md task 14.2,
  * PD-08, AC-EVT-06): the read side of {@code spot_group_event}, per group and instance type. The range
- * is whole UTC days, default the last 30 days, at most 92. A metric with no event source for the account
+ * is whole IST days, default the last 30 days, at most 92. A metric with no event source for the account
  * is {@code null} and listed in {@code notTracked}, never 0.
  */
 @RestController
@@ -79,7 +79,7 @@ public class AnalyticsController {
             @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @AuthenticationPrincipal ClientUserDetails user) {
         CloudAccount account = accountAccessService.requireAccess(user, accountId);
-        LocalDate end = to != null ? to : LocalDate.now(clock.withZone(ZoneOffset.UTC));
+        LocalDate end = to != null ? to : LocalDate.now(clock.withZone(AsDayZone.IST));
         LocalDate start = from != null ? from : end.minusDays(DEFAULT_DAYS - 1L);
         if (start.isAfter(end)) {
             throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CHECK_FAILED",
@@ -90,8 +90,8 @@ public class AnalyticsController {
                     "The range can be at most " + MAX_DAYS + " days.");
         }
         try (AutoSpottingMdc.Scope ignored = AutoSpottingMdc.builder().cloudAccountId(account.getId()).open()) {
-            var fromInstant = start.atStartOfDay(ZoneOffset.UTC).toInstant();
-            var toInstant = end.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+            var fromInstant = start.atStartOfDay(AsDayZone.IST).toInstant();
+            var toInstant = end.plusDays(1).atStartOfDay(AsDayZone.IST).toInstant();
             List<SpotGroup> accountGroups = groups.findByCloudAccountId(account.getId());
             List<UUID> ids = accountGroups.stream().map(SpotGroup::getId).toList();
             boolean tracked = !ids.isEmpty() && events.existsByGroupIdIn(ids);

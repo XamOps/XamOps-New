@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** The paged events endpoint: slicing, total, size clamp, the 2000 cap, the not-counted note and tenancy. */
@@ -120,6 +121,17 @@ class AnalyticsEventsControllerTest {
                 .contains("not counted");
     }
 
+    @Test
+    void theRangeIsReadInIstDays() throws Exception {
+        account(1, Instant.parse("2026-12-01T00:00:00Z"));
+        org.mockito.ArgumentCaptor<Object[]> args = org.mockito.ArgumentCaptor.forClass(Object[].class);
+        controller.events(7L, LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 21), 0, 25, user);
+        verify(jdbc, org.mockito.Mockito.atLeastOnce()).query(anyString(), any(RowMapper.class), args.capture());
+        // 20 Dec 00:00 IST to the end of 21 Dec IST: an event at 18:31 UTC on 21 Dec is on 22 Dec IST and is not in the range.
+        assertThat(args.getAllValues().stream().flatMap(a -> java.util.Arrays.stream(a))
+                .filter(o -> o instanceof Timestamp).map(o -> ((Timestamp) o).toInstant()).toList())
+                .contains(Instant.parse("2026-12-19T18:30:00Z"), Instant.parse("2026-12-21T18:30:00Z"));
+    }
     @Test
     void tenancyAndRangeRulesAreThoseOfTheInsightsEndpoint() {
         when(access.requireAccess(user, 99L)).thenThrow(new AccessDeniedException("no"));

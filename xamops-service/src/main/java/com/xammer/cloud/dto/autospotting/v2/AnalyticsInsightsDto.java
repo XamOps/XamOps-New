@@ -70,8 +70,11 @@ public record AnalyticsInsightsDto(
     /** Entries into FALLBACK within the range and the hours spent in it. */
     public record Fallback(long count, double hours) {
     }
-    /** One UTC day: average running instances by lifecycle, and the interruption and rebalance counts. */
-    public record Day(String day, double spot, double onDemand, long interruptions, long rebalance) {
+    /**
+     * One IST day: average running instances by lifecycle, the interruption and rebalance counts, and the hours the
+     * groups spent on the fallback configuration that day (from the state history; the days sum to {@link Fallback#hours}).
+     */
+    public record Day(String day, double spot, double onDemand, long interruptions, long rebalance, double fallbackHours) {
     }
     /** Interruption warnings and rebalance recommendations for one instance type in one zone. */
     public record HeatCell(String instanceType, String zone, long interruptions, long rebalance,

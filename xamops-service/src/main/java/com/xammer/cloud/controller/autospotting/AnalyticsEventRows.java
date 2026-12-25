@@ -1,5 +1,6 @@
 package com.xammer.cloud.controller.autospotting;
 
+import com.xammer.cloud.service.autospotting.core.AsDayZone;
 import com.xammer.cloud.domain.autospotting.SpotGroup;
 import com.xammer.cloud.dto.autospotting.v2.AnalyticsInsightsDto.EventRow;
 import com.xammer.cloud.controller.autospotting.AnalyticsInsightsController.Transition;
@@ -14,7 +15,6 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -41,7 +41,7 @@ final class AnalyticsEventRows {
 
     /** The UTC day range of a request: whole days, the analytics endpoint's default and limits. */
     static LocalDate[] range(LocalDate from, LocalDate to, java.time.Clock clock) {
-        LocalDate end = to != null ? to : LocalDate.now(clock.withZone(ZoneOffset.UTC));
+        LocalDate end = to != null ? to : LocalDate.now(clock.withZone(AsDayZone.IST));
         LocalDate start = from != null ? from : end.minusDays(AnalyticsController.DEFAULT_DAYS - 1L);
         if (start.isAfter(end)) {
             throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CHECK_FAILED",
@@ -155,12 +155,13 @@ final class AnalyticsEventRows {
     /** The group state entries of the groups, each with the time of the next one (null: current). */
     static List<Transition> transitions(JdbcTemplate jdbc, String in, Object[] ids) {
         return jdbc.query("SELECT group_id, to_state, effective_at, LEAD(effective_at)"
-                        + " OVER (PARTITION BY group_id ORDER BY effective_at, id) FROM spot_group_transition"
+                        + " OVER (PARTITION BY group_id ORDER BY effective_at, id), from_state FROM spot_group_transition"
                         + " WHERE group_id IN " + in,
                 (rs, i) -> {
                     Timestamp next = rs.getTimestamp(4);
                     return new Transition(rs.getObject("group_id", UUID.class), rs.getString("to_state"),
-                            rs.getTimestamp("effective_at").toInstant(), next == null ? null : next.toInstant());
+                            rs.getTimestamp("effective_at").toInstant(), next == null ? null : next.toInstant(),
+                            rs.getString(5));
                 }, ids);
     }
 

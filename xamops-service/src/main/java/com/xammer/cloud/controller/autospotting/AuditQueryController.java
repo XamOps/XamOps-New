@@ -1,5 +1,6 @@
 package com.xammer.cloud.controller.autospotting;
 
+import com.xammer.cloud.service.autospotting.core.AsDayZone;
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.domain.autospotting.SpotGroup;
 import com.xammer.cloud.dto.autospotting.v2.AuditEntryDto;
@@ -23,7 +24,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
@@ -31,7 +31,7 @@ import java.util.UUID;
 /**
  * {@code GET /api/autospotting/v2/accounts/{accountId}/audit?groupId&from&to&limit} (plan-phase-14.md
  * task 14.2, PD-08): the Activity view's read of {@code autospotting_audit}, newest first, at most 200
- * rows (default 50). The range is whole UTC days, default the last 30 days, at most 92. A {@code groupId}
+ * rows (default 50). The range is whole IST days, default the last 30 days, at most 92. A {@code groupId}
  * that is not this account's is 404, never another tenant's rows. Rows are {@link AuditEntryDto}s.
  */
 @RestController
@@ -73,7 +73,7 @@ public class AuditQueryController {
             throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CHECK_FAILED",
                     "The limit must be between 1 and " + MAX_LIMIT + ".");
         }
-        LocalDate end = to != null ? to : LocalDate.now(clock.withZone(ZoneOffset.UTC));
+        LocalDate end = to != null ? to : LocalDate.now(clock.withZone(AsDayZone.IST));
         LocalDate start = from != null ? from : end.minusDays(AnalyticsController.DEFAULT_DAYS - 1L);
         if (start.isAfter(end)) {
             throw new AutoSpottingApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CHECK_FAILED",
@@ -89,8 +89,8 @@ public class AuditQueryController {
                 throw new AutoSpottingApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Group not found.");
             }
         }
-        var fromInstant = start.atStartOfDay(ZoneOffset.UTC).toInstant();
-        var toInstant = end.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        var fromInstant = start.atStartOfDay(AsDayZone.IST).toInstant();
+        var toInstant = end.plusDays(1).atStartOfDay(AsDayZone.IST).toInstant();
         PageRequest page = PageRequest.of(0, limit == null ? DEFAULT_LIMIT : limit);
         var rows = groupId == null
                 ? audit.findByCloudAccountIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtDescIdDesc(

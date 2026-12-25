@@ -19,7 +19,8 @@ export function savingsPauseLabel(state: string | null | undefined): string | nu
 export const expectedBackOnSpot = (money: string): string => `Expected when back on Spot: ${money}/mo`;
 
 /** A group AutoSpotting does not manage (eligible, not enabled) saves nothing: no savings figure, not in any total or count. */
-export const isManagedState = (state: string | null | undefined): boolean => state !== 'UNMANAGED';
+/** A plan that is only open (PLANNED) has changed nothing yet, so it saves nothing and is not counted either. */
+export const isManagedState = (state: string | null | undefined): boolean => state !== 'UNMANAGED' && state !== 'PLANNED';
 
 interface PausableRow {
   state: string;

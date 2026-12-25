@@ -1,4 +1,5 @@
 package com.xammer.cloud.controller.autospotting;
+import com.xammer.cloud.service.autospotting.core.AsDayZone;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xammer.cloud.domain.CloudAccount;
@@ -43,7 +44,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -58,7 +58,7 @@ import java.util.UUID;
 /**
  * {@code GET /api/autospotting/v2/accounts/{accountId}/analytics/insights?from&to}: the aggregates behind the
  * Analytics tab's charts, heatmap and event list. Read only, no cloud call, tenancy by
- * {@code requireAccess}. The range rules are those of {@link AnalyticsController} (whole UTC days, at most 92).
+ * {@code requireAccess}. The range rules are those of {@link AnalyticsController} (whole IST days, at most 92; decision D8).
  */
 @RestController
 @RequestMapping("/api/autospotting/v2")
@@ -115,8 +115,8 @@ public class AnalyticsInsightsController {
         LocalDate start = range[0];
         LocalDate end = range[1];
         try (AutoSpottingMdc.Scope ignored = AutoSpottingMdc.builder().cloudAccountId(account.getId()).open()) {
-            Instant fromAt = start.atStartOfDay(ZoneOffset.UTC).toInstant();
-            Instant toAt = end.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+            Instant fromAt = start.atStartOfDay(AsDayZone.IST).toInstant();
+            Instant toAt = end.plusDays(1).atStartOfDay(AsDayZone.IST).toInstant();
             List<SpotGroup> accountGroups = groups.findByCloudAccountId(account.getId());
             ResponseEntity.BodyBuilder ok = ResponseEntity.ok().cacheControl(CacheControl.noStore());
             if (accountGroups.isEmpty()) {
@@ -197,7 +197,7 @@ public class AnalyticsInsightsController {
         Map<String, long[]> counts = new TreeMap<>();
         Map<String, long[]> heat = new TreeMap<>();
         Object[] args = append(ids, fromTs, toTs);
-        jdbc.query(String.format(IRQ_CTE, in) + "SELECT to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,"
+        jdbc.query(String.format(IRQ_CTE, in) + "SELECT to_char(occurred_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day,"
                         + " event_type, itype, izone, count(*) FROM irq GROUP BY 1, 2, 3, 4",
                 (RowCallbackHandler) rs -> {
                     String type = rs.getString(2);
@@ -267,8 +267,46 @@ public class AnalyticsInsightsController {
     /** One launched instance and when it ended ({@code null}: still running). */
     record Interval(UUID groupId, String instanceType, String lifecycle, Instant start, Instant end) {
     }
-    /** One group state entry and when the next state began ({@code null}: current). */
-    record Transition(UUID groupId, String toState, Instant at, Instant next) {
+    /**
+     * One group state entry and when the next state began ({@code null}: current). {@code fromState} is the state the
+     * group left; it tells a pause from fallback ({@code PAUSED} from {@code FALLBACK}), which still runs the fallback
+     * configuration, from a pause from Spot.
+     */
+    record Transition(UUID groupId, String toState, Instant at, Instant next, String fromState) {
+        Transition(UUID groupId, String toState, Instant at, Instant next) {
+            this(groupId, toState, at, next, null);
+        }
+
+        /** True while the group runs the On-Demand fallback configuration: FALLBACK, or PAUSED from FALLBACK. */
+        boolean onFallback() {
+            return GroupState.FALLBACK.name().equals(toState)
+                    || (GroupState.PAUSED.name().equals(toState) && GroupState.FALLBACK.name().equals(fromState));
+        }
+    }
+
+    /**
+     * Hours per IST day the groups spent on the fallback configuration, from the state history (intervals in FALLBACK
+     * and in PAUSED from FALLBACK), clipped to {@code [from, limit)} and cut at IST midnight. The Fallback card is the
+     * sum of these, so a day's shading and the card never disagree.
+     */
+    static Map<String, Double> fallbackHoursByDay(List<Transition> transitions, Instant from, Instant limit) {
+        Map<String, Double> perDay = new TreeMap<>();
+        for (Transition t : transitions) {
+            if (!t.onFallback()) {
+                continue;
+            }
+            Instant s = t.at().isAfter(from) ? t.at() : from;
+            Instant e = t.next() == null || t.next().isAfter(limit) ? limit : t.next();
+            Instant cursor = s;
+            while (cursor.isBefore(e)) {
+                LocalDate day = cursor.atZone(AsDayZone.IST).toLocalDate();
+                Instant dayEnd = day.plusDays(1).atStartOfDay(AsDayZone.IST).toInstant();
+                Instant segEnd = e.isBefore(dayEnd) ? e : dayEnd;
+                perDay.merge(day.toString(), Duration.between(cursor, segEnd).toMillis() / 3_600_000.0, Double::sum);
+                cursor = segEnd;
+            }
+        }
+        return perDay;
     }
     /** Pure aggregation over what the queries returned; groups are added by {@link #withGroups}. */
 
@@ -282,7 +320,7 @@ public class AnalyticsInsightsController {
                 accountGroups, anyEver);
     }
 
-    /** The bucket size for a range of whole UTC days: 15 minutes up to 2 days, then 1 hour, 6 hours and 1 day. */
+    /** The bucket size for a range of whole IST days: 15 minutes up to 2 days, then 1 hour, 6 hours and 1 day. */
     static int bucketMinutesFor(Instant from, Instant to) {
         long days = Math.max(1, ChronoUnit.DAYS.between(from, to));
         return days <= 2 ? 15 : days <= 7 ? 60 : days <= 31 ? 360 : 1440;
@@ -306,7 +344,7 @@ public class AnalyticsInsightsController {
         double odHours;
         double unclassifiedHours;
 
-        /** Buckets cover the whole UTC days up to the end of the day of {@code limit}. */
+        /** Buckets cover the whole IST days up to the end of the day of {@code limit}. */
         IntervalAcc(Instant from, Instant limit) {
             this(from, limit, endOfDay(from, limit));
         }
@@ -321,7 +359,7 @@ public class AnalyticsInsightsController {
         }
 
         private static Instant endOfDay(Instant from, Instant limit) {
-            Instant end = limit.atZone(ZoneOffset.UTC).toLocalDate().plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+            Instant end = limit.atZone(AsDayZone.IST).toLocalDate().plusDays(1).atStartOfDay(AsDayZone.IST).toInstant();
             Instant min = from.plus(1, ChronoUnit.DAYS);
             return end.isBefore(min) ? min : end;
         }
@@ -348,14 +386,14 @@ public class AnalyticsInsightsController {
             }
             Instant cursor = s;
             while (cursor.isBefore(e)) {
-                Instant dayStart = cursor.atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant();
-                Instant dayEnd = dayStart.plus(1, ChronoUnit.DAYS);
+                LocalDate day = cursor.atZone(AsDayZone.IST).toLocalDate();
+                Instant dayEnd = day.plusDays(1).atStartOfDay(AsDayZone.IST).toInstant();
                 Instant segEnd = e.isBefore(dayEnd) ? e : dayEnd;
                 double h = Duration.between(cursor, segEnd).toMillis() / 3_600_000.0;
-                perDay.computeIfAbsent(dayStart.toString().substring(0, 10), k -> new double[2])[slot] += h;
+                perDay.computeIfAbsent(day.toString(), k -> new double[2])[slot] += h;
                 if (iv.groupId() != null) {
                     perGroupDay.computeIfAbsent(iv.groupId(), k -> new TreeMap<>())
-                            .computeIfAbsent(dayStart.toString().substring(0, 10), k -> new double[2])[slot] += h;
+                            .computeIfAbsent(day.toString(), k -> new double[2])[slot] += h;
                 }
                 cursor = segEnd;
             }
@@ -431,7 +469,7 @@ public class AnalyticsInsightsController {
             if (!irq && !reb) {
                 continue;
             }
-            String day = ev.occurredAt().toString().substring(0, 10);
+            String day = ev.occurredAt().atZone(AsDayZone.IST).toLocalDate().toString();
             long[] c = counts.computeIfAbsent(day, k -> new long[2]);
             String key = (ev.instanceType() == null ? TYPE_NOT_RECORDED : ev.instanceType()) + "|"
                     + (ev.zone() == null ? ZONE_NOT_RECORDED : ev.zone());
@@ -460,20 +498,22 @@ public class AnalyticsInsightsController {
         Map<String, long[]> counts = agg.counts();
         Map<String, long[]> heat = agg.heat();
         Map<String, List<HeatEvent>> heatEvents = agg.heatEvents();
+        Map<String, Double> fallbackByDay = fallbackHoursByDay(transitions, from, limit);
         List<Day> days = new ArrayList<>();
         Map<String, Double> coveredByDay = new LinkedHashMap<>();
-        for (LocalDate d = from.atZone(ZoneOffset.UTC).toLocalDate(); d.isBefore(to.atZone(ZoneOffset.UTC).toLocalDate());
+        for (LocalDate d = from.atZone(AsDayZone.IST).toLocalDate(); d.isBefore(to.atZone(AsDayZone.IST).toLocalDate());
                 d = d.plusDays(1)) {
             String key = d.toString();
-            Instant ds = d.atStartOfDay(ZoneOffset.UTC).toInstant();
-            Instant de = ds.plus(1, ChronoUnit.DAYS);
+            Instant ds = d.atStartOfDay(AsDayZone.IST).toInstant();
+            Instant de = d.plusDays(1).atStartOfDay(AsDayZone.IST).toInstant();
             double covered = Duration.between(ds, limit.isBefore(de) ? limit : de).toMillis() / 3_600_000.0;
             if (covered <= 0) {
                 break;
             }
             double[] v = perDay.getOrDefault(key, new double[2]);
             long[] c = counts.getOrDefault(key, new long[2]);
-            days.add(new Day(key, round(v[0] / covered), round(v[1] / covered), c[0], c[1]));
+            days.add(new Day(key, round(v[0] / covered), round(v[1] / covered), c[0], c[1],
+                    round(fallbackByDay.getOrDefault(key, 0.0))));
             coveredByDay.put(key, covered);
         }
         List<HeatCell> cells = new ArrayList<>();
@@ -503,17 +543,7 @@ public class AnalyticsInsightsController {
         long launchFailures = agg.launchFailures();
         List<EventRow> fallbackEvents = AnalyticsEventRows.fallbackRows(transitions, keyById, from, to);
         long entries = fallbackEvents.stream().filter(e -> "FALLBACK_ENTER".equals(e.eventType())).count();
-        double fallbackHours = 0;
-        for (Transition t : transitions) {
-            if (!GroupState.FALLBACK.name().equals(t.toState())) {
-                continue;
-            }
-            Instant s = t.at().isAfter(from) ? t.at() : from;
-            Instant e = t.next() == null || t.next().isAfter(limit) ? limit : t.next();
-            if (e.isAfter(s)) {
-                fallbackHours += Duration.between(s, e).toMillis() / 3_600_000.0;
-            }
-        }
+        double fallbackHours = fallbackByDay.values().stream().mapToDouble(Double::doubleValue).sum();
         double total = spotHours + odHours;
         boolean delivered = agg.delivered();
         boolean truncated = agg.truncated();

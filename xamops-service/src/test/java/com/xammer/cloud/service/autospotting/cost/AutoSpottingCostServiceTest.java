@@ -31,12 +31,16 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * FEAT-003: the cost estimate from recorded intervals. Clock 2026-12-23T12:00Z, so today starts 12-23 00:00, the
- * month 12-01 and ends 2027-01-01. Rates: On-Demand 0.10/h, Spot 0.04/h for c5a.large in ap-south-1a.
+ * FEAT-003: the cost estimate from recorded intervals. Clock 2026-12-23 12:00 IST, so today starts 12-23 00:00 IST, the
+ * month 12-01 and ends 2027-01-01 (all IST). Rates: On-Demand 0.10/h, Spot 0.04/h for c5a.large in ap-south-1a.
  */
 class AutoSpottingCostServiceTest {
 
-    private static final Instant NOW = Instant.parse("2026-12-23T12:00:00Z");
+    /** Wall-clock time in IST: the estimate cuts days and months at IST midnight (decision D8). */
+    private static Instant ist(String localDateTime) {
+        return java.time.LocalDateTime.parse(localDateTime).atZone(com.xammer.cloud.service.autospotting.core.AsDayZone.IST).toInstant();
+    }
+    private static final Instant NOW = ist("2026-12-23T12:00:00");
     private static final String LINUX = "{\"instanceFacts\":[{\"id\":\"i-1\",\"platform\":\"Linux/UNIX\"}]}";
 
     private final SpotGroupRepository groups = mock(SpotGroupRepository.class);
@@ -88,8 +92,8 @@ class AutoSpottingCostServiceTest {
 
     private static Interval run(SpotGroup g, String id, String type, String zone, String lifecycle, String start,
                                 String end) {
-        return new Interval(g.getId(), id, type, zone, lifecycle, Instant.parse(start),
-                end == null ? null : Instant.parse(end));
+        return new Interval(g.getId(), id, type, zone, lifecycle, ist(start.replace("Z", "")),
+                end == null ? null : ist(end.replace("Z", "")));
     }
 
     private static void assertMoney(CostViewDto.Money m, String expected) {
@@ -143,8 +147,8 @@ class AutoSpottingCostServiceTest {
         when(groups.findByCloudAccountId(7L)).thenReturn(List.of(g));
         when(reader.read(eq(7L), any(), any())).thenReturn(List.of(
                 run(g, "i-1", "c5a.large", "ap-south-1a", "spot", "2026-12-21T00:00:00Z", null)));
-        CostViewDto.Range r = service().range(account, Instant.parse("2026-12-21T00:00:00Z"),
-                Instant.parse("2026-12-24T00:00:00Z"));
+        CostViewDto.Range r = service().range(account, ist("2026-12-21T00:00:00"),
+                ist("2026-12-24T00:00:00"));
         assertThat(r.status()).isEqualTo("PRICED");
         assertThat(r.days()).extracting(d -> d.day()).containsExactly("2026-12-21", "2026-12-22", "2026-12-23");
         assertMoney(r.days().get(0).onDemandCost(), "2.4");   // 24 h x 0.10
@@ -161,8 +165,8 @@ class AutoSpottingCostServiceTest {
         when(groups.findByCloudAccountId(7L)).thenReturn(List.of(g));
         when(reader.read(eq(7L), any(), any())).thenReturn(List.of(
                 run(g, "i-1", "c5a.large", "ap-south-1a", "spot", "2026-12-21T00:00:00Z", null)));
-        CostViewDto.Range r = service().range(account, Instant.parse("2026-12-21T00:00:00Z"),
-                Instant.parse("2026-12-24T00:00:00Z"));
+        CostViewDto.Range r = service().range(account, ist("2026-12-21T00:00:00"),
+                ist("2026-12-24T00:00:00"));
         assertThat(r.status()).isEqualTo("NOT_PRICED");
         assertThat(r.reason()).isEqualTo("Platform unknown");
         assertThat(r.saved()).isNull();
@@ -396,7 +400,7 @@ class AutoSpottingCostServiceTest {
                 run(holder, "i-2", "c5a.large", "ap-south-1a", "spot", "2026-12-05T00:00:00Z", "2026-12-06T00:00:00Z"),
                 run(holder, "i-3", null, null, null, "2026-12-05T00:00:00Z", "2026-12-06T00:00:00Z"));
         CostViewDto v = view(List.of(g, holder), ivs);
-        CostViewDto.Range r = service().range(account, Instant.parse("2026-12-01T00:00:00Z"), NOW);
+        CostViewDto.Range r = service().range(account, ist("2026-12-01T00:00:00"), NOW);
         Figure mtd = v.account().get(CostViewDto.MONTH_TO_DATE);
         assertThat(r.status()).isEqualTo(mtd.status());
         assertThat(r.saved().amount()).isEqualTo(mtd.saved().amount());

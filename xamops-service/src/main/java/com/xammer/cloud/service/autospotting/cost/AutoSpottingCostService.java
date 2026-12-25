@@ -1,5 +1,6 @@
 package com.xammer.cloud.service.autospotting.cost;
 
+import com.xammer.cloud.service.autospotting.core.AsDayZone;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
@@ -35,7 +36,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.YearMonth;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -52,7 +52,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * The customer's cost view (FEAT-003, PD-21): per group and for the account, what the recorded instance-hours
  * would cost on On-Demand, what they cost now (Spot hours at the latest Spot rate, On-Demand hours at the list
- * rate) and the difference, for today, the month so far and the projected month (all UTC).
+ * rate) and the difference, for today, the month so far and the projected month (all IST days, decision D8).
  *
  * <p>It is an ESTIMATE from {@code spot_group_event} intervals, so it works where the ledger writer is off, and
  * it never writes the ledger. Prices come from {@link EstimatePriceService} under one lookup budget. An unknown
@@ -141,10 +141,14 @@ public class AutoSpottingCostService {
 
     private CostViewDto compute(CloudAccount account) {
         Instant now = clock.instant();
-        YearMonth month = YearMonth.from(now.atZone(ZoneOffset.UTC));
-        Instant monthStart = month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant monthEnd = month.plusMonths(1).atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant dayStart = now.atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant();
+        YearMonth month = YearMonth.from(now.atZone(AsDayZone.IST));
+        Instant monthStart = month.atDay(1).atStartOfDay(AsDayZone.IST).toInstant();
+        Instant monthEnd = month.plusMonths(1).atDay(1).atStartOfDay(AsDayZone.IST).toInstant();
+        Instant dayStart = now.atZone(AsDayZone.IST).toLocalDate().atStartOfDay(AsDayZone.IST).toInstant();
+        // The billing ledger stays on UTC months: it is not a display figure (decision D8), and its months are billing months.
+        YearMonth utcMonth = YearMonth.from(now.atZone(java.time.ZoneOffset.UTC));
+        Instant utcMonthStart = utcMonth.atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
+        Instant utcMonthEnd = utcMonth.plusMonths(1).atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
         Map<String, Window> windows = new LinkedHashMap<>();
         windows.put(CostViewDto.TODAY, new Window(dayStart, now, false));
         windows.put(CostViewDto.MONTH_TO_DATE, new Window(monthStart, now, false));
@@ -184,7 +188,7 @@ public class AutoSpottingCostService {
             accountFigures.put(period, sum(all.size(), figuresByPeriod.get(period), now));
         }
         return new CostViewDto(BILLING_CURRENCY, CostViewDto.ESTIMATE, now, accountFigures, out, unpriced,
-                ledgerBlock(account, monthStart, monthEnd));
+                ledgerBlock(account, utcMonthStart, utcMonthEnd));
     }
 
     private record Universe(List<SpotGroup> groups, Map<UUID, List<Interval>> byGroup) {
@@ -239,7 +243,7 @@ public class AutoSpottingCostService {
         return keys;
     }
     /**
-     * The estimate for {@code [from, to)} (UTC days, clipped to now): the range total and one entry per day.
+     * The estimate for {@code [from, to)} (IST days, clipped to now): the range total and one entry per day.
      * A group that cannot be priced for the range is left out of every figure and named in the note; with no
      * priced group the range is NOT_PRICED with the first reason. Never throws: a failure is a NOT_PRICED range.
      */
@@ -292,7 +296,7 @@ public class AutoSpottingCostService {
                     dPay = dPay.add(new BigDecimal(f.youPay().amount()));
                 }
             }
-            days.add(new CostViewDto.CostDay(d.toString().substring(0, 10), money(dOd.setScale(MONEY_SCALE, RoundingMode.HALF_UP)),
+            days.add(new CostViewDto.CostDay(d.atZone(AsDayZone.IST).toLocalDate().toString(), money(dOd.setScale(MONEY_SCALE, RoundingMode.HALF_UP)),
                     money(dPay.setScale(MONEY_SCALE, RoundingMode.HALF_UP)),
                     money(dOd.subtract(dPay).setScale(MONEY_SCALE, RoundingMode.HALF_UP))));
         }
