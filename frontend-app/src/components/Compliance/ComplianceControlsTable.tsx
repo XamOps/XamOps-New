@@ -72,7 +72,7 @@ const ComplianceControlsTable: React.FC<Props> = ({ controls, onSelect, onResetF
     // No overflow-hidden: it would break the sticky column header.
     <div className={CARD}>
       <div
-        className={`${CONTROLS_GRID} sticky top-12 z-[5] px-4 py-2 bg-[#f9fafb]/95 backdrop-blur-sm border-b border-[#e5e7eb] rounded-t-xl`}
+        className={`${CONTROLS_GRID} sticky top-0 z-[5] px-4 py-2 bg-[#f9fafb]/95 backdrop-blur-sm border-b border-[#e5e7eb] rounded-t-xl`}
       >
         <span className={COL_HEADER}>Control</span>
         <span className={`hidden lg:block ${COL_HEADER}`}>Service</span>

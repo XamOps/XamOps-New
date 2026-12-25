@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useTheme } from '../../contexts/ThemeContext';
 import { fetchSreIncident, investigateAgain, isInProgress, SreIncident, SreInvestigation } from './sreApi';
 import { formatTime, InvestigationBadge, Pill, severityClass } from './SreBits';
-import { formatTrace } from '../../components/AgentChat/agentTrace';
+import { formatTrace } from '../../components/XamAI/agentTrace';
 import { HostList, IncidentActions } from './SreActions';
 
 const POLL_MS = 5_000;

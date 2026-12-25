@@ -35,7 +35,8 @@ import { TopbarProvider } from './contexts/TopbarContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import Topbar from './components/Shared/Topbar';
 import { SupportChatWidget } from './components/SupportChat';
-import AgentChatWidget from './components/AgentChat/AgentChatWidget';
+import { XamAiProvider } from './components/XamAI/XamAiContext';
+import XamAiDrawer from './components/XamAI/XamAiDrawer';
 import AdminSupportNotificationListener from './components/Shared/AdminSupportNotificationListener';
 import UserSupportNotificationListener from './components/Shared/UserSupportNotificationListener';
 import ErrorBoundary from './components/Shared/ErrorBoundary';
@@ -429,6 +430,7 @@ const AuthenticatedLayout: React.FC = () => {
 
     return (
         <ErrorBoundary>
+          <XamAiProvider>
           <PermissionGapProvider>
           {/* XamOps page access (own tab list + platform-wide rules), shared by Sidebar and the URL guard. */}
           <XamTabAccessProvider>
@@ -437,17 +439,20 @@ const AuthenticatedLayout: React.FC = () => {
                 theme === 'dark' ? 'bg-[#020617] text-slate-100' : 'bg-white text-gray-900'
             )}>
                 <Sidebar />
+                {/* Header on top; below it the page and the XamAI drawer side by side. The drawer pushes the
+                    page narrower (it reflows, never overlaid), and survives navigation because it lives here. */}
+                <div className={clsx('flex-1 flex flex-col h-full min-w-0', 'lg:pl-[220px]')}>
+                <Topbar />
+                <div className="flex-1 flex min-h-0 relative">
                 <div
                     id="main-content"
                     ref={mainContentRef}
                     className={clsx(
-                        'flex-1 flex flex-col h-full overflow-y-auto relative scroll-smooth main-content-scroll',
-                        'lg:pl-[220px]',
+                        'flex-1 min-w-0 flex flex-col h-full overflow-y-auto relative scroll-smooth main-content-scroll',
                         theme === 'dark' ? 'bg-[#020617]' : 'bg-white'
                     )}
                     style={{ WebkitOverflowScrolling: 'touch' }}
                 >
-                    <Topbar />
                     <TrialBanner />
                     {/* Permission gap alert: explains why data is missing when IAM policies are restricted */}
                     <PermissionGapBanner />
@@ -479,12 +484,14 @@ const AuthenticatedLayout: React.FC = () => {
                         </motion.div>
                     </AnimatePresence>
                 </div>
+                {/* XamAI assistant: read-only agent over XamOps data (Cmd/Ctrl+J) */}
+                <XamAiDrawer />
+                </div>
+                </div>
                 {/* Global Command Palette — open with Cmd+K / Ctrl+K */}
                 <CommandPalette />
                 {/* Support Chat Widget - Visible on all authenticated pages for ROLE_XAMOPS users */}
                 <SupportChatWidget />
-                {/* XamAI assistant: read-only agent over cost and waste data (Azure AI services) */}
-                <AgentChatWidget />
                 {/* Incoming/active ticket calls — app-wide so a ring reaches an
                     admin on any page, not only the tickets list */}
                 <CallCenter />
@@ -499,6 +506,7 @@ const AuthenticatedLayout: React.FC = () => {
             <UpdateBanner />
           </XamTabAccessProvider>
           </PermissionGapProvider>
+          </XamAiProvider>
         </ErrorBoundary>
     );
 };

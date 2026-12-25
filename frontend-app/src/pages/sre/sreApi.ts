@@ -1,5 +1,5 @@
 import { apiFetchJson } from '../../utils/apiClient';
-import type { AgentTrace } from '../../components/AgentChat/agentTrace';
+import type { AgentTrace } from '../../components/XamAI/agentTrace';
 
 /** A XamPulse incident, as returned by /api/xamai/sre. */
 export interface SreIncident {

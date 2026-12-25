@@ -29,7 +29,7 @@ public class XamAiController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Not signed in"));
         }
         try {
-            return ResponseEntity.ok(xamAiService.chat(user, request.message(), request.accountId(),
+            return ResponseEntity.ok(xamAiService.chat(user, withPageContext(request.message(), request.context()), request.accountId(),
                     request.history() == null ? java.util.List.of() : request.history()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -46,5 +46,21 @@ public class XamAiController {
      * @param accountId the account selected in the UI (AWS account id or Azure subscription id); optional
      * @param history   earlier user/assistant turns, oldest first, for follow-up questions; optional, untrusted
      */
-    public record ChatRequest(String message, String accountId, java.util.List<XamAiService.Turn> history) {}
+    public record ChatRequest(String message, String accountId, java.util.List<XamAiService.Turn> history,
+                              String context) {}
+
+    static final int MAX_CONTEXT_CHARS = 120;
+
+    /**
+     * Puts the page the user is on (e.g. "Autospotting > e2e-as-asg-sf") in front of their message. It travels inside
+     * the user's own message, so it is screened with it and never gains instruction authority. Control characters are
+     * dropped and it is capped, so it cannot carry a hidden second message.
+     */
+    static String withPageContext(String message, String context) {
+        if (message == null || message.isBlank() || context == null) return message;
+        String clean = context.replaceAll("[\\p{Cntrl}\\[\\]]", " ").replaceAll("\\s+", " ").trim();
+        if (clean.isEmpty()) return message;
+        if (clean.length() > MAX_CONTEXT_CHARS) clean = clean.substring(0, MAX_CONTEXT_CHARS);
+        return "[Viewing in XamOps: " + clean + "]\n" + message;
+    }
 }

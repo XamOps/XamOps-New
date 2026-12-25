@@ -40,6 +40,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
 };
 
+/** The theme, or undefined outside a ThemeProvider (for components that also render in isolation). */
+export const useOptionalTheme = () => useContext(ThemeContext);
+
 export const useTheme = () => {
     const context = useContext(ThemeContext);
     if (context === undefined) {

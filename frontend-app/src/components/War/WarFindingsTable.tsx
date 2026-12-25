@@ -113,7 +113,7 @@ const WarFindingsTable: React.FC<Props> = ({
     <div className={CARD}>
       {/* Sticky column header, offset by the 48px topbar */}
       <div
-        className={`${FINDINGS_GRID} sticky top-12 z-[5] px-4 py-2 bg-[#f9fafb]/95 backdrop-blur-sm border-b border-[#e5e7eb] rounded-t-xl`}
+        className={`${FINDINGS_GRID} sticky top-0 z-[5] px-4 py-2 bg-[#f9fafb]/95 backdrop-blur-sm border-b border-[#e5e7eb] rounded-t-xl`}
       >
         <span className={COL_HEADER}>Control</span>
         <span className={`hidden lg:block ${COL_HEADER}`}>Family</span>

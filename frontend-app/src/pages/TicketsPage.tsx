@@ -770,7 +770,7 @@ const TicketsPage: React.FC = () => {
             {/* Sticky column header — offset by the 48px sticky topbar.
                 NOTE: the card must not use overflow-hidden, that would break sticky. */}
             <div
-              className={`${GRID_CLASS} sticky top-12 z-[5] px-4 py-2 bg-[#f9fafb]/95 backdrop-blur-sm border-b border-[#e5e7eb] rounded-t-xl`}
+              className={`${GRID_CLASS} sticky top-0 z-[5] px-4 py-2 bg-[#f9fafb]/95 backdrop-blur-sm border-b border-[#e5e7eb] rounded-t-xl`}
             >
               <span className="text-[10px] font-semibold text-[rgba(0,0,0,0.45)] uppercase tracking-widest">
                 Case

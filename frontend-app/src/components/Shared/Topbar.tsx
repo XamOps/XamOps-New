@@ -11,6 +11,7 @@ import LogoutModal from './LogoutModal';
 import NotificationDropdown from './NotificationDropdown';
 import BillOpsUserNotificationDropdown from '../BillOps/BillOpsUserNotificationDropdown';
 import MissedCallsBell from '../calls/MissedCallsBell';
+import XamAiHeaderButton from '../XamAI/XamAiHeaderButton';
 import { useTheme } from '../../contexts/ThemeContext';
 import { isDemoMode } from '../../demo/demoConfig';
 
@@ -210,6 +211,9 @@ const Topbar: React.FC = () => {
                             </button>
                         </div>
                     )}
+
+                    {/* XamAI assistant drawer (Cmd/Ctrl+J) */}
+                    <XamAiHeaderButton dark={theme === 'dark'} />
 
                     {/* Help button */}
                     {onHelpClick && (
