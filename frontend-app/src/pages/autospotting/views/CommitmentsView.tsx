@@ -7,11 +7,11 @@ import React from 'react';
 import RispCoverage from '../../../components/RispCoverage/RispCoverage';
 import { EmptyState } from '../components/theme';
 
-const CommitmentsView: React.FC<{ accountId: number | null }> = ({ accountId }) => {
+const CommitmentsView: React.FC<{ accountId: number | null; accountLabel?: string | null }> = ({ accountId, accountLabel }) => {
   if (accountId === null) {
     return <EmptyState icon="mdi:account-search-outline" title="Select an AWS account to see its commitments." />;
   }
-  return <RispCoverage accountId={null} v2AccountId={accountId} />;
+  return <RispCoverage accountId={null} v2AccountId={accountId} accountLabel={accountLabel} />;
 };
 
 export default CommitmentsView;

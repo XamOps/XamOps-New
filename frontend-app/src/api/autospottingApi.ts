@@ -57,8 +57,21 @@ export interface GroupRow {
   monthlySavings: number | null;
   savingsUnknown: boolean;
   savingsLabel: string | null;
+  /** The group's state as the spine row says it, the same object the detail and Analytics carry. */
+  stateView?: GroupStateView | null;
+  /** True for a group XamOps managed whose cloud group no longer exists (listed under "Removed from AWS"). */
+  removedFromAws?: boolean;
 }
-
+/** One description of a group's state, shared by the list, the detail and Analytics. */
+export interface GroupStateView {
+  state: string | null;
+  configMode: string | null;
+  /** On the fallback configuration (FALLBACK, DEGRADED) or paused from it. */
+  inFallback: boolean;
+  pausedFromState: string | null;
+  pauseReason: string | null;
+  lastOperationId: string | null;
+}
 export interface FailedLocation {
   location: string;
   code: string;
@@ -523,8 +536,19 @@ export const disableLegacyGroup = (
 /** The legacy RI/SP coverage body, as the backend returns it (snake_case). */
 export interface RispCoverageBody {
   collected_at?: string | null;
-  total_ri_utilization_percent?: number;
-  total_sp_utilization_percent?: number;
+  /** True or false when known; null/absent when it could not be read. */
+  has_commitments?: boolean | null;
+  has_ri?: boolean | null;
+  has_sp?: boolean | null;
+  /** How much of the purchased RI hours / the Savings Plans commitment was used; null when none or unknown. */
+  ri_utilization_percent?: number | null;
+  sp_utilization_percent?: number | null;
+  /** A plain sentence when Cost Explorer could not be read; the percentages are then null. */
+  coverage_error?: string | null;
+  /** RI coverage (the legacy name says utilization); null when there are no RIs or it is unknown. */
+  total_ri_utilization_percent?: number | null;
+  /** SP coverage; null when there are no Savings Plans or it is unknown. */
+  total_sp_utilization_percent?: number | null;
   ri_coverages?: Array<{ instance_type?: string; region?: string; availability_zone?: string; coverage_percent?: number }>;
   sp_coverages?: Array<{ plan_type?: string; coverage_percent?: number }>;
 }
@@ -539,6 +563,10 @@ export interface AnalyticsFigures {
   interruptions: number | null;
   rebalanceRecommendations: number | null;
   successRate: number | null;
+  launchFailuresCapacity?: number | null;
+  launchFailuresSetup?: number | null;
+  launchFailuresUnknown?: number | null;
+  setupSuccessRate?: number | null;
 }
 export interface GroupAnalytics {
   groupId: string;
@@ -635,6 +663,9 @@ export interface InsightsGroupRow {
   inFallback: boolean;
   /** When the live counts were last read; null when they are not tracked. */
   capacityAsOf?: string | null;
+  stateView?: GroupStateView | null;
+  /** Times the group entered fallback in the range (the figure the Fallback card sums). */
+  fallbacksInRange?: number;
 }
 export interface InsightsEvent {
   id: number;
@@ -669,6 +700,9 @@ export interface InsightsCost {
   saved: { amount: string; currency: string } | null;
   savedPercent: number | null;
   days: InsightsCostDay[];
+  coveragePercent?: number | null;
+  pricedHours?: number | null;
+  totalHours?: number | null;
 }
 export interface AnalyticsInsights {
   from: string;
@@ -694,6 +728,12 @@ export interface AnalyticsInsights {
   launchFailures: number;
   /** 0 to 100; null when there were no launch outcomes. */
   successRate: number | null;
+  /** Failed launches where AWS had no capacity, setup errors, and failures with no mapped reason. */
+  launchFailuresCapacity?: number;
+  launchFailuresSetup?: number;
+  launchFailuresUnknown?: number;
+  /** The success rate leaving AWS-capacity failures out; null when there were no outcomes. */
+  setupSuccessRate?: number | null;
   groupSeries: InsightsGroupSeries[];
   /** null when the estimate is not available at all (no groups). */
   cost: InsightsCost | null;
@@ -752,11 +792,17 @@ export interface CostFigure {
   saved: CostMoney | null;
   savedPercent: number | null;
   asOf: string;
+  /** Share of the recorded instance-hours that could be priced (0 to 100); null when no hours were recorded. */
+  coveragePercent?: number | null;
+  pricedHours?: number | null;
+  totalHours?: number | null;
 }
 export interface CostGroup {
   groupId: string;
   groupKey: string;
   periods: Record<CostPeriod, CostFigure>;
+  /** The group's Auto Scaling group is gone from AWS; what it saved while it ran still counts. */
+  removed?: boolean;
 }
 /** The ledger's accruing figure; `mtd` is null with a reason when the ledger is not tracked here. */
 export interface CostLedger {

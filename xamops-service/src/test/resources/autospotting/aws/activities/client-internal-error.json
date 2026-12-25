@@ -1,0 +1,8 @@
+{
+  "matcherId": "EBS_OR_KMS_ACCESS",
+  "failureClass": "OTHER",
+  "statusMessage": "Client.InternalError: Client error on launch",
+  "reasonCode": "EBS_OR_KMS_ACCESS",
+  "bucket": "SETUP",
+  "note": "recorded-style fixture from the AWS Auto Scaling launch-failure troubleshooting page; replace with a real UAT sample when the owner can paste one"
+}

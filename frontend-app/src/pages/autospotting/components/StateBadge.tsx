@@ -1,6 +1,7 @@
 import React from 'react';
 import { Icon } from '@iconify/react';
 import type { GroupRow } from '../../../api/autospottingApi';
+import { describeState } from './groupState';
 interface BadgeSpec {
   label: string;
   className: string;
@@ -16,7 +17,10 @@ const GREY = 'border border-[rgba(0,0,0,0.12)] bg-[rgba(0,0,0,0.03)] text-[rgba(
  * red failure, indigo in progress). The label always states the state and a leading icon repeats it, so
  * meaning never depends on colour. Text is 700 on a 50 tint for AA contrast.
  */
-export function badgeFor(row: Pick<GroupRow, 'state' | 'enableAllowed' | 'externalSpot'>): BadgeSpec {
+type BadgeRow = Pick<GroupRow, 'state' | 'enableAllowed' | 'externalSpot'> & Partial<Pick<GroupRow, 'stateView' | 'removedFromAws'>>;
+export function badgeFor(row: BadgeRow): BadgeSpec {
+  if (row.removedFromAws)
+    return { label: 'Removed from AWS', className: GREY, icon: 'mdi:delete-outline' };
   if (row.externalSpot)
     return { label: 'Spot, not managed by XamOps', className: `${GREY} border-dotted`, icon: 'mdi:link-variant-off' };
   switch (row.state) {
@@ -50,11 +54,12 @@ export function badgeFor(row: Pick<GroupRow, 'state' | 'enableAllowed' | 'extern
       return { label: row.state, className: GREY, icon: 'mdi:circle-outline' };
   }
 }
-export const StateBadge: React.FC<{ row: Pick<GroupRow, 'state' | 'enableAllowed' | 'externalSpot'> }> = ({ row }) => {
+export const StateBadge: React.FC<{ row: BadgeRow }> = ({ row }) => {
   const spec = badgeFor(row);
   const transient = row.state === 'APPLYING' || row.state === 'REVERTING';
   return (
     <span
+      title={describeState(row).sentence}
       className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${spec.className}`}
     >
       {transient ? (

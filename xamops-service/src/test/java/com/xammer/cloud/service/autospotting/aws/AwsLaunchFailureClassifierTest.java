@@ -22,7 +22,10 @@ class AwsLaunchFailureClassifierTest {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final List<String> FIXTURES = List.of("spot-no-capacity", "spot-max-price",
             "spot-insufficient-capacity", "spot-count-exceeded", "spot-vcpu-quota",
-            "on-demand-insufficient-capacity", "other-unknown");
+            "on-demand-insufficient-capacity", "other-unknown", "capacity-text", "capacity-reservation",
+            "instance-limit", "instances-already-running", "configuration-not-supported", "security-group-missing",
+            "key-pair-missing", "type-not-in-zone", "invalid-device-name", "placement-group", "client-internal-error",
+            "instance-unhealthy");
 
     private static JsonNode fixture(String name) throws IOException {
         try (InputStream in = AwsLaunchFailureClassifierTest.class
@@ -39,6 +42,33 @@ class AwsLaunchFailureClassifierTest {
             AwsLaunchFailureClassifier.Result r = AwsLaunchFailureClassifier.classify(f.get("statusMessage").asText());
             assertThat(r.failureClass()).as(name).isEqualTo(FailureClass.valueOf(f.get("failureClass").asText()));
             assertThat(r.matcherId()).as(name).isEqualTo(f.get("matcherId").isNull() ? null : f.get("matcherId").asText());
+            assertThat(r.reasonCode()).as(name + " reason").isEqualTo(f.get("reasonCode").asText());
+            assertThat(r.bucket().name()).as(name + " bucket").isEqualTo(f.get("bucket").asText());
+            assertThat(r.reasonText()).as(name + " text").isNotBlank();
+        }
+    }
+
+    @Test
+    void everyReasonCodeAMatcherCanReturnIsKnownToTheReasonTable() throws IOException {
+        for (String name : FIXTURES) {
+            String code = fixture(name).get("reasonCode").asText();
+            assertThat(com.xammer.cloud.service.autospotting.spi.LaunchFailureReasons.codes()).as(name).contains(code);
+        }
+    }
+
+    @Test
+    void anUnknownMessageIsUnknownReasonInTheUnknownBucket() {
+        AwsLaunchFailureClassifier.Result r = AwsLaunchFailureClassifier.classify("Something new from AWS");
+        assertThat(r.reasonCode()).isEqualTo("UNKNOWN_REASON");
+        assertThat(r.bucket()).isEqualTo(com.xammer.cloud.service.autospotting.spi.LaunchFailureReasons.Bucket.UNKNOWN);
+    }
+
+    @Test
+    void theNewReasonsNeverChangeWhatTheFallbackRulesSee() throws IOException {
+        for (String name : List.of("capacity-text", "instance-limit", "security-group-missing", "instance-unhealthy")) {
+            AwsLaunchFailureClassifier.Result r = AwsLaunchFailureClassifier.classify(fixture(name).get("statusMessage").asText());
+            assertThat(r.failureClass()).as(name).isEqualTo(FailureClass.OTHER);
+            assertThat(r.spot()).as(name).isFalse();
         }
     }
 

@@ -1,0 +1,8 @@
+{
+  "matcherId": "INSUFFICIENT_CAPACITY_TEXT",
+  "failureClass": "OTHER",
+  "statusMessage": "We currently do not have sufficient m5.large capacity in the Availability Zone you requested (ap-south-1a). Our system will be working on provisioning additional capacity. Launching EC2 instance failed.",
+  "reasonCode": "INSUFFICIENT_INSTANCE_CAPACITY",
+  "bucket": "AWS_CAPACITY",
+  "note": "recorded-style fixture from the AWS Auto Scaling launch-failure troubleshooting page; replace with a real UAT sample when the owner can paste one"
+}

@@ -20,3 +20,22 @@ export const expectedBackOnSpot = (money: string): string => `Expected when back
 
 /** A group AutoSpotting does not manage (eligible, not enabled) saves nothing: no savings figure, not in any total or count. */
 export const isManagedState = (state: string | null | undefined): boolean => state !== 'UNMANAGED';
+
+interface PausableRow {
+  state: string;
+  stateView?: { inFallback: boolean } | null;
+  removedFromAws?: boolean;
+}
+
+/**
+ * The F9 label of a row: a group on fallback (FALLBACK, DEGRADED or PAUSED from fallback, as the spine says it) or
+ * reverted saves 0 now. Reads the one state view first, so a paused group that was on fallback is not missed.
+ */
+export function pauseLabelOfRow(row: PausableRow): string | null {
+  if (row.removedFromAws) return null;
+  if (row.stateView?.inFallback) return 'Paused: in fallback';
+  return savingsPauseLabel(row.state);
+}
+
+/** A row that counts in the savings figures and group counts: managed, and still in AWS. */
+export const isManagedRow = (row: PausableRow): boolean => isManagedState(row.state) && !row.removedFromAws;

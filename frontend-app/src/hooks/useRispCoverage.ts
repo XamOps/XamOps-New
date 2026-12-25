@@ -19,6 +19,15 @@ export interface RispCoverageData {
   /** null when the backend sent no value; never shown as 0. */
   totalRiUtilizationPercent: number | null;
   totalSpUtilizationPercent: number | null;
+  /** true / false when the account has / has no RIs or Savings Plans; null when unknown. */
+  hasCommitments: boolean | null;
+  hasRi: boolean | null;
+  hasSp: boolean | null;
+  /** Utilization (how much of what was bought was used), distinct from coverage. */
+  riUtilizationPercent: number | null;
+  spUtilizationPercent: number | null;
+  /** A plain sentence when the figures could not be read. */
+  coverageError: string | null;
   riCoverages: RiCoverage[];
   spCoverages: SpCoverage[];
 }
@@ -34,6 +43,12 @@ export const useRispCoverage = (accountId: string | null, v2AccountId?: number |
     collectedAt: null,
     totalRiUtilizationPercent: null,
     totalSpUtilizationPercent: null,
+    hasCommitments: null,
+    hasRi: null,
+    hasSp: null,
+    riUtilizationPercent: null,
+    spUtilizationPercent: null,
+    coverageError: null,
     riCoverages: [],
     spCoverages: []
   });
@@ -58,6 +73,12 @@ export const useRispCoverage = (accountId: string | null, v2AccountId?: number |
         collectedAt: response.collected_at || null,
         totalRiUtilizationPercent: response.total_ri_utilization_percent ?? null,
         totalSpUtilizationPercent: response.total_sp_utilization_percent ?? null,
+        hasCommitments: response.has_commitments ?? null,
+        hasRi: response.has_ri ?? null,
+        hasSp: response.has_sp ?? null,
+        riUtilizationPercent: response.ri_utilization_percent ?? null,
+        spUtilizationPercent: response.sp_utilization_percent ?? null,
+        coverageError: response.coverage_error ?? null,
         riCoverages: (response.ri_coverages || []).map((item: any) => ({
           instanceType: item.instance_type || '',
           region: item.region || '',

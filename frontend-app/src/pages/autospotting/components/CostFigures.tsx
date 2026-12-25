@@ -3,6 +3,7 @@ import type { CostFigure, CostLedger, CostPeriod } from '../../../api/autospotti
 import { MoneyFigure } from './MoneyLabel';
 import { NOT_PRICED } from '../../../utils/formatMoney';
 import { MUTED } from './theme';
+import { CoverageNote, hasNoHours, NO_HOURS_TEXT } from './CoverageNote';
 
 export const PERIODS: { id: CostPeriod; label: string }[] = [
   { id: 'TODAY', label: 'Today' },
@@ -91,7 +92,16 @@ export const CostFigures: React.FC<CostFiguresProps> = ({ periods, currency = 'U
           </Cell>
           <Cell
             label="You save"
-            sub={priced ? (fig.savedPercent === null ? 'No usage in this period' : `${fig.savedPercent.toFixed(1)}% less than On-Demand`) : undefined}
+            sub={
+              priced ? (
+                <>
+                  {fig.savedPercent === null
+                    ? hasNoHours(fig) ? NO_HOURS_TEXT : 'No usage in this period'
+                    : `${fig.savedPercent.toFixed(1)}% less than On-Demand`}
+                  <CoverageNote fig={fig} />
+                </>
+              ) : undefined
+            }
           >
             {priced ? (
               <span className="text-emerald-700">
@@ -103,7 +113,7 @@ export const CostFigures: React.FC<CostFiguresProps> = ({ periods, currency = 'U
           </Cell>
         </dl>
       )}
-      {priced && reason && <p className={`mt-2 ${MUTED}`}>{reason}</p>}
+      {priced && reason && reason !== NO_HOURS_TEXT && <p className={`mt-2 ${MUTED}`}>{reason}</p>}
       <PausedSavingsNote names={paused} />
       <p className={`mt-3 ${MUTED}`}>{COST_EXPLANATION}</p>
       {ledger?.enabled && (

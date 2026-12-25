@@ -1,0 +1,8 @@
+{
+  "matcherId": "INSTANCE_LIMIT_EXCEEDED",
+  "failureClass": "OTHER",
+  "statusMessage": "You have requested more instances (5) than your current instance limit of 3 allows for the specified instance type. Launching EC2 instance failed.",
+  "reasonCode": "INSTANCE_LIMIT_EXCEEDED",
+  "bucket": "SETUP",
+  "note": "recorded-style fixture from the AWS Auto Scaling launch-failure troubleshooting page; replace with a real UAT sample when the owner can paste one"
+}

@@ -6,7 +6,11 @@ import software.amazon.awssdk.services.autoscaling.model.Activity;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -24,9 +28,12 @@ public class AwsLaunchEventRecorder {
 
     static final String SQL = "INSERT INTO spot_group_event"
             + " (provider, group_id, event_type, event_key, instance_id, instance_type, zone, lifecycle,"
-            + "  failure_class, occurred_at, source, recorded_at)"
-            + " VALUES ('AWS', ?, ?, ?, ?, NULL, ?, NULL, ?, ?, 'POLL', ?)"
-            + " ON CONFLICT (group_id, event_type, event_key) DO NOTHING";
+            + "  failure_class, failure_code, occurred_at, source, recorded_at)"
+            + " VALUES ('AWS', ?, ?, ?, ?, NULL, ?, NULL, ?, ?, ?, 'POLL', ?)"
+            // A re-poll fills the reason of a failure row recorded before the code existed (the 50-activity window).
+            + " ON CONFLICT (group_id, event_type, event_key) DO UPDATE"
+            + " SET failure_code = EXCLUDED.failure_code"
+            + " WHERE spot_group_event.failure_code IS NULL AND EXCLUDED.failure_code IS NOT NULL";
 
     private final JdbcTemplate jdbc;
 
@@ -34,8 +41,30 @@ public class AwsLaunchEventRecorder {
         this.jdbc = jdbc;
     }
 
-    /** Record the activities; returns the number of rows written (duplicates write none). */
+    /** What EC2 says about one instance; any field may be null. */
+    public record InstanceFact(String type, String lifecycle, String zone) {
+    }
+
+    /** Looks up EC2 facts by instance id. A failure is swallowed by the recorder, never by the lookup. */
+    @FunctionalInterface
+    public interface InstanceFactsLookup {
+        Map<String, InstanceFact> lookup(Collection<String> instanceIds);
+
+        InstanceFactsLookup NONE = ids -> Map.of();
+    }
+
+    /** Record the activities without EC2 facts (types stay null until a sweep fills them). */
     public int record(UUID groupId, List<Activity> activities, Instant now) {
+        return record(groupId, activities, now, InstanceFactsLookup.NONE);
+    }
+
+    /**
+     * Record the activities; returns the number of rows written (duplicates write none). A successful launch is
+     * written with the instance type, lifecycle and zone EC2 reports, so a short-lived instance or a group that no
+     * sweep reads any more is still priced. A failing lookup never fails the caller: the row is written without them.
+     */
+    public int record(UUID groupId, List<Activity> activities, Instant now, InstanceFactsLookup lookup) {
+        Map<String, InstanceFact> facts = factsFor(activities, lookup);
         int written = 0;
         for (Activity a : activities) {
             if (a.activityId() == null || a.startTime() == null) {
@@ -46,22 +75,46 @@ public class AwsLaunchEventRecorder {
                 continue;
             }
             String failureClass = null;
+            String failureCode = null;
             if ("LAUNCH_FAILED".equals(type)) {
-                failureClass = AwsSpotFailureMatcher.classify(a.statusMessage(), a.description()).name();
+                AwsLaunchFailureClassifier.Result r = AwsLaunchFailureClassifier.classify(a.statusMessage());
+                failureClass = r.failureClass().name();
+                failureCode = r.reasonCode();
             }
             String key = "REBALANCE_RECOMMENDATION".equals(type) ? "act:" + a.activityId() : a.activityId();
             String instanceId = instanceIdOf(a);
             String zone = a.details() == null ? null : zoneOf(a);
             if (InstanceEventSql.isInstanceEvent(type)) {
                 // One row per instance whichever of poll, event and sweep lands first (enriched in place).
-                written += InstanceEventSql.upsert(jdbc, groupId, type, key, instanceId, null, zone, null, failureClass,
+                InstanceFact f = instanceId == null ? null : facts.get(instanceId);
+                written += InstanceEventSql.upsert(jdbc, groupId, type, key, instanceId, f == null ? null : f.type(),
+                        zone != null || f == null ? zone : f.zone(), f == null ? null : f.lifecycle(), failureClass,
                         a.startTime(), "POLL", now);
                 continue;
             }
             written += jdbc.update(SQL, groupId, type, key, instanceId, zone,
-                    failureClass, Timestamp.from(a.startTime()), Timestamp.from(now));
+                    failureClass, failureCode, Timestamp.from(a.startTime()), Timestamp.from(now));
         }
         return written;
+    }
+
+    /** EC2 facts of the instances launched in these activities; empty when the lookup fails. */
+    static Map<String, InstanceFact> factsFor(List<Activity> activities, InstanceFactsLookup lookup) {
+        Set<String> ids = new LinkedHashSet<>();
+        for (Activity a : activities) {
+            if ("LAUNCH".equals(typeOf(a)) && instanceIdOf(a) != null) {
+                ids.add(instanceIdOf(a));
+            }
+        }
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        try {
+            Map<String, InstanceFact> found = lookup.lookup(ids);
+            return found == null ? Map.of() : found;
+        } catch (RuntimeException e) {
+            return Map.of(); // analytics must not fail a rollout; a sweep or a later poll fills the facts
+        }
     }
 
     /** The event type of an activity, or null when it is not an analytics event. */
@@ -76,8 +129,11 @@ public class AwsLaunchEventRecorder {
             if ("Successful".equals(code)) {
                 return "LAUNCH";
             }
-            if ("Failed".equals(code) || "Cancelled".equals(code)) {
+            if ("Failed".equals(code)) {
                 return "LAUNCH_FAILED";
+            }
+            if ("Cancelled".equals(code)) {
+                return "LAUNCH_CANCELLED"; // AWS cancelled the activity (a newer one replaced it): not a failure
             }
             return null;
         }

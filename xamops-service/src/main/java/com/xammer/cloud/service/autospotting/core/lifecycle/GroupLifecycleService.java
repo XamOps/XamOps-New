@@ -53,6 +53,8 @@ public class GroupLifecycleService {
 
     private static final Logger log = LoggerFactory.getLogger(GroupLifecycleService.class);
 
+    private static final java.util.Set<GroupState> LEAVES_FALLBACK = java.util.EnumSet.of(GroupState.ACTIVE,
+            GroupState.REVERTED, GroupState.UNMANAGED, GroupState.GONE);
     private final FencedTx fencedTx;
     private final SpotGroupLifecycleRepository lifecycle;
     private final AutoSpottingAuditWriter auditWriter;
@@ -202,13 +204,17 @@ public class GroupLifecycleService {
         }
 
         Instant effectiveAt = clamp(group.getId(), request.effectiveAt());
-
+        // A group that ends up outside fallback by any path but the fallback exit must not keep config_mode=FALLBACK
+        // or the old fallback fingerprint: DriftClassifier would compare the live config to that fingerprint and pause
+        // the group (DR2). The fallback exit passes MANAGED itself; PAUSED, DEGRADED and FALLBACK keep the stored mode.
+        boolean leavesFallback = request.configMode() == null && LEAVES_FALLBACK.contains(to);
+        ConfigMode mode = leavesFallback ? ConfigMode.MANAGED : request.configMode();
         int updated = request.writesDesiredConfig()
                 ? lifecycle.transitionWithConfig(group.getId(), from, expectedVersion, to,
-                        request.pauseReason(), request.pausedFromState(), request.configMode(), request.op(),
+                        request.pauseReason(), request.pausedFromState(), mode, request.op(),
                         effectiveAt, request.desiredConfig(), request.desiredFingerprint())
                 : lifecycle.transition(group.getId(), from, expectedVersion, to,
-                        request.pauseReason(), request.pausedFromState(), request.configMode(), request.op(),
+                        request.pauseReason(), request.pausedFromState(), mode, request.op(),
                         effectiveAt);
 
         if (updated == 0) {
@@ -216,6 +222,9 @@ public class GroupLifecycleService {
             return Result.STALE;
         }
 
+        if (leavesFallback) {
+            lifecycle.setFallbackFingerprint(group.getId(), null);
+        }
         Actor actor = request.actor();
         lifecycle.insertTransition(group.getId(), from, to, request.reason(),
                 actor.type().name(), actorId(actor), request.op(), effectiveAt, effectiveAt);

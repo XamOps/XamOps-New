@@ -35,17 +35,18 @@ public interface SpotGroupEventRepository extends JpaRepository<SpotGroupEvent, 
      * the type of the instance's LAUNCH row (an interruption carries only an instance id), and launches and launch
      * failures are counted only from the time XamOps managed the group (earliest confirmed, non-dry-run ENABLE or ADOPT
      * plan; a never-managed group counts none). Rows of {@code [groupId, eventType, instanceType, lifecycle,
-     * failureClass, count]}; the type stays null when no row records it.
+     * failureClass, count, failureCode]}; the type stays null when no row records it.
      */
     @Query(value = "SELECT e.group_id, e.event_type,"
             + " COALESCE(e.instance_type, (SELECT l.instance_type FROM spot_group_event l WHERE l.group_id = e.group_id"
             + "   AND l.event_type = 'LAUNCH' AND l.instance_id = e.instance_id AND l.instance_type IS NOT NULL"
-            + "   ORDER BY l.occurred_at DESC LIMIT 1)) AS itype, e.lifecycle, e.failure_class, count(*)"
+            + "   ORDER BY l.occurred_at DESC LIMIT 1)) AS itype, e.lifecycle, e.failure_class, count(*),"
+            + " e.failure_code"
             + " FROM spot_group_event e WHERE e.group_id IN (:groupIds) AND e.occurred_at >= :from AND e.occurred_at < :to"
             + " AND (e.event_type NOT IN ('LAUNCH', 'LAUNCH_FAILED') OR e.occurred_at >="
             + "   (SELECT min(p.confirmed_at) FROM spot_plan p WHERE p.group_id = e.group_id"
             + "    AND p.kind IN ('ENABLE', 'ADOPT') AND p.confirmed_at IS NOT NULL AND p.dry_run = false))"
-            + " GROUP BY e.group_id, e.event_type, itype, e.lifecycle, e.failure_class", nativeQuery = true)
+            + " GROUP BY e.group_id, e.event_type, itype, e.lifecycle, e.failure_class, e.failure_code", nativeQuery = true)
     List<Object[]> countByGroupAndResolvedType(@Param("groupIds") Collection<UUID> groupIds,
                                                @Param("from") Instant from, @Param("to") Instant to);
 

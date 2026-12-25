@@ -1132,8 +1132,7 @@ public class AwsSpotProvider implements SpotProvider {
                     health.put("placementScore", score);
                 }
             }
-            return new GroupStatus(true, status.liveFingerprint(), JSON.writeValueAsString(health),
-                    status.capacityJson(), status.foreignActivity());
+            return status.withHealth(JSON.writeValueAsString(health));
         } catch (JsonProcessingException | RuntimeException e) {
             return status; // the signals are an addition: the base status stands
         }

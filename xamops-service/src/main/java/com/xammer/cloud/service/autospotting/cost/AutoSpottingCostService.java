@@ -75,7 +75,14 @@ public class AutoSpottingCostService {
     private static final BigDecimal MS_PER_HOUR = BigDecimal.valueOf(3_600_000L);
     private static final int MONEY_SCALE = 4;
 
+    /**
+     * The least share of a group's recorded hours that must be priceable for the group to be priced from them
+     * (D1 of the Part A plan, an amendment to PD-21). 0 prices a group from any priceable hour and shows the
+     * coverage; 100 restores all-or-nothing.
+     */
+    static final BigDecimal MIN_COVERAGE_PERCENT = BigDecimal.ZERO;
     private final SpotGroupRepository groups;
+    private final ManagedSinceReader managedSince;
     private final InstanceIntervalReader intervals;
     private final List<EstimatePriceService> priceServices;
     private final SavingsLedgerReadService ledger;
@@ -87,16 +94,19 @@ public class AutoSpottingCostService {
             .maximumSize(500).build();
 
     @Autowired
-    public AutoSpottingCostService(SpotGroupRepository groups, InstanceIntervalReader intervals,
+    public AutoSpottingCostService(SpotGroupRepository groups, ManagedSinceReader managedSince,
+                                   InstanceIntervalReader intervals,
                                    List<EstimatePriceService> priceServices, SavingsLedgerReadService ledger,
                                    LedgerGate gate, @Qualifier("objectMapper") ObjectMapper mapper) {
-        this(groups, intervals, priceServices, ledger, gate, mapper, Clock.systemUTC(), PRICING_BUDGET);
+        this(groups, managedSince, intervals, priceServices, ledger, gate, mapper, Clock.systemUTC(), PRICING_BUDGET);
     }
 
-    AutoSpottingCostService(SpotGroupRepository groups, InstanceIntervalReader intervals,
+    AutoSpottingCostService(SpotGroupRepository groups, ManagedSinceReader managedSince,
+                            InstanceIntervalReader intervals,
                             List<EstimatePriceService> priceServices, SavingsLedgerReadService ledger,
                             LedgerGate gate, ObjectMapper mapper, Clock clock, Duration budget) {
         this.groups = groups;
+        this.managedSince = managedSince;
         this.intervals = intervals;
         this.priceServices = priceServices;
         this.ledger = ledger;
@@ -140,12 +150,9 @@ public class AutoSpottingCostService {
         windows.put(CostViewDto.MONTH_TO_DATE, new Window(monthStart, now, false));
         windows.put(CostViewDto.PROJECTED_MONTH, new Window(monthStart, monthEnd, true));
 
-        List<SpotGroup> all = managedGroups(account);
-        List<Interval> rows = all.isEmpty() ? List.of() : intervals.read(account.getId(), monthStart, monthEnd);
-        Map<UUID, List<Interval>> byGroup = new HashMap<>();
-        for (Interval i : rows) {
-            byGroup.computeIfAbsent(i.groupId(), k -> new ArrayList<>()).add(i);
-        }
+        Universe universe = universe(account, monthStart, monthEnd);
+        List<SpotGroup> all = universe.groups();
+        Map<UUID, List<Interval>> byGroup = universe.byGroup();
 
         // Price every distinct key once, in parallel, under one budget.
         Map<UUID, Platform> platforms = new HashMap<>();
@@ -154,11 +161,9 @@ public class AutoSpottingCostService {
 
         List<GroupCost> out = new ArrayList<>();
         List<Unpriced> unpriced = new ArrayList<>();
-        Map<String, List<Figure>> pricedByPeriod = new LinkedHashMap<>();
-        Map<String, Integer> unpricedByPeriod = new HashMap<>();
-        Map<String, String> firstReason = new HashMap<>();
+        Map<String, List<Figure>> figuresByPeriod = new LinkedHashMap<>();
         for (String period : windows.keySet()) {
-            pricedByPeriod.put(period, new ArrayList<>());
+            figuresByPeriod.put(period, new ArrayList<>());
         }
         for (SpotGroup g : all) {
             Map<String, Figure> periods = new LinkedHashMap<>();
@@ -166,14 +171,9 @@ public class AutoSpottingCostService {
                 Figure f = figure(g, byGroup.getOrDefault(g.getId(), List.of()), platforms.get(g.getId()), quotes,
                         w.getValue(), now);
                 periods.put(w.getKey(), f);
-                if (CostViewDto.PRICED.equals(f.status())) {
-                    pricedByPeriod.get(w.getKey()).add(f);
-                } else {
-                    unpricedByPeriod.merge(w.getKey(), 1, Integer::sum);
-                    firstReason.putIfAbsent(w.getKey(), f.reason());
-                }
+                figuresByPeriod.get(w.getKey()).add(f);
             }
-            out.add(new GroupCost(g.getId(), g.getGroupKey(), periods));
+            out.add(new GroupCost(g.getId(), g.getGroupKey(), periods, g.getState() == GroupState.GONE));
             Figure mtd = periods.get(CostViewDto.MONTH_TO_DATE);
             if (!CostViewDto.PRICED.equals(mtd.status())) {
                 unpriced.add(new Unpriced(g.getId(), g.getGroupKey(), mtd.reason()));
@@ -181,23 +181,38 @@ public class AutoSpottingCostService {
         }
         Map<String, Figure> accountFigures = new LinkedHashMap<>();
         for (String period : windows.keySet()) {
-            accountFigures.put(period, sum(all.size(), pricedByPeriod.get(period),
-                    unpricedByPeriod.getOrDefault(period, 0), firstReason.get(period), now));
+            accountFigures.put(period, sum(all.size(), figuresByPeriod.get(period), now));
         }
         return new CostViewDto(BILLING_CURRENCY, CostViewDto.ESTIMATE, now, accountFigures, out, unpriced,
                 ledgerBlock(account, monthStart, monthEnd));
     }
 
-    /**
-     * The account's groups XamOps manages or managed. A group back in UNMANAGED (enable dropped or undone) is not
-     * AutoSpotting's: it saves nothing here, is not listed and is not in the account sum, even if a plan was once
-     * confirmed for it (its intervals are not capped at that state).
-     */
-    private List<SpotGroup> managedGroups(CloudAccount account) {
-        return groups.findByCloudAccountId(account.getId()).stream()
-                .filter(g -> g.getState() != GroupState.UNMANAGED)
-                .toList();
+    private record Universe(List<SpotGroup> groups, Map<UUID, List<Interval>> byGroup) {
     }
+    /**
+     * The one set of groups every figure of the account is built from: groups with a confirmed ENABLE or ADOPT plan
+     * that are not back in UNMANAGED (enable dropped or undone: it saves nothing and is not AutoSpotting's), with
+     * their intervals. A group that left AWS or was reverted (GONE, REVERTED, FAILED) is kept only while it has
+     * hours in the window, so what it saved while it ran still counts and a removed group with nothing to show does
+     * not inflate the "not priced" count. A row that was never managed is never a group here.
+     */
+    private Universe universe(CloudAccount account, Instant from, Instant to) {
+        List<SpotGroup> candidates = groups.findByCloudAccountId(account.getId()).stream()
+                .filter(g -> g.getState() != GroupState.UNMANAGED).toList();
+        Map<UUID, Instant> managed = candidates.isEmpty() ? Map.of()
+                : managedSince.forGroups(candidates.stream().map(SpotGroup::getId).toList());
+        List<SpotGroup> ever = candidates.stream().filter(g -> managed.containsKey(g.getId())).toList();
+        Map<UUID, List<Interval>> byGroup = new HashMap<>();
+        if (!ever.isEmpty()) {
+            for (Interval i : intervals.read(account.getId(), from, to)) {
+                byGroup.computeIfAbsent(i.groupId(), k -> new ArrayList<>()).add(i);
+            }
+        }
+        List<SpotGroup> kept = ever.stream().filter(g -> (g.getState() == null || !LEFT.contains(g.getState()))
+                || !byGroup.getOrDefault(g.getId(), List.of()).isEmpty()).toList();
+        return new Universe(kept, byGroup);
+    }
+    private static final Set<GroupState> LEFT = Set.of(GroupState.GONE, GroupState.REVERTED, GroupState.FAILED);
     private Set<PriceKey> priceKeys(List<SpotGroup> all, Map<UUID, List<Interval>> byGroup,
                                     Map<UUID, Platform> platforms) {
         Set<PriceKey> keys = new LinkedHashSet<>();
@@ -240,38 +255,31 @@ public class AutoSpottingCostService {
     private CostViewDto.Range computeRange(CloudAccount account, Instant from, Instant to) {
         Instant now = clock.instant();
         Instant end = to.isAfter(now) ? now : to;
-        List<SpotGroup> all = managedGroups(account);
+        Universe universe = universe(account, from, end);
+        List<SpotGroup> all = universe.groups();
         if (all.isEmpty()) {
             return new CostViewDto.Range(CostViewDto.NOT_PRICED, CostViewDto.ESTIMATE, "No managed groups", null, null,
                     null, null, List.of());
         }
-        List<Interval> rows = intervals.read(account.getId(), from, end);
-        Map<UUID, List<Interval>> byGroup = new HashMap<>();
-        for (Interval i : rows) {
-            byGroup.computeIfAbsent(i.groupId(), k -> new ArrayList<>()).add(i);
-        }
+        Map<UUID, List<Interval>> byGroup = universe.byGroup();
         Map<UUID, Platform> platforms = new HashMap<>();
         Map<PriceKey, Quote> quotes = price(account, priceKeys(all, byGroup, platforms));
         Window whole = new Window(from, end, false);
         List<SpotGroup> priced = new ArrayList<>();
-        String firstReason = null;
-        int left = 0;
+        List<Figure> wholeFigures = new ArrayList<>();
         for (SpotGroup g : all) {
             Figure f = figure(g, byGroup.getOrDefault(g.getId(), List.of()), platforms.get(g.getId()), quotes, whole, now);
+            wholeFigures.add(f);
             if (CostViewDto.PRICED.equals(f.status())) {
                 priced.add(g);
-            } else {
-                left++;
-                firstReason = firstReason == null ? f.reason() : firstReason;
             }
         }
-        if (priced.isEmpty()) {
-            return new CostViewDto.Range(CostViewDto.NOT_PRICED, CostViewDto.ESTIMATE, firstReason, null, null, null,
-                    null, List.of());
+        Figure account0 = sum(all.size(), wholeFigures, now);
+        if (!CostViewDto.PRICED.equals(account0.status())) {
+            return new CostViewDto.Range(CostViewDto.NOT_PRICED, CostViewDto.ESTIMATE, account0.reason(), null, null,
+                    null, null, List.of());
         }
         List<CostViewDto.CostDay> days = new ArrayList<>();
-        BigDecimal od = BigDecimal.ZERO;
-        BigDecimal pay = BigDecimal.ZERO;
         for (Instant d = from; d.isBefore(end); d = d.plus(Duration.ofDays(1))) {
             Instant dEnd = d.plus(Duration.ofDays(1));
             Window w = new Window(d, dEnd.isAfter(end) ? end : dEnd, false);
@@ -284,16 +292,14 @@ public class AutoSpottingCostService {
                     dPay = dPay.add(new BigDecimal(f.youPay().amount()));
                 }
             }
-            od = od.add(dOd);
-            pay = pay.add(dPay);
             days.add(new CostViewDto.CostDay(d.toString().substring(0, 10), money(dOd.setScale(MONEY_SCALE, RoundingMode.HALF_UP)),
                     money(dPay.setScale(MONEY_SCALE, RoundingMode.HALF_UP)),
                     money(dOd.subtract(dPay).setScale(MONEY_SCALE, RoundingMode.HALF_UP))));
         }
-        Figure total = priced(od, pay, left == 0 ? null : left + " group" + (left == 1 ? "" : "s")
-                + " not priced and left out", now);
+        Figure total = account0;
         return new CostViewDto.Range(CostViewDto.PRICED, CostViewDto.ESTIMATE, total.reason(), total.onDemandCost(),
-                total.youPay(), total.saved(), total.savedPercent(), days);
+                total.youPay(), total.saved(), total.savedPercent(), days, total.coveragePercent(),
+                total.pricedHours(), total.totalHours());
     }
     private static boolean isSpot(Interval i) {
         return "spot".equalsIgnoreCase(i.lifecycle());
@@ -396,8 +402,13 @@ public class AutoSpottingCostService {
         if (g.getProvider() != Provider.AWS) {
             return notPriced(GCP_REASON, now);
         }
+        BigDecimal total = BigDecimal.ZERO;
+        for (Interval i : list) {
+            total = total.add(hours(i, w, now));
+        }
         BigDecimal onDemand = BigDecimal.ZERO;
         BigDecimal pay = BigDecimal.ZERO;
+        BigDecimal pricedHours = BigDecimal.ZERO;
         String region = regionOf(g);
         int noType = 0;
         int noLifecycle = 0;
@@ -407,7 +418,7 @@ public class AutoSpottingCostService {
                 continue;
             }
             if (region == null || platform == null || platform == Platform.UNKNOWN) {
-                return notPriced("Platform unknown", now);
+                return notPriced("Platform unknown", total, now);
             }
             if (i.type() == null) {
                 noType++;
@@ -419,62 +430,107 @@ public class AutoSpottingCostService {
             }
             Quote od = quotes.get(new PriceKey(region, null, i.type(), platform, "Shared"));
             if (od == null || od.rate() == null) {
-                return notPriced(od == null ? "Pricing unavailable" : od.reason(), now);
+                return notPriced(od == null ? "Pricing unavailable" : od.reason(), total, now);
             }
-            onDemand = onDemand.add(h.multiply(od.rate()));
+            BigDecimal odCost = h.multiply(od.rate());
+            BigDecimal payCost;
             if (isSpot(i)) {
                 if (i.zone() == null) {
-                    return notPriced("Zone unknown for " + i.instanceId(), now);
+                    return notPriced("Zone unknown for " + i.instanceId(), total, now);
                 }
                 Quote sp = quotes.get(new PriceKey(region, i.zone(), i.type(), platform, "Shared"));
                 if (sp == null || sp.rate() == null) {
-                    return notPriced(sp == null ? "Pricing unavailable" : sp.reason(), now);
+                    return notPriced(sp == null ? "Pricing unavailable" : sp.reason(), total, now);
                 }
-                pay = pay.add(h.multiply(sp.rate()));
+                payCost = h.multiply(sp.rate());
             } else {
-                pay = pay.add(h.multiply(od.rate()));
+                payCost = odCost;
             }
+            onDemand = onDemand.add(odCost);
+            pay = pay.add(payCost);
+            pricedHours = pricedHours.add(h);
         }
-        if (noType > 0 || noLifecycle > 0) {
-            // All or nothing (PD-21): one unpriceable instance makes the group NOT_PRICED, never a partial sum.
-            return notPriced(noType > 0
+        int unknown = noType + noLifecycle;
+        if (unknown > 0) {
+            // The instances whose type or lifecycle was never recorded cannot be priced and are not guessed. The group
+            // is priced from the hours that can be, and the coverage says how many that is (D1, amends PD-21).
+            String why = noType > 0
                     ? noType + " instance" + (noType == 1 ? "" : "s") + " with no recorded type"
-                    : noLifecycle + " instance" + (noLifecycle == 1 ? "" : "s") + " with no recorded Spot or On-Demand",
-                    now);
+                    : noLifecycle + " instance" + (noLifecycle == 1 ? "" : "s") + " with no recorded Spot or On-Demand";
+            BigDecimal coverage = percent(pricedHours, total);
+            if (pricedHours.signum() == 0 || coverage.compareTo(MIN_COVERAGE_PERCENT) < 0) {
+                return notPriced(why, total, now);
+            }
+            return priced(onDemand, pay, why + ", left out of the estimate", now, pricedHours, total);
         }
-        return priced(onDemand, pay, null, now);
+        return priced(onDemand, pay, total.signum() == 0 ? NO_HOURS : null, now, pricedHours, total);
     }
-
-    private Figure sum(int groupCount, List<Figure> priced, int unpricedCount, String firstReason, Instant now) {
+    static final String NO_HOURS = "No instance-hours recorded yet";
+    private static BigDecimal percent(BigDecimal part, BigDecimal whole) {
+        return whole.signum() == 0 ? null
+                : part.multiply(BigDecimal.valueOf(100)).divide(whole, 1, RoundingMode.HALF_UP);
+    }
+    /**
+     * The account figure from every group's figure of one period. PRICED from the priced groups' hours, with the
+     * coverage of all recorded hours; NOT_PRICED when no hours could be priced although hours exist (a priced zero
+     * must never sit next to a group that holds all the hours); PRICED with {@link #NO_HOURS} when no group has any.
+     */
+    private Figure sum(int groupCount, List<Figure> figures, Instant now) {
         if (groupCount == 0) {
             return notPriced("No managed groups", now);
         }
-        if (priced.isEmpty()) {
-            return notPriced(firstReason, now);
+        List<Figure> priced = figures.stream().filter(f -> CostViewDto.PRICED.equals(f.status())).toList();
+        int unpricedCount = figures.size() - priced.size();
+        String firstReason = figures.stream().filter(f -> !CostViewDto.PRICED.equals(f.status()))
+                .map(Figure::reason).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        BigDecimal totalHours = BigDecimal.ZERO;
+        for (Figure f : figures) {
+            totalHours = totalHours.add(f.totalHours() == null ? BigDecimal.ZERO : f.totalHours());
         }
+        BigDecimal pricedHours = BigDecimal.ZERO;
         BigDecimal od = BigDecimal.ZERO;
         BigDecimal pay = BigDecimal.ZERO;
         for (Figure f : priced) {
             od = od.add(new BigDecimal(f.onDemandCost().amount()));
             pay = pay.add(new BigDecimal(f.youPay().amount()));
+            pricedHours = pricedHours.add(f.pricedHours() == null ? BigDecimal.ZERO : f.pricedHours());
+        }
+        if (priced.isEmpty() || (pricedHours.signum() == 0 && totalHours.signum() > 0)) {
+            return notPriced(firstReason == null ? "No instance-hours could be priced" : firstReason, totalHours, now);
         }
         String note = unpricedCount == 0 ? null : unpricedCount + " group" + (unpricedCount == 1 ? "" : "s")
                 + " not priced and left out";
-        return priced(od, pay, note, now);
+        if (totalHours.signum() == 0 && note == null) {
+            note = NO_HOURS;
+        }
+        return priced(od, pay, note, now, pricedHours, totalHours);
     }
 
     private static Figure priced(BigDecimal onDemand, BigDecimal pay, String note, Instant now) {
+        return priced(onDemand, pay, note, now, null, null);
+    }
+    private static Figure priced(BigDecimal onDemand, BigDecimal pay, String note, Instant now,
+                                 BigDecimal pricedHours, BigDecimal totalHours) {
         BigDecimal od = onDemand.setScale(MONEY_SCALE, RoundingMode.HALF_UP);
         BigDecimal paid = pay.setScale(MONEY_SCALE, RoundingMode.HALF_UP);
         BigDecimal saved = od.subtract(paid);
         BigDecimal pct = od.signum() == 0 ? null
                 : saved.multiply(BigDecimal.valueOf(100)).divide(od, 1, RoundingMode.HALF_UP);
         return new Figure(CostViewDto.PRICED, CostViewDto.ESTIMATE, note, money(od), money(paid), money(saved), pct,
-                now);
+                now, totalHours == null ? null : percent(pricedHours, totalHours), hoursOf(pricedHours),
+                hoursOf(totalHours));
     }
 
+    private static BigDecimal hoursOf(BigDecimal h) {
+        return h == null ? null : h.setScale(2, RoundingMode.HALF_UP);
+    }
     private static Figure notPriced(String reason, Instant now) {
-        return new Figure(CostViewDto.NOT_PRICED, CostViewDto.ESTIMATE, reason, null, null, null, null, now);
+        return notPriced(reason, null, now);
+    }
+    private static Figure notPriced(String reason, BigDecimal totalHours, Instant now) {
+        return new Figure(CostViewDto.NOT_PRICED, CostViewDto.ESTIMATE, reason, null, null, null, null, now,
+                totalHours == null || totalHours.signum() == 0 ? null : BigDecimal.ZERO.setScale(1),
+                totalHours == null ? null : BigDecimal.ZERO.setScale(2), hoursOf(totalHours));
     }
 
     private static Money money(BigDecimal v) {

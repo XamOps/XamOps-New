@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import KpiStrip, { summarizeSavings } from '../KpiStrip';
 import { row } from '../../__tests__/helpers';
-import { costView, periods, pricedFigure, unpricedFigure } from './costFixture';
+import { costView, coveredFigure, periods, pricedFigure, unpricedFigure } from './costFixture';
 
 describe('KpiStrip savings summary', () => {
   it('is one summary: what you save, what you pay against On-Demand, a forecast and the ledger', () => {
@@ -110,5 +110,30 @@ describe('KpiStrip savings summary', () => {
     rerender(<KpiStrip rows={[row({ state: 'ACTIVE', managed: true, })]} partial={false} cost={{ data: costView() }} period="TODAY" onPeriodChange={p => seen.push(p)} />);
     expect(screen.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('USD 0.72')).toBeInTheDocument();
+  });
+  it('shows the coverage of the estimate and the no-hours text instead of "No usage"', () => {
+    const v = costView();
+    v.account.MONTH_TO_DATE = coveredFigure('40.00', '18.40', '21.60', 54, 75, 100);
+    const { rerender } = render(<KpiStrip rows={[row({ state: 'ACTIVE', managed: true })]} partial={false} cost={{ data: v }} />);
+    expect(screen.getByTestId('coverage-note')).toHaveTextContent('Based on 75% of recorded hours');
+    v.account.MONTH_TO_DATE = coveredFigure('0', '0', '0', null, null, 0, 'No instance-hours recorded yet');
+    rerender(<KpiStrip rows={[row({ state: 'ACTIVE', managed: true })]} partial={false} cost={{ data: v }} />);
+    expect(screen.getByText('No instance-hours recorded yet')).toBeInTheDocument();
+    expect(screen.queryByText('No usage in this period')).not.toBeInTheDocument();
+  });
+  it('leaves removed groups out of the count and the totals', () => {
+    const rows = [
+      row({ id: 'g-1', name: 'live', state: 'ACTIVE', managed: true, monthlySavings: 10 }),
+      row({ id: 'g-9', name: 'gone', state: 'GONE', managed: true, removedFromAws: true, monthlySavings: null }),
+    ];
+    expect(summarizeSavings(rows).total).toBe(10);
+    render(<KpiStrip rows={rows} partial={false} />);
+    expect(screen.getByText('1 group')).toBeInTheDocument();
+  });
+  it('F9: a group paused from fallback saves USD 0 and is left out of the total', () => {
+    const rows = [
+      row({ id: 'g-1', name: 'sf', state: 'PAUSED', managed: true, monthlySavings: 29.86, stateView: { state: 'PAUSED', configMode: 'MANAGED', inFallback: true, pausedFromState: 'FALLBACK', pauseReason: 'DRIFT', lastOperationId: null } }),
+    ];
+    expect(summarizeSavings(rows)).toEqual({ total: 0, unpriced: 0, paused: 1, expectedPaused: 29.86 });
   });
 });

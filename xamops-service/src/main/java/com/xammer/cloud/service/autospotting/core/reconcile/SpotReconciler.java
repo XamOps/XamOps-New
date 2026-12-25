@@ -287,10 +287,19 @@ public class SpotReconciler {
             return;
         }
 
+        // A new group that reuses the old one's name: the old row is GONE at once, the new one starts unmanaged (F-UAT-01).
+        GroupRecreation.Verdict recreation = GroupRecreation.check(group, status);
+        if (recreation == GroupRecreation.Verdict.RECREATED) {
+            markGone(handle, group, "GROUP_RECREATED");
+            return;
+        }
+        if (recreation == GroupRecreation.Verdict.STORE_ID) {
+            reconcilerStore.setStableIdIfAbsent(group.getId(), status.stableId(), now);
+        }
         // Step 3: GONE (DR-7) and drift (§5.2).
         GoneDetector.Verdict gone = goneDetector.check(group, status, permissionError);
         if (gone == GoneDetector.Verdict.GONE) {
-            markGone(handle, group);
+            markGone(handle, group, "GROUP_DELETED");
             return;
         }
         if (gone == GoneDetector.Verdict.NOT_FOUND_FIRST) {
@@ -390,7 +399,7 @@ public class SpotReconciler {
                     // GONE here only if the provider decided it off a prior NOT_FOUND; the DR-7 two-sweep
                     // rule is enforced by GoneDetector above, so reconcile MARK_GONE is advisory.
                     if (goneDetector.check(group, status, false) == GoneDetector.Verdict.GONE) {
-                        markGone(handle, group);
+                        markGone(handle, group, "GROUP_DELETED");
                     }
                 }
                 case MARK_DEGRADED -> transitionIfAllowed(handle, group, GroupState.DEGRADED, "HEALTH_DEGRADED");
@@ -425,9 +434,9 @@ public class SpotReconciler {
         }
     }
 
-    private void markGone(LeaseHandle handle, SpotGroup group) {
+    private void markGone(LeaseHandle handle, SpotGroup group, String reason) {
         try {
-            lifecycle.transition(handle, group, TransitionRequest.of(GroupState.GONE, "GROUP_DELETED",
+            lifecycle.transition(handle, group, TransitionRequest.of(GroupState.GONE, reason,
                     Actor.system(), group.getCurrentOperationId(), Instant.now()));
             failInFlightOp(group);
         } catch (IllegalArgumentException forbidden) {

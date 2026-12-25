@@ -1,0 +1,8 @@
+{
+  "matcherId": "SECURITY_GROUP_NOT_FOUND",
+  "failureClass": "OTHER",
+  "statusMessage": "The security group 'sg-0123456789abcdef0' does not exist in VPC 'vpc-0abc1234'. Launching EC2 instance failed.",
+  "reasonCode": "SECURITY_GROUP_NOT_FOUND",
+  "bucket": "SETUP",
+  "note": "recorded-style fixture from the AWS Auto Scaling launch-failure troubleshooting page; replace with a real UAT sample when the owner can paste one"
+}

@@ -65,9 +65,11 @@ describe('CommitmentsView', () => {
       { match: /\/accounts\/7\/commitments\/settings$/, responses: [{ body: { respectRiSpCommitments: true, riSpUtilizationThreshold: 75 } }] },
     ]);
     renderWithProviders(<CommitmentsView accountId={7} />, '/autospotting?view=commitments');
-    expect(await screen.findByText('Utilization: 78.5%')).toBeInTheDocument();
-    expect(screen.getByText('Utilization: 85.2%')).toBeInTheDocument();
-    expect(screen.queryByText(/Utilization: 0\.0%/)).not.toBeInTheDocument();
+    expect(await screen.findByText('78.5%')).toBeInTheDocument();
+    expect(screen.getByText('85.2%')).toBeInTheDocument();
+    expect(screen.queryByText(/0\.0%/)).not.toBeInTheDocument();
+    // coverage is labelled as coverage; "Utilization" is not used for it
+    expect(screen.queryByText(/Utilization:/)).not.toBeInTheDocument();
   });
   it('shows Not available when the backend sends no utilization', async () => {
     installFetch([
@@ -75,7 +77,48 @@ describe('CommitmentsView', () => {
       { match: /\/accounts\/7\/commitments\/settings$/, responses: [{ body: { respectRiSpCommitments: true, riSpUtilizationThreshold: 75 } }] },
     ]);
     renderWithProviders(<CommitmentsView accountId={7} />, '/autospotting?view=commitments');
-    expect((await screen.findAllByText('Utilization: Not available')).length).toBe(2);
+    expect((await screen.findAllByText('Not available')).length).toBe(2);
     expect(screen.queryByText(/0\.0%/)).not.toBeInTheDocument();
+  });
+  const withCommitments = { ...coverage, has_commitments: true, has_ri: true, has_sp: true, ri_utilization_percent: 70, sp_utilization_percent: 90 };
+  it('shows no waste or strategy card, and says so, when the account has no RIs or Savings Plans', async () => {
+    installFetch([
+      { match: /\/accounts\/7\/commitments\/coverage$/, responses: [{ body: { collected_at: '2026-11-17T10:00:00Z', has_commitments: false, has_ri: false, has_sp: false } }] },
+      { match: /\/accounts\/7\/commitments\/settings$/, responses: [{ body: { respectRiSpCommitments: true, riSpUtilizationThreshold: 75 } }] },
+    ]);
+    renderWithProviders(<CommitmentsView accountId={7} accountLabel="NK8" />, '/autospotting?view=commitments');
+    expect(await screen.findByText('No Reserved Instances or Savings Plans found in this account.')).toBeInTheDocument();
+    expect(screen.queryByText('Commitment Waste')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unused RIs/)).not.toBeInTheDocument();
+    expect(screen.queryByText('AutoSpotting Strategy')).not.toBeInTheDocument();
+    expect(screen.queryByText(/100\.0%/)).not.toBeInTheDocument();
+  });
+  it('shows the account name, never N/A', async () => {
+    installFetch([
+      { match: /\/accounts\/7\/commitments\/coverage$/, responses: [{ body: withCommitments }] },
+      { match: /\/accounts\/7\/commitments\/settings$/, responses: [{ body: { respectRiSpCommitments: false, riSpUtilizationThreshold: 90 } }] },
+    ]);
+    renderWithProviders(<CommitmentsView accountId={7} accountLabel="NK8" />, '/autospotting?view=commitments');
+    expect(await screen.findByText('Account: NK8')).toBeInTheDocument();
+    expect(screen.queryByText(/N\/A/)).not.toBeInTheDocument();
+  });
+  it('the strategy follows the toggle: off ignores commitments; on (before saving) uses the threshold', async () => {
+    installFetch([
+      { match: /\/accounts\/7\/commitments\/coverage$/, responses: [{ body: withCommitments }] },
+      { match: /\/accounts\/7\/commitments\/settings$/, responses: [{ body: { respectRiSpCommitments: false, riSpUtilizationThreshold: 95 } }] },
+    ]);
+    renderWithProviders(<CommitmentsView accountId={7} accountLabel="NK8" />, '/autospotting?view=commitments');
+    expect(await screen.findByTestId('risp-strategy')).toHaveTextContent('Respect RI/SP is off. Spot is used whatever your commitments cover.');
+    await userEvent.click(screen.getByRole('switch'));
+    // average of 78.5 and 85.2 is about 81.8, below the 95% threshold
+    expect(screen.getByTestId('risp-strategy')).toHaveTextContent('Respect RI/SP is on at 95%. Your RI and SP figures average 81.8%, below it, so On-Demand is used');
+  });
+  it('shows unused RIs from the real utilization, not from coverage', async () => {
+    installFetch([
+      { match: /\/accounts\/7\/commitments\/coverage$/, responses: [{ body: withCommitments }] },
+      { match: /\/accounts\/7\/commitments\/settings$/, responses: [{ body: { respectRiSpCommitments: false, riSpUtilizationThreshold: 90 } }] },
+    ]);
+    renderWithProviders(<CommitmentsView accountId={7} />, '/autospotting?view=commitments');
+    expect(await screen.findByText('30.0%')).toBeInTheDocument(); // 100 - 70 utilization
   });
 });

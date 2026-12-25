@@ -178,7 +178,9 @@ class GroupControllerTest {
 
         GroupDetailDto dto = controller.detail(ACCOUNT_ID, id, user).getBody();
 
-        assertThat(dto.group()).isSameAs(head);
+        // the head is the cloud row with the spine row's state laid over it: one source of truth for the state
+        assertThat(dto.group()).isEqualTo(head.withState(g));
+        assertThat(dto.group().stateView()).isNotNull();
         assertThat(dto.currentConfig().path("launchTemplate").path("id").asText()).isEqualTo("lt-1");
         assertThat(dto.configMode()).isEqualTo("MANAGED");
         assertThat(dto.transitions()).hasSize(1);

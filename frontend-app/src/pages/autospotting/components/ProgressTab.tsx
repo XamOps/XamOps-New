@@ -1,3 +1,4 @@
+import { isOperationOver } from './groupState';
 import React, { useEffect, useRef, useState } from 'react';
 import { useOperation } from '../../../hooks/autospotting/useOperation';
 import type { Operation } from '../../../api/autospottingApi';
@@ -71,9 +72,10 @@ interface ProgressTabProps {
   operationId: string | null;
   adapter: ProviderAdapter;
   onViewAudit?: () => void;
+  /** The group's state; a finished operation then reads "Last operation: ..." unless the group is still changing. */
+  groupState?: string | null;
 }
-
-export const ProgressTab: React.FC<ProgressTabProps> = ({ accountId, operationId, adapter, onViewAudit }) => {
+export const ProgressTab: React.FC<ProgressTabProps> = ({ accountId, operationId, adapter, onViewAudit, groupState }) => {
   const { data: op, isError, terminal } = useOperation(accountId, operationId);
   const lastChange = useRef<{ progress: string | null; at: number }>({ progress: null, at: Date.now() });
   const [now, setNow] = useState(() => Date.now());
@@ -124,7 +126,11 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ accountId, operationId
         {announcement}
       </div>
       <div className="flex items-center gap-2">
-        <span className="font-semibold">{operationHeadline(op)}</span>
+        <span className="font-semibold">
+          {isOperationOver(op.status) && groupState != null && groupState !== 'APPLYING' && groupState !== 'REVERTING'
+            ? `Last operation: ${operationHeadline(op)}`
+            : operationHeadline(op)}
+        </span>
         {op.dryRun && (
           <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
             Dry run

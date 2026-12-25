@@ -141,10 +141,14 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     transitions: [],
     currentOperation: null,
   };
-  const drift = row.state === 'PAUSED' && (effective.driftStatus === 'DRIFT' || effective.lastErrorCode === 'DRIFT');
-  const actions = actionsFor(row, { v2MutationsEnabled: providerCfg?.v2MutationsEnabled ?? false, drift });
+  // The detail reads the spine row fresh; the list row can be a minute old. The drawer shows the fresher state.
+  const shown: GroupRow = detail?.group.stateView
+    ? { ...row, state: detail.group.state, stateView: detail.group.stateView ?? row.stateView, removedFromAws: detail.group.removedFromAws ?? row.removedFromAws }
+    : row;
+  const drift = shown.state === 'PAUSED' && (effective.driftStatus === 'DRIFT' || effective.lastErrorCode === 'DRIFT');
+  const actions = actionsFor(shown, { v2MutationsEnabled: providerCfg?.v2MutationsEnabled ?? false, drift });
   const operationId = activeOperationId ?? effective.currentOperation?.operationId ?? null;
-  const showError = row.state === 'FAILED' || drift;
+  const showError = shown.state === 'FAILED' || drift;
   const tabs = TABS.filter(t => t.id !== 'instances' || adapter.supportsInstances);
 
   return (
@@ -153,7 +157,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
         <div className="min-w-0">
           <h2 id={titleId} className="break-words text-[16px] font-semibold">{row.name}</h2>
           <div className="mt-1.5">
-            <StateBadge row={row} />
+            <StateBadge row={shown} />
           </div>
         </div>
         <button
@@ -256,6 +260,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             operationId={operationId}
             adapter={adapter}
             onViewAudit={() => onTab('audit')}
+            groupState={effective.group.stateView?.state ?? effective.group.state}
           />
         )}
         {tab === 'history' && <HistoryTab detail={effective} />}

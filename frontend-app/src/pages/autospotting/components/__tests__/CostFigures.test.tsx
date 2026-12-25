@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CostFigures, { COST_EXPLANATION } from '../CostFigures';
 import { MONEY_LABELS } from '../MoneyLabel';
-import { costView, periods, pricedFigure, unpricedFigure } from './costFixture';
+import { costView, coveredFigure, periods, pricedFigure, unpricedFigure } from './costFixture';
 
 describe('CostFigures', () => {
   it('shows the three labelled numbers for the month so far with the Estimate label and the explanation', () => {
@@ -76,5 +76,22 @@ describe('CostFigures', () => {
   it('F9: names the paused groups and says they save USD 0 now', () => {
     render(<CostFigures periods={costView().account} paused={['ap-south-1/sl']} />);
     expect(screen.getByTestId('paused-savings')).toHaveTextContent('Paused: in fallback or reverted: ap-south-1/sl. This group saves USD 0 now');
+  });
+  it('shows the estimate label with the share of recorded hours it is based on', () => {
+    const p = periods(pricedFigure('1', '1', '0', 0), coveredFigure('40.00', '18.40', '21.60', 54, 75, 100), pricedFigure('1', '1', '0', 0));
+    render(<CostFigures periods={p} />);
+    expect(screen.getAllByText('Estimate').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('coverage-note')).toHaveTextContent('Based on 75% of recorded hours');
+  });
+  it('says no instance-hours were recorded yet, not "No usage in this period", for a priced zero', () => {
+    const p = periods(pricedFigure('1', '1', '0', 0), coveredFigure('0', '0', '0', null, null, 0, 'No instance-hours recorded yet'), pricedFigure('1', '1', '0', 0));
+    render(<CostFigures periods={p} />);
+    expect(screen.getByText('No instance-hours recorded yet')).toBeInTheDocument();
+    expect(screen.queryByText('No usage in this period')).not.toBeInTheDocument();
+  });
+  it('keeps "No usage in this period" for hours that ran but saved nothing to compare', () => {
+    const p = periods(pricedFigure('1', '1', '0', 0), pricedFigure('0', '0', '0', null), pricedFigure('1', '1', '0', 0));
+    render(<CostFigures periods={p} />);
+    expect(screen.getByText('No usage in this period')).toBeInTheDocument();
   });
 });

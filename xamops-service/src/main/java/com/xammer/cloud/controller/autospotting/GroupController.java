@@ -111,6 +111,9 @@ public class GroupController {
             int unpriced = 0;
             int ineligible = 0;
             for (GroupRowDto r : list.items()) {
+                if (r.removedFromAws() || (r.stateView() != null && r.stateView().inFallback())) {
+                    continue; // removed groups are in no total; a group on fallback has no current savings (F9)
+                }
                 boolean counts = !r.externalSpot() && (r.managed() || r.enableAllowed());
                 if (!counts) {
                     ineligible++;
@@ -183,6 +186,7 @@ public class GroupController {
                 preemptions = events.countByGroupIdAndEventTypeAndOccurredAtGreaterThanEqual(groupId, "PREEMPTION",
                         java.time.Instant.now().minus(java.time.Duration.ofDays(7)));
             }
+            head = head.withState(row); // the detail reads the spine row fresh, whatever the cached list said
             return ResponseEntity.ok(new GroupDetailDto(head,
                     row.getConfigMode() == null ? null : row.getConfigMode().name(),
                     row.getDriftStatus() == null ? null : row.getDriftStatus().name(),
@@ -192,13 +196,7 @@ public class GroupController {
 
     /** The row the spine alone can show (the group is gone from the cloud). */
     private static GroupRowDto rowFromSpine(SpotGroup row) {
-        String key = row.getGroupKey();
-        // AWS keys are region/name; GCP keys are project/location/name (design-core.md §9.1).
-        String[] parts = key.split("/");
-        String location = parts.length == 3 ? parts[1] : parts.length == 2 ? parts[0] : null;
-        String name = parts[parts.length - 1];
-        return GroupRowDto.of(row.getId(), row.getProvider().name(), key, location, name, row.getState().name(),
-                true, false, null, null, null, null, new EligibilityResult(List.of(), List.of(), List.of()), null, false);
+        return GroupRowDto.fromSpine(row, true);
     }
 
     private static boolean isGcp(CloudAccount account) {

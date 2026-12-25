@@ -258,4 +258,66 @@ class AnalyticsInsightsControllerTest {
             }
         }
     }
+
+    private static EventRow launch(boolean spot, String at, long id) {
+        return new EventRow(id, Instant.parse(at), G, "ap-south-1/web", "LAUNCH", "", "i-" + id, "c5a.large",
+                "ap-south-1a", spot ? "spot" : "on-demand", "POLL", null);
+    }
+
+    private static EventRow failed(String code, String at, long id) {
+        return new EventRow(id, Instant.parse(at), G, "ap-south-1/web", "LAUNCH_FAILED", "", null, null, null, null,
+                "POLL", code);
+    }
+
+    @Test
+    void failuresAreSplitIntoAwsCapacitySetupAndUnknownAndTheSetupRateLeavesCapacityOut() {
+        List<EventRow> evs = new java.util.ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            evs.add(launch(true, "2026-12-22T01:00:00Z", i));
+        }
+        for (int i = 0; i < 3; i++) {
+            evs.add(failed("SPOT_NO_CAPACITY", "2026-12-22T02:00:00Z", 100 + i));
+        }
+        evs.add(failed("SECURITY_GROUP_NOT_FOUND", "2026-12-22T03:00:00Z", 200));
+        evs.add(failed("INVALID_DEVICE_NAME", "2026-12-22T03:00:00Z", 201));
+        evs.add(failed(null, "2026-12-22T04:00:00Z", 300));
+        // a Cancelled activity is stored as LAUNCH_CANCELLED and never reaches the counts
+        evs.add(new EventRow(400, Instant.parse("2026-12-22T05:00:00Z"), G, "ap-south-1/web", "LAUNCH_CANCELLED", "",
+                null, null, null, null, "POLL", null));
+        AnalyticsInsightsDto d = AnalyticsInsightsController.compute(FROM, TO, NOW, evs, List.of(), List.of(), List.of(), true);
+        assertThat(d.spotLaunches()).isEqualTo(10);
+        assertThat(d.launchFailures()).isEqualTo(6);
+        assertThat(d.launchFailuresCapacity()).isEqualTo(3);
+        assertThat(d.launchFailuresSetup()).isEqualTo(2);
+        assertThat(d.launchFailuresUnknown()).isEqualTo(1);
+        assertThat(d.successRate()).isEqualTo(62.5);        // 10 / 16, unchanged
+        assertThat(d.setupSuccessRate()).isEqualTo(76.9);   // 10 / (10 + 2 + 1)
+    }
+
+    @Test
+    void aFailedLaunchRowReadsWithItsPlainReasonOrSaysItWasNotRecorded() {
+        assertThat(com.xammer.cloud.service.autospotting.spi.LaunchFailureReasons.textOf("SPOT_NO_CAPACITY"))
+                .isEqualTo("AWS had no Spot capacity for this request");
+        assertThat(com.xammer.cloud.service.autospotting.spi.LaunchFailureReasons.textOf(null))
+                .isEqualTo("reason not recorded");
+    }
+
+    @Test
+    void theGroupRowCarriesTheSameStateViewAndItsFallbackCountInTheRange() {
+        AnalyticsInsightsController c = new AnalyticsInsightsController(mock(CloudAccountAccessService.class),
+                mock(SpotGroupRepository.class), mock(JdbcTemplate.class), new ObjectMapper(), Clock.fixed(NOW, ZoneOffset.UTC), null);
+        com.xammer.cloud.domain.autospotting.SpotGroup g = new com.xammer.cloud.domain.autospotting.SpotGroup();
+        g.setId(G);
+        g.setGroupKey("ap-south-1/e2e-as-asg-sf");
+        g.setState(com.xammer.cloud.domain.autospotting.GroupState.PAUSED);
+        g.setPausedFromState(com.xammer.cloud.domain.autospotting.GroupState.FALLBACK);
+        g.setConfigMode(com.xammer.cloud.domain.autospotting.ConfigMode.MANAGED);
+        AnalyticsInsightsDto base = AnalyticsInsightsController.compute(FROM, TO, NOW, List.of(), List.of(), List.of(), List.of(g), true);
+        AnalyticsInsightsDto d = c.withGroups(base, List.of(g), java.util.Map.of(), java.util.Map.of(), null,
+                java.util.Map.of(G, 3L));
+        var row = d.groups().get(0);
+        assertThat(row.inFallback()).isTrue(); // paused from fallback is still "in fallback"
+        assertThat(row.fallbacksInRange()).isEqualTo(3L);
+        assertThat(row.stateView()).isEqualTo(com.xammer.cloud.dto.autospotting.v2.GroupStateView.of(g));
+    }
 }

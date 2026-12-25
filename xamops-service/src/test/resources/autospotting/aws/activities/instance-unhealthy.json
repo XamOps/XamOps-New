@@ -1,0 +1,8 @@
+{
+  "matcherId": "INSTANCE_UNHEALTHY",
+  "failureClass": "OTHER",
+  "statusMessage": "Instance became unhealthy while waiting for instance to be in InService state. Termination Reason: Client.UserInitiatedShutdown",
+  "reasonCode": "INSTANCE_UNHEALTHY",
+  "bucket": "SETUP",
+  "note": "recorded-style fixture from the AWS Auto Scaling launch-failure troubleshooting page; replace with a real UAT sample when the owner can paste one"
+}

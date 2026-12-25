@@ -4,7 +4,7 @@ import type { ProviderAdapter } from '../adapters/types';
 import { formatMoney, NOT_PRICED } from '../../../utils/formatMoney';
 import { Icon } from '@iconify/react';
 import StateBadge from './StateBadge';
-import { expectedBackOnSpot, isManagedState, savingsPauseLabel } from './savingsPause';
+import { expectedBackOnSpot, isManagedRow, isManagedState, pauseLabelOfRow } from './savingsPause';
 import { CARD, MUTED, TABLE, TD as TD_BASE, TH as TH_BASE, THEAD_ROW } from './theme';
 /** Tighter horizontal padding than the page tables, (the detail drawer overlays the page). */
 const TH = TH_BASE.replace('px-5', 'px-2 first:pl-4 last:pr-4');
@@ -17,7 +17,7 @@ export const rowKey = (r: GroupRow): string => r.id ?? `${r.location}/${r.groupK
 /** Estimated savings descending; unpriced and empty rows last. A paused group (fallback, reverted) saves 0 now. */
 export function sortRows(rows: GroupRow[], dir: 'desc' | 'asc' = 'desc'): GroupRow[] {
   const val = (r: GroupRow) =>
-    !isManagedState(r.state) ? null : savingsPauseLabel(r.state) ? 0 : r.monthlySavings === null || r.monthlySavings === undefined ? null : r.monthlySavings;
+    !isManagedRow(r) ? null : pauseLabelOfRow(r) ? 0 : r.monthlySavings === null || r.monthlySavings === undefined ? null : r.monthlySavings;
   return [...rows].sort((a, b) => {
     const av = val(a);
     const bv = val(b);
@@ -179,10 +179,14 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
                   </td>
                 </>
               )}
-              {savingsPauseLabel(r.state) ? (
+              {r.removedFromAws ? (
+                <td className={`${TD} text-right ${MUTED} ${STICKY}`} data-testid="est-removed">
+                  Removed from AWS
+                </td>
+              ) : pauseLabelOfRow(r) ? (
                 <td className={`${TD} text-right tabular-nums ${STICKY}`} data-testid="est-paused">
                   <span className={`font-semibold ${MUTED}`}>{formatMoney(0, 'USD')}</span>
-                  <span className="block whitespace-normal text-[11px] font-semibold text-amber-800">{savingsPauseLabel(r.state)}</span>
+                  <span className="block whitespace-normal text-[11px] font-semibold text-amber-800">{pauseLabelOfRow(r)}</span>
                   {!r.savingsUnknown && r.monthlySavings !== null && r.monthlySavings !== undefined && (
                     <span className={`block max-w-[140px] whitespace-normal text-[11px] ${MUTED}`}>{expectedBackOnSpot(formatMoney(r.monthlySavings, 'USD'))}</span>
                   )}

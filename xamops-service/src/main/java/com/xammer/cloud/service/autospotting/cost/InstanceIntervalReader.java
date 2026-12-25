@@ -30,7 +30,13 @@ public class InstanceIntervalReader {
      * entered GONE or REVERTED, set only while it is in one of those states: nothing sweeps such a group, so no
      * TERMINATE row will ever close its instances, and the interval stops there instead of running to now.
      */
-    static final String SQL = "SELECT l.group_id, l.instance_id, l.instance_type, l.zone, l.lifecycle,"
+    static final String SQL = "SELECT l.group_id, l.instance_id,"
+            + " COALESCE(l.instance_type, (SELECT o.instance_type FROM spot_group_event o WHERE o.group_id = l.group_id"
+            + "   AND o.instance_id = l.instance_id AND o.instance_type IS NOT NULL LIMIT 1)) AS instance_type,"
+            + " COALESCE(l.zone, (SELECT o.zone FROM spot_group_event o WHERE o.group_id = l.group_id"
+            + "   AND o.instance_id = l.instance_id AND o.zone IS NOT NULL LIMIT 1)) AS zone,"
+            + " COALESCE(l.lifecycle, (SELECT o.lifecycle FROM spot_group_event o WHERE o.group_id = l.group_id"
+            + "   AND o.instance_id = l.instance_id AND o.lifecycle IS NOT NULL LIMIT 1)) AS lifecycle,"
             + " GREATEST(l.occurred_at, ms.managed_since) AS start_at,"
             + " CASE WHEN c.cap_at IS NULL THEN te.end_at WHEN te.end_at IS NULL THEN c.cap_at"
             + "   ELSE LEAST(te.end_at, c.cap_at) END AS end_at"

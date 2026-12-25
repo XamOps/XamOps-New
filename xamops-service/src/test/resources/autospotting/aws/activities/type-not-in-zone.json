@@ -1,0 +1,8 @@
+{
+  "matcherId": "INSTANCE_TYPE_NOT_IN_ZONE",
+  "failureClass": "OTHER",
+  "statusMessage": "Your requested instance type (m5.large) is not supported in your requested Availability Zone (ap-south-1c). Please retry your request by not specifying an Availability Zone or choosing ap-south-1a, ap-south-1b. Launching EC2 instance failed.",
+  "reasonCode": "INSTANCE_TYPE_NOT_IN_ZONE",
+  "bucket": "SETUP",
+  "note": "recorded-style fixture from the AWS Auto Scaling launch-failure troubleshooting page; replace with a real UAT sample when the owner can paste one"
+}

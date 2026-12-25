@@ -13,6 +13,16 @@ export const pricedFigure = (od: string, pay: string, saved: string, pct: number
   asOf: '2026-12-23T12:00:00Z',
 });
 
+/** A priced figure carrying how much of the recorded hours it covers. */
+export const coveredFigure = (
+  od: string, pay: string, saved: string, pct: number | null, coverage: number | null, totalHours: number,
+  reason: string | null = null,
+): CostFigure => ({
+  ...pricedFigure(od, pay, saved, pct, reason),
+  coveragePercent: coverage,
+  pricedHours: coverage === null ? 0 : (totalHours * coverage) / 100,
+  totalHours,
+});
 export const unpricedFigure = (reason: string): CostFigure => ({
   status: 'NOT_PRICED',
   basis: 'ESTIMATE',

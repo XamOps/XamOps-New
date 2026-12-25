@@ -1,0 +1,8 @@
+{
+  "matcherId": "REQUESTED_CONFIGURATION_NOT_SUPPORTED",
+  "failureClass": "OTHER",
+  "statusMessage": "The requested configuration is currently not supported. Please check the documentation for supported configurations. Launching EC2 instance failed.",
+  "reasonCode": "REQUESTED_CONFIGURATION_NOT_SUPPORTED",
+  "bucket": "SETUP",
+  "note": "recorded-style fixture from the AWS Auto Scaling launch-failure troubleshooting page; replace with a real UAT sample when the owner can paste one"
+}

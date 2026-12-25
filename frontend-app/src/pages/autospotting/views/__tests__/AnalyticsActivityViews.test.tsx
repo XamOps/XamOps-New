@@ -61,7 +61,7 @@ describe('AnalyticsView', () => {
     renderWithProviders(<AnalyticsView accountId={7} />);
     await screen.findByText('web-asg');
     expect(screen.getByText('m5.large')).toBeInTheDocument();
-    expect(screen.getAllByText(/SPOT_CAPACITY 1/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/AWS had no Spot capacity 1/).length).toBeGreaterThan(0);
     expect(screen.getAllByText('90%').length).toBeGreaterThan(0);
   });
 

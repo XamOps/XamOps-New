@@ -53,7 +53,7 @@ public final class WaitRolloutStep extends AwsStep {
         }
         AwsRolloutObserver.Snapshot s = snap.get();
         Instant now = services.clock().instant();
-        recordEvents(s, now);
+        recordEvents(s, now, view);
 
         AwsRolloutEvaluator.Observation o = new AwsRolloutEvaluator.Observation(now, s.desired(), s.spotNow(),
                 s.healthyInService(), s.lastSpotFailureAt());
@@ -82,9 +82,10 @@ public final class WaitRolloutStep extends AwsStep {
         return services.facts().operationProgress(program.operationId()).orElse(null);
     }
 
-    private void recordEvents(AwsRolloutObserver.Snapshot s, Instant now) {
+    private void recordEvents(AwsRolloutObserver.Snapshot s, Instant now, AwsReadOnlyView view) {
         try {
-            services.events().record(program.groupId(), s.activities(), now);
+            services.events().record(program.groupId(), s.activities(), now,
+                    com.xammer.cloud.service.autospotting.aws.AwsInstanceFactsLookup.of(view));
         } catch (RuntimeException e) {
             // Analytics must never fail a rollout; the next poll records the same activities (deduped).
             log.warn("op {} could not record launch events: {}", program.operationId(), e.getClass().getSimpleName());

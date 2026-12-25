@@ -37,6 +37,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import com.xammer.cloud.service.autospotting.spi.LaunchFailureReasons;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -130,7 +131,7 @@ public class AnalyticsInsightsController {
             Map<UUID, Instant> since = managed.forGroups(byId.keySet());
             // The newest rows for the event list: the only capped read, one past the cap tells "more exist".
             List<EventRow> events = jdbc.query("SELECT id, group_id, event_type, instance_id, instance_type, zone,"
-                            + " lifecycle, failure_class, occurred_at, source FROM spot_group_event WHERE group_id IN " + in
+                            + " lifecycle, failure_class, failure_code, occurred_at, source FROM spot_group_event WHERE group_id IN " + in
                             + " AND occurred_at >= ? AND occurred_at < ? AND event_type IN " + AnalyticsEventRows.SHOWN_IN
                             + " ORDER BY occurred_at DESC, id DESC LIMIT " + (EVENT_LIMIT + 1),
                     (rs, i) -> AnalyticsEventRows.row(rs, byId, since), append(ids, fromTs, toTs));
@@ -162,8 +163,14 @@ public class AnalyticsInsightsController {
                             + " AND instance_type IS NOT NULL",
                     (RowCallbackHandler) rs -> types.computeIfAbsent(rs.getObject(1, UUID.class), k -> new TreeSet<>())
                             .add(rs.getString(2)), append(ids, fromTs, toTs));
+            Map<UUID, Long> fallbacks = new HashMap<>();
+            for (Transition t : transitions) {
+                if (GroupState.FALLBACK.name().equals(t.toState()) && !t.at().isBefore(fromAt) && t.at().isBefore(toAt)) {
+                    fallbacks.merge(t.groupId(), 1L, Long::sum);
+                }
+            }
             return ok.body(withGroups(base, accountGroups, lastIrq, types, cost == null ? null
-                    : cost.range(account, fromAt, toAt)));
+                    : cost.range(account, fromAt, toAt), fallbacks));
         }
     }
 
@@ -214,22 +221,36 @@ public class AnalyticsInsightsController {
                             rs.getTimestamp(4).toInstant(), type, outcome(type, rs.getString(6), rs.getString(7)),
                             rs.getString(5)));
                 }, args);
-        long[] launch = new long[4]; // spot launches, launch failures, delivered, all rows
+        long[] launch = new long[7]; // spot launches, launch failures, delivered, all rows, capacity, setup, unknown
         // Launches and failures before XamOps managed the group are not counted (PD-21): a never-managed group counts none.
         String since = ManagedSinceReader.subselect("spot_group_event.group_id");
         jdbc.query("SELECT count(*) FILTER (WHERE event_type = 'LAUNCH' AND lower(lifecycle) = 'spot'"
                         + " AND occurred_at >= " + since + "),"
                         + " count(*) FILTER (WHERE event_type = 'LAUNCH_FAILED' AND occurred_at >= " + since + "),"
-                        + " count(*) FILTER (WHERE source = 'EVENT'), count(*) FROM spot_group_event"
+                        + " count(*) FILTER (WHERE source = 'EVENT'), count(*),"
+                        + " count(*) FILTER (WHERE event_type = 'LAUNCH_FAILED' AND occurred_at >= " + since
+                        + "   AND failure_code IN " + codeList(LaunchFailureReasons.Bucket.AWS_CAPACITY) + "),"
+                        + " count(*) FILTER (WHERE event_type = 'LAUNCH_FAILED' AND occurred_at >= " + since
+                        + "   AND failure_code IN " + codeList(LaunchFailureReasons.Bucket.SETUP) + ")"
+                        + " FROM spot_group_event"
                         + " WHERE group_id IN " + in + " AND occurred_at >= ? AND occurred_at < ?",
                 (RowCallbackHandler) rs -> {
                     for (int i = 0; i < 4; i++) {
                         launch[i] = rs.getLong(i + 1);
                     }
+                    launch[4] = rs.getLong(5);
+                    launch[5] = rs.getLong(6);
                 }, args);
-        return new EventAgg(counts, heat, heatEvents, launch[0], launch[1], launch[2] > 0, launch[3] > ROW_LIMIT);
+        // Every counted failure with no mapped reason (old rows, unknown messages) is "unknown".
+        long unknown = Math.max(0, launch[1] - launch[4] - launch[5]);
+        return new EventAgg(counts, heat, heatEvents, launch[0], launch[1], launch[2] > 0, launch[3] > ROW_LIMIT,
+                launch[4], launch[5], unknown);
     }
 
+    private static String codeList(LaunchFailureReasons.Bucket bucket) {
+        return "(" + LaunchFailureReasons.codesIn(bucket).stream().map(c -> "'" + c + "'")
+                .collect(java.util.stream.Collectors.joining(",")) + ")";
+    }
     /** The events with a missing type or zone filled from {@code facts} (instance id to {type, zone}). */
     static List<EventRow> enrich(List<EventRow> events, Map<String, String[]> facts) {
         return AnalyticsEventRows.enrich(events, facts);
@@ -378,9 +399,15 @@ public class AnalyticsInsightsController {
 
     /** Event-derived counts: interruptions and rebalance per day and per type|zone, launch outcomes. */
     record EventAgg(Map<String, long[]> counts, Map<String, long[]> heat, Map<String, List<HeatEvent>> heatEvents,
-                    long spotLaunches, long launchFailures, boolean delivered, boolean truncated) {
+                    long spotLaunches, long launchFailures, boolean delivered, boolean truncated,
+                    long failuresCapacity, long failuresSetup, long failuresUnknown) {
+        EventAgg(Map<String, long[]> counts, Map<String, long[]> heat, Map<String, List<HeatEvent>> heatEvents,
+                 long spotLaunches, long launchFailures, boolean delivered, boolean truncated) {
+            this(counts, heat, heatEvents, spotLaunches, launchFailures, delivered, truncated, 0, 0, launchFailures);
+        }
         EventAgg withTruncated(boolean t) {
-            return new EventAgg(counts, heat, heatEvents, spotLaunches, launchFailures, delivered, t);
+            return new EventAgg(counts, heat, heatEvents, spotLaunches, launchFailures, delivered, t,
+                    failuresCapacity, failuresSetup, failuresUnknown);
         }
     }
 
@@ -391,11 +418,13 @@ public class AnalyticsInsightsController {
         Map<String, List<HeatEvent>> heatEvents = new TreeMap<>();
         long spotLaunches = 0;
         long launchFailures = 0;
+        long[] byBucket = new long[3]; // capacity, setup, unknown
         for (EventRow ev : events) {
             if ("LAUNCH".equals(ev.eventType()) && "spot".equalsIgnoreCase(ev.lifecycle())) {
                 spotLaunches++;
             } else if ("LAUNCH_FAILED".equals(ev.eventType())) {
                 launchFailures++;
+                byBucket[LaunchFailureReasons.bucketOf(ev.failureCode()).ordinal()]++;
             }
             boolean irq = "INTERRUPTION_WARNING".equals(ev.eventType()) || "PREEMPTION".equals(ev.eventType());
             boolean reb = "REBALANCE_RECOMMENDATION".equals(ev.eventType());
@@ -415,7 +444,7 @@ public class AnalyticsInsightsController {
             }
         }
         return new EventAgg(counts, heat, heatEvents, spotLaunches, launchFailures,
-                events.stream().anyMatch(e -> "EVENT".equals(e.source())), false);
+                events.stream().anyMatch(e -> "EVENT".equals(e.source())), false, byBucket[0], byBucket[1], byBucket[2]);
     }
 
     /** {@code shownSource} holds the newest rows that may be listed; every count comes from {@code agg} and {@code acc}. */
@@ -494,12 +523,14 @@ public class AnalyticsInsightsController {
                         Comparator.reverseOrder()))
                 .limit(EVENT_LIMIT).toList();
         long denominator = spotLaunches + launchFailures;
+        long setupDenominator = spotLaunches + agg.failuresSetup() + agg.failuresUnknown();
         return new AnalyticsInsightsDto(from, to, anyEver, delivered, truncated,
                 total == 0 ? null : Math.round(spotHours * 1000.0 / total) / 10.0, round(spotHours), round(odHours),
                 round(acc.unclassifiedHours), new Fallback(entries, round(fallbackHours)), days, acc.bucketMinutes,
                 acc.buckets(acc.perBucket), cells, mixRows, List.of(), shown, spotLaunches,
                 launchFailures, denominator == 0 ? null : Math.round(spotLaunches * 1000.0 / denominator) / 10.0, series,
-                null);
+                null, agg.failuresCapacity(), agg.failuresSetup(), agg.failuresUnknown(),
+                setupDenominator == 0 ? null : Math.round(spotLaunches * 1000.0 / setupDenominator) / 10.0);
     }
     AnalyticsInsightsDto withGroups(AnalyticsInsightsDto base, List<SpotGroup> accountGroups,
                                             List<EventRow> events, List<Interval> intervals,
@@ -529,6 +560,12 @@ public class AnalyticsInsightsController {
     AnalyticsInsightsDto withGroups(AnalyticsInsightsDto base, List<SpotGroup> accountGroups,
                                             Map<UUID, Instant> lastIrq, Map<UUID, Set<String>> types,
                                             com.xammer.cloud.dto.autospotting.v2.CostViewDto.Range range) {
+        return withGroups(base, accountGroups, lastIrq, types, range, Map.of());
+    }
+    AnalyticsInsightsDto withGroups(AnalyticsInsightsDto base, List<SpotGroup> accountGroups,
+                                            Map<UUID, Instant> lastIrq, Map<UUID, Set<String>> types,
+                                            com.xammer.cloud.dto.autospotting.v2.CostViewDto.Range range,
+                                            Map<UUID, Long> fallbacks) {
         List<GroupRow> rows = new ArrayList<>();
         for (SpotGroup g : accountGroups) {
             Long spot = null;
@@ -546,13 +583,15 @@ public class AnalyticsInsightsController {
             }
             rows.add(new GroupRow(g.getId(), g.getGroupKey(), g.getState() == null ? null : g.getState().name(),
                     List.copyOf(types.getOrDefault(g.getId(), Set.of())), spot, od, lastIrq.get(g.getId()),
-                    g.getState() == GroupState.FALLBACK, g.getLastReconciledAt()));
+                    com.xammer.cloud.dto.autospotting.v2.GroupStateView.of(g).inFallback(), g.getLastReconciledAt(),
+                    com.xammer.cloud.dto.autospotting.v2.GroupStateView.of(g), fallbacks.getOrDefault(g.getId(), 0L)));
         }
         rows.sort(Comparator.comparing(GroupRow::groupKey));
         return new AnalyticsInsightsDto(base.from(), base.to(), base.hasEvents(), base.eventsDelivered(),
                 base.truncated(), base.spotShare(), base.spotHours(), base.onDemandHours(), base.unclassifiedHours(),
                 base.fallback(), base.days(), base.bucketMinutes(), base.buckets(), base.heatmap(), base.mix(), rows, base.events(), base.spotLaunches(), base.launchFailures(),
-                base.successRate(), base.groupSeries(), range);
+                base.successRate(), base.groupSeries(), range, base.launchFailuresCapacity(), base.launchFailuresSetup(),
+                base.launchFailuresUnknown(), base.setupSuccessRate());
     }
     private static double round(double v) {
         return Math.round(v * 100.0) / 100.0;

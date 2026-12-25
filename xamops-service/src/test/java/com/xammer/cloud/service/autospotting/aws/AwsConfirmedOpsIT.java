@@ -626,7 +626,8 @@ class AwsConfirmedOpsIT {
         var lookup = org.mockito.Mockito.mock(com.xammer.cloud.service.autospotting.core.GroupLookup.class);
         org.mockito.Mockito.when(lookup.forAccount(Provider.AWS, 7L)).thenReturn(List.of(row(h)));
         AwsGroupLister lister = new AwsGroupLister(h.f.views, h.f.evaluator, h.provider, new AwsGroupStatusReader(),
-                lookup, java.time.Duration.ofSeconds(20), java.time.Clock.systemUTC());
+                lookup, org.mockito.Mockito.mock(com.xammer.cloud.service.autospotting.cost.ManagedSinceReader.class),
+                java.time.Duration.ofSeconds(20), java.time.Clock.systemUTC());
         var detail = lister.row(FakeAws.account(), FakeAws.REGION + "/web-asg", row(h)).orElseThrow();
         assertThat(detail.enableAllowed()).as("detail: Enable is not offered").isFalse();
         assertThat(detail.blockers()).extracting(b -> b.code()).contains(AwsSpotProvider.CONFIG_STILL_ON_GROUP);

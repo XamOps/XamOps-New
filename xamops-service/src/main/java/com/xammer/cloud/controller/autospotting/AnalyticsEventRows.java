@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
 
+import com.xammer.cloud.service.autospotting.spi.LaunchFailureReasons;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -68,7 +69,9 @@ final class AnalyticsEventRows {
         UUID gid = rs.getObject("group_id", UUID.class);
         String type = rs.getString("event_type");
         Instant at = rs.getTimestamp("occurred_at").toInstant();
-        String outcome = outcome(type, rs.getString("lifecycle"), rs.getString("failure_class"));
+        String failureCode = rs.getString("failure_code");
+        String outcome = "LAUNCH_FAILED".equals(type) ? "Launch failed: " + LaunchFailureReasons.textOf(failureCode)
+                : outcome(type, rs.getString("lifecycle"), rs.getString("failure_class"));
         if ("LAUNCH".equals(type) || "LAUNCH_FAILED".equals(type)) {
             Instant since = managedSince.get(gid);
             if (since == null || at.isBefore(since)) {
@@ -78,7 +81,7 @@ final class AnalyticsEventRows {
         SpotGroup g = byId.get(gid);
         return new EventRow(rs.getLong("id"), at, gid, g == null ? "" : g.getGroupKey(), type, outcome,
                 rs.getString("instance_id"), rs.getString("instance_type"), rs.getString("zone"),
-                rs.getString("lifecycle"), rs.getString("source"));
+                rs.getString("lifecycle"), rs.getString("source"), failureCode);
     }
 
     /** What a received event meant, in words. */
@@ -92,7 +95,7 @@ final class AnalyticsEventRows {
             case "TERMINATE" -> "Instance terminated";
             case "FALLBACK_ENTER" -> "Fell back to On-Demand";
             case "FALLBACK_EXIT" -> "Back on Spot";
-            case "LAUNCH_FAILED" -> "Launch failed" + (failureClass == null ? "" : " (" + failureClass + ")");
+            case "LAUNCH_FAILED" -> "Launch failed";
             default -> type;
         };
     }

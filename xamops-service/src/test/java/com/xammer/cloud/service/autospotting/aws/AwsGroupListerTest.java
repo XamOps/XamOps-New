@@ -48,6 +48,19 @@ class AwsGroupListerTest {
     private final PricingClient pricing = mock(PricingClient.class);
     private final AwsRevertProgramFactory revert = mock(AwsRevertProgramFactory.class);
     private final List<com.xammer.cloud.domain.autospotting.SpotGroup> spineRows = new java.util.ArrayList<>();
+    private final java.util.Set<java.util.UUID> neverManaged = new java.util.HashSet<>();
+
+    private com.xammer.cloud.domain.autospotting.SpotGroup spine(String key,
+            com.xammer.cloud.domain.autospotting.GroupState state, String stableId) {
+        com.xammer.cloud.domain.autospotting.SpotGroup g = new com.xammer.cloud.domain.autospotting.SpotGroup();
+        g.setId(java.util.UUID.randomUUID());
+        g.setProvider(com.xammer.cloud.domain.autospotting.Provider.AWS);
+        g.setGroupKey(key);
+        g.setState(state);
+        g.setProviderStableId(stableId);
+        spineRows.add(g);
+        return g;
+    }
 
     private AwsGroupLister lister(Duration budget, AwsViewSource views) {
         when(pricing.getProducts(any(GetProductsRequest.class)))
@@ -74,7 +87,18 @@ class AwsGroupListerTest {
                 new AwsRolloutEvaluator(AwsRolloutProperties.defaults()),
                 new AwsFallbackRules(com.xammer.cloud.service.autospotting.core.FallbackProperties.defaults()),
                 mock(AwsFallbackPrograms.class), mock(AwsLaunchEventRecorder.class));
-        return new AwsGroupLister(views, evaluator, provider, status, lookup, budget, Clock.systemUTC());
+        com.xammer.cloud.service.autospotting.cost.ManagedSinceReader managed =
+                mock(com.xammer.cloud.service.autospotting.cost.ManagedSinceReader.class);
+        when(managed.forGroups(any())).thenAnswer(inv -> {
+            java.util.Map<java.util.UUID, java.time.Instant> m = new java.util.HashMap<>();
+            for (Object id : (java.util.Collection<?>) inv.getArgument(0)) {
+                if (!neverManaged.contains((java.util.UUID) id)) {
+                    m.put((java.util.UUID) id, java.time.Instant.parse("2026-11-01T00:00:00Z"));
+                }
+            }
+            return m;
+        });
+        return new AwsGroupLister(views, evaluator, provider, status, lookup, managed, budget, Clock.systemUTC());
     }
 
     private void regions(String... names) {
@@ -250,5 +274,94 @@ class AwsGroupListerTest {
         assertThat(detail.config().has("launchTemplate")).isTrue();
         assertThat(detail.config().has("instancesDistribution")).isTrue();
         mumbai.assertReadOnly();
+    }
+
+    @Test
+    void aRecreatedAsgWithTheSameNameDoesNotInheritTheOldRowsState() {
+        mumbai.happyPath(FakeAws.asg("web-asg").autoScalingGroupARN("arn:asg:NEW-uuid").build());
+        virginia.happyPath();
+        regions("ap-south-1");
+        spine("ap-south-1/web-asg", com.xammer.cloud.domain.autospotting.GroupState.ACTIVE, "arn:asg:OLD-uuid");
+        AwsGroupLister lister = lister(Duration.ofSeconds(10), (a, region) ->
+                "ap-south-1".equals(region) ? mumbai.view() : virginia.view());
+        GroupListDto list = lister.list(account);
+        GroupRowDto row = list.items().get(0);
+        assertThat(row.state()).isEqualTo("UNMANAGED");
+        assertThat(row.managed()).isFalse();
+        assertThat(row.id()).isNull();
+        assertThat(list.items()).hasSize(1); // the old row does not show next to the new group of the same name
+    }
+
+    @Test
+    void aGroupWithTheSameArnKeepsItsState() {
+        mumbai.happyPath(FakeAws.asg("web-asg").autoScalingGroupARN("arn:asg:SAME").build());
+        virginia.happyPath();
+        regions("ap-south-1");
+        var g = spine("ap-south-1/web-asg", com.xammer.cloud.domain.autospotting.GroupState.ACTIVE, "arn:asg:SAME");
+        AwsGroupLister lister = lister(Duration.ofSeconds(10), (a, region) ->
+                "ap-south-1".equals(region) ? mumbai.view() : virginia.view());
+        GroupRowDto row = lister.list(account).items().get(0);
+        assertThat(row.state()).isEqualTo("ACTIVE");
+        assertThat(row.id()).isEqualTo(g.getId());
+        assertThat(row.stateView().state()).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void managedGroupsGoneFromAwsAreListedAsRemovedWithTheirOwnStateAndStayOutOfTheCounts() {
+        mumbai.happyPath(FakeAws.asg("web-asg").build());
+        virginia.happyPath();
+        regions("ap-south-1");
+        var gone = spine("ap-south-1/e2e-as-asg-sl", com.xammer.cloud.domain.autospotting.GroupState.GONE, null);
+        var reverted = spine("ap-south-1/u1", com.xammer.cloud.domain.autospotting.GroupState.REVERTED, null);
+        var unmanaged = spine("ap-south-1/never", com.xammer.cloud.domain.autospotting.GroupState.UNMANAGED, null);
+        var planned = spine("ap-south-1/planned-only", com.xammer.cloud.domain.autospotting.GroupState.PLANNED, null);
+        neverManaged.add(planned.getId());
+        AwsGroupLister lister = lister(Duration.ofSeconds(10), (a, region) ->
+                "ap-south-1".equals(region) ? mumbai.view() : virginia.view());
+        GroupListDto list = lister.list(account);
+        assertThat(list.items()).extracting(GroupRowDto::groupKey)
+                .containsExactly("ap-south-1/e2e-as-asg-sl", "ap-south-1/u1", "ap-south-1/web-asg");
+        GroupRowDto removedGone = list.items().get(0);
+        assertThat(removedGone.removedFromAws()).isTrue();
+        assertThat(removedGone.state()).isEqualTo("GONE");
+        assertThat(removedGone.id()).isEqualTo(gone.getId());
+        assertThat(list.items().get(1).state()).isEqualTo("REVERTED");
+        assertThat(list.items().get(1).id()).isEqualTo(reverted.getId());
+        assertThat(list.items().get(2).removedFromAws()).isFalse();
+        assertThat(list.kpis().groups()).isEqualTo(1);
+        assertThat(unmanaged.getId()).isNotNull();
+    }
+
+    @Test
+    void aRegionThatCouldNotBeReadNeverMarksItsGroupsRemoved() {
+        mumbai.happyPath(FakeAws.asg("web-asg").build());
+        ireland.happyPath();
+        virginia.happyPath();
+        regions("ap-south-1", "eu-west-1");
+        doThrow(AutoScalingException.builder().statusCode(403).build()).when(ireland.asg)
+                .describeAutoScalingGroups(any(DescribeAutoScalingGroupsRequest.class));
+        spine("eu-west-1/api-asg", com.xammer.cloud.domain.autospotting.GroupState.ACTIVE, null);
+        AwsGroupLister lister = lister(Duration.ofSeconds(10), (a, region) -> switch (region) {
+            case "ap-south-1" -> mumbai.view();
+            case "eu-west-1" -> ireland.view();
+            default -> virginia.view();
+        });
+        GroupListDto list = lister.list(account);
+        assertThat(list.partial()).isTrue();
+        assertThat(list.items()).extracting(GroupRowDto::groupKey).containsExactly("ap-south-1/web-asg");
+    }
+
+    @Test
+    void aGroupOnFallbackIsLeftOutOfThePotentialTotal() {
+        mumbai.happyPath(FakeAws.asg("web-asg").build());
+        virginia.happyPath();
+        regions("ap-south-1");
+        var g = spine("ap-south-1/web-asg", com.xammer.cloud.domain.autospotting.GroupState.FALLBACK, null);
+        AwsGroupLister lister = lister(Duration.ofSeconds(10), (a, region) ->
+                "ap-south-1".equals(region) ? mumbai.view() : virginia.view());
+        GroupListDto list = lister.list(account);
+        assertThat(list.items().get(0).stateView().inFallback()).isTrue();
+        assertThat(list.kpis().potentialMonthlySavings()).isNull();
+        assertThat(g.getId()).isNotNull();
     }
 }

@@ -160,4 +160,24 @@ class AnalyticsControllerTest {
         when(access.requireAccess(user, 99L)).thenThrow(new AccessDeniedException("no"));
         assertThatThrownBy(() -> controller.analytics(99L, null, null, user)).isInstanceOf(AccessDeniedException.class);
     }
+
+    @Test
+    void failuresAreKeyedByTheirAwsReasonAndSplitIntoCapacitySetupAndUnknown() {
+        account();
+        when(events.existsByGroupIdIn(any(Collection.class))).thenReturn(true);
+        when(events.countByGroupAndResolvedType(any(Collection.class), any(), any())).thenReturn(List.of(
+                row(g1, "LAUNCH", "m5.large", "spot", null, 10),
+                new Object[] {g1, "LAUNCH_FAILED", "m5.large", null, "SPOT_CAPACITY", 3L, "SPOT_NO_CAPACITY"},
+                new Object[] {g1, "LAUNCH_FAILED", "m5.large", null, "OTHER", 2L, "SECURITY_GROUP_NOT_FOUND"},
+                new Object[] {g1, "LAUNCH_FAILED", "m5.large", null, "OTHER", 17L, null}));
+        var f = controller.analytics(ACCOUNT_ID, null, null, user).getBody().totals();
+        assertThat(f.launchFailures()).isEqualTo(22);
+        assertThat(f.failuresByCause()).containsEntry("SPOT_NO_CAPACITY", 3L)
+                .containsEntry("SECURITY_GROUP_NOT_FOUND", 2L).containsEntry("OTHER", 17L);
+        assertThat(f.launchFailuresCapacity()).isEqualTo(3);
+        assertThat(f.launchFailuresSetup()).isEqualTo(2);
+        assertThat(f.launchFailuresUnknown()).isEqualTo(17);
+        assertThat(f.successRate()).isEqualTo(31.3);        // 10 / 32
+        assertThat(f.setupSuccessRate()).isEqualTo(34.5);   // 10 / (10 + 2 + 17)
+    }
 }

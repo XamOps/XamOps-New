@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { installFetch, renderWithProviders, row } from '../../__tests__/helpers';
 import SavingsTab from '../SavingsTab';
-import { costView } from './costFixture';
+import { costView, coveredFigure } from './costFixture';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -31,5 +31,17 @@ describe('SavingsTab cost block', () => {
     installFetch([{ match: /\/savings$/, responses: [{ body: [] }] }]);
     renderWithProviders(<SavingsTab row={row({ provider: 'GCP' })} accountId={7} />);
     expect(screen.queryByTestId('cost-figures')).not.toBeInTheDocument();
+  });
+  it('shows the estimate with the share of recorded hours it covers, and the not-priced reason', async () => {
+    const v = costView();
+    v.groups[0].periods.MONTH_TO_DATE = coveredFigure('40.00', '18.40', '21.60', 54, 75, 100, '2 instances with no recorded type, left out of the estimate');
+    installFetch([
+      { match: /\/accounts\/7\/cost$/, responses: [{ body: v }] },
+      { match: /\/accounts\/7\/groups\/g-1\/savings$/, responses: [{ body: [] }] },
+    ]);
+    renderWithProviders(<SavingsTab row={row({ id: 'g-1' })} accountId={7} />);
+    expect(await screen.findByTestId('coverage-note')).toHaveTextContent('Based on 75% of recorded hours');
+    expect(screen.getAllByText('Estimate').length).toBeGreaterThan(0);
+    expect(screen.getByText(/2 instances with no recorded type/)).toBeInTheDocument();
   });
 });

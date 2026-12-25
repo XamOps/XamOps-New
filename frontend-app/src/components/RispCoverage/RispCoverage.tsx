@@ -1,7 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Icon } from '@iconify/react';
 import { useRispCoverage } from '../../hooks/useRispCoverage';
-import RispCoverageKPIs from './RispCoverageKPIs';
+import RispCoverageKPIs, { type RispPolicy } from './RispCoverageKPIs';
 import RispCoverageTable from './RispCoverageTable';
 import RispSettings from './RispSettings';
 import { useTopbar } from '../../contexts/TopbarContext';
@@ -11,9 +11,12 @@ interface RispCoverageProps {
   accountId: string | null;
   /** The XamOps account id: the shell's Commitments view reads and saves through the v2 API. */
   v2AccountId?: number | null;
+  /** The account's name for the first card. */
+  accountLabel?: string | null;
 }
 
-const RispCoverage: React.FC<RispCoverageProps> = ({ accountId, v2AccountId }) => {
+const RispCoverage: React.FC<RispCoverageProps> = ({ accountId, v2AccountId, accountLabel }) => {
+  const [policy, setPolicy] = useState<RispPolicy | null>(null);
   const hasAccount = !!accountId || v2AccountId != null;
   const { loading, error, data, fetchRispCoverage } = useRispCoverage(accountId, v2AccountId);
   const { setActions } = useTopbar();
@@ -86,7 +89,7 @@ const RispCoverage: React.FC<RispCoverageProps> = ({ accountId, v2AccountId }) =
       {!loading && (
         <div className="space-y-6">
           {/* KPI Cards */}
-          <RispCoverageKPIs data={data} accountId={accountId} />
+          <RispCoverageKPIs data={data} accountId={accountId} accountLabel={accountLabel} policy={policy} />
 
           {/* Coverage Tables */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -127,7 +130,7 @@ const RispCoverage: React.FC<RispCoverageProps> = ({ accountId, v2AccountId }) =
           </div>
 
           {/* RI/SP Respect Settings */}
-          <RispSettings accountId={accountId} v2AccountId={v2AccountId} />
+          <RispSettings accountId={accountId} v2AccountId={v2AccountId} onChange={setPolicy} />
         </div>
       )}
     </div>

@@ -11,6 +11,7 @@ import AnalyticsEventsTable from '../components/AnalyticsEventsTable';
 import type { AnalyticsFigures } from '../../../api/autospottingApi';
 import { AutoSpottingApiError } from '../../../api/autospottingApi';
 import { RANGE_OPTIONS, lastDays } from './dateRange';
+import { failureReasonText } from '../components/failureReasons';
 import { BTN_PRIMARY, CARD, CARD_TITLE, EmptyState, MUTED, Notice, TABLE, TD, TH, THEAD_ROW, TR, rangeButtonClass } from '../components/theme';
 
 const NOT_TRACKED = 'Not tracked';
@@ -29,12 +30,13 @@ function count(v: number | null | undefined): string {
 
 function rate(f: AnalyticsFigures): string {
   if (f.successRate === null || f.successRate === undefined) return NOT_TRACKED;
-  return `${f.successRate}%`;
+  const split = f.setupSuccessRate === null || f.setupSuccessRate === undefined ? '' : `, ${f.setupSuccessRate}% without AWS capacity`;
+  return `${f.successRate}%${split}`;
 }
 
 function causes(f: AnalyticsFigures): string {
   const entries = Object.entries(f.failuresByCause ?? {});
-  return entries.length === 0 ? '' : entries.map(([k, v]) => `${k} ${v}`).join(', ');
+  return entries.length === 0 ? '' : entries.map(([k, v]) => `${failureReasonText(k)} ${v}`).join(', ');
 }
 
 const Row: React.FC<{ name: string; sub?: string; f: AnalyticsFigures; indent?: boolean; rateTracked: boolean }> = ({

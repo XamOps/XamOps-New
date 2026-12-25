@@ -154,4 +154,36 @@ describe('AnalyticsInsightsPanel', () => {
     await userEvent.click(screen.getByTitle(/^c5a\.large in ap-south-1b/));
     expect(screen.getByRole('region', { name: 'Cell events' })).toHaveTextContent('0 interruptions and 2 rebalance recommendations');
   });
+  it('splits the success rate: AWS had no capacity, setup errors, and the rate without capacity', () => {
+    render(<AnalyticsInsightsPanel data={data({ spotLaunches: 10, launchFailures: 6, successRate: 62.5, launchFailuresCapacity: 3, launchFailuresSetup: 2, launchFailuresUnknown: 1, setupSuccessRate: 76.9 })} />);
+    expect(screen.getByText('AWS had no capacity').nextSibling).toHaveTextContent('3');
+    expect(screen.getByText('Setup errors').nextSibling).toHaveTextContent('3');
+    expect(screen.getByText('Launch success rate').nextSibling).toHaveTextContent('62.5%');
+    expect(screen.getByText('Success rate without AWS capacity').nextSibling).toHaveTextContent('76.9%');
+  });
+  it('lists "In fallback now" and "Fallbacks in range" apart, and one state wording for a paused group', () => {
+    const v = { state: 'PAUSED', configMode: 'MANAGED', inFallback: true, pausedFromState: 'FALLBACK', pauseReason: 'DRIFT', lastOperationId: null };
+    render(<AnalyticsInsightsPanel data={data({ groups: [
+      { groupId: 'g1', groupKey: 'ap-south-1/sf', state: 'PAUSED', instanceTypes: [], spotNow: null, onDemandNow: null, lastInterruptionAt: null, inFallback: true, stateView: v, fallbacksInRange: 3 },
+    ] })} />);
+    const table = screen.getByRole('table', { name: 'Groups' });
+    expect(within(table).getByRole('columnheader', { name: 'In fallback now' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Fallbacks in range' })).toBeInTheDocument();
+    expect(within(table).getByTitle('Paused. It was on On-Demand fallback. The settings were changed outside XamOps.')).toBeInTheDocument();
+    expect(within(table).getByText('3')).toBeInTheDocument();
+  });
+  it('says Removed from AWS for a group that is gone', () => {
+    render(<AnalyticsInsightsPanel data={data({ groups: [
+      { groupId: 'g2', groupKey: 'ap-south-1/old', state: 'GONE', instanceTypes: [], spotNow: null, onDemandNow: null, lastInterruptionAt: null, inFallback: false },
+    ] })} />);
+    expect(within(screen.getByRole('table', { name: 'Groups' })).getByText('Removed from AWS')).toBeInTheDocument();
+  });
+  it('shows the coverage of the range estimate, and no usage text for a priced zero with no hours', () => {
+    const base = data().cost!;
+    const { unmount } = render(<AnalyticsInsightsPanel data={data({ cost: { ...base, coveragePercent: 75, totalHours: 100, pricedHours: 75 } })} />);
+    expect(screen.getByText(/Based on 75% of recorded hours/)).toBeInTheDocument();
+    unmount();
+    render(<AnalyticsInsightsPanel data={data({ cost: { ...base, saved: { amount: '0', currency: 'USD' }, savedPercent: null, reason: 'No instance-hours recorded yet', totalHours: 0 } })} />);
+    expect(screen.getByText(/No instance-hours recorded yet/)).toBeInTheDocument();
+  });
 });

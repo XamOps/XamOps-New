@@ -1,0 +1,8 @@
+{
+  "matcherId": "INSTANCE_LIMIT_EXCEEDED",
+  "failureClass": "OTHER",
+  "statusMessage": "20 instance(s) are already running. Launching EC2 instance failed.",
+  "reasonCode": "INSTANCE_LIMIT_EXCEEDED",
+  "bucket": "SETUP",
+  "note": "recorded-style fixture from the AWS Auto Scaling launch-failure troubleshooting page; replace with a real UAT sample when the owner can paste one"
+}

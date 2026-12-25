@@ -3,6 +3,7 @@ import type { GroupDetail } from '../../../api/autospottingApi';
 import type { ProviderAdapter } from '../adapters/types';
 import GcpConfigTab from './GcpConfigTab';
 import { MUTED } from './theme';
+import { describeState, settingsInForce } from './groupState';
 
 export const ConfigTab: React.FC<{
   detail: GroupDetail;
@@ -20,8 +21,12 @@ export const ConfigTab: React.FC<{
           <dd className="min-w-0 break-words text-right font-medium [overflow-wrap:anywhere]">{`${g.min ?? '--'} / ${g.desired ?? '--'} / ${g.max ?? '--'}`}</dd>
         </div>
         <div className="flex justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] py-2">
-          <dt className={`shrink-0 ${MUTED}`}>Configuration mode</dt>
-          <dd className="min-w-0 break-words text-right font-medium [overflow-wrap:anywhere]">{detail.configMode ?? 'Not set'}</dd>
+          <dt className={`shrink-0 ${MUTED}`}>State</dt>
+          <dd className="min-w-0 break-words text-right font-medium [overflow-wrap:anywhere]">{describeState(detail).sentence}</dd>
+        </div>
+        <div className="flex justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] py-2">
+          <dt className={`shrink-0 ${MUTED}`}>Settings in force</dt>
+          <dd className="min-w-0 break-words text-right font-medium [overflow-wrap:anywhere]">{settingsInForce(detail)}</dd>
         </div>
         {detail.driftStatus && (
           <div className="flex justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] py-2">

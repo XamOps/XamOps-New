@@ -6,7 +6,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.domain.autospotting.Provider;
 import com.xammer.cloud.repository.CloudAccountRepository;
-import com.xammer.cloud.service.autospotting.aws.AwsSpotFailureMatcher;
 import com.xammer.cloud.service.autospotting.core.switches.SwitchService;
 import com.xammer.cloud.service.autospotting.core.switches.SwitchState;
 import com.xammer.cloud.service.autospotting.obs.AutoSpottingMetrics;
@@ -233,10 +232,11 @@ public class AwsEventProcessor {
                     occurred, now);
         } else if (AwsEventEnvelope.LAUNCH_FAILED.equals(type)) {
             // Classified from the status message (design-aws.md §6.2): an On-Demand failure is never SPOT_CAPACITY.
-            String failureClass = AwsSpotFailureMatcher.classify(event.detailText("StatusMessage"),
-                    event.detailText("Description")).name();
+            com.xammer.cloud.service.autospotting.aws.AwsLaunchFailureClassifier.Result classified =
+                    com.xammer.cloud.service.autospotting.aws.AwsLaunchFailureClassifier
+                            .classify(event.detailText("StatusMessage"));
             store.insertEvent(groupId, "LAUNCH_FAILED", activityKey(event), instanceId, null, zoneOf(event), null,
-                    failureClass, occurred, now);
+                    classified.failureClass().name(), classified.reasonCode(), occurred, now);
             if (hint) {
                 store.setHint(groupId, now);
             }

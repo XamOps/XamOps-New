@@ -23,14 +23,17 @@ export const STATE_OPTIONS = [
   'REVERTED',
   'FAILED',
   'LEGACY_UNCONFIRMED',
-  'GONE',
 ];
+/** The State filter value for groups removed from AWS; they are hidden from the table until it is chosen. */
+export const REMOVED_FILTER = 'REMOVED';
 
 interface FiltersProps {
   values: FilterValues;
   locations: string[];
   locationLabel: string;
   onChange: (next: FilterValues) => void;
+  /** Groups XamOps managed whose AWS group is gone; a chip applies the "Removed from AWS" filter. */
+  removedCount?: number;
 }
 
 const selectClass = `${INPUT} w-full min-w-[8rem] cursor-pointer appearance-none pr-8`;
@@ -50,7 +53,7 @@ const Select: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = ({ child
 );
 
 /** Filters live in the URL query string so a filtered view can be shared (the page owns the sync). */
-export const Filters: React.FC<FiltersProps> = ({ values, locations, locationLabel, onChange }) => {
+export const Filters: React.FC<FiltersProps> = ({ values, locations, locationLabel, onChange, removedCount = 0 }) => {
   const set = (patch: Partial<FilterValues>) => onChange({ ...values, ...patch });
   return (
     <div role="search" className={`${CARD} mb-5 flex flex-wrap items-end gap-4 px-4 py-3`}>
@@ -74,8 +77,19 @@ export const Filters: React.FC<FiltersProps> = ({ values, locations, locationLab
               {s}
             </option>
           ))}
+          <option value={REMOVED_FILTER}>Removed from AWS</option>
         </Select>
       </label>
+      {removedCount > 0 && (
+        <button
+          type="button"
+          aria-pressed={values.state === REMOVED_FILTER}
+          onClick={() => set({ state: values.state === REMOVED_FILTER ? '' : REMOVED_FILTER })}
+          className="mb-0.5 rounded-full border border-[rgba(0,0,0,0.12)] bg-white px-3 py-1 text-[12px] font-semibold text-[rgba(0,0,0,0.7)] hover:bg-[rgba(0,0,0,0.03)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 aria-pressed:border-indigo-300 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-700"
+        >
+          {`Removed from AWS (${removedCount})`}
+        </button>
+      )}
       <label className="flex flex-col gap-1">
         <span className={FIELD_LABEL}>Eligibility</span>
         <Select value={values.eligibility} onChange={e => set({ eligibility: e.target.value })}>

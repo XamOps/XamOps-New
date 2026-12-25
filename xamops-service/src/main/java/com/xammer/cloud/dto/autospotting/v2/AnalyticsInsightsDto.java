@@ -10,7 +10,10 @@ import java.util.UUID;
  * when no instance-hours are recorded (never 0). {@code successRate} is null when there were no launch
  * outcomes. {@code unclassifiedHours} are instance-hours whose lifecycle no writer recorded (in neither Spot nor
  * On-Demand). {@code buckets} are the running-instance averages per {@code bucketMinutes}. {@code cost} is the range's estimate (savings and daily actual vs On-Demand), NOT_PRICED with a reason
- * when it cannot be priced. Fallback entries and exits appear in {@code events} as FALLBACK_ENTER / FALLBACK_EXIT.
+ * when it cannot be priced. {@code successRate} counts every failed launch; {@code launchFailuresCapacity} are
+ * failures where AWS had no capacity, {@code launchFailuresSetup} configuration, permission and quota problems and
+ * {@code launchFailuresUnknown} failures with no mapped reason; {@code setupSuccessRate} leaves the capacity ones
+ * out (null when there were no outcomes). Fallback entries and exits appear in {@code events} as FALLBACK_ENTER / FALLBACK_EXIT.
  */
 public record AnalyticsInsightsDto(
         Instant from,
@@ -34,7 +37,22 @@ public record AnalyticsInsightsDto(
         long launchFailures,
         Double successRate,
         List<GroupSeries> groupSeries,
-        CostViewDto.Range cost) {
+        CostViewDto.Range cost,
+        long launchFailuresCapacity,
+        long launchFailuresSetup,
+        long launchFailuresUnknown,
+        Double setupSuccessRate) {
+    /** A result without the failure split (zero counts, no second rate). */
+    public AnalyticsInsightsDto(Instant from, Instant to, boolean hasEvents, boolean eventsDelivered,
+                                boolean truncated, Double spotShare, double spotHours, double onDemandHours,
+                                double unclassifiedHours, Fallback fallback, List<Day> days, int bucketMinutes,
+                                List<Bucket> buckets, List<HeatCell> heatmap, List<MixRow> mix,
+                                List<GroupRow> groups, List<EventRow> events, long spotLaunches, long launchFailures,
+                                Double successRate, List<GroupSeries> groupSeries, CostViewDto.Range cost) {
+        this(from, to, hasEvents, eventsDelivered, truncated, spotShare, spotHours, onDemandHours, unclassifiedHours,
+                fallback, days, bucketMinutes, buckets, heatmap, mix, groups, events, spotLaunches, launchFailures,
+                successRate, groupSeries, cost, 0, 0, 0, null);
+    }
     /** Average running instances per day for one group, Spot vs On-Demand, and the same per time bucket. */
     public record GroupSeries(UUID groupId, String groupKey, List<GroupDay> days, List<Bucket> buckets) {
     }
@@ -65,15 +83,27 @@ public record AnalyticsInsightsDto(
     /** Instance-hours of one type and lifecycle ({@code spot} or {@code on-demand}); the type is {@code Type not recorded} when no writer filled it. */
     public record MixRow(String instanceType, String lifecycle, double instanceHours) {
     }
-    /** Per-group facts for the table: types used, current counts (null when unread or the group is no longer swept),
+    /** Per-group facts for the table ({@code stateView} is the same state object the list and detail carry,
+     * {@code fallbacksInRange} the number of times the group entered fallback in the range, the figure the Fallback card sums): types used, current counts (null when unread or the group is no longer swept),
      * the time of that reading, last interruption, state. */
     public record GroupRow(UUID groupId, String groupKey, String state, List<String> instanceTypes, Long spotNow,
                            Long onDemandNow, Instant lastInterruptionAt, boolean inFallback,
-                           Instant capacityAsOf) {
+                           Instant capacityAsOf, GroupStateView stateView, long fallbacksInRange) {
+        public GroupRow(UUID groupId, String groupKey, String state, List<String> instanceTypes, Long spotNow,
+                        Long onDemandNow, Instant lastInterruptionAt, boolean inFallback, Instant capacityAsOf) {
+            this(groupId, groupKey, state, instanceTypes, spotNow, onDemandNow, lastInterruptionAt, inFallback,
+                    capacityAsOf, null, 0L);
+        }
     }
     /** A received event; {@code outcome} says what it was ({@code Interruption warning}, {@code Launched}, ...). */
     public record EventRow(long id, Instant occurredAt, UUID groupId, String groupKey, String eventType,
                            String outcome, String instanceId, String instanceType, String zone, String lifecycle,
-                           String source) {
+                           String source, String failureCode) {
+        public EventRow(long id, Instant occurredAt, UUID groupId, String groupKey, String eventType,
+                        String outcome, String instanceId, String instanceType, String zone, String lifecycle,
+                        String source) {
+            this(id, occurredAt, groupId, groupKey, eventType, outcome, instanceId, instanceType, zone, lifecycle,
+                    source, null);
+        }
     }
 }

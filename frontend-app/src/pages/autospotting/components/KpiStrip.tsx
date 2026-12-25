@@ -3,8 +3,9 @@ import type { CostPeriod, CostView, GroupRow } from '../../../api/autospottingAp
 import { MoneyFigure, MoneyLabel } from './MoneyLabel';
 import { COST_EXPLANATION, PERIODS } from './CostFigures';
 import { MUTED } from './theme';
+import { CoverageNote, hasNoHours, NO_HOURS_TEXT } from './CoverageNote';
 import { formatMoney, NOT_PRICED } from '../../../utils/formatMoney';
-import { expectedBackOnSpot, isManagedState, savingsPauseLabel } from './savingsPause';
+import { expectedBackOnSpot, isManagedRow, pauseLabelOfRow } from './savingsPause';
 
 export interface SavingsSummary {
   total: number | null;
@@ -28,9 +29,9 @@ export function summarizeSavings(rows: GroupRow[]): SavingsSummary {
   let expectedPriced = 0;
   for (const r of rows) {
     // A group AutoSpotting does not manage (eligible, not enabled) saves nothing: not in the total, not counted.
-    if (!isManagedState(r.state)) continue;
+    if (!isManagedRow(r)) continue;
     const has = !r.savingsUnknown && r.monthlySavings !== null && r.monthlySavings !== undefined;
-    if (savingsPauseLabel(r.state)) {
+    if (pauseLabelOfRow(r)) {
       paused += 1;
       priced += 1;
       if (has) {
@@ -69,9 +70,9 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ rows: allRows, partial, accr
   const [ownPeriod, setOwnPeriod] = useState<CostPeriod>('MONTH_TO_DATE');
   const period = periodProp ?? ownPeriod;
   const setPeriod = onPeriodChange ?? setOwnPeriod;
-  const rows = allRows.filter(r => isManagedState(r.state));
+  const rows = allRows.filter(isManagedRow);
   const { total, unpriced, paused, expectedPaused } = summarizeSavings(rows);
-  const pausedRows = rows.filter(r => savingsPauseLabel(r.state));
+  const pausedRows = rows.filter(r => pauseLabelOfRow(r));
   const pausedNames = pausedRows.map(r => r.name);
   // What the paused groups saved on Spot earlier in the period: it is inside "What you save", as the table shows.
   const pausedIds = new Set(pausedRows.map(r => r.id));
@@ -126,9 +127,10 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ rows: allRows, partial, accr
                 {!priced
                   ? fig.reason
                   : fig.savedPercent === null
-                    ? 'No usage in this period'
+                    ? hasNoHours(fig) ? NO_HOURS_TEXT : 'No usage in this period'
                     : `${fig.savedPercent.toFixed(1)}% less than On-Demand`}
               </p>
+              <CoverageNote fig={fig} className="mt-0.5" />
               {priced && payPct !== null && (
                 <div className="mt-4">
                   <div
@@ -154,7 +156,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ rows: allRows, partial, accr
                   </dl>
                 </div>
               )}
-              {priced && fig.reason && <p className={`mt-2 text-[11px] ${MUTED}`}>{fig.reason}</p>}
+              {priced && fig.reason && fig.reason !== NO_HOURS_TEXT && <p className={`mt-2 text-[11px] ${MUTED}`}>{fig.reason}</p>}
             </>
           )}
         </div>

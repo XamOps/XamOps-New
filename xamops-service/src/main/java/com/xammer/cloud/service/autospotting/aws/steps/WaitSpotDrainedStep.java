@@ -52,7 +52,8 @@ public final class WaitSpotDrainedStep extends AwsRevertStep {
         Instant now = services.clock().instant();
         boolean odFailure = onDemandCapacityFailure(s, now);
         try {
-            services.events().record(program.groupId(), s.activities(), now);
+            services.events().record(program.groupId(), s.activities(), now,
+                    com.xammer.cloud.service.autospotting.aws.AwsInstanceFactsLookup.of(live.view()));
         } catch (RuntimeException e) {
             log.warn("op {} could not record launch events: {}", program.operationId(), e.getClass().getSimpleName());
         }

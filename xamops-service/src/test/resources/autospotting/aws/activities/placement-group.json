@@ -1,0 +1,8 @@
+{
+  "matcherId": "PLACEMENT_GROUP_NOT_ALLOWED",
+  "failureClass": "OTHER",
+  "statusMessage": "Placement groups may not be used with instances of type 't2.micro'. Launching EC2 instance failed.",
+  "reasonCode": "PLACEMENT_GROUP_NOT_ALLOWED",
+  "bucket": "SETUP",
+  "note": "recorded-style fixture from the AWS Auto Scaling launch-failure troubleshooting page; replace with a real UAT sample when the owner can paste one"
+}

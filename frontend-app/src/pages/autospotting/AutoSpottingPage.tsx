@@ -25,7 +25,7 @@ import { awsAdapter } from './adapters/awsAdapter';
 import { gcpAdapter } from './adapters/gcpAdapter';
 import type { ProviderAdapter } from './adapters/types';
 import GroupsOverview from './components/GroupsOverview';
-import Filters, { EMPTY_FILTERS, type FilterValues } from './components/Filters';
+import Filters, { EMPTY_FILTERS, REMOVED_FILTER, type FilterValues } from './components/Filters';
 import GroupTable, { rowKey } from './components/GroupTable';
 import { DrawerShell } from '../../components/Dspm/datastores/drawer/DrawerShell';
 import DetailPanel, { type PanelAction, type TabId } from './components/DetailPanel';
@@ -123,7 +123,13 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
     const q = filters.q.trim().toLowerCase();
     return items.filter(r => {
       if (filters.region && r.location !== filters.region) return false;
-      if (filters.state && r.state !== filters.state) return false;
+      // Removed groups sit behind their own filter; every other view of the table leaves them out.
+      if (filters.state === REMOVED_FILTER) {
+        if (!r.removedFromAws) return false;
+      } else {
+        if (r.removedFromAws) return false;
+        if (filters.state && r.state !== filters.state) return false;
+      }
       if (filters.eligibility === 'eligible' && !r.enableAllowed) return false;
       if (filters.eligibility === 'ineligible' && r.enableAllowed) return false;
       if (q && !r.name.toLowerCase().includes(q)) return false;
@@ -132,6 +138,7 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
   }, [items, filters.region, filters.state, filters.eligibility, filters.q]);
 
   const locations = useMemo(() => Array.from(new Set(items.map(r => r.location))).sort(), [items]);
+  const removedCount = useMemo(() => items.filter(r => r.removedFromAws).length, [items]);
 
   const selectedParam = params.get('group');
   const selectedRow =
@@ -368,7 +375,7 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
       <motion.div key={view} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
       {view === 'analytics' && <AnalyticsView accountId={accountId} />}
       {view === 'activity' && <ActivityView accountId={accountId} />}
-      {view === 'commitments' && <CommitmentsView accountId={accountId} />}
+      {view === 'commitments' && <CommitmentsView accountId={accountId} accountLabel={account?.name ?? null} />}
       {view === 'groups' && (
         <>
         {accountId !== null && !permissionError && (!error || groups.data) && !groups.isLoading && (
@@ -383,7 +390,7 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
           />
         )}
         {items.length > 0 && (
-          <Filters values={filters} locations={locations} locationLabel={adapter.locationLabel} onChange={setFilters} />
+          <Filters values={filters} locations={locations} locationLabel={adapter.locationLabel} onChange={setFilters} removedCount={removedCount} />
         )}
         {actionError && (
           <Notice tone="danger" role="alert" className="mb-5">

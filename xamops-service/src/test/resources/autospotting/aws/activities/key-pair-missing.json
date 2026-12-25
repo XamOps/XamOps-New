@@ -1,0 +1,8 @@
+{
+  "matcherId": "KEY_PAIR_NOT_FOUND",
+  "failureClass": "OTHER",
+  "statusMessage": "The key pair 'my-key' does not exist. Launching EC2 instance failed.",
+  "reasonCode": "KEY_PAIR_NOT_FOUND",
+  "bucket": "SETUP",
+  "note": "recorded-style fixture from the AWS Auto Scaling launch-failure troubleshooting page; replace with a real UAT sample when the owner can paste one"
+}

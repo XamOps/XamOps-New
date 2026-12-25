@@ -14,20 +14,25 @@ interface RispSettingsProps {
   accountId: string | null;
   /** The XamOps account id: the shell's Commitments view reads and saves through the v2 API. */
   v2AccountId?: number | null;
+  /** Called with the setting as shown, on load and on every edit (before it is saved). */
+  onChange?: (policy: { respect: boolean; threshold: number }) => void;
 }
-
 interface Settings {
   respectRiSpCommitments: boolean;
   riSpUtilizationThreshold: number;
 }
 
-const RispSettings: React.FC<RispSettingsProps> = ({ accountId, v2AccountId }) => {
+const RispSettings: React.FC<RispSettingsProps> = ({ accountId, v2AccountId, onChange }) => {
   const [settings, setSettings] = useState<Settings>({
     respectRiSpCommitments: false,
     riSpUtilizationThreshold: 90,
   });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    onChange?.({ respect: settings.respectRiSpCommitments, threshold: settings.riSpUtilizationThreshold });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.respectRiSpCommitments, settings.riSpUtilizationThreshold]);
 
   // Fetch current settings
   useEffect(() => {

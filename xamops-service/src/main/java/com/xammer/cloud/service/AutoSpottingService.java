@@ -2433,7 +2433,7 @@ public class AutoSpottingService {
 
         if (!forceRefresh) {
             Optional<RiSpCoverageResponse> cached = redisCacheService.get(cacheKey, RiSpCoverageResponse.class);
-            if (cached.isPresent()) {
+            if (cached.isPresent() && !isStaleRiSp(cached.get())) {
                 logger.info("✅ Cache hit for RI/SP coverage: {}", cacheKey);
                 return cached.get();
             }
@@ -2442,7 +2442,7 @@ public class AutoSpottingService {
                 if (dbCached.isPresent()) {
                     RiSpCoverageResponse dbData = objectMapper.readValue(
                             dbCached.get().getJsonData(), RiSpCoverageResponse.class);
-                    if (dbData != null) {
+                    if (dbData != null && !isStaleRiSp(dbData)) {
                         redisCacheService.put(cacheKey, dbData, RISP_CACHE_TTL);
                         logger.info("✅ DB snapshot hit — re-warmed Redis: {}", dbKey);
                         return dbData;
@@ -2456,64 +2456,12 @@ public class AutoSpottingService {
         logger.info("Fetching RI/SP coverage via AWS Cost Explorer for awsAccountId={}", account.getAwsAccountId());
         try {
             CostExplorerClient ceClient = awsClientProvider.getCostExplorerClient(account);
-
-            String startDate = LocalDate.now().minusDays(30).toString();
-            String endDate = LocalDate.now().toString();
-
-            DateInterval dateInterval = DateInterval.builder()
-                    .start(startDate)
-                    .end(endDate)
-                    .build();
-
-            RiSpCoverageResponse response = new RiSpCoverageResponse();
-            response.setAccountId(account.getAwsAccountId());
-            response.setCollectedAt(Instant.now().toString());
-            response.setHasBillingAccess(true);
-
-            // RI Coverage
-            try {
-                GetReservationCoverageResponse riCoverage = ceClient.getReservationCoverage(req -> req
-                        .timePeriod(dateInterval)
-                        .granularity(Granularity.MONTHLY));
-
-                if (riCoverage.total() != null && riCoverage.total().coverageHours() != null) {
-                    String coveragePct = riCoverage.total().coverageHours().coverageHoursPercentage();
-                    response.setTotalRiUtilizationPercent(
-                            coveragePct != null ? Double.parseDouble(coveragePct) : 0.0);
-                }
-            } catch (Exception e) {
-                logger.warn("Could not fetch RI coverage: {}", e.getMessage());
-                response.setTotalRiUtilizationPercent(0.0);
+            RiSpCoverageResponse response = buildRiSpCoverage(ceClient, account.getAwsAccountId());
+            logger.info("RI/SP coverage retrieved: hasCommitments={}, RI={}%, SP={}%", response.getHasCommitments(),
+                    response.getTotalRiUtilizationPercent(), response.getTotalSpUtilizationPercent());
+            if (response.getCoverageError() != null) {
+                return response; // a failed read is shown, never stored for a day
             }
-            response.setRiCoverages(new ArrayList<>());
-
-            // SP Coverage
-            try {
-                GetSavingsPlansCoverageResponse spCoverage = ceClient.getSavingsPlansCoverage(req -> req
-                        .timePeriod(dateInterval)
-                        .granularity(Granularity.MONTHLY));
-
-                if (spCoverage.savingsPlansCoverages() != null && !spCoverage.savingsPlansCoverages().isEmpty()) {
-                    var firstPeriod = spCoverage.savingsPlansCoverages().get(0);
-                    if (firstPeriod.coverage() != null) {
-                        String spPct = firstPeriod.coverage().coveragePercentage();
-                        response.setTotalSpUtilizationPercent(
-                                spPct != null ? Double.parseDouble(spPct) : 0.0);
-                    }
-                }
-            } catch (Exception e) {
-                logger.warn("Could not fetch SP coverage: {}", e.getMessage());
-                response.setTotalSpUtilizationPercent(0.0);
-            }
-            response.setSpCoverages(new ArrayList<>());
-
-            response.setRiUtilizations(new ArrayList<>());
-            response.setSpUtilizations(new ArrayList<>());
-
-            logger.info("RI/SP coverage retrieved: RI={}%, SP={}%",
-                    response.getTotalRiUtilizationPercent(),
-                    response.getTotalSpUtilizationPercent());
-
             redisCacheService.put(cacheKey, response, RISP_CACHE_TTL);
             try {
                 CachedData snapshot = cachedDataRepository.findById(dbKey).orElse(new CachedData());
@@ -2531,6 +2479,112 @@ public class AutoSpottingService {
             logger.error("Failed to fetch RI/SP coverage: {}", e.getMessage(), e);
             throw new RuntimeException("Failed to fetch RI/SP coverage: " + e.getMessage(), e);
         }
+    }
+
+    /** A stored snapshot older than 24 hours, or one written before it said whether commitments exist, is read again. */
+    static boolean isStaleRiSp(RiSpCoverageResponse r) {
+        if (r.getHasCommitments() == null && r.getCoverageError() == null) {
+            return true; // the old shape: coverage 0.0 meant "unknown" and "none" alike
+        }
+        try {
+            return r.getCollectedAt() == null
+                    || Instant.parse(r.getCollectedAt()).isBefore(Instant.now().minus(java.time.Duration.ofHours(24)));
+        } catch (RuntimeException e) {
+            return true;
+        }
+    }
+
+    /**
+     * The account's RI and Savings Plans picture from Cost Explorer. "No commitments" is read from the purchased hours
+     * and the total commitment (Cost Explorer answers DataUnavailable for an account that never bought one). A value
+     * that cannot be read is null with {@code coverage_error}, never 0.0, and the coverage figures are only set for a
+     * kind of commitment the account actually has.
+     */
+    RiSpCoverageResponse buildRiSpCoverage(CostExplorerClient ceClient, String awsAccountId) {
+        DateInterval dateInterval = DateInterval.builder()
+                .start(LocalDate.now().minusDays(30).toString())
+                .end(LocalDate.now().toString())
+                .build();
+        RiSpCoverageResponse response = new RiSpCoverageResponse();
+        response.setAccountId(awsAccountId);
+        response.setCollectedAt(Instant.now().toString());
+        response.setHasBillingAccess(true);
+        boolean failed = false;
+        Boolean hasRi = null;
+        try {
+            var util = ceClient.getReservationUtilization(software.amazon.awssdk.services.costexplorer.model
+                    .GetReservationUtilizationRequest.builder().timePeriod(dateInterval).granularity(Granularity.MONTHLY).build());
+            String hours = util.total() == null ? null : util.total().purchasedHours();
+            hasRi = hours != null && Double.parseDouble(hours) > 0;
+            if (Boolean.TRUE.equals(hasRi) && util.total().utilizationPercentage() != null) {
+                response.setRiUtilizationPercent(Double.parseDouble(util.total().utilizationPercentage()));
+            }
+        } catch (software.amazon.awssdk.services.costexplorer.model.DataUnavailableException e) {
+            hasRi = false;
+        } catch (Exception e) {
+            logger.warn("Could not read RI utilization: {}", e.getMessage());
+            failed = true;
+        }
+        Boolean hasSp = null;
+        try {
+            var util = ceClient.getSavingsPlansUtilization(software.amazon.awssdk.services.costexplorer.model
+                    .GetSavingsPlansUtilizationRequest.builder().timePeriod(dateInterval).granularity(Granularity.MONTHLY).build());
+            String commitment = util.total() == null || util.total().utilization() == null ? null
+                    : util.total().utilization().totalCommitment();
+            hasSp = commitment != null && Double.parseDouble(commitment) > 0;
+            if (Boolean.TRUE.equals(hasSp) && util.total().utilization().utilizationPercentage() != null) {
+                response.setSpUtilizationPercent(Double.parseDouble(util.total().utilization().utilizationPercentage()));
+            }
+        } catch (software.amazon.awssdk.services.costexplorer.model.DataUnavailableException e) {
+            hasSp = false;
+        } catch (Exception e) {
+            logger.warn("Could not read Savings Plans utilization: {}", e.getMessage());
+            failed = true;
+        }
+        response.setHasRi(hasRi);
+        response.setHasSp(hasSp);
+        response.setHasCommitments(Boolean.TRUE.equals(hasRi) || Boolean.TRUE.equals(hasSp) ? Boolean.TRUE
+                : (Boolean.FALSE.equals(hasRi) && Boolean.FALSE.equals(hasSp) ? Boolean.FALSE : null));
+        if (Boolean.TRUE.equals(hasRi)) {
+            try {
+                GetReservationCoverageResponse riCoverage = ceClient.getReservationCoverage(
+                        software.amazon.awssdk.services.costexplorer.model.GetReservationCoverageRequest.builder()
+                                .timePeriod(dateInterval).granularity(Granularity.MONTHLY).build());
+                if (riCoverage.total() != null && riCoverage.total().coverageHours() != null
+                        && riCoverage.total().coverageHours().coverageHoursPercentage() != null) {
+                    response.setTotalRiUtilizationPercent(
+                            Double.parseDouble(riCoverage.total().coverageHours().coverageHoursPercentage()));
+                }
+            } catch (Exception e) {
+                logger.warn("Could not fetch RI coverage: {}", e.getMessage());
+                failed = true;
+            }
+        }
+        response.setRiCoverages(new ArrayList<>());
+        if (Boolean.TRUE.equals(hasSp)) {
+            try {
+                GetSavingsPlansCoverageResponse spCoverage = ceClient.getSavingsPlansCoverage(
+                        software.amazon.awssdk.services.costexplorer.model.GetSavingsPlansCoverageRequest.builder()
+                                .timePeriod(dateInterval).granularity(Granularity.MONTHLY).build());
+                if (spCoverage.savingsPlansCoverages() != null && !spCoverage.savingsPlansCoverages().isEmpty()) {
+                    var firstPeriod = spCoverage.savingsPlansCoverages().get(0);
+                    if (firstPeriod.coverage() != null && firstPeriod.coverage().coveragePercentage() != null) {
+                        response.setTotalSpUtilizationPercent(
+                                Double.parseDouble(firstPeriod.coverage().coveragePercentage()));
+                    }
+                }
+            } catch (Exception e) {
+                logger.warn("Could not fetch SP coverage: {}", e.getMessage());
+                failed = true;
+            }
+        }
+        response.setSpCoverages(new ArrayList<>());
+        response.setRiUtilizations(new ArrayList<>());
+        response.setSpUtilizations(new ArrayList<>());
+        if (failed) {
+            response.setCoverageError("Cost Explorer could not be read, so coverage is unknown right now.");
+        }
+        return response;
     }
 
     // ================= DTO CLASS =================

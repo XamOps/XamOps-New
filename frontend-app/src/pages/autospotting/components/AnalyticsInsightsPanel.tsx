@@ -11,6 +11,8 @@ import TimeSeriesChart, { type ChartPoint, type ChartSeries } from './charts/Tim
 import ChartLegend from './charts/ChartLegend';
 import { RUNNING_SERIES } from './charts/series';
 import { savingsPauseLabel } from './savingsPause';
+import { describeState } from './groupState';
+import { coverageText, hasNoHours, NO_HOURS_TEXT } from './CoverageNote';
 import { CARD, CARD_TITLE, EmptyState, MUTED, Notice, TABLE, TD, TH, THEAD_ROW, TR } from './theme';
 const NOT_TRACKED = 'Not tracked';
 const IST = new Intl.DateTimeFormat('en-IN', {
@@ -261,17 +263,27 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
         <Card label="Interruptions / rebalance" value={`${interruptionTotal || interruptions} / ${rebalanceTotal || rebalance}`}
           hint="Interruption warnings and rebalance recommendations received." />
         <Card label="Fallback" value={`${fallback.count} times, ${hours(fallback.hours)}`}
-          hint="Times a group fell back to On-Demand and how long it stayed there." />
+          hint="Times a group fell back to On-Demand and how long it stayed there. The table lists each group's count." />
         <Card label="Estimated savings"
           value={costPriced ? `${money(cost?.saved, cur)}${cost?.savedPercent == null ? '' : ` (${cost.savedPercent.toFixed(1)}%)`}` : NOT_PRICED}
           hint={`${costPriced
-            ? `Estimate: what On-Demand would have cost minus what you paid in this range.${cost?.reason ? ` ${cost.reason}.` : ''}`
+            ? `Estimate: what On-Demand would have cost minus what you paid in this range.${cost?.reason && cost.reason !== NO_HOURS_TEXT ? ` ${cost.reason}.` : ''}${coverageText(cost) ? ` ${coverageText(cost)}.` : ''}${hasNoHours(cost) ? ` ${NO_HOURS_TEXT}.` : ''}`
             : (cost?.reason ?? 'The cost estimate is not available.')}${pausedGroups.length > 0
             ? ` Paused: in fallback or reverted: ${pausedGroups.join(', ')}, saving USD 0 now.` : ''}`} />
         <Card label="Spot launches" value={String(data.spotLaunches ?? 0)}
           hint="Spot instances launched in this range, from the recorded launch events." />
         <Card label="Launch success rate" value={data.successRate == null ? NOT_TRACKED : `${data.successRate}%`}
-          hint="Spot launches divided by Spot launches plus failed launches." />
+          hint="Spot launches divided by Spot launches plus every failed launch." />
+        {data.launchFailuresCapacity !== undefined && (
+          <>
+            <Card label="AWS had no capacity" value={String(data.launchFailuresCapacity)}
+              hint="Launches that failed because AWS had nothing to give. There is nothing to fix on your side." />
+            <Card label="Setup errors" value={String((data.launchFailuresSetup ?? 0) + (data.launchFailuresUnknown ?? 0))}
+              hint={`Launches that failed on configuration, permissions or quotas${(data.launchFailuresUnknown ?? 0) > 0 ? `, including ${data.launchFailuresUnknown} with no recorded reason` : ''}.`} />
+            <Card label="Success rate without AWS capacity" value={data.setupSuccessRate == null ? 'No outcomes' : `${data.setupSuccessRate}%`}
+              hint="Spot launches divided by Spot launches plus failed launches, leaving out the ones where AWS had no capacity." />
+          </>
+        )}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartCard title="Running instances" note="Average running instances over time (IST).">
@@ -330,22 +342,28 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
             <thead>
               <tr className={THEAD_ROW}>
                 <th scope="col" className={TH}>Group</th>
+                <th scope="col" className={TH}>State</th>
                 <th scope="col" className={TH}>Instance types</th>
                 <th scope="col" className={TH}>Spot now</th>
                 <th scope="col" className={TH}>On-Demand now</th>
                 <th scope="col" className={TH}>Last interruption</th>
-                <th scope="col" className={TH}>Fallback</th>
+                <th scope="col" className={TH}>In fallback now</th>
+                <th scope="col" className={TH}>Fallbacks in range</th>
               </tr>
             </thead>
             <tbody>
               {groups.map(g => (
                 <tr key={g.groupId} className={TR}>
                   <td className={`${TD} font-semibold`}>{g.groupKey}</td>
+                  <td className={TD} title={describeState({ state: g.state ?? '', stateView: g.stateView }).sentence}>
+                    {describeState({ state: g.state ?? '', stateView: g.stateView }).label}
+                  </td>
                   <td className={TD}>{(g.instanceTypes ?? []).length ? (g.instanceTypes ?? []).join(', ') : NOT_TRACKED}</td>
                   <td className={`${TD} tabular-nums`}><LiveCount g={g} value={g.spotNow} /></td>
                   <td className={`${TD} tabular-nums`}><LiveCount g={g} value={g.onDemandNow} /></td>
                   <td className={TD}>{istText(g.lastInterruptionAt)}</td>
-                  <td className={TD}>{g.inFallback ? 'In fallback' : 'No'}</td>
+                  <td className={TD}>{g.stateView?.inFallback ?? g.inFallback ? 'Yes' : 'No'}</td>
+                  <td className={`${TD} tabular-nums`}>{g.fallbacksInRange ?? 0}</td>
                 </tr>
               ))}
             </tbody>

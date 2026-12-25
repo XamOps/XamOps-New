@@ -11,7 +11,8 @@ import java.util.UUID;
  * they pay now and what they save, per group and for the account, for today, the month so far and the projected
  * month (UTC). Every figure is an ESTIMATE (instance-hours the reconciler recorded, priced at the current list
  * On-Demand and latest Spot rates); it never enters the ledger. Money is a decimal string with its currency.
- * An unknown price is {@code NOT_PRICED} with a reason, never 0 and never a partial sum.
+ * An unknown price is {@code NOT_PRICED} with a reason, never 0. A group with some instances of unknown type is
+ * priced from the hours that can be priced, and {@code coveragePercent} says how many of its hours that is.
  */
 public record CostViewDto(String currency, String basis, Instant asOf, Map<String, Figure> account,
                           List<GroupCost> groups, List<Unpriced> unpricedGroups, Ledger ledger) {
@@ -28,18 +29,33 @@ public record CostViewDto(String currency, String basis, Instant asOf, Map<Strin
 
     /** One period. {@code status} is PRICED (all money fields set) or NOT_PRICED (money null, {@code reason} set). */
     public record Figure(String status, String basis, String reason, Money onDemandCost, Money youPay, Money saved,
-                         BigDecimal savedPercent, Instant asOf) {
+                         BigDecimal savedPercent, Instant asOf, BigDecimal coveragePercent, BigDecimal pricedHours,
+                         BigDecimal totalHours) {
+        /** A figure with no coverage information (kept for callers that do not track hours). */
+        public Figure(String status, String basis, String reason, Money onDemandCost, Money youPay, Money saved,
+                      BigDecimal savedPercent, Instant asOf) {
+            this(status, basis, reason, onDemandCost, youPay, saved, savedPercent, asOf, null, null, null);
+        }
     }
 
     /** A range total with one entry per UTC day; money is null and {@code reason} set when NOT_PRICED. */
     public record Range(String status, String basis, String reason, Money onDemandCost, Money youPay, Money saved,
-                        BigDecimal savedPercent, List<CostDay> days) {
+                        BigDecimal savedPercent, List<CostDay> days, BigDecimal coveragePercent,
+                        BigDecimal pricedHours, BigDecimal totalHours) {
+        public Range(String status, String basis, String reason, Money onDemandCost, Money youPay, Money saved,
+                     BigDecimal savedPercent, List<CostDay> days) {
+            this(status, basis, reason, onDemandCost, youPay, saved, savedPercent, days, null, null, null);
+        }
     }
 
     public record CostDay(String day, Money onDemandCost, Money youPay, Money saved) {
     }
 
-    public record GroupCost(UUID groupId, String groupKey, Map<String, Figure> periods) {
+    /** {@code removed} is true for a group whose Auto Scaling group is gone from AWS (its past savings still count). */
+    public record GroupCost(UUID groupId, String groupKey, Map<String, Figure> periods, boolean removed) {
+        public GroupCost(UUID groupId, String groupKey, Map<String, Figure> periods) {
+            this(groupId, groupKey, periods, false);
+        }
     }
 
     public record Unpriced(UUID groupId, String groupKey, String reason) {

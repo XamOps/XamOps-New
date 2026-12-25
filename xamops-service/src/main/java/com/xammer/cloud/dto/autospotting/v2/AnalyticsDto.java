@@ -33,12 +33,24 @@ public record AnalyticsDto(Instant from, Instant to, List<String> notTracked, Fi
     /**
      * The five figures. Counts are null when not tracked. {@code successRate} (0 to 100) is null when not
      * tracked or when there were no Spot launches and no failures to rate. {@code failuresByCause} keys
-     * are the classified cause (SPOT_CAPACITY, SPOT_QUOTA, ON_DEMAND, OTHER).
+     * are the mapped AWS reason code of the failed launch (SPOT_NO_CAPACITY, SECURITY_GROUP_NOT_FOUND, ...), or the
+     * coarse class (SPOT_CAPACITY, SPOT_QUOTA, ON_DEMAND, OTHER) for a failure recorded before reasons were stored.
+     * {@code launchFailuresCapacity} are failures where AWS had no capacity, {@code launchFailuresSetup} setup, permission
+     * and quota errors and {@code launchFailuresUnknown} the rest; {@code setupSuccessRate} leaves the capacity ones out.
      */
     public record Figures(Long spotLaunches, Long launchFailures, Map<String, Long> failuresByCause,
-                          Long interruptions, Long rebalanceRecommendations, Double successRate) {
+                          Long interruptions, Long rebalanceRecommendations, Double successRate,
+                          Long launchFailuresCapacity, Long launchFailuresSetup, Long launchFailuresUnknown,
+                          Double setupSuccessRate) {
         public Figures {
             failuresByCause = failuresByCause == null ? Map.of() : Map.copyOf(failuresByCause);
+        }
+
+        /** Figures without the split of failures into AWS capacity, setup errors and unknown. */
+        public Figures(Long spotLaunches, Long launchFailures, Map<String, Long> failuresByCause,
+                       Long interruptions, Long rebalanceRecommendations, Double successRate) {
+            this(spotLaunches, launchFailures, failuresByCause, interruptions, rebalanceRecommendations, successRate,
+                    null, null, null, null);
         }
     }
 

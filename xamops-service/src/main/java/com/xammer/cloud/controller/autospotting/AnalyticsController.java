@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.xammer.cloud.service.autospotting.spi.LaunchFailureReasons;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -108,7 +109,8 @@ public class AnalyticsController {
                         : (String) r[2];
                 perGroupType.computeIfAbsent(groupId, k -> new TreeMap<>())
                         .computeIfAbsent(type, k -> new Acc())
-                        .add((String) r[1], (String) r[3], (String) r[4], ((Number) r[5]).longValue());
+                        .add((String) r[1], (String) r[3], (String) r[4], ((Number) r[5]).longValue(),
+                                r.length > 6 ? (String) r[6] : null);
             }
             Acc total = new Acc();
             List<GroupAnalytics> out = new ArrayList<>();
@@ -142,7 +144,10 @@ public class AnalyticsController {
         long rebalance;
         final Map<String, Long> byCause = new LinkedHashMap<>();
 
-        void add(String eventType, String lifecycle, String failureClass, long n) {
+        long capacity;
+        long setup;
+        long unknown;
+        void add(String eventType, String lifecycle, String failureClass, long n, String failureCode) {
             if (eventType == null) {
                 return;
             }
@@ -154,7 +159,20 @@ public class AnalyticsController {
                 }
                 case "LAUNCH_FAILED" -> {
                     failures += n;
-                    byCause.merge(failureClass == null || failureClass.isBlank() ? "OTHER" : failureClass, n, Long::sum);
+                    boolean coded = failureCode != null && !failureCode.isBlank();
+                    byCause.merge(coded ? failureCode
+                            : failureClass == null || failureClass.isBlank() ? "OTHER" : failureClass, n, Long::sum);
+                    // A failure recorded before reasons were stored is placed by its coarse class.
+                    LaunchFailureReasons.Bucket bucket = coded ? LaunchFailureReasons.bucketOf(failureCode)
+                            : "SPOT_CAPACITY".equals(failureClass) || "ON_DEMAND".equals(failureClass)
+                            ? LaunchFailureReasons.Bucket.AWS_CAPACITY
+                            : "SPOT_QUOTA".equals(failureClass) ? LaunchFailureReasons.Bucket.SETUP
+                            : LaunchFailureReasons.Bucket.UNKNOWN;
+                    switch (bucket) {
+                        case AWS_CAPACITY -> capacity += n;
+                        case SETUP -> setup += n;
+                        default -> unknown += n;
+                    }
                 }
                 case "INTERRUPTION_WARNING", "PREEMPTION" -> interruptions += n;
                 case "REBALANCE_RECOMMENDATION" -> rebalance += n;
@@ -165,6 +183,9 @@ public class AnalyticsController {
         void merge(Acc o) {
             spotLaunches += o.spotLaunches;
             failures += o.failures;
+            capacity += o.capacity;
+            setup += o.setup;
+            unknown += o.unknown;
             interruptions += o.interruptions;
             rebalance += o.rebalance;
             o.byCause.forEach((k, v) -> byCause.merge(k, v, Long::sum));
@@ -173,7 +194,10 @@ public class AnalyticsController {
         Figures figures() {
             long denominator = spotLaunches + failures;
             Double rate = denominator == 0 ? null : Math.round(spotLaunches * 1000.0 / denominator) / 10.0;
-            return new Figures(spotLaunches, failures, byCause, interruptions, rebalance, rate);
+            long setupDenominator = spotLaunches + setup + unknown;
+            Double setupRate = setupDenominator == 0 ? null : Math.round(spotLaunches * 1000.0 / setupDenominator) / 10.0;
+            return new Figures(spotLaunches, failures, byCause, interruptions, rebalance, rate, capacity, setup, unknown,
+                    setupRate);
         }
     }
 

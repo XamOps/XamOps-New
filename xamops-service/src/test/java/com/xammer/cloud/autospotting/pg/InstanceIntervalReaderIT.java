@@ -150,4 +150,16 @@ class InstanceIntervalReaderIT {
         Interval i = reader.read(1L, SINCE, UNTIL).stream().filter(r -> r.groupId().equals(mine)).findFirst().orElseThrow();
         assertThat(i.end()).isEqualTo(Instant.parse("2026-12-22T15:00:00Z"));
     }
+    @Test
+    void aLaunchRowWithoutTypeIsFilledFromAnotherRowOfTheSameInstance() {
+        event(mine, "LAUNCH", "i-7", null, null, "2026-12-22T10:00:00Z");
+        jdbc.update("INSERT INTO spot_group_event (provider, group_id, event_type, event_key, instance_id,"
+                + " instance_type, zone, lifecycle, occurred_at, source, recorded_at)"
+                + " VALUES ('AWS', ?, 'INTERRUPTION_WARNING', 'evt-7', 'i-7', 'c5a.large', 'ap-south-1b', 'spot', ?,"
+                + " 'EVENT', now())", mine, Timestamp.from(Instant.parse("2026-12-22T11:00:00Z")));
+        Interval i = reader.read(1L, SINCE, UNTIL).stream().filter(r -> r.instanceId().equals("i-7")).findFirst()
+                .orElseThrow();
+        assertThat(i.type()).isEqualTo("c5a.large");
+        assertThat(i.lifecycle()).isEqualTo("spot");
+    }
 }

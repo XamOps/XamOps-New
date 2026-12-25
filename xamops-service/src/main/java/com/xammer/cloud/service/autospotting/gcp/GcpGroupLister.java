@@ -193,7 +193,7 @@ public class GcpGroupLister {
         String instanceType = GcpMigSpotProvider.machineTypeOf(ev).orElse(null);
         return GroupRowDto.of(spineRow == null ? null : spineRow.getId(), "GCP", g.groupKey(), g.location(), g.name(),
                 state, spineRow != null, externalSpot, g.targetSize(), min, max, instanceType, eligibility, savings,
-                applicable);
+                applicable).withState(spineRow);
     }
 
     private boolean ownsProject(CloudAccount account) {

@@ -27,9 +27,11 @@ public class AwsEventStore {
 
     static final String EVENT_INSERT = "INSERT INTO spot_group_event"
             + " (provider, group_id, event_type, event_key, instance_id, instance_type, zone, lifecycle,"
-            + "  failure_class, occurred_at, source, recorded_at)"
-            + " VALUES ('AWS', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EVENT', ?)"
-            + " ON CONFLICT (group_id, event_type, event_key) DO NOTHING";
+            + "  failure_class, failure_code, occurred_at, source, recorded_at)"
+            + " VALUES ('AWS', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EVENT', ?)"
+            + " ON CONFLICT (group_id, event_type, event_key) DO UPDATE"
+            + " SET failure_code = EXCLUDED.failure_code"
+            + " WHERE spot_group_event.failure_code IS NULL AND EXCLUDED.failure_code IS NOT NULL";
 
     private final JdbcTemplate jdbc;
 
@@ -108,12 +110,20 @@ public class AwsEventStore {
     /** One analytics row from an event; a row for the same fact (poll or event) is a no-op. */
     public int insertEvent(UUID groupId, String eventType, String eventKey, String instanceId, String instanceType,
                            String zone, String lifecycle, String failureClass, Instant occurredAt, Instant now) {
+        return insertEvent(groupId, eventType, eventKey, instanceId, instanceType, zone, lifecycle, failureClass, null,
+                occurredAt, now);
+    }
+
+    /** As above with the mapped launch-failure reason code (null for every event but a failed launch). */
+    public int insertEvent(UUID groupId, String eventType, String eventKey, String instanceId, String instanceType,
+                           String zone, String lifecycle, String failureClass, String failureCode, Instant occurredAt,
+                           Instant now) {
         if (com.xammer.cloud.service.autospotting.aws.InstanceEventSql.isInstanceEvent(eventType)) {
             return com.xammer.cloud.service.autospotting.aws.InstanceEventSql.upsert(jdbc, groupId, eventType,
                     eventKey, instanceId, instanceType, zone, lifecycle, failureClass, occurredAt, "EVENT", now);
         }
         return jdbc.update(EVENT_INSERT, groupId, eventType, eventKey, instanceId, instanceType, zone, lifecycle,
-                failureClass, Timestamp.from(occurredAt), Timestamp.from(now));
+                failureClass, failureCode, Timestamp.from(occurredAt), Timestamp.from(now));
     }
 
     /** Unfenced single-column write (design-core.md §2.4): never touches {@code version}. */

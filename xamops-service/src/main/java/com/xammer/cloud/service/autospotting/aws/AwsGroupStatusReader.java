@@ -177,7 +177,8 @@ public class AwsGroupStatusReader {
                 + ",\"spot\":" + split.spot() + ",\"onDemand\":" + split.onDemand()
                 + ",\"mixed\":" + facts.mixedInstancesPolicy()
                 + ",\"odPercentAboveBase\":" + facts.onDemandPercentageAboveBase() + "}";
-        return new GroupStatus(true, AwsFingerprint.of(facts, ownsMaintenancePolicy), health, capacity, refreshActive);
+        return new GroupStatus(true, AwsFingerprint.of(facts, ownsMaintenancePolicy), health, capacity, refreshActive,
+                group.autoScalingGroupARN(), group.createdTime());
     }
 
     /** Call 1: the group by name; empty when AWS returns nothing, an {@link AwsReadException} on failure. */

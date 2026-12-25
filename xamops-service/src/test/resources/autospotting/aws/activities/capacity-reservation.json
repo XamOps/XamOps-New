@@ -1,0 +1,8 @@
+{
+  "matcherId": "CAPACITY_RESERVATION_EMPTY",
+  "failureClass": "OTHER",
+  "statusMessage": "The specified Capacity Reservation does not have available capacity. Launching EC2 instance failed.",
+  "reasonCode": "CAPACITY_RESERVATION_EMPTY",
+  "bucket": "AWS_CAPACITY",
+  "note": "recorded-style fixture from the AWS Auto Scaling launch-failure troubleshooting page; replace with a real UAT sample when the owner can paste one"
+}

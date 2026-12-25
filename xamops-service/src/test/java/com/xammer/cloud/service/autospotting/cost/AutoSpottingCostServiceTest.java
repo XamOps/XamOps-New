@@ -41,6 +41,7 @@ class AutoSpottingCostServiceTest {
 
     private final SpotGroupRepository groups = mock(SpotGroupRepository.class);
     private final InstanceIntervalReader reader = mock(InstanceIntervalReader.class);
+    private final ManagedSinceReader managedSince = mock(ManagedSinceReader.class);
     private final EstimatePriceService prices = mock(EstimatePriceService.class);
     private final SavingsLedgerReadService ledger = mock(SavingsLedgerReadService.class);
     private final LedgerGate gate = mock(LedgerGate.class);
@@ -49,6 +50,18 @@ class AutoSpottingCostServiceTest {
     AutoSpottingCostServiceTest() {
         account.setId(7L);
         account.setProvider("AWS");
+        // every group is managed since a month before the clock unless a test says otherwise
+        when(managedSince.forGroups(any())).thenAnswer(inv -> {
+            java.util.Map<UUID, Instant> m = new java.util.HashMap<>();
+            Object ids = inv.getArgument(0);
+            if (ids == null) {
+                return m;
+            }
+            for (Object id : (java.util.Collection<?>) ids) {
+                m.put((UUID) id, NOW.minus(Duration.ofDays(30)));
+            }
+            return m;
+        });
         when(prices.provider()).thenReturn(Provider.AWS);
         when(prices.onDemand(any(), any())).thenAnswer(inv -> rate("0.10"));
         when(prices.spot(any(), any())).thenAnswer(inv -> rate("0.04"));
@@ -59,7 +72,7 @@ class AutoSpottingCostServiceTest {
     }
 
     private AutoSpottingCostService service() {
-        return new AutoSpottingCostService(groups, reader, List.of(prices), ledger, gate, new ObjectMapper(),
+        return new AutoSpottingCostService(groups, managedSince, reader, List.of(prices), ledger, gate, new ObjectMapper(),
                 Clock.fixed(NOW, ZoneOffset.UTC), Duration.ofSeconds(2));
     }
 
@@ -207,7 +220,7 @@ class AutoSpottingCostServiceTest {
         when(groups.findByCloudAccountId(7L)).thenReturn(List.of(g));
         when(reader.read(eq(7L), any(), any())).thenReturn(List.of(run(g, "i-1", "c5a.large", "ap-south-1a", "spot",
                 "2026-12-23T00:00:00Z", null)));
-        var svc = new AutoSpottingCostService(groups, reader, List.of(prices), ledger, gate, new ObjectMapper(),
+        var svc = new AutoSpottingCostService(groups, managedSince, reader, List.of(prices), ledger, gate, new ObjectMapper(),
                 Clock.fixed(NOW, ZoneOffset.UTC), Duration.ofMillis(300));
         Figure f = svc.view(account).groups().get(0).periods().get(CostViewDto.TODAY);
         assertThat(f.status()).isEqualTo("NOT_PRICED");
@@ -290,18 +303,95 @@ class AutoSpottingCostServiceTest {
     }
 
     @Test
-    void instancesWithNoRecordedTypeGiveOneCountedNotPricedReasonNeverAPartialSum() {
+    void instancesWithNoRecordedTypeAreLeftOutAndTheGroupIsPricedFromTheRestWithItsCoverage() {
         SpotGroup g = group("ap-south-1/web", Provider.AWS, LINUX);
         CostViewDto v = view(List.of(g), List.of(
                 run(g, "i-1", "c5a.large", "ap-south-1a", "spot", "2026-12-23T00:00:00Z", null),
                 run(g, "i-2", null, null, "on-demand", "2026-12-23T00:00:00Z", null),
-                run(g, "i-3", null, null, "on-demand", "2026-12-23T00:00:00Z", null)));
+                run(g, "i-3", null, null, "on-demand", "2026-12-23T00:00:00Z", null),
+                run(g, "i-4", "c5a.large", "ap-south-1a", "on-demand", "2026-12-23T00:00:00Z", null)));
+        Figure today = v.groups().get(0).periods().get(CostViewDto.TODAY);
+        assertThat(today.status()).isEqualTo("PRICED");
+        assertThat(today.reason()).startsWith("2 instances with no recorded type");
+        assertThat(today.coveragePercent()).isEqualByComparingTo("50.0");   // 24 of 48 hours
+        assertThat(today.pricedHours()).isEqualByComparingTo("24");
+        assertThat(today.totalHours()).isEqualByComparingTo("48");
+        assertMoney(today.youPay(), "1.68");   // 12 h x 0.04 + 12 h x 0.10
+    }
+    @Test
+    void aGroupWithOnlyUntypedHoursIsNotPricedWithTheReason() {
+        SpotGroup g = group("ap-south-1/web", Provider.AWS, LINUX);
+        CostViewDto v = view(List.of(g), List.of(run(g, "i-2", null, null, "on-demand", "2026-12-23T00:00:00Z", null)));
         Figure today = v.groups().get(0).periods().get(CostViewDto.TODAY);
         assertThat(today.status()).isEqualTo("NOT_PRICED");
-        assertThat(today.reason()).isEqualTo("2 instances with no recorded type");
-        assertThat(today.youPay()).isNull();
+        assertThat(today.reason()).isEqualTo("1 instance with no recorded type");
+        assertThat(today.totalHours()).isEqualByComparingTo("12");
     }
-
+    @Test
+    void aNeverManagedGroupAndAnUnmanagedGroupAreNotGroupsAtAll() {
+        SpotGroup ok = group("ap-south-1/web", Provider.AWS, LINUX);
+        SpotGroup never = group("ap-south-1/never", Provider.AWS, LINUX);
+        SpotGroup unmanaged = group("ap-south-1/un", Provider.AWS, LINUX);
+        unmanaged.setState(com.xammer.cloud.domain.autospotting.GroupState.UNMANAGED);
+        when(managedSince.forGroups(any())).thenReturn(java.util.Map.of(ok.getId(), NOW.minus(Duration.ofDays(30)),
+                unmanaged.getId(), NOW.minus(Duration.ofDays(30))));
+        CostViewDto v = view(List.of(ok, never, unmanaged), List.of(
+                run(ok, "i-1", "c5a.large", "ap-south-1a", "spot", "2026-12-23T00:00:00Z", "2026-12-23T10:00:00Z")));
+        assertThat(v.groups()).extracting(CostViewDto.GroupCost::groupId).containsExactly(ok.getId());
+        assertThat(v.unpricedGroups()).isEmpty();
+        assertThat(v.account().get(CostViewDto.MONTH_TO_DATE).reason()).isNull();
+    }
+    @Test
+    void aGoneGroupThatRanSpotHoursInTheMonthIsCountedAndFlaggedRemoved() {
+        SpotGroup ok = group("ap-south-1/web", Provider.AWS, LINUX);
+        SpotGroup gone = group("ap-south-1/sl", Provider.AWS, LINUX);
+        gone.setState(com.xammer.cloud.domain.autospotting.GroupState.GONE);
+        SpotGroup goneEmpty = group("ap-south-1/a", Provider.AWS, LINUX);
+        goneEmpty.setState(com.xammer.cloud.domain.autospotting.GroupState.GONE);
+        CostViewDto v = view(List.of(ok, gone, goneEmpty), List.of(
+                run(ok, "i-1", "c5a.large", "ap-south-1a", "spot", "2026-12-23T00:00:00Z", "2026-12-23T10:00:00Z"),
+                run(gone, "i-2", "c5a.large", "ap-south-1a", "spot", "2026-12-10T00:00:00Z", "2026-12-10T10:00:00Z")));
+        assertThat(v.groups()).extracting(CostViewDto.GroupCost::groupId).containsExactly(ok.getId(), gone.getId());
+        assertThat(v.groups().get(0).removed()).isFalse();
+        assertThat(v.groups().get(1).removed()).isTrue();
+        assertMoney(v.account().get(CostViewDto.MONTH_TO_DATE).saved(), "1.20");  // both ran 10 h: 0.60 each
+    }
+    @Test
+    void theAccountIsNotPricedAndNeverAPricedZeroWhenTheGroupHoldingTheHoursCannotBePriced() {
+        SpotGroup empty = group("ap-south-1/web", Provider.AWS, LINUX);
+        SpotGroup holder = group("ap-south-1/sf", Provider.AWS, LINUX);
+        CostViewDto v = view(List.of(empty, holder), List.of(
+                run(holder, "i-1", null, null, null, "2026-12-23T00:00:00Z", null)));
+        Figure acct = v.account().get(CostViewDto.MONTH_TO_DATE);
+        assertThat(acct.status()).isEqualTo("NOT_PRICED");
+        assertThat(acct.reason()).contains("no recorded type");
+        assertThat(acct.saved()).isNull();
+    }
+    @Test
+    void anAccountWhereNothingHasRunYetSaysSoInsteadOfPricingAZeroSilently() {
+        SpotGroup g = group("ap-south-1/web", Provider.AWS, LINUX);
+        CostViewDto v = view(List.of(g), List.of());
+        Figure acct = v.account().get(CostViewDto.MONTH_TO_DATE);
+        assertThat(acct.status()).isEqualTo("PRICED");
+        assertThat(acct.savedPercent()).isNull();
+        assertThat(acct.reason()).isEqualTo("No instance-hours recorded yet");
+        assertThat(acct.totalHours()).isEqualByComparingTo("0");
+    }
+    @Test
+    void theRangeAndTheViewGiveTheSameMonthToDateTotal() {
+        SpotGroup g = group("ap-south-1/web", Provider.AWS, LINUX);
+        SpotGroup holder = group("ap-south-1/sf", Provider.AWS, LINUX);
+        List<Interval> ivs = List.of(
+                run(g, "i-1", "c5a.large", "ap-south-1a", "spot", "2026-12-10T00:00:00Z", null),
+                run(holder, "i-2", "c5a.large", "ap-south-1a", "spot", "2026-12-05T00:00:00Z", "2026-12-06T00:00:00Z"),
+                run(holder, "i-3", null, null, null, "2026-12-05T00:00:00Z", "2026-12-06T00:00:00Z"));
+        CostViewDto v = view(List.of(g, holder), ivs);
+        CostViewDto.Range r = service().range(account, Instant.parse("2026-12-01T00:00:00Z"), NOW);
+        Figure mtd = v.account().get(CostViewDto.MONTH_TO_DATE);
+        assertThat(r.status()).isEqualTo(mtd.status());
+        assertThat(r.saved().amount()).isEqualTo(mtd.saved().amount());
+        assertThat(r.coveragePercent()).isEqualByComparingTo(mtd.coveragePercent());
+    }
     @Test
     void aDeletedGroupWithAStoredPlatformIsPriced() {
         SpotGroup g = group("ap-south-1/web", Provider.AWS, null); // no live instance facts any more

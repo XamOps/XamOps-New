@@ -105,4 +105,10 @@ public class ReconcilerStore {
     public void writeError(UUID groupId, String errorCode, String errorMessage, Instant now) {
         jdbc.update(WRITE_ERROR, errorCode, errorMessage, Timestamp.from(now), groupId);
     }
+
+    /** Store the cloud's identity of the group (the ASG ARN) when none is stored yet (unfenced, never touches version). */
+    public int setStableIdIfAbsent(UUID groupId, String stableId, Instant now) {
+        return jdbc.update("UPDATE spot_group SET provider_stable_id = ?, updated_at = ?"
+                + " WHERE id = ? AND provider_stable_id IS NULL", stableId, Timestamp.from(now), groupId);
+    }
 }
