@@ -75,11 +75,11 @@ var sharedSpecs = []Spec{
 	},
 	{
 		Name: "get_resource", Group: "shared", PathTemplate: "/api/xamops/cloudlist/resource/{service}/{resourceId}",
-		Description: "Get the detail of one cloud resource by service and resource id (both from list_resources). " +
+		Description: "Get the live detail of one AWS resource. Only EC2 Instance, RDS Instance, S3 Bucket and EBS Volume are supported; other types return a server error. Take the resource id from list_resources. " +
 			"Known limit: resource ids containing a slash are percent-encoded and may be rejected by the gateway. " + acctNote,
 		Args: []Arg{
 			account(true),
-			{Name: "service", Kind: KindString, In: InPath, Required: true, Pattern: patName, Desc: "Service name as listed by list_resources, e.g. EC2."},
+			{Name: "service", Kind: KindString, In: InPath, Required: true, Pattern: `^[A-Za-z][A-Za-z0-9 ]{0,30}$`, Enum: []string{"EC2 Instance", "RDS Instance", "S3 Bucket", "EBS Volume"}, Desc: "Resource type; the gateway supports only these four."},
 			{Name: "resourceId", Kind: KindString, In: InPath, Required: true, Pattern: patResID, Desc: "Resource id from list_resources."},
 		},
 	},

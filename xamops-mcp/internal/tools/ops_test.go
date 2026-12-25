@@ -28,7 +28,7 @@ var opsCases = []toolCase{
 	{"get_spot_interruptions", map[string]any{"cluster": clu, "accountId": a12, "days": 7, "limit": 50}, "/api/eks/autoscaling/prod-eks/spot-interruptions", "accountId=" + a12 + "&days=7&limit=50"},
 	{"get_scaling_activity", map[string]any{"cluster": clu, "accountId": a12, "region": "us-east-1", "feature": "hpa", "result": "failed", "q": "oom kill", "namespace": "payments", "kind": "Deployment", "name": "api", "from": "2025-01-01T00:00:00Z", "to": "2025-01-02T00:00:00Z", "limit": 25, "cursor": "abc=="},
 		"/api/eks/automation/activity/prod-eks", "accountId=" + a12 + "&cursor=abc%3D%3D&feature=hpa&from=2025-01-01T00%3A00%3A00Z&kind=Deployment&limit=25&name=api&namespace=payments&q=oom+kill&region=us-east-1&result=failed&to=2025-01-02T00%3A00%3A00Z"},
-	{"get_hpa_history", map[string]any{"cluster": clu, "accountId": a12, "region": "us-east-1", "window": "24h", "hpas": "web,api"}, "/api/eks/automation/hpa/prod-eks/history", "accountId=" + a12 + "&hpas=web%2Capi&region=us-east-1&window=24h"},
+	{"get_hpa_history", map[string]any{"cluster": clu, "accountId": a12, "region": "us-east-1", "window": "24h", "hpas": "team-b/web,team-b/api"}, "/api/eks/automation/hpa/prod-eks/history", "accountId=" + a12 + "&hpas=team-b%2Fweb%2Cteam-b%2Fapi&region=us-east-1&window=24h"},
 	{"get_vertical_recommendations", map[string]any{"cluster": clu, "accountId": a12, "region": "us-east-1"}, "/api/eks/automation/vertical/prod-eks", "accountId=" + a12 + "&region=us-east-1"},
 }
 
@@ -59,5 +59,26 @@ func TestOpsValidationNeverReachesGateway(t *testing.T) {
 	}
 	if n := len(e.requests()); n != 0 {
 		t.Errorf("gateway was called %d times", n)
+	}
+}
+
+func TestHpaHistoryRequiresWindowAndHpas(t *testing.T) {
+	e := newEnv(t, []string{"ops"}, nil, 200, `{}`)
+	base := func() map[string]any {
+		return map[string]any{"cluster": clu, "accountId": a12, "region": "us-east-1", "window": "24h", "hpas": "team-b/web"}
+	}
+	for name, mut := range map[string]func(map[string]any){
+		"no window":  func(m map[string]any) { delete(m, "window") },
+		"no hpas":    func(m map[string]any) { delete(m, "hpas") },
+		"bad window": func(m map[string]any) { m["window"] = "7d" },
+	} {
+		a := base()
+		mut(a)
+		if res := e.call("get_hpa_history", a); !res.IsError {
+			t.Errorf("%s: expected IsError", name)
+		}
+	}
+	if n := len(e.requests()); n != 0 {
+		t.Errorf("validation failures reached the gateway: %d requests", n)
 	}
 }

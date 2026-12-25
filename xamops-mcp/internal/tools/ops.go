@@ -110,11 +110,11 @@ var opsSpecs = []Spec{
 	},
 	{
 		Name: "get_hpa_history", Group: "ops", PathTemplate: "/api/eks/automation/hpa/{cluster}/history",
-		Description: "Get horizontal pod autoscaler scaling history for one cluster, optionally limited to named HPAs and a window. " + acctNote,
+		Description: "Get horizontal pod autoscaler scaling history for one cluster. window and hpas are required by the gateway (1 to 20 HPAs). " + acctNote,
 		Args: []Arg{
 			cluster(), account(true), region(true),
-			str("window", `^[0-9]{1,4}[smhd]?$`, "Time window such as 24h or 7d.", false),
-			{Name: "hpas", Kind: KindCSV, In: InQuery, Pattern: patName, Desc: "HPA names to include."},
+			{Name: "window", Kind: KindString, In: InQuery, Required: true, Pattern: `^[0-9]{2,3}h$`, Enum: []string{"24h", "72h", "168h"}, Desc: "History window."},
+			{Name: "hpas", Kind: KindCSV, In: InQuery, Required: true, Pattern: patName, Desc: "HPAs as namespace/name, 1 to 20."},
 		},
 	},
 	{
