@@ -1239,8 +1239,19 @@ final class HandoffSteps {
                 return done("{\"skipped\":\"donor_not_running\"}");
             }
             int registered = 0;
+            List<String> notInSession = List.of();
             try {
-            for (String tg : writable(env, targetGroups(env))) {
+            List<String> all = targetGroups(env);
+            List<String> inScope = writable(env, all);
+            // Round-2 review #3: a target group the session may not write is not skipped silently (DRAIN_DONOR audits
+            // the same case): the donor stays out of it, which an operator must see.
+            notInSession = all.stream().filter(tg -> !inScope.contains(tg)).toList();
+            if (!notInSession.isEmpty()) {
+                String list = notInSession.stream().map(s -> "\"" + s + "\"").collect(java.util.stream.Collectors.joining(","));
+                env.fencedWrite(ctx.leaseHandle(), () -> env.audit.handoff("DONOR_REJOIN_FAILED", env.row(), env.groupName, null,
+                        "{\"donor\":\"" + d + "\",\"reason\":\"target_group_not_in_session\",\"targetGroups\":[" + list + "]}"));
+            }
+            for (String tg : inScope) {
                 var regs = registrations(env, tg, d);
                 // A draining or absent target is not serving: register it again (ELB accepts RegisterTargets while a
                 // target drains). Review #1: a draining donor used to count as joined and was left out for good.
@@ -1262,9 +1273,9 @@ final class HandoffSteps {
                         "{\"donor\":\"" + d + "\",\"registered\":" + 0 + "}"));
                 return done("{\"rejoin\":\"not_done\",\"reason\":\"" + code + "\"}");
             }
-            return done("{\"registered\":" + registered + "}");
+            return done("{\"registered\":" + registered + (notInSession.isEmpty() ? ""
+                    : ",\"rejoin\":\"not_done\",\"notInSession\":" + notInSession.size()) + "}");
         }
-
         @Override
         StepOutcome doProbe(StepContext ctx) {
             return notYet();

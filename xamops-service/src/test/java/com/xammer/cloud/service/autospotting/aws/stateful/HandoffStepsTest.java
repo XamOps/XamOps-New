@@ -452,6 +452,21 @@ class HandoffStepsTest {
     }
 
     @Test
+    void aRejoinUnderANarrowerScopeThanTheDrainAuditsTheTargetGroupItCannotWrite() {
+        // Round-2 review #3: drained under one scope, rejoined under a narrower one (here none).
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        oneTargetGroup(f, "300");
+        when(f.aws.targetGroupArns()).thenReturn(List.of());
+        StepOutcome o = new HandoffSteps.RejoinDonor(f.env).execute(f.ctx(101));
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("\"rejoin\":\"not_done\"").contains("\"notInSession\":1");
+        verify(f.aws, never()).registerTargets(any());
+        verify(f.audit).handoff(org.mockito.ArgumentMatchers.eq("DONOR_REJOIN_FAILED"), any(), any(), any(),
+                org.mockito.ArgumentMatchers.contains("target_group_not_in_session"));
+    }
+
+    @Test
     void aDonorAlreadyServingIsNotRegisteredTwice() {
         EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
                 EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
