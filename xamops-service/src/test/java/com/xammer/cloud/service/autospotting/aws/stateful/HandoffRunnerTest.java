@@ -141,7 +141,8 @@ class HandoffRunnerTest {
             boolean fail = action.equals(cloud.failAttachAction) && id.endsWith("|i-new");
             return GetCommandInvocationResponse.builder().status(fail ? "Failed" : "Success").responseCode(fail ? 13 : 0).build();
         });
-        // F-1: one target group; the donor is registered in it.
+        // F-1: one target group; the donor is registered in it, and the session may write it (review #4).
+        when(aws.targetGroupArns()).thenReturn(List.of("arn:aws:elasticloadbalancing:ap-south-1:7:targetgroup/web/1"));
         when(aws.describeGroupsForHandoff(any())).thenReturn(software.amazon.awssdk.services.autoscaling.model.DescribeAutoScalingGroupsResponse
                 .builder().autoScalingGroups(software.amazon.awssdk.services.autoscaling.model.AutoScalingGroup.builder()
                         .autoScalingGroupName("web-asg").targetGroupARNs("arn:aws:elasticloadbalancing:ap-south-1:7:targetgroup/web/1").build()).build());

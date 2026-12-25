@@ -1051,6 +1051,12 @@ final class HandoffSteps {
                 .autoScalingGroups().stream().findFirst().map(g -> g.targetGroupARNs()).orElse(List.of());
     }
 
+    /** The target groups of {@code all} that this client's HANDOFF_ASG session may write (review #4). */
+    static List<String> writable(HandoffEnv env, List<String> all) {
+        List<String> scoped = env.aws.targetGroupArns();
+        return all.stream().filter(tg -> scoped != null && scoped.contains(tg)).toList();
+    }
+
     /** The donor's registrations in {@code tg} that are not gone yet (any state but {@code unused}). */
     static List<software.amazon.awssdk.services.elasticloadbalancingv2.model.TargetHealthDescription> registrations(
             HandoffEnv env, String tg, String instanceId) {
@@ -1100,7 +1106,13 @@ final class HandoffSteps {
             List<String> tgs;
             int deregistered = 0;
             try {
-                tgs = targetGroups(env);
+                List<String> all = targetGroups(env);
+                tgs = writable(env, all);
+                if (tgs.size() < all.size()) {
+                    // Review #4: the session may drain only the target groups it was built for; a group whose target
+                    // groups changed since gets a new session at the next handoff.
+                    incomplete(ctx, d, "target_group_not_in_session", null);
+                }
                 for (String tg : tgs) {
                     var regs = registrations(env, tg, d);
                     if (regs.isEmpty()) {
@@ -1228,7 +1240,7 @@ final class HandoffSteps {
             }
             int registered = 0;
             try {
-            for (String tg : targetGroups(env)) {
+            for (String tg : writable(env, targetGroups(env))) {
                 var regs = registrations(env, tg, d);
                 // A draining or absent target is not serving: register it again (ELB accepts RegisterTargets while a
                 // target drains). Review #1: a draining donor used to count as joined and was left out for good.

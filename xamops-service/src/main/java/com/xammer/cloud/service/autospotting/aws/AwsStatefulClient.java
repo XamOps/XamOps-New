@@ -84,10 +84,22 @@ public final class AwsStatefulClient implements AutoCloseable {
 
     private final String region;
     private final Sessions s;
+    private final java.util.List<String> targetGroupArns;
 
     public AwsStatefulClient(String region, Sessions sessions) {
+        this(region, java.util.List.of(), sessions);
+    }
+
+    /** {@code targetGroupArns}: the target groups the HANDOFF_ASG session may drain (review #4). */
+    public AwsStatefulClient(String region, java.util.List<String> targetGroupArns, Sessions sessions) {
         this.region = region;
+        this.targetGroupArns = targetGroupArns == null ? java.util.List.of() : java.util.List.copyOf(targetGroupArns);
         this.s = Objects.requireNonNull(sessions, "sessions");
+    }
+
+    /** The target groups this client's HANDOFF_ASG session may register and deregister targets in. */
+    public java.util.List<String> targetGroupArns() {
+        return targetGroupArns;
     }
 
     public String region() {

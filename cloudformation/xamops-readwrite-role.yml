@@ -631,8 +631,9 @@ Resources:
               Resource: '*'
             - !Ref 'AWS::NoValue'
           # The donor of a planned move leaves its load balancer target groups and drains before writes stop, and
-          # rejoins if the move is undone. IAM has no condition on the target id; XamOps names only the group's own
-          # target groups and instance in its session policy and code.
+          # rejoins if the move is undone. The role grant is broad (IAM has no condition on the target id); XamOps's
+          # handoff session policy narrows each use to the exact target-group ARNs of the one Auto Scaling group being
+          # handed off, and its code names only that group's donor instance.
           - !If
             - EnableStateful
             - Sid: XamOpsStatefulTargetDrain

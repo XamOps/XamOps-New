@@ -66,12 +66,25 @@ public final class AwsSessionPolicies {
      * Scaling puts on every instance it launches, volumes by the customer's {@code xamops:slot-group} tag, so
      * the policy stays inside the 2,048-character cap whatever the number of slots.
      */
-    public record StatefulScope(String groupName, String documentNamePrefix) {
+    public record StatefulScope(String groupName, String documentNamePrefix, java.util.List<String> targetGroupArns) {
+        /** Most target groups a HANDOFF_ASG session may drain; more do not fit the policy cap (none are then writable). */
+        public static final int MAX_TARGET_GROUPS = 5;
+        private static final java.util.regex.Pattern TG_ARN = java.util.regex.Pattern.compile(
+                "arn:aws[a-z-]*:elasticloadbalancing:[a-z0-9-]+:[0-9]{12}:targetgroup/[A-Za-z0-9-]{1,32}/[0-9a-f]{16}");
         public StatefulScope {
             if (groupName == null || !groupName.matches("[\\u0020-\\u007E&&[^\"\\\\*?$]]{1,255}")) {
                 throw new IllegalArgumentException("group name is not valid for a session policy");
             }
             documentNamePrefix = documentNamePrefix == null ? "XamOps-StatefulHandoff" : documentNamePrefix;
+            targetGroupArns = targetGroupArns == null ? java.util.List.of()
+                    : targetGroupArns.stream().filter(a -> a != null && TG_ARN.matcher(a).matches()).sorted().distinct().toList();
+            if (targetGroupArns.size() > MAX_TARGET_GROUPS) {
+                targetGroupArns = java.util.List.of();
+            }
+        }
+        /** The group's scope with no target group (no ELB write in HANDOFF_ASG). */
+        public StatefulScope(String groupName, String documentNamePrefix) {
+            this(groupName, documentNamePrefix, java.util.List.of());
         }
     }
 
@@ -208,6 +221,17 @@ public final class AwsSessionPolicies {
         return doc;
     }
 
+    /**
+     * {@code scope} as it can be used: with its target groups when the HANDOFF_ASG policy that names them fits the cap,
+     * else with none (no target group is then writable; DRAIN_DONOR records the refused drain and the move goes on).
+     */
+    public StatefulScope fitted(StatefulScope scope) {
+        if (scope.targetGroupArns().isEmpty() || buildStateful(Mode.HANDOFF_ASG, scope).length() <= MAX_POLICY_CHARS) {
+            return scope;
+        }
+        return new StatefulScope(scope.groupName(), scope.documentNamePrefix());
+    }
+
     private String buildStateful(Mode mode, StatefulScope scope) {
         String partition = partition();
         String account = account();
@@ -238,12 +262,17 @@ public final class AwsSessionPolicies {
                         "autoscaling:RecordLifecycleActionHeartbeat"), asg));
                 denyManaged(st, List.of("autoscaling:CompleteLifecycleAction",
                         "autoscaling:RecordLifecycleActionHeartbeat"));
-                // F-1: the donor leaves its target groups before a fence and rejoins if the move is undone. IAM has no
-                // condition on the target id; the code only names the group's own target groups and its donor.
+                // F-1: the donor leaves its target groups before a fence and rejoins if the move is undone. Review #4:
+                // the writes name only the group's own target groups (exact ARNs, so the region is pinned too). IAM has
+                // no condition on the target id; the code names only the donor.
                 st.add(allowStatement(List.of("elasticloadbalancing:DescribeTargetHealth",
                         "elasticloadbalancing:DescribeTargetGroupAttributes"), "*"));
-                st.add(allowStatement(List.of("elasticloadbalancing:DeregisterTargets", "elasticloadbalancing:RegisterTargets"),
-                        "arn:" + partition + ":elasticloadbalancing:*:" + account + ":targetgroup/*"));
+                if (!scope.targetGroupArns().isEmpty()) {
+                    st.add("{\"Effect\":\"Allow\",\"Action\":" + jsonActions(List.of("elasticloadbalancing:DeregisterTargets",
+                            "elasticloadbalancing:RegisterTargets")) + ",\"Resource\":["
+                            + scope.targetGroupArns().stream().map(AwsSessionPolicies::jsonString)
+                                    .collect(java.util.stream.Collectors.joining(",")) + "]}");
+                }
             }
             case HANDOFF_VOLUME -> {
                 st.add(allowStatement(List.of("ec2:DescribeInstances", "ec2:DescribeVolumes"), "*"));

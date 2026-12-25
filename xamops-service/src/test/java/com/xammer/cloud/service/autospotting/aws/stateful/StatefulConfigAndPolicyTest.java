@@ -137,6 +137,49 @@ class StatefulConfigAndPolicyTest {
         assertThat(asg).contains("autoScalingGroupName/web-asg");
     }
 
+    private static final String TG1 = "arn:aws:elasticloadbalancing:ap-south-1:123456789012:targetgroup/web/0123456789abcdef";
+    private static final String TG2 = "arn:aws:elasticloadbalancing:ap-south-1:123456789012:targetgroup/api/fedcba9876543210";
+
+    @Test
+    void theHandoffAsgSessionDrainsOnlyTheGroupsOwnTargetGroups() throws Exception {
+        // Review #4: never targetgroup/*; the exact ARNs of the group's target groups (so the region is pinned too).
+        String none = policies("aws").serialize(Mode.HANDOFF_ASG, new AwsSessionPolicies.StatefulScope("web-asg", null));
+        assertThat(none).doesNotContain("targetgroup/").doesNotContain("DeregisterTargets").doesNotContain("RegisterTargets");
+        String two = policies("aws").serialize(Mode.HANDOFF_ASG,
+                new AwsSessionPolicies.StatefulScope("web-asg", null, List.of(TG2, TG1, "arn:aws:elasticloadbalancing:*:1:targetgroup/*")));
+        assertThat(two).doesNotContain("targetgroup/*");
+        JsonNode root = JSON.readTree(two);
+        for (JsonNode st : root.get("Statement")) {
+            List<String> acts = actions(st);
+            if (acts.contains("elasticloadbalancing:DeregisterTargets") || acts.contains("elasticloadbalancing:RegisterTargets")) {
+                List<String> res = new java.util.ArrayList<>();
+                st.get("Resource").forEach(r -> res.add(r.asText()));
+                assertThat(res).containsExactly(TG2, TG1);
+            }
+        }
+        // Too many target groups do not fit the cap: none is writable (DRAIN_DONOR then records a refused drain).
+        List<String> many = java.util.stream.IntStream.range(0, AwsSessionPolicies.StatefulScope.MAX_TARGET_GROUPS + 1)
+                .mapToObj(i -> "arn:aws:elasticloadbalancing:ap-south-1:123456789012:targetgroup/t" + i + "/0123456789abcdef").toList();
+        assertThat(new AwsSessionPolicies.StatefulScope("web-asg", null, many).targetGroupArns()).isEmpty();
+    }
+
+    @Test
+    void theHandoffAsgSessionFitsThePolicyCapAndDropsTheTargetGroupsWhenTheyDoNotFit() {
+        List<String> five = java.util.stream.IntStream.range(0, AwsSessionPolicies.StatefulScope.MAX_TARGET_GROUPS)
+                .mapToObj(i -> "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:123456789012:targetgroup/"
+                        + "t".repeat(30) + i + "/0123456789abcdef").toList();
+        for (String partition : List.of("aws", "aws-cn", "aws-us-gov")) {
+            // a usual group name: all five target groups fit
+            var usual = policies(partition).fitted(new AwsSessionPolicies.StatefulScope("web-asg-production-01", null, five));
+            assertThat(usual.targetGroupArns()).hasSize(5);
+            assertThat(policies(partition).serialize(Mode.HANDOFF_ASG, usual).length()).isLessThanOrEqualTo(AwsSessionPolicies.MAX_POLICY_CHARS);
+            // the longest names: the target groups are dropped rather than the session failing
+            var longest = policies(partition).fitted(new AwsSessionPolicies.StatefulScope("g".repeat(255), null, five));
+            assertThat(longest.targetGroupArns()).isEmpty();
+            assertThat(policies(partition).serialize(Mode.HANDOFF_ASG, longest).length()).isLessThanOrEqualTo(AwsSessionPolicies.MAX_POLICY_CHARS);
+        }
+    }
+
     @Test
     void aGroupNameThatCouldWidenAScopeIsRefused() {
         for (String bad : new String[] {"a*b", "a?b", "${aws:username}", "a\"b", "a\\b", ""}) {

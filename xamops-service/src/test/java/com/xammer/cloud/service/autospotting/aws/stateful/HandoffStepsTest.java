@@ -270,6 +270,7 @@ class HandoffStepsTest {
     private static final String TG = "arn:aws:elasticloadbalancing:ap-south-1:7:targetgroup/web/1";
 
     private static void oneTargetGroup(EnvFixture f, String delaySeconds) {
+        when(f.aws.targetGroupArns()).thenReturn(List.of(TG));
         when(f.aws.describeGroupsForHandoff(any())).thenReturn(software.amazon.awssdk.services.autoscaling.model.DescribeAutoScalingGroupsResponse
                 .builder().autoScalingGroups(software.amazon.awssdk.services.autoscaling.model.AutoScalingGroup.builder()
                         .autoScalingGroupName("web-asg").targetGroupARNs(TG).build()).build());
@@ -382,6 +383,22 @@ class HandoffStepsTest {
         assertThat(((StepOutcome.Done) o).outputJson()).contains("not_done").contains("AWS_ACCESSDENIED");
         verify(f.audit).handoff(org.mockito.ArgumentMatchers.eq("DONOR_DRAIN_INCOMPLETE"), any(), any(),
                 org.mockito.ArgumentMatchers.eq("AWS_ACCESSDENIED"), org.mockito.ArgumentMatchers.contains("not_done"));
+    }
+
+    @Test
+    void aTargetGroupOutsideTheSessionsScopeIsNotTouchedAndIsAudited() {
+        // Review #4: the session can write only the target groups it was built for.
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        volumeIs(f, volume("in-use", "i-donor", false));
+        oneTargetGroup(f, "30");
+        when(f.aws.targetGroupArns()).thenReturn(List.of());
+        StepOutcome o = new HandoffSteps.DrainDonor(f.env, true).execute(f.ctx(2));
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("\"deregistered\":0");
+        verify(f.aws, never()).deregisterTargets(any());
+        verify(f.audit).handoff(org.mockito.ArgumentMatchers.eq("DONOR_DRAIN_INCOMPLETE"), any(), any(), any(),
+                org.mockito.ArgumentMatchers.contains("target_group_not_in_session"));
     }
 
     @Test

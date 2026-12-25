@@ -131,16 +131,38 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
 
     /**
      * The stateful client for one group: five STS sessions, one per stateful mode, each with a session policy
-     * limited to that group's Auto Scaling group, instances and slot volumes (design.md 8.5).
+     * limited to that group's Auto Scaling group, instances, slot volumes and target groups (design.md 8.5).
      */
     @Override
     public AwsStatefulClient statefulClient(CloudAccount account, String region, String groupName) {
-        String key = account.getAwsAccountId() + ":" + region + ":STATEFUL:" + groupName;
-        return (AwsStatefulClient) statefulCache.get(key, k -> buildStateful(account, region, groupName));
+        // Review #4: the HANDOFF_ASG session may drain only the group's own target groups, so they are read first
+        // (through the HOOKS session, which may describe the group) and are part of the cache key: a group whose
+        // target groups change gets a new client with a new session policy.
+        java.util.List<String> targetGroups = targetGroupsOf(account, region, groupName);
+        String key = account.getAwsAccountId() + ":" + region + ":STATEFUL:" + groupName + ":" + String.join(",", targetGroups);
+        return (AwsStatefulClient) statefulCache.get(key, k -> buildStateful(account, region, groupName, targetGroups));
     }
 
-    private AwsStatefulClient buildStateful(CloudAccount account, String region, String groupName) {
+    private java.util.List<String> targetGroupsOf(CloudAccount account, String region, String groupName) {
         AwsSessionPolicies.StatefulScope scope = new AwsSessionPolicies.StatefulScope(groupName, null);
+        AwsSessionPolicies.Mode hooks = AwsSessionPolicies.Mode.HOOKS;
+        String key = account.getAwsAccountId() + ":" + region + ":STATEFUL_TG_READ:" + groupName;
+        AutoScalingClient asg = (AutoScalingClient) statefulCache.get(key, k -> client(AutoScalingClient.builder(),
+                credentials(account, hooks, scope), Region.of(region), hooks, account, "AutoScalingClient", region));
+        try {
+            return asg.describeAutoScalingGroups(r -> r.autoScalingGroupNames(groupName)).autoScalingGroups().stream()
+                    .findFirst().map(g -> g.targetGroupARNs().stream().sorted().toList()).orElse(java.util.List.of());
+        } catch (RuntimeException e) {
+            // No target group is writable then; DRAIN_DONOR records the refused drain and the move goes on.
+            log.warn("could not read the target groups of {} in {}: {}", groupName, region, e.getClass().getSimpleName());
+            return java.util.List.of();
+        }
+    }
+
+    private AwsStatefulClient buildStateful(CloudAccount account, String region, String groupName,
+                                            java.util.List<String> targetGroups) {
+        AwsSessionPolicies.StatefulScope scope = new AwsSessionPolicies(account.getRoleArn())
+                .fitted(new AwsSessionPolicies.StatefulScope(groupName, null, targetGroups));
         Region r = Region.of(region);
         AwsSessionPolicies.Mode read = AwsSessionPolicies.Mode.STATEFUL_READ;
         AwsSessionPolicies.Mode hooks = AwsSessionPolicies.Mode.HOOKS;
@@ -152,7 +174,7 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
         AwsCredentialsProvider cAsg = credentials(account, asg, scope);
         AwsCredentialsProvider cVol = credentials(account, vol, scope);
         AwsCredentialsProvider cSsm = credentials(account, ssm, scope);
-        return new AwsStatefulClient(region, new AwsStatefulClient.Sessions(
+        return new AwsStatefulClient(region, scope.targetGroupArns(), new AwsStatefulClient.Sessions(
                 client(AutoScalingClient.builder(), cRead, r, read, account, "AutoScalingClient", region),
                 client(Ec2Client.builder(), cRead, r, read, account, "Ec2Client", region),
                 client(software.amazon.awssdk.services.ssm.SsmClient.builder(), cRead, r, read, account, "SsmClient", region),
@@ -174,7 +196,8 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
             throw new IllegalStateException("CloudAccount " + account.getId() + " has no stored role ARN");
         }
         String policy = new AwsSessionPolicies(roleArn).serialize(mode, scope);
-        String key = account.getAwsAccountId() + ":" + mode + ":" + scope.groupName();
+        String key = account.getAwsAccountId() + ":" + mode + ":" + scope.groupName() + ":"
+                + String.join(",", scope.targetGroupArns());
         return credentialsCache.get(key, k -> StsAssumeRoleCredentialsProvider.builder()
                 .stsClient(stsClient)
                 .refreshRequest(req -> {
