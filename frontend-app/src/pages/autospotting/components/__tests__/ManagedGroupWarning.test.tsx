@@ -6,7 +6,7 @@ describe('ManagedGroupWarning', () => {
   it('shows the state badge, a Revert first link and the acknowledgment', () => {
     const onChange = vi.fn();
     render(<ManagedGroupWarning state="ACTIVE" busy={false} acknowledged={false} onAcknowledgedChange={onChange} />);
-    expect(screen.getByText('Active')).toBeInTheDocument();
+    expect(screen.getByText('Saving')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Revert first' })).toHaveAttribute('href', '/autospotting');
     fireEvent.click(screen.getByRole('checkbox'));
     expect(onChange).toHaveBeenCalledWith(true);

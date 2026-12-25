@@ -37,14 +37,14 @@ export const ManagedGroupWarning: React.FC<ManagedGroupWarningProps> = ({
             Deleting it ends AutoSpotting management and its revert path. The original configuration can&apos;t be
             restored afterwards.
           </span>
-          <a href="/autospotting" className="mt-2 inline-block font-semibold text-indigo-700 underline">
+          <a href="/autospotting" className="mt-2 inline-block font-semibold text-neutral-900 underline">
             Revert first
           </a>
           <span className="mt-2 flex items-start gap-2">
             <input
               id={id}
               type="checkbox"
-              className="mt-0.5 h-4 w-4 shrink-0 accent-indigo-600"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-neutral-900"
               checked={acknowledged}
               onChange={e => onAcknowledgedChange(e.target.checked)}
             />

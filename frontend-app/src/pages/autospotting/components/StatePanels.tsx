@@ -6,13 +6,13 @@ import { BTN_PRIMARY, BTN_SECONDARY, CARD, EmptyState, LINK, Notice } from './th
 /** First load: a table skeleton and no figures. */
 export const LoadingPanel: React.FC = () => (
   <div role="status" aria-label="Loading groups" className={`${CARD} overflow-hidden`}>
-    <div className="h-9 border-b border-[rgba(0,0,0,0.06)] bg-[rgba(0,0,0,0.02)]" />
+    <div className="h-9 border-b border-neutral-100 bg-neutral-50" />
     {[0, 1, 2, 3].map(i => (
-      <div key={i} className="flex items-center gap-4 border-t border-[rgba(0,0,0,0.04)] px-5 py-4">
-        <div className="h-3 w-40 animate-pulse rounded bg-[rgba(0,0,0,0.06)]" />
-        <div className="h-3 w-24 animate-pulse rounded bg-[rgba(0,0,0,0.06)]" />
-        <div className="h-5 w-16 animate-pulse rounded-full bg-[rgba(0,0,0,0.06)]" />
-        <div className="ml-auto h-3 w-20 animate-pulse rounded bg-[rgba(0,0,0,0.06)]" />
+      <div key={i} className="flex items-center gap-4 border-t border-neutral-100 px-5 py-4">
+        <div className="h-3 w-40 animate-pulse rounded bg-neutral-100" />
+        <div className="h-3 w-24 animate-pulse rounded bg-neutral-100" />
+        <div className="h-5 w-16 animate-pulse rounded-full bg-neutral-100" />
+        <div className="ml-auto h-3 w-20 animate-pulse rounded bg-neutral-100" />
       </div>
     ))}
   </div>

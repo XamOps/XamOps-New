@@ -52,7 +52,7 @@ const longPlan = planDto({
     estimates: [],
   },
 });
-const mount = (route = '/autospotting', groups = [row()]) => {
+const mount = (route = '/autospotting?view=groups', groups = [row()]) => {
   return mountWith(route, groups);
 };
 const mountWith = (route: string, groups: ReturnType<typeof row>[]) => {
@@ -83,24 +83,25 @@ describe('AutoSpotting detail drawer', () => {
     const drawer = await screen.findByRole('dialog', { name: 'web-asg' });
     expect(drawer).toHaveAttribute('aria-modal', 'true');
     expect(drawer).toHaveAttribute('aria-labelledby');
-    expect(within(drawer).getAllByRole('tab').map(t => t.textContent)).toEqual([
-      'Config', 'Instances', 'Progress', 'History', 'Savings', 'Audit',
-    ]);
+    // A group that is not managed shows Overview and Timeline only, and opens on Overview.
+    expect(within(drawer).getAllByRole('tab').map(t => t.textContent)).toEqual(['Overview', 'Timeline']);
+    expect(within(drawer).getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
     expect(within(drawer).getByRole('button', { name: 'Close' })).toHaveFocus();
     expect(screen.getByTestId('search')).toHaveTextContent('group=');
   });
-  it('is wider than the XamLens drawer from lg up and a full-width sheet below it', async () => {
-    mount('/autospotting?group=g-1');
+  it('is 580px from lg up and a full-width sheet below it, and widens while a plan is reviewed', async () => {
+    mount('/autospotting?view=groups&group=g-1');
     const drawer = await screen.findByRole('dialog', { name: 'web-asg' });
-    expect(drawer).toHaveClass('lg:w-[min(960px,92vw)]', 'w-full');
-    expect(drawer).not.toHaveClass('lg:w-[40rem]');
-    expect(drawer).not.toHaveClass('lg:w-[55vw]');
+    expect(drawer).toHaveClass('lg:w-[min(580px,92vw)]', 'w-full');
+    expect(drawer).not.toHaveClass('lg:w-[min(960px,92vw)]');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Review plan' }));
+    await within(drawer).findByText('What changes');
+    expect(screen.getByRole('dialog', { name: /Review plan: web-asg/ })).toHaveClass('lg:w-[min(960px,92vw)]');
   });
   it('lists the instances of an unmanaged group by its key, with Spot and On-Demand marked', async () => {
-    const { calls } = mount('/autospotting?group=us-east-1%2Fweb-asg', [row({ id: null })]);
+    const { calls } = mount('/autospotting?view=groups&group=us-east-1%2Fweb-asg', [row({ id: null, state: 'ACTIVE', managed: true })]);
     const user = userEvent.setup();
     const drawer = await screen.findByRole('dialog', { name: 'web-asg' });
-    expect(calls.some(c => c.url.includes('/groups/instances'))).toBe(false);
     await user.click(within(drawer).getByRole('tab', { name: 'Instances' }));
     expect(await within(drawer).findByText('2 instances: 1 On-Demand, 1 Spot')).toBeInTheDocument();
     expect(within(drawer).getByRole('row', { name: /i-spot/ })).toHaveTextContent('Spot');
@@ -110,7 +111,7 @@ describe('AutoSpotting detail drawer', () => {
     );
   });
   it('opens on load from ?group= and closes with the X, clearing the param and returning focus to the row', async () => {
-    mount('/autospotting?group=g-1');
+    mount('/autospotting?view=groups&group=g-1');
     const user = userEvent.setup();
     const drawer = await screen.findByRole('dialog', { name: 'web-asg' });
     await user.click(within(drawer).getByRole('button', { name: 'Close' }));
@@ -130,7 +131,7 @@ describe('AutoSpotting detail drawer', () => {
     expect(screen.getByTestId('search')).not.toHaveTextContent('group=');
   });
   it('closes when the backdrop is clicked', async () => {
-    mount('/autospotting?group=g-1');
+    mount('/autospotting?view=groups&group=g-1');
     const user = userEvent.setup();
     await screen.findByRole('dialog', { name: 'web-asg' });
     const backdrop = document.body.querySelector<HTMLElement>('div.fixed.inset-0[aria-hidden="true"]');
@@ -138,10 +139,10 @@ describe('AutoSpotting detail drawer', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
   it('opens the plan inside the drawer; Escape goes back to the details and focus returns to the action', async () => {
-    mount('/autospotting?group=g-1');
+    mount('/autospotting?view=groups&group=g-1');
     const user = userEvent.setup();
     const drawer = await screen.findByRole('dialog', { name: 'web-asg' });
-    const enable = within(drawer).getByRole('button', { name: 'Enable' });
+    const enable = within(drawer).getByRole('button', { name: 'Review plan' });
     await user.click(enable);
     // The same drawer now shows the plan view: no second modal layer.
     const planDrawer = await screen.findByRole('dialog', { name: /Review plan: web-asg/ });
@@ -156,29 +157,29 @@ describe('AutoSpotting detail drawer', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Review plan: web-asg/ })).toBeNull());
     expect(screen.getByRole('dialog', { name: 'web-asg' })).toBeInTheDocument();
     expect(screen.getByTestId('search')).toHaveTextContent('group=');
-    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Enable' })).toHaveFocus());
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Review plan' })).toHaveFocus());
     // A second Escape closes the drawer.
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
   it('Back returns to the details and a backdrop click while reviewing does not drop the plan', async () => {
-    mount('/autospotting?group=g-1');
+    mount('/autospotting?view=groups&group=g-1');
     const user = userEvent.setup();
     const drawer = await screen.findByRole('dialog', { name: 'web-asg' });
-    await user.click(within(drawer).getByRole('button', { name: 'Enable' }));
+    await user.click(within(drawer).getByRole('button', { name: 'Review plan' }));
     await within(drawer).findByText('What changes');
     const backdrop = document.body.querySelector<HTMLElement>('div.fixed.inset-0[aria-hidden="true"]');
     await user.click(backdrop!);
     expect(screen.getByRole('dialog', { name: /Review plan: web-asg/ })).toBeInTheDocument();
     await user.click(within(drawer).getByRole('button', { name: 'Back to group details' }));
     expect(await screen.findByRole('dialog', { name: 'web-asg' })).toBeInTheDocument();
-    expect(within(screen.getByRole('dialog')).getByRole('tab', { name: 'Config' })).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByRole('tab', { name: 'Overview' })).toBeInTheDocument();
   });
   it('shows a long override list in the plan as wrapping chips with Field, Current and Target, never cut off', async () => {
-    mount('/autospotting?group=g-1');
+    mount('/autospotting?view=groups&group=g-1');
     const user = userEvent.setup();
     const drawer = await screen.findByRole('dialog', { name: 'web-asg' });
-    await user.click(within(drawer).getByRole('button', { name: 'Enable' }));
+    await user.click(within(drawer).getByRole('button', { name: 'Review plan' }));
     const table = await within(drawer).findByRole('table', { name: 'Current and target configuration' });
     expect(within(table).getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Field', 'Current', 'Target']);
     expect(table).toHaveClass('table-fixed');
@@ -190,12 +191,12 @@ describe('AutoSpotting detail drawer', () => {
       expect(cell.className).not.toMatch(/truncate|whitespace-nowrap/);
     }
   });
-  it('opens Revert inside the drawer too', async () => {
+  it('opens Switch back inside the drawer too', async () => {
     const managed = row({ state: 'ACTIVE', managed: true });
-    mountWith('/autospotting?group=g-1', [managed]);
+    mountWith('/autospotting?view=groups&group=g-1', [managed]);
     const user = userEvent.setup();
     const drawer = await screen.findByRole('dialog', { name: 'web-asg' });
-    await user.click(within(drawer).getByRole('button', { name: 'Revert' }));
+    await user.click(within(drawer).getByRole('button', { name: 'Switch back to On-Demand' }));
     expect(await screen.findByRole('dialog', { name: /Revert: web-asg/ })).toBe(drawer);
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
   });

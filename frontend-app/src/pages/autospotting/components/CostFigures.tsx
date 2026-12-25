@@ -15,7 +15,7 @@ export const COST_EXPLANATION =
   'Estimate from the instance-hours XamOps recorded at current AWS list and Spot prices. Your AWS bill is the final figure.';
 
 const COST_TOOLTIP =
-  'On-Demand = hours each instance ran x the On-Demand price of its type. You pay now = Spot hours x the latest Spot price of that type and zone, plus On-Demand hours x the On-Demand price. You save = the difference. Months are UTC; the projected month keeps running instances going to month end. Hours before XamOps managed the group are not counted.';
+  'On-Demand = hours each instance ran x the On-Demand price of its type. You pay now = Spot hours x the latest Spot price of that type and zone, plus On-Demand hours x the On-Demand price. You save = the difference. Months are IST; the projected month keeps running instances going to month end. Hours before XamOps managed the group are not counted.';
 
 const amountOf = (m: { amount: string } | null | undefined): number | null =>
   m === null || m === undefined ? null : Number(m.amount);
@@ -42,9 +42,9 @@ export const PausedSavingsNote: React.FC<{ names: string[] }> = ({ names }) =>
 
 const Cell: React.FC<{ label: string; children: React.ReactNode; sub?: React.ReactNode }> = ({ label, children, sub }) => (
   <div className="min-w-0">
-    <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[rgba(0,0,0,0.6)]">{label}</dt>
-    <dd className="mt-1 text-[18px] font-semibold tabular-nums text-[rgba(0,0,0,0.88)]">{children}</dd>
-    {sub && <dd className="mt-0.5 text-[11px] text-[rgba(0,0,0,0.55)]">{sub}</dd>}
+    <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-600">{label}</dt>
+    <dd className="mt-1 text-[18px] font-semibold tabular-nums text-neutral-900">{children}</dd>
+    {sub && <dd className="mt-0.5 text-[11px] text-neutral-600">{sub}</dd>}
   </div>
 );
 
@@ -61,16 +61,16 @@ export const CostFigures: React.FC<CostFiguresProps> = ({ periods, currency = 'U
   return (
     <section aria-label={title ?? 'Cost and savings'} data-testid="cost-figures" title={COST_TOOLTIP} className="text-[13px]">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        {title && <h3 className="text-[13px] font-semibold text-[rgba(0,0,0,0.88)]">{title}</h3>}
-        <div role="group" aria-label="Period" className="inline-flex overflow-hidden rounded-lg border border-[rgba(0,0,0,0.12)]">
+        {title && <h3 className="text-[13px] font-semibold text-neutral-900">{title}</h3>}
+        <div role="group" aria-label="Period" className="inline-flex overflow-hidden rounded-lg border border-neutral-200">
           {PERIODS.map(p => (
             <button
               key={p.id}
               type="button"
               aria-pressed={period === p.id}
               onClick={() => setPeriod(p.id)}
-              className={`px-3 py-1 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 ${
-                period === p.id ? 'bg-indigo-50 text-indigo-700' : 'bg-white text-[rgba(0,0,0,0.6)] hover:bg-[rgba(0,0,0,0.03)]'
+              className={`px-3 py-1 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${
+                period === p.id ? 'bg-neutral-100 text-neutral-900' : 'bg-white text-neutral-600 hover:bg-neutral-50'
               }`}
             >
               {p.label}
@@ -104,7 +104,7 @@ export const CostFigures: React.FC<CostFiguresProps> = ({ periods, currency = 'U
             }
           >
             {priced ? (
-              <span className="text-emerald-700">
+              <span className="text-green-700">
                 <MoneyFigure amount={amountOf(fig.saved)} currency={currency} label="Estimate" />
               </span>
             ) : (
@@ -117,7 +117,7 @@ export const CostFigures: React.FC<CostFiguresProps> = ({ periods, currency = 'U
       <PausedSavingsNote names={paused} />
       <p className={`mt-3 ${MUTED}`}>{COST_EXPLANATION}</p>
       {ledger?.enabled && (
-        <p className="mt-2 text-[12px] text-[rgba(0,0,0,0.7)]" data-testid="cost-ledger">
+        <p className="mt-2 text-[12px] text-neutral-600" data-testid="cost-ledger">
           Billing ledger, month so far:{' '}
           {ledger.mtd && ledger.label ? (
             <MoneyFigure amount={amountOf(ledger.mtd)} currency={ledger.mtd.currency} label={ledger.label} />

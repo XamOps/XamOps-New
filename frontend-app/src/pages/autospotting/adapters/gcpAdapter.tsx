@@ -78,9 +78,9 @@ const floorMechanismText = (mechanism: unknown): string | null => {
 };
 
 const Field: React.FC<{ label: string; value: string | null }> = ({ label, value }) => (
-  <div className="flex justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] py-2 text-[13px]">
-    <dt className="shrink-0 text-[rgba(0,0,0,0.55)]">{label}</dt>
-    <dd className="min-w-0 break-words text-right font-medium text-[rgba(0,0,0,0.88)] [overflow-wrap:anywhere]">{value ?? NOT_READ}</dd>
+  <div className="flex justify-between gap-4 border-b border-neutral-100 py-2 text-[13px]">
+    <dt className="shrink-0 text-neutral-600">{label}</dt>
+    <dd className="min-w-0 break-words text-right font-medium text-neutral-900 [overflow-wrap:anywhere]">{value ?? NOT_READ}</dd>
   </div>
 );
 

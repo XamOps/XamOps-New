@@ -1,110 +1,68 @@
 import React from 'react';
-import { Icon } from '@iconify/react';
 import { RiCoverage, SpCoverage } from '../../hooks/useRispCoverage';
-
 interface RispCoverageTableProps {
   title: string;
   type: 'ri' | 'sp';
   data: RiCoverage[] | SpCoverage[];
 }
-
+const TH = 'px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-600';
 const RispCoverageTable: React.FC<RispCoverageTableProps> = ({ title, type, data }) => {
   const isRiTable = type === 'ri';
   const riData = isRiTable ? (data as RiCoverage[]) : [];
   const spData = !isRiTable ? (data as SpCoverage[]) : [];
-
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-[rgba(0,0,0,0.06)] p-6 hover:shadow-md transition-shadow">
-      <div className="flex items-center justify-between mb-6">
-        <h3 className="text-lg font-bold text-[rgba(0,0,0,0.88)]">{title}</h3>
-        <span className="px-3 py-1 bg-gradient-to-r from-gray-50 to-gray-100 text-white text-xs rounded-lg font-semibold shadow-sm">
+    <section className="rounded-lg border border-neutral-200 bg-white" aria-label={title}>
+      <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3">
+        <h3 className="text-[13px] font-semibold text-neutral-900">{title}</h3>
+        <span className="text-[12px] text-neutral-600">
           {data.length} {data.length === 1 ? 'item' : 'items'}
         </span>
       </div>
-
       <div className="overflow-x-auto">
-        <table className="w-full text-sm text-left">
-          <thead className="text-xs text-[rgba(0,0,0,0.4)] uppercase bg-[rgba(0,0,0,0.02)] rounded-lg">
+        <table className="w-full text-left text-[13px] text-neutral-900">
+          <thead className="bg-neutral-50">
             {isRiTable ? (
               <tr>
-                <th className="px-4 py-3 rounded-l-lg font-semibold">Instance Type</th>
-                <th className="px-4 py-3 font-semibold">Region/AZ</th>
-                <th className="px-4 py-3 rounded-r-lg text-right font-semibold">Coverage</th>
+                <th className={TH}>Instance Type</th>
+                <th className={TH}>Region/AZ</th>
+                <th className={`${TH} text-right`}>Coverage</th>
               </tr>
             ) : (
               <tr>
-                <th className="px-4 py-3 rounded-l-lg font-semibold">Plan Type</th>
-                <th className="px-4 py-3 rounded-r-lg text-right font-semibold">Coverage</th>
+                <th className={TH}>Plan Type</th>
+                <th className={`${TH} text-right`}>Coverage</th>
               </tr>
             )}
           </thead>
-          <tbody className="divide-y divide-[rgba(0,0,0,0.04)]">
-            {isRiTable ? (
-              riData.length > 0 ? (
-                riData.map((item, index) => (
-                  <tr key={`${item.instanceType}-${item.availabilityZone}-${index}`} className="hover:bg-[rgba(0,0,0,0.025)] transition-colors">
-                    <td className="px-4 py-3 font-medium text-[rgba(0,0,0,0.88)]">
-                      <div className="flex items-center">
-                        <Icon icon="mdi:server-outline" className="text-gray-700 mr-2" width={14} />
-                        {item.instanceType}
-                      </div>
+          <tbody className="divide-y divide-neutral-100">
+            {isRiTable
+              ? riData.map((item, index) => (
+                  <tr key={`${item.instanceType}-${item.availabilityZone}-${index}`} className="hover:bg-neutral-50">
+                    <td className="px-4 py-2.5 font-mono text-[12px]">{item.instanceType}</td>
+                    <td className="px-4 py-2.5 text-neutral-600">
+                      {item.region}
+                      <span className="block text-[12px] text-neutral-500">{item.availabilityZone}</span>
                     </td>
-                    <td className="px-4 py-3 text-[rgba(0,0,0,0.5)]">
-                      <div className="font-medium">{item.region}</div>
-                      <div className="text-xs text-[rgba(0,0,0,0.4)] mt-0.5">{item.availabilityZone}</div>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <span className="font-bold text-gray-700">
-                        {item.coveragePercent.toFixed(1)}%
-                      </span>
-                    </td>
+                    <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{item.coveragePercent.toFixed(1)}%</td>
                   </tr>
                 ))
-              ) : (
-                <tr>
-                  <td colSpan={3} className="px-4 py-12 text-center">
-                    <div className="flex flex-col items-center">
-                      <Icon icon="mdi:inbox-outline" className="text-[rgba(0,0,0,0.3)] mb-3" width={36} />
-                      <p className="text-[rgba(0,0,0,0.5)] font-medium">No active RI coverage</p>
-                      <p className="text-xs text-[rgba(0,0,0,0.4)] mt-1">Reserved Instances will appear here once configured</p>
-                    </div>
-                  </td>
-                </tr>
-              )
-            ) : (
-              spData.length > 0 ? (
-                spData.map((item, index) => (
-                  <tr key={`${item.planType}-${index}`} className="hover:bg-[rgba(0,0,0,0.025)] transition-colors">
-                    <td className="px-4 py-3 font-medium text-[rgba(0,0,0,0.88)]">
-                      <div className="flex items-center">
-                        <Icon icon="mdi:piggy-bank-outline" className="text-gray-700 mr-2" width={14} />
-                        {item.planType}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <span className="font-bold text-gray-700">
-                        {item.coveragePercent.toFixed(1)}%
-                      </span>
-                    </td>
+              : spData.map((item, index) => (
+                  <tr key={`${item.planType}-${index}`} className="hover:bg-neutral-50">
+                    <td className="px-4 py-2.5">{item.planType}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{item.coveragePercent.toFixed(1)}%</td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={2} className="px-4 py-12 text-center">
-                    <div className="flex flex-col items-center">
-                      <Icon icon="mdi:inbox-outline" className="text-[rgba(0,0,0,0.3)] mb-3" width={36} />
-                      <p className="text-[rgba(0,0,0,0.5)] font-medium">No active SP coverage</p>
-                      <p className="text-xs text-[rgba(0,0,0,0.4)] mt-1">Savings Plans will appear here once configured</p>
-                    </div>
-                  </td>
-                </tr>
-              )
+                ))}
+            {data.length === 0 && (
+              <tr>
+                <td colSpan={isRiTable ? 3 : 2} className="px-4 py-6 text-center text-neutral-600">
+                  {isRiTable ? 'No active RI coverage.' : 'No active SP coverage.'}
+                </td>
+              </tr>
             )}
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   );
 };
-
 export default RispCoverageTable;

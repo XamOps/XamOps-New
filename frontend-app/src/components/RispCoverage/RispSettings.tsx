@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { Icon } from '@iconify/react';
 import { gooeyToast } from 'goey-toast';
 import apiClient from '../../utils/apiClient';
 import {
@@ -31,6 +30,7 @@ const RispSettings: React.FC<RispSettingsProps> = ({ accountId, v2AccountId, onC
   });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   useEffect(() => {
     onChange?.({ respect: settings.respectRiSpCommitments, threshold: settings.riSpUtilizationThreshold });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -74,110 +74,98 @@ const RispSettings: React.FC<RispSettingsProps> = ({ accountId, v2AccountId, onC
       };
       if (v2AccountId != null) await saveCommitmentSettings(v2AccountId, payload);
       else await apiClient.put(legacyRispRespectPath(accountId as string), payload);
-      gooeyToast.success('Settings saved successfully!');
+      gooeyToast.success('Settings saved');
     } catch (error: any) {
       gooeyToast.error('Failed to save settings', {
         description: error.detail || error.response?.data?.error || 'Unknown error',
       });
     } finally {
       setSaving(false);
+      setConfirming(false);
     }
   };
 
   if (!accountId && v2AccountId == null) return null;
-
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-[rgba(0,0,0,0.12)] p-8 mt-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h3 className="text-xl font-bold text-[rgba(0,0,0,0.88)] flex items-center gap-3">
-            <Icon icon="mdi:cog-outline" className="text-gray-700" width={22} />
-            RI/SP Respect Settings
-          </h3>
-          <p className="text-sm text-[rgba(0,0,0,0.5)] mt-1">
-            Configure how AutoSpotting handles Reserved Instance and Savings Plan commitments
-          </p>
-        </div>
-      </div>
-
+    <section aria-label="Protect my commitments" className="rounded-lg border border-neutral-200 bg-white p-5">
+      <h3 className="text-[13px] font-semibold text-neutral-900">Protect my commitments</h3>
+      <p className="mt-1 text-[13px] text-neutral-600">
+        Choose whether AutoSpotting waits to use Spot until your Reserved Instances and Savings Plans are well used.
+      </p>
       {loading ? (
-        <div className="text-center py-8">
-          <Icon icon="mdi:loading" className="animate-spin text-3xl text-gray-700" width={32} />
-          <p className="text-[rgba(0,0,0,0.6)] mt-2">Loading settings...</p>
-        </div>
+        <p role="status" className="mt-4 text-[13px] text-neutral-600">Loading settings...</p>
       ) : (
-        <div className="space-y-6">
-          {/* Toggle Switch */}
+        <div className="mt-4 space-y-5">
           <AriaSwitch
             isSelected={settings.respectRiSpCommitments}
             onChange={(checked) => setSettings({ ...settings, respectRiSpCommitments: checked })}
             label="Respect RI/SP Commitments"
-            description="When enabled, AutoSpotting will only convert to Spot when RI/SP utilization is high"
+            description="When on, AutoSpotting only uses Spot when your RI and SP utilization is high."
           />
-
-          {settings.respectRiSpCommitments && hasCommitments === false && (
-            <p className="text-xs text-[rgba(0,0,0,0.6)]" data-testid="no-commitments-note">
-              No commitments found, so nothing to protect.
-            </p>
-          )}
-          {/* Threshold Slider */}
-          <div className="p-4 bg-[rgba(0,0,0,0.02)] rounded-lg border border-[rgba(0,0,0,0.08)]">
+          <div className="rounded-lg border border-neutral-100 bg-neutral-50 p-4">
             <AriaSlider
               label="Utilization Threshold"
               value={settings.riSpUtilizationThreshold}
               onChange={(v) => setSettings({ ...settings, riSpUtilizationThreshold: v })}
-              minValue={0}
+              minValue={50}
               maxValue={100}
               step={5}
               isDisabled={!settings.respectRiSpCommitments}
               formatValue={(v) => `${v}%`}
-              description="Only convert to Spot when (RI + SP) / 2 utilization ≥ this threshold"
+              description="Use Spot only when the average of your RI and SP utilization is at or above this."
             />
-            <div className="mt-3 text-xs text-[rgba(0,0,0,0.6)] bg-gray-100 border border-gray-300 rounded p-3">
-              <Icon icon="mdi:information-outline" className="text-gray-700 inline mr-2" width={14} />
-              <strong>Example:</strong> If set to 90%, AutoSpotting will only enable Spot when your RI/SP average utilization is ≥ 90%. This prevents wasting unused commitments.
-            </div>
           </div>
-
-          {/* Save Button */}
-          <div className="flex items-center justify-between pt-4 border-t border-[rgba(0,0,0,0.12)]">
-            <div className="text-xs text-[rgba(0,0,0,0.5)]">
-              {settings.respectRiSpCommitments ? (
-                <>
-                  <Icon icon="mdi:shield-outline" className="text-gray-700 inline mr-1" width={14} />
-                  <strong>Protected:</strong> Instances will stay On-Demand when RI/SP are underutilized
-                </>
-              ) : (
-                <>
-                  <Icon icon="mdi:rocket-launch-outline" className="text-gray-700 inline mr-1" width={14} />
-                  <strong>Standard:</strong> AutoSpotting will convert to Spot immediately (ignores RI/SP)
-                </>
-              )}
-            </div>
-
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="px-6 py-2.5 bg-[rgba(0,0,0,0.88)] hover:bg-black text-white rounded-md disabled:opacity-50 disabled:cursor-not-allowed transition-all font-semibold text-sm flex items-center shadow-lg hover:shadow-xl"
-            >
-              {saving ? (
-                <>
-                  <Icon icon="mdi:loading" className="animate-spin mr-2" width={16} />
-                  Saving...
-                </>
-              ) : (
-                <>
-                  <Icon icon="mdi:content-save-outline" className="mr-2" width={16} />
-                  Save Settings
-                </>
-              )}
-            </button>
+          {hasCommitments === false && (
+            <p className="text-[12px] text-neutral-600" data-testid="no-commitments-note">
+              No effect today, because the account has no commitments.
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-4">
+            <p className="text-[12px] text-neutral-600">
+              {settings.respectRiSpCommitments
+                ? 'Protected: instances stay On-Demand when RI/SP are underused.'
+                : 'Standard: AutoSpotting uses Spot whatever your RI/SP cover.'}
+            </p>
+            {!confirming ? (
+              <button
+                type="button"
+                onClick={() => setConfirming(true)}
+                disabled={saving}
+                className="rounded-md bg-neutral-900 px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:opacity-50"
+              >
+                Save settings
+              </button>
+            ) : (
+              <div role="alertdialog" aria-label="Save these settings?" className="w-full rounded-lg border border-neutral-200 bg-white p-4">
+                <p className="text-[13px] font-semibold text-neutral-900">Save these settings?</p>
+                <p className="mt-1 text-[13px] text-neutral-600">
+                  {settings.respectRiSpCommitments
+                    ? `AutoSpotting will use Spot only when the average RI and SP utilization is at least ${settings.riSpUtilizationThreshold}%. Groups already on Spot are not changed.`
+                    : 'AutoSpotting will use Spot whatever your RI and SP utilization is. Groups already on Spot are not changed.'}
+                </p>
+                <div className="mt-3 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirming(false)}
+                    className="rounded-md border border-neutral-300 bg-white px-3.5 py-2 text-[13px] font-semibold text-neutral-900 hover:bg-neutral-100"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSave()}
+                    disabled={saving}
+                    className="rounded-md bg-neutral-900 px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-neutral-700 disabled:opacity-50"
+                  >
+                    {saving ? 'Saving...' : 'Save'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-
         </div>
       )}
-    </div>
+    </section>
   );
 };
-
 export default RispSettings;

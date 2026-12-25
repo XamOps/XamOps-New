@@ -1,28 +1,30 @@
 import React, { type RefObject } from 'react';
 import { Icon } from '@iconify/react';
-import { Tab, TabList, Tabs } from 'react-aria-components';
-import type { AutoSpottingConfig, GroupDetail, GroupRow } from '../../../api/autospottingApi';
+import type { AutoSpottingConfig, CostView, GroupDetail, GroupRow } from '../../../api/autospottingApi';
 import type { ProviderAdapter } from '../adapters/types';
 import StateBadge from './StateBadge';
-import ConfigTab from './ConfigTab';
-import ProgressTab from './ProgressTab';
-import HistoryTab from './HistoryTab';
+import AsTabs from './AsTabs';
+import { CopyNameButton } from './ShortName';
+import DrawerOverview from './DrawerOverview';
+import SettingsTab from './SettingsTab';
+import TimelineTab from './TimelineTab';
 import SavingsTab from './SavingsTab';
-import AuditTab from './AuditTab';
 import InstancesTab from './InstancesTab';
-import ErrorPanel from './ErrorPanel';
 import { PAUSED_REASON } from './reasons';
-import { BTN_PRIMARY, BTN_SECONDARY, MUTED, Notice } from './theme';
+import { FALLBACK_WAIT_TEXT, plainStateOf } from './plainState';
+import { Notice } from './theme';
 
-export type TabId = 'config' | 'instances' | 'progress' | 'history' | 'savings' | 'audit';
-const TABS: Array<{ id: TabId; label: string }> = [
-  { id: 'config', label: 'Config' },
+export type TabId = 'overview' | 'instances' | 'settings' | 'timeline' | 'savings';
+
+/** Managed groups get five tabs; a group XamOps does not manage (or cannot) gets Overview and Timeline only. */
+const MANAGED_TABS: Array<{ id: TabId; label: string }> = [
+  { id: 'overview', label: 'Overview' },
   { id: 'instances', label: 'Instances' },
-  { id: 'progress', label: 'Progress' },
-  { id: 'history', label: 'History' },
+  { id: 'settings', label: 'Settings' },
+  { id: 'timeline', label: 'Timeline' },
   { id: 'savings', label: 'Savings' },
-  { id: 'audit', label: 'Audit' },
 ];
+const UNMANAGED_TABS = MANAGED_TABS.filter(t => t.id === 'overview' || t.id === 'timeline');
 
 export type ActionKind = 'plan' | 'revert' | 'legacyDisable';
 export interface PanelAction {
@@ -31,44 +33,72 @@ export interface PanelAction {
   planKind?: string;
   /** Conversion actions are held while conversions are paused or a switch is engaged. */
   conversion: boolean;
+  /** What happens when it is clicked, in a line. The plan or revert dialog that follows is the confirm. */
+  help?: string;
 }
 
-/** The actions each state offers (design-ux-ops.md §4.2). Short labels only. */
+const REVERT: PanelAction = {
+  label: 'Switch back to On-Demand',
+  kind: 'revert',
+  conversion: false,
+  help: 'Turns Spot off. The group goes back to the settings it had before XamOps.',
+};
+
+/**
+ * The actions each state offers (design-ux-ops.md §4.2; decisions D1 and D2). Every plan action opens the existing plan
+ * dialog and Switch back opens the existing revert dialog, so each AWS change is reviewed and confirmed there. A paused
+ * group offers the two outside-edit actions only when it was paused by an outside edit; a pause by XamOps support or by
+ * a frozen account has no button. A group on fallback offers no change: it returns to Spot by itself.
+ */
 export function actionsFor(
   row: GroupRow,
   opts: { v2MutationsEnabled: boolean; drift: boolean },
 ): PanelAction[] {
   if (row.externalSpot) return [];
-  const revert: PanelAction = { label: 'Revert', kind: 'revert', conversion: false };
-  switch (row.state) {
+  const review = (): PanelAction => ({ label: 'Review plan', kind: 'plan', planKind: 'ENABLE', conversion: true, help: 'Shows what would change and what it could save. Nothing changes until you confirm.' });
+  switch (row.stateView?.state ?? row.state) {
     case 'UNMANAGED':
-      return row.enableAllowed ? [{ label: 'Enable', kind: 'plan', planKind: 'ENABLE', conversion: true }] : [];
+      return row.enableAllowed ? [review()] : [];
     case 'PLANNED':
-      return [{ label: 'Review plan', kind: 'plan', planKind: 'ENABLE', conversion: true }];
+      return [review()];
     case 'APPLYING':
     case 'DEGRADED':
     case 'FALLBACK':
     case 'FAILED':
-      return [revert];
+      return [REVERT];
     case 'ACTIVE':
-      return [{ label: 'Change profile', kind: 'plan', planKind: 'PROFILE_CHANGE', conversion: true }, revert];
+      return [
+        { label: 'Add types', kind: 'plan', planKind: 'PROFILE_CHANGE', conversion: true, help: 'Lets XamOps pick from more instance types, so Spot runs short less often.' },
+        REVERT,
+      ];
     case 'PAUSED':
       return opts.drift
         ? [
-            { label: 'Re-apply', kind: 'plan', planKind: 'CONFIG_APPLY', conversion: true },
-            { label: 'Accept as baseline', kind: 'plan', planKind: 'ACCEPT_BASELINE', conversion: true },
-            revert,
+            { label: 'Re-apply XamOps settings', kind: 'plan', planKind: 'CONFIG_APPLY', conversion: true, help: 'Puts the XamOps settings back on the group and undoes your edit.' },
+            { label: 'Keep AWS changes', kind: 'plan', planKind: 'ACCEPT_BASELINE', conversion: true, help: 'Keeps your edit as the new baseline. XamOps then carries on from it.' },
+            REVERT,
           ]
-        : [revert];
+        : [REVERT];
     case 'REVERTED':
-      return [{ label: 'Enable', kind: 'plan', planKind: 'ENABLE', conversion: true }];
+      return [review()];
     case 'LEGACY_UNCONFIRMED':
       return opts.v2MutationsEnabled
-        ? [{ label: 'Adopt', kind: 'plan', planKind: 'ADOPT', conversion: true }, revert]
+        ? [{ label: 'Adopt', kind: 'plan', planKind: 'ADOPT', conversion: true }, REVERT]
         : [{ label: 'Disable', kind: 'legacyDisable', conversion: false }];
     default:
       return [];
   }
+}
+
+/** The line shown where a state has no button to press (decisions D1 and D2), or null. */
+export function stateNote(row: GroupRow, drift: boolean): string | null {
+  const state = row.stateView?.state ?? row.state;
+  if (state === 'FALLBACK') return FALLBACK_WAIT_TEXT;
+  if (state !== 'PAUSED' || drift) return null;
+  const reason = row.stateView?.pauseReason;
+  if (reason === 'OPERATOR') return 'Paused by XamOps support. Contact support to resume.';
+  if (reason === 'ACCOUNT_SWITCH' || reason === 'FREEZE') return 'Paused while the account is frozen. Resumes automatically.';
+  return null;
 }
 
 /** Why an action is disabled, from the config (paused conversions, engaged switches, provider not ready). */
@@ -80,7 +110,7 @@ export function disabledReason(
   if (action.kind === 'legacyDisable') return null;
   // D-23d-05: GCP has no Accept as baseline operation yet; the backend refuses the plan (AS_KIND_NOT_SUPPORTED).
   if (action.planKind === 'ACCEPT_BASELINE' && provider.toUpperCase() === 'GCP') {
-    return 'Accept as baseline is not available for Google Cloud yet. Re-apply or revert instead.';
+    return 'Keeping AWS changes is not available for Google Cloud yet. Re-apply or switch back instead.';
   }
   const p = config?.providers?.[provider];
   if (!p || !p.enabled) return `AutoSpotting changes for ${provider} aren't available yet.`;
@@ -99,6 +129,8 @@ interface DetailPanelProps {
   adapter: ProviderAdapter;
   config: AutoSpottingConfig | undefined;
   accountId: number | null;
+  /** The cost estimate (AWS), for the Saved this month fact. */
+  cost?: CostView | null;
   /** The operation just confirmed from a dialog, if any. */
   activeOperationId: string | null;
   tab: TabId;
@@ -122,6 +154,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   adapter,
   config,
   accountId,
+  cost,
   activeOperationId,
   tab,
   onTab,
@@ -145,19 +178,31 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   const shown: GroupRow = detail?.group.stateView
     ? { ...row, state: detail.group.state, stateView: detail.group.stateView ?? row.stateView, removedFromAws: detail.group.removedFromAws ?? row.removedFromAws }
     : row;
-  const drift = shown.state === 'PAUSED' && (effective.driftStatus === 'DRIFT' || effective.lastErrorCode === 'DRIFT');
+  const paused = (shown.stateView?.state ?? shown.state) === 'PAUSED';
+  const drift =
+    paused &&
+    (shown.stateView?.pauseReason === 'DRIFT' ||
+      effective.driftStatus === 'DRIFT' ||
+      effective.driftStatus === 'MATERIAL' ||
+      effective.lastErrorCode === 'DRIFT');
   const actions = actionsFor(shown, { v2MutationsEnabled: providerCfg?.v2MutationsEnabled ?? false, drift });
   const operationId = activeOperationId ?? effective.currentOperation?.operationId ?? null;
-  const showError = shown.state === 'FAILED' || drift;
-  const tabs = TABS.filter(t => t.id !== 'instances' || adapter.supportsInstances);
-
+  const plain = plainStateOf(shown);
+  const manageable = plain.bucket !== 'notManaged' && plain.bucket !== 'notSupported' && plain.bucket !== 'removed';
+  const tabs = (manageable ? MANAGED_TABS : UNMANAGED_TABS).filter(t => t.id !== 'instances' || adapter.supportsInstances);
+  const activeTab: TabId = tabs.some(t => t.id === tab) ? tab : 'overview';
+  const subtitle = `${row.location}${row.desired !== null && row.desired !== undefined ? ` · ${row.desired} ${row.desired === 1 ? 'instance' : 'instances'}` : ''}${row.instanceType ? ` · ${row.instanceType}` : ''}`;
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-6 text-[13px] text-[rgba(0,0,0,0.88)] [overflow-wrap:anywhere]">
+    <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-6 text-[13px] text-neutral-900 [overflow-wrap:anywhere]">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 id={titleId} className="break-words text-[16px] font-semibold">{row.name}</h2>
-          <div className="mt-1.5">
+          <div className="flex min-w-0 items-center gap-1">
+            <h2 id={titleId} className="break-all font-mono text-[15px] font-semibold">{row.name}</h2>
+            <CopyNameButton value={row.name} />
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
             <StateBadge row={shown} />
+            <span className="text-[12px] text-neutral-600">{subtitle}</span>
           </div>
         </div>
         <button
@@ -166,106 +211,41 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           onClick={onClose}
           aria-label="Close"
           title="Close"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[rgba(0,0,0,0.55)] transition-colors hover:bg-[rgba(0,0,0,0.04)] hover:text-[rgba(0,0,0,0.88)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
         >
           <Icon icon="mdi:close" width={18} aria-hidden="true" />
         </button>
       </div>
-
-      {actions.length > 0 ? (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {actions.map((a, i) => {
-            const reason = disabledReason(a, config, adapter.provider);
-            const reasonId = `as-action-${a.label.replace(/\s+/g, '-').toLowerCase()}-reason`;
-            return (
-              <div key={a.label} className="flex flex-col">
-                <button
-                  type="button"
-                  disabled={reason !== null}
-                  aria-describedby={reason ? reasonId : undefined}
-                  title={reason ?? undefined}
-                  data-as-action={a.label}
-                  onClick={() => onAction(a)}
-                  className={i === 0 && a.kind === 'plan' ? BTN_PRIMARY : BTN_SECONDARY}
-                >
-                  {a.label}
-                </button>
-                {reason && (
-                  <span id={reasonId} className={`mt-1.5 max-w-xs text-[11px] ${MUTED}`}>
-                    {reason}
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        row.state === 'UNMANAGED' &&
-        !row.enableAllowed &&
-        row.blockers.length > 0 && (
-          <ul aria-label="Why this group can't be enabled" className={`mt-3 list-disc pl-5 ${MUTED}`}>
-            {row.blockers.map(b => (
-              <li key={b.id}>{b.text}</li>
-            ))}
-          </ul>
-        )
-      )}
       {row.state === 'LEGACY_UNCONFIRMED' && !(providerCfg?.v2MutationsEnabled ?? false) && (
-        <p className={`mt-2 text-[11px] ${MUTED}`}>Adopt and Revert are not available yet for converted groups.</p>
+        <p className="mt-2 text-[12px] text-neutral-600">Adopt and Switch back are not available yet for converted groups.</p>
       )}
-
-      {/* The AriaTabGroup underline style, spanning the drawer width. */}
-      <Tabs selectedKey={tab} onSelectionChange={k => onTab(String(k) as TabId)}>
-        <TabList aria-label="Group details" className="-mx-6 mt-4 flex gap-0.5 overflow-x-auto overflow-y-hidden border-b border-gray-200 px-4">
-          {tabs.map(t => (
-            <Tab
-              key={t.id}
-              id={t.id}
-              className={({ isSelected, isFocusVisible }) =>
-                [
-                  '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-[12.5px] font-semibold outline-none transition-all',
-                  isSelected
-                    ? 'border-indigo-600 text-indigo-700'
-                    : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700',
-                  isFocusVisible ? 'ring-2 ring-inset ring-indigo-500' : '',
-                ].join(' ')
-              }
-            >
-              {t.label}
-            </Tab>
-          ))}
-        </TabList>
-      </Tabs>
+      <AsTabs label="Group details" tabs={tabs} selectedKey={activeTab} onSelectionChange={k => onTab(k as TabId)} className="-mx-6 mt-4 px-4" />
       <div role="tabpanel" className="mt-4">
         {detailError && (
           <Notice tone="danger" className="mb-3">
             Couldn't load the group details.
           </Notice>
         )}
-        {showError && tab !== 'progress' && (
-          <div className="mb-3">
-            <ErrorPanel
-              title={drift ? 'Configuration changed outside XamOps' : 'Needs attention'}
-              code={effective.lastErrorCode}
-              guidance={effective.lastErrorCode === 'PERMISSION' ? adapter.permissionGuidance('PERMISSION') : null}
-              onViewAudit={() => onTab('audit')}
-            />
-          </div>
-        )}
-        {tab === 'config' && <ConfigTab detail={effective} adapter={adapter} current={current} onEditPolicy={onEditPolicy} />}
-        {tab === 'instances' && adapter.supportsInstances && <InstancesTab accountId={accountId} groupKey={row.groupKey} />}
-        {tab === 'progress' && (
-          <ProgressTab
-            accountId={accountId}
-            operationId={operationId}
+        {activeTab === 'overview' && (
+          <DrawerOverview
+            row={shown}
+            detail={effective}
             adapter={adapter}
-            onViewAudit={() => onTab('audit')}
-            groupState={effective.group.stateView?.state ?? effective.group.state}
+            accountId={accountId}
+            cost={cost}
+            actions={actions}
+            actionReason={a => disabledReason(a, config, adapter.provider)}
+            onAction={onAction}
+            drift={drift}
+            note={stateNote(shown, drift)}
+            providerReady={!!providerCfg?.enabled}
+            onOpenTimeline={() => onTab('timeline')}
           />
         )}
-        {tab === 'history' && <HistoryTab detail={effective} />}
-        {tab === 'savings' && <SavingsTab row={row} accountId={accountId} />}
-        {tab === 'audit' && <AuditTab accountId={accountId} groupId={row.id} operationId={operationId} />}
+        {activeTab === 'instances' && adapter.supportsInstances && <InstancesTab accountId={accountId} groupKey={row.groupKey} />}
+        {activeTab === 'settings' && <SettingsTab detail={effective} adapter={adapter} current={current} onEditPolicy={onEditPolicy} />}
+        {activeTab === 'timeline' && <TimelineTab accountId={accountId} groupId={row.id} detail={effective} adapter={adapter} operationId={operationId} />}
+        {activeTab === 'savings' && <SavingsTab row={row} accountId={accountId} />}
       </div>
     </div>
   );

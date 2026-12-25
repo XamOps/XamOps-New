@@ -19,18 +19,24 @@ import { useStackCapabilities } from '../../hooks/autospotting/useStackCapabilit
 import StackUpdateModal from '../../components/AccountManager/StackUpdateModal';
 import UpdateStackBanner from './components/UpdateStackBanner';
 import RegionCoverageList from './components/RegionCoverageList';
+import Glossary from './components/Glossary';
 import { useRegionCoverage } from '../../hooks/autospotting/useRegionCoverage';
-import { AutoSpottingApiError, disableLegacyGroup, type CostPeriod, type GroupRow } from '../../api/autospottingApi';
+import { AutoSpottingApiError, disableLegacyGroup, type GroupRow } from '../../api/autospottingApi';
 import { awsAdapter } from './adapters/awsAdapter';
 import { gcpAdapter } from './adapters/gcpAdapter';
 import type { ProviderAdapter } from './adapters/types';
-import GroupsOverview from './components/GroupsOverview';
-import Filters, { EMPTY_FILTERS, REMOVED_FILTER, type FilterValues } from './components/Filters';
-import GroupTable, { rowKey } from './components/GroupTable';
+import Filters, { EMPTY_FILTERS, REMOVED_FILTER, parseStateFilter, type FilterValues } from './components/Filters';
+import GroupTable, { rowKey, type SpotCounts } from './components/GroupTable';
+import { plainStateOf, type RowAction, type StateBucket } from './components/plainState';
+import { attentionRows } from './components/AttentionList';
 import { DrawerShell } from '../../components/Dspm/datastores/drawer/DrawerShell';
-import DetailPanel, { type PanelAction, type TabId } from './components/DetailPanel';
-import ViewSwitch, { VIEWS, type ViewId } from './components/ViewSwitch';
-import AnalyticsView from './views/AnalyticsView';
+import DetailPanel, { disabledReason, type PanelAction, type TabId } from './components/DetailPanel';
+import ViewSwitch, { DEFAULT_VIEW, parseView, type ViewId } from './components/ViewSwitch';
+import OverviewView from './views/OverviewView';
+import InsightsView from './views/InsightsView';
+import { lastDays, monthSoFar } from './views/dateRange';
+import { useAnalytics } from '../../hooks/autospotting/useAnalytics';
+import { useAnalyticsInsights } from '../../hooks/autospotting/useAnalyticsInsights';
 import ActivityView from './views/ActivityView';
 import CommitmentsView from './views/CommitmentsView';
 import PlanDialog from './components/PlanDialog';
@@ -47,14 +53,14 @@ import {
 import { reasonForError } from './components/reasons';
 import AutoSpottingHeader from './components/AutoSpottingHeader';
 import { EmptyState, Notice } from './components/theme';
+import { isManagedRow } from './components/savingsPause';
 
 const ADAPTERS: Record<string, ProviderAdapter> = { AWS: awsAdapter, GCP: gcpAdapter };
 
-/**
- * The group drawer's width from `lg` up: wider than the XamLens drawer, so plan tables and the instance list fit.
- * Below `lg` the drawer is a full-width sheet (DrawerShell's own `w-full`).
- */
-export const AS_DRAWER_WIDTH = 'lg:w-[min(960px,92vw)]';
+/** The group drawer is 580px from `lg` up (mockup-spec.md); below `lg` it is a full-width sheet (DrawerShell's own `w-full`). */
+export const AS_DRAWER_WIDTH = 'lg:w-[min(580px,92vw)]';
+/** The plan and revert view needs room for its tables, so the same drawer widens while one is open. */
+export const AS_DRAWER_WIDE = 'lg:w-[min(960px,92vw)]';
 
 type DialogState =
   | { type: 'plan'; kind: string; row: GroupRow; policyEdit?: Record<string, unknown> }
@@ -83,14 +89,19 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
   const stackCapabilities = useStackCapabilities(adapter && account?.provider !== 'GCP' ? accountId : null);
   const regionCoverage = useRegionCoverage(adapter && account?.provider === 'AWS' ? accountId : null);
   const [updatingStack, setUpdatingStack] = useState(false);
-  // One Today / Month / Projected choice for the savings summary and the group table.
-  const [costPeriod, setCostPeriod] = useState<CostPeriod>('MONTH_TO_DATE');
+  const isAws = account?.provider === 'AWS';
+  // Live Spot counts and 7-day interruptions for the Groups table (the Overview reads the same cached queries).
+  const monthRange = monthSoFar();
+  const weekRange = lastDays(7);
+  const insights = useAnalyticsInsights(adapter && isAws ? accountId : null, monthRange.from, monthRange.to);
+  const week = useAnalytics(adapter && isAws ? accountId : null, weekRange.from, weekRange.to);
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [regionsOpen, setRegionsOpen] = useState(false);
   const accruingNotFinal = ledgerSummary.data ? Number(ledgerSummary.data.accruingNotFinal.amount) : null;
 
   const filters: FilterValues = {
     region: params.get('region') ?? '',
-    state: params.get('state') ?? '',
-    eligibility: params.get('eligibility') ?? '',
+    state: parseStateFilter(params.get('state')),
     q: params.get('q') ?? '',
   };
   const setFilters = (next: FilterValues) => {
@@ -102,15 +113,14 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
     setParams(p, { replace: true });
   };
 
-  const requestedView = params.get('view');
-  const view: ViewId = VIEWS.some(v => v.id === requestedView) ? (requestedView as ViewId) : 'groups';
+  const view: ViewId = parseView(params.get('view'));
   const setView = (next: ViewId) => {
     const p = new URLSearchParams(params);
-    if (next === 'groups') p.delete('view');
+    if (next === DEFAULT_VIEW) p.delete('view');
     else p.set('view', next);
     setParams(p, { replace: true });
   };
-  const [tab, setTab] = useState<TabId>('config');
+  const [tab, setTab] = useState<TabId>('overview');
   const [dialog, setDialog] = useState<DialogState>(null);
   const [activeOp, setActiveOp] = useState<{ key: string; operationId: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -128,17 +138,37 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
         if (!r.removedFromAws) return false;
       } else {
         if (r.removedFromAws) return false;
-        if (filters.state && r.state !== filters.state) return false;
+        if (filters.state && plainStateOf(r).bucket !== filters.state) return false;
       }
-      if (filters.eligibility === 'eligible' && !r.enableAllowed) return false;
-      if (filters.eligibility === 'ineligible' && r.enableAllowed) return false;
       if (q && !r.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [items, filters.region, filters.state, filters.eligibility, filters.q]);
-
+  }, [items, filters.region, filters.state, filters.q]);
+  const bucketCounts = useMemo(() => {
+    const c: Record<StateBucket | 'all', number> = { all: 0, saving: 0, attention: 0, starting: 0, notManaged: 0, notSupported: 0, removed: 0 };
+    for (const r of items) {
+      const b = plainStateOf(r).bucket;
+      if (b === 'removed') c.removed += 1;
+      else {
+        c.all += 1;
+        c[b] += 1;
+      }
+    }
+    return c;
+  }, [items]);
+  const spotCounts: SpotCounts | undefined = useMemo(
+    () => (insights.data ? new Map(insights.data.groups.map(g => [g.groupId, { spotNow: g.spotNow, onDemandNow: g.onDemandNow }])) : undefined),
+    [insights.data],
+  );
+  const interruptions = useMemo(() => {
+    if (!isAws) return undefined;
+    const m = new Map<string, number | null>();
+    if (week.data && !week.data.notTracked.includes('interruptions')) {
+      for (const r of items) if (r.id && isManagedRow(r)) m.set(r.id, week.data.groups.find(g => g.groupId === r.id)?.figures.interruptions ?? 0);
+    }
+    return m;
+  }, [isAws, week.data, items]);
   const locations = useMemo(() => Array.from(new Set(items.map(r => r.location))).sort(), [items]);
-  const removedCount = useMemo(() => items.filter(r => r.removedFromAws).length, [items]);
 
   const selectedParam = params.get('group');
   const selectedRow =
@@ -158,7 +188,7 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
       const p = new URLSearchParams(params);
       p.set('group', rowKey(row));
       setParams(p, { replace: true });
-      setTab('config');
+      setTab('overview');
     },
     [params, setParams],
   );
@@ -205,10 +235,31 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
     }
   };
 
+  /**
+   * A row or attention button: open the drawer on the group and, for a plan action, the existing plan dialog. The same
+   * disabled checks as the drawer's buttons apply, so a held action only opens the drawer and says why.
+   */
+  const onRowAction: RowAction = (row, next) => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const p = new URLSearchParams(params);
+    p.set('group', rowKey(row));
+    setParams(p, { replace: true });
+    setTab('overview');
+    setActionError(null);
+    if (next.kind === 'plan' && next.planKind) {
+      const held = disabledReason({ label: next.label, kind: 'plan', planKind: next.planKind, conversion: true }, config, adapter?.provider ?? 'AWS');
+      if (held) {
+        setActionError(held);
+        return;
+      }
+      returnAction.current = null;
+      setDialog({ type: 'plan', kind: next.planKind, row });
+    }
+  };
   const onConfirmed = (operationId: string) => {
     if (dialog) setActiveOp({ key: rowKey(dialog.row), operationId });
     setDialog(null);
-    setTab('progress');
+    setTab('timeline');
     void groups.refetch();
     if (selectedRow?.id) void detailQuery.refetch();
   };
@@ -241,7 +292,7 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
         onConfirmed={onConfirmed}
         onViewProgress={() => {
           setDialog(null);
-          setTab('progress');
+          setTab('timeline');
         }}
       />
     ) : dialog?.type === 'revert' ? (
@@ -253,7 +304,7 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
         onConfirmed={onConfirmed}
         onViewProgress={() => {
           setDialog(null);
-          setTab('progress');
+          setTab('timeline');
         }}
       />
     ) : null;
@@ -265,15 +316,14 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
       </main>
     );
   }
-
   const error = groups.error;
   const permissionError =
     (error instanceof AutoSpottingApiError && (error.status === 403 || error.code === 'PERMISSION')) ||
     isPermissionFailure(items, failed);
-
-  let body: React.ReactNode;
+  /** The states every data tab shares: no account, loading, no permission, load error, nothing found. Null when there are groups to show. */
+  let gate: React.ReactNode = null;
   if (accountId === null) {
-    body = (
+    gate = (
       <EmptyState
         icon="mdi:account-search-outline"
         title={
@@ -284,128 +334,143 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
       />
     );
   } else if (groups.isLoading) {
-    body = <LoadingPanel />;
+    gate = <LoadingPanel />;
   } else if (permissionError) {
-    body = <PermissionPanel guidance={adapter.permissionGuidance('PERMISSION')} groupNoun={adapter.groupNoun} />;
+    gate = <PermissionPanel guidance={adapter.permissionGuidance('PERMISSION')} groupNoun={adapter.groupNoun} />;
   } else if (error && !groups.data) {
-    body = <LoadErrorPanel error={error} onRetry={() => void groups.refetch()} />;
+    gate = <LoadErrorPanel error={error} onRetry={() => void groups.refetch()} />;
   } else if (items.length === 0 && !partial) {
-    body = <EmptyPanel groupNoun={adapter.groupNoun} />;
-  } else {
-    body = (
-      <>
-        <div className="min-w-0">
-          {rows.length === 0 ? (
-            <EmptyState icon="mdi:filter-off-outline" title="No groups match these filters." />
-          ) : (
-            <GroupTable
-              rows={rows}
-              adapter={adapter}
-              selectedKey={selectedRow ? rowKey(selectedRow) : null}
-              onSelect={select}
-              cost={account?.provider === 'AWS' ? cost.data ?? null : undefined}
-              period={costPeriod}
-            />
-          )}
-        </div>
-        {(selectedRow || dialog) && (
-          <DrawerShell
-            label={undefined}
-            labelledBy={dialog ? planTitleId : drawerTitleId}
-            onClose={closePanel}
-            initialFocus={drawerClose}
-            widthClass={AS_DRAWER_WIDTH}
-          >
-            {dialog ? (
-              <DrawerViewContext.Provider value={{ titleId: planTitleId }}>{dialogView}</DrawerViewContext.Provider>
-            ) : (
-              selectedRow && (
-                <DetailPanel
-                  row={selectedRow}
-                  detail={detailQuery.data}
-                  detailError={detailQuery.isError}
-                  adapter={adapter}
-                  config={config}
-                  accountId={accountId}
-                  activeOperationId={activeOp && activeOp.key === rowKey(selectedRow) ? activeOp.operationId : null}
-                  tab={tab}
-                  onTab={setTab}
-                  onAction={a => void onAction(a)}
-                  onEditPolicy={(kind, policyEdit) => {
-                    returnAction.current = null;
-                    setDialog({ type: 'plan', kind, row: selectedRow, policyEdit });
-                  }}
-                  onClose={closePanel}
-                  closeRef={drawerClose}
-                  titleId={drawerTitleId}
-                />
-              )
-            )}
-          </DrawerShell>
-        )}
-      </>
-    );
+    gate = <EmptyPanel groupNoun={adapter.groupNoun} />;
   }
-
+  const dataReady = gate === null;
+  const drawer =
+    dataReady && (selectedRow || dialog) ? (
+      <DrawerShell
+        label={undefined}
+        labelledBy={dialog ? planTitleId : drawerTitleId}
+        onClose={closePanel}
+        initialFocus={drawerClose}
+        widthClass={dialog ? AS_DRAWER_WIDE : AS_DRAWER_WIDTH}
+      >
+        {dialog ? (
+          <DrawerViewContext.Provider value={{ titleId: planTitleId }}>{dialogView}</DrawerViewContext.Provider>
+        ) : (
+          selectedRow && (
+            <DetailPanel
+              row={selectedRow}
+              detail={detailQuery.data}
+              detailError={detailQuery.isError}
+              adapter={adapter}
+              config={config}
+              accountId={accountId}
+              cost={isAws ? cost.data ?? null : null}
+              activeOperationId={activeOp && activeOp.key === rowKey(selectedRow) ? activeOp.operationId : null}
+              tab={tab}
+              onTab={setTab}
+              onAction={a => void onAction(a)}
+              onEditPolicy={(kind, policyEdit) => {
+                returnAction.current = null;
+                setDialog({ type: 'plan', kind, row: selectedRow, policyEdit });
+              }}
+              onClose={closePanel}
+              closeRef={drawerClose}
+              titleId={drawerTitleId}
+            />
+          )
+        )}
+      </DrawerShell>
+    ) : null;
+  const managedCount = items.filter(r => !r.removedFromAws).length;
+  const attention = attentionRows(items).length;
+  const coverage = regionCoverage.data;
+  const regionGaps = coverage?.applicable ? coverage.regions.some(r => r.status !== 'COVERED') : false;
   return (
-    <main className="flex-1 px-6 pb-6 pt-4 text-[rgba(0,0,0,0.88)]">
+    <main className="min-h-full flex-1 bg-neutral-100 px-6 pb-8 pt-5 font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] text-[13px] text-neutral-900" data-testid="as-page">
       <AutoSpottingHeader
         accountName={account?.name}
         refreshDisabled={accountId === null}
         onRefresh={refreshGroups}
+        coverage={coverage}
+        glossaryOpen={glossaryOpen}
+        onToggleGlossary={() => setGlossaryOpen(o => !o)}
+        regionsOpen={regionsOpen}
+        onToggleRegions={() => setRegionsOpen(o => !o)}
       />
+      {glossaryOpen && <Glossary />}
       {config?.dryRun && (
         <Notice tone="warning" icon="mdi:test-tube" className="mb-5">
           <p className="font-semibold">Dry run</p>
         </Notice>
       )}
       <div className="space-y-5 [&:not(:empty)]:mb-5">
-      <UpdateStackBanner
-        capabilities={stackCapabilities.data}
-        onUpdate={() => setUpdatingStack(true)}
-        consoleHref="/account-manager"
-      />
-      <RegionCoverageList coverage={regionCoverage.data} />
+        <UpdateStackBanner
+          capabilities={stackCapabilities.data}
+          onUpdate={() => setUpdatingStack(true)}
+          consoleHref="/account-manager"
+        />
+        {(regionsOpen || regionGaps) && <RegionCoverageList coverage={regionCoverage.data} />}
       </div>
       {updatingStack && account && (
         <StackUpdateModal accountId={account.id} accountName={account.name} onClose={() => setUpdatingStack(false)} />
       )}
-
-      <ViewSwitch view={view} onChange={setView} />
+      <ViewSwitch view={view} onChange={setView} attentionCount={attention} groupCount={dataReady ? managedCount : undefined} />
       <motion.div key={view} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
-      {view === 'analytics' && <AnalyticsView accountId={accountId} />}
-      {view === 'activity' && <ActivityView accountId={accountId} />}
-      {view === 'commitments' && <CommitmentsView accountId={accountId} accountLabel={account?.name ?? null} />}
-      {view === 'groups' && (
-        <>
-        {accountId !== null && !permissionError && (!error || groups.data) && !groups.isLoading && (
-          <GroupsOverview
-            rows={items}
-            partial={partial}
-            accruingNotFinal={accruingNotFinal}
-            cost={account?.provider === 'AWS' ? cost : null}
-            period={costPeriod}
-            onPeriodChange={setCostPeriod}
-            accountId={account?.provider === 'AWS' && !permissionError ? accountId : null}
-          />
+        {view === 'insights' && <InsightsView accountId={accountId} />}
+        {view === 'activity' && <ActivityView accountId={accountId} />}
+        {view === 'commitments' && <CommitmentsView accountId={accountId} accountLabel={account?.name ?? null} />}
+        {(view === 'overview' || view === 'groups') && (
+          <>
+            {actionError && (
+              <Notice tone="danger" role="alert" className="mb-5">
+                {actionError}
+              </Notice>
+            )}
+            {gate}
+            {dataReady && view === 'overview' && (
+              <OverviewView
+                accountId={accountId}
+                rows={items}
+                cost={isAws ? cost : null}
+                accruingNotFinal={accruingNotFinal}
+                partial={partial}
+                onAction={onRowAction}
+                onOpen={select}
+              />
+            )}
+            {dataReady && view === 'groups' && (
+              <>
+                <Filters
+                  values={filters}
+                  locations={locations}
+                  locationLabel={adapter.locationLabel}
+                  onChange={setFilters}
+                  counts={bucketCounts}
+                />
+                {rows.length === 0 ? (
+                  <EmptyState icon="mdi:filter-off-outline" title="No groups match these filters." />
+                ) : (
+                  <GroupTable
+                    rows={rows}
+                    adapter={adapter}
+                    selectedKey={selectedRow ? rowKey(selectedRow) : null}
+                    onSelect={select}
+                    onRowAction={onRowAction}
+                    cost={isAws ? cost.data ?? null : undefined}
+                    spotCounts={spotCounts}
+                    interruptions={interruptions}
+                  />
+                )}
+                <p className="mt-3 text-[12px] text-neutral-600">Groups removed from AWS stay in Activity and under Removed from AWS.</p>
+                {partial && (
+                  <PartialBanner failed={failed} locationLabel={adapter.locationLabel} onRetry={() => void groups.refresh()} />
+                )}
+              </>
+            )}
+          </>
         )}
-        {items.length > 0 && (
-          <Filters values={filters} locations={locations} locationLabel={adapter.locationLabel} onChange={setFilters} removedCount={removedCount} />
-        )}
-        {actionError && (
-          <Notice tone="danger" role="alert" className="mb-5">
-            {actionError}
-          </Notice>
-        )}
-        {body}
-        {partial && (
-          <PartialBanner failed={failed} locationLabel={adapter.locationLabel} onRetry={() => void groups.refresh()} />
-        )}
-        </>
-      )}
       </motion.div>
+      {drawer}
     </main>
   );
 };
-
 export default AutoSpottingPage;

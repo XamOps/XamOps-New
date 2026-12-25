@@ -1,55 +1,69 @@
-import React, { useEffect, useMemo } from 'react';
+import React from 'react';
 import { Icon } from '@iconify/react';
-import { useOptionalTopbarActions } from '../../../contexts/TopbarContext';
-
+import type { RegionCoverage } from '../../../api/autospottingApi';
+import { IstTime } from './IstTime';
+import { BTN_SECONDARY, MUTED } from './theme';
 interface AutoSpottingHeaderProps {
   accountName?: string | null;
   refreshDisabled: boolean;
   onRefresh: () => void;
+  coverage?: RegionCoverage;
+  glossaryOpen: boolean;
+  onToggleGlossary: () => void;
+  /** Opens the per-region list; the page shows it on its own when a region has a gap. */
+  regionsOpen?: boolean;
+  onToggleRegions?: () => void;
 }
-
 /**
- * The page's compact header in the Topbar, like the CloudSitter and SpotAutomation headers: accent dot,
- * page name, the account and a Refresh action. Like the other page headers it has no icon. Outside a TopbarProvider (standalone renders) it
- * renders in place, so the actions stay reachable.
+ * The page header of the redesign: title, one-line subtitle, the event-coverage line (PD-23 wording: rules installed,
+ * not "connected"), the Glossary and Refresh. The mockup's demo-only Reset is not part of the product.
  */
-const AutoSpottingHeader: React.FC<AutoSpottingHeaderProps> = ({ accountName, refreshDisabled, onRefresh }) => {
-  const topbar = useOptionalTopbarActions();
-  const node = useMemo(
-    () => (
-      <div className="flex items-center gap-2">
-        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-[rgba(0,0,0,0.55)]">AutoSpotting</span>
-        {accountName && (
-          <>
-            <span aria-hidden="true" className="select-none text-[12px] text-[rgba(0,0,0,0.15)]">
-              |
-            </span>
-            <span className="text-[11px] font-medium text-[rgba(0,0,0,0.55)]">{accountName}</span>
-          </>
+const AutoSpottingHeader: React.FC<AutoSpottingHeaderProps> = ({ accountName, refreshDisabled, onRefresh, coverage, glossaryOpen, onToggleGlossary, regionsOpen, onToggleRegions }) => {
+  const regions = coverage && coverage.applicable && coverage.regions.length > 0 ? coverage.regions : null;
+  const covered = regions ? regions.filter(r => r.status === 'COVERED').length : 0;
+  const newest = regions
+    ? regions.reduce<string | null>((best, r) => (r.lastEventAt && (!best || Date.parse(r.lastEventAt) > Date.parse(best)) ? r.lastEventAt : best), null)
+    : null;
+  const allCovered = regions !== null && covered === regions.length;
+  return (
+    <header className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+      <div className="min-w-0">
+        <h1 className="font-['Barlow_Condensed',sans-serif] text-[28px] font-semibold leading-none text-neutral-900">Autospotting</h1>
+        <p className={`mt-1.5 text-[13px] ${MUTED}`}>
+          {accountName && <span className="font-semibold text-neutral-900">{accountName}</span>}
+          {accountName ? ': ' : ''}Run your Auto Scaling groups on Spot and see what it saves.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        {regions && (
+          <p className="flex items-center gap-1.5 text-[12px] font-medium text-neutral-600" data-testid="region-line">
+            <span aria-hidden="true" className={`inline-block h-2 w-2 rounded-sm ${allCovered ? 'bg-green-600' : 'bg-amber-600'}`} />
+            {`${covered} of ${regions.length} regions have rules installed`}
+            <span aria-hidden="true">·</span>
+            {newest ? (
+              <span>
+                last event <IstTime value={newest} />
+              </span>
+            ) : (
+              <span>no events yet</span>
+            )}
+            {onToggleRegions && (
+              <button type="button" aria-expanded={regionsOpen} onClick={onToggleRegions} className="ml-1 rounded font-semibold text-neutral-900 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+                Details
+              </button>
+            )}
+          </p>
         )}
-        <span aria-hidden="true" className="select-none text-[12px] text-[rgba(0,0,0,0.15)]">
-          |
-        </span>
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={refreshDisabled}
-          className="flex items-center gap-1 rounded text-[11px] font-semibold text-[rgba(0,0,0,0.6)] transition-colors hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <Icon icon="mdi:refresh" width={13} aria-hidden="true" />
+        <button type="button" aria-expanded={glossaryOpen} aria-controls="as-glossary" onClick={onToggleGlossary} className={BTN_SECONDARY}>
+          <Icon icon="mdi:book-open-variant" width={14} aria-hidden="true" />
+          Glossary
+        </button>
+        <button type="button" onClick={onRefresh} disabled={refreshDisabled} className={BTN_SECONDARY}>
+          <Icon icon="mdi:refresh" width={14} aria-hidden="true" />
           Refresh
         </button>
       </div>
-    ),
-    [accountName, refreshDisabled, onRefresh],
+    </header>
   );
-  useEffect(() => {
-    if (!topbar) return undefined;
-    topbar.setActions(node);
-    return () => topbar.clearActions();
-  }, [topbar, node]);
-  return topbar ? null : <div className="mb-4 flex justify-end">{node}</div>;
 };
-
 export default AutoSpottingHeader;

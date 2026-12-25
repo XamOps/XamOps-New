@@ -70,11 +70,11 @@ function riskLabel(profile: string | null, warnings: number, fullSpot: boolean):
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section className="mb-5">
     <h3 className={`mb-2 ${FIELD_LABEL}`}>{title}</h3>
-    <div className="text-[13px] text-[rgba(0,0,0,0.88)]">{children}</div>
+    <div className="text-[13px] text-neutral-900">{children}</div>
   </section>
 );
 const RISK_CLASS: Record<string, string> = {
-  Low: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  Low: 'border-green-200 bg-green-50 text-green-700',
   Medium: 'border-amber-200 bg-amber-50 text-amber-800',
   High: 'border-red-200 bg-red-50 text-red-700',
 };
@@ -205,7 +205,7 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
       footer={
         <>
           {!canConfirm && (
-            <span id={reasonId} className="mr-auto inline-flex items-center gap-1.5 text-[12px] font-medium text-[rgba(0,0,0,0.7)]">
+            <span id={reasonId} className="mr-auto inline-flex items-center gap-1.5 text-[12px] font-medium text-neutral-600">
               <Icon icon="mdi:information-outline" width={14} aria-hidden="true" className="shrink-0 text-amber-700" />
               {reasons[0]}
             </span>
@@ -279,7 +279,7 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
               </Notice>
             ) : (
               <p className="flex items-center gap-1.5">
-                <Icon icon="mdi:content-save-check-outline" width={15} aria-hidden="true" className="text-emerald-700" />
+                <Icon icon="mdi:content-save-check-outline" width={15} aria-hidden="true" className="text-green-700" />
                 <span>Original configuration will be saved.</span>
               </p>
             )}
@@ -359,7 +359,7 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
 
           {burstable?.burstableApplicable && (
             <Section title={showTypePicker ? 'Burstable types' : 'Instance types'}>
-              <div className="rounded-xl border border-[rgba(0,0,0,0.1)] p-3">
+              <div className="rounded-xl border border-neutral-200 p-3">
                 {!burstableOffer && (
                   <label className="flex cursor-pointer items-start gap-2 font-medium">
                     <input
@@ -374,7 +374,7 @@ export const PlanDialog: React.FC<PlanDialogProps> = ({
                 )}
                 <p className={`mt-1.5 text-[12px] leading-relaxed ${MUTED} ${!burstableOffer ? 'pl-6' : ''}`}>{BURSTABLE_HELP}</p>
                 {(burstable.burstableAdded?.length ?? 0) > 0 && (
-                  <p className={`mt-2 font-medium text-indigo-700 ${!burstableOffer ? 'pl-6' : ''}`}>
+                  <p className={`mt-2 font-medium text-neutral-900 ${!burstableOffer ? 'pl-6' : ''}`}>
                     {`Burstable types added: ${(burstable.burstableAdded ?? []).join(', ')}`}
                   </p>
                 )}

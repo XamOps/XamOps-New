@@ -54,10 +54,12 @@ describe('AutoSpottingPage with GCP preselected', () => {
       { match: /\/v2\/config$/, responses: [{ body: config }] },
       { match: /\/accounts\/11\/groups$/, responses: [{ body: { items: [mig, gke], partial: false, failedLocations: [], asOf: '2026-11-19T00:00:00Z' } }] },
     ]);
-    const { container } = renderWithProviders(<AutoSpottingPage preselect="GCP" />, '/gcp-autospotting');
+    const { container } = renderWithProviders(<AutoSpottingPage preselect="GCP" />, '/gcp-autospotting?view=groups');
     expect(await screen.findByText('web-mig')).toBeInTheDocument();
     expect(screen.getByText('gke-pool-1-grp')).toBeInTheDocument();
-    expect(screen.getByText('Machine type')).toBeInTheDocument();
+    // The machine type is in the drawer now; the table is the same plain-state table for both clouds.
+    expect(screen.getByRole('columnheader', { name: 'On Spot' })).toBeInTheDocument();
+    expect(screen.queryByText('Machine type')).toBeNull();
     expect(screen.getByText('GCP Analytics')).toBeInTheDocument();
     expect(container.querySelector('img[src="/icons/gcp-compute-engine.png"]')).toBeNull();
     expect(fn).toHaveBeenCalled();
@@ -69,13 +71,12 @@ describe('AutoSpottingPage with GCP preselected', () => {
       { match: /\/v2\/config$/, responses: [{ body: config }] },
       { match: /\/accounts\/11\/groups$/, responses: [{ body: { items: [mig], partial: false, failedLocations: [], asOf: '2026-11-19T00:00:00Z' } }] },
     ]);
-    renderWithProviders(<AutoSpottingPage preselect="GCP" />, '/gcp-autospotting');
+    renderWithProviders(<AutoSpottingPage preselect="GCP" />, '/gcp-autospotting?view=groups');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'web-mig' }));
     const drawer = await screen.findByRole('dialog', { name: 'web-mig' });
-    expect(within(drawer).getAllByRole('tab').map(t => t.textContent)).toEqual([
-      'Config', 'Progress', 'History', 'Savings', 'Audit',
-    ]);
+    expect(within(drawer).getAllByRole('tab').map(t => t.textContent)).toEqual(['Overview', 'Timeline']);
+    expect(within(drawer).getByText(/n2-standard-4/)).toBeInTheDocument();
     expect(calls.some(c => c.url.includes('/groups/instances'))).toBe(false);
   });
 });

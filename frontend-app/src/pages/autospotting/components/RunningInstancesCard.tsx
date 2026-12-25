@@ -38,8 +38,8 @@ const RunningInstancesCard: React.FC<{ accountId: number | null; now?: Date }> =
       <div className="flex flex-wrap items-center gap-3">
         <p className={CARD_TITLE}>Running instances</p>
         <ul className={`flex items-center gap-3 text-[11px] ${MUTED}`} aria-label="Legend">
-          <li className="inline-flex items-center gap-1"><span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-emerald-600" />Spot</li>
-          <li className="inline-flex items-center gap-1"><span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-indigo-600" />On-Demand (stacked on top)</li>
+          <li className="inline-flex items-center gap-1"><span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-green-600" />Spot</li>
+          <li className="inline-flex items-center gap-1"><span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm bg-neutral-900" />On-Demand (stacked on top)</li>
         </ul>
         <div role="group" aria-label="Range" className="ml-auto flex gap-1.5">
           {RANGES.map(r => (
@@ -50,11 +50,11 @@ const RunningInstancesCard: React.FC<{ accountId: number | null; now?: Date }> =
         </div>
       </div>
       <p className="mt-2 flex items-baseline gap-2" data-testid="spot-share">
-        <span className="text-[26px] font-semibold leading-none tabular-nums text-emerald-800">{share === null ? '--' : `${share}%`}</span>
+        <span className="text-[26px] font-semibold leading-none tabular-nums text-green-700">{share === null ? '--' : `${share}%`}</span>
         <span className={`text-[12px] ${MUTED}`}>{share === null ? 'No instances in this range' : `of running capacity on Spot, last ${def.label}`}</span>
       </p>
       <p className={`mb-2 mt-0.5 text-[11px] ${MUTED}`}>Average running instances per bucket across your managed groups. Times are IST.</p>
-      {q.isLoading && <div role="status" aria-label="Loading running instances" className="h-[210px] animate-pulse rounded-lg bg-[rgba(0,0,0,0.06)]" />}
+      {q.isLoading && <div role="status" aria-label="Loading running instances" className="h-[210px] animate-pulse rounded-lg bg-neutral-100" />}
       {q.isError && (
         <div role="alert" className="flex items-center gap-3 text-[12px]">
           <span>Couldn't load the running instances graph.</span>

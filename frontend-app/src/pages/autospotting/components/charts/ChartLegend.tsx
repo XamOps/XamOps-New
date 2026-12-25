@@ -7,7 +7,7 @@ const ChartLegend: React.FC<{ series: ChartSeries[]; dots?: Record<string, strin
   <ul className={`flex flex-wrap items-center gap-3 text-[11px] ${MUTED}`} aria-label="Legend">
     {series.map(s => (
       <li key={s.label} className="inline-flex items-center gap-1">
-        <span aria-hidden="true" className={`inline-block h-2 w-2 rounded-full ${dots[s.label] ?? 'bg-indigo-500'}`} />
+        <span aria-hidden="true" className={`inline-block h-2 w-2 rounded-full ${dots[s.label] ?? 'bg-neutral-900'}`} />
         {s.label}
       </li>
     ))}

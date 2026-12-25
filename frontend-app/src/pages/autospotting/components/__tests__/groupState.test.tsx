@@ -4,8 +4,9 @@ import { installFetch, renderWithProviders, row } from '../../__tests__/helpers'
 import { awsAdapter } from '../../adapters/awsAdapter';
 import { describeState, settingsInForce } from '../groupState';
 import StateBadge from '../StateBadge';
-import ConfigTab from '../ConfigTab';
-import HistoryTab from '../HistoryTab';
+import TimelineTab from '../TimelineTab';
+import DetailPanel from '../DetailPanel';
+import { plainStateOf } from '../plainState';
 import ProgressTab from '../ProgressTab';
 import type { GroupDetail, GroupStateView } from '../../../../api/autospottingApi';
 
@@ -43,6 +44,7 @@ describe('describeState: one wording of a group state', () => {
   it('the spine view wins over a stale state string', () => {
     const v: GroupStateView = { ...view, state: 'ACTIVE', inFallback: false, pausedFromState: null, pauseReason: null };
     expect(describeState(row({ state: 'PAUSED', stateView: v })).label).toBe('Active');
+    expect(plainStateOf(row({ state: 'PAUSED', stateView: v })).label).toBe('Saving');
   });
   it('names a removed group', () => {
     expect(describeState(row({ state: 'GONE', removedFromAws: true })).label).toBe('Removed from AWS');
@@ -53,17 +55,33 @@ describe('describeState: one wording of a group state', () => {
   });
 });
 
-describe('the badge, Config, History and Progress tell one story for one group', () => {
-  it('shows the same state sentence on the badge, the Config tab and the History tab', () => {
-    render(<StateBadge row={sf} />);
+describe('the badge, Overview, Timeline and Progress tell one story for one group', () => {
+  it('the badge and the Overview say Paused, and the Timeline says the same state sentence; no raw FALLBACK word', async () => {
+    installFetch([{ match: /\/audit/, responses: [{ body: [] }] }, { match: /\/analytics/, responses: [{ body: { notTracked: [], totals: {}, groups: [] } }] }, { match: /\/groups\/instances/, responses: [{ body: { groupKey: 'k', asOf: 'x', summary: { total: 0, onDemand: 0, spot: 0, unknown: 0 }, items: [] } }] }]);
+    const { unmount } = render(<StateBadge row={sf} />);
     expect(screen.getByText('Paused')).toHaveAttribute('title', SENTENCE);
-    const { unmount } = render(<ConfigTab detail={detail()} adapter={awsAdapter} />);
-    expect(screen.getByText(SENTENCE)).toBeInTheDocument();
-    expect(screen.getByText('On-Demand fallback settings')).toBeInTheDocument();
-    expect(screen.queryByText('FALLBACK')).not.toBeInTheDocument();
     unmount();
-    render(<HistoryTab detail={detail()} />);
+    renderWithProviders(
+      <DetailPanel row={sf} detail={detail()} adapter={awsAdapter} config={undefined} accountId={7} activeOperationId={null} tab="overview" onTab={() => undefined} onAction={() => undefined} onClose={() => undefined} />,
+    );
+    expect(screen.getByTestId('overview-headline')).toHaveTextContent('Paused');
+    expect(screen.getByTestId('overview-reason')).toHaveTextContent('outside XamOps');
+    expect(screen.queryByText('FALLBACK')).not.toBeInTheDocument();
+  });
+  it('the Timeline carries the same Now sentence as the badge', async () => {
+    installFetch([{ match: /\/audit/, responses: [{ body: [] }] }]);
+    renderWithProviders(<TimelineTab accountId={7} groupId="g-1" detail={detail()} adapter={awsAdapter} operationId={null} />);
     expect(screen.getByTestId('history-now')).toHaveTextContent(`Now: ${SENTENCE}`);
+    expect(await screen.findByText('The group was changed outside XamOps.')).toBeInTheDocument();
+    // The state codes sit behind Show codes.
+    expect(screen.queryByText(/DR2_MANAGED_FIELD/)).not.toBeInTheDocument();
+  });
+  it('maps every technical state to one plain state', () => {
+    for (const state of ['UNMANAGED', 'PLANNED', 'APPLYING', 'ACTIVE', 'DEGRADED', 'FALLBACK', 'PAUSED', 'REVERTING', 'REVERTED', 'FAILED', 'LEGACY_UNCONFIRMED', 'GONE']) {
+      const p = plainStateOf(row({ state, enableAllowed: true }));
+      expect(p.label).toBeTruthy();
+      expect(['saving', 'attention', 'starting', 'notManaged', 'notSupported', 'removed']).toContain(p.bucket);
+    }
   });
   it('Progress says "Last operation: Completed" when the op is over and the group is not changing', async () => {
     installFetch([{ match: /\/operations\/op-1$/, responses: [{ body: { operationId: 'op-1', groupId: 'g-1', kind: 'ENABLE', status: 'SUCCEEDED', phase: 'FORWARD', step: 4, waitReason: null, progress: null, errorCode: null, errorMessage: null, dryRun: false, deadlineAt: null, finishedAt: '2026-12-24T09:00:00Z' } }] }]);

@@ -29,7 +29,7 @@ const RegionCoverageList: React.FC<{ coverage: RegionCoverage | undefined }> = (
         <p className={CARD_TITLE}>Event coverage</p>
         <span
           className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
-            gaps === 0 ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-800'
+            gaps === 0 ? 'border-green-200 bg-green-50 text-green-700' : 'border-amber-200 bg-amber-50 text-amber-800'
           }`}
         >
           <Icon icon={gaps === 0 ? 'mdi:check-circle' : 'mdi:alert-outline'} width={12} aria-hidden="true" />
@@ -63,7 +63,7 @@ const RegionCoverageList: React.FC<{ coverage: RegionCoverage | undefined }> = (
                 key={r.region}
                 className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
                   r.status === 'COVERED'
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    ? 'border-green-200 bg-green-50 text-green-700'
                     : 'border-amber-200 bg-amber-50 text-amber-800'
                 }`}
               >

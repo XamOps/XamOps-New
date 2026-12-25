@@ -55,7 +55,7 @@ const mount = (
     { match: /\/accounts\/7\/groups$/, responses: [{ status: opts.status ?? 200, body: groups }] },
     { match: /\/accounts\/7\/groups\/g-\d+$/, responses: [{ body: opts.detail ?? detailOf() }] },
   ]);
-  const view = renderWithProviders(<AutoSpottingPage />, opts.route);
+  const view = renderWithProviders(<AutoSpottingPage />, opts.route ?? '/autospotting?view=groups');
   return { ...fx, ...view };
 };
 
@@ -63,7 +63,7 @@ describe('AutoSpottingPage table and panel', () => {
   it('shows the AutoSpotting header without a Beta tag or provider icon, even when the config says beta', async () => {
     const { container } = mount(list([row({ id: 'g-1', name: 'web-asg', groupKey: 'us-east-1/web-asg' })]));
     await screen.findByText('web-asg');
-    expect(screen.getByText('AutoSpotting')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Autospotting' })).toBeInTheDocument();
     expect(screen.queryByText(/^beta$/i)).not.toBeInTheDocument();
     expect(container.querySelector('img')).toBeNull();
   });
@@ -81,31 +81,35 @@ describe('AutoSpottingPage table and panel', () => {
     expect(screen.getAllByText('Not priced').length).toBeGreaterThan(0);
   });
 
-  it('shows one savings summary with no ledger row until the ledger has data, the forecast and the unpriced count', async () => {
-    mount(list([row({ state: 'ACTIVE', managed: true, monthlySavings: 820 }), row({ state: 'ACTIVE', managed: true, id: 'g-2', name: 'b', groupKey: 'k2', monthlySavings: null, savingsUnknown: true })]));
-    await screen.findByText('What you save');
+  it('Overview: five KPIs, the forecast with its Estimate label, the group count and the unpriced count; no ledger row until the ledger has data', async () => {
+    mount(
+      list([row({ state: 'ACTIVE', managed: true, monthlySavings: 820 }), row({ state: 'ACTIVE', managed: true, id: 'g-2', name: 'b', groupKey: 'k2', monthlySavings: null, savingsUnknown: true })]),
+      { route: '/autospotting', cost: costView() },
+    );
+    const kpis = await screen.findByTestId('kpi-row');
+    expect(within(kpis).getByText('Saved this month')).toBeInTheDocument();
+    expect(within(kpis).getByText('Saves per month')).toBeInTheDocument();
+    expect(within(kpis).getByText('On Spot now')).toBeInTheDocument();
+    expect(within(kpis).getByText('Need attention')).toBeInTheDocument();
+    expect(within(kpis).getByText('Interruptions, 7 days')).toBeInTheDocument();
     expect(screen.queryByTestId('kpi-ledger')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Not tracked/)).not.toBeInTheDocument();
-    expect(screen.getByText('2 groups')).toBeInTheDocument();
-    expect(screen.getByText('Forecast for the groups listed')).toBeInTheDocument();
-    expect(screen.getByTestId('kpi-unpriced')).toHaveTextContent('1 group');
+    expect(screen.getByTestId('kpi-groups')).toHaveTextContent('2 groups');
+    expect(screen.getByTestId('kpi-unpriced')).toHaveTextContent('Not priced: 1 group');
     expect(screen.getAllByText('Estimate').length).toBeGreaterThan(0);
   });
-
-  it('#4: one Today / Month / Projected toggle drives the summary and the table columns', async () => {
+  it('Groups: the table has a Saved MTD column from the cost estimate', async () => {
     mount(list([row({ state: 'ACTIVE', managed: true, id: 'g-1' })]), { cost: costView() });
-    await screen.findByText('What you save');
-    await screen.findByRole('columnheader', { name: 'You save MTD' });
-    expect(screen.getAllByRole('button', { name: 'Today' })).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: 'Projected month' })).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Today' }));
-    expect(await screen.findByRole('columnheader', { name: 'You save today' })).toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: 'Saved MTD' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /Saves\/mo est\./ })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'On Spot' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Today' })).not.toBeInTheDocument();
   });
   it('reads the accruing KPI from the ledger summary, labelled "Accruing (not final)", never Billable or Realized', async () => {
     const { container } = mount(list([row({ state: 'ACTIVE', managed: true, monthlySavings: 820 })]), {
+      route: '/autospotting',
+      cost: costView(),
       summary: { month: '2026-11', accruingNotFinal: { amount: '9.72', currency: 'USD' }, label: 'Accruing (not final)' },
     });
-    await screen.findByText('What you save');
     const kpi = await screen.findByTestId('kpi-ledger');
     await waitFor(() => expect(within(kpi).getByText('Accruing (not final)')).toBeInTheDocument());
     expect(within(kpi).getByText(/9\.72/)).toBeInTheDocument();
@@ -123,12 +127,13 @@ describe('AutoSpottingPage table and panel', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'web-asg' }));
     expect(await screen.findByRole('dialog', { name: 'web-asg' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Config' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Audit' })).toBeInTheDocument();
+    // A group XamOps does not manage gets Overview and Timeline only.
+    expect(within(screen.getByRole('dialog')).getAllByRole('tab').map(t => t.textContent)).toEqual(['Overview', 'Timeline']);
+    expect(await screen.findByTestId('drawer-overview')).toBeInTheDocument();
   });
 
   it('shows estimate vs measured per month in the Savings tab, labelled Accruing or Not invoiced', async () => {
-    mount(list([row({ monthlySavings: 820 })]), {
+    mount(list([row({ state: 'ACTIVE', managed: true, monthlySavings: 820 })]), {
       groupSavings: [
         { month: '2026-10', status: 'CLOSED', amount: { amount: '291.60', currency: 'USD' }, label: 'Not invoiced' },
         { month: '2026-11', status: 'OPEN', amount: { amount: '9.72', currency: 'USD' }, label: 'Accruing (not final)' },
@@ -144,16 +149,16 @@ describe('AutoSpottingPage table and panel', () => {
     expect(table.textContent).not.toMatch(/Billable|Realized/);
   });
 
-  it('offers no action buttons inside table rows', async () => {
+  it('a row offers one next-step button and never a direct AWS action', async () => {
     mount(list());
     await screen.findByText('web-asg');
     const body = screen.getAllByRole('row')[1];
-    expect(within(body).queryByRole('button', { name: /Enable|Revert/ })).toBeNull();
+    expect(within(body).getByRole('button', { name: 'Review plan' })).toBeInTheDocument();
+    expect(within(body).queryByRole('button', { name: /^Enable|Revert|Switch back/ })).toBeNull();
   });
-
   it('keeps the selected group and filters in the URL query', async () => {
     mount(list([row(), row({ id: 'g-2', name: 'api', groupKey: 'eu-west-1/api', location: 'eu-west-1' })]), {
-      route: '/autospotting?region=eu-west-1',
+      route: '/autospotting?view=groups&region=eu-west-1',
     });
     await screen.findByRole('button', { name: 'api' });
     expect(screen.queryByRole('button', { name: 'web-asg' })).toBeNull();
@@ -169,22 +174,22 @@ describe('detail panel actions by state', () => {
     return within(panel);
   };
 
-  it('Eligible: Enable', async () => {
+  it('Eligible: Review plan', async () => {
     const p = await actionsFor(row());
-    expect(p.getByRole('button', { name: 'Enable' })).toBeEnabled();
+    expect(p.getByRole('button', { name: 'Review plan' })).toBeEnabled();
   });
 
-  it('Active: Change profile and Revert', async () => {
+  it('Active: Add types and Switch back to On-Demand', async () => {
     const p = await actionsFor(row({ state: 'ACTIVE', managed: true }));
-    expect(p.getByRole('button', { name: 'Change profile' })).toBeEnabled();
-    expect(p.getByRole('button', { name: 'Revert' })).toBeEnabled();
-    expect(p.queryByRole('button', { name: 'Enable' })).toBeNull();
+    expect(p.getByRole('button', { name: 'Add types' })).toBeEnabled();
+    expect(p.getByRole('button', { name: 'Switch back to On-Demand' })).toBeEnabled();
+    expect(p.queryByRole('button', { name: 'Review plan' })).toBeNull();
   });
 
-  it('Failed: Revert only', async () => {
+  it('Failed: Switch back only', async () => {
     const p = await actionsFor(row({ state: 'FAILED', managed: true }));
-    expect(p.getByRole('button', { name: 'Revert' })).toBeInTheDocument();
-    expect(p.queryByRole('button', { name: 'Change profile' })).toBeNull();
+    expect(p.getByRole('button', { name: 'Switch back to On-Demand' })).toBeInTheDocument();
+    expect(p.queryByRole('button', { name: 'Add types' })).toBeNull();
   });
 
   it('Ineligible: no action, reason shown', async () => {
@@ -195,20 +200,20 @@ describe('detail panel actions by state', () => {
         blockers: [{ id: 'b1', code: 'SPOT_ALREADY', text: 'The group already runs Spot.' }],
       }),
     );
-    expect(p.queryByRole('button', { name: 'Enable' })).toBeNull();
+    expect(p.queryByRole('button', { name: 'Review plan' })).toBeNull();
     expect(p.getByText('The group already runs Spot.')).toBeInTheDocument();
   });
 
-  it('disables Enable with the paused reason while conversionsEnabled is false', async () => {
+  it('disables Review plan with the paused reason while conversionsEnabled is false', async () => {
     const p = await actionsFor(row(), config({}, { conversionsEnabled: false }));
-    const enable = p.getByRole('button', { name: 'Enable' });
+    const enable = p.getByRole('button', { name: 'Review plan' });
     expect(enable).toBeDisabled();
     expect(p.getByText(/New Spot conversions are paused/)).toBeInTheDocument();
   });
 
   it('names the engaged switch when one is engaged', async () => {
     const p = await actionsFor(row(), config({ engagedSwitches: ['GLOBAL'] }));
-    expect(p.getByRole('button', { name: 'Enable' })).toBeDisabled();
+    expect(p.getByRole('button', { name: 'Review plan' })).toBeDisabled();
     expect(p.getByText('AutoSpotting changes are paused for GLOBAL.')).toBeInTheDocument();
   });
 
@@ -219,13 +224,13 @@ describe('detail panel actions by state', () => {
     );
     expect(p.getByRole('button', { name: 'Disable' })).toBeEnabled();
     expect(p.queryByRole('button', { name: 'Adopt' })).toBeNull();
-    expect(p.queryByRole('button', { name: 'Revert' })).toBeNull();
+    expect(p.queryByRole('button', { name: 'Switch back to On-Demand' })).toBeNull();
   });
 
-  it('a legacy group offers Adopt and Revert once v2 mutations are on', async () => {
+  it('a legacy group offers Adopt and Switch back once v2 mutations are on', async () => {
     const p = await actionsFor(row({ state: 'LEGACY_UNCONFIRMED', managed: true }));
     expect(p.getByRole('button', { name: 'Adopt' })).toBeInTheDocument();
-    expect(p.getByRole('button', { name: 'Revert' })).toBeInTheDocument();
+    expect(p.getByRole('button', { name: 'Switch back to On-Demand' })).toBeInTheDocument();
     expect(p.queryByRole('button', { name: 'Disable' })).toBeNull();
   });
 
@@ -236,7 +241,7 @@ describe('detail panel actions by state', () => {
       { match: /\/accounts\/7\/groups\/g-1$/, responses: [{ body: detailOf() }] },
       { method: 'POST', match: /\/api\/autospotting\/asgs\/123456789012\/disable/, responses: [{ body: {} }] },
     ]);
-    renderWithProviders(<AutoSpottingPage />);
+    renderWithProviders(<AutoSpottingPage />, '/autospotting?view=groups');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'web-asg' }));
     await user.click(await screen.findByRole('button', { name: 'Disable' }));
@@ -292,7 +297,13 @@ describe('load, empty, error and partial states', () => {
     );
     expect(await screen.findByText('web-asg')).toBeInTheDocument();
     expect(screen.getByText(/2 regions could not be read \(ap-east-1, me-south-1\)/)).toBeInTheDocument();
-    expect(screen.getByText('1 group (partial)')).toBeInTheDocument();
+  });
+  it('marks the Overview figures (partial) when some regions could not be read', async () => {
+    mount(
+      list([row({ state: 'ACTIVE', managed: true })], { partial: true, failedLocations: [{ location: 'ap-east-1', code: 'TIMEOUT' }] }),
+      { route: '/autospotting' },
+    );
+    expect(await screen.findByText('1 group (partial)')).toBeInTheDocument();
   });
 
   it('keeps an empty partial result off the "no groups" message', async () => {
@@ -320,35 +331,42 @@ describe('AutoSpottingPage views (plan-phase-14)', () => {
     return renderWithProviders(<AutoSpottingPage />, route);
   };
 
-  it('lists the four views and opens on Groups', async () => {
+  const tabNames = () => screen.getAllByRole('tab').map(t => (t.textContent ?? '').replace(/\d+$/, ''));
+  it('lists the five views and opens on Overview', async () => {
     mountViews('/autospotting');
-    await screen.findByText('web-asg');
-    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Groups', 'Analytics', 'Activity', 'Commitments']);
-    expect(screen.getByRole('tab', { name: 'Groups' })).toHaveAttribute('aria-selected', 'true');
+    await screen.findByTestId('overview');
+    expect(tabNames()).toEqual(['Overview', 'Groups', 'Insights', 'Activity', 'Commitments']);
+    expect(screen.getByRole('tab', { name: /^Overview/ })).toHaveAttribute('aria-selected', 'true');
   });
-
-  it('keeps the view in ?view= so a reload opens the same view', async () => {
+  it('keeps the view in ?view= so a reload opens the same view, and ?view=analytics opens Insights', async () => {
     const first = mountViews('/autospotting?view=analytics');
-    expect(await screen.findByRole('region', { name: 'Analytics' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Analytics' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('region', { name: 'Insights' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Insights' })).toHaveAttribute('aria-selected', 'true');
     first.unmount();
     // "Reload": a fresh mount at the same URL.
     mountViews('/autospotting?view=activity');
     expect(await screen.findByRole('region', { name: 'Activity' })).toBeInTheDocument();
   });
-
   it('switches views from the tabs', async () => {
-    mountViews('/autospotting');
+    mountViews('/autospotting?view=groups');
     await screen.findByText('web-asg');
     await userEvent.click(screen.getByRole('tab', { name: 'Activity' }));
     expect(await screen.findByRole('region', { name: 'Activity' })).toBeInTheDocument();
     expect(screen.queryByText('web-asg')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: 'Groups' }));
+    await userEvent.click(screen.getByRole('tab', { name: /^Groups/ }));
     expect(await screen.findByText('web-asg')).toBeInTheDocument();
   });
-
-  it('falls back to Groups for an unknown ?view=', async () => {
+  it('falls back to Overview for an unknown ?view=', async () => {
     mountViews('/autospotting?view=nope');
-    expect(await screen.findByText('web-asg')).toBeInTheDocument();
+    expect(await screen.findByTestId('overview')).toBeInTheDocument();
+  });
+  it('the Glossary opens from the header and defines the terms in plain words', async () => {
+    mountViews('/autospotting');
+    await screen.findByTestId('overview');
+    await userEvent.click(screen.getByRole('button', { name: 'Glossary' }));
+    const g = screen.getByRole('region', { name: 'Glossary' });
+    for (const term of ['Spot', 'On-Demand', 'On Spot now', 'Interruption', 'On-Demand for now', 'Paused', 'Spread', 'Estimate']) {
+      expect(within(g).getByText(term)).toBeInTheDocument();
+    }
   });
 });

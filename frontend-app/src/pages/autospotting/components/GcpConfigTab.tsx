@@ -50,7 +50,7 @@ export const GcpConfigTab: React.FC<{
   const invalid = [surge, unavailable].some(v => v !== '' && (!Number.isInteger(Number(v)) || Number(v) < 0));
 
   return (
-    <section aria-label="Rolling-update settings" className="mt-4 border-t border-[rgba(0,0,0,0.06)] pt-4 text-[13px]">
+    <section aria-label="Rolling-update settings" className="mt-4 border-t border-neutral-100 pt-4 text-[13px]">
       <h3 className={`mb-3 ${CARD_TITLE}`}>Rolling-update settings</h3>
       <div className="grid grid-cols-3 gap-2">
         <label className="flex flex-col gap-1">

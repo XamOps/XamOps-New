@@ -1,5 +1,4 @@
 import React from 'react';
-import { Icon } from '@iconify/react';
 import { RispCoverageData } from '../../hooks/useRispCoverage';
 
 /** The Respect RI/SP setting as the page holds it, edited or saved. */
@@ -38,7 +37,6 @@ const RispCoverageKPIs: React.FC<RispCoverageKPIsProps> = ({ data, accountId, ac
   const pct = (v: number | null): string => (v === null ? 'Not available' : `${v.toFixed(1)}%`);
   // Only an explicit "no commitments" hides the waste and strategy cards; unknown keeps them off too, because a
   // waste or strategy figure with nothing behind it is exactly the contradiction this page used to show.
-  const none = data.hasCommitments === false;
   const known = data.hasCommitments === true;
   const riValue = data.hasRi === false ? 'None' : pct(ri);
   const spValue = data.hasSp === false ? 'None' : pct(sp);
@@ -57,98 +55,49 @@ const RispCoverageKPIs: React.FC<RispCoverageKPIsProps> = ({ data, accountId, ac
     : shouldUseSpot
       ? `Respect RI/SP is on at ${threshold}%. Your RI and SP figures average ${average.toFixed(1)}%, at or above it, so Spot is used.`
       : `Respect RI/SP is on at ${threshold}%. Your RI and SP figures average ${average.toFixed(1)}%, below it, so On-Demand is used to protect your commitments.`;
+  const label = 'text-[12px] font-medium text-neutral-600';
+  const value = 'font-[\'Barlow_Condensed\',sans-serif] text-[28px] font-semibold leading-none tabular-nums text-neutral-900';
+  const cell = 'min-w-0 px-5 py-4';
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
-      {/* Last Checked */}
-      <div className="bg-white rounded-2xl shadow-sm p-6 border border-[rgba(0,0,0,0.06)] hover:shadow-md transition-shadow relative overflow-hidden">
-        <div className="text-center">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.09em] leading-[15px] text-[rgba(0,0,0,0.5)] mb-2">Last Checked</p>
-          <span style={{ fontFamily: "'Bebas Neue', 'Barlow Condensed', sans-serif", fontSize: '32px', fontWeight: 400, lineHeight: '32px', color: 'rgb(10,10,10)', fontVariantNumeric: 'tabular-nums' }}>{formatTimeAgo(data.collectedAt)}</span>
-          <p className="text-xs text-[rgba(0,0,0,0.4)] mt-1">Account: {accountLabel || accountId || 'Not selected'}</p>
-        </div>
-        <svg className="absolute right-2 bottom-2 opacity-[0.07]" width="80" height="60" viewBox="0 0 80 60">
-          <path d="M65 48H20a18 18 0 010-36c1 0 2 0 3 .1A24 24 0 0168 28h-.5A16 16 0 0165 48z" fill="currentColor" />
-        </svg>
+    <section aria-label="Commitment coverage" className="grid grid-cols-1 divide-neutral-100 rounded-lg border border-neutral-200 bg-white md:grid-cols-2 md:divide-x lg:grid-cols-4">
+      <div className={cell}>
+        <p className={label}>Last checked</p>
+        <p className={`mt-2 ${value}`}>{formatTimeAgo(data.collectedAt)}</p>
+        <p className="mt-1 text-[12px] text-neutral-600">Account: {accountLabel || accountId || 'Not selected'}</p>
       </div>
-
-      {/* RI Coverage */}
-      <div className="bg-white rounded-2xl shadow-sm p-6 border border-[rgba(0,0,0,0.06)] hover:shadow-md transition-shadow relative overflow-hidden">
-        <div className="text-center">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.09em] leading-[15px] text-[rgba(0,0,0,0.5)] mb-2">RI Coverage</p>
-          <span style={{ fontFamily: "'Bebas Neue', 'Barlow Condensed', sans-serif", fontSize: '32px', fontWeight: 400, lineHeight: '32px', fontVariantNumeric: 'tabular-nums' }} className={(ri ?? 0) >= 70 ? 'text-gray-700' : 'text-gray-700'}>
-            {riValue}
-          </span>
-          <p className="text-xs text-[rgba(0,0,0,0.4)] mt-1">{riNote}</p>
-        </div>
-        <svg className="absolute right-2 bottom-2 opacity-[0.07]" width="80" height="60" viewBox="0 0 80 60">
-          <path d="M65 48H20a18 18 0 010-36c1 0 2 0 3 .1A24 24 0 0168 28h-.5A16 16 0 0165 48z" fill="currentColor" />
-        </svg>
+      <div className={cell}>
+        <p className={label}>RI coverage</p>
+        <p className={`mt-2 ${value}`}>{riValue}</p>
+        <p className="mt-1 text-[12px] text-neutral-600">{riNote}</p>
       </div>
-
-      {/* SP Coverage */}
-      <div className="bg-white rounded-2xl shadow-sm p-6 border border-[rgba(0,0,0,0.06)] hover:shadow-md transition-shadow relative overflow-hidden">
-        <div className="text-center">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.09em] leading-[15px] text-[rgba(0,0,0,0.5)] mb-2">SP Coverage</p>
-          <span style={{ fontFamily: "'Bebas Neue', 'Barlow Condensed', sans-serif", fontSize: '32px', fontWeight: 400, lineHeight: '32px', fontVariantNumeric: 'tabular-nums' }} className={(sp ?? 0) >= 70 ? 'text-gray-700' : 'text-gray-700'}>
-            {spValue}
-          </span>
-          <p className="text-xs text-[rgba(0,0,0,0.4)] mt-1">{spNote}</p>
-        </div>
-        <svg className="absolute right-2 bottom-2 opacity-[0.07]" width="80" height="60" viewBox="0 0 80 60">
-          <path d="M65 48H20a18 18 0 010-36c1 0 2 0 3 .1A24 24 0 0168 28h-.5A16 16 0 0165 48z" fill="currentColor" />
-        </svg>
+      <div className={cell}>
+        <p className={label}>SP coverage</p>
+        <p className={`mt-2 ${value}`}>{spValue}</p>
+        <p className="mt-1 text-[12px] text-neutral-600">{spNote}</p>
       </div>
-
-      {/* Commitment Waste: only when the account has RIs and their utilization is known */}
       {showWaste && (
-      <div className="bg-white rounded-2xl shadow-sm p-6 border border-[rgba(0,0,0,0.06)] relative overflow-hidden hover:shadow-md transition-shadow">
-        <div className="absolute top-0 right-0 p-2 opacity-10">
-          <Icon icon="mdi:trash-can-outline" className="text-[rgba(0,0,0,0.5)]" width={60} />
-        </div>
-        <div className="text-center relative z-10">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.09em] leading-[15px] text-[rgba(0,0,0,0.5)] mb-2">Commitment Waste</p>
-          <span style={{ fontFamily: "'Bebas Neue', 'Barlow Condensed', sans-serif", fontSize: '32px', fontWeight: 400, lineHeight: '32px', fontVariantNumeric: 'tabular-nums' }} className="text-gray-700">
-            {`${(unusedRi as number).toFixed(1)}%`}
-          </span>
-          <p className="text-xs text-[rgba(0,0,0,0.4)] mt-1">Unused RIs</p>
-
-          <div className="w-full bg-[rgba(0,0,0,0.06)] rounded-full h-1.5 mt-3">
-            <div
-              className="h-1.5 rounded-full transition-all duration-500 bg-gray-700"
-              style={{ width: `${Math.min(unusedRi ?? 0, 100)}%` }}
-            ></div>
+        <div className={cell}>
+          <p className={label}>Commitment Waste</p>
+          <p className={`mt-2 ${value}`}>{`${(unusedRi as number).toFixed(1)}%`}</p>
+          <p className="mt-1 text-[12px] text-neutral-600">Unused RIs</p>
+          <div className="mt-2 h-1 w-full rounded-sm bg-neutral-200">
+            <div className="h-1 rounded-sm bg-neutral-900" style={{ width: `${Math.min(unusedRi ?? 0, 100)}%` }} />
           </div>
         </div>
-        <svg className="absolute right-2 bottom-2 opacity-[0.07]" width="80" height="60" viewBox="0 0 80 60">
-          <path d="M65 48H20a18 18 0 010-36c1 0 2 0 3 .1A24 24 0 0168 28h-.5A16 16 0 0165 48z" fill="currentColor" />
-        </svg>
-      </div>
-
       )}
-      {/* AutoSpotting Strategy: only when the account has commitments to respect */}
       {known && (
-      <div className="bg-white rounded-2xl shadow-sm p-6 border border-[rgba(0,0,0,0.06)] hover:shadow-md transition-shadow relative overflow-hidden">
-        <div className="text-center">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.09em] leading-[15px] text-[rgba(0,0,0,0.5)] mb-2">AutoSpotting Strategy</p>
-          <h3 className="text-2xl font-bold text-gray-700">{shouldUseSpot ? 'Use Spot' : 'Use On-Demand'}</h3>
-          <p className="text-[10px] text-[rgba(0,0,0,0.4)] mt-2 leading-tight" data-testid="risp-strategy">{strategyText}</p>
+        <div className={`${cell} md:col-span-2 lg:col-span-4 lg:border-t lg:border-neutral-100`}>
+          <p className={label}>AutoSpotting Strategy</p>
+          <p className="mt-2 text-[15px] font-semibold text-neutral-900">{shouldUseSpot ? 'Use Spot' : 'Use On-Demand'}</p>
+          <p className="mt-1 text-[12px] text-neutral-600" data-testid="risp-strategy">{strategyText}</p>
         </div>
-        <svg className="absolute right-2 bottom-2 opacity-[0.07]" width="80" height="60" viewBox="0 0 80 60">
-          <path d="M65 48H20a18 18 0 010-36c1 0 2 0 3 .1A24 24 0 0168 28h-.5A16 16 0 0165 48z" fill="currentColor" />
-        </svg>
-      </div>
-      )}
-      {none && (
-        <p className="md:col-span-2 lg:col-span-3 xl:col-span-2 self-center text-sm text-[rgba(0,0,0,0.6)]" data-testid="risp-none">
-          No Reserved Instances or Savings Plans found in this account.
-        </p>
       )}
       {data.coverageError && (
-        <p className="md:col-span-2 lg:col-span-3 xl:col-span-2 self-center text-sm text-[rgba(0,0,0,0.6)]" data-testid="risp-error">
+        <p className="px-5 py-3 text-[13px] text-neutral-600 md:col-span-2 lg:col-span-4" data-testid="risp-error">
           {data.coverageError}
         </p>
       )}
-    </div>
+    </section>
   );
 };
 export default RispCoverageKPIs;

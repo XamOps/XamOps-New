@@ -14,7 +14,7 @@ export const ValueChips: React.FC<{ items: string[]; tone?: 'muted' | 'accent' }
       <li
         key={t}
         className={`rounded border px-1.5 py-0.5 text-[12px] ${
-          tone === 'accent' ? 'border-indigo-200 bg-indigo-50 text-indigo-700' : 'border-[rgba(0,0,0,0.12)] bg-white'
+          tone === 'accent' ? 'border-neutral-300 bg-neutral-100 text-neutral-900' : 'border-neutral-200 bg-white'
         }`}
       >
         {t}
@@ -33,7 +33,7 @@ function DiffCell({ field, value, side }: { field: string; value: string | null;
 
 export const BuildingPlan: React.FC<{ text?: string }> = ({ text = 'Building the plan' }) => (
   <p role="status" className={`mb-4 flex items-center gap-2 text-[13px] ${MUTED}`}>
-    <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-indigo-500" />
+    <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-blue-600" />
     {text}
   </p>
 );
@@ -44,7 +44,7 @@ export const DiffTable: React.FC<{
   diff: Array<{ field: string; from: string | null; to: string | null }>;
   className?: string;
 }> = ({ caption, targetHeader, diff, className = '' }) => (
-  <div className={`rounded-xl border border-[rgba(0,0,0,0.12)] ${className}`}>
+  <div className={`rounded-xl border border-neutral-200 ${className}`}>
     <table className={`${TABLE} table-fixed`}>
       <caption className="sr-only">{caption}</caption>
       <thead>
@@ -67,7 +67,7 @@ export const DiffTable: React.FC<{
             <td className={`${TD_SM} break-words align-top ${MUTED} [overflow-wrap:anywhere]`}>
               <DiffCell field={d.field} value={d.from} side="from" />
             </td>
-            <td className={`${TD_SM} break-words align-top font-medium text-indigo-700 [overflow-wrap:anywhere]`}>
+            <td className={`${TD_SM} break-words align-top font-medium text-neutral-900 [overflow-wrap:anywhere]`}>
               <DiffCell field={d.field} value={d.to} side="to" />
             </td>
           </tr>

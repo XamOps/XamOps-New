@@ -69,7 +69,7 @@ export const InstanceTypePicker: React.FC<Props> = ({ choices, selected, onChang
   };
   return (
     <div>
-      <div className="overflow-x-auto rounded-xl border border-[rgba(0,0,0,0.12)]">
+      <div className="overflow-x-auto rounded-xl border border-neutral-200">
         <table className={TABLE}>
           <caption className="sr-only">{caption}</caption>
           <thead>

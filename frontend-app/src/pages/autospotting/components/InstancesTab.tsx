@@ -8,18 +8,18 @@ import { BTN_SECONDARY, MUTED, Notice, TABLE, TD_SM, TH_SM, THEAD_ROW, TR } from
 const BADGE = 'inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold';
 
 const PURCHASE: Record<GroupInstance['lifecycle'], { label: string; cls: string }> = {
-  SPOT: { label: 'Spot', cls: 'border-indigo-200 bg-indigo-50 text-indigo-700' },
-  ON_DEMAND: { label: 'On-Demand', cls: 'border-gray-200 bg-gray-50 text-gray-700' },
+  SPOT: { label: 'Spot', cls: 'border-green-200 bg-green-50 text-green-700' },
+  ON_DEMAND: { label: 'On-Demand', cls: 'border-neutral-200 bg-neutral-50 text-neutral-700' },
   UNKNOWN: { label: 'Unknown', cls: 'border-amber-200 bg-amber-50 text-amber-800' },
 };
 
 /** Auto Scaling lifecycle states: in service is good, the in-between states are amber, the rest grey. */
 function stateClass(state: string | null): string {
-  if (state === 'InService') return 'border-emerald-200 bg-emerald-50 text-emerald-700';
+  if (state === 'InService') return 'border-green-200 bg-green-50 text-green-700';
   if (state && /^(Pending|Terminating|Detaching|EnteringStandby|Warmed)/.test(state)) {
     return 'border-amber-200 bg-amber-50 text-amber-800';
   }
-  return 'border-gray-200 bg-gray-50 text-gray-700';
+  return 'border-neutral-200 bg-neutral-50 text-neutral-700';
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -68,7 +68,7 @@ export const InstancesTab: React.FC<{ accountId: number | null; groupKey: string
       {data.items.length === 0 ? (
         <p className={MUTED}>No instances in this group right now.</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[rgba(0,0,0,0.12)]">
+        <div className="overflow-x-auto rounded-xl border border-neutral-200">
           <table className={TABLE}>
             <caption className="sr-only">Instances in this group</caption>
             <thead>

@@ -109,7 +109,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ accountId, operationId
       </Notice>
     ) : (
       <p role="status" className={`flex items-center gap-2 ${MUTED}`}>
-        <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-indigo-500" />
+        <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-blue-600" />
         Loading progress
       </p>
     );
@@ -145,10 +145,10 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ accountId, operationId
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label="Operation progress"
-          className="h-2 w-full overflow-hidden rounded-full bg-[rgba(0,0,0,0.06)]"
+          className="h-2 w-full overflow-hidden rounded-full bg-neutral-100"
         >
           <div
-            className={`h-2 rounded-full transition-all ${op.status === 'FAILED' ? 'bg-red-600' : op.status === 'SUCCEEDED' ? 'bg-emerald-600' : 'bg-indigo-600'}`}
+            className={`h-2 rounded-full transition-all ${op.status === 'FAILED' ? 'bg-red-600' : op.status === 'SUCCEEDED' ? 'bg-green-600' : 'bg-neutral-900'}`}
             style={{ width: `${percent}%` }}
           />
         </div>
@@ -187,7 +187,7 @@ export const ProgressTab: React.FC<ProgressTabProps> = ({ accountId, operationId
       )}
 
       {failures.length > 0 && (
-        <div className="border-t border-[rgba(0,0,0,0.06)] pt-3">
+        <div className="border-t border-neutral-100 pt-3">
           <p className="font-medium">{`Failures (${p.failed ?? failures.length})`}</p>
           <ul>
             {failures.map((f, i) => (

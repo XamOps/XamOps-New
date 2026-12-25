@@ -35,7 +35,7 @@ interface ProfilePickerProps {
 
 export const ProfilePicker: React.FC<ProfilePickerProps> = ({ estimates, selected, desired, disabled, showCustom, onSelect }) => (
   <fieldset className="space-y-2">
-    <legend className="mb-1 text-[13px] font-medium text-[rgba(0,0,0,0.88)]">Profile</legend>
+    <legend className="mb-1 text-[13px] font-medium text-neutral-900">Profile</legend>
     {PROFILES.map(p => {
       const est = estimates.find(e => e.profile.toLowerCase() === p.id);
       const blocked = isProfileBlocked(est);
@@ -44,7 +44,7 @@ export const ProfilePicker: React.FC<ProfilePickerProps> = ({ estimates, selecte
         <div
           key={p.id}
           className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[13px] transition-colors ${
-            selected === p.id ? 'border-indigo-300 bg-indigo-50/60' : 'border-[rgba(0,0,0,0.1)]'
+            selected === p.id ? 'border-neutral-300 bg-neutral-100' : 'border-neutral-200'
           }`}
         >
           <input
@@ -56,9 +56,9 @@ export const ProfilePicker: React.FC<ProfilePickerProps> = ({ estimates, selecte
             disabled={disabled || blocked}
             aria-describedby={blocked ? `${inputId}-reason` : undefined}
             onChange={() => onSelect(p.id)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-indigo-600"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-neutral-900"
           />
-          <label htmlFor={inputId} className={`flex-1 ${blocked ? 'text-[rgba(0,0,0,0.5)]' : 'cursor-pointer text-[rgba(0,0,0,0.88)]'}`}>
+          <label htmlFor={inputId} className={`flex-1 ${blocked ? 'text-[rgba(0,0,0,0.5)]' : 'cursor-pointer text-neutral-900'}`}>
             <span className="font-semibold">{p.label}</span>
             <span className="ml-2 font-medium">
               {blocked || !est ? null : est.monthlySavings === null ? NOT_PRICED : (
@@ -66,7 +66,7 @@ export const ProfilePicker: React.FC<ProfilePickerProps> = ({ estimates, selecte
               )}
             </span>
             {blocked && (
-              <span id={`${inputId}-reason`} className="mt-0.5 block text-[11px] text-[rgba(0,0,0,0.6)]">
+              <span id={`${inputId}-reason`} className="mt-0.5 block text-[11px] text-neutral-600">
                 {blockedReason(desired)}
               </span>
             )}
@@ -77,7 +77,7 @@ export const ProfilePicker: React.FC<ProfilePickerProps> = ({ estimates, selecte
     {showCustom && (
       <div
         className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[13px] transition-colors ${
-          selected === 'custom' ? 'border-indigo-300 bg-indigo-50/60' : 'border-[rgba(0,0,0,0.1)]'
+          selected === 'custom' ? 'border-neutral-300 bg-neutral-100' : 'border-neutral-200'
         }`}
       >
         <input
@@ -88,11 +88,11 @@ export const ProfilePicker: React.FC<ProfilePickerProps> = ({ estimates, selecte
           checked={selected === 'custom'}
           disabled={disabled}
           onChange={() => onSelect('custom')}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-indigo-600"
+          className="mt-0.5 h-4 w-4 shrink-0 accent-neutral-900"
         />
-        <label htmlFor="as-profile-custom" className="flex-1 cursor-pointer text-[rgba(0,0,0,0.88)]">
+        <label htmlFor="as-profile-custom" className="flex-1 cursor-pointer text-neutral-900">
           <span className="font-semibold">Custom</span>
-          <span className="mt-0.5 block text-[11px] text-[rgba(0,0,0,0.6)]">
+          <span className="mt-0.5 block text-[11px] text-neutral-600">
             Set the On-Demand base, the On-Demand share above it and the instance types yourself.
           </span>
         </label>

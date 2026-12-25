@@ -47,9 +47,9 @@ describe('AnalyticsInsightsPanel', () => {
     render(<AnalyticsInsightsPanel data={data()} />);
     expect(screen.getByText('USD 3.60 (60.0%)')).toBeInTheDocument();
     expect(screen.getByText('Spot launches').nextSibling).toHaveTextContent('3');
-    expect(screen.getByText('75%')).toBeInTheDocument();
+    expect(screen.getAllByText('75%').length).toBeGreaterThan(0);
     const chart = screen.getByRole('img', { name: /^Daily cost: actual against On-Demand\. 2 points/ });
-    expect([...chart.querySelectorAll('title')].map(t => t.textContent)).toContain('21 Dec (UTC day): On-Demand USD 3.00, You paid USD 1.20');
+    expect([...chart.querySelectorAll('title')].map(t => t.textContent)).toContain('21 Dec (IST day): On-Demand USD 3.00, You paid USD 1.20');
     expect(screen.getByRole('img', { name: /Running instances, Spot and On-Demand, ap-south-1\/web/ })).toBeInTheDocument();
   });
   it('draws the running chart from time buckets, with axes and points, for one day and for 92 days', () => {

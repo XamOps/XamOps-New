@@ -76,7 +76,7 @@ interface Props {
 export const CustomProfileForm: React.FC<Props> = ({ values, onChange, offeredTypes, typeChoices, originalType, error, reviewed, busy, onReview, attributeBased }) => {
   const chosen = values.types ?? defaultCustomTypes(typeChoices, offeredTypes);
   return (
-    <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3" aria-label="Custom profile settings" role="group">
+    <div className="mt-3 rounded-xl border border-neutral-300 bg-neutral-100 p-3" aria-label="Custom profile settings" role="group">
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
           <span className={`block ${FIELD_LABEL}`}>On-Demand base capacity</span>

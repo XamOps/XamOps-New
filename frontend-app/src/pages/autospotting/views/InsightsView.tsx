@@ -1,5 +1,5 @@
 /**
- * Analytics view (design-ux-ops.md section 2.2, plan-phase-14 task 14.2, PD-08): Spot launches, failures
+ * Insights view (design-ux-ops.md section 2.2, plan-phase-14 task 14.2, PD-08; the old Analytics tab): Spot launches, failures
  * with their classified cause, interruptions, rebalance recommendations and success rate, per group and
  * instance type. A metric with no source for the account reads "Not tracked", never 0.
  */
@@ -62,7 +62,7 @@ const Row: React.FC<{ name: string; sub?: string; f: AnalyticsFigures; indent?: 
   </tr>
 );
 
-const AnalyticsView: React.FC<{ accountId: number | null }> = ({ accountId }) => {
+const InsightsView: React.FC<{ accountId: number | null }> = ({ accountId }) => {
   const [days, setDays] = useState<number>(30);
   const [sub, setSub] = useState<'overview' | 'events'>('overview');
   const [eventsTotal, setEventsTotal] = useState<number | null>(null);
@@ -81,7 +81,7 @@ const AnalyticsView: React.FC<{ accountId: number | null }> = ({ accountId }) =>
     body = (
       <div role="status" aria-label="Loading analytics" className={`${CARD} space-y-3 p-5`}>
         {[0, 1, 2].map(i => (
-          <div key={i} className="h-4 animate-pulse rounded bg-[rgba(0,0,0,0.06)]" />
+          <div key={i} className="h-4 animate-pulse rounded bg-neutral-100" />
         ))}
       </div>
     );
@@ -138,7 +138,7 @@ const AnalyticsView: React.FC<{ accountId: number | null }> = ({ accountId }) =>
         {insights.isLoading && (
           <div role="status" aria-label="Loading analytics charts" className={`${CARD} space-y-3 p-5`}>
             {[0, 1].map(i => (
-              <div key={i} className="h-4 animate-pulse rounded bg-[rgba(0,0,0,0.06)]" />
+              <div key={i} className="h-4 animate-pulse rounded bg-neutral-100" />
             ))}
           </div>
         )}
@@ -159,9 +159,9 @@ const AnalyticsView: React.FC<{ accountId: number | null }> = ({ accountId }) =>
   }
 
   return (
-    <section aria-label="Analytics" className="space-y-4">
-      <div role="tablist" aria-label="Analytics sections" className="flex gap-1 border-b border-[rgba(0,0,0,0.12)]">
-        {([['overview', 'Overview'], ['events', eventsTotal === null ? 'Events' : `Events (${eventsTotal})`]] as const).map(([id, label]) => (
+    <section aria-label="Insights" className="space-y-4">
+      <div role="tablist" aria-label="Insights sections" className="flex gap-1 border-b border-neutral-200">
+        {([['overview', 'Summary'], ['events', eventsTotal === null ? 'Events' : `Events (${eventsTotal})`]] as const).map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -170,8 +170,8 @@ const AnalyticsView: React.FC<{ accountId: number | null }> = ({ accountId }) =>
             aria-selected={sub === id}
             aria-controls="analytics-panel"
             onClick={() => setSub(id)}
-            className={`-mb-px border-b-2 px-4 py-2 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 ${
-              sub === id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-[rgba(0,0,0,0.6)] hover:text-[rgba(0,0,0,0.88)]'
+            className={`-mb-px border-b-2 px-4 py-2 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${
+              sub === id ? 'border-neutral-900 text-neutral-900' : 'border-transparent text-neutral-600 hover:text-neutral-900'
             }`}
           >
             {label}
@@ -179,7 +179,7 @@ const AnalyticsView: React.FC<{ accountId: number | null }> = ({ accountId }) =>
         ))}
       </div>
       <div className={`${CARD} flex items-center gap-2 px-4 py-3`}>
-        <span className={`mr-1 ${CARD_TITLE}`}>Range (UTC day)</span>
+        <span className={`mr-1 ${CARD_TITLE}`}>Range (IST day)</span>
         {RANGE_OPTIONS.map(o => (
           <button
             key={o.days}
@@ -199,4 +199,4 @@ const AnalyticsView: React.FC<{ accountId: number | null }> = ({ accountId }) =>
   );
 };
 
-export default AnalyticsView;
+export default InsightsView;

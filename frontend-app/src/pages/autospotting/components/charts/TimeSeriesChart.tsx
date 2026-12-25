@@ -10,12 +10,12 @@ import { MUTED } from '../theme';
 
 export interface ChartSeries {
   label: string;
-  /** Tailwind stroke class for lines, e.g. `stroke-emerald-600`. */
+  /** Tailwind stroke class for lines, e.g. `stroke-green-600`. */
   line: string;
-  /** Tailwind fill class for markers and bars, e.g. `fill-emerald-500`. */
+  /** Tailwind fill class for markers and bars, e.g. `fill-green-600`. */
   fill: string;
 }
-/** `at` is a UTC instant (ISO) or a UTC day (`YYYY-MM-DD`); `values` has one entry per series. */
+/** `at` is a UTC instant (ISO) or an IST day (`YYYY-MM-DD`); `values` has one entry per series. */
 export interface ChartPoint {
   at: string;
   values: number[];
@@ -50,14 +50,14 @@ const DM_UTC = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: '2-digit
 const isDay = (at: string): boolean => !at.includes('T');
 const ms = (at: string): number => Date.parse(isDay(at) ? `${at}T00:00:00Z` : at);
 
-/** Axis label: hour of day (IST) for a span up to 2 days, `DD Mon` beyond; a UTC day is always `DD Mon`. */
+/** Axis label: hour of day (IST) for a span up to 2 days, `DD Mon` beyond; an IST day is always `DD Mon`. */
 export function tickLabel(at: string, spanMs: number): string {
   if (isDay(at)) return DM_UTC.format(ms(at));
   return spanMs <= 2 * DAY_MS ? HM.format(new Date(at)) : DM.format(new Date(at));
 }
 /** Exact time for the tooltip, in IST. */
 export function tipLabel(at: string): string {
-  if (isDay(at)) return `${DM_UTC.format(ms(at))} (UTC day)`;
+  if (isDay(at)) return `${DM_UTC.format(ms(at))} (IST day)`;
   const d = new Date(at);
   return `${DM.format(d)} ${HM.format(d)} IST`;
 }
@@ -82,7 +82,7 @@ const TimeSeriesChart: React.FC<Props> = ({
   const allZero = points.length === 0 || points.every(p => p.values.every(v => !(v > 0)));
   if (allZero) {
     return (
-      <p role="status" className={`flex items-center justify-center rounded-lg bg-[rgba(0,0,0,0.02)] text-[12px] ${MUTED}`} style={{ height }}>
+      <p role="status" className={`flex items-center justify-center rounded-lg bg-neutral-50 text-[12px] ${MUTED}`} style={{ height }}>
         {emptyText}
       </p>
     );
@@ -131,19 +131,19 @@ const TimeSeriesChart: React.FC<Props> = ({
         {ticks.map(v => (
           <g key={v}>
             <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="stroke-[rgba(0,0,0,0.08)]" strokeWidth={1} />
-            <text x={L - 6} y={y(v) + 3} textAnchor="end" fontSize={10} className="fill-[rgba(0,0,0,0.55)]">
+            <text x={L - 6} y={y(v) + 3} textAnchor="end" fontSize={10} className="fill-neutral-600">
               {fmt(v)}
             </text>
           </g>
         ))}
         <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} className="stroke-[rgba(0,0,0,0.3)]" strokeWidth={1} />
         {xTicks.map(i => (
-          <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize={10} className="fill-[rgba(0,0,0,0.55)]">
+          <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize={10} className="fill-neutral-600">
             {tickLabel(points[i].at, span)}
           </text>
         ))}
         {!isDay(points[0].at) && (
-          <text x={W - R} y={H - 8} textAnchor="end" fontSize={9} className="fill-[rgba(0,0,0,0.45)]">
+          <text x={W - R} y={H - 8} textAnchor="end" fontSize={9} className="fill-neutral-500">
             IST
           </text>
         )}
@@ -157,7 +157,7 @@ const TimeSeriesChart: React.FC<Props> = ({
                   <g key={`${p.at}-${k}`}>
                     <rect x={bx} y={y(0) - h} width={barW - 1} height={h} rx={1.5} className={s.fill} fillOpacity={0.85} />
                     {showLabels && v > 0 && (
-                      <text x={bx + (barW - 1) / 2} y={y(0) - h - 3} textAnchor="middle" fontSize={9} className="fill-[rgba(0,0,0,0.65)]">
+                      <text x={bx + (barW - 1) / 2} y={y(0) - h - 3} textAnchor="middle" fontSize={9} className="fill-neutral-600">
                         {fmt(v)}
                       </text>
                     )}
@@ -191,12 +191,12 @@ const TimeSeriesChart: React.FC<Props> = ({
             <title>{`${tipLabel(p.at)}: ${series.map((s, k) => `${s.label} ${fmt(p.values[k] ?? 0)}`).join(', ')}`}</title>
           </rect>
         ))}
-        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={y(0)} className="stroke-indigo-300" strokeWidth={1} />}
+        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={y(0)} className="stroke-neutral-300" strokeWidth={1} />}
       </svg>
       {hp && hover !== null && (
         <div
           role="tooltip"
-          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-md border border-[rgba(0,0,0,0.12)] bg-white px-2 py-1 text-[11px] shadow-sm"
+          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-md border border-neutral-200 bg-white px-2 py-1 text-[11px] shadow-sm"
           style={{ left: `${Math.min(88, Math.max(12, (x(hover) / W) * 100))}%` }}
         >
           <p className="font-semibold">{tipLabel(hp.at)}</p>

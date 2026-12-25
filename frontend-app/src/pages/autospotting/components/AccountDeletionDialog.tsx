@@ -16,7 +16,7 @@ interface AccountDeletionDialogProps {
 }
 
 const List: React.FC<{ groups: ManagedGroupRef[] }> = ({ groups }) => (
-  <ul className="divide-y divide-[rgba(0,0,0,0.06)] overflow-hidden rounded-xl border border-[rgba(0,0,0,0.12)]">
+  <ul className="divide-y divide-neutral-100 overflow-hidden rounded-xl border border-neutral-200">
     {groups.map(g => (
       <li key={g.groupId} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px]">
         <span className="truncate font-mono text-[12px]">{g.groupKey}</span>

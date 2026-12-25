@@ -38,13 +38,13 @@ const distributionText = (d: unknown): string | null => {
 };
 
 const Field: React.FC<{ label: string; value: string | null; list?: string[] | null; missing?: string }> = ({ label, value, list, missing = NOT_READ }) => (
-  <div className="flex justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] py-2 text-[13px]">
-    <dt className="shrink-0 text-[rgba(0,0,0,0.55)]">{label}</dt>
-    <dd className="min-w-0 break-words text-right font-medium text-[rgba(0,0,0,0.88)] [overflow-wrap:anywhere]">
+  <div className="flex justify-between gap-4 border-b border-neutral-100 py-2 text-[13px]">
+    <dt className="shrink-0 text-neutral-600">{label}</dt>
+    <dd className="min-w-0 break-words text-right font-medium text-neutral-900 [overflow-wrap:anywhere]">
       {list && list.length > 0 ? (
         <ul className="flex flex-wrap justify-end gap-1">
           {list.map(t => (
-            <li key={t} className="rounded border border-[rgba(0,0,0,0.12)] bg-white px-1.5 py-0.5 text-[12px]">
+            <li key={t} className="rounded border border-neutral-200 bg-white px-1.5 py-0.5 text-[12px]">
               {t}
             </li>
           ))}

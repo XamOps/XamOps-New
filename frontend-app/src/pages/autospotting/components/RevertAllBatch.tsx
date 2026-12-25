@@ -132,7 +132,7 @@ export const RevertAllBatch: React.FC<RevertAllBatchProps> = ({
       busy={confirming}
       footer={footer}
     >
-      {!batch && !error && <p className={`flex items-center gap-2 text-[13px] ${MUTED}`}><span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-indigo-500" />Preparing revert plans…</p>}
+      {!batch && !error && <p className={`flex items-center gap-2 text-[13px] ${MUTED}`}><span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-blue-600" />Preparing revert plans…</p>}
       {error && (
         <Notice tone="danger" role="alert" className="mb-4">
           {error}
@@ -144,14 +144,14 @@ export const RevertAllBatch: React.FC<RevertAllBatchProps> = ({
           <p role="status" className="mb-2 text-[13px] font-semibold">
             {batch.reverted} of {batch.total} reverted
           </p>
-          <div aria-hidden="true" className="mb-4 h-2 w-full overflow-hidden rounded-full bg-[rgba(0,0,0,0.06)]">
-            <div className="h-2 rounded-full bg-indigo-600 transition-all" style={{ width: `${Math.round((batch.reverted / batch.total) * 100)}%` }} />
+          <div aria-hidden="true" className="mb-4 h-2 w-full overflow-hidden rounded-full bg-neutral-100">
+            <div className="h-2 rounded-sm bg-neutral-900 transition-all" style={{ width: `${Math.round((batch.reverted / batch.total) * 100)}%` }} />
           </div>
-          <ul className="divide-y divide-[rgba(0,0,0,0.06)] overflow-hidden rounded-xl border border-[rgba(0,0,0,0.12)]">
+          <ul className="divide-y divide-neutral-100 overflow-hidden rounded-xl border border-neutral-200">
             {batch.items.map(item => (
               <li key={item.groupId} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px]">
                 <span className="truncate font-mono text-[12px]">{item.groupKey ?? item.groupId}</span>
-                <span className={`shrink-0 text-[12px] ${item.errorCode ? 'font-medium text-red-700' : item.groupState === 'REVERTED' ? 'font-medium text-emerald-700' : MUTED}`}>
+                <span className={`shrink-0 text-[12px] ${item.errorCode ? 'font-medium text-red-700' : item.groupState === 'REVERTED' ? 'font-medium text-green-700' : MUTED}`}>
                   {item.errorCode
                     ? `Not started: ${item.errorDetail ?? item.errorCode}`
                     : item.groupState === 'REVERTED'

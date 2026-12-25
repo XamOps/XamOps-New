@@ -42,11 +42,11 @@ describe('InstancesTab', () => {
     expect(await screen.findByText('2 instances: 1 On-Demand, 1 Spot')).toBeInTheDocument();
     const od = screen.getByRole('row', { name: /i-od/ });
     expect(within(od).getByText('On-Demand')).toBeInTheDocument();
-    expect(within(od).getByText('InService')).toHaveClass('text-emerald-700');
+    expect(within(od).getByText('InService')).toHaveClass('text-green-700');
     expect(within(od).getByText('ap-south-1a')).toBeInTheDocument();
     expect(within(od).getByText('Healthy')).toBeInTheDocument();
     const spot = screen.getByRole('row', { name: /i-spot/ });
-    expect(within(spot).getByText('Spot')).toHaveClass('text-indigo-700');
+    expect(within(spot).getByText('Spot')).toHaveClass('text-green-700');
     expect(within(spot).getByText('Pending')).toHaveClass('text-amber-800');
     expect(calls[0].url).toMatch(URL_RE);
   });

@@ -1,8 +1,9 @@
 /**
- * The Analytics tab's insight panel (FEAT-002 addendum): KPI cards, running instances (Spot vs On-Demand),
- * interruptions per day, the interruption heatmap by instance type and zone, the instance-hour mix, the
- * per-group summary. The received events list is on the Analytics Events sub-tab. Charts are plain SVG and CSS so they follow the palette rules.
- * Event times are shown in IST. Money is the range's ESTIMATE (never 0 when a price is unknown).
+ * The Insights tab's panel (FEAT-002 addendum, redesign): four headline KPIs (launch success, interruptions, time on
+ * fallback, hours tracked), more figures, running instances (Spot vs On-Demand), interruptions per day, the interruption
+ * heatmap by instance type and zone (in greys), the instance types table and the per-group summary. The received
+ * events list is on the Events sub-tab. Charts are plain SVG and CSS. Times and days are IST. Money is the range's
+ * ESTIMATE (never 0 when a price is unknown).
  */
 import React from 'react';
 import type { AnalyticsInsights, InsightsBucket, InsightsCost, InsightsDay, InsightsGroupRow, InsightsHeatCell } from '../../../api/autospottingApi';
@@ -23,8 +24,15 @@ export const istText = (iso: string | null): string => (iso ? `${IST.format(new 
 const Card: React.FC<{ label: string; value: string; hint: string }> = ({ label, value, hint }) => (
   <div className={`${CARD} p-4`} title={hint}>
     <p className={`text-[11px] font-semibold uppercase tracking-wide ${MUTED}`}>{label}</p>
-    <p className="mt-1 text-[20px] font-semibold tabular-nums text-[rgba(0,0,0,0.88)]">{value}</p>
+    <p className="mt-1 text-[20px] font-semibold tabular-nums text-neutral-900">{value}</p>
     <p className={`mt-1 text-[11px] ${MUTED}`}>{hint}</p>
+  </div>
+);
+const Kpi: React.FC<{ label: string; value: string; sub: string }> = ({ label, value, sub }) => (
+  <div className="min-w-0 px-5 py-4">
+    <p className="text-[12px] font-medium text-neutral-600">{label}</p>
+    <p className="mt-2 font-['Barlow_Condensed',sans-serif] text-[30px] font-semibold leading-none tabular-nums text-neutral-900">{value}</p>
+    <p className={`mt-1.5 text-[12px] ${MUTED}`}>{sub}</p>
   </div>
 );
 const ChartCard: React.FC<{ title: string; note: string; children: React.ReactNode }> = ({ title, note, children }) => (
@@ -35,15 +43,15 @@ const ChartCard: React.FC<{ title: string; note: string; children: React.ReactNo
   </div>
 );
 const INTERRUPTION_SERIES: ChartSeries[] = [
-  { label: 'Interruptions', line: 'stroke-red-600', fill: 'fill-red-500' },
-  { label: 'Rebalance', line: 'stroke-amber-500', fill: 'fill-amber-400' },
+  { label: 'Interruptions', line: 'stroke-neutral-900', fill: 'fill-neutral-900' },
+  { label: 'Rebalance', line: 'stroke-neutral-400', fill: 'fill-neutral-400' },
 ];
 const COST_SERIES: ChartSeries[] = [
-  { label: 'On-Demand', line: 'stroke-[rgba(0,0,0,0.4)]', fill: 'fill-[rgba(0,0,0,0.3)]' },
-  { label: 'You paid', line: 'stroke-indigo-600', fill: 'fill-indigo-500' },
+  { label: 'On-Demand', line: 'stroke-neutral-400', fill: 'fill-neutral-300' },
+  { label: 'You paid', line: 'stroke-neutral-900', fill: 'fill-neutral-900' },
 ];
-const INTERRUPTION_DOTS: Record<string, string> = { Interruptions: 'bg-red-500', Rebalance: 'bg-amber-400' };
-const COST_DOTS: Record<string, string> = { 'On-Demand': 'bg-[rgba(0,0,0,0.3)]', 'You paid': 'bg-indigo-500' };
+const INTERRUPTION_DOTS: Record<string, string> = { Interruptions: 'bg-neutral-900', Rebalance: 'bg-neutral-400' };
+const COST_DOTS: Record<string, string> = { 'On-Demand': 'bg-neutral-300', 'You paid': 'bg-neutral-900' };
 const NO_RUNNING = 'No instances recorded in this range yet';
 type RunningDay = { day: string; spot: number; onDemand: number };
 /** Running-instance points: the time buckets when the server sent them, else one point per day. */
@@ -77,11 +85,11 @@ const DayBars: React.FC<{ days: InsightsDay[] }> = ({ days }) => (
   />
 );
 const level = (n: number, max: number): string => {
-  if (n === 0) return 'bg-[rgba(0,0,0,0.03)] text-[rgba(0,0,0,0.45)]';
+  if (n === 0) return 'bg-neutral-50 text-neutral-500';
   const r = n / max;
-  if (r > 0.66) return 'bg-red-600 text-white';
-  if (r > 0.33) return 'bg-red-400 text-white';
-  return 'bg-red-200 text-red-900';
+  if (r > 0.66) return 'bg-neutral-900 text-white';
+  if (r > 0.33) return 'bg-neutral-600 text-white';
+  return 'bg-neutral-200 text-neutral-900';
 };
 const heatTitle = (t: string, z: string, n: number, c: InsightsHeatCell | undefined): string => {
   const head = `${t} in ${z}: ${n} interruptions, ${c?.rebalance ?? 0} rebalance recommendations`;
@@ -94,9 +102,9 @@ const labelClass = (v: string): string => (NOT_RECORDED.has(v) ? `italic font-no
 const HeatLegend: React.FC = () => (
   <div className={`mt-3 flex flex-wrap items-center gap-2 text-[11px] ${MUTED}`} aria-label="Heatmap legend">
     <span>Interruptions:</span>
-    {[['0', 'bg-[rgba(0,0,0,0.03)]'], ['low', 'bg-red-200'], ['medium', 'bg-red-400'], ['high', 'bg-red-600']].map(([t, c]) => (
+    {[['0', 'bg-neutral-50'], ['low', 'bg-neutral-200'], ['medium', 'bg-neutral-600'], ['high', 'bg-neutral-900']].map(([t, c]) => (
       <span key={t} className="inline-flex items-center gap-1">
-        <span aria-hidden="true" className={`inline-block h-3 w-3 rounded border border-[rgba(0,0,0,0.12)] ${c}`} />
+        <span aria-hidden="true" className={`inline-block h-3 w-3 rounded border border-neutral-200 ${c}`} />
         {t}
       </span>
     ))}
@@ -146,7 +154,7 @@ export const Heatmap: React.FC<{ cells: InsightsHeatCell[] }> = ({ cells }) => {
                           type="button"
                           aria-pressed={picked?.t === t && picked?.z === z}
                           onClick={() => setPicked(picked?.t === t && picked?.z === z ? null : { t, z })}
-                          className={`${cls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300`}
+                          className={`${cls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900`}
                           title={heatTitle(t, z, n, c)}
                         >
                           {body}
@@ -164,7 +172,7 @@ export const Heatmap: React.FC<{ cells: InsightsHeatCell[] }> = ({ cells }) => {
       </div>
       <HeatLegend />
       {picked && (
-        <div role="region" aria-label="Cell events" className="mt-3 rounded-lg border border-[rgba(0,0,0,0.12)] p-3 text-[12px]">
+        <div role="region" aria-label="Cell events" className="mt-3 rounded-lg border border-neutral-200 p-3 text-[12px]">
           <p className="font-semibold">{`${picked.t} in ${picked.z}`}</p>
           {(open?.events ?? []).length === 0 ? (
             <p className={MUTED}>{`${open?.interruptions ?? 0} interruptions and ${open?.rebalance ?? 0} rebalance recommendations. The event details are in the Events tab.`}</p>
@@ -185,7 +193,7 @@ export const Heatmap: React.FC<{ cells: InsightsHeatCell[] }> = ({ cells }) => {
 };
 const money = (m: { amount: string } | null | undefined, currency: string): string =>
   m ? formatMoney(Number(m.amount), currency) : NOT_PRICED;
-/** Daily cost: what On-Demand would have cost (grey) against what you paid (indigo); the gap is the saving. */
+/** Daily cost: what On-Demand would have cost (grey) against what you paid (black); the gap is the saving. */
 export const CostChart: React.FC<{ cost: InsightsCost }> = ({ cost }) => {
   const days = cost.days ?? [];
   const cur = cost.onDemandCost?.currency ?? 'USD';
@@ -237,6 +245,38 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
   const rebalance = days.reduce((a, d) => a + d.rebalance, 0);
   const interruptionTotal = heatmap.reduce((a, c) => a + c.interruptions, 0);
   const rebalanceTotal = heatmap.reduce((a, c) => a + c.rebalance, 0);
+  const typeRows = (() => {
+    const m = new Map<string, { type: string; spot: number; onDemand: number; interruptions: number }>();
+    const row = (type: string) => {
+      if (!m.has(type)) m.set(type, { type, spot: 0, onDemand: 0, interruptions: 0 });
+      return m.get(type) as { type: string; spot: number; onDemand: number; interruptions: number };
+    };
+    for (const x of mix) {
+      const r = row(x.instanceType);
+      if (/spot/i.test(x.lifecycle)) r.spot += x.instanceHours;
+      else if (/demand/i.test(x.lifecycle)) r.onDemand += x.instanceHours;
+    }
+    for (const c of heatmap) row(c.instanceType).interruptions += c.interruptions;
+    return [...m.values()].sort((a, b) => b.spot + b.onDemand - (a.spot + a.onDemand));
+  })();
+  const launches = (data.spotLaunches ?? 0) + (data.launchFailures ?? 0);
+  const capacity = data.launchFailuresCapacity ?? 0;
+  const other = (data.launchFailuresSetup ?? 0) + (data.launchFailuresUnknown ?? 0);
+  const launchSub =
+    launches === 0
+      ? 'No Spot launches in this range.'
+      : data.launchFailures === 0
+        ? `${data.spotLaunches} of ${launches} launches. No failures.`
+        : data.launchFailuresCapacity === undefined
+          ? `${data.spotLaunches} of ${launches} launches. ${data.launchFailures} failed.`
+          : other === 0
+            ? `${data.spotLaunches} of ${launches} launches. All ${data.launchFailures} failures: AWS had no capacity.`
+            : `${data.spotLaunches} of ${launches} launches. ${capacity} had no AWS capacity, ${other} were setup errors.`;
+  const trackedTotal = data.spotHours + data.onDemandHours + unclassified;
+  const trackedSub =
+    unclassified > 0 && trackedTotal > 0
+      ? `${Math.round((unclassified / trackedTotal) * 100)}% had no launch record, left out of savings.`
+      : 'Every recorded hour has a launch record.';
   const groupPoints = (g: (typeof series)[number]) => runningPoints(g.buckets, g.days);
   const sharedMax = Math.max(0, ...series.flatMap(g => groupPoints(g).flatMap(p => p.values)));
   return (
@@ -253,7 +293,15 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
         </Notice>
       )}
       {data.truncated && <Notice tone="warning" role="status">Very large range: only the newest records are included.</Notice>}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section aria-label="Headline figures" className={`${CARD} grid divide-neutral-100 overflow-hidden sm:grid-cols-2 sm:divide-x lg:grid-cols-4`} data-testid="insights-kpis">
+        <Kpi label="Spot launch success" value={data.successRate == null ? NOT_TRACKED : `${data.successRate}%`} sub={launchSub} />
+        <Kpi label="Interruptions" value={String(interruptionTotal || interruptions)} sub="AWS took back a Spot instance." />
+        <Kpi label="Time on fallback" value={hours(fallback.hours)} sub={`${fallback.count} ${fallback.count === 1 ? 'time' : 'times'} in this range`} />
+        <Kpi label="Hours tracked" value={hours(data.spotHours + data.onDemandHours)} sub={trackedSub} />
+      </section>
+      <details className="group">
+        <summary className="cursor-pointer text-[13px] font-semibold text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">More figures</summary>
+      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card label="Spot share" value={data.spotShare === null ? NOT_TRACKED : `${data.spotShare}%`}
           hint="Spot instance-hours divided by all instance-hours recorded in the range." />
         <Card label="Spot / On-Demand hours" value={`${hours(data.spotHours)} / ${hours(data.onDemandHours)}`}
@@ -285,18 +333,19 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
           </>
         )}
       </div>
+      </details>
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartCard title="Running instances" note="Average running instances over time (IST).">
           <ChartLegend series={RUNNING_SERIES} />
           <RunningChart buckets={data.buckets} days={days} />
         </ChartCard>
-        <ChartCard title="Interruptions and rebalance per day" note="Counts per UTC day.">
+        <ChartCard title="Interruptions and rebalance per day" note="Counts per IST day.">
           <ChartLegend series={INTERRUPTION_SERIES} dots={INTERRUPTION_DOTS} />
           <DayBars days={days} />
         </ChartCard>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Daily cost: actual vs On-Demand" note="Grey is what On-Demand would have cost, indigo is what you paid. The gap is your saving (estimate).">
+        <ChartCard title="Daily cost: actual vs On-Demand" note="Grey is what On-Demand would have cost, black is what you paid. The gap is your saving (estimate).">
           <ChartLegend series={COST_SERIES} dots={COST_DOTS} />
           {costPriced && cost && cost.days.length > 0
             ? <CostChart cost={cost} />
@@ -320,19 +369,28 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
         <ChartCard title="Interruption heatmap" note="Instance type by zone. Darker means more interruptions; click a cell to list its events.">
           <Heatmap cells={heatmap} />
         </ChartCard>
-        <ChartCard title="Instance type mix" note="Instance-hours by type and lifecycle.">
+        <ChartCard title="Instance types" note="Hours by type and what AWS took back, in this range.">
           {mix.length === 0 ? <p className={`text-[12px] ${MUTED}`}>No instance-hours in this range.</p> : (
-            <ul className="space-y-1 text-[12px]">
-              {mix.slice(0, 10).map(m => (
-                <li key={`${m.instanceType}-${m.lifecycle}`} className="flex justify-between">
-                  <span><span className={labelClass(m.instanceType)}>{m.instanceType}</span> <span className={MUTED}>{m.lifecycle}</span></span>
-                  <span className="tabular-nums">{hours(m.instanceHours)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {unclassified > 0 && (
-            <p className={`mt-2 text-[11px] ${MUTED}`}>{`${hours(unclassified)} of instance-time has no recorded lifecycle and is not in this list.`}</p>
+            <table className="w-full text-left text-[12px]" aria-label="Instance types">
+              <thead>
+                <tr className="border-b border-neutral-100">
+                  <th scope="col" className={`py-1.5 ${MUTED}`}>Type</th>
+                  <th scope="col" className={`py-1.5 text-right ${MUTED}`}>Spot hours</th>
+                  <th scope="col" className={`py-1.5 text-right ${MUTED}`}>On-Demand hours</th>
+                  <th scope="col" className={`py-1.5 text-right ${MUTED}`}>Interruptions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {typeRows.slice(0, 12).map(t => (
+                  <tr key={t.type} className="border-b border-neutral-100 last:border-0">
+                    <td className={`py-1.5 font-mono ${labelClass(t.type)}`}>{t.type}</td>
+                    <td className="py-1.5 text-right tabular-nums">{hours(t.spot)}</td>
+                    <td className="py-1.5 text-right tabular-nums">{hours(t.onDemand)}</td>
+                    <td className="py-1.5 text-right tabular-nums">{t.interruptions}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </ChartCard>
       </div>

@@ -1,19 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import type { CostFigure, CostPeriod, CostView, GroupRow } from '../../../api/autospottingApi';
+import { Icon } from '@iconify/react';
+import type { CostPeriod, CostView, GroupRow } from '../../../api/autospottingApi';
 import type { ProviderAdapter } from '../adapters/types';
 import { formatMoney, NOT_PRICED } from '../../../utils/formatMoney';
-import { Icon } from '@iconify/react';
 import StateBadge from './StateBadge';
-import { expectedBackOnSpot, isManagedRow, isManagedState, pauseLabelOfRow } from './savingsPause';
-import { CARD, MUTED, TABLE, TD as TD_BASE, TH as TH_BASE, THEAD_ROW } from './theme';
-/** Tighter horizontal padding than the page tables, (the detail drawer overlays the page). */
-const TH = TH_BASE.replace('px-5', 'px-2 first:pl-4 last:pr-4');
-const TD = TD_BASE.replace('px-5', 'px-2 first:pl-4 last:pr-4');
-
-/** The Est./mo column stays in view when the table scrolls sideways; the shadow shows there is more to the left. */
-const STICKY = 'sticky right-0 bg-white shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.18)]';
+import { CopyOnly, ShortNameText } from './ShortName';
+import { expectedBackOnSpot, isManagedRow, pauseLabelOfRow } from './savingsPause';
+import { plainStateOf, type RowAction } from './plainState';
+import { BTN_PRIMARY, BTN_SECONDARY, CARD, MUTED, TABLE, TD as TD_BASE, TH as TH_BASE, THEAD_ROW } from './theme';
+/** Tighter horizontal padding than the page tables (the detail drawer overlays the page). */
+const TH = TH_BASE.replace('px-5', 'px-3 first:pl-4 last:pr-4');
+const TD = TD_BASE.replace('px-5', 'px-3 first:pl-4 last:pr-4').replace('whitespace-nowrap ', '');
 export const rowKey = (r: GroupRow): string => r.id ?? `${r.location}/${r.groupKey}`;
-
 /** Estimated savings descending; unpriced and empty rows last. A paused group (fallback, reverted) saves 0 now. */
 export function sortRows(rows: GroupRow[], dir: 'desc' | 'asc' = 'desc'): GroupRow[] {
   const val = (r: GroupRow) =>
@@ -27,190 +25,167 @@ export function sortRows(rows: GroupRow[], dir: 'desc' | 'asc' = 'desc'): GroupR
     return dir === 'desc' ? bv - av : av - bv;
   });
 }
-
+/** Live capacity per group id (AWS), from the insights read. */
+export type SpotCounts = Map<string, { spotNow: number | null; onDemandNow: number | null }>;
 interface GroupTableProps {
   rows: GroupRow[];
   adapter: ProviderAdapter;
   selectedKey: string | null;
   onSelect: (row: GroupRow) => void;
-  /** AWS only: the cost estimate for the month so far (three columns). undefined hides them; null shows "--" while loading. */
+  onRowAction?: RowAction;
+  /** AWS only: the cost estimate. undefined hides Saved MTD; null shows "--" while loading. */
   cost?: CostView | null;
-  /** The cost period of the three cost columns; the savings summary above owns the one toggle. */
   period?: CostPeriod;
+  spotCounts?: SpotCounts;
+  /** Interruptions in the last 7 days per group id; a missing id is "Not tracked". undefined hides the column. */
+  interruptions?: Map<string, number | null>;
 }
-
-const COST_PERIODS: { id: CostPeriod; label: string; short: string }[] = [
-  { id: 'TODAY', label: 'Today', short: 'today' },
-  { id: 'MONTH_TO_DATE', label: 'Month to date', short: 'MTD' },
-  { id: 'PROJECTED_MONTH', label: 'Projected month', short: 'projected' },
-];
-/** One cost cell of the month so far: the amount, "Not priced" with its reason as a tooltip, or "--". */
-function costCell(fig: CostFigure | undefined, pick: 'onDemandCost' | 'youPay' | 'saved', currency: string): React.ReactNode {
+/** The Saved MTD cell: the amount, "Not priced" with its reason as a tooltip, or "--". */
+function savedCell(cost: CostView | null | undefined, r: GroupRow, period: CostPeriod): React.ReactNode {
+  if (!r.id || !isManagedRow(r) || !cost) return '--';
+  const fig = cost.groups.find(g => g.groupId === r.id)?.periods[period];
   if (!fig) return '--';
   if (fig.status !== 'PRICED') return <span title={fig.reason ?? undefined}>{NOT_PRICED}</span>;
-  const m = fig[pick];
-  if (!m) return '--';
-  const text = formatMoney(Number(m.amount), currency);
-  if (pick !== 'saved') return text;
-  return (
-    <>
-      {text}
-      {fig.savedPercent !== null && fig.savedPercent !== undefined && (
-        <span className="ml-1 text-[11px] font-normal">({fig.savedPercent.toFixed(1)}%)</span>
-      )}
-    </>
-  );
+  if (!fig.saved) return '--';
+  return formatMoney(Number(fig.saved.amount), cost.currency);
 }
-
 /**
- * The group table (design-ux-ops.md §2.2, §2.7). No action buttons in rows. The name cell is the
- * keyboard route to the detail panel, and the Est./mo header is a sort button with aria-sort.
+ * The group table of the redesign: Group (short mono name with a copy button), State (dot, label, reason), On Spot
+ * bar, Interr. 7d, Saved MTD, Saves/mo (estimate) and one next-step Action. The name cell and the action button are
+ * the keyboard routes to the drawer; the Saves/mo header sorts. Every number is read from the account's own data.
  */
-export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedKey, onSelect, cost, period = 'MONTH_TO_DATE' }) => {
+export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedKey, onSelect, onRowAction, cost, period = 'MONTH_TO_DATE', spotCounts, interruptions }) => {
   const [dir, setDir] = useState<'desc' | 'asc'>('desc');
-  const short = COST_PERIODS.find(p => p.id === period)?.short ?? 'MTD';
-  const costById = useMemo(() => new Map((cost?.groups ?? []).map(g => [g.groupId, g])), [cost]);
   const sorted = useMemo(() => sortRows(rows, dir), [rows, dir]);
+  const short = period === 'TODAY' ? 'today' : period === 'PROJECTED_MONTH' ? 'projected' : 'MTD';
   return (
     <div className={`${CARD} overflow-x-auto`}>
-    <table className={TABLE}>
-      <caption className="sr-only">{`${adapter.groupNoun}s`}</caption>
-      <thead>
-        <tr className={THEAD_ROW}>
-          <th scope="col" className={TH}>
-            Group
-          </th>
-          <th scope="col" className={TH}>
-            {adapter.locationLabel}
-          </th>
-          <th scope="col" className={TH}>
-            State
-          </th>
-          <th scope="col" className={TH}>
-            Desired
-          </th>
-          {adapter.columns.map(c => (
-            <th key={c.id} scope="col" className={TH}>
-              {c.header}
+      <table className={TABLE}>
+        <caption className="sr-only">{`${adapter.groupNoun}s`}</caption>
+        <thead>
+          <tr className={THEAD_ROW}>
+            <th scope="col" className={TH}>Group</th>
+            <th scope="col" className={TH}>State</th>
+            <th scope="col" className={TH}>On Spot</th>
+            {interruptions !== undefined && <th scope="col" className={`${TH} text-right`}>Interr. 7d</th>}
+            {cost !== undefined && <th scope="col" className={`${TH} text-right`}>{`Saved ${short}`}</th>}
+            <th scope="col" aria-sort={dir === 'desc' ? 'descending' : 'ascending'} className={`${TH} text-right`}>
+              <button
+                type="button"
+                onClick={() => setDir(d => (d === 'desc' ? 'asc' : 'desc'))}
+                className="inline-flex items-center gap-0.5 rounded font-semibold uppercase tracking-wide hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+              >
+                Saves/mo est.
+                <Icon icon={dir === 'desc' ? 'mdi:arrow-down' : 'mdi:arrow-up'} width={12} aria-hidden="true" />
+              </button>
             </th>
-          ))}
-          {cost !== undefined && (
-            <>
-              <th scope="col" className={`${TH} text-right`}>
-                {`On-Demand ${short}`}
-              </th>
-              <th scope="col" className={`${TH} text-right`}>
-                {`You pay ${short}`}
-              </th>
-              <th scope="col" className={`${TH} text-right`}>
-                {`You save ${short}`}
-              </th>
-            </>
-          )}
-          <th scope="col" aria-sort={dir === 'desc' ? 'descending' : 'ascending'} className={`${TH} text-right ${STICKY}`}>
-            <button
-              type="button"
-              onClick={() => setDir(d => (d === 'desc' ? 'asc' : 'desc'))}
-              className="inline-flex items-center gap-0.5 rounded font-semibold uppercase tracking-wide hover:text-[rgba(0,0,0,0.88)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
-            >
-              Est./mo
-              <Icon icon={dir === 'desc' ? 'mdi:arrow-down' : 'mdi:arrow-up'} width={12} aria-hidden="true" />
-            </button>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {sorted.map(r => {
-          const key = rowKey(r);
-          const selected = key === selectedKey;
-          return (
-            <tr
-              key={key}
-              aria-selected={selected}
-              onClick={() => onSelect(r)}
-              className={`cursor-pointer border-t border-[rgba(0,0,0,0.04)] transition-colors ${
-                selected ? 'bg-indigo-50/60' : 'hover:bg-[rgba(0,0,0,0.015)]'
-              }`}
-            >
-              <td className={TD}>
-                <button
-                  type="button"
-                  data-row-key={key}
-                  className={`rounded text-left font-semibold hover:text-indigo-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 ${
-                    selected ? 'text-indigo-700' : 'text-[rgba(0,0,0,0.88)]'
-                  }`}
-                  onClick={e => {
-                    e.stopPropagation();
-                    onSelect(r);
-                  }}
-                >
-                  {r.name}
-                </button>
-              </td>
-              <td className={`${TD} ${MUTED}`}>{r.location}</td>
-              <td className={TD}>
-                <StateBadge row={r} />
-                {r.state === 'UNMANAGED' && !r.enableAllowed && r.blockers.length > 0 && (
-                  <span
-                    data-testid="ineligible-reason"
-                    title={r.blockers.map(b => b.text).join('\n')}
-                    className={`mt-0.5 block max-w-[220px] truncate text-[11px] font-normal ${MUTED}`}
-                  >
-                    {r.blockers[0].text}
+            <th scope="col" className={`${TH} text-right`}><span className="sr-only">Next step</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {sorted.map(r => {
+            const key = rowKey(r);
+            const selected = key === selectedKey;
+            const plain = plainStateOf(r);
+            const counts = r.id ? spotCounts?.get(r.id) : undefined;
+            const managed = isManagedRow(r);
+            const tracked = counts && counts.spotNow !== null && counts.onDemandNow !== null;
+            const total = tracked ? (counts.spotNow as number) + (counts.onDemandNow as number) : 0;
+            const pct = tracked && total > 0 ? Math.round(((counts.spotNow as number) / total) * 100) : null;
+            const next = plain.next;
+            return (
+              <tr
+                key={key}
+                aria-selected={selected}
+                onClick={() => onSelect(r)}
+                className={`cursor-pointer border-t border-neutral-100 align-top transition-colors ${selected ? 'bg-neutral-100' : 'hover:bg-neutral-50'}`}
+              >
+                <td className={TD}>
+                  <div className="flex min-w-0 items-center gap-1">
+                    <button
+                      type="button"
+                      data-row-key={key}
+                      title={r.name}
+                      className="min-w-0 truncate rounded text-left font-mono text-[12px] font-semibold text-neutral-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+                      onClick={e => {
+                        e.stopPropagation();
+                        onSelect(r);
+                      }}
+                    >
+                      <ShortNameText name={r.name} />
+                    </button>
+                    <CopyOnly name={r.name} />
+                  </div>
+                  <span className={`block text-[12px] ${MUTED}`}>{`${r.location}${r.desired !== null && r.desired !== undefined ? ` · ${r.desired} inst.` : ''}`}</span>
+                </td>
+                <td className={TD}>
+                  <StateBadge row={r} />
+                  <span className={`mt-0.5 block max-w-[240px] whitespace-normal text-[12px] ${MUTED}`} data-testid={r.state === 'UNMANAGED' && !r.enableAllowed ? 'ineligible-reason' : 'state-reason'} title={r.blockers.map(b => b.text).join('\n') || undefined}>
+                    {plain.reason}
                   </span>
-                )}
-              </td>
-              <td className={`${TD} tabular-nums`}>{r.desired ?? '--'}</td>
-              {adapter.columns.map(c => (
-                <td key={c.id} className={TD}>
-                  {c.render(r)}
                 </td>
-              ))}
-              {cost !== undefined && (
-                <>
-                  <td className={`${TD} text-right tabular-nums`} data-testid="cost-od">
-                    {costCell(r.id && isManagedState(r.state) ? costById.get(r.id)?.periods[period] : undefined, 'onDemandCost', cost?.currency ?? 'USD')}
-                  </td>
-                  <td className={`${TD} text-right tabular-nums`} data-testid="cost-pay">
-                    {costCell(r.id && isManagedState(r.state) ? costById.get(r.id)?.periods[period] : undefined, 'youPay', cost?.currency ?? 'USD')}
-                  </td>
-                  <td className={`${TD} text-right tabular-nums text-emerald-700`} data-testid="cost-save">
-                    {costCell(r.id && isManagedState(r.state) ? costById.get(r.id)?.periods[period] : undefined, 'saved', cost?.currency ?? 'USD')}
-                  </td>
-                </>
-              )}
-              {r.removedFromAws ? (
-                <td className={`${TD} text-right ${MUTED} ${STICKY}`} data-testid="est-removed">
-                  Removed from AWS
-                </td>
-              ) : pauseLabelOfRow(r) ? (
-                <td className={`${TD} text-right tabular-nums ${STICKY}`} data-testid="est-paused">
-                  <span className={`font-semibold ${MUTED}`}>{formatMoney(0, 'USD')}</span>
-                  <span className="block whitespace-normal text-[11px] font-semibold text-amber-800">{pauseLabelOfRow(r)}</span>
-                  {!r.savingsUnknown && r.monthlySavings !== null && r.monthlySavings !== undefined && (
-                    <span className={`block max-w-[140px] whitespace-normal text-[11px] ${MUTED}`}>{expectedBackOnSpot(formatMoney(r.monthlySavings, 'USD'))}</span>
+                <td className={`${TD} min-w-[120px]`} data-testid="on-spot">
+                  {!managed ? (
+                    <span className={MUTED}>--</span>
+                  ) : pct === null ? (
+                    <span className={MUTED}>Not tracked</span>
+                  ) : (
+                    <>
+                      <div className="h-1 w-24 rounded-sm bg-neutral-200" role="img" aria-label={`${pct} percent on Spot`}>
+                        <div className="h-1 rounded-sm bg-neutral-900" style={{ width: `${pct}%` }} />
+                      </div>
+                      <span className="mt-1 block text-[12px] tabular-nums">{`${counts?.spotNow}/${r.desired ?? total}`}</span>
+                    </>
                   )}
                 </td>
-              ) : !isManagedState(r.state) ? (
-                <td className={`${TD} text-right ${MUTED} ${STICKY}`} data-testid="est-unmanaged">
-                  Not managed
+                {interruptions !== undefined && (
+                  <td className={`${TD} text-right tabular-nums`} data-testid="interr-7d">
+                    {!managed || !r.id ? '--' : interruptions.get(r.id) ?? <span className={MUTED}>Not tracked</span>}
+                  </td>
+                )}
+                {cost !== undefined && (
+                  <td className={`${TD} text-right tabular-nums text-green-700`} data-testid="cost-save">
+                    {savedCell(cost, r, period)}
+                  </td>
+                )}
+                {r.removedFromAws ? (
+                  <td className={`${TD} text-right ${MUTED}`} data-testid="est-removed">Removed from AWS</td>
+                ) : pauseLabelOfRow(r) ? (
+                  <td className={`${TD} text-right tabular-nums`} data-testid="est-paused">
+                    <span className={`font-semibold ${MUTED}`}>{formatMoney(0, 'USD')}</span>
+                    <span className="block whitespace-normal text-[12px] font-semibold text-amber-700">{pauseLabelOfRow(r)}</span>
+                    {!r.savingsUnknown && r.monthlySavings !== null && r.monthlySavings !== undefined && (
+                      <span className={`block max-w-[150px] whitespace-normal text-[12px] font-normal ${MUTED}`}>{expectedBackOnSpot(formatMoney(r.monthlySavings, 'USD'))}</span>
+                    )}
+                  </td>
+                ) : !managed ? (
+                  <td className={`${TD} text-right ${MUTED}`} data-testid="est-unmanaged">Not managed</td>
+                ) : (
+                  <td className={`${TD} text-right font-semibold tabular-nums ${!r.savingsUnknown && r.monthlySavings ? 'text-green-700' : MUTED}`}>
+                    {r.savingsUnknown ? NOT_PRICED : r.monthlySavings === null || r.monthlySavings === undefined ? '--' : formatMoney(r.monthlySavings, 'USD')}
+                  </td>
+                )}
+                <td className={`${TD} text-right`}>
+                  {next && (
+                    <button
+                      type="button"
+                      onClick={e => {
+                        e.stopPropagation();
+                        if (onRowAction) onRowAction(r, next);
+                        else onSelect(r);
+                      }}
+                      className={next.primary ? BTN_PRIMARY : BTN_SECONDARY}
+                    >
+                      {next.label}
+                    </button>
+                  )}
                 </td>
-              ) : (
-              <td className={`${TD} text-right font-semibold tabular-nums ${STICKY} ${!r.savingsUnknown && r.monthlySavings ? 'text-emerald-700' : MUTED}`}>
-                {r.savingsUnknown
-                  ? NOT_PRICED
-                  : r.monthlySavings === null || r.monthlySavings === undefined
-                    ? '--'
-                    : formatMoney(r.monthlySavings, 'USD')}
-              </td>
-              )}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 };
-
 export default GroupTable;

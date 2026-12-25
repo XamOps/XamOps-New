@@ -46,7 +46,11 @@ describe('CommitmentsView', () => {
     renderWithProviders(<CommitmentsView accountId={7} />, '/autospotting?view=commitments');
     await screen.findByText('Respect RI/SP Commitments');
     await userEvent.click(screen.getByRole('switch'));
-    await userEvent.click(screen.getByRole('button', { name: /Save Settings/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    // A confirm says what will change before anything is saved.
+    expect(screen.getByRole('alertdialog', { name: 'Save these settings?' })).toBeInTheDocument();
+    expect(fx.calls.some(c => c.method === 'PUT')).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(fx.calls.some(c => c.method === 'PUT')).toBe(true));
     const put = fx.calls.find(c => c.method === 'PUT')!;
     expect(put.url).toContain('/api/autospotting/v2/accounts/7/commitments/settings/risp-respect');
@@ -87,7 +91,14 @@ describe('CommitmentsView', () => {
       { match: /\/accounts\/7\/commitments\/settings$/, responses: [{ body: { respectRiSpCommitments: true, riSpUtilizationThreshold: 75 } }] },
     ]);
     renderWithProviders(<CommitmentsView accountId={7} accountLabel="NK8" />, '/autospotting?view=commitments');
-    expect(await screen.findByText('No Reserved Instances or Savings Plans found in this account.')).toBeInTheDocument();
+    expect(await screen.findByTestId('risp-none')).toHaveTextContent('No Reserved Instances or Savings Plans found in this account. Checked 17 Nov 2026, 3:30:00 pm IST.');
+    // The empty tables, the utilization placeholders and the big icons are gone; the Protect settings stay.
+    expect(screen.queryByText('RI Coverage')).not.toBeInTheDocument();
+    expect(screen.queryByText('SP Coverage')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Utilization charts will appear/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No active RI coverage/)).not.toBeInTheDocument();
+    expect(document.querySelector('svg')).toBeNull();
+    expect(screen.getByText('Protect my commitments')).toBeInTheDocument();
     expect(screen.queryByText('Commitment Waste')).not.toBeInTheDocument();
     expect(screen.queryByText(/Unused RIs/)).not.toBeInTheDocument();
     expect(screen.queryByText('AutoSpotting Strategy')).not.toBeInTheDocument();
@@ -99,7 +110,7 @@ describe('CommitmentsView', () => {
       { match: /\/accounts\/7\/commitments\/settings$/, responses: [{ body: { respectRiSpCommitments: true, riSpUtilizationThreshold: 75 } }] },
     ]);
     renderWithProviders(<CommitmentsView accountId={7} accountLabel="NK8" />, '/autospotting?view=commitments');
-    expect(await screen.findByText('No commitments found, so nothing to protect.')).toBeInTheDocument();
+    expect(await screen.findByText('No effect today, because the account has no commitments.')).toBeInTheDocument();
   });
   it('shows no nothing-to-protect note when commitment data is unknown', async () => {
     installFetch([
@@ -107,8 +118,8 @@ describe('CommitmentsView', () => {
       { match: /\/accounts\/7\/commitments\/settings$/, responses: [{ body: { respectRiSpCommitments: true, riSpUtilizationThreshold: 75 } }] },
     ]);
     renderWithProviders(<CommitmentsView accountId={7} accountLabel="NK8" />, '/autospotting?view=commitments');
-    await screen.findByText(/RI\/SP Respect Settings/);
-    expect(screen.queryByText('No commitments found, so nothing to protect.')).not.toBeInTheDocument();
+    await screen.findByText('Protect my commitments');
+    expect(screen.queryByText('No effect today, because the account has no commitments.')).not.toBeInTheDocument();
   });
   it('shows the account name, never N/A', async () => {
     installFetch([

@@ -13,7 +13,7 @@ export type MoneyLabelText = (typeof MONEY_LABELS)[number];
 
 /** A small neutral outlined tag. */
 export const MoneyLabel: React.FC<{ label: MoneyLabelText }> = ({ label }) => (
-  <span className="ml-2 inline-block rounded border border-[rgba(0,0,0,0.12)] bg-white px-1.5 py-0.5 align-middle font-sans text-[10px] font-semibold leading-none tracking-wide text-[rgba(0,0,0,0.6)]">
+  <span className="ml-2 inline-block rounded border border-neutral-200 bg-white px-1.5 py-0.5 align-middle font-sans text-[10px] font-semibold leading-none tracking-wide text-neutral-600">
     {label}
   </span>
 );

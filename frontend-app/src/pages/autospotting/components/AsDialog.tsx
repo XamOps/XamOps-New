@@ -76,14 +76,14 @@ const DrawerView: React.FC<AsDialogProps & { view: DrawerViewValue }> = ({ title
       aria-describedby={summary ? descId : undefined}
       tabIndex={-1}
       data-testid="as-drawer-view"
-      className="flex min-h-0 flex-1 flex-col text-[rgba(0,0,0,0.88)] outline-none"
+      className="flex min-h-0 flex-1 flex-col text-neutral-900 outline-none"
     >
-      <div className="flex-shrink-0 border-b border-[rgba(0,0,0,0.06)] px-6 py-4">
+      <div className="flex-shrink-0 border-b border-neutral-100 px-6 py-4">
         <button
           type="button"
           onClick={onClose}
           disabled={busy}
-          className="-ml-1 mb-2 inline-flex items-center gap-1 rounded-lg px-1 py-0.5 text-[12px] font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 disabled:opacity-50"
+          className="-ml-1 mb-2 inline-flex items-center gap-1 rounded-lg px-1 py-0.5 text-[12px] font-semibold text-neutral-900 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:opacity-50"
         >
           <Icon icon="mdi:arrow-left" width={14} aria-hidden="true" />
           {view.backLabel ?? BACK_TO_DETAILS}
@@ -92,14 +92,14 @@ const DrawerView: React.FC<AsDialogProps & { view: DrawerViewValue }> = ({ title
           {title}
         </h2>
         {summary && (
-          <p id={descId} className="mt-1 text-[13px] text-[rgba(0,0,0,0.55)]">
+          <p id={descId} className="mt-1 text-[13px] text-neutral-600">
             {summary}
           </p>
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5 text-[13px] [overflow-wrap:anywhere]">{children}</div>
       {footer && (
-        <div className="flex flex-shrink-0 flex-wrap items-center justify-end gap-3 border-t border-[rgba(0,0,0,0.06)] bg-[rgba(0,0,0,0.015)] px-6 py-4">
+        <div className="flex flex-shrink-0 flex-wrap items-center justify-end gap-3 border-t border-neutral-100 bg-neutral-50 px-6 py-4">
           {footer}
         </div>
       )}
@@ -153,21 +153,21 @@ const ModalDialog: React.FC<AsDialogProps> = ({ title, summary, onClose, busy, c
         aria-describedby={summary ? descId : undefined}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className="flex max-h-[90vh] flex-col rounded-2xl bg-white text-[rgba(0,0,0,0.88)] shadow-2xl outline-none"
+        className="flex max-h-[90vh] flex-col rounded-2xl bg-white text-neutral-900 shadow-2xl outline-none"
       >
-        <div className="flex-shrink-0 border-b border-[rgba(0,0,0,0.06)] px-6 py-5">
+        <div className="flex-shrink-0 border-b border-neutral-100 px-6 py-5">
           <h2 id={titleId} className="text-[16px] font-bold">
             {title}
           </h2>
           {summary && (
-            <p id={descId} className="mt-1 text-[13px] text-[rgba(0,0,0,0.55)]">
+            <p id={descId} className="mt-1 text-[13px] text-neutral-600">
               {summary}
             </p>
           )}
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-5 text-[13px]">{children}</div>
         {footer && (
-          <div className="flex flex-shrink-0 items-center justify-end gap-3 border-t border-[rgba(0,0,0,0.06)] bg-[rgba(0,0,0,0.015)] px-6 py-4">
+          <div className="flex flex-shrink-0 items-center justify-end gap-3 border-t border-neutral-100 bg-neutral-50 px-6 py-4">
             {footer}
           </div>
         )}

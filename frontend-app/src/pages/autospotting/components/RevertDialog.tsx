@@ -114,14 +114,14 @@ export const RevertDialog: React.FC<RevertDialogProps> = ({
       {flow.outcome && <Outcome outcome={flow.outcome} onViewProgress={onViewProgress} />}
 
       {plan && body && (
-        <div className="text-[13px] text-[rgba(0,0,0,0.88)]">
+        <div className="text-[13px] text-neutral-900">
           {inexact ? (
             <Notice tone="warning" className="mb-4">
               <p className="font-bold">Exact restore is not possible</p>
             </Notice>
           ) : (
             <p className="mb-4 flex items-center gap-1.5">
-              <Icon icon="mdi:check-circle-outline" width={15} aria-hidden="true" className="text-emerald-700" />
+              <Icon icon="mdi:check-circle-outline" width={15} aria-hidden="true" className="text-green-700" />
               <span>Revert restores the saved original configuration exactly.</span>
             </p>
           )}

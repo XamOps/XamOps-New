@@ -648,7 +648,15 @@ export const saveCommitmentSettings = (
 export const getAnalytics = (accountId: number, range: { from?: string; to?: string } = {}): Promise<Analytics> =>
   request('GET', `${V2}/accounts/${accountId}/analytics${query(range)}`);
 /** The Analytics tab aggregates (running instances, interruptions, heatmap, mix, events). */
-export interface InsightsDay { day: string; spot: number; onDemand: number; interruptions: number; rebalance: number }
+export interface InsightsDay {
+  day: string;
+  spot: number;
+  onDemand: number;
+  interruptions: number;
+  rebalance: number;
+  /** Hours the account's groups spent on the fallback configuration that IST day (from the state history). */
+  fallbackHours?: number;
+}
 export interface InsightsHeatEvent { occurredAt: string; eventType: string; outcome: string; instanceId: string | null }
 export interface InsightsHeatCell { instanceType: string; zone: string; interruptions: number; rebalance: number; events?: InsightsHeatEvent[] }
 export interface InsightsMixRow { instanceType: string; lifecycle: string; instanceHours: number }

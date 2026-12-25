@@ -1,122 +1,73 @@
 import React from 'react';
 import { Icon } from '@iconify/react';
-import { CARD, FIELD_LABEL, INPUT } from './theme';
-
+import { BUCKETS, type StateBucket } from './plainState';
+import { INPUT } from './theme';
 export interface FilterValues {
   region: string;
+  /** A plain-state bucket id, or {@link REMOVED_FILTER}. Empty is All. */
   state: string;
-  eligibility: string;
   q: string;
 }
-
-export const EMPTY_FILTERS: FilterValues = { region: '', state: '', eligibility: '', q: '' };
-
-export const STATE_OPTIONS = [
-  'UNMANAGED',
-  'PLANNED',
-  'APPLYING',
-  'ACTIVE',
-  'DEGRADED',
-  'FALLBACK',
-  'PAUSED',
-  'REVERTING',
-  'REVERTED',
-  'FAILED',
-  'LEGACY_UNCONFIRMED',
-];
+export const EMPTY_FILTERS: FilterValues = { region: '', state: '', q: '' };
 /** The State filter value for groups removed from AWS; they are hidden from the table until it is chosen. */
-export const REMOVED_FILTER = 'REMOVED';
-
+export const REMOVED_FILTER = 'removed';
+const VALID = new Set<string>([...BUCKETS.filter(b => b.id !== 'all').map(b => b.id), REMOVED_FILTER]);
+/** A `state` URL value the filter knows; anything else (an old raw state, a typo) is ignored. */
+export const parseStateFilter = (raw: string | null): string => (raw && VALID.has(raw) ? raw : '');
 interface FiltersProps {
   values: FilterValues;
   locations: string[];
   locationLabel: string;
   onChange: (next: FilterValues) => void;
-  /** Groups XamOps managed whose AWS group is gone; a chip applies the "Removed from AWS" filter. */
-  removedCount?: number;
+  /** Rows per bucket, for the counts on the segments. */
+  counts: Record<StateBucket | 'all', number>;
 }
-
-const selectClass = `${INPUT} w-full min-w-[8rem] cursor-pointer appearance-none pr-8`;
-/** A select without native chrome, with the same chevron the app's other filter bars show. */
-const Select: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = ({ children, ...props }) => (
-  <span className="relative">
-    <select {...props} className={selectClass}>
-      {children}
-    </select>
-    <Icon
-      icon="mdi:chevron-down"
-      width={16}
-      aria-hidden="true"
-      className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[rgba(0,0,0,0.55)]"
-    />
-  </span>
-);
-
-/** Filters live in the URL query string so a filtered view can be shared (the page owns the sync). */
-export const Filters: React.FC<FiltersProps> = ({ values, locations, locationLabel, onChange, removedCount = 0 }) => {
+/**
+ * The Groups tab filter: five plain states with counts (All, Saving, Needs attention, Starting, Not managed, Not
+ * supported), "Removed from AWS" when there are such groups, a region select and search. In the URL query string.
+ */
+export const Filters: React.FC<FiltersProps> = ({ values, locations, locationLabel, onChange, counts }) => {
   const set = (patch: Partial<FilterValues>) => onChange({ ...values, ...patch });
+  const current = values.state || 'all';
+  const segs = [...BUCKETS, ...(counts.removed > 0 ? [{ id: 'removed' as const, label: 'Removed from AWS' }] : [])];
   return (
-    <div role="search" className={`${CARD} mb-5 flex flex-wrap items-end gap-4 px-4 py-3`}>
-      <label className="flex flex-col gap-1">
-        <span className={FIELD_LABEL}>{locationLabel}</span>
-        <Select value={values.region} onChange={e => set({ region: e.target.value })}>
+    <div role="search" className="mb-4 flex flex-wrap items-center gap-3">
+      <div role="group" aria-label="State" className="inline-flex overflow-hidden rounded-md border border-neutral-300 bg-white">
+        {segs.map(b => {
+          const n = counts[b.id as StateBucket | 'all'] ?? 0;
+          const on = current === b.id;
+          return (
+            <button
+              key={b.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => set({ state: b.id === 'all' ? '' : b.id })}
+              className={`h-9 border-r border-neutral-200 px-3 text-[13px] font-semibold last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-900 ${
+                on ? 'bg-neutral-900 text-white' : 'text-neutral-900 hover:bg-neutral-100'
+              }`}
+            >
+              {b.label} <span className={on ? 'text-neutral-300' : 'text-neutral-500'}>{n}</span>
+            </button>
+          );
+        })}
+      </div>
+      <label className="flex items-center gap-2 text-[12px] font-medium text-neutral-600">
+        {locationLabel}
+        <select value={values.region} onChange={e => set({ region: e.target.value })} className={`${INPUT} h-9 cursor-pointer py-0`}>
           <option value="">All</option>
           {locations.map(l => (
             <option key={l} value={l}>
               {l}
             </option>
           ))}
-        </Select>
+        </select>
       </label>
-      <label className="flex flex-col gap-1">
-        <span className={FIELD_LABEL}>State</span>
-        <Select value={values.state} onChange={e => set({ state: e.target.value })}>
-          <option value="">All</option>
-          {STATE_OPTIONS.map(s => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-          <option value={REMOVED_FILTER}>Removed from AWS</option>
-        </Select>
-      </label>
-      {removedCount > 0 && (
-        <button
-          type="button"
-          aria-pressed={values.state === REMOVED_FILTER}
-          onClick={() => set({ state: values.state === REMOVED_FILTER ? '' : REMOVED_FILTER })}
-          className="mb-0.5 rounded-full border border-[rgba(0,0,0,0.12)] bg-white px-3 py-1 text-[12px] font-semibold text-[rgba(0,0,0,0.7)] hover:bg-[rgba(0,0,0,0.03)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 aria-pressed:border-indigo-300 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-700"
-        >
-          {`Removed from AWS (${removedCount})`}
-        </button>
-      )}
-      <label className="flex flex-col gap-1">
-        <span className={FIELD_LABEL}>Eligibility</span>
-        <Select value={values.eligibility} onChange={e => set({ eligibility: e.target.value })}>
-          <option value="">All</option>
-          <option value="eligible">Eligible</option>
-          <option value="ineligible">Ineligible</option>
-        </Select>
-      </label>
-      <label className="flex flex-col gap-1 md:ml-auto">
-        <span className={FIELD_LABEL}>Search</span>
-        <span className="relative">
-          <Icon
-            icon="mdi:magnify"
-            width={14}
-            aria-hidden="true"
-            className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[rgba(0,0,0,0.45)]"
-          />
-          <input
-            type="search"
-            className={`${INPUT} w-56 pl-7`}
-            value={values.q}
-            onChange={e => set({ q: e.target.value })}
-          />
-        </span>
+      <label className="relative ml-auto">
+        <span className="sr-only">Search</span>
+        <Icon icon="mdi:magnify" width={14} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-500" />
+        <input type="search" placeholder="Search groups" className={`${INPUT} h-9 w-56 py-0 pl-8`} value={values.q} onChange={e => set({ q: e.target.value })} />
       </label>
     </div>
   );
 };
-
 export default Filters;
