@@ -57,7 +57,8 @@ public final class WaitRolloutStep extends AwsStep {
         if (!program.compensation() && attemptsExhausted()) {
             // PD-34: after the planned handoff attempts of this operation, stop. Abandoned recipients are not Spot
             // capacity failures, so the rollout's own Spot rule would wait forever (live test 2026-12-24).
-            return failed(ErrorKind.CONFLICT, com.xammer.cloud.service.autospotting.aws.stateful.HandoffCodes.ATTEMPTS_EXHAUSTED,
+            // VALIDATION, not CONFLICT: the error policy parks a CONFLICT as FOREIGN_CHANGE and never compensates.
+            return failed(ErrorKind.VALIDATION, com.xammer.cloud.service.autospotting.aws.stateful.HandoffCodes.ATTEMPTS_EXHAUSTED,
                     "The stateful handoffs of this operation failed " + services.statefulProperties().maxPlannedHandoffAttempts()
                             + " times, so the conversion was stopped and is being undone. The data volumes stayed with their instances.");
         }

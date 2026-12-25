@@ -134,6 +134,12 @@ class StatefulProgramAndLeaseTest {
         var o = step.execute(ctx(mock(LeaseHandle.class)));
         assertThat(o).isInstanceOf(com.xammer.cloud.service.autospotting.spi.StepOutcome.Failed.class);
         assertThat(((com.xammer.cloud.service.autospotting.spi.StepOutcome.Failed) o).code()).isEqualTo(HandoffCodes.ATTEMPTS_EXHAUSTED);
+        // VALIDATION compensates (ErrorPolicy); CONFLICT would park the op as FOREIGN_CHANGE for ever (live test 2026-12-25).
+        assertThat(((com.xammer.cloud.service.autospotting.spi.StepOutcome.Failed) o).kind())
+                .isEqualTo(com.xammer.cloud.service.autospotting.spi.ErrorKind.VALIDATION);
+        assertThat(com.xammer.cloud.service.autospotting.core.ops.ErrorPolicy.decide(
+                (com.xammer.cloud.service.autospotting.spi.StepOutcome.Failed) o, 1).move())
+                .isEqualTo(com.xammer.cloud.service.autospotting.core.ops.ErrorPolicy.Move.COMPENSATE);
     }
 
     @Test

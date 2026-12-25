@@ -357,6 +357,19 @@ final class HandoffSteps {
                 ctx.leaseHandle().assertHeld(ctx.callTimeout());
                 SsmCommands.Result r = env.ssm().run(invocation(env, "probe", ctx.idempotencyToken(), n,
                         env.slot().generation(), false, probe), probe);
+                // A new instance is Online in Systems Manager before its user data has written the hook scripts
+                // (live test 2026-12-24): probe again until the recipient wait ends. Each probe is read-only and gets its own
+                // derived token, so a retry is a new command and not the finished one found again.
+                int retry = 0;
+                while (!r.success() && r.exitCode() != null && r.exitCode() == StatefulDocument.EXIT_HOOK_MISSING
+                        && env.clock.instant().isBefore(waitEnd) && remaining(env).compareTo(Duration.ofSeconds(30)) > 0) {
+                    env.heartbeat();
+                    env.sleeper.sleep(env.props.ssmPollInterval().multipliedBy(5));
+                    ctx.leaseHandle().assertHeld(ctx.callTimeout());
+                    r = env.ssm().run(invocation(env, "probe", java.util.UUID.nameUUIDFromBytes((ctx.idempotencyToken() + "-probe-" + (++retry))
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString(), n,
+                            env.slot().generation(), false, probe), probe);
+                }
                 if (!r.success()) {
                     return abandon(r.exitCode() != null && r.exitCode() == StatefulDocument.EXIT_HOOK_MISSING
                             ? "STATEFUL_HOOK_SCRIPT_MISSING" : HandoffCodes.ABANDONED_UNREACHABLE,

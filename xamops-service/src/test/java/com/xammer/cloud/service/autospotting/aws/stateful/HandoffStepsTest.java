@@ -232,6 +232,40 @@ class HandoffStepsTest {
     }
 
     @Test
+    void aRecipientWhoseHookScriptsAreNotWrittenYetIsProbedAgainWithANewTokenUntilTheyAppear() {
+        // Live test 2026-12-24: the SSM agent is Online before the user data has written /opt/xamops/hooks.
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "CLAIM", null, "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.AVAILABLE, null, 4));
+        when(f.aws.describeInstanceInformationForHandoff(any())).thenReturn(
+                software.amazon.awssdk.services.ssm.model.DescribeInstanceInformationResponse.builder().instanceInformationList(
+                        software.amazon.awssdk.services.ssm.model.InstanceInformation.builder().instanceId("i-new").pingStatus("Online").build()).build());
+        ssmAnswers(f, "Failed", StatefulDocument.EXIT_HOOK_MISSING);
+        when(f.aws.getCommandInvocation(any(software.amazon.awssdk.services.ssm.model.GetCommandInvocationRequest.class)))
+                .thenReturn(GetCommandInvocationResponse.builder().status("Failed").responseCode(StatefulDocument.EXIT_HOOK_MISSING).build())
+                .thenReturn(GetCommandInvocationResponse.builder().status("Failed").responseCode(StatefulDocument.EXIT_HOOK_MISSING).build())
+                .thenReturn(GetCommandInvocationResponse.builder().status("Success").responseCode(0).build());
+        StepOutcome o = new HandoffSteps.CheckParties(f.env).execute(f.ctx(1));
+        assertThat(o).isInstanceOf(StepOutcome.Done.class);
+        org.mockito.ArgumentCaptor<SendCommandRequest> cap = org.mockito.ArgumentCaptor.forClass(SendCommandRequest.class);
+        verify(f.aws, Mockito.times(3)).sendCommand(cap.capture());
+        assertThat(cap.getAllValues().stream().map(r -> r.parameters().get("Token").get(0)).distinct().count()).isEqualTo(3);
+        assertThat(cap.getAllValues()).allSatisfy(r -> assertThat(r.parameters().get("Token").get(0)).matches("^[0-9a-f-]{36}$"));
+    }
+
+    @Test
+    void aRecipientThatNeverGetsItsHookScriptsIsAbandonedWhenTheRecipientWaitEnds() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "CLAIM", null, "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.AVAILABLE, null, 4));
+        when(f.aws.describeInstanceInformationForHandoff(any())).thenReturn(
+                software.amazon.awssdk.services.ssm.model.DescribeInstanceInformationResponse.builder().instanceInformationList(
+                        software.amazon.awssdk.services.ssm.model.InstanceInformation.builder().instanceId("i-new").pingStatus("Online").build()).build());
+        ssmAnswers(f, "Failed", StatefulDocument.EXIT_HOOK_MISSING);
+        StepOutcome o = new HandoffSteps.CheckParties(f.env).execute(f.ctx(1));
+        assertThat(((StepOutcome.Failed) o).code()).isEqualTo("STATEFUL_HOOK_SCRIPT_MISSING");
+        verify(f.aws, never()).attachVolume(any(AttachVolumeRequest.class));
+    }
+
+    @Test
     void completeHookIsDoneWhenTheInstanceAlreadyLeftTheWaitState() {
         EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "CLAIM", null, "i-new", EnvFixture.SLOT),
                 EnvFixture.slot(SlotState.ATTACHED, "i-new", 4));
