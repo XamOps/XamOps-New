@@ -14,7 +14,7 @@ func TestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.BaseURL != DefaultBaseURL || c.MaxItems != 50 || c.MaxResponseBytes != 49152 || c.Timeout.Seconds() != 30 {
+	if c.BaseURL != DefaultBaseURL || c.MaxItems != 50 || c.MaxResponseBytes != 16384 || c.Timeout.Seconds() != 30 {
 		t.Fatalf("bad defaults: %+v", c)
 	}
 	if strings.Join(c.Groups, ",") != "shared,ops,finops,secops" {
@@ -89,5 +89,14 @@ func TestLimits(t *testing.T) {
 	}
 	if _, err := Load(envOf(map[string]string{"XAMOPS_MCP_TIMEOUT": "abc"}), nil); err == nil {
 		t.Fatal("bad timeout")
+	}
+}
+func TestResponseBytesDefaultAndOverride(t *testing.T) {
+	if DefaultMaxResponseBytes != 16384 {
+		t.Fatalf("default = %d", DefaultMaxResponseBytes)
+	}
+	c, _ := Load(envOf(map[string]string{"XAMOPS_MCP_MAX_RESPONSE_BYTES": "65536"}), nil)
+	if c.MaxResponseBytes != 65536 {
+		t.Fatalf("override = %d", c.MaxResponseBytes)
 	}
 }

@@ -241,7 +241,7 @@ func TestSessionCookieFileIsReReadPerRequest(t *testing.T) {
 		}
 	}
 	write("JSESSIONID=one")
-	cfg := config.Config{BaseURL: srv.URL, CookieFile: f, Groups: []string{"shared"}, MaxItems: 50, MaxResponseBytes: 49152, Timeout: config.DefaultTimeout}
+	cfg := config.Config{BaseURL: srv.URL, CookieFile: f, Groups: []string{"shared"}, MaxItems: 50, MaxResponseBytes: 16384, Timeout: config.DefaultTimeout}
 	spec := sharedSpecs[0]
 	h := spec.Handler(cfg, gateway.New(cfg), audit.New(&bytes.Buffer{}))
 	req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: spec.Name}}

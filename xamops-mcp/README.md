@@ -38,7 +38,7 @@ Check it works without a gateway: `bash scripts/smoke-stdio.sh` builds the binar
 | `XAMOPS_MCP_USER_LABEL` | none | Free-text label written to each audit line. |
 | `XAMOPS_MCP_TIMEOUT` | `30s` | Per-request timeout (Go duration). |
 | `XAMOPS_MCP_MAX_ITEMS` | `50` | Default cap on array items per result. |
-| `XAMOPS_MCP_MAX_RESPONSE_BYTES` | `49152` | Cap on JSON text per result (ceiling 262144). |
+| `XAMOPS_MCP_MAX_RESPONSE_BYTES` | `16384` | Cap on JSON text per result (ceiling 262144). |
 
 Cookie precedence: `XAMOPS_COOKIE_FILE`, then `XAMOPS_COOKIE`, then `XAMOPS_SESSION_COOKIE`.
 
@@ -120,7 +120,7 @@ All tools are GET only. `*` marks a required argument. Every tool also accepts a
 ## Response limits
 
 - Arrays are capped at 50 items (`XAMOPS_MCP_MAX_ITEMS`; per call `maxItems` up to 200).
-- Each result is capped at 48 KiB of JSON text (`XAMOPS_MCP_MAX_RESPONSE_BYTES`, ceiling 256 KiB). The gateway body read cap is 8 MiB and `size` is capped at 100.
+- Each result is capped at 16 KiB (about 4k tokens) of JSON text (`XAMOPS_MCP_MAX_RESPONSE_BYTES`, ceiling 256 KiB). The gateway body read cap is 8 MiB and `size` is capped at 100.
 - Truncation is explicit: the result carries `_mcp: {truncated, totalItems, returnedItems, hint}`.
 - Keys matching `externalId|secret|password|token|apiKey|accessKey|privateKey|credential|masterKey` (case-insensitive) are dropped from every response.
 

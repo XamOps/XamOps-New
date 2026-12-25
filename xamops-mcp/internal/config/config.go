@@ -16,7 +16,7 @@ import (
 const (
 	DefaultBaseURL          = "https://live.xamops.com"
 	DefaultMaxItems         = 50
-	DefaultMaxResponseBytes = 49152
+	DefaultMaxResponseBytes = 16384
 	MaxResponseBytesCeiling = 262144
 	DefaultTimeout          = 30 * time.Second
 	redacted                = "[redacted]"
