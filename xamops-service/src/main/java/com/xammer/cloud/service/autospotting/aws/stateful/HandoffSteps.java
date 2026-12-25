@@ -1239,43 +1239,61 @@ final class HandoffSteps {
                 return done("{\"skipped\":\"donor_not_running\"}");
             }
             int registered = 0;
-            List<String> notInSession = List.of();
+            List<String> all;
             try {
-            List<String> all = targetGroups(env);
+                all = targetGroups(env);
+            } catch (software.amazon.awssdk.core.exception.SdkException e) {
+                String code = fail(e).code();
+                env.fencedWrite(ctx.leaseHandle(), () -> env.audit.handoff("DONOR_REJOIN_FAILED", env.row(), env.groupName, code,
+                        "{\"donor\":\"" + d + "\",\"reason\":\"target_groups_unreadable\",\"registered\":0}"));
+                return done("{\"rejoin\":\"not_done\",\"reason\":\"" + code + "\",\"registered\":0}");
+            }
             List<String> inScope = writable(env, all);
             // Round-2 review #3: a target group the session may not write is not skipped silently (DRAIN_DONOR audits
             // the same case): the donor stays out of it, which an operator must see.
-            notInSession = all.stream().filter(tg -> !inScope.contains(tg)).toList();
-            if (!notInSession.isEmpty()) {
-                String list = notInSession.stream().map(s -> "\"" + s + "\"").collect(java.util.stream.Collectors.joining(","));
-                env.fencedWrite(ctx.leaseHandle(), () -> env.audit.handoff("DONOR_REJOIN_FAILED", env.row(), env.groupName, null,
-                        "{\"donor\":\"" + d + "\",\"reason\":\"target_group_not_in_session\",\"targetGroups\":[" + list + "]}"));
-            }
+            List<String> notInSession = all.stream().filter(tg -> !inScope.contains(tg)).toList();
+            // Round-2 review #5: one target group's error does not stop the others; the audit has the real count and the
+            // failed ARNs. The step still ends Done so the compensation reaches COMPLETE_HOOK (review #5).
+            List<String> failed = new java.util.ArrayList<>();
+            String lastCode = null;
             for (String tg : inScope) {
-                var regs = registrations(env, tg, d);
-                // A draining or absent target is not serving: register it again (ELB accepts RegisterTargets while a
-                // target drains). Review #1: a draining donor used to count as joined and was left out for good.
-                if (regs.stream().anyMatch(r -> r.targetHealth() != null && SERVING.contains(r.targetHealth().stateAsString()))) {
-                    continue;
+                try {
+                    var regs = registrations(env, tg, d);
+                    // A draining or absent target is not serving: register it again (ELB accepts RegisterTargets while a
+                    // target drains). Review #1: a draining donor used to count as joined and was left out for good.
+                    if (regs.stream().anyMatch(r -> r.targetHealth() != null && SERVING.contains(r.targetHealth().stateAsString()))) {
+                        continue;
+                    }
+                    var targets = regs.isEmpty()
+                            ? List.of(software.amazon.awssdk.services.elasticloadbalancingv2.model.TargetDescription.builder().id(d).build())
+                            : regs.stream().map(r -> r.target()).toList();
+                    ctx.leaseHandle().assertHeld(ctx.callTimeout());
+                    env.aws.registerTargets(software.amazon.awssdk.services.elasticloadbalancingv2.model.RegisterTargetsRequest.builder()
+                            .targetGroupArn(tg).targets(targets).build());
+                    registered++;
+                } catch (software.amazon.awssdk.core.exception.SdkException e) {
+                    failed.add(tg);
+                    lastCode = fail(e).code();
                 }
-                var targets = regs.isEmpty()
-                        ? List.of(software.amazon.awssdk.services.elasticloadbalancingv2.model.TargetDescription.builder().id(d).build())
-                        : regs.stream().map(r -> r.target()).toList();
-                ctx.leaseHandle().assertHeld(ctx.callTimeout());
-                env.aws.registerTargets(software.amazon.awssdk.services.elasticloadbalancingv2.model.RegisterTargetsRequest.builder()
-                        .targetGroupArn(tg).targets(targets).build());
-                registered++;
             }
-            } catch (software.amazon.awssdk.core.exception.SdkException e) {
-                // Review #5: availability only. Record it and let the compensation go on to answer the recipient's hook.
-                String code = fail(e).code();
+            if (!notInSession.isEmpty() || !failed.isEmpty()) {
+                String code = lastCode;
+                int ok = registered;
                 env.fencedWrite(ctx.leaseHandle(), () -> env.audit.handoff("DONOR_REJOIN_FAILED", env.row(), env.groupName, code,
-                        "{\"donor\":\"" + d + "\",\"registered\":" + 0 + "}"));
-                return done("{\"rejoin\":\"not_done\",\"reason\":\"" + code + "\"}");
+                        "{\"donor\":\"" + d + "\",\"reason\":\"" + (notInSession.isEmpty() ? "register_failed"
+                                : failed.isEmpty() ? "target_group_not_in_session" : "target_group_not_in_session,register_failed")
+                                + "\",\"registered\":" + ok + ",\"failedTargetGroups\":" + arns(failed)
+                                + ",\"notInSession\":" + arns(notInSession) + "}"));
+                return done("{\"registered\":" + registered + ",\"rejoin\":\"not_done\",\"failed\":" + failed.size()
+                        + ",\"notInSession\":" + notInSession.size() + (code == null ? "" : ",\"reason\":\"" + code + "\"") + "}");
             }
-            return done("{\"registered\":" + registered + (notInSession.isEmpty() ? ""
-                    : ",\"rejoin\":\"not_done\",\"notInSession\":" + notInSession.size()) + "}");
+            return done("{\"registered\":" + registered + "}");
         }
+
+        private static String arns(List<String> list) {
+            return list.stream().map(s -> "\"" + s + "\"").collect(java.util.stream.Collectors.joining(",", "[", "]"));
+        }
+
         @Override
         StepOutcome doProbe(StepContext ctx) {
             return notYet();

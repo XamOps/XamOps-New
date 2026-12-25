@@ -467,6 +467,30 @@ class HandoffStepsTest {
     }
 
     @Test
+    void aRegisterErrorOnOneTargetGroupDoesNotStopTheOthersAndTheAuditHasTheRealCount() {
+        // Round-2 review #5: two target groups, the first fails, the second still gets the donor back.
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        String tg2 = "arn:aws:elasticloadbalancing:ap-south-1:7:targetgroup/api/2";
+        when(f.aws.describeGroupsForHandoff(any())).thenReturn(software.amazon.awssdk.services.autoscaling.model.DescribeAutoScalingGroupsResponse
+                .builder().autoScalingGroups(software.amazon.awssdk.services.autoscaling.model.AutoScalingGroup.builder()
+                        .autoScalingGroupName("web-asg").targetGroupARNs(TG, tg2).build()).build());
+        when(f.aws.targetGroupArns()).thenReturn(List.of(TG, tg2));
+        when(f.aws.describeTargetHealth(any())).thenReturn(health("draining"));
+        when(f.aws.registerTargets(any()))
+                .thenThrow(software.amazon.awssdk.awscore.exception.AwsServiceException.builder().awsErrorDetails(
+                        software.amazon.awssdk.awscore.exception.AwsErrorDetails.builder().errorCode("Throttling").build()).build())
+                .thenReturn(software.amazon.awssdk.services.elasticloadbalancingv2.model.RegisterTargetsResponse.builder().build());
+        StepOutcome o = new HandoffSteps.RejoinDonor(f.env).execute(f.ctx(101));
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("\"registered\":1").contains("\"failed\":1");
+        verify(f.aws, org.mockito.Mockito.times(2)).registerTargets(any());
+        verify(f.audit).handoff(org.mockito.ArgumentMatchers.eq("DONOR_REJOIN_FAILED"), any(), any(),
+                org.mockito.ArgumentMatchers.eq("AWS_THROTTLING"),
+                org.mockito.ArgumentMatchers.argThat(s -> s.contains("\"registered\":1") && s.contains(TG) && !s.contains("notInSession\":[\"")));
+    }
+
+    @Test
     void aDonorAlreadyServingIsNotRegisteredTwice() {
         EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
                 EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
