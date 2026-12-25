@@ -18,6 +18,15 @@ const css = `
 @keyframes xcv-r{50%{transform:translateX(1.5px)}}
 @keyframes xcv-d{50%{transform:scale(1.55)}}
 @keyframes xcv-p{from{opacity:.9;transform:scale(.45)}to{opacity:0;transform:scale(1.7)}}
+.xai-cv[data-ambient][data-state=idle] .l{animation:xcv-al 5s ease-in-out infinite}
+.xai-cv[data-ambient][data-state=idle] .r{animation:xcv-ar 5s ease-in-out infinite}
+.xai-cv[data-ambient][data-state=idle] .d{animation:xcv-ad 5s ease-in-out infinite}
+.xai-cv-host:hover .xai-cv[data-state=idle] .l,.xai-cv-host:focus-visible .xai-cv[data-state=idle] .l{animation:xcv-l 1.2s ease-in-out infinite}
+.xai-cv-host:hover .xai-cv[data-state=idle] .r,.xai-cv-host:focus-visible .xai-cv[data-state=idle] .r{animation:xcv-r 1.2s ease-in-out infinite}
+.xai-cv-host:hover .xai-cv[data-state=idle] .d,.xai-cv-host:focus-visible .xai-cv[data-state=idle] .d{animation:xcv-d 1.2s ease-in-out infinite}
+@keyframes xcv-al{0%,76%,100%{transform:none}84%{transform:translateX(-1.5px)}}
+@keyframes xcv-ar{0%,76%,100%{transform:none}84%{transform:translateX(1.5px)}}
+@keyframes xcv-ad{0%,76%,100%{transform:none}84%{transform:scale(1.55)}}
 @media(prefers-reduced-motion:reduce){.xai-cv *{animation:none!important}.xai-cv[data-state=thinking] .d{transform:scale(1.55)}}
 `;
 
@@ -30,6 +39,11 @@ interface XamAiMarkProps {
   className?: string;
   /** Give a title when the mark stands alone; leave it out when a visible label sits next to it. */
   title?: string;
+  /**
+   * Idle only: the chevrons open and the dot pulses once every 5 seconds, so the entry point reads as live.
+   * Separately, any parent with the class `xai-cv-host` plays the thinking motion on hover and keyboard focus.
+   */
+  ambient?: boolean;
 }
 
 /** XamAI "Converge" mark. Draws in currentColor; set --xai-accent on a parent to change the highlight. */
@@ -39,10 +53,12 @@ const XamAiMark: React.FC<XamAiMarkProps> = ({
   strokeWidth = 1.75,
   className,
   title,
+  ambient = false,
 }) => (
   <svg
     className={className ? `xai-cv ${className}` : 'xai-cv'}
     data-state={state}
+    data-ambient={ambient ? '' : undefined}
     viewBox="0 0 24 24"
     width={size}
     height={size}
@@ -57,10 +73,10 @@ const XamAiMark: React.FC<XamAiMarkProps> = ({
     focusable="false"
   >
     <style>{css}</style>
-    <path className="l" d="M4 5.5 9.5 12 4 18.5" />
-    <path className="r" d="M20 5.5 14.5 12 20 18.5" />
+    <path className="l" d="M3.5 5.5 9 12 3.5 18.5" />
+    <path className="r" d="M20.5 5.5 15 12 20.5 18.5" />
     <circle className="p" cx="12" cy="12" r="4" />
-    <circle className="d" cx="12" cy="12" r="1.3" />
+    <circle className="d" cx="12" cy="12" r="1.6" />
   </svg>
 );
 

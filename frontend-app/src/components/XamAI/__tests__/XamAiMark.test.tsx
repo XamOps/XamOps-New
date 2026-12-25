@@ -12,6 +12,13 @@ describe('XamAiMark', () => {
     expect(container.querySelector('svg')!.getAttribute('role')).toBe('img');
   });
 
+  it('marks itself ambient only when asked', () => {
+    const { container, rerender } = render(<XamAiMark />);
+    expect(container.querySelector('svg')!.hasAttribute('data-ambient')).toBe(false);
+    rerender(<XamAiMark ambient />);
+    expect(container.querySelector('svg')!.hasAttribute('data-ambient')).toBe(true);
+  });
+
   it('thinks while busy, shows done, then returns to idle', () => {
     vi.useFakeTimers();
     const { result, rerender } = renderHook(({ busy }) => useXamAiMarkState(busy), { initialProps: { busy: false } });

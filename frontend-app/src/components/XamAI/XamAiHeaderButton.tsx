@@ -24,14 +24,15 @@ const XamAiHeaderButton: React.FC<{ dark: boolean }> = ({ dark }) => {
     <button
       type="button"
       onClick={toggle}
-      className={`${base} ${open ? active : idle} relative`}
+      className={`${base} ${open ? active : idle} relative xai-cv-host`}
       aria-label={unread ? 'XamAI assistant, new support reply' : 'XamAI assistant'}
       aria-pressed={open}
       aria-keyshortcuts={isMac ? 'Meta+J' : 'Control+J'}
       title={`XamAI (${shortcut})`}
     >
-      {/* Thinks while an answer is on its way, so progress shows even with the drawer closed. */}
-      <XamAiMark state={markState} size={15} strokeWidth={1.75} />
+      {/* Thinks while an answer is on its way, so progress shows even with the drawer closed.
+          While the drawer is closed it also pulses every few seconds, and it moves on hover or focus. */}
+      <XamAiMark state={markState} size={15} strokeWidth={1.75} ambient={!open} />
       <span>XamAI</span>
       {unread && (
         <span className={`absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-rose-500 ${dark ? 'border border-[#1f1f1f]' : 'border border-white'}`} />
