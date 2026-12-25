@@ -1182,7 +1182,9 @@ final class HandoffSteps {
         /** Why the donor must be fenced now (an active interruption handoff names it, or EC2 is stopping it), or null. */
         private String interruptedOrLeaving(String donor) {
             boolean interrupted = env.store.activeHandoffs(env.groupId).stream()
-                    .anyMatch(h -> h.trigger() == Trigger.INTERRUPTION && donor.equals(h.donorInstanceId()));
+                    .anyMatch(h -> h.trigger() == Trigger.INTERRUPTION && donor.equals(h.donorInstanceId()))
+                    // Round-2 review #6: also a notice only recorded (RECORD_ONLY), which leaves no active row.
+                    || env.store.interruptionNoticed(env.groupId, donor, env.row().createdAt().minus(InterruptionBudget.NOTICE));
             if (interrupted) {
                 return "interruption";
             }

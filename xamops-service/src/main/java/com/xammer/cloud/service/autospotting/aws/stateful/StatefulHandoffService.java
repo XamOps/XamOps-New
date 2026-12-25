@@ -90,6 +90,11 @@ public class StatefulHandoffService implements StatefulEventSink {
             boolean background = e.kind() == StatefulEvent.Kind.INTERRUPTION || e.kind() == StatefulEvent.Kind.REBALANCE;
             if (e.engaged()) {
                 if (background && props.engagedBackgroundBehavior() == StatefulProperties.EngagedBackground.RECORD_ONLY) {
+                    if (e.kind() == StatefulEvent.Kind.INTERRUPTION) {
+                        // Round-2 review #6: nothing is done, but the notice is recorded (a finished row, decision
+                        // RECORDED) so a planned MOVE draining this donor stops waiting and fences at once.
+                        store.insertHandoff(recorded(row(e)));
+                    }
                     return false;
                 }
                 if (!background) {
@@ -115,6 +120,18 @@ public class StatefulHandoffService implements StatefulEventSink {
             return false;
         }
     }
+
+    /** {@code r} as a finished record of a notice that was not acted on (RECORD_ONLY), under its own key. */
+    public static HandoffRow recorded(HandoffRow r) {
+        String key = ("sfi-rec:" + r.eventId());
+        key = key.length() > 64 ? key.substring(0, 64) : key;
+        return new HandoffRow(r.id(), r.groupId(), r.cloudAccountId(), null, r.trigger(), RECORDED, null, r.donorInstanceId(), null,
+                null, null, r.eventId(), null, key, HandoffStatus.SUCCEEDED, "FORWARD", 0, null, null, null, "SYSTEM",
+                r.eventTime(), r.deadlineAt(), r.createdAt(), r.updatedAt(), r.createdAt(), 0L);
+    }
+
+    /** The decision of a handoff row that only records a notice (RECORD_ONLY); no step ever runs for it. */
+    public static final String RECORDED = "RECORDED";
 
     /** Complete the action at once with the configured default result (engaged-hook-behavior=COMPLETE_WITH_DEFAULT). */
     private void completeWithDefault(StatefulEvent e) {

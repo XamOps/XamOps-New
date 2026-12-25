@@ -248,7 +248,7 @@ public class StatefulStore {
     /** When the newest interruption or rebalance handoff row of {@code instanceId} in the group was created. */
     public Optional<Instant> lastEventAt(UUID groupId, String instanceId) {
         return jdbc.query("SELECT MAX(created_at) FROM spot_stateful_handoff WHERE group_id = ? AND donor_instance_id = ?"
-                        + " AND trigger IN ('INTERRUPTION','REBALANCE')",
+                        + " AND trigger IN ('INTERRUPTION','REBALANCE') AND decision IS DISTINCT FROM 'RECORDED'",
                 rs -> rs.next() && rs.getTimestamp(1) != null ? Optional.of(rs.getTimestamp(1).toInstant()) : Optional.<Instant>empty(),
                 groupId, instanceId);
     }
@@ -293,6 +293,16 @@ public class StatefulStore {
                 + " AND o.phase = 'COMPENSATING' AND (o.status = 'SUCCEEDED' OR (o.status = 'CANCELLED' AND EXISTS ("
                 + " SELECT 1 FROM spot_operation r WHERE r.id = o.preempted_by_op AND r.kind = 'REVERT'"
                 + " AND r.status = 'SUCCEEDED'))))", Boolean.class, handoffId));
+    }
+
+    /**
+     * Whether a Spot interruption notice for {@code instanceId} arrived since {@code since}: an INTERRUPTION handoff
+     * (any status), including one only RECORDED because the account switch or freeze is engaged (round-2 review #6).
+     */
+    public boolean interruptionNoticed(UUID groupId, String instanceId, Instant since) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM spot_stateful_handoff WHERE group_id = ?"
+                + " AND trigger = 'INTERRUPTION' AND donor_instance_id = ? AND created_at >= ?)", Boolean.class,
+                groupId, instanceId, Timestamp.from(since)));
     }
 
     public void markGroupActionApplied(UUID handoffId) {

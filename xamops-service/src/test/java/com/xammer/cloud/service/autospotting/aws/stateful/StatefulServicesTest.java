@@ -147,7 +147,16 @@ class StatefulServicesTest {
         when(store.optIn(GROUP)).thenReturn(Optional.of(optIn(OptInState.ACTIVE)));
         assertThat(svc.handle(event(StatefulEvent.Kind.LAUNCH_HOOK, true))).isTrue();
         assertThat(svc.handle(event(StatefulEvent.Kind.INTERRUPTION, true))).isFalse();
-        verify(store, never()).insertHandoff(any());
+        // Round-2 review #6: RECORD_ONLY acts on nothing but records the notice, as a finished row with no steps.
+        ArgumentCaptor<HandoffRow> cap = ArgumentCaptor.forClass(HandoffRow.class);
+        verify(store).insertHandoff(cap.capture());
+        assertThat(cap.getValue().trigger()).isEqualTo(Trigger.INTERRUPTION);
+        assertThat(cap.getValue().decision()).isEqualTo(StatefulHandoffService.RECORDED);
+        assertThat(cap.getValue().status()).isEqualTo(StatefulRecords.HandoffStatus.SUCCEEDED);
+        assertThat(cap.getValue().idempotencyKey()).startsWith("sfi-rec:");
+        verify(runner, never()).run(any());
+        assertThat(svc.handle(event(StatefulEvent.Kind.REBALANCE, true))).isFalse();
+        verify(store, org.mockito.Mockito.times(1)).insertHandoff(any());
     }
 
     // ---- reconciler ------------------------------------------------------------------------------

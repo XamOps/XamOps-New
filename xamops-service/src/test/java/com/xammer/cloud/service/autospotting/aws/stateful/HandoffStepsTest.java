@@ -339,6 +339,22 @@ class HandoffStepsTest {
     }
 
     @Test
+    void aNoticeOnlyRecordedUnderRecordOnlyAlsoEndsTheDrainWait() {
+        // Round-2 review #6: with the switch engaged and RECORD_ONLY there is no active interruption row.
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        volumeIs(f, volume("in-use", "i-donor", false));
+        oneTargetGroup(f, "300");
+        when(f.aws.describeTargetHealth(any())).thenReturn(health("healthy"), health("draining"));
+        when(f.store.interruptionNoticed(org.mockito.ArgumentMatchers.eq(EnvFixture.GROUP), org.mockito.ArgumentMatchers.eq("i-donor"), any()))
+                .thenReturn(true);
+        StepOutcome o = new HandoffSteps.DrainDonor(f.env, true).execute(f.ctx(2));
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("\"cutShort\":\"interruption\"");
+        assertThat(f.now.get()).isEqualTo(EnvFixture.T0);
+    }
+
+    @Test
     void aDonorThatEc2IsStoppingEndsTheDrainWait() {
         EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
                 EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));

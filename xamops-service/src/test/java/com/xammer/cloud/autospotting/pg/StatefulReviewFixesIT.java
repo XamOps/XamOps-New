@@ -47,6 +47,29 @@ class StatefulReviewFixesIT {
     }
 
     @Test
+    void aRecordedNoticeCountsAsAnInterruptionForTheDrainButNotForDonorChoice() {
+        // Round-2 review #6: the RECORD_ONLY row ends a drain wait; donor selection (lastEventAt) ignores it.
+        try (PgHarness.Database db = PgHarness.hibernateBase(jdbc0 -> { })) {
+            JdbcTemplate jdbc = db.jdbc();
+            StatefulStore store = new StatefulStore(jdbc.getDataSource());
+            UUID g = group(jdbc);
+            Instant now = Instant.now();
+            var row = com.xammer.cloud.service.autospotting.aws.stateful.StatefulHandoffService.recorded(
+                    new com.xammer.cloud.service.autospotting.aws.stateful.StatefulRecords.HandoffRow(UUID.randomUUID(), g, 7L, null,
+                            com.xammer.cloud.service.autospotting.aws.stateful.StatefulRecords.Trigger.INTERRUPTION, null, null,
+                            "i-donor", null, null, null, "ev-1", null, "sfi:ev-1",
+                            com.xammer.cloud.service.autospotting.aws.stateful.StatefulRecords.HandoffStatus.QUEUED, "FORWARD", 0, null,
+                            null, null, "SYSTEM", now, now.plusSeconds(120), now, now, null, 0L));
+            assertThat(store.insertHandoff(row)).isTrue();
+            assertThat(store.insertHandoff(row)).as("a redelivered notice is recorded once").isFalse();
+            assertThat(store.interruptionNoticed(g, "i-donor", now.minusSeconds(120))).isTrue();
+            assertThat(store.interruptionNoticed(g, "i-other", now.minusSeconds(120))).isFalse();
+            assertThat(store.lastEventAt(g, "i-donor")).isEmpty();
+            assertThat(store.openHandoffs()).isEmpty();
+        }
+    }
+
+    @Test
     void onlyAFailureOfTheForwardLegOfAnOperationThatProvablyUndidItselfIsAnswered() {
         try (PgHarness.Database db = PgHarness.hibernateBase(jdbc0 -> { })) {
             JdbcTemplate jdbc = db.jdbc();
