@@ -13,7 +13,7 @@ const SpotShareList: React.FC<{ rows: GroupRow[]; insights: AnalyticsInsights | 
       {managed.length === 0 ? (
         <p className={`mt-3 text-[13px] ${MUTED}`}>No group is managed yet.</p>
       ) : (
-        <ul className="mt-3 space-y-3">
+        <ul className="mt-3 grid gap-x-10 gap-y-3 md:grid-cols-2">
           {managed.map(r => {
             const g = r.id ? counts.get(r.id) : undefined;
             const spot = g?.spotNow ?? null;

@@ -14,7 +14,7 @@ const AttentionList: React.FC<{ rows: GroupRow[]; onAction: RowAction; onOpen: (
   const managed = rows.filter(isManagedRow);
   const allSaving = managed.length > 0 && managed.every(r => plainStateOf(r).bucket === 'saving');
   return (
-    <section aria-label="Needs your attention" className={`${CARD} p-5`}>
+    <section aria-label="Needs your attention" className={`${CARD} h-full p-5`}>
       <p className={CARD_TITLE}>Needs your attention</p>
       {items.length === 0 ? (
         <p className={`mt-3 text-[13px] ${MUTED}`} data-testid="attention-empty">

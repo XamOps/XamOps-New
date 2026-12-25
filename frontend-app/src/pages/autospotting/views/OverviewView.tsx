@@ -51,19 +51,19 @@ const OverviewView: React.FC<Props> = ({ accountId, rows, cost, accruingNotFinal
         partial={partial}
         costError={aws && !cost.data && !!cost.isError}
       />
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      {/* Chart and attention list share a row and stretch to the same height; Spot share runs full width under
+          both, in two columns, so neither column leaves an empty block. */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         {aws ? (
           <DailyCostChart title={`Daily cost, ${month.monthName}`} cost={insights.data?.cost} days={insights.data?.days} />
         ) : (
-          <section aria-label="Daily cost" className="rounded-lg border border-neutral-200 bg-white p-5 text-[13px] text-neutral-600">
+          <section aria-label="Daily cost" className="h-full rounded-lg border border-neutral-200 bg-white p-5 text-[13px] text-neutral-600">
             Daily cost is not available for this cloud yet.
           </section>
         )}
-        <div className="space-y-5">
-          <AttentionList rows={rows} onAction={onAction} onOpen={onOpen} />
-          <SpotShareList rows={rows} insights={insights.data} />
-        </div>
+        <AttentionList rows={rows} onAction={onAction} onOpen={onOpen} />
       </div>
+      <SpotShareList rows={rows} insights={insights.data} />
     </div>
   );
 };

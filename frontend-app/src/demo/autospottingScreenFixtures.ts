@@ -355,13 +355,27 @@ function detail(k: FixtureKind, id: string): GroupDetail | null {
       { fromState: 'APPLYING', toState: 'ACTIVE', reasonCode: 'OP_ENABLE_VERIFIED', actorType: 'SYSTEM', operationId: 'op-0001-uuid', occurredAt: MIN_AGO(9 * DAY) },
     ],
     currentOperation: null,
+    // The live DescribeAutoScalingGroups read, for every group: managed groups run a mixed instances policy, the
+    // others one launch template and one type (what the backend's detail config carries).
     currentConfig: isManaged(g)
       ? {
-          instancesDistribution: { onDemandBaseCapacity: Math.max(1, Math.round(g.desired / 4)), spotAllocationStrategy: 'price-capacity-optimized' },
+          shape: 'MIXED_INSTANCES_POLICY',
+          launchTemplate: { id: 'lt-0a1b2c3d4e5f60718', name: `${g.name}-lt`, version: '$Default' },
+          instancesDistribution: { onDemandBaseCapacity: Math.max(1, Math.round(g.desired / 4)), onDemandPercentageAboveBaseCapacity: 0, spotAllocationStrategy: 'price-capacity-optimized' },
           overrides: [g.type, g.type.replace(/^(\w)5/, '$16i'), g.type.replace(/^(\w)5/, '$15a'), g.type.replace(/^(\w)5/, '$15n')],
           capacityRebalance: true,
+          launchConfigurationName: null, healthCheckType: 'ELB', healthCheckGracePeriod: 300,
+          instanceMaintenancePolicy: { min: 100, max: 200 },
         }
-      : null,
+      : {
+          shape: 'LAUNCH_TEMPLATE',
+          launchTemplate: { id: 'lt-0f9e8d7c6b5a40312', name: `${g.name}-lt`, version: '3' },
+          instancesDistribution: null,
+          overrides: [],
+          capacityRebalance: false,
+          launchConfigurationName: null, healthCheckType: 'EC2', healthCheckGracePeriod: 300,
+          instanceMaintenancePolicy: { min: null, max: null },
+        },
   };
 }
 

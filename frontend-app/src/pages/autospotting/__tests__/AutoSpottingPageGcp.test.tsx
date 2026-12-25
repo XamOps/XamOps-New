@@ -60,7 +60,6 @@ describe('AutoSpottingPage with GCP preselected', () => {
     // The machine type is in the drawer now; the table is the same plain-state table for both clouds.
     expect(screen.getByRole('columnheader', { name: 'On Spot' })).toBeInTheDocument();
     expect(screen.queryByText('Machine type')).toBeNull();
-    expect(screen.getByText('GCP Analytics')).toBeInTheDocument();
     expect(container.querySelector('img[src="/icons/gcp-compute-engine.png"]')).toBeNull();
     expect(fn).toHaveBeenCalled();
     expect(calls.some(c => /\/accounts\/7\//.test(c.url))).toBe(false);

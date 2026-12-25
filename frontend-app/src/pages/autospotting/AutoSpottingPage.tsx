@@ -18,7 +18,6 @@ import { useCostView } from '../../hooks/autospotting/useCostView';
 import { useStackCapabilities } from '../../hooks/autospotting/useStackCapabilities';
 import StackUpdateModal from '../../components/AccountManager/StackUpdateModal';
 import UpdateStackBanner from './components/UpdateStackBanner';
-import RegionCoverageList from './components/RegionCoverageList';
 import Glossary from './components/Glossary';
 import { useRegionCoverage } from '../../hooks/autospotting/useRegionCoverage';
 import { AutoSpottingApiError, disableLegacyGroup, type GroupRow } from '../../api/autospottingApi';
@@ -96,7 +95,7 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
   const insights = useAnalyticsInsights(adapter && isAws ? accountId : null, monthRange.from, monthRange.to);
   const week = useAnalytics(adapter && isAws ? accountId : null, weekRange.from, weekRange.to);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
-  const [regionsOpen, setRegionsOpen] = useState(false);
+  const toggleGlossary = useCallback(() => setGlossaryOpen(o => !o), []);
   const accruingNotFinal = ledgerSummary.data ? Number(ledgerSummary.data.accruingNotFinal.amount) : null;
 
   const filters: FilterValues = {
@@ -383,18 +382,14 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
   const managedCount = items.filter(r => !r.removedFromAws).length;
   const attention = attentionRows(items).length;
   const coverage = regionCoverage.data;
-  const regionGaps = coverage?.applicable ? coverage.regions.some(r => r.status !== 'COVERED') : false;
   return (
-    <main className="min-h-full flex-1 bg-neutral-100 px-6 pb-8 pt-5 font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] text-[13px] text-neutral-900" data-testid="as-page">
+    <main className="min-h-full flex-1 bg-neutral-100 px-6 pb-8 pt-3 font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] text-[13px] text-neutral-900" data-testid="as-page">
       <AutoSpottingHeader
-        accountName={account?.name}
         refreshDisabled={accountId === null}
         onRefresh={refreshGroups}
         coverage={coverage}
         glossaryOpen={glossaryOpen}
-        onToggleGlossary={() => setGlossaryOpen(o => !o)}
-        regionsOpen={regionsOpen}
-        onToggleRegions={() => setRegionsOpen(o => !o)}
+        onToggleGlossary={toggleGlossary}
       />
       {glossaryOpen && <Glossary />}
       {config?.dryRun && (
@@ -408,7 +403,6 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
           onUpdate={() => setUpdatingStack(true)}
           consoleHref="/account-manager"
         />
-        {(regionsOpen || regionGaps) && <RegionCoverageList coverage={regionCoverage.data} />}
       </div>
       {updatingStack && account && (
         <StackUpdateModal accountId={account.id} accountName={account.name} onClose={() => setUpdatingStack(false)} />

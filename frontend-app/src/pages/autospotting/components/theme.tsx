@@ -11,7 +11,7 @@ import { Icon } from '@iconify/react';
 export const TEXT = 'text-neutral-900';
 export const MUTED = 'text-neutral-600';
 
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1';
+export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1';
 
 export const BTN_PRIMARY =
   `inline-flex items-center justify-center gap-1.5 rounded-md bg-indigo-700 px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-indigo-700 ${FOCUS}`;

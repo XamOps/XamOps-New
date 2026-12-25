@@ -60,10 +60,11 @@ const mount = (
 };
 
 describe('AutoSpottingPage table and panel', () => {
-  it('shows the AutoSpotting header without a Beta tag or provider icon, even when the config says beta', async () => {
+  it('shows no in-page title block (the app top bar has the title), no Beta tag and no provider icon, even when the config says beta', async () => {
     const { container } = mount(list([row({ id: 'g-1', name: 'web-asg', groupKey: 'us-east-1/web-asg' })]));
     await screen.findByText('web-asg');
-    expect(screen.getByRole('heading', { name: 'Autospotting' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Autospotting' })).toBeNull();
+    expect(screen.queryByText(/Run your Auto Scaling groups on Spot/)).toBeNull();
     expect(screen.queryByText(/^beta$/i)).not.toBeInTheDocument();
     expect(container.querySelector('img')).toBeNull();
   });

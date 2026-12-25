@@ -188,12 +188,27 @@ public class AwsGroupLister {
         com.fasterxml.jackson.databind.JsonNode config = null;
         if (built.facts() != null) {
             try {
-                config = AwsSpotProvider.currentNode(built.facts(), false);
+                config = detailConfig(built.facts());
             } catch (RuntimeException e) {
                 log.debug("detail config of {} not built: {}", groupKey, AwsErrors.classify(e));
             }
         }
         return Optional.of(new RowAndConfig(built.row(), config));
+    }
+    /**
+     * The live configuration the drawer's Settings tab shows, for any group, managed or not: the keys a plan's
+     * {@code current} carries plus the read-only DescribeAutoScalingGroups fields it explains in words (launch
+     * configuration, health check, instance maintenance policy). Display only; plans do not read it.
+     */
+    static com.fasterxml.jackson.databind.node.ObjectNode detailConfig(AwsGroupFacts g) {
+        com.fasterxml.jackson.databind.node.ObjectNode n = AwsSpotProvider.currentNode(g, false);
+        n.put("launchConfigurationName", g.launchConfigurationName());
+        n.put("healthCheckType", g.healthCheckType());
+        n.put("healthCheckGracePeriod", g.healthCheckGracePeriod());
+        com.fasterxml.jackson.databind.node.ObjectNode policy = n.putObject(AwsMaintenancePolicy.KEY);
+        policy.put("min", AwsMaintenancePolicy.normalize(g.minHealthyPercentage()));
+        policy.put("max", AwsMaintenancePolicy.normalize(g.maxHealthyPercentage()));
+        return n;
     }
     private record Built(GroupRowDto row, AwsGroupFacts facts) {
     }

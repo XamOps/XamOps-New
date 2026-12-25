@@ -37,7 +37,10 @@ describe('an unmanaged group in the drawer', () => {
     const settings = await screen.findByTestId('settings');
     expect(within(settings).getByText('ap-south-1')).toBeInTheDocument();
     expect(within(settings).getByText('1 / 2 / 4')).toBeInTheDocument();
-    expect(screen.getAllByTestId('settings-unread')).toHaveLength(1);
+    // No detail read: each value it would carry says Not available, never "shown when a plan reads it".
+    expect(within(screen.getByTestId('setting-rebalance')).getByText('Not available')).toBeInTheDocument();
+    expect(within(screen.getByTestId('setting-health')).getByText('Not available')).toBeInTheDocument();
+    expect(screen.queryByText(/once a plan reads them/)).toBeNull();
     expect(screen.queryByText(/Shown when you review a plan/)).toBeNull();
     await user.click(screen.getByRole('tab', { name: 'Savings' }));
     const est = await screen.findByTestId('savings-estimate');

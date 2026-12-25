@@ -273,6 +273,9 @@ class AwsGroupListerTest {
         assertThat(detail.config()).isNotNull();
         assertThat(detail.config().has("launchTemplate")).isTrue();
         assertThat(detail.config().has("instancesDistribution")).isTrue();
+        assertThat(detail.config().has("capacityRebalance")).isTrue();
+        assertThat(detail.config().has("healthCheckType")).isTrue();
+        assertThat(detail.config().path("instanceMaintenancePolicy").isObject()).isTrue();
         mumbai.assertReadOnly();
     }
 

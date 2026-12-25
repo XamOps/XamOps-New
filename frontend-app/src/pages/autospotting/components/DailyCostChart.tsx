@@ -33,7 +33,7 @@ const DailyCostChart: React.FC<{ title: string; cost: InsightsCost | null | unde
   const y = (v: number): number => T + plotH - (v / top) * plotH;
   const currency = list[0]?.onDemandCost.currency ?? 'USD';
   return (
-    <section aria-label={title} className={`${CARD} p-5`} data-testid="daily-cost">
+    <section aria-label={title} className={`${CARD} h-full p-5`} data-testid="daily-cost">
       <div className="flex flex-wrap items-center gap-3">
         <p className={CARD_TITLE}>{title}</p>
         <ul className={`ml-auto flex items-center gap-4 text-[12px] ${MUTED}`} aria-label="Legend">
