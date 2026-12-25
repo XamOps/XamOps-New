@@ -71,7 +71,9 @@ const HostSignals: React.FC<{
 export const SreIncidentSignals: React.FC<{ incident: SreIncident; hostNames?: Record<string, string>; dark: boolean }> = ({ incident, hostNames, dark }) => {
   const muted = dark ? 'text-[rgba(255,255,255,0.55)]' : 'text-[rgba(0,0,0,0.5)]';
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const win = useMemo(() => incidentWindow(incident, Date.now()), [incident.openedAt, incident.resolvedAt, incident.state]);
+  // An open incident's window runs to now: recompute it each minute, as the page polls, so the charts keep up.
+  const minute = incident.state === 'RESOLVED' ? 0 : Math.floor(Date.now() / 60_000);
+  const win = useMemo(() => incidentWindow(incident, Date.now()), [incident.openedAt, incident.resolvedAt, incident.state, minute]);
   const markers = useMemo<ChartMarker[]>(() => (incident.timeline ?? [])
     .filter((t) => MARKER_KINDS.has(t.kind))
     .map((t) => ({ t: Date.parse(t.ts), label: t.kind }))

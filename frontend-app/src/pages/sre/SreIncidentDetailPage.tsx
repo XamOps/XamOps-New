@@ -257,7 +257,7 @@ const SreIncidentDetailPage: React.FC = () => {
 
         <section className={`min-w-0 rounded-xl border p-5 ${card}`} aria-label="Signals">
           <h2 className={`text-[14px] font-semibold ${ink}`}>Signals</h2>
-          <p className={`text-[12px] ${muted}`}>From 30 minutes before the incident opened to when it closed.</p>
+          <p className={`text-[12px] ${muted}`}>From 30 minutes before the incident opened to 15 minutes after it closed, or to now while it is open (7 days at most).</p>
           <div className="mt-2">
             <SreIncidentSignals incident={incident} hostNames={hostNames} dark={dark} />
           </div>
