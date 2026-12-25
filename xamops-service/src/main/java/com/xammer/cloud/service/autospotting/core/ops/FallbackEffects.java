@@ -84,7 +84,8 @@ final class FallbackEffects {
                 if (fingerprint != null && fresh.getConfigMode() == ConfigMode.FALLBACK) {
                     lifecycle.refreshFallbackFingerprint(handle, fresh, fingerprint);
                 }
-            } else if (FallbackSteps.WAIT_CAPACITY.equals(step.name())) {
+            } else if (FallbackSteps.WAIT_CAPACITY.equals(step.name())
+                    || FallbackSteps.WAIT_STATEFUL_SPOT_REPLACED.equals(step.name())) {
                 String json = outcome instanceof StepOutcome.Done d ? d.outputJson()
                         : outcome instanceof StepOutcome.InProgress p ? p.progressJson() : null;
                 capacity(handle, op, group, json);

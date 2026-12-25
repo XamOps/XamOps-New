@@ -63,6 +63,33 @@ class AwsFallbackProgramsTest {
         assertThat(p.steps().stream().filter(Step::mutates).map(Step::name)).containsExactly("UPDATE_DISTRIBUTION");
     }
 
+    /** Review #2: the stateful wait is added only for a stateful group, and sits before WAIT_CAPACITY. */
+    @Test
+    void aStatefulGroupsEnterProgramWaitsForSpotReplacementBeforeWaitCapacityAndOtherGroupsDoNot() {
+        java.util.UUID groupId = java.util.UUID.randomUUID();
+        SpotGroup g = mock(SpotGroup.class);
+        org.mockito.Mockito.when(g.getId()).thenReturn(groupId);
+        org.mockito.Mockito.when(g.getGroupKey()).thenReturn("ap-south-1/web-asg");
+        org.mockito.Mockito.when(g.getState()).thenReturn(com.xammer.cloud.domain.autospotting.GroupState.ACTIVE);
+        AwsStepServices services = mock(AwsStepServices.class);
+        var store = mock(com.xammer.cloud.service.autospotting.aws.stateful.StatefulStore.class);
+        org.mockito.Mockito.when(services.statefulProperties())
+                .thenReturn(com.xammer.cloud.service.autospotting.aws.stateful.StatefulProperties.approvedDefaults());
+        org.mockito.Mockito.when(services.statefulStore()).thenReturn(store);
+        var fb = com.xammer.cloud.service.autospotting.core.FallbackProperties.defaults();
+        AwsFallbackPrograms programs = new AwsFallbackPrograms(services, new AwsFallbackRules(fb), fb);
+        OperationContext op = new OperationContext(java.util.UUID.randomUUID(), OperationKind.FALLBACK_ENTER, g, null, null,
+                OperationPhase.FORWARD, java.util.UUID.randomUUID(), null);
+        org.mockito.Mockito.when(store.optIn(groupId)).thenReturn(java.util.Optional.empty());
+        assertThat(names(programs.program(op))).containsExactly("VERIFY_PRECONDITIONS", "UPDATE_DISTRIBUTION",
+                "VERIFY_FALLBACK_APPLIED", "WAIT_CAPACITY");
+        org.mockito.Mockito.when(store.optIn(groupId)).thenReturn(java.util.Optional.of(new com.xammer.cloud.service.autospotting.aws.stateful
+                .StatefulRecords.OptIn(groupId, 7L, "u", java.time.Instant.now(), "{}", true, true,
+                com.xammer.cloud.service.autospotting.aws.stateful.StatefulRecords.OptInState.ACTIVE, 0)));
+        assertThat(names(programs.program(op))).containsExactly("VERIFY_PRECONDITIONS", "UPDATE_DISTRIBUTION",
+                "VERIFY_FALLBACK_APPLIED", "WAIT_STATEFUL_SPOT_REPLACED", "WAIT_CAPACITY");
+    }
+
     private static final String DESIRED_OWNED = DESIRED.substring(0, DESIRED.length() - 1)
             + ",\"instanceMaintenancePolicy\":{\"owned\":true,\"min\":100,\"max\":200}}";
 

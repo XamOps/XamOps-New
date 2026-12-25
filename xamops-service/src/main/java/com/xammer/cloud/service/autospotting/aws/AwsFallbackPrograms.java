@@ -78,7 +78,7 @@ public class AwsFallbackPrograms {
                     new FallbackUpdateStep(services, p), new VerifyFallbackAppliedStep(services, p)));
             // A stateful group: keep the op live while AWS replaces Spot, so each launch is a planned MOVE (4.4 iii).
             if (com.xammer.cloud.service.autospotting.aws.steps.StatefulProgramSteps.applies(services, p.groupId())) {
-                steps.add(new com.xammer.cloud.service.autospotting.aws.steps.StatefulFallbackDrainStep(services, p));
+                steps.add(new com.xammer.cloud.service.autospotting.aws.steps.StatefulFallbackDrainStep(services, p, props));
             }
             steps.add(new WaitCapacityStep(services, p, props));
             return new StepProgram(steps);

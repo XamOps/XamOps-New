@@ -142,26 +142,71 @@ class StatefulProgramAndLeaseTest {
                 .isEqualTo(com.xammer.cloud.service.autospotting.core.ops.ErrorPolicy.Move.COMPENSATE);
     }
 
-    @Test
-    void statefulFallbackEnterStaysLiveUntilAwsHasReplacedTheSpotInstancesThenStopsAtTheAttemptLimit() {
-        // Live test 2026-12-25: FALLBACK_ENTER ended at once, so every On-Demand replacement found no planned op.
+    private com.xammer.cloud.service.autospotting.aws.AwsRolloutObserver fallbackFixture(String priorProgress) {
         CloudAccount account = mock(CloudAccount.class);
         when(services.account(7L)).thenReturn(Optional.of(account));
         com.xammer.cloud.service.autospotting.aws.AwsRolloutObserver observer = mock(com.xammer.cloud.service.autospotting.aws.AwsRolloutObserver.class);
         when(services.observer()).thenReturn(observer);
         when(services.statefulStore()).thenReturn(store);
         when(services.statefulProperties()).thenReturn(props);
-        var step = new com.xammer.cloud.service.autospotting.aws.steps.StatefulFallbackDrainStep(services, program);
-        when(observer.observe(any(), any())).thenReturn(Optional.of(new com.xammer.cloud.service.autospotting.aws.AwsRolloutObserver.Snapshot(
-                null, 2, 1, 2, null, null, List.of())));
-        assertThat(step.execute(ctx(mock(LeaseHandle.class)))).isInstanceOf(com.xammer.cloud.service.autospotting.spi.StepOutcome.InProgress.class);
+        when(services.clock()).thenReturn(java.time.Clock.fixed(Instant.parse("2026-12-25T16:30:00Z"), java.time.ZoneOffset.UTC));
+        com.xammer.cloud.service.autospotting.core.ops.OperationFacts facts = mock(com.xammer.cloud.service.autospotting.core.ops.OperationFacts.class);
+        when(services.facts()).thenReturn(facts);
+        when(facts.operationProgress(program.operationId())).thenReturn(Optional.ofNullable(priorProgress));
+        return observer;
+    }
+
+    private static com.xammer.cloud.service.autospotting.aws.AwsRolloutObserver.Snapshot snap(int desired, int spot, int healthy) {
+        return new com.xammer.cloud.service.autospotting.aws.AwsRolloutObserver.Snapshot(null, desired, spot, healthy, null, null, List.of());
+    }
+
+    private com.xammer.cloud.service.autospotting.aws.steps.StatefulFallbackDrainStep fallbackStep() {
+        return new com.xammer.cloud.service.autospotting.aws.steps.StatefulFallbackDrainStep(services, program,
+                com.xammer.cloud.service.autospotting.core.FallbackProperties.defaults());
+    }
+
+    @Test
+    void statefulFallbackEnterStaysLiveWhileSpotRemainsAndStopsAtTheAttemptLimit() {
+        // Live test 2026-12-25: FALLBACK_ENTER ended at once, so every On-Demand replacement found no planned op.
+        var observer = fallbackFixture(null);
+        when(observer.observe(any(), any())).thenReturn(Optional.of(snap(2, 1, 2)));
+        var step = fallbackStep();
+        var waiting = step.execute(ctx(mock(LeaseHandle.class)));
+        assertThat(waiting).isInstanceOf(com.xammer.cloud.service.autospotting.spi.StepOutcome.InProgress.class);
+        assertThat(((com.xammer.cloud.service.autospotting.spi.StepOutcome.InProgress) waiting).progressJson())
+                .contains("\"startedAt\":\"2026-12-25T16:30:00Z\"").contains("\"capacity\":\"OK\"");
         when(store.plannedAttempts(program.operationId())).thenReturn(props.maxPlannedHandoffAttempts());
-        assertThat(step.execute(ctx(mock(LeaseHandle.class)))).isInstanceOf(com.xammer.cloud.service.autospotting.spi.StepOutcome.Done.class);
-        when(store.plannedAttempts(program.operationId())).thenReturn(0);
-        when(observer.observe(any(), any())).thenReturn(Optional.of(new com.xammer.cloud.service.autospotting.aws.AwsRolloutObserver.Snapshot(
-                null, 2, 0, 2, null, null, List.of())));
-        assertThat(step.execute(ctx(mock(LeaseHandle.class)))).isInstanceOf(com.xammer.cloud.service.autospotting.spi.StepOutcome.Done.class);
+        var stopped = step.execute(ctx(mock(LeaseHandle.class)));
+        assertThat(((com.xammer.cloud.service.autospotting.spi.StepOutcome.Done) stopped).outputJson()).contains("HANDOFF_ATTEMPTS_EXHAUSTED");
         assertThat(step.mutates()).isFalse();
+    }
+
+    @Test
+    void statefulFallbackEnterEndsOnceSpotIsGoneEvenWhileCapacityIsShortAndLeavesHealthToWaitCapacity() {
+        // Review #2: zero Spot with an unhealthy replacement must not hold the op; WAIT_CAPACITY handles DEGRADED.
+        var observer = fallbackFixture("{\"startedAt\":\"2026-12-25T16:00:00Z\"}");
+        when(observer.observe(any(), any())).thenReturn(Optional.of(snap(2, 0, 1)));
+        var o = fallbackStep().execute(ctx(mock(LeaseHandle.class)));
+        String json = ((com.xammer.cloud.service.autospotting.spi.StepOutcome.Done) o).outputJson();
+        // startedAt is kept, so WAIT_CAPACITY's enter-wait bound counts from the start of the fallback.
+        assertThat(json).contains("\"startedAt\":\"2026-12-25T16:00:00Z\"").contains("\"capacity\":\"SHORT\"");
+    }
+
+    @Test
+    void statefulFallbackEnterIsBoundedByEnterWaitAndReportsDegradeLikeWaitCapacity() {
+        var fb = com.xammer.cloud.service.autospotting.core.FallbackProperties.defaults();
+        Instant longAgo = Instant.parse("2026-12-25T16:30:00Z").minus(fb.enterWait()).minusSeconds(1);
+        var observer = fallbackFixture("{\"startedAt\":\"" + longAgo + "\"}");
+        when(observer.observe(any(), any())).thenReturn(Optional.of(snap(2, 1, 1)));
+        var o = fallbackStep().execute(ctx(mock(LeaseHandle.class)));
+        String json = ((com.xammer.cloud.service.autospotting.spi.StepOutcome.Done) o).outputJson();
+        assertThat(json).contains("SPOT_REPLACEMENT_PENDING").contains("\"capacity\":\"SHORT\"").contains("\"degrade\":true");
+    }
+
+    @Test
+    void theStatefulFallbackWaitIsReportedToTheDegradeRuleUnderItsSharedName() {
+        assertThat(com.xammer.cloud.service.autospotting.aws.steps.StatefulFallbackDrainStep.NAME)
+                .isEqualTo(com.xammer.cloud.service.autospotting.spi.FallbackSteps.WAIT_STATEFUL_SPOT_REPLACED);
     }
 
     @Test

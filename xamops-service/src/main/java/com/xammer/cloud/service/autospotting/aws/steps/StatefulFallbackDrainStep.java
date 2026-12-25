@@ -1,30 +1,42 @@
 package com.xammer.cloud.service.autospotting.aws.steps;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.service.autospotting.aws.AwsProgram;
 import com.xammer.cloud.service.autospotting.aws.AwsRolloutObserver;
 import com.xammer.cloud.service.autospotting.aws.AwsRolloutProperties;
 import com.xammer.cloud.service.autospotting.aws.AwsStepServices;
+import com.xammer.cloud.service.autospotting.core.FallbackProperties;
 import com.xammer.cloud.service.autospotting.spi.ErrorKind;
+import com.xammer.cloud.service.autospotting.spi.FallbackSteps;
 import com.xammer.cloud.service.autospotting.spi.StepContext;
 import com.xammer.cloud.service.autospotting.spi.StepOutcome;
 
+import java.time.Instant;
 import java.util.Optional;
 
 /**
  * FALLBACK_ENTER of a stateful group only (stateful design 4.4, donor rule iii): read-only, keeps the operation live
  * while AWS replaces the Spot instances with On-Demand ones, so each replacement launch is a planned MOVE that takes
- * the slot from the Spot instance it replaces. Without it the operation ended at once and every replacement found no
- * planned operation and no free slot, and was abandoned (live test 2026-12-25). Done when no Spot instance is left
- * and every desired instance is healthy, or when the operation has used its planned handoff attempts (PD-34; a
- * FALLBACK_ENTER never compensates, so it stops waiting and the reconciler applies PD-12's pause). Never terminates
+ * the slot from the Spot instance it replaces (live test 2026-12-25).
+ *
+ * <p>Done as soon as no Spot instance is left (healthy capacity is WAIT_CAPACITY's job, which follows), when the
+ * operation has used its planned handoff attempts (PD-34; a FALLBACK_ENTER never compensates), or when
+ * {@code autospotting.aws.fallback.enter-wait} has passed since the step started. It writes {@code startedAt}, which
+ * WAIT_CAPACITY reads from the same progress, so the enter-wait bound covers both steps. While it waits it reports
+ * {@code capacity} and {@code degrade} like WAIT_CAPACITY, so the FALLBACK to DEGRADED rule applies. Never terminates
  * an instance.
  */
 public final class StatefulFallbackDrainStep extends AwsStep {
-    public static final String NAME = "WAIT_STATEFUL_SPOT_REPLACED";
+    public static final String NAME = FallbackSteps.WAIT_STATEFUL_SPOT_REPLACED;
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private final FallbackProperties fallback;
 
-    public StatefulFallbackDrainStep(AwsStepServices services, AwsProgram program) {
+    public StatefulFallbackDrainStep(AwsStepServices services, AwsProgram program, FallbackProperties fallback) {
         super(services, program);
+        this.fallback = fallback;
     }
 
     @Override
@@ -44,16 +56,35 @@ public final class StatefulFallbackDrainStep extends AwsStep {
             return failed(ErrorKind.NOT_FOUND, "GROUP_NOT_FOUND", "The Auto Scaling group no longer exists.");
         }
         AwsRolloutObserver.Snapshot s = snap.get();
-        String progress = "{\"message\":\"Spot instances remaining: " + s.spotNow() + "\",\"spotRemaining\":" + s.spotNow()
-                + ",\"healthyInService\":" + s.healthyInService() + ",\"desired\":" + s.desired() + "}";
-        if (s.spotNow() == 0 && s.healthyInService() >= s.desired()) {
-            return done(progress);
+        Instant now = services.clock().instant();
+        JsonNode prior = prior();
+        Instant startedAt = instant(prior, "startedAt");
+        if (startedAt == null) {
+            startedAt = now;
+        }
+        boolean ok = s.healthyInService() >= s.desired();
+        Instant shortSince = ok ? null : (instant(prior, FallbackSteps.SHORT_SINCE) == null ? now : instant(prior, FallbackSteps.SHORT_SINCE));
+        ObjectNode out = JSON.createObjectNode();
+        out.put("startedAt", startedAt.toString());
+        out.put(FallbackSteps.CAPACITY, ok ? FallbackSteps.OK : FallbackSteps.SHORT);
+        out.put(FallbackSteps.SHORT_SINCE, shortSince == null ? null : shortSince.toString());
+        out.put("degrade", !ok && !startedAt.plus(fallback.stillShort()).isAfter(now));
+        out.put("message", "Spot instances remaining: " + s.spotNow());
+        out.put("spotRemaining", s.spotNow());
+        out.put("healthyInService", s.healthyInService());
+        out.put("desired", s.desired());
+        if (s.spotNow() == 0) {
+            return done(out.toString());
         }
         if (attemptsExhausted()) {
-            return done("{\"message\":\"Stopped waiting: the stateful handoffs of this operation failed "
-                    + services.statefulProperties().maxPlannedHandoffAttempts() + " times\",\"spotRemaining\":" + s.spotNow() + "}");
+            out.put("outcome", "HANDOFF_ATTEMPTS_EXHAUSTED");
+            return done(out.toString());
         }
-        return new StepOutcome.InProgress(AwsRolloutProperties.POLL, progress);
+        if (!startedAt.plus(fallback.enterWait()).isAfter(now)) {
+            out.put("outcome", "SPOT_REPLACEMENT_PENDING");
+            return done(out.toString());
+        }
+        return new StepOutcome.InProgress(AwsRolloutProperties.POLL, out.toString());
     }
 
     private boolean attemptsExhausted() {
@@ -69,6 +100,30 @@ public final class StatefulFallbackDrainStep extends AwsStep {
         }
     }
 
+    private JsonNode prior() {
+        String json = services.facts().operationProgress(program.operationId()).orElse(null);
+        if (json == null || json.isBlank()) {
+            return JSON.createObjectNode();
+        }
+        try {
+            return JSON.readTree(json);
+        } catch (java.io.IOException e) {
+            return JSON.createObjectNode();
+        }
+    }
+
+    private static Instant instant(JsonNode n, String field) {
+        String v = n.path(field).asText(null);
+        if (v == null || v.isBlank() || "null".equals(v)) {
+            return null;
+        }
+        try {
+            return Instant.parse(v);
+        } catch (java.time.format.DateTimeParseException e) {
+            return null;
+        }
+    }
+
     @Override
     StepOutcome doProbe(StepContext ctx) {
         return notYet(); // every poll is a fresh read; execute is the probe
@@ -77,6 +132,6 @@ public final class StatefulFallbackDrainStep extends AwsStep {
     @Override
     public String describeIntent(StepContext ctx) {
         return "Watch the group until AWS has replaced every Spot instance, so each data volume moves with a planned "
-                + "handoff. Nothing is terminated by hand.";
+                + "handoff, for up to " + fallback.enterWait().toMinutes() + " minutes. Nothing is terminated by hand.";
     }
 }

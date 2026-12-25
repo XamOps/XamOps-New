@@ -18,6 +18,11 @@ public final class FallbackSteps {
     public static final String UPDATE_DISTRIBUTION = "UPDATE_DISTRIBUTION";
     public static final String VERIFY_FALLBACK_APPLIED = "VERIFY_FALLBACK_APPLIED";
     public static final String WAIT_CAPACITY = "WAIT_CAPACITY";
+    /**
+     * A stateful FALLBACK_ENTER's wait for AWS to replace its Spot instances (before WAIT_CAPACITY). It reports
+     * {@link #CAPACITY} and {@code degrade} like WAIT_CAPACITY, so the FALLBACK to DEGRADED rule applies while it waits.
+     */
+    public static final String WAIT_STATEFUL_SPOT_REPLACED = "WAIT_STATEFUL_SPOT_REPLACED";
     /** A provider whose live hash includes the update policy (GCP) refreshes the stored fingerprint when this step is done. */
     public static final String RESTORE_UPDATE_POLICY = "RESTORE_UPDATE_POLICY";
     public static final String FINGERPRINT = "fallbackFingerprint";
