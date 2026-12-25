@@ -8,6 +8,13 @@ vi.mock('../../../contexts/AccountContext', () => ({
   useAccounts: () => ({ selectedAccountIds: ['904f8213-cabb-4591-b6e4-2cb80ac93158'] }),
 }));
 
+const support = {
+  isOpen: false, setIsOpen: vi.fn(), messages: [] as Array<Record<string, unknown>>, newMessage: '', setNewMessage: vi.fn(),
+  isLoading: false, isXamopsUser: true, unreadFromAdmin: 0, sendMessage: vi.fn(), fetchHistory: vi.fn(),
+  editMessage: vi.fn(), deleteMessage: vi.fn(), messagesEndRef: { current: null },
+};
+vi.mock('../../../hooks/useSupportChat', () => ({ default: () => support }));
+
 import { XamAiProvider } from '../XamAiContext';
 import XamAiDrawer from '../XamAiDrawer';
 import XamAiHeaderButton from '../XamAiHeaderButton';
@@ -48,6 +55,9 @@ describe('XamAiDrawer', () => {
     apiFetchJson.mockReset();
     localStorage.clear();
     sessionStorage.clear();
+    Object.assign(support, { messages: [], newMessage: '', isXamopsUser: true, unreadFromAdmin: 0 });
+    support.setIsOpen.mockReset();
+    support.setNewMessage.mockReset();
   });
 
   it('opens from the header button, which shows an active state', () => {
@@ -168,7 +178,7 @@ describe('XamAiDrawer', () => {
     ]);
   });
 
-  it('shows trace, screen, sources, withheld results and the log query', async () => {
+  it('names only the Azure services, not calls, tokens or timings, and no steps list', async () => {
     apiFetchJson.mockResolvedValue(answer({
       protection: 'Azure AI Prompt Shields',
       steps: [
@@ -182,13 +192,77 @@ describe('XamAiDrawer', () => {
     openDrawer();
     await ask('errors?');
     await waitFor(() => expect(screen.getByTestId('agent-trace')).toBeTruthy());
-    expect(screen.getByTestId('agent-trace').textContent)
-      .toBe('Foundry Agent Service (xamai-1a2b3c4d5e) · 2 model calls · 3,210 tokens · 6.2 s');
-    expect(screen.getByText('Screened by Azure AI Prompt Shields')).toBeTruthy();
+    expect(screen.getByTestId('agent-trace-line').textContent)
+      .toBe('Screened by Azure AI Prompt Shields · Foundry Agent Service');
+    expect(screen.queryByText(/Checked \d+ source/)).toBeNull();
+    expect(screen.queryByText(/tokens/)).toBeNull();
     expect(screen.getByText('1 result withheld for safety')).toBeTruthy();
     expect(screen.getByText('Disk full')).toBeTruthy();
-    expect(screen.getAllByText('severity:>=WARN').length).toBeGreaterThan(0);
+    expect(screen.getByText('severity:>=WARN')).toBeTruthy();
     expect(screen.getByText(/last 1 h/)).toBeTruthy();
+  });
+
+  it('shows the support chat in the drawer and polls it only while it is on screen', () => {
+    support.messages = [
+      { id: 1, text: 'Our Spot group is stuck', isUser: true, timestamp: new Date().toISOString(), status: 'READ' },
+      { id: 2, text: 'Looking into it now', isUser: false, timestamp: new Date().toISOString() },
+    ];
+    renderShell();
+    openDrawer();
+    expect(support.setIsOpen).toHaveBeenLastCalledWith(false);
+    fireEvent.click(screen.getByRole('tab', { name: 'Support' }));
+    expect(support.setIsOpen).toHaveBeenLastCalledWith(true);
+    expect(screen.getByText('Looking into it now')).toBeTruthy();
+    expect(screen.getByText(/Seen by support/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Close XamAI' }));
+    expect(support.setIsOpen).toHaveBeenLastCalledWith(false);
+  });
+
+  it('sends to support with Enter', () => {
+    support.newMessage = 'hello support';
+    renderShell();
+    openDrawer();
+    fireEvent.click(screen.getByRole('tab', { name: 'Support' }));
+    fireEvent.keyDown(screen.getByLabelText('Message to support'), { key: 'Enter' });
+    expect(support.sendMessage).toHaveBeenCalled();
+  });
+
+  it('a failed answer offers to ask the support team with the same question', async () => {
+    apiFetchJson.mockRejectedValue(new Error('Server error: 502'));
+    renderShell();
+    openDrawer();
+    await ask('why is my group on demand?');
+    await waitFor(() => expect(screen.getByText(/XamAI could not answer/)).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Ask the support team instead' }));
+    expect(support.setNewMessage).toHaveBeenCalledWith('why is my group on demand?');
+    expect(screen.getByRole('tab', { name: 'Support' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('users without support chat see no Support tab', () => {
+    support.isXamopsUser = false;
+    renderShell();
+    openDrawer();
+    expect(screen.queryByRole('tab', { name: 'Support' })).toBeNull();
+  });
+
+  it('the header mark thinks while an answer is on its way', async () => {
+    let finish: (v: unknown) => void = () => {};
+    apiFetchJson.mockReturnValue(new Promise((r) => { finish = r; }));
+    renderShell();
+    openDrawer();
+    const mark = () => screen.getByRole('button', { name: /XamAI assistant/ }).querySelector('svg')!;
+    expect(mark().getAttribute('data-state')).toBe('idle');
+    await ask('hi');
+    expect(mark().getAttribute('data-state')).toBe('thinking');
+    await act(async () => finish(answer()));
+    await waitFor(() => expect(mark().getAttribute('data-state')).toBe('done'));
+  });
+
+  it('a new support reply shows on the header button', () => {
+    support.unreadFromAdmin = 1;
+    renderShell();
+    expect(screen.getByRole('button', { name: 'XamAI assistant, new support reply' })).toBeTruthy();
   });
 
   it('marks a blocked message', async () => {

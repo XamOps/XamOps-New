@@ -19,3 +19,12 @@ export function formatTrace(trace?: AgentTrace | null): string | null {
   if (typeof trace.latencyMs === 'number') parts.push(`${(trace.latencyMs / 1000).toFixed(1)} s`);
   return parts.join(' · ');
 }
+
+/**
+ * Only the service the model ran on, e.g. "Foundry Agent Service" or "Azure OpenAI": the agent id, call count,
+ * tokens and timings are left out of the UI. Null when no model ran.
+ */
+export function serviceName(trace?: AgentTrace | null): string | null {
+  if (!trace || !trace.modelCalls || !trace.runtime) return null;
+  return trace.runtime.split(',')[0].replace(/\s*\(.*\)\s*$/, '').trim() || null;
+}

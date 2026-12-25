@@ -17,6 +17,7 @@
   --xai-ok: #15803d;
   --xai-warn: #b45309;
   --xai-bad: #b91c1c;
+  --xai-accent: #2f6bff;
   --xai-font: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --xai-font-num: 'Barlow Condensed', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
   --xai-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -49,6 +50,7 @@ html.dark .xai-drawer,
   --xai-ok: #4ade80;
   --xai-warn: #fbbf24;
   --xai-bad: #f87171;
+  --xai-accent: #5b8cff;
 }
 
 /* Full-width view: covers the content area under the header (the page stays mounted underneath). */
@@ -101,7 +103,7 @@ body.xai-resizing {
 
 .xai-head {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: center;
   height: 44px;
   padding: 0 8px;
@@ -110,7 +112,67 @@ body.xai-resizing {
 .xai-head__actions {
   display: flex;
   gap: 2px;
+  margin-left: auto;
 }
+.xai-views {
+  display: inline-flex;
+  padding: 2px;
+  margin-left: 12px;
+  border: 1px solid var(--xai-border);
+  border-radius: 6px;
+}
+.xai-view {
+  position: relative;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--xai-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.xai-view[aria-selected='true'] { background: var(--xai-subtle); color: var(--xai-fg); }
+.xai-view:focus-visible { outline: 2px solid var(--xai-fg); outline-offset: 1px; }
+.xai-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--xai-bad);
+}
+.xai-textbtn {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--xai-muted);
+  font: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.xai-textbtn:hover { color: var(--xai-fg); }
+.xai-status + .xai-textbtn { margin: 4px 0 0; font-size: 12px; }
+.xai-support { max-width: 85%; }
+.xai-support__text { white-space: pre-wrap; word-break: break-word; }
+.xai-edit textarea {
+  width: 100%;
+  min-width: 220px;
+  padding: 4px 6px;
+  border: 1px solid var(--xai-border-strong);
+  border-radius: 4px;
+  background: var(--xai-bg);
+  color: var(--xai-fg);
+  font: inherit;
+  resize: vertical;
+}
+.xai-edit__buttons { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
 .xai-icon {
   width: 30px;
   height: 30px;
@@ -319,27 +381,11 @@ body.xai-resizing {
   color: var(--xai-muted);
   font-size: 12px;
 }
-.xai-working__bar {
-  width: 24px;
-  height: 2px;
-  background: var(--xai-border-strong);
-  position: relative;
-  overflow: hidden;
-}
-.xai-working__bar::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 8px;
-  background: var(--xai-fg);
-  animation: xai-scan 1s linear infinite;
-}
-@keyframes xai-scan {
-  from { transform: translateX(-8px); }
-  to { transform: translateX(24px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .xai-working__bar::after { animation: none; }
+/* The XamAI mark: drawn in the text colour, its centre dot in the accent. */
+.xai-empty__mark {
+  display: block;
+  margin: 0 auto 16px;
+  color: var(--xai-fg);
 }
 
 /* Confirm row for a proposed change */

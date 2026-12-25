@@ -1,5 +1,5 @@
 import React from 'react';
-import { PanelRight } from 'lucide-react';
+import XamAiMark, { useXamAiMarkState } from './XamAiMark';
 import { useOptionalXamAi } from './XamAiContext';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -7,8 +7,11 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 /** Topbar entry point for the XamAI drawer. Renders nothing outside the XamAI provider. */
 const XamAiHeaderButton: React.FC<{ dark: boolean }> = ({ dark }) => {
   const xamai = useOptionalXamAi();
+  // Hooks run before the early return; outside the provider the mark simply stays idle.
+  const markState = useXamAiMarkState(!!xamai?.busy);
   if (!xamai) return null;
-  const { open, toggle } = xamai;
+  const { open, toggle, support } = xamai;
+  const unread = support.unreadFromAdmin > 0;
   const shortcut = isMac ? '⌘J' : 'Ctrl+J';
   const base = 'h-8 flex items-center gap-1.5 px-2 rounded-md border text-[12px] font-semibold transition-colors';
   const idle = dark
@@ -21,14 +24,18 @@ const XamAiHeaderButton: React.FC<{ dark: boolean }> = ({ dark }) => {
     <button
       type="button"
       onClick={toggle}
-      className={`${base} ${open ? active : idle}`}
-      aria-label="XamAI assistant"
+      className={`${base} ${open ? active : idle} relative`}
+      aria-label={unread ? 'XamAI assistant, new support reply' : 'XamAI assistant'}
       aria-pressed={open}
       aria-keyshortcuts={isMac ? 'Meta+J' : 'Control+J'}
       title={`XamAI (${shortcut})`}
     >
-      <PanelRight size={15} strokeWidth={1.75} aria-hidden />
+      {/* Thinks while an answer is on its way, so progress shows even with the drawer closed. */}
+      <XamAiMark state={markState} size={15} strokeWidth={1.75} />
       <span>XamAI</span>
+      {unread && (
+        <span className={`absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-rose-500 ${dark ? 'border border-[#1f1f1f]' : 'border border-white'}`} />
+      )}
     </button>
   );
 };

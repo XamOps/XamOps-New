@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useTheme } from '../../contexts/ThemeContext';
 import { fetchSreIncident, investigateAgain, isInProgress, SreIncident, SreInvestigation } from './sreApi';
 import { formatTime, Pill, severityClass, StateChip } from './SreBits';
-import { formatTrace } from '../../components/XamAI/agentTrace';
+import { serviceName } from '../../components/XamAI/agentTrace';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
 import { useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { HostList, IncidentActions } from './SreActions';
@@ -248,9 +248,9 @@ const SreIncidentDetailPage: React.FC = () => {
           )}
 
           {inv?.protection && <div className={`mt-3 text-[11px] ${muted}`}>Screened by {inv.protection}</div>}
-          {formatTrace(inv?.trace) && (
+          {serviceName(inv?.trace) && (
             <div className={`mt-1 text-[11px] tabular-nums ${muted}`} data-testid="sre-trace">
-              {formatTrace(inv?.trace)}
+              {serviceName(inv?.trace)}
             </div>
           )}
         </section>

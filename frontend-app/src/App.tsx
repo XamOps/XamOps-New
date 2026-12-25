@@ -34,7 +34,6 @@ import { Sidebar } from './components/Sidebar';
 import { TopbarProvider } from './contexts/TopbarContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import Topbar from './components/Shared/Topbar';
-import { SupportChatWidget } from './components/SupportChat';
 import { XamAiProvider } from './components/XamAI/XamAiContext';
 import XamAiDrawer from './components/XamAI/XamAiDrawer';
 import AdminSupportNotificationListener from './components/Shared/AdminSupportNotificationListener';
@@ -490,8 +489,6 @@ const AuthenticatedLayout: React.FC = () => {
                 </div>
                 {/* Global Command Palette — open with Cmd+K / Ctrl+K */}
                 <CommandPalette />
-                {/* Support Chat Widget - Visible on all authenticated pages for ROLE_XAMOPS users */}
-                <SupportChatWidget />
                 {/* Incoming/active ticket calls — app-wide so a ring reaches an
                     admin on any page, not only the tickets list */}
                 <CallCenter />

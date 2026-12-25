@@ -1,7 +1,9 @@
 import React, { KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, ArrowUp, Maximize2, Minimize2, Plus, X } from 'lucide-react';
-import { formatTrace } from './agentTrace';
+import { serviceName } from './agentTrace';
+import XamAiSupportView from './XamAiSupportView';
+import XamAiMark, { useXamAiMarkState } from './XamAiMark';
 import { XamAiAnswer } from './XamAiAnswer';
 import { XamAiConfirmRow } from './XamAiConfirmRow';
 import { AgentStep, DRAWER_MAX, DRAWER_MIN, MAX_CHARS, useXamAi, XamAiMessage } from './XamAiContext';
@@ -42,11 +44,18 @@ export function logQueries(steps?: AgentStep[]): { query: string; minutes?: numb
   return out;
 }
 
+/** The user's question just before message {@code id}, to hand to support. */
+function lastQuestion(messages: XamAiMessage[], id: number): string {
+  const before = messages.filter((x) => x.id < id && x.role === 'user');
+  return before.length ? before[before.length - 1].text : '';
+}
+
 const minutesLabel = (m: number) => (m >= 60 && m % 60 === 0 ? `${m / 60} h` : `${m} min`);
 
 const Meta: React.FC<{ m: XamAiMessage }> = ({ m }) => {
   const withheld = (m.steps ?? []).filter((s) => s.withheld).length;
-  const trace = m.role === 'assistant' ? formatTrace(m.trace) : null;
+  // Until the hackathon only the Azure services are named; calls, tokens and timings stay in the logs and traces.
+  const runtime = m.role === 'assistant' ? serviceName(m.trace) : null;
   return (
     <div className="xai-meta">
       {m.role === 'blocked' && <div className="xai-status xai-status--bad">Blocked</div>}
@@ -73,25 +82,11 @@ const Meta: React.FC<{ m: XamAiMessage }> = ({ m }) => {
           </ul>
         </div>
       )}
-      {m.steps && m.steps.length > 0 && (
-        <details className="xai-steps">
-          <summary>Checked {m.steps.length} {m.steps.length === 1 ? 'source' : 'sources'}</summary>
-          <ol>
-            {m.steps.map((s, i) => (
-              <li key={i}>
-                <code className="xai-code">{s.tool}</code>
-                {s.arguments && s.arguments !== '{}' && <span className="xai-mono"> {s.arguments}</span>}
-                {s.withheld && <span className="xai-status--warn"> withheld</span>}
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
-      {(m.protection || trace) && (
+      {(m.protection || runtime) && (
         <div className="xai-meta__line xai-muted" data-testid="agent-trace-line">
           {m.protection && <span>Screened by {m.protection}</span>}
-          {m.protection && trace && <span> · </span>}
-          {trace && <span data-testid="agent-trace">{trace}</span>}
+          {m.protection && runtime && <span> · </span>}
+          {runtime && <span data-testid="agent-trace">{runtime}</span>}
         </div>
       )}
     </div>
@@ -100,11 +95,12 @@ const Meta: React.FC<{ m: XamAiMessage }> = ({ m }) => {
 
 const XamAiDrawer: React.FC = () => {
   const {
-    open, expanded, width, messages, busy, page, context,
+    open, view, setView, support, askSupport, expanded, width, messages, busy, page, context,
     setOpen, setExpanded, setWidth, newChat, removeContext, send, confirmAction,
   } = useXamAi();
   const navigate = useNavigate();
   const narrow = useIsNarrow();
+  const markState = useXamAiMarkState(busy);
   const dark = useOptionalTheme()?.theme === 'dark';
   const [input, setInput] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
@@ -200,10 +196,27 @@ const XamAiDrawer: React.FC = () => {
       )}
 
       <div className="xai-head">
+        {support.isXamopsUser && (
+          <div className="xai-views" role="tablist" aria-label="Assistant or support">
+            <button type="button" role="tab" aria-selected={view === 'ai'} className="xai-view"
+              onClick={() => setView('ai')}>
+              XamAI
+            </button>
+            <button type="button" role="tab" aria-selected={view === 'support'} className="xai-view"
+              onClick={() => setView('support')}>
+              Support
+              {support.unreadFromAdmin > 0 && view !== 'support' && (
+                <span className="xai-dot" aria-label={`${support.unreadFromAdmin} unread`} />
+              )}
+            </button>
+          </div>
+        )}
         <div className="xai-head__actions">
-          <button type="button" className="xai-icon" onClick={newChat} aria-label="New chat" title="New chat">
-            <Plus size={16} strokeWidth={1.75} />
-          </button>
+          {view === 'ai' && (
+            <button type="button" className="xai-icon" onClick={newChat} aria-label="New chat" title="New chat">
+              <Plus size={16} strokeWidth={1.75} />
+            </button>
+          )}
           {!narrow && (
             <button
               type="button"
@@ -221,10 +234,13 @@ const XamAiDrawer: React.FC = () => {
         </div>
       </div>
 
+      {view === 'support' ? <XamAiSupportView /> : (
+      <>
       <div className="xai-body" ref={listRef}>
         <div className="xai-column">
           {empty ? (
             <div className="xai-empty">
+              <XamAiMark size={56} strokeWidth={1.35} className="xai-empty__mark" />
               <h2 className="xai-empty__title">Hi, how can I help?</h2>
               <p className="xai-empty__lead">
                 Ask about your cloud accounts, costs, servers, alerts or Spot groups. I&apos;ll look at your setup and
@@ -254,7 +270,14 @@ const XamAiDrawer: React.FC = () => {
                       {m.context && <div className="xai-user__context">{m.context}</div>}
                     </div>
                   ) : m.role === 'error' ? (
-                    <div className="xai-status xai-status--bad">{m.text}</div>
+                    <div>
+                      <div className="xai-status xai-status--bad">{m.text}</div>
+                      {support.isXamopsUser && (
+                        <button type="button" className="xai-textbtn" onClick={() => askSupport(lastQuestion(messages, m.id))}>
+                          Ask the support team instead
+                        </button>
+                      )}
+                    </div>
                   ) : (
                     <>
                       <XamAiAnswer text={m.text} onNavigate={onNavigate} />
@@ -268,7 +291,7 @@ const XamAiDrawer: React.FC = () => {
               ))}
               {busy && (
                 <div className="xai-working" role="status">
-                  <span className="xai-working__bar" aria-hidden />
+                  <XamAiMark state={markState} size={16} strokeWidth={1.75} />
                   Checking your data
                 </div>
               )}
@@ -311,6 +334,8 @@ const XamAiDrawer: React.FC = () => {
           <p className="xai-disclaimer">XamAI can make mistakes. Check important information.</p>
         </div>
       </div>
+      </>
+      )}
     </aside>
   );
 };

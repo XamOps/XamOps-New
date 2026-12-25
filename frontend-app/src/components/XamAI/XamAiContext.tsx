@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { useLocation } from 'react-router-dom';
 import { apiFetchJson } from '../../utils/apiClient';
 import { useAccounts } from '../../contexts/AccountContext';
+import useSupportChat from '../../hooks/useSupportChat';
 import type { AgentTrace } from './agentTrace';
 import type { ProposedAction } from './XamAiConfirmRow';
 import { pageInfo, PageInfo } from './xamaiPages';
@@ -85,8 +86,19 @@ function writeStorage(store: Storage | undefined, key: string, value: unknown) {
 const local = typeof window !== 'undefined' ? window.localStorage : undefined;
 const session = typeof window !== 'undefined' ? window.sessionStorage : undefined;
 
+/** The drawer shows XamAI or the live chat with the XamOps support team (ROLE_XAMOPS users only). */
+export type DrawerView = 'ai' | 'support';
+
+type SupportChat = ReturnType<typeof useSupportChat>;
+
 interface XamAiState {
   open: boolean;
+  view: DrawerView;
+  setView: (view: DrawerView) => void;
+  /** Live support chat. Its polling runs only while the Support view is on screen. */
+  support: SupportChat;
+  /** Opens the Support view with this text ready to send (e.g. the question XamAI could not answer). */
+  askSupport: (text: string) => void;
   expanded: boolean;
   width: number;
   messages: XamAiMessage[];
@@ -117,6 +129,8 @@ export const XamAiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [width, setWidthState] = useState<number>(() => clampWidth(readStorage(local, WIDTH_KEY, DRAWER_DEFAULT)));
   const [messages, setMessages] = useState<XamAiMessage[]>(() => readStorage(session, CHAT_KEY, [] as XamAiMessage[]));
   const [busy, setBusy] = useState(false);
+  const [view, setViewState] = useState<DrawerView>('ai');
+  const support = useSupportChat();
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
   const nextId = useRef(messages.reduce((max, m) => Math.max(max, m.id), 0) + 1);
   // Bumped by "New chat", so an answer still in flight for the old conversation is dropped.
@@ -126,6 +140,20 @@ export const XamAiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const context = page.context && dismissedFor !== location.pathname ? page.context : null;
 
   useEffect(() => writeStorage(local, OPEN_KEY, open), [open]);
+
+  // The support hook polls and marks messages read only while its chat is actually on screen.
+  const { setIsOpen: setSupportOpen, isXamopsUser, setNewMessage: setSupportDraft } = support;
+  const effectiveView: DrawerView = view === 'support' && isXamopsUser ? 'support' : 'ai';
+  useEffect(() => setSupportOpen(open && effectiveView === 'support'), [open, effectiveView, setSupportOpen]);
+  const setView = useCallback((v: DrawerView) => {
+    setViewState(v);
+    if (v === 'ai') return;
+    setOpenState(true);
+  }, []);
+  const askSupport = useCallback((text: string) => {
+    setSupportDraft(text);
+    setView('support');
+  }, [setSupportDraft, setView]);
   useEffect(() => writeStorage(local, WIDTH_KEY, width), [width]);
   useEffect(() => writeStorage(session, CHAT_KEY, messages), [messages]);
 
@@ -212,9 +240,9 @@ export const XamAiProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [open, setOpen]);
 
   const value = useMemo<XamAiState>(() => ({
-    open, expanded, width, messages, busy, page, context,
+    open, view: effectiveView, setView, support, askSupport, expanded, width, messages, busy, page, context,
     setOpen, toggle, setExpanded, setWidth, newChat, removeContext, send, confirmAction,
-  }), [open, expanded, width, messages, busy, page, context,
+  }), [open, effectiveView, setView, support, askSupport, expanded, width, messages, busy, page, context,
     setOpen, toggle, setWidth, newChat, removeContext, send, confirmAction]);
 
   return <XamAiCtx.Provider value={value}>{children}</XamAiCtx.Provider>;
