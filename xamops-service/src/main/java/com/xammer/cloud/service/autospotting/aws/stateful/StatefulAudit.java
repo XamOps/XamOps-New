@@ -37,7 +37,8 @@ public class StatefulAudit {
     /** The outcome of an action when the caller does not say (design.md section 10 table). */
     static String defaultOutcome(String action) {
         return switch (action) {
-            case "HANDOFF_ABORTED", "HANDOFF_TIMEOUT", "SLOT_MISMATCH", "SLOT_STRANDED" -> "FAILED";
+            case "HANDOFF_ABORTED", "HANDOFF_TIMEOUT", "SLOT_MISMATCH", "SLOT_STRANDED", "DONOR_REJOIN_FAILED",
+                 "DONOR_DRAIN_INCOMPLETE" -> "FAILED";
             case "HANDOFF_ABANDONED_NO_SLOT", "HANDOFF_ABANDONED_UNREACHABLE", "HANDOFF_ATTEMPTS_EXHAUSTED",
                  "EVENT_REJECTED" -> "BLOCKED";
             default -> "OK";

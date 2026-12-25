@@ -1192,6 +1192,7 @@ final class HandoffSteps {
                 return done("{\"skipped\":\"donor_not_running\"}");
             }
             int registered = 0;
+            try {
             for (String tg : targetGroups(env)) {
                 var regs = registrations(env, tg, d);
                 // A draining or absent target is not serving: register it again (ELB accepts RegisterTargets while a
@@ -1206,6 +1207,13 @@ final class HandoffSteps {
                 env.aws.registerTargets(software.amazon.awssdk.services.elasticloadbalancingv2.model.RegisterTargetsRequest.builder()
                         .targetGroupArn(tg).targets(targets).build());
                 registered++;
+            }
+            } catch (software.amazon.awssdk.core.exception.SdkException e) {
+                // Review #5: availability only. Record it and let the compensation go on to answer the recipient's hook.
+                String code = fail(e).code();
+                env.fencedWrite(ctx.leaseHandle(), () -> env.audit.handoff("DONOR_REJOIN_FAILED", env.row(), env.groupName, code,
+                        "{\"donor\":\"" + d + "\",\"registered\":" + 0 + "}"));
+                return done("{\"rejoin\":\"not_done\",\"reason\":\"" + code + "\"}");
             }
             return done("{\"registered\":" + registered + "}");
         }

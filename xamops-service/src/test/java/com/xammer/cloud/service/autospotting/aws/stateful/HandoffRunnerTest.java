@@ -78,6 +78,7 @@ class HandoffRunnerTest {
         volatile boolean deleteOnTermination = false;
         volatile String failAttachAction = null;
         volatile String recipientLifecycle = "Pending:Wait";
+        volatile boolean registerFails = false;
         /** Instances registered in the group's target group (F-1). */
         final java.util.Set<String> registered = java.util.concurrent.ConcurrentHashMap.newKeySet();
         { registered.add("i-donor"); }
@@ -161,6 +162,10 @@ class HandoffRunnerTest {
             return software.amazon.awssdk.services.elasticloadbalancingv2.model.DeregisterTargetsResponse.builder().build();
         });
         when(aws.registerTargets(any())).thenAnswer(inv -> {
+            if (cloud.registerFails) {
+                throw software.amazon.awssdk.awscore.exception.AwsServiceException.builder().awsErrorDetails(
+                        software.amazon.awssdk.awscore.exception.AwsErrorDetails.builder().errorCode("Throttling").build()).build();
+            }
             var r = (software.amazon.awssdk.services.elasticloadbalancingv2.model.RegisterTargetsRequest) inv.getArgument(0);
             r.targets().forEach(x -> { cloud.calls.add("register:" + x.id()); cloud.registered.add(x.id()); });
             return software.amazon.awssdk.services.elasticloadbalancingv2.model.RegisterTargetsResponse.builder().build();
@@ -275,6 +280,19 @@ class HandoffRunnerTest {
         assertThat(finalStatus).isEqualTo(HandoffStatus.FAILED);
         assertThat(finalCode).isEqualTo("MOUNT_FAILED");
         verify(notifications).record(eq(NotificationEvent.STATEFUL_HANDOFF_FAILED), eq(9L), eq(7L), eq(GROUP), any(), any(), any());
+    }
+
+    @Test
+    void aRejoinThatAwsRefusesDoesNotStopTheCompensationBeforeTheNewInstanceIsAbandoned() {
+        // Review #5: an availability-only step must not block the step that decides the recipient's fate.
+        cloud.failAttachAction = "attach";
+        cloud.registerFails = true;
+        HandoffRunner r = runner();
+        r.run(ID);
+        assertThat(cloud.calls).containsSubsequence("detach:i-new", "attach:i-donor", "unfence:i-donor:g4", "hook:ABANDON");
+        assertThat(cloud.attachedTo).isEqualTo("i-donor");
+        assertThat(steps).filteredOn(s -> s.name().equals("REJOIN_DONOR")).singleElement()
+                .satisfies(s -> assertThat(s.output()).contains("not_done"));
     }
 
     @Test
