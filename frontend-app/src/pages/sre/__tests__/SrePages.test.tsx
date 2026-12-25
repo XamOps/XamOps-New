@@ -17,6 +17,7 @@ vi.mock('../../../hooks/xampulse/useXamPulseQueries', async (importOriginal) => 
 
 import SreIncidentsPage from '../SreIncidentsPage';
 import SreIncidentDetailPage from '../SreIncidentDetailPage';
+import { incidentWindow } from '../sreModel';
 
 const incident = {
   id: 7, accountId: 42, title: 'CPU usage above 90%', severity: 'CRITICAL', state: 'OPEN',
@@ -309,5 +310,92 @@ describe('SRE incident actions', () => {
     fireEvent.click(screen.getByRole('button', { name: `Acknowledge ${incident.title}` }));
     await waitFor(() => expect(actionCalls().map((c) => c[0])).toEqual([`${ACTION}resolve`, `${ACTION}ack`]));
     expect(screen.queryByText('Incident page')).toBeNull();
+  });
+});
+
+describe('SRE incident detail layout', () => {
+  const NOW = Date.parse('2026-12-24T11:00:00Z');
+  const open = (inc: Record<string, unknown>, investigation: Record<string, unknown> | null, extra: Record<string, unknown> = {}) => {
+    apiFetchJson.mockResolvedValue({ incident: { ...incident, ...inc }, investigation, ...extra });
+    return render(
+      <MemoryRouter initialEntries={['/sre/incidents/7']}>
+        <Routes><Route path="/sre/incidents/:id" element={<SreIncidentDetailPage />} /></Routes>
+      </MemoryRouter>,
+    );
+  };
+
+  beforeEach(() => apiFetchJson.mockReset());
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ['OPEN', null, 'Acknowledge this incident so others know someone is on it.'],
+    ['ACKED', { status: 'RUNNING' }, "Wait for XamAI. It is reading this incident's metrics, logs and history."],
+    ['ACKED', { status: 'DONE', probableCause: 'A cron job saturated CPU.' }, 'Read the probable cause and act on it, then resolve the incident.'],
+    ['RESOLVED', { status: 'DONE', probableCause: 'x' }, 'Nothing to do. This incident is resolved.'],
+  ])('tells the next step for a %s incident', async (state, inv, text) => {
+    open({ state }, inv);
+    const box = await screen.findByRole('region', { name: 'Next step' });
+    expect(within(box).getByText(text)).toBeTruthy();
+  });
+
+  it('marks progress from real state only', async () => {
+    open({ state: 'ACKED', ackBy: 'alice' }, { status: 'DONE', probableCause: 'A cron job saturated CPU.' });
+    const progress = within(await screen.findByRole('list', { name: 'Progress' }));
+    expect(progress.getByLabelText('Signal: done')).toBeTruthy();
+    expect(progress.getByLabelText('Incident: done')).toBeTruthy();
+    expect(progress.getByLabelText('Root cause: done')).toBeTruthy();
+    expect(progress.getByLabelText('Fix: not available yet')).toBeTruthy();
+    expect(progress.getByLabelText('Postmortem: not available yet')).toBeTruthy();
+    expect(screen.getByText(/Owner: alice/)).toBeTruthy();
+  });
+
+  it('folds repeated firings into one timeline line', async () => {
+    open({
+      timeline: [
+        { ts: '2026-12-24T10:00:00Z', kind: 'OPENED', text: 'Opened' },
+        { ts: '2026-12-24T10:01:00Z', kind: 'FIRING', text: 'Host down is firing on i-web-1: 0. a' },
+        { ts: '2026-12-24T10:02:00Z', kind: 'FIRING', text: 'Host down is firing on i-web-1: 0. b' },
+        { ts: '2026-12-24T10:03:00Z', kind: 'FIRING', text: 'Host down is firing on i-web-1: 0. c' },
+      ],
+    }, null);
+    const timeline = within(await screen.findByRole('region', { name: 'Timeline' }));
+    expect(timeline.getAllByText(/3 times between/)).toHaveLength(1);
+  });
+
+  it('puts the action bar in the header', async () => {
+    open({ state: 'OPEN' }, null);
+    const header = within(await screen.findByTestId('sre-incident-header'));
+    expect(header.getByRole('button', { name: 'Acknowledge' })).toBeTruthy();
+    expect(header.getByRole('button', { name: 'Resolve' })).toBeTruthy();
+    expect(header.getByText('Open')).toBeTruthy();
+  });
+
+  it('charts the incident hosts over the incident window and links to Logs and the host', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(NOW);
+    const t = Date.parse('2026-12-24T10:30:00Z');
+    useHostSummary.mockReturnValue({
+      data: { series: { 'system.cpu.utilization': [[t, 50], [t + 60_000, 55]], 'system.memory.utilization': [[t, 40], [t + 60_000, 42]] } },
+      isLoading: false, error: null,
+    });
+    open({ state: 'OPEN' }, null, { hostNames: { 'i-web-1': 'web-prod-1' } });
+    const signals = within(await screen.findByRole('region', { name: 'Signals' }));
+    const win = incidentWindow({ state: 'OPEN', openedAt: incident.openedAt }, NOW);
+    expect(useHostSummary).toHaveBeenCalledWith(42, 'i-web-1', win.from, win.to);
+    expect(signals.getByRole('img', { name: /^CPU on web-prod-1\./ })).toBeTruthy();
+    expect(signals.getByRole('img', { name: /^Memory on web-prod-1\./ })).toBeTruthy();
+    expect(signals.getByText('CPU and memory on web-prod-1 (i-web-1)')).toBeTruthy();
+    expect(signals.getByRole('link', { name: 'Logs' }).getAttribute('href')).toMatch(/^\/xampulse\/logs\?q=instance%3Ai-web-1&/);
+    expect(signals.getByRole('link', { name: 'Host metrics' }).getAttribute('href')).toMatch(/^\/xampulse\/hosts\/i-web-1\?.*xpAccount=42/);
+  });
+
+  it('shows the top three pieces of evidence and folds the rest', async () => {
+    open({ state: 'ACKED' }, {
+      status: 'DONE', probableCause: 'A cron job saturated CPU.', confidence: 'HIGH',
+      report: 'Probable cause: A cron job saturated CPU.\nEvidence:\n- one\n- two\n- three\n- four\n- five\nWhat to check next:\n- look',
+    });
+    const top = within(await screen.findByRole('list', { name: 'Top evidence' }));
+    expect(top.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['one', 'two', 'three']);
+    expect(screen.getByText('2 more')).toBeTruthy();
+    expect(screen.getByText('Confidence: high')).toBeTruthy();
   });
 });
