@@ -53,7 +53,8 @@ describe('KpiRow', () => {
     render(<KpiRow rows={rows} cost={costView()} month={month} />);
     expect(within(screen.getByTestId('kpi-forecast')).getByText(/USD 0\.00/)).toBeInTheDocument();
     expect(screen.queryByText('USD 59.72')).not.toBeInTheDocument();
-    expect(screen.getByTestId('kpi-paused')).toHaveTextContent(
+    expect(screen.getByTestId('kpi-paused').querySelector('summary')).toHaveTextContent('2 groups paused or on fallback save USD 0 now · details');
+    expect(screen.getByTestId('kpi-paused-detail')).toHaveTextContent(
       'Paused: 2 groups in fallback or reverted (sl, sf), saving USD 0 now. Saved this month counts only hours already run on Spot. Expected when back on Spot: USD 59.72/mo (not included).');
     expect(screen.getByTestId('kpi-attention')).toHaveTextContent('2');
     expect(screen.getByTestId('kpi-attention')).toHaveTextContent('sl, sf');
@@ -65,7 +66,7 @@ describe('KpiRow', () => {
     const rows = [row({ id: 'g-9', name: 'web-asg', state: 'ACTIVE', managed: true, monthlySavings: 10 }),
       row({ id: 'g-3', name: 'batch-asg', state: 'FALLBACK', managed: true, monthlySavings: 29.86 })];
     render(<KpiRow rows={rows} cost={v} month={month} />);
-    expect(screen.getByTestId('kpi-paused')).toHaveTextContent('Saved this month includes USD 34.68 they saved on Spot earlier.');
+    expect(screen.getByTestId('kpi-paused-detail')).toHaveTextContent('Saved this month includes USD 34.68 they saved on Spot earlier.');
   });
   it('an unmanaged group is not in the total, the count or the attention list', () => {
     const rows = [

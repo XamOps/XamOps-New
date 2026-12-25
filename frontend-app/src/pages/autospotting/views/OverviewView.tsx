@@ -51,7 +51,7 @@ const OverviewView: React.FC<Props> = ({ accountId, rows, cost, accruingNotFinal
         partial={partial}
         costError={aws && !cost.data && !!cost.isError}
       />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         {aws ? (
           <DailyCostChart title={`Daily cost, ${month.monthName}`} cost={insights.data?.cost} days={insights.data?.days} />
         ) : (

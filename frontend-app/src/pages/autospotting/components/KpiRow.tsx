@@ -128,17 +128,27 @@ export const KpiRow: React.FC<KpiRowProps> = ({ rows: allRows, cost, accruingNot
           </p>
         )}
         {paused > 0 && (
-          <p className="font-semibold text-amber-700" data-testid="kpi-paused">
-            {`Paused: ${paused} ${paused === 1 ? 'group' : 'groups'} in fallback or reverted (${pausedRows.map(r => r.name).join(', ')}), saving USD 0 now.`}
-            {cost
-              ? pausedAccrued === null
-                ? ' Saved this month counts only hours already run on Spot.'
-                : pausedAccrued > 0
-                  ? ` Saved this month includes ${formatMoney(pausedAccrued, currency)} they saved on Spot earlier. Saves per month counts them as USD 0.`
-                  : ' Saved this month includes nothing from them. Saves per month counts them as USD 0.'
-              : ' Saves per month counts them as USD 0.'}
-            {expectedPaused !== null && ` ${expectedBackOnSpot(formatMoney(expectedPaused, 'USD'))} (not included).`}
-          </p>
+          <details className="group" data-testid="kpi-paused">
+            <summary className="cursor-pointer list-none font-semibold text-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 [&::-webkit-details-marker]:hidden">
+              {`${paused} ${paused === 1 ? 'group' : 'groups'} paused or on fallback ${paused === 1 ? 'saves' : 'save'} USD 0 now`}
+              <span className="font-normal text-neutral-600"> · </span>
+              <span className="underline">
+                <span className="group-open:hidden">details</span>
+                <span className="hidden group-open:inline">hide details</span>
+              </span>
+            </summary>
+            <p className="mt-1 text-amber-700" data-testid="kpi-paused-detail">
+              {`Paused: ${paused} ${paused === 1 ? 'group' : 'groups'} in fallback or reverted (${pausedRows.map(r => r.name).join(', ')}), saving USD 0 now.`}
+              {cost
+                ? pausedAccrued === null
+                  ? ' Saved this month counts only hours already run on Spot.'
+                  : pausedAccrued > 0
+                    ? ` Saved this month includes ${formatMoney(pausedAccrued, currency)} they saved on Spot earlier. Saves per month counts them as USD 0.`
+                    : ' Saved this month includes nothing from them. Saves per month counts them as USD 0.'
+                : ' Saves per month counts them as USD 0.'}
+              {expectedPaused !== null && ` ${expectedBackOnSpot(formatMoney(expectedPaused, 'USD'))} (not included).`}
+            </p>
+          </details>
         )}
         {cost && (cost.groups ?? []).some(g => g.removed) && (
           <p data-testid="removed-note">

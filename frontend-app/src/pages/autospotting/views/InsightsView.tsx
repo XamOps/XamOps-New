@@ -15,6 +15,8 @@ import { failureReasonText } from '../components/failureReasons';
 import { BTN_PRIMARY, CARD, CARD_TITLE, EmptyState, MUTED, Notice, TABLE, TD, TH, THEAD_ROW, TR, rangeButtonClass } from '../components/theme';
 
 const NOT_TRACKED = 'Not tracked';
+/** Groups listed in the launch table before "Show all". */
+const TOP_GROUPS = 5;
 
 const METRIC_LABELS: Record<string, string> = {
   spotLaunches: 'Spot launches',
@@ -65,6 +67,7 @@ const Row: React.FC<{ name: string; sub?: string; f: AnalyticsFigures; indent?: 
 const InsightsView: React.FC<{ accountId: number | null }> = ({ accountId }) => {
   const [days, setDays] = useState<number>(30);
   const [sub, setSub] = useState<'overview' | 'events'>('overview');
+  const [showAll, setShowAll] = useState(false);
   const [eventsTotal, setEventsTotal] = useState<number | null>(null);
   const { from, to } = lastDays(days);
   const q = useAnalytics(accountId, from, to);
@@ -110,7 +113,27 @@ const InsightsView: React.FC<{ accountId: number | null }> = ({ accountId }) => 
               : `Not tracked for this account: ${missing.map(m => METRIC_LABELS[m] ?? m).join(', ')}.`}
           </Notice>
         )}
-        <div className={`${CARD} overflow-x-auto`}>
+        {insights.isLoading && (
+          <div role="status" aria-label="Loading analytics charts" className={`${CARD} space-y-3 p-5`}>
+            {[0, 1].map(i => (
+              <div key={i} className="h-4 animate-pulse rounded bg-neutral-100" />
+            ))}
+          </div>
+        )}
+        {insights.isError && (
+          <Notice tone="danger" role="alert" className="py-4">
+            <p className="font-semibold">Couldn't load the charts and cost figures. The launch table below is complete.</p>
+            <button type="button" onClick={() => void insights.refetch()} className={`mt-3 ${BTN_PRIMARY}`}>
+              Retry
+            </button>
+          </Notice>
+        )}
+        {insights.data && <AnalyticsInsightsPanel data={insights.data} />}
+        <details className={`${CARD} group`} data-testid="launch-table">
+          <summary className="cursor-pointer px-4 py-3 text-[13px] font-semibold text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+            {`Launches per group (${data.groups.length} ${data.groups.length === 1 ? 'group' : 'groups'})`}
+          </summary>
+          <div className="overflow-x-auto border-t border-neutral-100">
           <table className={TABLE}>
             <thead>
               <tr className={THEAD_ROW}>
@@ -124,7 +147,7 @@ const InsightsView: React.FC<{ accountId: number | null }> = ({ accountId }) => 
             </thead>
             <tbody>
               <Row name="All groups" f={data.totals} rateTracked={rateTracked} />
-              {data.groups.map(g => (
+              {(showAll ? data.groups : data.groups.slice(0, TOP_GROUPS)).map(g => (
                 <React.Fragment key={g.groupId}>
                   <Row name={g.name} sub={g.location ?? undefined} f={g.figures} rateTracked={rateTracked} />
                   {g.byType.map(t => (
@@ -134,23 +157,15 @@ const InsightsView: React.FC<{ accountId: number | null }> = ({ accountId }) => 
               ))}
             </tbody>
           </table>
+          {data.groups.length > TOP_GROUPS && (
+            <div className="border-t border-neutral-100 px-4 py-2">
+              <button type="button" aria-expanded={showAll} onClick={() => setShowAll(v => !v)} className="text-[12px] font-semibold text-neutral-900 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+                {showAll ? `Show top ${TOP_GROUPS}` : `Show all ${data.groups.length} groups`}
+              </button>
+            </div>
+          )}
         </div>
-        {insights.isLoading && (
-          <div role="status" aria-label="Loading analytics charts" className={`${CARD} space-y-3 p-5`}>
-            {[0, 1].map(i => (
-              <div key={i} className="h-4 animate-pulse rounded bg-neutral-100" />
-            ))}
-          </div>
-        )}
-        {insights.isError && (
-          <Notice tone="danger" role="alert" className="py-4">
-            <p className="font-semibold">Couldn't load the charts and cost figures. The table above is complete.</p>
-            <button type="button" onClick={() => void insights.refetch()} className={`mt-3 ${BTN_PRIMARY}`}>
-              Retry
-            </button>
-          </Notice>
-        )}
-        {insights.data && <AnalyticsInsightsPanel data={insights.data} />}
+        </details>
         {!allMissing && data.groups.length === 0 && (
           <EmptyState icon="mdi:chart-line" title="No Spot events in this range." />
         )}

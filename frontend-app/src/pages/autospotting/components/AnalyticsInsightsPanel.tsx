@@ -1,20 +1,20 @@
 /**
  * The Insights tab's panel (FEAT-002 addendum, redesign): four headline KPIs (launch success, interruptions, time on
- * fallback, hours tracked), more figures, running instances (Spot vs On-Demand), interruptions per day, the interruption
- * heatmap by instance type and zone (in greys), the instance types table and the per-group summary. The received
+ * fallback, hours tracked), more figures, one chart with a switcher (running instances, daily cost, interruptions),
+ * Spot share per group, the interruption heatmap by instance type and zone (in greys) beside the instance types. The
+ * group status table is on the Groups tab. The received
  * events list is on the Events sub-tab. Charts are plain SVG and CSS. Times and days are IST. Money is the range's
  * ESTIMATE (never 0 when a price is unknown).
  */
 import React from 'react';
-import type { AnalyticsInsights, InsightsBucket, InsightsCost, InsightsDay, InsightsGroupRow, InsightsHeatCell } from '../../../api/autospottingApi';
+import type { AnalyticsInsights, InsightsBucket, InsightsCost, InsightsDay, InsightsHeatCell } from '../../../api/autospottingApi';
 import { formatMoney, NOT_PRICED } from '../../../utils/formatMoney';
 import TimeSeriesChart, { type ChartPoint, type ChartSeries } from './charts/TimeSeriesChart';
 import ChartLegend from './charts/ChartLegend';
 import { RUNNING_SERIES } from './charts/series';
 import { savingsPauseLabel } from './savingsPause';
-import { describeState } from './groupState';
 import { coverageText, hasNoHours, NO_HOURS_TEXT } from './CoverageNote';
-import { CARD, CARD_TITLE, EmptyState, MUTED, Notice, TABLE, TD, TH, THEAD_ROW, TR } from './theme';
+import { CARD, CARD_TITLE, EmptyState, MUTED, Notice } from './theme';
 const NOT_TRACKED = 'Not tracked';
 const IST = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
@@ -108,7 +108,7 @@ const HeatLegend: React.FC = () => (
         {t}
       </span>
     ))}
-    <span>. Click a cell to list its events.</span>
+    <span>. +n is rebalance recommendations. Click a cell to list its events.</span>
   </div>
 );
 /** Heatmap: rows are instance types, columns are zones, a cell is interruptions (rebalance in the tooltip); a cell with events opens them. */
@@ -129,13 +129,13 @@ export const Heatmap: React.FC<{ cells: InsightsHeatCell[] }> = ({ cells }) => {
           <thead>
             <tr>
               <th className="px-2 py-1" />
-              {zones.map(z => <th key={z} scope="col" className={`px-2 py-1 font-semibold ${MUTED} ${labelClass(z)}`}>{z}</th>)}
+              {zones.map(z => <th key={z} scope="col" className={`whitespace-nowrap px-2 py-1 font-semibold ${MUTED} ${labelClass(z)}`}>{z}</th>)}
             </tr>
           </thead>
           <tbody>
             {types.map(t => (
               <tr key={t}>
-                <th scope="row" className={`px-2 py-1 text-left font-semibold ${labelClass(t)}`}>{t}</th>
+                <th scope="row" className={`whitespace-nowrap px-2 py-1 text-left font-semibold ${labelClass(t)}`}>{t}</th>
                 {zones.map(z => {
                   const c = at(t, z);
                   const n = c?.interruptions ?? 0;
@@ -143,10 +143,10 @@ export const Heatmap: React.FC<{ cells: InsightsHeatCell[] }> = ({ cells }) => {
                   const body = (
                     <>
                       {n}
-                      {rb > 0 && <span className="ml-1 text-[10px] font-normal opacity-80">{`+${rb} rebalance`}</span>}
+                      {rb > 0 && <span className="ml-1 text-[10px] font-normal opacity-80" aria-label={`${rb} rebalance`}>{`+${rb}`}</span>}
                     </>
                   );
-                  const cls = `block w-full rounded px-3 py-2 text-center tabular-nums ${level(n, max)}`;
+                  const cls = `block w-full rounded px-2 py-1 text-center tabular-nums ${level(n, max)}`;
                   return (
                     <td key={z} className="p-0.5">
                       {n + rb > 0 ? (
@@ -210,17 +210,34 @@ export const CostChart: React.FC<{ cost: InsightsCost }> = ({ cost }) => {
   );
 };
 const hours = (n: number): string => `${Math.round(n * 10) / 10} h`;
-const stateReason = (state: string | null): string =>
-  state === 'GONE' ? 'Group deleted, no live count' : state === 'REVERTED' ? 'Reverted, no longer managed' : 'No recent reading';
-/** A live count, or "Not tracked" with the reason by state; never 0 for an unknown. */
-const LiveCount: React.FC<{ g: InsightsGroupRow; value: number | null }> = ({ g, value }) =>
-  value === null || value === undefined ? (
-    <span className={MUTED} title={stateReason(g.state)}>{NOT_TRACKED}</span>
+type ChartId = 'running' | 'cost' | 'interruptions';
+const CHARTS: [ChartId, string][] = [['running', 'Running instances'], ['cost', 'Daily cost'], ['interruptions', 'Interruptions and rebalance']];
+const TYPE_ROWS = 8;
+type GroupSeries = NonNullable<AnalyticsInsights['groupSeries']>[number];
+/** Spot share per group over the range: Spot divided by Spot plus On-Demand of the average running instances. No instances reads Not tracked. */
+export const SpotShareBars: React.FC<{ series: GroupSeries[] }> = ({ series }) =>
+  series.length === 0 ? (
+    <p className={`text-[12px] ${MUTED}`}>{NO_RUNNING}</p>
   ) : (
-    <>
-      {value}
-      {g.capacityAsOf && <span className={`ml-1 text-[11px] ${MUTED}`}>{`as of ${istText(g.capacityAsOf)}`}</span>}
-    </>
+    <ul className="space-y-2.5" aria-label="Spot share by group">
+      {series.map(g => {
+        const pts = runningPoints(g.buckets, g.days);
+        const spot = pts.reduce((a, p) => a + (p.values[0] ?? 0), 0);
+        const all = pts.reduce((a, p) => a + (p.values[0] ?? 0) + (p.values[1] ?? 0), 0);
+        const pct = all > 0 ? Math.round((spot / all) * 100) : null;
+        return (
+          <li key={g.groupId} data-testid="insights-spot-share">
+            <div className="flex items-center justify-between gap-3 text-[12px]">
+              <span className="min-w-0 truncate font-mono font-semibold" title={g.groupKey}>{g.groupKey}</span>
+              <span className="shrink-0 font-semibold tabular-nums">{pct === null ? <span className={MUTED}>{NOT_TRACKED}</span> : `${pct}%`}</span>
+            </div>
+            <div className="mt-1 h-1 w-full rounded-sm bg-neutral-200" role="img" aria-label={pct === null ? `${g.groupKey}: not tracked` : `${g.groupKey}: ${pct} percent on Spot`}>
+              <div className="h-1 rounded-sm bg-neutral-900" style={{ width: `${pct ?? 0}%` }} />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data }) => {
   const days = data.days ?? [];
@@ -233,6 +250,7 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
   const costPriced = cost?.status === 'PRICED';
   const cur = cost?.saved?.currency ?? 'USD';
   const unclassified = data.unclassifiedHours ?? 0;
+  const [chart, setChart] = React.useState<ChartId>('running');
   const pausedGroups = (data.groups ?? []).filter(g => g.inFallback || savingsPauseLabel(g.state)).map(g => g.groupKey);
   if (groups.length === 0 && !data.hasEvents) {
     return (
@@ -277,8 +295,6 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
     unclassified > 0 && trackedTotal > 0
       ? `${Math.round((unclassified / trackedTotal) * 100)}% had no launch record, left out of savings.`
       : 'Every recorded hour has a launch record.';
-  const groupPoints = (g: (typeof series)[number]) => runningPoints(g.buckets, g.days);
-  const sharedMax = Math.max(0, ...series.flatMap(g => groupPoints(g).flatMap(p => p.values)));
   return (
     <div className="space-y-4">
       {!data.hasEvents && (
@@ -334,35 +350,52 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
         )}
       </div>
       </details>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Running instances" note="Average running instances over time (IST).">
-          <ChartLegend series={RUNNING_SERIES} />
-          <RunningChart buckets={data.buckets} days={days} />
-        </ChartCard>
-        <ChartCard title="Interruptions and rebalance per day" note="Counts per IST day.">
-          <ChartLegend series={INTERRUPTION_SERIES} dots={INTERRUPTION_DOTS} />
-          <DayBars days={days} />
-        </ChartCard>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Daily cost: actual vs On-Demand" note="Grey is what On-Demand would have cost, black is what you paid. The gap is your saving (estimate).">
-          <ChartLegend series={COST_SERIES} dots={COST_DOTS} />
-          {costPriced && cost && cost.days.length > 0
-            ? <CostChart cost={cost} />
-            : <p className={`text-[12px] ${MUTED}`}>{cost?.reason ?? 'No cost estimate in this range.'}</p>}
-        </ChartCard>
-        <ChartCard title="Running instances per group" note="Average running instances for each group, on one shared scale.">
-          <ChartLegend series={RUNNING_SERIES} />
-          {series.length === 0 ? <p className={`text-[12px] ${MUTED}`}>No instances recorded in this range yet</p> : (
-            <div className="space-y-3">
-              {series.map(g => (
-                <div key={g.groupId}>
-                  <p className="text-[12px] font-semibold">{g.groupKey}</p>
-                  <RunningChart buckets={g.buckets} days={g.days} label={g.groupKey} yMax={sharedMax} height={120} />
-                </div>
-              ))}
-            </div>
-          )}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className={`${CARD} p-4`} data-testid="insights-chart">
+          <div role="tablist" aria-label="Chart" className="mb-2 flex flex-wrap gap-1">
+            {CHARTS.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={chart === id}
+                onClick={() => setChart(id)}
+                className={`rounded-md px-3 py-1.5 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${
+                  chart === id ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel" aria-label={CHARTS.find(c => c[0] === chart)?.[1]}>
+            {chart === 'running' && (
+              <>
+                <p className={`mb-2 text-[11px] ${MUTED}`}>Average running instances over time (IST).</p>
+                <ChartLegend series={RUNNING_SERIES} />
+                <RunningChart buckets={data.buckets} days={days} />
+              </>
+            )}
+            {chart === 'cost' && (
+              <>
+                <p className={`mb-2 text-[11px] ${MUTED}`}>Grey is what On-Demand would have cost, black is what you paid. The gap is your saving (estimate).</p>
+                <ChartLegend series={COST_SERIES} dots={COST_DOTS} />
+                {costPriced && cost && cost.days.length > 0
+                  ? <CostChart cost={cost} />
+                  : <p className={`text-[12px] ${MUTED}`}>{cost?.reason ?? 'No cost estimate in this range.'}</p>}
+              </>
+            )}
+            {chart === 'interruptions' && (
+              <>
+                <p className={`mb-2 text-[11px] ${MUTED}`}>Counts per IST day.</p>
+                <ChartLegend series={INTERRUPTION_SERIES} dots={INTERRUPTION_DOTS} />
+                <DayBars days={days} />
+              </>
+            )}
+          </div>
+        </div>
+        <ChartCard title="Spot share by group" note="Spot share of the average running instances in this range.">
+          <SpotShareBars series={series} />
         </ChartCard>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -371,63 +404,34 @@ const AnalyticsInsightsPanel: React.FC<{ data: AnalyticsInsights }> = ({ data })
         </ChartCard>
         <ChartCard title="Instance types" note="Hours by type and what AWS took back, in this range.">
           {mix.length === 0 ? <p className={`text-[12px] ${MUTED}`}>No instance-hours in this range.</p> : (
-            <table className="w-full text-left text-[12px]" aria-label="Instance types">
-              <thead>
-                <tr className="border-b border-neutral-100">
-                  <th scope="col" className={`py-1.5 ${MUTED}`}>Type</th>
-                  <th scope="col" className={`py-1.5 text-right ${MUTED}`}>Spot hours</th>
-                  <th scope="col" className={`py-1.5 text-right ${MUTED}`}>On-Demand hours</th>
-                  <th scope="col" className={`py-1.5 text-right ${MUTED}`}>Interruptions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {typeRows.slice(0, 12).map(t => (
-                  <tr key={t.type} className="border-b border-neutral-100 last:border-0">
-                    <td className={`py-1.5 font-mono ${labelClass(t.type)}`}>{t.type}</td>
-                    <td className="py-1.5 text-right tabular-nums">{hours(t.spot)}</td>
-                    <td className="py-1.5 text-right tabular-nums">{hours(t.onDemand)}</td>
-                    <td className="py-1.5 text-right tabular-nums">{t.interruptions}</td>
+            <>
+              <table className="w-full text-left text-[12px]" aria-label="Instance types">
+                <thead>
+                  <tr className="border-b border-neutral-100">
+                    <th scope="col" className={`py-1 ${MUTED}`}>Type</th>
+                    <th scope="col" className={`py-1 text-right ${MUTED}`}>Spot hours</th>
+                    <th scope="col" className={`py-1 text-right ${MUTED}`}>On-Demand hours</th>
+                    <th scope="col" className={`py-1 text-right ${MUTED}`}>Interruptions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {typeRows.slice(0, TYPE_ROWS).map(t => (
+                    <tr key={t.type} className="border-b border-neutral-100 last:border-0">
+                      <td className={`py-1 font-mono ${labelClass(t.type)}`}>{t.type}</td>
+                      <td className="py-1 text-right tabular-nums">{hours(t.spot)}</td>
+                      <td className="py-1 text-right tabular-nums">{hours(t.onDemand)}</td>
+                      <td className="py-1 text-right tabular-nums">{t.interruptions}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {typeRows.length > TYPE_ROWS && (
+                <p className={`mt-2 text-[11px] ${MUTED}`}>{`Top ${TYPE_ROWS} of ${typeRows.length} types by hours.`}</p>
+              )}
+            </>
           )}
         </ChartCard>
       </div>
-      {groups.length > 0 && (
-        <div className={`${CARD} overflow-x-auto`}>
-          <table className={TABLE} aria-label="Groups">
-            <thead>
-              <tr className={THEAD_ROW}>
-                <th scope="col" className={TH}>Group</th>
-                <th scope="col" className={TH}>State</th>
-                <th scope="col" className={TH}>Instance types</th>
-                <th scope="col" className={TH}>Spot now</th>
-                <th scope="col" className={TH}>On-Demand now</th>
-                <th scope="col" className={TH}>Last interruption</th>
-                <th scope="col" className={TH}>In fallback now</th>
-                <th scope="col" className={TH}>Fallbacks in range</th>
-              </tr>
-            </thead>
-            <tbody>
-              {groups.map(g => (
-                <tr key={g.groupId} className={TR}>
-                  <td className={`${TD} font-semibold`}>{g.groupKey}</td>
-                  <td className={TD} title={describeState({ state: g.state ?? '', stateView: g.stateView }).sentence}>
-                    {describeState({ state: g.state ?? '', stateView: g.stateView }).label}
-                  </td>
-                  <td className={TD}>{(g.instanceTypes ?? []).length ? (g.instanceTypes ?? []).join(', ') : NOT_TRACKED}</td>
-                  <td className={`${TD} tabular-nums`}><LiveCount g={g} value={g.spotNow} /></td>
-                  <td className={`${TD} tabular-nums`}><LiveCount g={g} value={g.onDemandNow} /></td>
-                  <td className={TD}>{istText(g.lastInterruptionAt)}</td>
-                  <td className={TD}>{g.stateView?.inFallback ?? g.inFallback ? 'Yes' : 'No'}</td>
-                  <td className={`${TD} tabular-nums`}>{g.fallbacksInRange ?? 0}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </div>
   );
 };

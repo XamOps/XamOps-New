@@ -43,16 +43,20 @@ describe('AnalyticsInsightsPanel', () => {
     expect(screen.queryByRole('table', { name: 'Received events' })).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: /^Running instances, Spot and On-Demand\. 2 points/ })).toBeInTheDocument();
   });
-  it('shows the range savings, launch KPIs, the daily cost chart and a running chart per group', () => {
+  it('shows the range savings, launch KPIs, the daily cost chart behind the switcher and the Spot share per group', async () => {
     render(<AnalyticsInsightsPanel data={data()} />);
+    expect(screen.queryByRole('img', { name: /^Daily cost/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Daily cost' }));
     expect(screen.getByText('USD 3.60 (60.0%)')).toBeInTheDocument();
     expect(screen.getByText('Spot launches').nextSibling).toHaveTextContent('3');
     expect(screen.getAllByText('75%').length).toBeGreaterThan(0);
     const chart = screen.getByRole('img', { name: /^Daily cost: actual against On-Demand\. 2 points/ });
     expect([...chart.querySelectorAll('title')].map(t => t.textContent)).toContain('21 Dec (IST day): On-Demand USD 3.00, You paid USD 1.20');
-    expect(screen.getByRole('img', { name: /Running instances, Spot and On-Demand, ap-south-1\/web/ })).toBeInTheDocument();
+    // ap-south-1/web averages 3 Spot and 0.5 On-Demand: 86% on Spot.
+    expect(screen.getByRole('img', { name: 'ap-south-1/web: 86 percent on Spot' })).toBeInTheDocument();
+    expect(screen.getByTestId('insights-spot-share')).toHaveTextContent('86%');
   });
-  it('draws the running chart from time buckets, with axes and points, for one day and for 92 days', () => {
+  it('draws the running chart from time buckets, with axes and points, for one day and for 92 days', async () => {
     const quarter = Array.from({ length: 96 }, (_, i) => ({ at: new Date(Date.UTC(2026, 11, 22) + i * 900_000).toISOString(), spot: 1 + (i % 3), onDemand: i > 50 ? 1 : 0 }));
     const { unmount } = render(<AnalyticsInsightsPanel data={data({ buckets: quarter, bucketMinutes: 15, groupSeries: [] })} />);
     const svg = screen.getByRole('img', { name: /^Running instances, Spot and On-Demand\. 96 points/ });
@@ -63,27 +67,19 @@ describe('AnalyticsInsightsPanel', () => {
     const many = Array.from({ length: 92 }, (_, i) => ({ day: new Date(Date.UTC(2026, 8, 22 + i)).toISOString().slice(0, 10), spot: 2, onDemand: 1, interruptions: i % 5, rebalance: 0 }));
     render(<AnalyticsInsightsPanel data={data({ buckets: daily, bucketMinutes: 1440, days: many, groupSeries: [] })} />);
     expect(screen.getByRole('img', { name: /^Running instances, Spot and On-Demand\. 92 points/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Interruptions and rebalance' }));
     expect(screen.getByRole('img', { name: /^Interruptions and rebalance recommendations per day\. 92 points/ })).toBeInTheDocument();
   });
-  it('shows one labelled bar group for a single cost day, and the reason when the cost chart is empty', () => {
+  it('shows one labelled bar group for a single cost day, and the reason when the cost chart is empty', async () => {
     const one = data().cost!;
     const { unmount } = render(<AnalyticsInsightsPanel data={data({ cost: { ...one, days: [one.days[0]] } })} />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Daily cost' }));
     const chart = screen.getByRole('img', { name: /^Daily cost: actual against On-Demand\. 1 point/ });
     expect(within(chart).getByText('USD 3.00', { selector: 'text[font-size="9"]' })).toBeInTheDocument();
     unmount();
     render(<AnalyticsInsightsPanel data={data({ cost: { ...one, status: 'NOT_PRICED', reason: '2 instances with no recorded type', days: [] } })} />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Daily cost' }));
     expect(screen.getAllByText('2 instances with no recorded type').length).toBeGreaterThan(0);
-  });
-  it('shows Not tracked with a reason by state, and the as-of time for a live group', () => {
-    render(<AnalyticsInsightsPanel data={data({ groups: [
-      { groupId: 'g1', groupKey: 'ap-south-1/web', state: 'ACTIVE', instanceTypes: ['c5a.large'], spotNow: 1, onDemandNow: 0, lastInterruptionAt: null, inFallback: false, capacityAsOf: '2026-12-22T13:13:00Z' },
-      { groupId: 'g2', groupKey: 'ap-south-1/old', state: 'GONE', instanceTypes: [], spotNow: null, onDemandNow: null, lastInterruptionAt: null, inFallback: false },
-      { groupId: 'g3', groupKey: 'ap-south-1/rev', state: 'REVERTED', instanceTypes: [], spotNow: null, onDemandNow: null, lastInterruptionAt: null, inFallback: false },
-    ] })} />);
-    const table = screen.getByRole('table', { name: 'Groups' });
-    expect(within(table).getAllByText(/as of .*18:43 IST/, { selector: 'span' })).toHaveLength(2);
-    expect(within(table).getAllByTitle('Group deleted, no live count')).toHaveLength(2);
-    expect(within(table).getAllByTitle('Reverted, no longer managed')).toHaveLength(2);
   });
   it('mutes Type not recorded in the mix and notes unclassified hours on the hours card', () => {
     render(<AnalyticsInsightsPanel data={data({ unclassifiedHours: 4.2, mix: [
@@ -116,8 +112,11 @@ describe('AnalyticsInsightsPanel', () => {
     expect(open).toHaveTextContent(/18:43 IST Interruption warning \(i-1\)/);
   });
   it('reads Not tracked, never 0, for a share with no instance-hours', () => {
-    render(<AnalyticsInsightsPanel data={data({ spotShare: null, spotHours: 0, onDemandHours: 0, days: [], heatmap: [], mix: [], events: [] })} />);
-    expect(screen.getByText('Not tracked')).toBeInTheDocument();
+    render(<AnalyticsInsightsPanel data={data({ spotShare: null, spotHours: 0, onDemandHours: 0, days: [], heatmap: [], mix: [], events: [],
+      groupSeries: [{ groupId: 'g1', groupKey: 'ap-south-1/web', days: [{ day: '2026-12-21', spot: 0, onDemand: 0 }] }] })} />);
+    expect(screen.getAllByText('Not tracked').length).toBeGreaterThan(0);
+    expect(screen.getByRole('img', { name: 'ap-south-1/web: not tracked' })).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: 'Groups' })).not.toBeInTheDocument();
     expect(screen.getByText('No interruptions or rebalance recommendations in this range.')).toBeInTheDocument();
   });
   it('explains empty states: no groups, and no events with an Event coverage link', () => {
@@ -144,7 +143,7 @@ describe('AnalyticsInsightsPanel', () => {
     ]} />);
     expect(screen.queryByText(/hover for rebalance/i)).not.toBeInTheDocument();
     const cell = screen.getByTitle(/^c5a\.large in ap-south-1a: 3 interruptions, 1 rebalance/);
-    expect(cell).toHaveTextContent('+1 rebalance');
+    expect(cell).toHaveTextContent('+1');
     expect(screen.queryByRole('region', { name: 'Cell events' })).not.toBeInTheDocument();
     await userEvent.click(cell);
     expect(cell).toHaveAttribute('aria-pressed', 'true');
@@ -160,23 +159,6 @@ describe('AnalyticsInsightsPanel', () => {
     expect(screen.getByText('Setup errors').nextSibling).toHaveTextContent('3');
     expect(screen.getByText('Launch success rate').nextSibling).toHaveTextContent('62.5%');
     expect(screen.getByText('Success rate without AWS capacity').nextSibling).toHaveTextContent('76.9%');
-  });
-  it('lists "In fallback now" and "Fallbacks in range" apart, and one state wording for a paused group', () => {
-    const v = { state: 'PAUSED', configMode: 'MANAGED', inFallback: true, pausedFromState: 'FALLBACK', pauseReason: 'DRIFT', lastOperationId: null };
-    render(<AnalyticsInsightsPanel data={data({ groups: [
-      { groupId: 'g1', groupKey: 'ap-south-1/sf', state: 'PAUSED', instanceTypes: [], spotNow: null, onDemandNow: null, lastInterruptionAt: null, inFallback: true, stateView: v, fallbacksInRange: 3 },
-    ] })} />);
-    const table = screen.getByRole('table', { name: 'Groups' });
-    expect(within(table).getByRole('columnheader', { name: 'In fallback now' })).toBeInTheDocument();
-    expect(within(table).getByRole('columnheader', { name: 'Fallbacks in range' })).toBeInTheDocument();
-    expect(within(table).getByTitle('Paused. It was on On-Demand fallback. The settings were changed outside XamOps.')).toBeInTheDocument();
-    expect(within(table).getByText('3')).toBeInTheDocument();
-  });
-  it('says Removed from AWS for a group that is gone', () => {
-    render(<AnalyticsInsightsPanel data={data({ groups: [
-      { groupId: 'g2', groupKey: 'ap-south-1/old', state: 'GONE', instanceTypes: [], spotNow: null, onDemandNow: null, lastInterruptionAt: null, inFallback: false },
-    ] })} />);
-    expect(within(screen.getByRole('table', { name: 'Groups' })).getByText('Removed from AWS')).toBeInTheDocument();
   });
   it('shows the coverage of the range estimate, and no usage text for a priced zero with no hours', () => {
     const base = data().cost!;
