@@ -31,6 +31,8 @@ import java.util.Optional;
  */
 public final class StatefulFallbackDrainStep extends AwsStep {
     public static final String NAME = FallbackSteps.WAIT_STATEFUL_SPOT_REPLACED;
+    /** The outcome when enter-wait ended with Spot still in the group. */
+    public static final String SPOT_REPLACEMENT_PENDING = "SPOT_REPLACEMENT_PENDING";
     private static final ObjectMapper JSON = new ObjectMapper();
     private final FallbackProperties fallback;
 
@@ -81,7 +83,13 @@ public final class StatefulFallbackDrainStep extends AwsStep {
             return done(out.toString());
         }
         if (!startedAt.plus(fallback.enterWait()).isAfter(now)) {
-            out.put("outcome", "SPOT_REPLACEMENT_PENDING");
+            // Round-2 review #2: gave up with Spot still in the group. Its data volumes cannot move by planned handoff
+            // any more, so the group is short of fallback capacity: report SHORT and degrade, which moves it to
+            // DEGRADED (FallbackEffects; DEGRADED_LONG notifies), and FallbackEffects writes a FAILED audit row.
+            out.put(FallbackSteps.CAPACITY, FallbackSteps.SHORT);
+            out.put(FallbackSteps.SHORT_SINCE, shortSince == null ? startedAt.toString() : shortSince.toString());
+            out.put("degrade", true);
+            out.put("outcome", SPOT_REPLACEMENT_PENDING);
             return done(out.toString());
         }
         return new StepOutcome.InProgress(AwsRolloutProperties.POLL, out.toString());

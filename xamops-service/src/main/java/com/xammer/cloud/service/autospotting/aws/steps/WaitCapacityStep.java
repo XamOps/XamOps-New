@@ -34,10 +34,20 @@ import java.util.Optional;
 public final class WaitCapacityStep extends AwsStep {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final FallbackProperties props;
+    private final boolean spotIsShort;
 
     public WaitCapacityStep(AwsStepServices services, AwsProgram program, FallbackProperties props) {
+        this(services, program, props, false);
+    }
+
+    /**
+     * {@code spotIsShort}: a stateful FALLBACK_ENTER counts a Spot instance still in the group as missing fallback
+     * capacity (its data volume could not move by planned handoff), so the group stays DEGRADED (round-2 review #2).
+     */
+    public WaitCapacityStep(AwsStepServices services, AwsProgram program, FallbackProperties props, boolean spotIsShort) {
         super(services, program);
         this.props = props;
+        this.spotIsShort = spotIsShort;
     }
 
     @Override
@@ -62,7 +72,7 @@ public final class WaitCapacityStep extends AwsStep {
         if (startedAt == null) {
             startedAt = now;
         }
-        boolean ok = snap.get().healthyInService() >= snap.get().desired();
+        boolean ok = snap.get().healthyInService() >= snap.get().desired() && (!spotIsShort || snap.get().spotNow() == 0);
         Instant shortSince = ok ? null : (instant(prior, "shortSince") == null ? now : instant(prior, "shortSince"));
         boolean degrade = !ok && !startedAt.plus(props.stillShort()).isAfter(now);
         boolean bound = !startedAt.plus(props.enterWait()).isAfter(now);

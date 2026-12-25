@@ -89,6 +89,12 @@ final class FallbackEffects {
                 String json = outcome instanceof StepOutcome.Done d ? d.outputJson()
                         : outcome instanceof StepOutcome.InProgress p ? p.progressJson() : null;
                 capacity(handle, op, group, json);
+                if (FallbackSteps.WAIT_STATEFUL_SPOT_REPLACED.equals(step.name()) && outcome instanceof StepOutcome.Done
+                        && "SPOT_REPLACEMENT_PENDING".equals(text(json, "outcome"))) {
+                    // Round-2 review #2: the stateful fallback gave up with Spot left; a group-level FAILED record.
+                    SpotGroup fresh = groups.findById(group.getId()).orElse(group);
+                    fencedTx.run(handle, () -> audit(op, fresh, "STATEFUL_FALLBACK_SPOT_REMAINING", "FALLBACK", "FAILED", json));
+                }
             }
         } catch (IllegalArgumentException forbidden) {
             log.warn("op {} fallback effect not allowed: {}", op.getId(), forbidden.getMessage());

@@ -204,6 +204,34 @@ class StatefulProgramAndLeaseTest {
     }
 
     @Test
+    void statefulFallbackGivingUpWithSpotLeftReportsShortAndDegradeEvenWithHealthyCapacity() {
+        // Round-2 review #2: Spot still counts as healthy capacity; the group must still become DEGRADED.
+        var fb = com.xammer.cloud.service.autospotting.core.FallbackProperties.defaults();
+        Instant longAgo = Instant.parse("2026-12-25T16:30:00Z").minus(fb.enterWait()).minusSeconds(1);
+        var observer = fallbackFixture("{\"startedAt\":\"" + longAgo + "\"}");
+        when(observer.observe(any(), any())).thenReturn(Optional.of(snap(2, 1, 2)));
+        String json = ((com.xammer.cloud.service.autospotting.spi.StepOutcome.Done) fallbackStep().execute(ctx(mock(LeaseHandle.class))))
+                .outputJson();
+        assertThat(json).contains("SPOT_REPLACEMENT_PENDING").contains("\"capacity\":\"SHORT\"").contains("\"degrade\":true");
+    }
+
+    @Test
+    void waitCapacityOfAStatefulFallbackCountsSpotLeftAsShortAndInheritsTheSharedStart() {
+        // Round-2 reviews #2 and #7: WAIT_CAPACITY reads startedAt from the stateful wait's parked progress.
+        var fb = com.xammer.cloud.service.autospotting.core.FallbackProperties.defaults();
+        Instant longAgo = Instant.parse("2026-12-25T16:30:00Z").minus(fb.enterWait()).minusSeconds(1);
+        var observer = fallbackFixture("{\"startedAt\":\"" + longAgo + "\"}");
+        when(observer.observe(any(), any())).thenReturn(Optional.of(snap(2, 1, 2)));
+        var stateful = new com.xammer.cloud.service.autospotting.aws.steps.WaitCapacityStep(services, program, fb, true);
+        String json = ((com.xammer.cloud.service.autospotting.spi.StepOutcome.Done) stateful.execute(ctx(mock(LeaseHandle.class)))).outputJson();
+        assertThat(json).contains("\"startedAt\":\"" + longAgo + "\"").contains("CAPACITY_PENDING").contains("\"capacity\":\"SHORT\"")
+                .contains("\"degrade\":true");
+        var plain = new com.xammer.cloud.service.autospotting.aws.steps.WaitCapacityStep(services, program, fb);
+        assertThat(((com.xammer.cloud.service.autospotting.spi.StepOutcome.Done) plain.execute(ctx(mock(LeaseHandle.class)))).outputJson())
+                .contains("\"capacity\":\"OK\"");
+    }
+
+    @Test
     void theStatefulFallbackWaitIsReportedToTheDegradeRuleUnderItsSharedName() {
         assertThat(com.xammer.cloud.service.autospotting.aws.steps.StatefulFallbackDrainStep.NAME)
                 .isEqualTo(com.xammer.cloud.service.autospotting.spi.FallbackSteps.WAIT_STATEFUL_SPOT_REPLACED);
