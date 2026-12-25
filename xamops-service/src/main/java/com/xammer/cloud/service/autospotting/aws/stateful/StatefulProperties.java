@@ -189,6 +189,14 @@ public class StatefulProperties {
     @Value("${autospotting.stateful.max-write-pause:60}")
     private int maxWritePauseSeconds = 60;
 
+    // F-1: the longest wait for the donor's connections to drain after it leaves its target groups, before the fence of
+    // a planned move. The target group's own deregistration delay caps it too; 0 deregisters without waiting.
+    @Value("${autospotting.stateful.step-timeout.drain:120}")
+    private int drainSeconds = 120;
+    /** The longest connection-draining wait before the fence of a planned move (F-1). */
+    public int drainSeconds() {
+        return drainSeconds;
+    }
     /** The longest write pause a planned move may cause, from the fence to the end of the mount (PD-03). */
     public int maxWritePauseSeconds() {
         return maxWritePauseSeconds;
@@ -234,6 +242,7 @@ public class StatefulProperties {
         c.allowedAccounts = allowedAccounts;
         c.allowlistEnforced = allowlistEnforced;
         c.maxWritePauseSeconds = maxWritePauseSeconds;
+        c.drainSeconds = drainSeconds;
         return c;
     }
 

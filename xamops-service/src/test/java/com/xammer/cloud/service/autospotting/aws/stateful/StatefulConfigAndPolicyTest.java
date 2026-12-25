@@ -173,7 +173,8 @@ class StatefulConfigAndPolicyTest {
                 org.mockito.Mockito.mock(software.amazon.awssdk.services.autoscaling.AutoScalingClient.class),
                 org.mockito.Mockito.mock(software.amazon.awssdk.services.autoscaling.AutoScalingClient.class),
                 org.mockito.Mockito.mock(software.amazon.awssdk.services.ec2.Ec2Client.class),
-                org.mockito.Mockito.mock(software.amazon.awssdk.services.ssm.SsmClient.class)));
+                org.mockito.Mockito.mock(software.amazon.awssdk.services.ssm.SsmClient.class),
+                org.mockito.Mockito.mock(software.amazon.awssdk.services.elasticloadbalancingv2.ElasticLoadBalancingV2Client.class)));
         assertThatThrownBy(() -> client.detachVolume(software.amazon.awssdk.services.ec2.model.DetachVolumeRequest.builder()
                 .volumeId("vol-0123456789abcdef0").force(true).build())).isInstanceOf(IllegalArgumentException.class);
     }

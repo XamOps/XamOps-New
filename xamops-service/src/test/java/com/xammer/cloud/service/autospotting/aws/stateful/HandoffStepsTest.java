@@ -265,6 +265,119 @@ class HandoffStepsTest {
         verify(f.aws, never()).attachVolume(any(AttachVolumeRequest.class));
     }
 
+    // ---- F-1: the donor drains from its load balancer before the fence -----------------------------------
+
+    private static final String TG = "arn:aws:elasticloadbalancing:ap-south-1:7:targetgroup/web/1";
+
+    private static void oneTargetGroup(EnvFixture f, String delaySeconds) {
+        when(f.aws.describeGroupsForHandoff(any())).thenReturn(software.amazon.awssdk.services.autoscaling.model.DescribeAutoScalingGroupsResponse
+                .builder().autoScalingGroups(software.amazon.awssdk.services.autoscaling.model.AutoScalingGroup.builder()
+                        .autoScalingGroupName("web-asg").targetGroupARNs(TG).build()).build());
+        when(f.aws.describeTargetGroupAttributes(any())).thenReturn(software.amazon.awssdk.services.elasticloadbalancingv2.model
+                .DescribeTargetGroupAttributesResponse.builder().attributes(software.amazon.awssdk.services.elasticloadbalancingv2.model
+                        .TargetGroupAttribute.builder().key("deregistration_delay.timeout_seconds").value(delaySeconds).build()).build());
+    }
+
+    private static software.amazon.awssdk.services.elasticloadbalancingv2.model.DescribeTargetHealthResponse health(String state) {
+        return software.amazon.awssdk.services.elasticloadbalancingv2.model.DescribeTargetHealthResponse.builder().targetHealthDescriptions(
+                software.amazon.awssdk.services.elasticloadbalancingv2.model.TargetHealthDescription.builder()
+                        .target(t -> t.id("i-donor").port(8080)).targetHealth(h -> h.state(state)).build()).build();
+    }
+
+    @Test
+    void aPlannedMoveDeregistersTheDonorAndWaitsUntilItsConnectionsHaveDrained() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        volumeIs(f, volume("in-use", "i-donor", false));
+        oneTargetGroup(f, "30");
+        when(f.aws.describeTargetHealth(any())).thenReturn(health("healthy"), health("draining"), health("draining"), health("unused"));
+        StepOutcome o = new HandoffSteps.DrainDonor(f.env, true).execute(f.ctx(2));
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("\"deregistered\":1").contains("\"drained\":true");
+        org.mockito.ArgumentCaptor<software.amazon.awssdk.services.elasticloadbalancingv2.model.DeregisterTargetsRequest> cap =
+                org.mockito.ArgumentCaptor.forClass(software.amazon.awssdk.services.elasticloadbalancingv2.model.DeregisterTargetsRequest.class);
+        verify(f.aws).deregisterTargets(cap.capture());
+        assertThat(cap.getValue().targetGroupArn()).isEqualTo(TG);
+        assertThat(cap.getValue().targets()).singleElement().satisfies(t -> {
+            assertThat(t.id()).isEqualTo("i-donor");
+            assertThat(t.port()).isEqualTo(8080);
+        });
+        // the fence has not been sent: the drain only takes the donor out of the load balancer
+        verify(f.aws, never()).sendCommand(any(SendCommandRequest.class));
+    }
+
+    @Test
+    void theDrainWaitIsCappedByTheTargetGroupsDeregistrationDelay() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        volumeIs(f, volume("in-use", "i-donor", false));
+        oneTargetGroup(f, "10");
+        when(f.aws.describeTargetHealth(any())).thenReturn(health("healthy"), health("draining"));
+        StepOutcome o = new HandoffSteps.DrainDonor(f.env, true).execute(f.ctx(2));
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("\"drained\":false");
+        assertThat(f.now.get()).isBetween(EnvFixture.T0.plusSeconds(10), EnvFixture.T0.plusSeconds(13));
+    }
+
+    @Test
+    void anInterruptionOnlyDeregistersTheDonorAndDoesNotWait() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.INTERRUPTION, "FENCE_DETACH", "i-donor", null, EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        volumeIs(f, volume("in-use", "i-donor", false));
+        oneTargetGroup(f, "300");
+        when(f.aws.describeTargetHealth(any())).thenReturn(health("healthy"), health("draining"));
+        StepOutcome o = new HandoffSteps.DrainDonor(f.env, false).execute(f.ctx(1));
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("\"waited\":false");
+        verify(f.aws).deregisterTargets(any());
+        assertThat(f.now.get()).isEqualTo(EnvFixture.T0);
+    }
+
+    @Test
+    void aDrainThatAwsRefusesIsRecordedAndTheMoveGoesOn() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        volumeIs(f, volume("in-use", "i-donor", false));
+        oneTargetGroup(f, "30");
+        when(f.aws.describeTargetHealth(any())).thenReturn(health("healthy"));
+        when(f.aws.deregisterTargets(any())).thenThrow(software.amazon.awssdk.awscore.exception.AwsServiceException.builder()
+                .awsErrorDetails(software.amazon.awssdk.awscore.exception.AwsErrorDetails.builder().errorCode("AccessDenied").build()).build());
+        StepOutcome o = new HandoffSteps.DrainDonor(f.env, true).execute(f.ctx(2));
+        assertThat(o).isInstanceOf(StepOutcome.Done.class);
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("not_done").contains("AWS_ACCESSDENIED");
+    }
+
+    @Test
+    void aDonorThatIsNotInAnyTargetGroupIsLeftAlone() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.ATTACHED, "i-donor", 4));
+        ec2State(f, "running");
+        volumeIs(f, volume("in-use", "i-donor", false));
+        when(f.aws.describeGroupsForHandoff(any())).thenReturn(software.amazon.awssdk.services.autoscaling.model.DescribeAutoScalingGroupsResponse
+                .builder().autoScalingGroups(software.amazon.awssdk.services.autoscaling.model.AutoScalingGroup.builder()
+                        .autoScalingGroupName("web-asg").build()).build());
+        StepOutcome o = new HandoffSteps.DrainDonor(f.env, true).execute(f.ctx(2));
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("\"targetGroups\":0");
+        verify(f.aws, never()).deregisterTargets(any());
+    }
+
+    @Test
+    void aDonorThatKeepsItsVolumeRejoinsItsTargetGroupsWhenTheMoveIsUndone() {
+        EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-donor", "i-new", EnvFixture.SLOT),
+                EnvFixture.slot(SlotState.FENCED, "i-donor", 4));
+        assertThat(names(HandoffPrograms.compensation(f.env, List.of(done("DRAIN_DONOR", "DONE"), done("FENCE", "DONE")), true)))
+                .containsExactly("UNFENCE_DONOR", "REJOIN_DONOR", "COMPLETE_HOOK");
+        assertThat(names(HandoffPrograms.compensation(f.env, List.of(done("DRAIN_DONOR", "DONE")), false)))
+                .doesNotContain("REJOIN_DONOR");
+        ec2State(f, "running");
+        oneTargetGroup(f, "30");
+        when(f.aws.describeTargetHealth(any())).thenReturn(health("unused"));
+        StepOutcome o = new HandoffSteps.RejoinDonor(f.env).execute(f.ctx(101));
+        assertThat(((StepOutcome.Done) o).outputJson()).contains("\"registered\":1");
+        verify(f.aws).registerTargets(any());
+    }
+
     @Test
     void completeHookIsDoneWhenTheInstanceAlreadyLeftTheWaitState() {
         EnvFixture f = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "CLAIM", null, "i-new", EnvFixture.SLOT),
@@ -405,17 +518,17 @@ class HandoffStepsTest {
     @Test
     void theForwardProgramsFollowTheDecision() {
         EnvFixture move = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "MOVE", "i-d", "i-n", EnvFixture.SLOT), EnvFixture.slot(SlotState.ATTACHED, "i-d", 1));
-        assertThat(names(HandoffPrograms.forward(move.env))).containsExactly("CHECK_PARTIES", "FENCE", "DETACH", "ATTACH",
-                "MOUNT_RESUME", "VERIFY_SLOT", "TAG_SLOT_STATE", "COMPLETE_HOOK");
+        assertThat(names(HandoffPrograms.forward(move.env))).containsExactly("CHECK_PARTIES", "DRAIN_DONOR", "FENCE", "DETACH",
+                "ATTACH", "MOUNT_RESUME", "VERIFY_SLOT", "TAG_SLOT_STATE", "COMPLETE_HOOK");
         EnvFixture claim = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "CLAIM", null, "i-n", EnvFixture.SLOT), EnvFixture.slot(SlotState.AVAILABLE, null, 1));
         assertThat(names(HandoffPrograms.forward(claim.env))).containsExactly("CHECK_PARTIES", "ATTACH", "MOUNT_RESUME",
                 "VERIFY_SLOT", "TAG_SLOT_STATE", "COMPLETE_HOOK");
         EnvFixture abandon = new EnvFixture(EnvFixture.row(Trigger.LAUNCH_HOOK, "ABANDON", null, "i-n", null), null);
         assertThat(names(HandoffPrograms.forward(abandon.env))).containsExactly("COMPLETE_HOOK");
         EnvFixture release = new EnvFixture(EnvFixture.row(Trigger.TERMINATE_HOOK, "FENCE_DETACH", "i-d", null, EnvFixture.SLOT), EnvFixture.slot(SlotState.ATTACHED, "i-d", 1));
-        assertThat(names(HandoffPrograms.forward(release.env))).containsExactly("FENCE", "DETACH", "COMPLETE_HOOK");
+        assertThat(names(HandoffPrograms.forward(release.env))).containsExactly("DRAIN_DONOR", "FENCE", "DETACH", "COMPLETE_HOOK");
         EnvFixture interrupt = new EnvFixture(EnvFixture.row(Trigger.INTERRUPTION, "FENCE_DETACH", "i-d", null, EnvFixture.SLOT), EnvFixture.slot(SlotState.ATTACHED, "i-d", 1));
-        assertThat(names(HandoffPrograms.forward(interrupt.env))).containsExactly("FENCE", "DETACH");
+        assertThat(names(HandoffPrograms.forward(interrupt.env))).containsExactly("DRAIN_DONOR", "FENCE", "DETACH");
     }
 
     private static StepRow done(String name, String status) {

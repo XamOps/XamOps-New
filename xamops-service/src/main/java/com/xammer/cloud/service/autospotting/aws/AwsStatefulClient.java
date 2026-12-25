@@ -67,7 +67,8 @@ public final class AwsStatefulClient implements AutoCloseable {
     /** The SDK clients of the five sessions. Some are shared between modes where one service is used twice. */
     public record Sessions(
             AutoScalingClient readAutoScaling, Ec2Client readEc2, SsmClient readSsm, EventBridgeClient readEvents,
-            AutoScalingClient hooks, AutoScalingClient handoffAsg, Ec2Client volumes, SsmClient commands) {
+            AutoScalingClient hooks, AutoScalingClient handoffAsg, Ec2Client volumes, SsmClient commands,
+            software.amazon.awssdk.services.elasticloadbalancingv2.ElasticLoadBalancingV2Client targets) {
         public Sessions {
             Objects.requireNonNull(readAutoScaling, "readAutoScaling");
             Objects.requireNonNull(readEc2, "readEc2");
@@ -77,6 +78,7 @@ public final class AwsStatefulClient implements AutoCloseable {
             Objects.requireNonNull(handoffAsg, "handoffAsg");
             Objects.requireNonNull(volumes, "volumes");
             Objects.requireNonNull(commands, "commands");
+            Objects.requireNonNull(targets, "targets");
         }
     }
 
@@ -162,6 +164,23 @@ public final class AwsStatefulClient implements AutoCloseable {
         return s.handoffAsg().recordLifecycleActionHeartbeat(r);
     }
 
+    // ---- HANDOFF_ASG: the donor leaves its target groups before a fence (F-1) -------------------
+    public software.amazon.awssdk.services.elasticloadbalancingv2.model.DescribeTargetHealthResponse describeTargetHealth(
+            software.amazon.awssdk.services.elasticloadbalancingv2.model.DescribeTargetHealthRequest r) {
+        return s.targets().describeTargetHealth(r);
+    }
+    public software.amazon.awssdk.services.elasticloadbalancingv2.model.DescribeTargetGroupAttributesResponse describeTargetGroupAttributes(
+            software.amazon.awssdk.services.elasticloadbalancingv2.model.DescribeTargetGroupAttributesRequest r) {
+        return s.targets().describeTargetGroupAttributes(r);
+    }
+    public software.amazon.awssdk.services.elasticloadbalancingv2.model.DeregisterTargetsResponse deregisterTargets(
+            software.amazon.awssdk.services.elasticloadbalancingv2.model.DeregisterTargetsRequest r) {
+        return s.targets().deregisterTargets(r);
+    }
+    public software.amazon.awssdk.services.elasticloadbalancingv2.model.RegisterTargetsResponse registerTargets(
+            software.amazon.awssdk.services.elasticloadbalancingv2.model.RegisterTargetsRequest r) {
+        return s.targets().registerTargets(r);
+    }
     // ---- HANDOFF_VOLUME ------------------------------------------------------------------------
 
     public AttachVolumeResponse attachVolume(AttachVolumeRequest r) {
@@ -221,6 +240,7 @@ public final class AwsStatefulClient implements AutoCloseable {
         closeQuietly(s.handoffAsg());
         closeQuietly(s.volumes());
         closeQuietly(s.commands());
+        closeQuietly(s.targets());
     }
 
     private static void closeQuietly(AutoCloseable c) {

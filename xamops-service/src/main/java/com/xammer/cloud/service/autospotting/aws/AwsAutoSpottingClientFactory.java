@@ -160,7 +160,9 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
                 client(AutoScalingClient.builder(), cHooks, r, hooks, account, "AutoScalingClient", region),
                 client(AutoScalingClient.builder(), cAsg, r, asg, account, "AutoScalingClient", region),
                 client(Ec2Client.builder(), cVol, r, vol, account, "Ec2Client", region),
-                client(software.amazon.awssdk.services.ssm.SsmClient.builder(), cSsm, r, ssm, account, "SsmClient", region)));
+                client(software.amazon.awssdk.services.ssm.SsmClient.builder(), cSsm, r, ssm, account, "SsmClient", region),
+                client(software.amazon.awssdk.services.elasticloadbalancingv2.ElasticLoadBalancingV2Client.builder(), cAsg, r, asg,
+                        account, "ElasticLoadBalancingV2Client", region)));
     }
 
     /** As {@link #credentials(CloudAccount, AwsSessionPolicies.Mode)}, for a stateful mode limited to one group. */

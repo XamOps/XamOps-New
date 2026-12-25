@@ -52,6 +52,8 @@ final class HandoffSteps {
     static final String ATTACH_DONOR = "ATTACH_DONOR";
     static final String MOUNT_DONOR = "MOUNT_DONOR";
     static final String RELEASE_SLOT = "RELEASE_SLOT";
+    static final String DRAIN_DONOR = "DRAIN_DONOR";
+    static final String REJOIN_DONOR = "REJOIN_DONOR";
 
     private HandoffSteps() {
     }
@@ -1034,6 +1036,174 @@ final class HandoffSteps {
                 setSlot(env, ctx.leaseHandle(), SlotState.AVAILABLE, null, env.row().donorInstanceId(), false);
             }
             return done("{\"slot\":\"AVAILABLE\"}");
+        }
+    }
+
+    // ---- F-1: the donor leaves its load balancer target groups before the fence -------------------
+
+    /** The target groups the Auto Scaling group registers its instances in (classic load balancers are not drained). */
+    static List<String> targetGroups(HandoffEnv env) {
+        return env.aws.describeGroupsForHandoff(software.amazon.awssdk.services.autoscaling.model.DescribeAutoScalingGroupsRequest
+                        .builder().autoScalingGroupNames(env.groupName).build())
+                .autoScalingGroups().stream().findFirst().map(g -> g.targetGroupARNs()).orElse(List.of());
+    }
+
+    /** The donor's registrations in {@code tg} that are not gone yet (any state but {@code unused}). */
+    static List<software.amazon.awssdk.services.elasticloadbalancingv2.model.TargetHealthDescription> registrations(
+            HandoffEnv env, String tg, String instanceId) {
+        return env.aws.describeTargetHealth(software.amazon.awssdk.services.elasticloadbalancingv2.model.DescribeTargetHealthRequest
+                        .builder().targetGroupArn(tg).targets(t -> t.id(instanceId)).build())
+                .targetHealthDescriptions().stream()
+                .filter(d -> d.targetHealth() == null || !"unused".equals(d.targetHealth().stateAsString()))
+                .toList();
+    }
+
+    /**
+     * DRAIN_DONOR (F-1): take the donor out of every target group of the Auto Scaling group, so the load balancer sends
+     * it no new requests, and (for a planned move) wait for its connections to drain before the fence. The wait is
+     * capped by the longest deregistration delay of those target groups, by {@code step-timeout.drain}, and by the
+     * time the handoff has left minus 60 s for the move itself. It never fails the move: a drain that could not be
+     * done or did not finish is recorded and the move goes on (the data is safe either way; only requests are at risk).
+     * An interruption only deregisters (the 2-minute notice keeps its timing).
+     */
+    static final class DrainDonor extends HandoffStep {
+        private final boolean wait;
+
+        DrainDonor(HandoffEnv env, boolean wait) {
+            super(env);
+            this.wait = wait;
+        }
+
+        @Override
+        public String name() {
+            return DRAIN_DONOR;
+        }
+
+        @Override
+        public boolean mutates() {
+            return true;
+        }
+
+        @Override
+        StepOutcome doExecute(StepContext ctx) {
+            env.reload();
+            String d = env.row().donorInstanceId();
+            if (d == null) {
+                return done("{\"skipped\":\"no_donor\"}");
+            }
+            if (env.slot() != null && DonorState.classify(env.ec2State(d), env.allAvailable(env.slot()), true) == DonorState.GONE) {
+                return done("{\"skipped\":\"donor_gone\"}");
+            }
+            List<String> tgs;
+            int deregistered = 0;
+            try {
+                tgs = targetGroups(env);
+                for (String tg : tgs) {
+                    var regs = registrations(env, tg, d);
+                    if (regs.isEmpty()) {
+                        continue;
+                    }
+                    ctx.leaseHandle().assertHeld(ctx.callTimeout());
+                    env.aws.deregisterTargets(software.amazon.awssdk.services.elasticloadbalancingv2.model.DeregisterTargetsRequest.builder()
+                            .targetGroupArn(tg).targets(regs.stream().map(r -> r.target()).toList()).build());
+                    deregistered++;
+                }
+            } catch (software.amazon.awssdk.core.exception.SdkException e) {
+                return done("{\"drain\":\"not_done\",\"reason\":\"" + fail(e).code() + "\"}");
+            }
+            if (!wait || deregistered == 0) {
+                return done("{\"targetGroups\":" + tgs.size() + ",\"deregistered\":" + deregistered + ",\"waited\":false}");
+            }
+            Duration cap = Duration.ofSeconds(Math.min(env.props.drainSeconds(), deregistrationDelay(tgs)));
+            Duration left = remaining(env).minusSeconds(60);
+            if (left.compareTo(cap) < 0) {
+                cap = left.isNegative() ? Duration.ZERO : left;
+            }
+            Instant start = env.clock.instant();
+            Instant end = start.plus(cap);
+            boolean drained = false;
+            try {
+                while (true) {
+                    drained = tgs.stream().allMatch(tg -> registrations(env, tg, d).isEmpty());
+                    if (drained || !env.clock.instant().isBefore(end)) {
+                        break;
+                    }
+                    env.heartbeat();
+                    env.sleeper.sleep(env.props.ssmPollInterval());
+                }
+            } catch (software.amazon.awssdk.core.exception.SdkException e) {
+                drained = false;
+            }
+            long waited = Duration.between(start, env.clock.instant()).toSeconds();
+            return done("{\"targetGroups\":" + tgs.size() + ",\"deregistered\":" + deregistered + ",\"drained\":" + drained
+                    + ",\"waitedSeconds\":" + waited + "}");
+        }
+
+        /** The longest {@code deregistration_delay.timeout_seconds} of the target groups (AWS default 300). */
+        private long deregistrationDelay(List<String> tgs) {
+            long max = 0;
+            for (String tg : tgs) {
+                long v = 300;
+                try {
+                    for (var a : env.aws.describeTargetGroupAttributes(software.amazon.awssdk.services.elasticloadbalancingv2.model
+                            .DescribeTargetGroupAttributesRequest.builder().targetGroupArn(tg).build()).attributes()) {
+                        if ("deregistration_delay.timeout_seconds".equals(a.key())) {
+                            v = Long.parseLong(a.value());
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    v = 300;
+                }
+                max = Math.max(max, v);
+            }
+            return max;
+        }
+
+        @Override
+        StepOutcome doProbe(StepContext ctx) {
+            return notYet(); // deregistering again is harmless; execute is the probe
+        }
+    }
+
+    /** REJOIN_DONOR (compensation of F-1): a donor that keeps its volume goes back into the group's target groups. */
+    static final class RejoinDonor extends HandoffStep {
+        RejoinDonor(HandoffEnv env) {
+            super(env);
+        }
+
+        @Override
+        public String name() {
+            return REJOIN_DONOR;
+        }
+
+        @Override
+        public boolean mutates() {
+            return true;
+        }
+
+        @Override
+        StepOutcome doExecute(StepContext ctx) {
+            env.reload();
+            String d = env.row().donorInstanceId();
+            if (d == null || !"running".equals(env.ec2State(d))) {
+                return done("{\"skipped\":\"donor_not_running\"}");
+            }
+            int registered = 0;
+            for (String tg : targetGroups(env)) {
+                if (!registrations(env, tg, d).isEmpty()) {
+                    continue;
+                }
+                ctx.leaseHandle().assertHeld(ctx.callTimeout());
+                env.aws.registerTargets(software.amazon.awssdk.services.elasticloadbalancingv2.model.RegisterTargetsRequest.builder()
+                        .targetGroupArn(tg).targets(t -> t.id(d)).build());
+                registered++;
+            }
+            return done("{\"registered\":" + registered + "}");
+        }
+
+        @Override
+        StepOutcome doProbe(StepContext ctx) {
+            return notYet();
         }
     }
 }

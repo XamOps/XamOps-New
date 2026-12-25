@@ -43,6 +43,8 @@ final class HandoffPrograms {
             }
             case "MOVE" -> {
                 steps.add(new CheckParties(env));
+                // F-1: out of the load balancer and drained before writes stop, so no request reaches a fenced donor.
+                steps.add(new DrainDonor(env, true));
                 steps.add(new Fence(env));
                 steps.add(new Detach(env));
                 steps.add(new Attach(env, false));
@@ -57,6 +59,8 @@ final class HandoffPrograms {
                 steps.add(new CompleteHook(env, "CONTINUE"));
             }
             case "FENCE_DETACH" -> {
+                // F-1: an interruption keeps its timing; the donor only leaves its target groups at fence start.
+                steps.add(new DrainDonor(env, false));
                 steps.add(new Fence(env));
                 steps.add(new Detach(env));
                 if (terminate && hook) {
@@ -128,6 +132,9 @@ final class HandoffPrograms {
             }
         } else if (fenceTouched && donorKeeps) {
             steps.add(new UnfenceDonor(env));
+        }
+        if (ran(done, HandoffSteps.DRAIN_DONOR) && donorKeeps) {
+            steps.add(new RejoinDonor(env)); // the donor keeps serving: back into its target groups (F-1)
         }
         if (row.hookName() != null) {
             boolean terminate = row.trigger() == Trigger.TERMINATE_HOOK;

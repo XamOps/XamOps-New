@@ -78,6 +78,9 @@ class HandoffRunnerTest {
         volatile boolean deleteOnTermination = false;
         volatile String failAttachAction = null;
         volatile String recipientLifecycle = "Pending:Wait";
+        /** Instances registered in the group's target group (F-1). */
+        final java.util.Set<String> registered = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        { registered.add("i-donor"); }
     }
 
     private final Cloud cloud = new Cloud();
@@ -136,6 +139,31 @@ class HandoffRunnerTest {
             String action = id.substring(0, id.indexOf('|'));
             boolean fail = action.equals(cloud.failAttachAction) && id.endsWith("|i-new");
             return GetCommandInvocationResponse.builder().status(fail ? "Failed" : "Success").responseCode(fail ? 13 : 0).build();
+        });
+        // F-1: one target group; the donor is registered in it.
+        when(aws.describeGroupsForHandoff(any())).thenReturn(software.amazon.awssdk.services.autoscaling.model.DescribeAutoScalingGroupsResponse
+                .builder().autoScalingGroups(software.amazon.awssdk.services.autoscaling.model.AutoScalingGroup.builder()
+                        .autoScalingGroupName("web-asg").targetGroupARNs("arn:aws:elasticloadbalancing:ap-south-1:7:targetgroup/web/1").build()).build());
+        when(aws.describeTargetGroupAttributes(any())).thenReturn(software.amazon.awssdk.services.elasticloadbalancingv2.model
+                .DescribeTargetGroupAttributesResponse.builder().attributes(software.amazon.awssdk.services.elasticloadbalancingv2.model
+                        .TargetGroupAttribute.builder().key("deregistration_delay.timeout_seconds").value("30").build()).build());
+        when(aws.describeTargetHealth(any())).thenAnswer(inv -> {
+            var r = (software.amazon.awssdk.services.elasticloadbalancingv2.model.DescribeTargetHealthRequest) inv.getArgument(0);
+            String id = r.targets().get(0).id();
+            return software.amazon.awssdk.services.elasticloadbalancingv2.model.DescribeTargetHealthResponse.builder().targetHealthDescriptions(
+                    software.amazon.awssdk.services.elasticloadbalancingv2.model.TargetHealthDescription.builder()
+                            .target(t -> t.id(id).port(8080))
+                            .targetHealth(h -> h.state(cloud.registered.contains(id) ? "healthy" : "unused")).build()).build();
+        });
+        when(aws.deregisterTargets(any())).thenAnswer(inv -> {
+            var r = (software.amazon.awssdk.services.elasticloadbalancingv2.model.DeregisterTargetsRequest) inv.getArgument(0);
+            r.targets().forEach(x -> { cloud.calls.add("deregister:" + x.id()); cloud.registered.remove(x.id()); });
+            return software.amazon.awssdk.services.elasticloadbalancingv2.model.DeregisterTargetsResponse.builder().build();
+        });
+        when(aws.registerTargets(any())).thenAnswer(inv -> {
+            var r = (software.amazon.awssdk.services.elasticloadbalancingv2.model.RegisterTargetsRequest) inv.getArgument(0);
+            r.targets().forEach(x -> { cloud.calls.add("register:" + x.id()); cloud.registered.add(x.id()); });
+            return software.amazon.awssdk.services.elasticloadbalancingv2.model.RegisterTargetsResponse.builder().build();
         });
         when(aws.completeLifecycleAction(any(CompleteLifecycleActionRequest.class))).thenAnswer(inv -> {
             CompleteLifecycleActionRequest r = inv.getArgument(0);
@@ -207,11 +235,12 @@ class HandoffRunnerTest {
     void aPlannedMoveFencesDetachesAttachesMountsAndOnlyThenReleasesTheHeldLaunch() {
         HandoffRunner r = runner();
         r.run(ID);
-        assertThat(cloud.calls).containsExactly("probe:i-donor:g4", "probe:i-new:g4", "fence:i-donor:g4", "detach:i-donor", "attach:i-new",
-                "attach:i-new:g5", "hook:CONTINUE");
+        // F-1: the donor leaves the load balancer before its writes stop.
+        assertThat(cloud.calls).containsExactly("probe:i-donor:g4", "probe:i-new:g4", "deregister:i-donor", "fence:i-donor:g4",
+                "detach:i-donor", "attach:i-new", "attach:i-new:g5", "hook:CONTINUE");
         assertThat(cloud.attachedTo).isEqualTo("i-new");
         assertThat(finalStatus).isEqualTo(HandoffStatus.SUCCEEDED);
-        assertThat(steps).extracting(StepRow::name).containsSubsequence("CHECK_PARTIES", "FENCE", "DETACH", "ATTACH", "MOUNT_RESUME",
+        assertThat(steps).extracting(StepRow::name).containsSubsequence("CHECK_PARTIES", "DRAIN_DONOR", "FENCE", "DETACH", "ATTACH", "MOUNT_RESUME",
                 "VERIFY_SLOT", "COMPLETE_HOOK");
     }
 
@@ -227,7 +256,7 @@ class HandoffRunnerTest {
         }).when(store).insertIntent(any(), anyInt(), any(), any(), any(), anyLong(), anyBoolean(), any());
         r.run(ID);
         // The recorded intents appear in the program order and each one precedes the effect it describes.
-        assertThat(order).containsSubsequence("intent:FENCE", "intent:DETACH", "intent:ATTACH", "intent:MOUNT_RESUME", "intent:COMPLETE_HOOK");
+        assertThat(order).containsSubsequence("intent:DRAIN_DONOR", "intent:FENCE", "intent:DETACH", "intent:ATTACH", "intent:MOUNT_RESUME", "intent:COMPLETE_HOOK");
         assertThat(cloud.calls.get(0)).startsWith("probe:");
     }
 
@@ -237,9 +266,11 @@ class HandoffRunnerTest {
         HandoffRunner r = runner();
         r.run(ID);
         // The mount is retried twice (PD-35), then the volume is taken back and the donor is unfenced with a newer generation.
-        assertThat(cloud.calls).containsExactly("probe:i-donor:g4", "probe:i-new:g4", "fence:i-donor:g4", "detach:i-donor", "attach:i-new",
-                "attach:i-new:g5", "attach:i-new:g5", "attach:i-new:g5",
-                "detach:i-new", "attach:i-donor", "unfence:i-donor:g4", "hook:ABANDON");
+        // F-1: the donor that keeps its volume rejoins the load balancer before the new instance is abandoned.
+        assertThat(cloud.calls).containsExactly("probe:i-donor:g4", "probe:i-new:g4", "deregister:i-donor", "fence:i-donor:g4",
+                "detach:i-donor", "attach:i-new", "attach:i-new:g5", "attach:i-new:g5", "attach:i-new:g5",
+                "detach:i-new", "attach:i-donor", "unfence:i-donor:g4", "register:i-donor", "hook:ABANDON");
+        assertThat(cloud.registered).contains("i-donor");
         assertThat(cloud.attachedTo).isEqualTo("i-donor");
         assertThat(finalStatus).isEqualTo(HandoffStatus.FAILED);
         assertThat(finalCode).isEqualTo("MOUNT_FAILED");

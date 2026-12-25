@@ -58,6 +58,7 @@ public final class StatefulPropertiesValidator {
         range(bad, "step-timeout.attach", p.attachSeconds(), 1, 3600);
         range(bad, "step-timeout.mount", p.mountSeconds(), 1, 3600);
         range(bad, "max-write-pause", p.maxWritePauseSeconds(), 10, 3600);
+        range(bad, "step-timeout.drain", p.drainSeconds(), 0, 3600);
         range(bad, "planned-step-retries", p.plannedStepRetries(), 0, 10);
         range(bad, "max-planned-handoff-attempts", p.maxPlannedHandoffAttempts(), 1, 100);
         range(bad, "max-slots-per-group", p.maxSlotsPerGroup(), 1, 1000);

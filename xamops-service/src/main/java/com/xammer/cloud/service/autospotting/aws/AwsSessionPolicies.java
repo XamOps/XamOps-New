@@ -238,6 +238,12 @@ public final class AwsSessionPolicies {
                         "autoscaling:RecordLifecycleActionHeartbeat"), asg));
                 denyManaged(st, List.of("autoscaling:CompleteLifecycleAction",
                         "autoscaling:RecordLifecycleActionHeartbeat"));
+                // F-1: the donor leaves its target groups before a fence and rejoins if the move is undone. IAM has no
+                // condition on the target id; the code only names the group's own target groups and its donor.
+                st.add(allowStatement(List.of("elasticloadbalancing:DescribeTargetHealth",
+                        "elasticloadbalancing:DescribeTargetGroupAttributes"), "*"));
+                st.add(allowStatement(List.of("elasticloadbalancing:DeregisterTargets", "elasticloadbalancing:RegisterTargets"),
+                        "arn:" + partition + ":elasticloadbalancing:*:" + account + ":targetgroup/*"));
             }
             case HANDOFF_VOLUME -> {
                 st.add(allowStatement(List.of("ec2:DescribeInstances", "ec2:DescribeVolumes"), "*"));

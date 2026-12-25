@@ -167,7 +167,9 @@ class ReadWriteTemplateContractTest {
             "ec2:DescribeSpotPriceHistory", "ec2:DescribeFleets", "ec2:DescribeFleetInstances",
             // rw-2026.12.1 stateful data preservation (EnableAutoSpottingStateful): the only actions new to the role.
             "autoscaling:PutLifecycleHook", "autoscaling:DeleteLifecycleHook", "autoscaling:CompleteLifecycleAction",
-            "autoscaling:RecordLifecycleActionHeartbeat", "ssm:SendCommand", "ssm:CancelCommand");
+            "autoscaling:RecordLifecycleActionHeartbeat", "ssm:SendCommand", "ssm:CancelCommand",
+            // F-1: the donor of a planned move drains from its target groups before the fence, and rejoins on undo.
+            "elasticloadbalancing:DeregisterTargets", "elasticloadbalancing:RegisterTargets");
 
     private static final Object ASG_ARN =
             sub("arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*");
