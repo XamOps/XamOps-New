@@ -165,7 +165,7 @@ describe('One incident list', () => {
     render(view());
     const [scope] = mocks.useIncidents.mock.calls[mocks.useIncidents.mock.calls.length - 1];
     expect(scope).toEqual({ accountIds: [1] });
-    expect(screen.getByRole('link', { name: /SRE/ })).toHaveAttribute('href', '/sre');
+    expect(screen.getByRole('link', { name: 'Respond › Incidents' })).toHaveAttribute('href', '/sre');
   });
 
   it('shows host names first with the instance id beside them', () => {

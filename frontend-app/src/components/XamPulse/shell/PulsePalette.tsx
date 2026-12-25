@@ -21,7 +21,8 @@ export const PulsePalette: React.FC<{ open: boolean; onClose: () => void }> = ({
   const items = useMemo<Item[]>(() => {
     const go = (path: string) => () => navigate(ctx.link(path));
     const list: Item[] = [
-      ...XAMPULSE_TABS.map((t) => ({ id: `tab-${t.id}`, label: `Go to ${t.label}`, hint: t.blurb, run: go(`/xampulse/${t.id}`) })),
+      // The sidebar label (Services for APM), with the tab's own name kept in the hint so it is still found by it.
+      ...XAMPULSE_TABS.map((t) => ({ id: `tab-${t.id}`, label: `Go to ${t.navLabel ?? t.label}`, hint: t.navLabel ? `${t.label} · ${t.blurb}` : t.blurb, run: go(`/xampulse/${t.id}`) })),
       { id: 'tail', label: 'Open live tail', hint: 'Stream logs as they arrive', run: () => navigate(ctx.link('/xampulse/logs', { live: true })) },
       { id: 'alert', label: 'Create alert', hint: 'Start a new rule', run: () => navigate(ctx.link('/xampulse/alerts'), { state: { newRule: true } }) },
       { id: 'connect', label: 'Connect an account', hint: 'One-step onboarding', run: go('/xampulse/setup') },

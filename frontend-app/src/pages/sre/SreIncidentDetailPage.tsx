@@ -10,6 +10,7 @@ import { HostList, IncidentActions } from './SreActions';
 import { SreIncidentSignals } from './SreIncidentSignals';
 import { ageText, investigationStatus, nextStep, parseEvidence, progressSteps, StepStatus } from './sreModel';
 import { FoldedTimeline } from './SreTimeline';
+import { RESPOND_INCIDENTS_TITLE } from '../../constants/xampulseNav';
 
 const POLL_MS = 5_000;
 
@@ -58,10 +59,14 @@ const SreIncidentDetailPage: React.FC = () => {
   }, [load]);
 
   const title = incident?.title;
+  // Titled by the incident; the group it sits in (Respond › Incidents) is the breadcrumb under it.
   useEffect(() => {
-    if (!title) return undefined;
-    topbar?.setTitle(title);
-    return () => topbar?.setTitle(null);
+    topbar?.setTitle(title ?? RESPOND_INCIDENTS_TITLE);
+    topbar?.setSubtitle(RESPOND_INCIDENTS_TITLE);
+    return () => {
+      topbar?.setTitle(null);
+      topbar?.setSubtitle(null);
+    };
   }, [title, topbar]);
 
   const busy = incident != null && incident.state !== 'RESOLVED' ? isInProgress(inv) : inv?.status === 'PENDING' || inv?.status === 'RUNNING';
@@ -91,7 +96,7 @@ const SreIncidentDetailPage: React.FC = () => {
   if (error && !incident) {
     return (
       <main className="flex-1 px-6 pt-4 pb-6">
-        <Link to="/sre" className={`text-[13px] ${muted}`}>&larr; Incidents</Link>
+        <Link to="/sre" className={`text-[13px] ${muted}`}>&larr; {RESPOND_INCIDENTS_TITLE}</Link>
         <p className={`mt-4 text-[13px] ${dark ? 'text-red-300' : 'text-red-700'}`}>{error}</p>
       </main>
     );
@@ -113,7 +118,7 @@ const SreIncidentDetailPage: React.FC = () => {
 
   return (
     <main className="flex-1 px-6 pt-4 pb-6 space-y-4">
-      <Link to="/sre" className={`text-[13px] ${muted}`}>&larr; Incidents</Link>
+      <Link to="/sre" className={`text-[13px] ${muted}`}>&larr; {RESPOND_INCIDENTS_TITLE}</Link>
 
       <header className={`rounded-xl border p-5 ${card}`} data-testid="sre-incident-header">
         <div className="flex flex-wrap items-center gap-2">

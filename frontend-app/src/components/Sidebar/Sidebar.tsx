@@ -19,7 +19,7 @@ import { useXamTabAccess } from '../../contexts/XamTabAccessContext';
 import { DSPM_ADMIN_ROLES, makeBillopsTabGate } from '../../constants/billopsAdminTabs';
 import { XAMSECURE_SIDEBAR_TABS } from '../../constants/xamsecureTabs';
 import { XAMLENS_HOME, XAMLENS_SIDEBAR_TABS } from '../../constants/xamlensTabs';
-import { XAMPULSE_TABS } from '../../constants/xampulseTabs';
+import { XAMPULSE_AREA_LABEL, visibleXamPulseNav } from '../../constants/xampulseNav';
 import { ClusterSectionsNav } from '../CloudK8s/shared/ClusterSectionsNav';
 import { useKytteAccessFor } from '../../hooks/useKytte';
 import clsx from 'clsx';
@@ -130,6 +130,15 @@ const Sidebar: React.FC = () => {
 
   // Dropdown state - only one can be open at a time
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  // XamPulse and SRE in one area, grouped Observe / Respond / Reliability / Configure. Each item keeps the access
+  // check of its old entry (constants/xampulseNav.ts); a group with nothing allowed is left out.
+  const xamPulseGroups = visibleXamPulseNav({
+    isModuleAllowed: isXamModuleAllowed,
+    isTabAllowed: isXamTabAllowed,
+    // Its second link (Reliability) is mounted only while the area is open, so the folded sidebar holds one
+    // Agent Observability link, the CloudOps one, as before.
+    agentObservability: showsAiops && kytteAccess === true && openDropdown === 'xampulse',
+  });
   const [accountSelectorOpen, setAccountSelectorOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -153,8 +162,8 @@ const Sidebar: React.FC = () => {
     const secopsRoutes = ['/xamsecure', '/xamlens', '/security', '/gcp-security', '/azure-security', '/war', '/gcp-war', '/azure-war', '/complianceops', '/soc2-program',
       '/performance', '/gcp-performance', '/azure-performance', '/alerts', '/gcp-alerts', '/azure-alerts'];
     const licensesRoutes = ['/marketplace-purchases', '/workspace-licenses', '/isv-metering'];
-    const xampulseRoutes = ['/xampulse'];
-    const sreRoutes = ['/sre'];
+    // SRE incidents live in the XamPulse area (Respond).
+    const xampulseRoutes = ['/xampulse', '/sre'];
     const mediaopsRoutes = ['/media-ops'];
     // const accessopsRoutes = ['/identity/users', '/identity/groups', '/identity/audit'];
 
@@ -164,7 +173,6 @@ const Sidebar: React.FC = () => {
     else if (secopsRoutes.some(r => path.startsWith(r))) setOpenDropdown('security');
     else if (licensesRoutes.some(r => path.startsWith(r))) setOpenDropdown('licenses');
     else if (xampulseRoutes.some(r => path.startsWith(r))) setOpenDropdown('xampulse');
-    else if (sreRoutes.some(r => path.startsWith(r))) setOpenDropdown('sre');
     else if (mediaopsRoutes.some(r => path.startsWith(r))) setOpenDropdown('mediaops');
     // else if (accessopsRoutes.some(r => path.startsWith(r))) setOpenDropdown('accessops');
   }, [location.pathname]);
@@ -515,33 +523,32 @@ const Sidebar: React.FC = () => {
 
 
 
-              {/* XamPulse (Observability 1.0): its own top-level entry with its own sub-tabs. */}
-              {isXamModuleAllowed('xampulse') && (
+              {/* XamPulse (Observability 1.0) and SRE: one area in four groups. */}
+              {xamPulseGroups.length > 0 && (
               <NavSection
                 icon="fas fa-heart-pulse"
-                label="XamPulse"
+                label={XAMPULSE_AREA_LABEL}
                 gradientClass="from-teal-500 to-cyan-600"
                 isOpen={openDropdown === 'xampulse'}
                 onToggle={() => toggleDropdown('xampulse')}
               >
-                {XAMPULSE_TABS.map((t) => isXamTabAllowed(t.accessKey) && (
-                  <NavItem key={t.id} href={`/xampulse/${t.id}`} icon={t.icon} label={t.label} isActive={location.pathname.startsWith(`/xampulse/${t.id}`) || (t.id === 'hosts' && location.pathname.startsWith('/xampulse/hosts'))} />
-                ))}
-              </NavSection>
-              )}
-
-              {isXamModuleAllowed('sre') && (
-              <NavSection
-                icon="fas fa-stethoscope"
-                label="SRE"
-                gradientClass="from-indigo-500 to-violet-600"
-                isOpen={openDropdown === 'sre'}
-                onToggle={() => toggleDropdown('sre')}
-              >
-                {/* Incidents with XamAI's view-only investigations. Uses the sre-dashboard key, which guards /sre/*. */}
-                {isXamTabAllowed('sre-dashboard') && (
-                  <NavItem href="/sre" icon="fas fa-search" label="Incidents" isActive={location.pathname === '/sre' || isActive('/sre/incidents')} />
-                )}
+                {/* Hidden from assistive tech and pointers while folded, like SubNav. */}
+                <div aria-hidden={openDropdown !== 'xampulse'} className={clsx('space-y-0.5', openDropdown !== 'xampulse' && 'pointer-events-none')}>
+                  {xamPulseGroups.map((g) => (
+                    <div key={g.id} role="group" aria-label={g.label} className="space-y-0.5 pt-1 first:pt-0">
+                      <div aria-hidden="true" className={clsx(
+                        'px-2.5 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] truncate',
+                        theme === 'dark' ? 'text-[rgba(255,255,255,0.35)]' : 'text-[rgba(0,0,0,0.4)]'
+                      )}>
+                        {g.label}
+                      </div>
+                      {g.items.map((i) => (
+                        <NavItem key={i.id} href={i.href} icon={i.icon} label={i.label} tooltip={i.tooltip}
+                          isActive={i.isActive(location.pathname, location.search)} />
+                      ))}
+                    </div>
+                  ))}
+                </div>
               </NavSection>
               )}
 

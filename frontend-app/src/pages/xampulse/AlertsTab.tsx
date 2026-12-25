@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { inPageState } from '../../utils/inPageNavigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { describeRule, xampulseAlertsApi, type IncidentVerb } from '../../api/xampulseAlertsApi';
@@ -14,6 +14,8 @@ import { defaultRecipients, emailChannelIds, recipientCount, recipientSummary, s
 import { useAuth } from '../../contexts/AuthContext';
 import { useIsXpAdmin } from '../../components/XamPulse/shell/useXamTabAccess';
 import { xamPulseHostPath, xamPulseServicePath } from '../../constants/xampulseTabs';
+import { canOpenSreIncidents, RESPOND_INCIDENTS_TITLE, SRE_INCIDENTS_PATH } from '../../constants/xampulseNav';
+import { useXamTabAccess as useSidebarTabAccess } from '../../contexts/XamTabAccessContext';
 
 /** APM alert groups are services and outside services, not hosts (ApmAlertSignals on the server). */
 const SERVICE_GROUP = 'service:';
@@ -122,7 +124,7 @@ export const IncidentsView: React.FC = () => {
                 {renderIncident(linkedIncident.data!)}
               </section>
             )}
-            <p className="xp-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>All incidents for the selected accounts, newest first, whatever the time range: the same list as <Link to="/sre">SRE &rsaquo; Incidents</Link>, where XamAI's investigation of each one is shown.</p>
+            <p className="xp-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>All incidents for the selected accounts, newest first, whatever the time range: the same list as <Link to={SRE_INCIDENTS_PATH}>{RESPOND_INCIDENTS_TITLE}</Link>, where XamAI's investigation of each one is shown.</p>
             {act.error && <ErrorState error={act.error} compact />}
             {pageItems.length > 0
               ? <div className="xp-grid">{pageItems.map(renderIncident)}</div>
@@ -316,6 +318,14 @@ const AlertsTab: React.FC = () => {
     // Clears the one-time prefill and keeps the page mounted (utils/inPageNavigation).
     navigate({ pathname: location.pathname, search: `?${next.toString()}`, hash: location.hash }, { replace: true, state: inPageState(location) });
   }, [hasRuleIntent, location.hash, location.pathname, navigate, params]);
+  // One incident list: the Incidents view hands over to Respond › Incidents (SRE), a linked incident to its own page.
+  // Only for users the sidebar lets open SRE; anyone else keeps this list, as does demo mode (SRE has no demo data).
+  // Undecided until the access profile loads.
+  const sidebarAccess = useSidebarTabAccess();
+  const linkedIncident = Number(params.get('incident'));
+  if (sub === 'incidents' && !isXpDemo() && sidebarAccess.loaded && canOpenSreIncidents(sidebarAccess.gate)) {
+    return <Navigate replace to={Number.isInteger(linkedIncident) && linkedIncident > 0 ? `/sre/incidents/${linkedIncident}` : SRE_INCIDENTS_PATH} />;
+  }
   const selectSub = (next: Sub) => setParams((current) => { const copy = new URLSearchParams(current); copy.set('view', next); if (next !== 'incidents') copy.delete('incident'); return copy; }, { replace: true, state: inPageState(location) });
   return (
     <>
@@ -323,7 +333,7 @@ const AlertsTab: React.FC = () => {
         extra={<div className="xp-seg" role="group" aria-label="Alerts view">{SUBS.map(([id, label]) => <button key={id} type="button" aria-pressed={sub === id} onClick={() => selectSub(id)}>{label}</button>)}</div>} />
       {isXpDemo() && sub !== 'channels' && <div className="xp-banner" role="note">DEMO: alerts created in demo mode never send external notifications.</div>}
       {sub === 'rules' && <RulesView initialPrefill={state?.prefill ?? null} startNew={!!state?.newRule} />}
-      {sub === 'incidents' && <IncidentsView />}
+      {sub === 'incidents' && (sidebarAccess.loaded ? <IncidentsView /> : <SkeletonBlock height={200} />)}
       {sub === 'silences' && <SilencesView />}
       {sub === 'channels' && <ChannelsView admin={admin} />}
     </>

@@ -10,6 +10,7 @@ import { confirmResolve, HostList } from './SreActions';
 import { InvestigationBadge, Pill, severityClass, StateChip } from './SreBits';
 import { ACTIVE_STATES, ageText } from './sreModel';
 import { FoldedTimeline } from './SreTimeline';
+import { RESPOND_INCIDENTS_TITLE } from '../../constants/xampulseNav';
 
 const STATES: { id: string | null; label: string }[] = [
   { id: ACTIVE_STATES, label: 'Unresolved' },
@@ -53,7 +54,7 @@ const SreIncidentsPage: React.FC = () => {
   const now = Date.now();
 
   useEffect(() => {
-    topbar?.setTitle('Incidents');
+    topbar?.setTitle(RESPOND_INCIDENTS_TITLE);
     return () => topbar?.setTitle(null);
   }, [topbar]);
 

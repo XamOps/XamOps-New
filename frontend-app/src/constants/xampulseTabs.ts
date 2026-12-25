@@ -4,27 +4,34 @@
  */
 export type XamPulseTab = 'overview' | 'infrastructure' | 'hosts' | 'containers' | 'apm' | 'logs' | 'metrics' | 'alerts' | 'insights' | 'setup';
 
+/** The sidebar group a tab is listed under (constants/xampulseNav.ts). Display only: ids, routes and access keys stay. */
+export type XamPulseNavGroup = 'observe' | 'respond' | 'reliability' | 'configure';
+
 export interface XamPulseTabDef {
   id: XamPulseTab;
   label: string;
   icon: string;
   accessKey: string;
   blurb: string;
+  /** Sidebar group. Alerts has none: its sub-views are listed one by one under Respond and Configure. */
+  group?: XamPulseNavGroup;
+  /** Label in the sidebar and page title when it differs from `label`. */
+  navLabel?: string;
 }
 
 export const XAMPULSE_TABS: XamPulseTabDef[] = [
-  { id: 'overview', label: 'Overview', icon: 'fas fa-heart-pulse', accessKey: 'xp-overview', blurb: 'Fleet health at a glance' },
+  { id: 'overview', label: 'Overview', icon: 'fas fa-heart-pulse', accessKey: 'xp-overview', blurb: 'Fleet health at a glance', group: 'observe' },
   // Same access key as Hosts: it shows the same estate, adding what has no agent yet.
-  { id: 'infrastructure', label: 'Infrastructure', icon: 'fas fa-sitemap', accessKey: 'xp-hosts', blurb: 'Every AWS resource, monitored or not, and coverage' },
-  { id: 'hosts', label: 'Hosts', icon: 'fas fa-server', accessKey: 'xp-hosts', blurb: 'Every EC2 instance, with Host 360' },
-  { id: 'containers', label: 'Containers', icon: 'fas fa-cubes', accessKey: 'xp-containers', blurb: 'Docker containers across hosts' },
+  { id: 'infrastructure', label: 'Infrastructure', icon: 'fas fa-sitemap', accessKey: 'xp-hosts', blurb: 'Every AWS resource, monitored or not, and coverage', group: 'observe' },
+  { id: 'hosts', label: 'Hosts', icon: 'fas fa-server', accessKey: 'xp-hosts', blurb: 'Every EC2 instance, with Host 360', group: 'observe' },
+  { id: 'containers', label: 'Containers', icon: 'fas fa-cubes', accessKey: 'xp-containers', blurb: 'Docker containers across hosts', group: 'observe' },
   // Same access key as Logs: traces carry application data (URLs, queries, errors) as log lines do.
-  { id: 'apm', label: 'APM', icon: 'fas fa-route', accessKey: 'xp-logs', blurb: 'Services, endpoints and traces across them' },
-  { id: 'logs', label: 'Logs', icon: 'fas fa-stream', accessKey: 'xp-logs', blurb: 'Search, live tail and patterns' },
-  { id: 'metrics', label: 'Metrics', icon: 'fas fa-chart-line', accessKey: 'xp-metrics', blurb: 'Explore CPU, memory, disk, network' },
+  { id: 'apm', label: 'APM', icon: 'fas fa-route', accessKey: 'xp-logs', blurb: 'Services, endpoints and traces across them', group: 'observe', navLabel: 'Services' },
+  { id: 'logs', label: 'Logs', icon: 'fas fa-stream', accessKey: 'xp-logs', blurb: 'Search, live tail and patterns', group: 'observe' },
+  { id: 'metrics', label: 'Metrics', icon: 'fas fa-chart-line', accessKey: 'xp-metrics', blurb: 'Explore CPU, memory, disk, network', group: 'observe' },
   { id: 'alerts', label: 'Alerts', icon: 'fas fa-bell', accessKey: 'xp-alerts', blurb: 'Incidents, rules, silences and channels' },
-  { id: 'insights', label: 'Insights', icon: 'fas fa-lightbulb', accessKey: 'xp-insights', blurb: 'Evidence-backed findings and forecasts' },
-  { id: 'setup', label: 'Setup & Storage', icon: 'fas fa-plug', accessKey: 'xp-setup', blurb: 'Connect AWS, retention, trust' },
+  { id: 'insights', label: 'Insights', icon: 'fas fa-lightbulb', accessKey: 'xp-insights', blurb: 'Evidence-backed findings and forecasts', group: 'reliability' },
+  { id: 'setup', label: 'Setup & Storage', icon: 'fas fa-plug', accessKey: 'xp-setup', blurb: 'Connect AWS, retention, trust', group: 'configure', navLabel: 'Setup' },
 ];
 
 export const VALID_XAMPULSE_TABS = new Set<string>(XAMPULSE_TABS.map((t) => t.id));

@@ -136,16 +136,24 @@ const COMMANDS: RouteCommand[] = [
   { path: '/billops-admin-user-manager',    label: 'Admin User Manager',      group: 'Admin',  icon: HiOutlineUserGroup },
   { path: '/autospotting-admin',            label: 'AutoSpotting Admin',      group: 'Admin',  icon: HiOutlineLightningBolt },
 
-  // XamPulse (Observability 1.0)
-  { path: '/xampulse/overview',   label: 'XamPulse Mission Control',  group: 'XamPulse',         icon: HiOutlineViewGrid, keywords: 'observability fleet health' },
-  { path: '/xampulse/hosts',      label: 'XamPulse Hosts',            group: 'XamPulse',         icon: HiOutlineServer, keywords: 'ec2 resource 360 cpu memory disk' },
-  { path: '/xampulse/containers', label: 'XamPulse Containers',       group: 'XamPulse',         icon: HiOutlineChip, keywords: 'docker' },
-  { path: '/xampulse/logs',       label: 'XamPulse Logs',             group: 'XamPulse',         icon: HiOutlineTerminal, keywords: 'search explorer patterns' },
+  // XamPulse (Observability 1.0) and SRE: the sidebar's XamPulse area, Observe / Respond / Reliability / Configure.
+  // Keywords keep the group and the older names (Mission Control, APM, SRE) findable.
+  { path: '/xampulse/overview',   label: 'XamPulse Overview',         group: 'XamPulse',         icon: HiOutlineViewGrid, keywords: 'observe mission control observability fleet health' },
+  { path: '/xampulse/apm',        label: 'XamPulse Services (APM)',   group: 'XamPulse',         icon: HiOutlineGlobe, keywords: 'observe apm services endpoints traces' },
+  { path: '/xampulse/hosts',      label: 'XamPulse Hosts',            group: 'XamPulse',         icon: HiOutlineServer, keywords: 'observe ec2 resource 360 cpu memory disk' },
+  { path: '/xampulse/containers', label: 'XamPulse Containers',       group: 'XamPulse',         icon: HiOutlineChip, keywords: 'observe docker' },
+  { path: '/xampulse/logs',       label: 'XamPulse Logs',             group: 'XamPulse',         icon: HiOutlineTerminal, keywords: 'observe search explorer patterns' },
   { path: '/xampulse/logs?live=1', label: 'XamPulse Live tail',       group: 'XamPulse',         icon: HiOutlineTerminal, keywords: 'stream tail logs' },
-  { path: '/xampulse/metrics',    label: 'XamPulse Metrics',          group: 'XamPulse',         icon: HiOutlineTrendingUp, keywords: 'explorer chart' },
+  { path: '/xampulse/metrics',    label: 'XamPulse Metrics',          group: 'XamPulse',         icon: HiOutlineTrendingUp, keywords: 'observe explorer chart' },
+  { path: '/xampulse/infrastructure', label: 'XamPulse Infrastructure', group: 'XamPulse',       icon: HiOutlineServer, keywords: 'observe resources coverage inventory' },
+  { path: '/sre',                 label: 'Incidents',                 group: 'XamPulse',         icon: HiOutlineBell, keywords: 'respond incidents sre xamai investigation' },
   { path: '/xampulse/alerts',     label: 'XamPulse Alerts',           group: 'XamPulse',         icon: HiOutlineBell, keywords: 'rules incidents silences channels' },
-  { path: '/xampulse/insights',   label: 'XamPulse Insights',         group: 'XamPulse',         icon: HiOutlineSearch, keywords: 'forecast anomaly what changed' },
-  { path: '/xampulse/setup',      label: 'XamPulse Setup & Storage',  group: 'XamPulse',         icon: HiOutlineCog, keywords: 'connect onboarding s3 retention trust' },
+  { path: '/xampulse/alerts?view=rules', label: 'Alert rules',        group: 'XamPulse',         icon: HiOutlineBell, keywords: 'configure xampulse alerts rules' },
+  { path: '/xampulse/alerts?view=silences', label: 'Alert silences',  group: 'XamPulse',         icon: HiOutlineBell, keywords: 'configure xampulse alerts silences mute maintenance' },
+  { path: '/xampulse/alerts?view=channels', label: 'Alert channels',  group: 'XamPulse',         icon: HiOutlineBell, keywords: 'configure xampulse alerts channels slack teams webhook email' },
+  { path: '/xampulse/insights',   label: 'XamPulse Insights',         group: 'XamPulse',         icon: HiOutlineSearch, keywords: 'reliability forecast anomaly what changed' },
+  { path: '/aiops/agent-observability', label: 'Agent Observability', group: 'XamPulse',        icon: HiOutlineLightningBolt, keywords: 'reliability aiops kytte agent traces issues detectors' },
+  { path: '/xampulse/setup',      label: 'XamPulse Setup & Storage',  group: 'XamPulse',         icon: HiOutlineCog, keywords: 'configure connect onboarding s3 retention trust' },
   // Settings & Profile
   { path: '/tickets',             label: 'Support Tickets',           group: 'Settings',         icon: HiOutlineDocumentText },
   // Points straight at the tab rather than the retired /user-management route, so the palette

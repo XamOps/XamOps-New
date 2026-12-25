@@ -14,6 +14,7 @@ import MissedCallsBell from '../calls/MissedCallsBell';
 import XamAiHeaderButton from '../XamAI/XamAiHeaderButton';
 import { useTheme } from '../../contexts/ThemeContext';
 import { isDemoMode } from '../../demo/demoConfig';
+import { xamPulseNavTitle } from '../../constants/xampulseNav';
 
 const Topbar: React.FC = () => {
     useLocation(); // subscribe to route changes so Topbar re-renders on navigation
@@ -134,7 +135,9 @@ const Topbar: React.FC = () => {
             .trim();
     };
 
-    const pageTitle = contextTitle || getPageTitle(currentPath);
+    // XamPulse area pages are titled by their sidebar group ("Observe › Services"), ahead of a title a tab sets
+    // itself; resource pages (a host, an incident) are not matched and keep their own title.
+    const pageTitle = xamPulseNavTitle(currentPath, window.location.search) || contextTitle || getPageTitle(currentPath);
     const displayName = isDemoMode()
         ? (userProfile?.username || 'User')
         : (userProfile?.email?.split('@')[0] || userProfile?.username || 'User');
