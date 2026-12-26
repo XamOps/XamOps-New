@@ -16,6 +16,8 @@ export const xampulseAlertsApi = {
   preview: (r: XpAlertRule) => xpPost<XpAlertPreview>('/alerts/rules/preview', r),
   /** The built-in alerts each account runs, with its own on/off, threshold and email. */
   predefined: (accountIds: number[]) => xpGet<XpPredefinedAlert[]>('/alerts/predefined', { accountIds }),
+  /** The application (app-down) alerts: port, service, requests and logs, with each account's settings and the default. */
+  applicationAlerts: (accountIds: number[]) => xpGet<XpPredefinedAlert[]>('/alerts/predefined/application', { accountIds }),
   updatePredefined: (accountId: number, key: string, change: XpPredefinedAlertUpdate) =>
     xpRequest<XpPredefinedAlert>('PUT', `/alerts/predefined/${encodeURIComponent(key)}`, { query: { accountId }, body: change }),
   resetPredefined: (accountId: number, key: string) =>

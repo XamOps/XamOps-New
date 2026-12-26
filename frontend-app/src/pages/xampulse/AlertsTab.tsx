@@ -9,6 +9,7 @@ import { useAlertRecipients, useChannels, useHostNames, useIncident, useIncident
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { Card, EmptyState, ErrorState, SkeletonBlock, friendlyError, TonePill, PageHead } from '../../components/XamPulse/ui/ui';
 import { PredefinedAlerts } from '../../components/XamPulse/alerts/PredefinedAlerts';
+import { ApplicationAlerts } from '../../components/XamPulse/alerts/ApplicationAlerts';
 import { RuleEditor, blankRule } from '../../components/XamPulse/alerts/RuleEditor';
 import { defaultRecipients, emailChannelIds, recipientCount, recipientSummary, sendsEmail, withEmail } from '../../components/XamPulse/alerts/watches';
 import { useAuth } from '../../contexts/AuthContext';
@@ -180,6 +181,7 @@ const RulesView: React.FC<{ initialPrefill: Partial<XpAlertRule['condition']> | 
       {editing && <RuleEditor key={editing.id ?? 'new'} initial={editing} channels={channelList} userEmail={userEmail} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); void refresh(); }} onReload={() => { void rules.refetch().then((r) => { const fresh = r.data?.find((x) => x.id === editing.id); setEditing(fresh ?? null); }); }} />}
       {email.error && <p className="xp-err" role="alert">{friendlyError(email.error)}</p>}
       {!editing && <PredefinedAlerts emailTo={emailTo} />}
+      {!editing && <ApplicationAlerts emailTo={emailTo} />}
       <h3 style={{ margin: '16px 0 8px', fontSize: 14 }}>Your rules</h3>
       <QueryBoundary query={rules} skeleton={<SkeletonBlock height={200} />}>
         {(list) => list.length === 0 ? <Card><EmptyState title="No alert rules yet" body="Start with a rule for high CPU or a host that stops reporting." action={<button type="button" className="xp-btn xp-btn--primary" onClick={() => setEditing(blankRule(accountId))}>Create a rule</button>} /></Card> : (

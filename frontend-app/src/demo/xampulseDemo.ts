@@ -107,6 +107,16 @@ const PREDEFINED: PredefinedDef[] = [
   ['jvm_heap', 'Java heap nearly full', 'HIGH', ['%', 90, 50, 99], false, (v) => `A Java process's heap stayed above ${v}% of its maximum for 5 minutes, even right after garbage collection (it is about to fail with OutOfMemoryError)`],
   ['jvm_gc', 'Java stuck in garbage collection', 'HIGH', ['%', 20, 5, 90], false, (v) => `A Java process spent more than ${v}% of the last 5 minutes in garbage collection (requests stall meanwhile; this usually comes just before OutOfMemoryError)`],
 ];
+/** The application (app-down) alerts (PredefinedAlertCatalog APPLICATION): none has a threshold; the last 4 start off. */
+type ApplicationDef = [key: string, title: string, severity: string, immediate: boolean, defaultEnabled: boolean, words: string];
+const APPLICATION: ApplicationDef[] = [
+  ['port_stopped', 'Port stopped listening', 'CRITICAL', true, true, 'A TCP port that was listening for the last 24 hours stops listening for 5 minutes while the server still reports'],
+  ['service_down', 'Service crashed or crash-looping', 'CRITICAL', true, true, 'A service or long-running process that ran for the last 24 hours has no process for 5 minutes, or crashes and restarts 3 times in 15 minutes, while the server still reports'],
+  ['apm_error_spike', 'Service error rate jump', 'HIGH', false, false, "A service's requests failing at 5% or more in 10 minutes and 3 times its rate over the last 24 hours (at least 20 requests)"],
+  ['apm_latency_spike', 'Service response time jump', 'MEDIUM', false, false, "A service's 95th percentile response time in 10 minutes at twice its level over the last 24 hours and 100 ms or more above it (at least 20 requests)"],
+  ['apm_traffic_stopped', 'Service stopped receiving requests', 'HIGH', false, false, 'A service that gets requests nearly every minute receives none for 10 minutes while its servers still report'],
+  ['log_error_burst', 'Error burst in logs', 'HIGH', false, false, '50 or more error lines in 10 minutes (5 times the usual rate) or a new error message seen 5 times in 10 minutes'],
+];
 const predefinedSettings: Record<string, { enabled?: boolean; email?: boolean; threshold?: number; emailRecipients?: XpEmailRecipients }> = {};
 /** The demo account's team, for choosing who an alert emails. */
 const DEMO_RECIPIENTS: XpRecipientCandidate[] = [
@@ -124,6 +134,19 @@ function demoPredefined(): XpPredefinedAlert[] {
       customized: mine.enabled === false || mine.email === false || mine.threshold != null || mine.emailRecipients != null,
       emailRecipients: mine.emailRecipients ?? null,
       description: `${words(threshold ?? 0)}${immediate ? '; opens an incident at once.' : '; opens an incident when seen 3 times in 15 minutes.'}`,
+    };
+  });
+}
+function demoApplication(): XpPredefinedAlert[] {
+  return APPLICATION.map(([key, title, severity, immediate, defaultEnabled, words]) => {
+    const mine = predefinedSettings[key] ?? {};
+    const enabled = mine.enabled ?? defaultEnabled;
+    return {
+      accountId: ACCOUNT_ID, key, title, severity, enabled, email: mine.email ?? true, threshold: null,
+      defaultThreshold: null, unit: null, min: null, max: null,
+      customized: enabled !== defaultEnabled || mine.email === false || mine.emailRecipients != null,
+      emailRecipients: mine.emailRecipients ?? null, defaultEnabled,
+      description: `${words}${immediate ? '; opens an incident at once.' : '; opens an incident when seen 3 times in 15 minutes.'}`,
     };
   });
 }
@@ -1587,11 +1610,13 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
   }
   if (key === 'GET /runbooks') return { enabled: true, runbooks: DEMO_RUNBOOKS } as T;
   if (key === 'GET /alerts/predefined') return demoPredefined() as T;
+  if (key === 'GET /alerts/predefined/application') return demoApplication() as T;
   if (key === 'GET /alerts/recipients') return DEMO_RECIPIENTS as T;
   const predefinedKey = /^(PUT|DELETE) \/alerts\/predefined\/([^/]+)$/.exec(key);
   if (predefinedKey) {
     const k = decodeURIComponent(predefinedKey[2]);
-    const def = PREDEFINED.find((d) => d[0] === k);
+    const app = APPLICATION.find((d) => d[0] === k);
+    const def: PredefinedDef | undefined = PREDEFINED.find((d) => d[0] === k) ?? (app ? [app[0], app[1], app[2], null, app[3], () => app[5]] : undefined);
     if (!def) throw notFound();
     if (predefinedKey[1] === 'DELETE') {
       delete predefinedSettings[k];
@@ -1606,7 +1631,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
         ...(change.threshold != null ? { threshold: change.threshold === t?.[1] ? undefined : change.threshold } : {}),
         ...(change.emailRecipients != null ? { emailRecipients: change.emailRecipients.userIds.length + change.emailRecipients.emails.length > 0 ? change.emailRecipients : undefined } : {}) };
     }
-    return demoPredefined().find((a) => a.key === k) as T;
+    return (app ? demoApplication() : demoPredefined()).find((a) => a.key === k) as T;
   }
   // The hosts an APM read is narrowed to, as the page sends them (comma-separated; none: every host).
   const apmHostsPicked = String(q.instanceIds ?? '').split(',').filter(Boolean);

@@ -421,6 +421,7 @@ export function usePredefinedAlerts(accountIds: number[]): UseQueryResult<XpPred
   return useQuery<XpPredefinedAlert[], XpApiError>({ ...base, queryKey: ['xp', demoKey(), 'predefined-alerts', accountIds], enabled: accountIds.length > 0,
     queryFn: () => xampulseAlertsApi.predefined(accountIds) });
 }
+export { useApplicationAlerts } from './useApplicationAlerts';
 
 /** The team members who can be picked to receive one account's alert emails. */
 export function useAlertRecipients(accountId: number | undefined): UseQueryResult<XpRecipientCandidate[], XpApiError> {

@@ -818,6 +818,8 @@ export interface XpPredefinedAlert {
   threshold: number | null; defaultThreshold: number | null; unit: string | null; min: number | null; max: number | null; customized: boolean;
   /** Who the alert's email goes to, when chosen for it; absent or null: the account's primary user. */
   emailRecipients?: XpEmailRecipients | null;
+  /** Whether the alert runs when the account never changed it (the noisier application alerts start off); absent: on. */
+  defaultEnabled?: boolean;
 }
 /** emailRecipients with nobody on it puts the alert back on its default, the account's primary user. */
 export interface XpPredefinedAlertUpdate { enabled?: boolean; email?: boolean; threshold?: number; emailRecipients?: XpEmailRecipients }
