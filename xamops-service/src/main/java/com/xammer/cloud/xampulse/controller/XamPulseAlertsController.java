@@ -114,6 +114,12 @@ public class XamPulseAlertsController {
     public List<com.xammer.cloud.xampulse.dto.XpPredefinedAlert> listPredefined(@AuthenticationPrincipal ClientUserDetails user, @RequestParam List<Long> accountIds) {
         return predefined().list(user, accountIds);
     }
+    /** The application alerts (port, service, requests, logs) each account runs, with its own settings and the default. */
+    @GetMapping("/predefined/application")
+    @PreAuthorize(XamPulseRoles.VIEWER)
+    public List<com.xammer.cloud.xampulse.dto.XpPredefinedAlert> listApplicationAlerts(@AuthenticationPrincipal ClientUserDetails user, @RequestParam List<Long> accountIds) {
+        return predefined().listApplication(user, accountIds);
+    }
 
     /** Turns one predefined alert on or off, sets its threshold, or its email. */
     @PutMapping("/predefined/{key}")

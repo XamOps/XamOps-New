@@ -77,6 +77,18 @@ public class PredefinedAlertEvaluator {
     public void setSettings(PredefinedAlertSettingsService settings) {
         this.settings = settings;
     }
+    /** Port stopped and service crashed on a host that is still up; absent in some tests. */
+    private HostAppSignals hostAppSignals;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setHostAppSignals(HostAppSignals hostAppSignals) {
+        this.hostAppSignals = hostAppSignals;
+    }
+    /** The host and last-error sentences added to application and container alerts; without it their text is as read. */
+    private AppAlertContext appAlertContext;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAppAlertContext(AppAlertContext appAlertContext) {
+        this.appAlertContext = appAlertContext;
+    }
 
     public void evaluateAll(Instant now) {
         for (XpAccountConfig config : configs.findAll()) {
@@ -141,7 +153,8 @@ public class PredefinedAlertEvaluator {
                     String resource = fact.instanceId() + "|" + fact.container();
                     process(accountId, new Signal(key, resource, fact.instanceId(), definition.title(),
                             fact.title() + ". " + fact.detail(), definition.severity(), fact.ts(),
-                            (int) Math.max(1, fact.count()), definition.immediate(), mine.email(), mine.recipients()), now);
+                            (int) Math.max(1, fact.count()), definition.immediate(), mine.email(), mine.recipients()), now,
+                            containerContext(accountId, fact, now));
                 } catch (RuntimeException e) {
                     log.warn("XamPulse predefined container fact failed for account {}: {}", accountId,
                             e.getClass().getSimpleName());
@@ -149,6 +162,11 @@ public class PredefinedAlertEvaluator {
             }
         } catch (RuntimeException e) {
             log.warn("XamPulse predefined container scan failed for account {}: {}", accountId, e.getClass().getSimpleName());
+        }
+        try {
+            evaluateApplication(accountId, effective, now);
+        } catch (RuntimeException e) {
+            log.warn("XamPulse predefined application alerts failed for account {}: {}", accountId, e.getClass().getSimpleName());
         }
         if (hostSignals == null) {
             return;
@@ -173,7 +191,88 @@ public class PredefinedAlertEvaluator {
         }
     }
 
+    /** When the context bean is there: when the container stopped or last restarted, and the host and its last error. */
+    private java.util.function.Supplier<String> containerContext(Long accountId, ChangeIntelligenceService.ContainerFact fact, Instant now) {
+        if (appAlertContext == null) {
+            return null;
+        }
+        String when = "CONTAINER_STOP".equals(fact.kind()) ? " Stopped at " : " Last restart at ";
+        return () -> (fact.ts() == null ? "" : when + AppSignals.hhmm(fact.ts()) + ".")
+                + appAlertContext.hostAndLog(accountId, fact.instanceId(), fact.ts(), now, true);
+    }
+    /**
+     * The application alerts (port, service and, with their detectors, requests and logs): each hit through the same
+     * state machine and incidents as the rest, then RECOVERED on the incident of each resource judged healthy again.
+     */
+    private void evaluateApplication(Long accountId, java.util.Map<String, PredefinedAlertSettingsService.Effective> effective, Instant now) {
+        java.util.function.Function<String, Boolean> on = key -> PredefinedAlertSettingsService.of(effective, key).enabled();
+        List<AppSignals.Reading> readings = new ArrayList<>();
+        if (hostAppSignals != null) {
+            try {
+                readings.add(hostAppSignals.read(accountId, now, on));
+            } catch (RuntimeException e) {
+                log.warn("XamPulse predefined host application signals failed for account {}: {}", accountId, e.getClass().getSimpleName());
+            }
+        }
+        if (readings.isEmpty()) {
+            return;
+        }
+        java.util.Set<String> judged = new java.util.HashSet<>();
+        java.util.Map<String, String> healthy = new java.util.HashMap<>();
+        for (AppSignals.Reading reading : readings) {
+            judged.addAll(reading.judged());
+            healthy.putAll(reading.healthy());
+            for (AppSignals.Hit hit : reading.hits()) {
+                try {
+                    if (!Boolean.TRUE.equals(on.apply(hit.key()))) {
+                        continue;
+                    }
+                    PredefinedAlertCatalog.Definition definition = catalog.definition(hit.key());
+                    PredefinedAlertSettingsService.Effective mine = PredefinedAlertSettingsService.of(effective, hit.key());
+                    process(accountId, new Signal(hit.key(), hit.resourceKey(), hit.instanceId(), definition.title(), hit.text(),
+                            definition.severity(), hit.sourceAt(), 1, hit.immediate(), mine.email(), mine.recipients()), now,
+                            applicationContext(accountId, hit, now));
+                } catch (RuntimeException e) {
+                    log.warn("XamPulse predefined {} failed for account {}: {}", hit.key(), accountId, e.getClass().getSimpleName());
+                }
+            }
+        }
+        if (healthy.isEmpty()) {
+            return;
+        }
+        for (XpPredefinedAlertState row : states.findByCloudAccountId(accountId)) {
+            try {
+                if (row.getActiveIncidentId() == null || !accountId.equals(row.getCloudAccountId()) || !judged.contains(row.getConditionKey())) {
+                    continue;
+                }
+                String text = healthy.get(AppSignals.healthKey(row.getConditionKey(), row.getResourceKey()));
+                if (text == null) {
+                    continue;
+                }
+                String hostName = hostNames == null ? null : hostNames.nameOf(accountId, row.getInstanceId());
+                incidents.recordPredefinedRecovery(accountId, row.getActiveIncidentId(), HostNames.named(text, row.getInstanceId(), hostName));
+                row.setActiveIncidentId(null);
+                apply(row, List.of());
+                row.setUpdatedAt(now);
+                states.save(row);
+            } catch (RuntimeException e) {
+                log.warn("XamPulse predefined {} recovery failed for account {}: {}", row.getConditionKey(), accountId, e.getClass().getSimpleName());
+            }
+        }
+    }
+    /** The host and last-error sentences for an application hit; the log line is left out of a log alert (it is the log). */
+    private java.util.function.Supplier<String> applicationContext(Long accountId, AppSignals.Hit hit, Instant now) {
+        if (appAlertContext == null) {
+            return null;
+        }
+        boolean withLog = !PredefinedAlertCatalog.LOG_ERROR_BURST.equals(hit.key());
+        return () -> appAlertContext.hostAndLog(accountId, hit.instanceId(), hit.sourceAt(), now, withLog);
+    }
     private void process(Long accountId, Signal signal, Instant now) {
+        process(accountId, signal, now, null);
+    }
+    /** As {@link #process(Long, Signal, Instant)}; {@code context} is read only once the signal qualifies and added to its text. */
+    private void process(Long accountId, Signal signal, Instant now, java.util.function.Supplier<String> context) {
         XpPredefinedAlertState state = states.findByCloudAccountIdAndConditionKeyAndResourceKey(
                 accountId, signal.conditionKey(), signal.resourceKey()).orElseGet(() -> fresh(accountId, signal));
         PredefinedAlertStateMachine.Result result = stateMachine.step(
@@ -189,8 +288,19 @@ public class PredefinedAlertEvaluator {
         if (!result.qualifies()) {
             return;
         }
+        String body = signal.text();
+        if (context != null) {
+            try {
+                String extra = context.get();
+                if (extra != null) {
+                    body = body + extra;
+                }
+            } catch (RuntimeException e) {
+                log.warn("XamPulse predefined {} context failed for account {}: {}", signal.conditionKey(), accountId, e.getClass().getSimpleName());
+            }
+        }
         String hostName = hostNames == null ? null : hostNames.nameOf(accountId, signal.instanceId());
-        String text = HostNames.named(signal.text(), signal.instanceId(), hostName);
+        String text = HostNames.named(body, signal.instanceId(), hostName);
         XpIncident incident = incidents.openOrJoinPredefined(accountId, signal.severity(), signal.title(),
                 signal.conditionKey(), signal.resourceKey(), signal.instanceId(), text, now);
         state.setActiveIncidentId(incident.getId());

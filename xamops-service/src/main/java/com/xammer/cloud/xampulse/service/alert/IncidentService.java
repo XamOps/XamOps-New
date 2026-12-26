@@ -298,6 +298,22 @@ public class IncidentService {
     }
 
     /**
+     * A predefined alert's resource is healthy again: records RECOVERED on its incident, which stays open for a person
+     * to resolve (as rule alerts do). Only an unresolved PREDEFINED incident of this account; false otherwise.
+     */
+    @Transactional
+    public boolean recordPredefinedRecovery(Long accountId, Long incidentId, String text) {
+        if (accountId == null || incidentId == null) {
+            return false;
+        }
+        XpIncident i = incidents.findByIdAndCloudAccountIdIn(incidentId, List.of(accountId)).orElse(null);
+        if (i == null || !"PREDEFINED".equals(i.getOrigin()) || !OPEN_STATES.contains(i.getState())) {
+            return false;
+        }
+        addEvent(i.getId(), "RECOVERED", text);
+        return true;
+    }
+    /**
      * System action: resolves every unresolved incident (open, acknowledged or snoozed) whose hosts have all
      * left the account for good. An incident with no host, or with any host not in {@code goneHosts}, is left alone.
      * Returns the number of incidents resolved.

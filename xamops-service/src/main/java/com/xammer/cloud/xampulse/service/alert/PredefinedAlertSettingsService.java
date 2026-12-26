@@ -29,6 +29,8 @@ public class PredefinedAlertSettingsService {
     /** What is in force for one predefined alert in one account. */
     public record Effective(boolean enabled, Double threshold, boolean email, XpEmailRecipients recipients) {
         static final Effective DEFAULT = new Effective(true, null, true, null);
+        /** An alert that is off until the account switches it on (PredefinedAlertCatalog.DEFAULT_OFF). */
+        static final Effective DEFAULT_OFF = new Effective(false, null, true, null);
 
         public Effective(boolean enabled, Double threshold, boolean email) {
             this(enabled, threshold, email, null);
@@ -72,6 +74,17 @@ public class PredefinedAlertSettingsService {
         return out;
     }
 
+    /** The application alerts (port, service, requests, logs) of each account, as the account runs them. */
+    public List<XpPredefinedAlert> listApplication(ClientUserDetails user, List<Long> accountIds) {
+        List<XpPredefinedAlert> out = new ArrayList<>();
+        for (Long accountId : guard.requireAll(user, accountIds)) {
+            Map<String, XpPredefinedAlertSetting> mine = byKey(accountId);
+            for (PredefinedAlertCatalog.Definition d : catalog.applicationDefinitions()) {
+                out.add(view(accountId, d, mine.get(d.key())));
+            }
+        }
+        return out;
+    }
     /** Changes one predefined alert of one account; a null field is left as it is. */
     @Transactional
     public XpPredefinedAlert update(ClientUserDetails user, Long accountId, String key, XpPredefinedAlert.Update change) {
@@ -143,17 +156,18 @@ public class PredefinedAlertSettingsService {
     }
 
     public static Effective of(Map<String, Effective> effective, String key) {
-        return effective.getOrDefault(key, Effective.DEFAULT);
+        return effective.getOrDefault(key, PredefinedAlertCatalog.defaultEnabled(key) ? Effective.DEFAULT : Effective.DEFAULT_OFF);
     }
 
     private XpPredefinedAlert view(long accountId, PredefinedAlertCatalog.Definition d, XpPredefinedAlertSetting s) {
         PredefinedAlertCatalog.Threshold t = catalog.threshold(d.key()).orElse(null);
         Double threshold = t == null ? null : s != null && s.getThreshold() != null ? s.getThreshold() : t.defaultValue();
         XpEmailRecipients own = ownRecipients(s);
-        boolean customized = s != null && (!s.isEnabled() || !s.isEmail() || s.getThreshold() != null || own != null);
+        boolean defaultEnabled = PredefinedAlertCatalog.defaultEnabled(d.key());
+        boolean customized = s != null && (s.isEnabled() != defaultEnabled || !s.isEmail() || s.getThreshold() != null || own != null);
         return new XpPredefinedAlert(accountId, d.key(), d.title(), catalog.description(d, threshold), d.severity(),
-                s == null || s.isEnabled(), s == null || s.isEmail(), threshold, t == null ? null : t.defaultValue(),
-                t == null ? null : t.unit(), t == null ? null : t.min(), t == null ? null : t.max(), customized, own);
+                s == null ? defaultEnabled : s.isEnabled(), s == null || s.isEmail(), threshold, t == null ? null : t.defaultValue(),
+                t == null ? null : t.unit(), t == null ? null : t.min(), t == null ? null : t.max(), customized, own, defaultEnabled);
     }
 
     private XpEmailRecipients ownRecipients(XpPredefinedAlertSetting s) {
@@ -161,7 +175,7 @@ public class PredefinedAlertSettingsService {
     }
 
     private PredefinedAlertCatalog.Definition definition(String key) {
-        return catalog.definitions().stream().filter(x -> x.key().equals(key)).findFirst()
+        return catalog.allDefinitions().stream().filter(x -> x.key().equals(key)).findFirst()
                 .orElseThrow(XamPulseException::notFound);
     }
 

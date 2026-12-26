@@ -961,6 +961,102 @@ public final class TenantScopedQueryBuilder {
         return q.build(scope);
     }
 
+    // ------------------------------------------------------------ app-down alerts
+    /** The agent's listening-socket gauge (protocol, port, bind, address, process), one series per socket. */
+    public static final String LISTENING_METRIC = "xp.net.listening";
+    /** A process metric every scraped process has; its points say which processes ran at each scrape. */
+    public static final String PROCESS_PRESENCE_METRIC = "process.memory.utilization";
+    private static final List<MetricSpec.LabelFilter> TCP_ONLY = List.of(new MetricSpec.LabelFilter("protocol", "=", "tcp"));
+    /*
+     * The label values (port, bind, process) are read in the SELECT list, which comes before the tenant predicate:
+     * a placeholder there would break "the tenant ids are the first parameters", so they are the constant
+     * label-key expressions of groupExpr. Every value in WHERE is bound.
+     */
+    /**
+     * Per host and TCP port (and bind class: all, loopback, address) over the scope, from the 5-minute rollup: the
+     * buckets it was listening in and the process last seen holding it. Columns instance_id, port, bind, buckets, process.
+     */
+    public ScopedSql listeningCoverage(QueryScope scope) {
+        Q q = start("SELECT instance_id, " + groupExpr("port") + " AS port, " + groupExpr("bind") + " AS bind, uniqExact(ts) AS buckets, argMax("
+                + groupExpr("process") + ", ts) AS process FROM xp_metrics_5m", scope);
+        listeningWhere(q, scope, true);
+        q.add(" GROUP BY instance_id, port, bind");
+        return q.build(scope);
+    }
+    /** Per host, the 5-minute buckets in which it reported any listening socket. Columns instance_id, buckets. */
+    public ScopedSql listeningHostCoverage(QueryScope scope) {
+        Q q = start("SELECT instance_id, uniqExact(ts) AS buckets FROM xp_metrics_5m", scope);
+        listeningWhere(q, scope, false);
+        q.add(" GROUP BY instance_id");
+        return q.build(scope);
+    }
+    /**
+     * Per host and TCP port (and bind class) over the scope, from the 1-minute rollup: its last minute (epoch seconds),
+     * the minutes it was listening in and the process last seen holding it. Columns instance_id, port, bind, last_ts,
+     * minutes, process.
+     */
+    public ScopedSql listeningRecent(QueryScope scope) {
+        Q q = start("SELECT instance_id, " + groupExpr("port") + " AS port, " + groupExpr("bind") + " AS bind, toUnixTimestamp(max(ts)) AS last_ts, "
+                + "uniqExact(ts) AS minutes, argMax(" + groupExpr("process") + ", ts) AS process FROM xp_metrics_1m", scope);
+        listeningWhere(q, scope, true);
+        q.add(" GROUP BY instance_id, port, bind");
+        return q.build(scope);
+    }
+    /** Per host, every minute (epoch seconds, ascending, comma-joined) it reported listening sockets. Columns instance_id, minutes. */
+    public ScopedSql listeningHostMinutes(QueryScope scope) {
+        Q q = start("SELECT instance_id, arrayStringConcat(arrayMap(x -> toString(x), arraySort(groupUniqArray(toUnixTimestamp(ts)))), ',') AS minutes"
+                + " FROM xp_metrics_1m", scope);
+        listeningWhere(q, scope, false);
+        q.add(" GROUP BY instance_id");
+        return q.build(scope);
+    }
+    private static void listeningWhere(Q q, QueryScope scope, boolean tcpOnly) {
+        q.add(" AND metric = ?", LISTENING_METRIC);
+        q.add(" AND ts >= toDateTime(?, 'UTC') AND ts < toDateTime(?, 'UTC')", scope.from().getEpochSecond(), scope.to().getEpochSecond());
+        inList(q, "instance_id", scope.instanceIds());
+        if (tcpOnly) {
+            labelFilters(q, TCP_ONLY);
+        }
+    }
+    /**
+     * Per host, cgroup and executable over the scope (raw process points): the 5-minute buckets any of its processes
+     * ran in, and the longest any one pid lived (seconds). Columns instance_id, cg, name, buckets, longest_life.
+     */
+    public ScopedSql processCoverage(QueryScope scope) {
+        Q q = start("SELECT instance_id, cg, name, length(groupUniqArrayArray(bs)) AS buckets, max(life) AS longest_life FROM ("
+                + "SELECT instance_id, labels['process.cgroup'] AS cg, labels['process.executable.name'] AS name, labels['process.pid'] AS pid, "
+                + "toUnixTimestamp(max(ts)) - toUnixTimestamp(min(ts)) AS life, groupUniqArray(toUnixTimestamp(toStartOfFiveMinutes(ts))) AS bs "
+                + "FROM xp_metric_points", scope);
+        processWhere(q, scope);
+        q.add(" GROUP BY instance_id, cg, name, pid) GROUP BY instance_id, cg, name");
+        return q.build(scope);
+    }
+    /** Per host, the 5-minute buckets in which it reported any process. Columns instance_id, buckets. */
+    public ScopedSql processHostCoverage(QueryScope scope) {
+        Q q = start("SELECT instance_id, uniqExact(toStartOfFiveMinutes(ts)) AS buckets FROM xp_metric_points", scope);
+        processWhere(q, scope);
+        q.add(" GROUP BY instance_id");
+        return q.build(scope);
+    }
+    /** Hard cap of {@link #processScrapes}; a result this long is incomplete. */
+    public static final int PROCESS_SCRAPES_LIMIT = 200_000;
+    /**
+     * Every process scrape over the scope: per host, cgroup, executable and scrape time (epoch seconds) the pids seen,
+     * sorted and comma-joined. Columns instance_id, cg, name, t, pids; ordered by host and time.
+     */
+    public ScopedSql processScrapes(QueryScope scope) {
+        Q q = start("SELECT instance_id, labels['process.cgroup'] AS cg, labels['process.executable.name'] AS name, toUnixTimestamp(ts) AS t, "
+                + "arrayStringConcat(arraySort(groupUniqArray(labels['process.pid'])), ',') AS pids FROM xp_metric_points", scope);
+        processWhere(q, scope);
+        q.add(" GROUP BY instance_id, cg, name, t ORDER BY instance_id, t LIMIT ?", PROCESS_SCRAPES_LIMIT);
+        return q.build(scope);
+    }
+    private static void processWhere(Q q, QueryScope scope) {
+        q.add(" AND metric = ?", PROCESS_PRESENCE_METRIC);
+        q.add(" AND ts >= fromUnixTimestamp64Milli(?) AND ts < fromUnixTimestamp64Milli(?)", scope.from().toEpochMilli(), scope.to().toEpochMilli());
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" AND labels['process.pid'] != ''");
+    }
     // ------------------------------------------------------------ internals
 
     // ---- APM: spans (xp_spans) and their per-minute rollup (xp_span_stats_1m), V013 ----

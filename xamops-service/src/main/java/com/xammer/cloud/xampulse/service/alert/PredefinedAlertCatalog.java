@@ -35,6 +35,14 @@ public class PredefinedAlertCatalog {
     // Java runtime, from each JVM's own performance counters (agents with the JVM reader): judged per JVM, not per host.
     public static final String JVM_HEAP = "jvm_heap";
     public static final String JVM_GC = "jvm_gc";
+    // The application on a host that is still up: a port or service gone (HostAppSignals), and service request and
+    // log jumps from their own last 24 hours. Kept apart from DEFINITIONS so the infrastructure catalog is unchanged.
+    public static final String PORT_STOPPED = "port_stopped";
+    public static final String SERVICE_DOWN = "service_down";
+    public static final String APM_ERROR_SPIKE = "apm_error_spike";
+    public static final String APM_LATENCY_SPIKE = "apm_latency_spike";
+    public static final String APM_TRAFFIC_STOPPED = "apm_traffic_stopped";
+    public static final String LOG_ERROR_BURST = "log_error_burst";
 
     public record Definition(String key, String title, String severity, XpCondition condition, boolean immediate) {}
     public record Classification(String severity, boolean immediate) {}
@@ -75,6 +83,24 @@ public class PredefinedAlertCatalog {
             new Definition(JVM_HEAP, "Java heap nearly full", "HIGH", null, false),
             new Definition(JVM_GC, "Java stuck in garbage collection", "HIGH", null, false));
 
+    /**
+     * The application alerts. Port stopped and service down wait 5 minutes inside their detector, so they open an
+     * incident at once; the jumps need 3 sightings in 15 minutes.
+     */
+    private static final List<Definition> APPLICATION = List.of(
+            new Definition(PORT_STOPPED, "Port stopped listening", "CRITICAL", null, true),
+            new Definition(SERVICE_DOWN, "Service crashed or crash-looping", "CRITICAL", null, true),
+            new Definition(APM_ERROR_SPIKE, "Service error rate jump", "HIGH", null, false),
+            new Definition(APM_LATENCY_SPIKE, "Service response time jump", "MEDIUM", null, false),
+            new Definition(APM_TRAFFIC_STOPPED, "Service stopped receiving requests", "HIGH", null, false),
+            new Definition(LOG_ERROR_BURST, "Error burst in logs", "HIGH", null, false));
+    private static final List<Definition> ALL = java.util.stream.Stream.concat(DEFINITIONS.stream(), APPLICATION.stream()).toList();
+    /** Alerts that are off until an account switches them on; every other one runs by default. */
+    public static final java.util.Set<String> DEFAULT_OFF = java.util.Set.of(APM_ERROR_SPIKE, APM_LATENCY_SPIKE,
+            APM_TRAFFIC_STOPPED, LOG_ERROR_BURST);
+    public static boolean defaultEnabled(String key) {
+        return !DEFAULT_OFF.contains(key);
+    }
     private final HealthScoreService health;
 
     public PredefinedAlertCatalog(HealthScoreService health) {
@@ -89,8 +115,16 @@ public class PredefinedAlertCatalog {
         return DEFINITIONS.stream().filter(d -> d.condition() != null).toList();
     }
 
+    /** The application alerts (port, service, requests, logs), in the order the Rules tab shows them. */
+    public List<Definition> applicationDefinitions() {
+        return APPLICATION;
+    }
+    /** The infrastructure catalog followed by the application alerts. */
+    public List<Definition> allDefinitions() {
+        return ALL;
+    }
     public Definition definition(String key) {
-        return DEFINITIONS.stream().filter(d -> d.key().equals(key)).findFirst().orElseThrow();
+        return ALL.stream().filter(d -> d.key().equals(key)).findFirst().orElseThrow();
     }
 
     /** A transient rule-shaped value lets the established ConditionEvaluator execute the catalog definition. */
@@ -178,6 +212,15 @@ public class PredefinedAlertCatalog {
                     + " (it is about to fail with OutOfMemoryError)";
             case JVM_GC -> "A Java process spent more than " + v + "% of the last 5 minutes in garbage collection (its requests stall"
                     + " while it collects; usually the step before OutOfMemoryError)";
+            case PORT_STOPPED -> "A TCP port that was listening for the last 24 hours stops listening for 5 minutes while the server still reports";
+            case SERVICE_DOWN -> "A service or long-running process that ran for the last 24 hours has no process for 5 minutes, or crashes and"
+                    + " restarts 3 times in 15 minutes, while the server still reports";
+            case APM_ERROR_SPIKE -> "A service's requests failing at 5% or more in 10 minutes and 3 times its rate over the last 24 hours"
+                    + " (at least 20 requests)";
+            case APM_LATENCY_SPIKE -> "A service's 95th percentile response time in 10 minutes at twice its level over the last 24 hours"
+                    + " and 100 ms or more above it (at least 20 requests)";
+            case APM_TRAFFIC_STOPPED -> "A service that gets requests nearly every minute receives none for 10 minutes while its servers still report";
+            case LOG_ERROR_BURST -> "50 or more error lines in 10 minutes (5 times the usual rate) or a new error message seen 5 times in 10 minutes";
             default -> definition.title();
         };
         return when + (definition.immediate() ? "; opens an incident at once." : "; opens an incident when seen 3 times in 15 minutes.");
