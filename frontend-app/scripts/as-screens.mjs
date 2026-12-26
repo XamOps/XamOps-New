@@ -42,22 +42,20 @@ const check = (ok, msg) => {
   if (!ok) failures.push(msg);
 };
 
-async function run(browser, kind, width) {
-  const tag = `${kind}-${width}`;
-  const errors = [];
+/** A browser context whose /api calls are answered from the fixtures (`scenario`: an AutoSpotting-only panel scenario, or none). */
+async function openContext(browser, kind, width, scenario) {
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, timezoneId: 'Asia/Kolkata' });
   // A page on the dev origin that loads the fixtures module; the route handler asks it for answers.
   const helper = await ctx.newPage();
   await helper.goto(`${BASE}/__helper`);
   await helper.evaluate(() => import('/src/demo/autospottingScreenFixtures.ts').then(m => { window.fx = m; }));
-  const drawerGroups = await helper.evaluate(k => window.fx.DRAWER_GROUPS[k], kind);
   await ctx.route(u => u.pathname.startsWith('/api/'), async route => {
     const url = new URL(route.request().url());
     const v2 = url.pathname.indexOf('/api/autospotting/v2');
     const json = body => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     if (v2 >= 0) {
       const rest = url.pathname.slice(v2 + '/api/autospotting/v2'.length) + url.search;
-      const ans = await helper.evaluate(([k, p]) => window.fx.answerV2(k, p), [kind, rest]);
+      const ans = await helper.evaluate(([k, p, s]) => window.fx.answerV2(k, p, s), [kind, rest, scenario]);
       return route.fulfill({ status: ans.status, contentType: 'application/json', body: JSON.stringify(ans.body) });
     }
     if (/\/user\/profile|\/billops\/profile/.test(url.pathname)) {
@@ -67,6 +65,13 @@ async function run(browser, kind, width) {
     if (/client-intake\/has-submitted/.test(url.pathname)) return json({ submitted: true });
     return json({});
   });
+  return ctx;
+}
+async function run(browser, kind, width) {
+  const tag = `${kind}-${width}`;
+  const errors = [];
+  const ctx = await openContext(browser, kind, width);
+  const drawerGroups = await ctx.pages()[0].evaluate(k => window.fx.DRAWER_GROUPS[k], kind);
   const page = await ctx.newPage();
   page.on('pageerror', e => {
     errors.push(e.message);
@@ -156,10 +161,77 @@ async function run(browser, kind, width) {
   await ctx.close();
 }
 
+const AS_SCENARIOS = [
+  'as-not-connected', 'as-link-issued', 'as-setting-up', 'as-probing', 'as-connected', 'as-permissions-missing', 'as-link-expired',
+  'as-role-missing', 'as-stack-unreadable', 'as-cannot-manage', 'as-events-off', 'as-update', 'as-disconnect',
+];
+const AS_WIDTH = Number(process.env.AS_WIDTH || 1440);
+/** The read-only setup path and every status panel of the AutoSpotting-only connection, in the page's current layout. */
+async function runAsOnly(browser, scenario) {
+  const ctx = await openContext(browser, 'little', AS_WIDTH, scenario);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => {
+    errors.push(e.message);
+    console.log(`[${scenario}] pageerror: ${e.message}`);
+  });
+  await page.addInitScript(() => { window.__opened = []; window.open = (...a) => { window.__opened.push(a); return null; }; });
+  const snap = async name => {
+    await page.waitForTimeout(700);
+    const extra = await page.evaluate(() =>
+      Math.max(0, ...[...document.querySelectorAll('*')].filter(e => /(auto|scroll)/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1 && e.clientHeight > 300).map(e => e.scrollHeight - e.clientHeight)));
+    if (extra > 0) {
+      await page.setViewportSize({ width: AS_WIDTH, height: 900 + extra });
+      await page.waitForTimeout(400);
+    }
+    await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
+    if (extra > 0) await page.setViewportSize({ width: AS_WIDTH, height: 900 });
+  };
+  await page.goto(`${BASE}/autospotting`);
+  const expectPanel = ['as-connected', 'as-disconnect', 'as-update'].includes(scenario) ? null : page.getByRole('region', { name: 'Enable AutoSpotting only' });
+  if (expectPanel) await expectPanel.waitFor({ timeout: 30000 });
+  else await page.getByTestId('as-connection-status').waitFor({ timeout: 30000 });
+  await page.waitForTimeout(800);
+  if (scenario === 'as-not-connected') {
+    // The setup path: the first screen, then the link is issued and the AWS page is opened in a new tab.
+    check((await page.getByTestId('kpi-row').count()) === 0, `${scenario}: Overview shows no KPI row for a read-only account`);
+    check((await page.getByText(/Saved this month|Saves per month|Daily cost/).count()) === 0, `${scenario}: Overview shows no savings figure or cost chart`);
+    await snap('as-only-setup-1-start');
+    await page.getByRole('button', { name: 'Open AWS CloudFormation' }).click();
+    await page.getByRole('link', { name: 'Open the link' }).waitFor({ timeout: 10000 });
+    const opened = await page.evaluate(() => window.__opened);
+    check(opened.length === 1 && opened[0][1] === '_blank' && opened[0][2] === 'noopener,noreferrer', `${scenario}: the AWS link opens in a new tab with noopener`);
+    await snap('as-only-setup-2-link-opened');
+    await page.goto(`${BASE}/autospotting?view=groups`);
+    await page.getByText(/Preview\. Enable AutoSpotting only to change these/).waitFor({ timeout: 30000 });
+    check((await page.getByText(/connected read-only/).count()) === 0, `${scenario}: no read-only wording in the rows`);
+    check((await page.getByText(/Could save/).count()) === 0, `${scenario}: no savings figure in the preview rows`);
+    check((await page.getByText('Kubernetes node groups are managed by nk8.').count()) === 1, `${scenario}: a group that cannot be managed shows its own reason`);
+    await snap('as-only-groups-preview');
+    await page.goto(`${BASE}/autospotting`);
+    await expectPanel.waitFor({ timeout: 30000 });
+  }
+  if (scenario === 'as-disconnect') {
+    await page.getByRole('button', { name: 'AutoSpotting menu' }).click();
+    await page.getByRole('menuitem', { name: 'Disconnect AutoSpotting' }).click();
+    await page.getByRole('dialog').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(300);
+  }
+  if (scenario === 'as-update') {
+    check(await page.getByRole('status', { name: 'Update stack' }).getByText(/The XamOps AutoSpotting stack/).isVisible(), `${scenario}: the banner names the AutoSpotting stack`);
+  }
+  await snap(scenario);
+  if (expectPanel) await expectPanel.screenshot({ path: `${OUT}/${scenario}-panel.png` });
+  if (scenario === 'as-connected') await page.getByTestId('as-connection-status').screenshot({ path: `${OUT}/${scenario}-panel.png` });
+  if (scenario === 'as-update') await page.getByRole('status', { name: 'Update stack' }).screenshot({ path: `${OUT}/${scenario}-panel.png` });
+  check(errors.length === 0, `${scenario}: no page errors (${errors.length})`);
+  await ctx.close();
+}
 try {
   await waitForServer();
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
-  for (const kind of ['little', 'lots']) for (const w of WIDTHS) await run(browser, kind, w);
+  if (process.env.AS_ONLY !== '1') for (const kind of ['little', 'lots']) for (const w of WIDTHS) await run(browser, kind, w);
+  for (const scenario of AS_SCENARIOS) await runAsOnly(browser, scenario);
   await browser.close();
 } finally {
   stop();

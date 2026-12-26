@@ -4,10 +4,25 @@ export const PAUSED_REASON = 'New Spot conversions are paused while AutoSpotting
 export const SWITCH_UNREADABLE_TEXT =
   "AutoSpotting can't read its safety switches right now; revert is held until it can";
 
+/** Plain text for the AutoSpotting-only connection codes (design 6.2). */
+export const AS_ONLY_REASONS: Record<string, string> = {
+  AS_ONLY_NOT_AVAILABLE: 'Enabling AutoSpotting only is not available for this account.',
+  AS_ONLY_NOT_NEEDED: 'This account already allows AutoSpotting changes.',
+  AS_ONLY_ALREADY_CONNECTED: 'AutoSpotting is already connected for this account.',
+  AS_ONLY_NOT_CONNECTED: 'AutoSpotting is not connected for this account.',
+  AS_ONLY_NOT_CONFIGURED: 'Enabling AutoSpotting only is not set up yet. Try again later.',
+  AS_ONLY_EVENTS_NOT_CONFIGURED: 'Enabling AutoSpotting only is not set up yet. Try again later.',
+  AS_ONLY_GROUPS_MANAGED: 'Some groups are still on Spot. Revert them first.',
+  AS_RATE_LIMITED: 'XamOps checked a moment ago. Try again in a few seconds.',
+};
+/** The reason a read-only group row shows. A read-only connection that can enable AutoSpotting only offers it. */
+export const READ_ONLY_PREVIEW_CAPTION = 'Preview. Enable AutoSpotting only to change these.';
+
 /** Plain text for an API error code and optional switch scope (core §11). Never a raw provider message. */
 export function reasonForError(e: unknown, provider = 'AWS'): string {
   if (!(e instanceof AutoSpottingApiError)) return 'Request failed. Try again.';
   if (e.code === NETWORK_UNREACHABLE) return e.detail;
+  if (AS_ONLY_REASONS[e.code]) return AS_ONLY_REASONS[e.code];
   if (e.code === 'AS_SWITCH_UNREADABLE') return SWITCH_UNREADABLE_TEXT;
   if (e.code === 'AUTOSPOTTING_CONVERSIONS_PAUSED') return PAUSED_REASON;
   if (e.code === 'AS_GROUP_BUSY') return 'Another change is running on this group.';

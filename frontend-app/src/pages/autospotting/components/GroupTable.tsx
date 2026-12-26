@@ -7,6 +7,8 @@ import StateBadge from './StateBadge';
 import { CopyOnly, ShortNameText } from './ShortName';
 import { expectedBackOnSpot, isManagedRow, pauseLabelOfRow } from './savingsPause';
 import { plainStateOf, type RowAction } from './plainState';
+import { previewView } from './readOnlyPreview';
+import { READ_ONLY_PREVIEW_CAPTION } from './reasons';
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, MUTED, TABLE, TD as TD_BASE, TH as TH_BASE, THEAD_ROW } from './theme';
 /** Tighter horizontal padding than the page tables (the detail drawer overlays the page). */
 const TH = TH_BASE.replace('px-5', 'px-3 first:pl-4 last:pr-4');
@@ -39,6 +41,8 @@ interface GroupTableProps {
   spotCounts?: SpotCounts;
   /** Interruptions in the last 7 days per group id; a missing id is "Not tracked". undefined hides the column. */
   interruptions?: Map<string, number | null>;
+  /** A read-only account that can enable AutoSpotting only: each row's own reason, no read-only wording, no action. */
+  preview?: boolean;
 }
 /** The Saved MTD cell: the amount, "Not priced" with its reason as a tooltip, or "--". */
 function savedCell(cost: CostView | null | undefined, r: GroupRow, period: CostPeriod): React.ReactNode {
@@ -54,14 +58,16 @@ function savedCell(cost: CostView | null | undefined, r: GroupRow, period: CostP
  * bar, Interr. 7d, Saved MTD, Saves/mo (estimate) and one next-step Action. The name cell and the action button are
  * the keyboard routes to the drawer; the Saves/mo header sorts. Every number is read from the account's own data.
  */
-export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedKey, onSelect, onRowAction, cost, period = 'MONTH_TO_DATE', spotCounts, interruptions }) => {
+export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedKey, onSelect, onRowAction, cost, period = 'MONTH_TO_DATE', spotCounts, interruptions, preview = false }) => {
   const [dir, setDir] = useState<'desc' | 'asc'>('desc');
   const sorted = useMemo(() => sortRows(rows, dir), [rows, dir]);
   const short = period === 'TODAY' ? 'today' : period === 'PROJECTED_MONTH' ? 'projected' : 'MTD';
   return (
     <div className={`${CARD} overflow-x-auto`}>
       <table className={TABLE}>
-        <caption className="sr-only">{`${adapter.groupNoun}s`}</caption>
+        <caption className="sr-only">
+          {preview ? READ_ONLY_PREVIEW_CAPTION : `${adapter.groupNoun}s`}
+        </caption>
         <thead>
           <tr className={THEAD_ROW}>
             <th scope="col" className={TH}>Group</th>
@@ -86,7 +92,9 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
           {sorted.map(r => {
             const key = rowKey(r);
             const selected = key === selectedKey;
-            const plain = plainStateOf(r);
+            const view = preview ? previewView(r) : null;
+            const shown = view?.row ?? r;
+            const plain = view?.plain ?? plainStateOf(r);
             const counts = r.id ? spotCounts?.get(r.id) : undefined;
             const managed = isManagedRow(r);
             const tracked = counts && counts.spotNow !== null && counts.onDemandNow !== null;
@@ -119,8 +127,8 @@ export const GroupTable: React.FC<GroupTableProps> = ({ rows, adapter, selectedK
                   <span className={`block text-[12px] ${MUTED}`}>{`${r.location}${r.desired !== null && r.desired !== undefined ? ` · ${r.desired} inst.` : ''}`}</span>
                 </td>
                 <td className={TD}>
-                  <StateBadge row={r} />
-                  <span className={`mt-0.5 block max-w-[240px] whitespace-normal text-[12px] ${MUTED}`} data-testid={r.state === 'UNMANAGED' && !r.enableAllowed ? 'ineligible-reason' : 'state-reason'} title={r.blockers.map(b => b.text).join('\n') || undefined}>
+                  <StateBadge row={shown} />
+                  <span className={`mt-0.5 block max-w-[240px] whitespace-normal text-[12px] ${MUTED}`} data-testid={r.state === 'UNMANAGED' && !shown.enableAllowed ? 'ineligible-reason' : 'state-reason'} title={shown.blockers.map(b => b.text).join('\n') || undefined}>
                     {plain.reason}
                   </span>
                 </td>

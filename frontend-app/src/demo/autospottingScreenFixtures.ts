@@ -6,6 +6,7 @@
  */
 import type {
   AnalyticsEventsPage,
+  AsConnection,
   AnalyticsInsights,
   AuditEntry,
   CheckDto,
@@ -23,6 +24,39 @@ import { demoAutoSpottingConfig, demoCommitmentCoverage, demoCommitmentSettings,
 
 export type FixtureKind = 'little' | 'lots';
 
+/** The read-only setup path and each status panel of the AutoSpotting-only connection (FEAT-003). */
+export type AsScenario =
+  | 'as-not-connected' | 'as-link-issued' | 'as-setting-up' | 'as-probing' | 'as-connected' | 'as-permissions-missing'
+  | 'as-link-expired' | 'as-role-missing' | 'as-stack-unreadable' | 'as-cannot-manage' | 'as-events-off' | 'as-update'
+  | 'as-disconnect';
+const asBase = (): AsConnection => ({
+  available: true, access: 'READ_ONLY', state: null, canManage: true, templateVersion: null, latestVersion: 'as-2026.12.1',
+  updateRequired: false, missing: [], versionStatus: null, roleName: 'XamOpsAutoSpotting', stackName: null, stackRegion: null,
+  stackStatus: null, permissionsVerified: null, missingActions: null, failureCode: null, setupStatus: null, lastVerifiedAt: null,
+  pendingExpiresAt: null, roleMissingSince: null, throttled: false, eventsEnabled: true, managedGroupCount: 0, recheckAvailable: false,
+  deleteStackUrl: null,
+});
+const asConnected = (): AsConnection => ({
+  ...asBase(), access: 'AUTOSPOTTING_ONLY', state: 'CONNECTED', templateVersion: 'as-2026.12.1', stackName: 'xamops-autospotting',
+  stackRegion: 'us-east-1', stackStatus: 'CREATE_COMPLETE', permissionsVerified: true, lastVerifiedAt: MIN_AGO(5 * 60_000), managedGroupCount: 2,
+  deleteStackUrl: 'https://console.aws.amazon.com/cloudformation/home?region=us-east-1',
+});
+export function asConnection(s: AsScenario): AsConnection {
+  const pending = { ...asBase(), state: 'PENDING' as const, pendingExpiresAt: new Date(Date.now() + 20 * HOUR).toISOString() };
+  switch (s) {
+    case 'as-link-issued': case 'as-probing': return { ...pending, failureCode: s === 'as-link-issued' ? null : 'ROLE_NOT_ASSUMABLE' };
+    case 'as-setting-up': return { ...pending, setupStatus: 'SETTING_UP', failureCode: 'STACK_CREATING' };
+    case 'as-connected': case 'as-disconnect': return asConnected();
+    case 'as-permissions-missing': return { ...asConnected(), permissionsVerified: false, missingActions: ['autoscaling:StartInstanceRefresh', 'iam:PassRole'], recheckAvailable: true };
+    case 'as-link-expired': return { ...pending, failureCode: 'LINK_EXPIRED' };
+    case 'as-role-missing': return { ...asBase(), state: 'ROLE_MISSING', roleMissingSince: MIN_AGO(2 * DAY), failureCode: 'ROLE_NOT_ASSUMABLE' };
+    case 'as-stack-unreadable': return { ...asConnected(), state: 'STACK_UNREADABLE', failureCode: 'STACK_NOT_FOUND' };
+    case 'as-cannot-manage': return { ...asBase(), canManage: false };
+    case 'as-events-off': return { ...asConnected(), eventsEnabled: false };
+    case 'as-update': return { ...asConnected(), templateVersion: 'as-2026.11.1', updateRequired: true, missing: [{ code: 'AS_NEW_ACTION', label: 'a new permission' }] };
+    default: return asBase();
+  }
+}
 export interface FixtureAnswer {
   status: number;
   body: unknown;
@@ -396,13 +430,36 @@ function instances(k: FixtureKind, groupKey: string) {
 }
 
 /** The answer for one `/api/autospotting/v2/...` request, or null when the path is not one the shell needs. */
-export function answerV2(kind: FixtureKind, pathAndQuery: string): FixtureAnswer | null {
+export function answerV2(kind: FixtureKind, pathAndQuery: string, scenario?: AsScenario): FixtureAnswer | null {
   const [path, qs = ''] = pathAndQuery.split('?');
   const params = new URLSearchParams(qs);
   const ok = (body: unknown): FixtureAnswer => ({ status: 200, body });
   const from = params.get('from') ?? new Date(Date.now() - 29 * DAY).toISOString().slice(0, 10);
   const to = params.get('to') ?? new Date().toISOString().slice(0, 10);
   if (path === '/config') return ok(demoAutoSpottingConfig);
+  if (scenario) {
+    if (/\/as-connection\/quick-create$/.test(path)) {
+      return ok({ url: 'https://console.aws.amazon.com/cloudformation/home#/stacks/quickcreate', stackName: 'xamops-autospotting', region: 'us-east-1', roleName: 'XamOpsAutoSpotting', expiresAt: new Date(Date.now() + 24 * HOUR).toISOString(), capabilitiesNote: null, newExternalId: null, templateUrl: 'https://example.com/autospotting-only.yml' });
+    }
+    if (/\/as-connection\/verify$/.test(path)) return ok(asConnection(scenario));
+    if (/\/as-connection\/update-guide$/.test(path)) {
+      return ok({ consoleUrl: 'https://console.aws.amazon.com/cloudformation/home#/stacks/update', templateUrl: 'https://example.com/autospotting-only.yml', currentVersion: 'as-2026.11.1', latestVersion: 'as-2026.12.1', parametersToKeep: ['ExternalId'] });
+    }
+    if (/\/as-connection$/.test(path)) return ok(asConnection(scenario));
+    if (/\/groups$/.test(path) && asConnection(scenario).access === 'READ_ONLY') {
+      const l = groupList(kind);
+      const readOnly = { id: 'RO', code: 'READ_ONLY_CONNECTION', text: 'This account is connected read-only' };
+      // The first group is held back only by the read-only connection; the second is a Kubernetes node group as well.
+      l.items = l.items.map((r, i) => ({
+        ...r, state: 'UNMANAGED', managed: false, enableAllowed: false, stateView: undefined,
+        blockers: i === 1 ? [readOnly, { id: 'K8', code: 'KUBERNETES_NODES', text: 'Kubernetes node group' }] : [readOnly],
+      }));
+      return ok(l);
+    }
+    if (/\/stack-capabilities$/.test(path) && scenario === 'as-update') {
+      return ok({ applicable: true, templateVersion: 'as-2026.11.1', latestVersion: 'as-2026.12.1', updateRequired: true, missing: [{ code: 'AS_NEW_ACTION', label: 'a new permission', requiredForConversion: true }], versionStatus: 'RECORDED' });
+    }
+  }
   if (/\/groups\/potential$/.test(path)) {
     const l = groupList(kind);
     return ok({ potentialMonthlySavings: l.kpis?.potentialMonthlySavings ?? null, pricedGroups: l.items.length, unpricedGroups: 0, ineligibleGroups: 0, partial: false, asOf: l.asOf });

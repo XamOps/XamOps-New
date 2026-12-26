@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { getDeletionCheck, type DeletionCheck, type ManagedGroupRef } from '../../../api/autospottingApi';
+import { getAsConnection, getDeletionCheck, type AsConnection, type DeletionCheck, type ManagedGroupRef } from '../../../api/autospottingApi';
 import AsDialog from './AsDialog';
 import RevertAllBatch from './RevertAllBatch';
 import { Icon } from '@iconify/react';
+import { AS_LINK } from './asOnlyStyles';
 import { BTN_DANGER, BTN_SECONDARY, MUTED, Notice } from './theme';
 
 interface AccountDeletionDialogProps {
@@ -42,6 +43,17 @@ export const AccountDeletionDialog: React.FC<AccountDeletionDialogProps> = ({
   const [check, setCheck] = useState<DeletionCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reverting, setReverting] = useState(false);
+  // Read once; the dialog is not inside a query provider in every caller, so this uses the plain API call.
+  const [asConn, setAsConn] = useState<AsConnection | null>(null);
+  useEffect(() => {
+    let live = true;
+    getAsConnection(accountId)
+      .then(c => live && setAsConn(c))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [accountId]);
 
   const load = useCallback(() => {
     getDeletionCheck(accountId)
@@ -108,6 +120,23 @@ export const AccountDeletionDialog: React.FC<AccountDeletionDialogProps> = ({
         <Notice tone="danger" role="alert">
           {error}
         </Notice>
+      )}
+      {asConn && asConn.access === 'AUTOSPOTTING_ONLY' && (
+        <section aria-label="AutoSpotting stack stays" className="mb-5 rounded-md border border-[rgba(0,0,0,0.12)] px-3 py-2.5 text-[13px] text-[rgba(0,0,0,0.65)]">
+          <p className="font-semibold text-[rgba(0,0,0,0.88)]">The AutoSpotting stack stays in your AWS account</p>
+          <p className="mt-1">
+            Deleting this account in XamOps does not delete the AutoSpotting stack or its role. Delete them in AWS yourself
+            {asConn.stackName ? ` (stack ${asConn.stackName}${asConn.stackRegion ? ` in ${asConn.stackRegion}` : ''})` : ''}.
+            Revert the groups first, disconnect AutoSpotting, then delete the stack, then delete the account.
+          </p>
+          {asConn.deleteStackUrl && (
+            <p className="mt-1">
+              <a href={asConn.deleteStackUrl} target="_blank" rel="noopener noreferrer" className={AS_LINK}>
+                Open the stack in the AWS console
+              </a>
+            </p>
+          )}
+        </section>
       )}
       {check && check.blocking.length > 0 && (
         <section className="mb-5">

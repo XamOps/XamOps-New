@@ -274,6 +274,8 @@ export class AutoSpottingApiError extends Error {
   readonly detail: string;
   readonly fieldErrors: FieldError[];
   readonly requestId: string | null;
+  /** The raw problem body, for the few errors that carry lists (AS_ONLY_GROUPS_MANAGED). */
+  readonly body: Record<string, unknown> | null;
 
   constructor(init: {
     status: number;
@@ -283,8 +285,10 @@ export class AutoSpottingApiError extends Error {
     retryable?: boolean;
     fieldErrors?: FieldError[];
     requestId?: string | null;
+    body?: Record<string, unknown> | null;
   }) {
     super(init.detail || init.code);
+    this.body = init.body ?? null;
     this.name = 'AutoSpottingApiError';
     this.status = init.status;
     this.code = init.code;
@@ -316,6 +320,7 @@ export function mapProblem(status: number, body: unknown): AutoSpottingApiError 
     retryable: p.retryable === true,
     fieldErrors,
     requestId: typeof p.requestId === 'string' ? p.requestId : null,
+    body: p.code === 'AS_ONLY_GROUPS_MANAGED' ? p : null,
   });
 }
 
@@ -1196,3 +1201,73 @@ export const confirmRevertAll = (
   retry?: RetryOptions,
 ): Promise<RevertAllBatch> =>
   sendWithRetry('POST', `${V2}/accounts/${accountId}/revert-all/${batchId}/confirm`, req, idempotencyKey, retry);
+// ---------------------------------------------------------------------------
+// AutoSpotting-only connection (read-only account plus one AutoSpotting role)
+// ---------------------------------------------------------------------------
+export type AsAccess = 'FULL' | 'AUTOSPOTTING_ONLY' | 'READ_ONLY';
+export type AsConnectionStateName = 'PENDING' | 'CONNECTED' | 'STACK_UNREADABLE' | 'ROLE_MISSING' | 'DISCONNECTED';
+/** The connection of one account; `state` is null when none was ever started. Mirrors AsConnectionDto. */
+export interface AsConnection {
+  available: boolean;
+  access: AsAccess;
+  state: AsConnectionStateName | null;
+  canManage: boolean;
+  templateVersion: string | null;
+  latestVersion: string | null;
+  updateRequired: boolean;
+  missing: StackCapability[];
+  versionStatus: string | null;
+  roleName: string | null;
+  stackName: string | null;
+  stackRegion: string | null;
+  stackStatus: string | null;
+  permissionsVerified: boolean | null;
+  missingActions: string[] | null;
+  failureCode: string | null;
+  /** SETTING_UP while the customer's stack is still being created: a wait, not a failure. */
+  setupStatus: string | null;
+  lastVerifiedAt: string | null;
+  pendingExpiresAt: string | null;
+  roleMissingSince: string | null;
+  throttled: boolean;
+  eventsEnabled: boolean;
+  managedGroupCount: number;
+  recheckAvailable: boolean;
+  deleteStackUrl: string | null;
+}
+/** The link that creates the customer's stack. `url` carries a secret: keep it in component state only. */
+export interface AsQuickCreate {
+  url: string;
+  stackName: string;
+  region: string;
+  roleName: string;
+  expiresAt: string;
+  capabilitiesNote: string | null;
+  newExternalId: string | null;
+  templateUrl: string | null;
+}
+export interface AsUpdateGuide {
+  consoleUrl: string;
+  templateUrl: string;
+  currentVersion: string | null;
+  latestVersion: string | null;
+  parametersToKeep: string[];
+}
+/** The 409 AS_ONLY_GROUPS_MANAGED body: the groups that stop a disconnect. */
+export interface AsGroupsManaged {
+  blocking: ManagedGroupRef[];
+  stillConverted: ManagedGroupRef[];
+  revertAllPath: string | null;
+}
+export const getAsConnection = (accountId: number): Promise<AsConnection> =>
+  request('GET', `${V2}/accounts/${accountId}/as-connection`, { noCache: true });
+export const createAsQuickCreate = (accountId: number, rotate = false): Promise<AsQuickCreate> =>
+  request('POST', `${V2}/accounts/${accountId}/as-connection/${rotate ? 'rotate' : 'quick-create'}`);
+export const verifyAsConnection = (accountId: number): Promise<AsConnection> =>
+  request('POST', `${V2}/accounts/${accountId}/as-connection/verify`);
+export const disconnectAsConnection = (
+  accountId: number,
+  body: { reason?: string; confirmRoleMissing?: boolean } = {},
+): Promise<AsConnection> => request('POST', `${V2}/accounts/${accountId}/as-connection/disconnect`, { body });
+export const getAsUpdateGuide = (accountId: number): Promise<AsUpdateGuide> =>
+  request('GET', `${V2}/accounts/${accountId}/as-connection/update-guide`);

@@ -60,6 +60,11 @@ const CloudAccountPanel: React.FC<CloudAccountPanelProps> = ({ account, onClose,
       value: (
         <>
           {health.access.label}
+          {account.autoSpottingAccess === 'AUTOSPOTTING_ONLY' && (
+            <span className="ml-2 inline-flex items-center rounded border border-[#E5E5E5] bg-white px-1.5 py-0.5 align-middle text-[11px] font-medium text-[#525252]">
+              Read-only + AutoSpotting
+            </span>
+          )}
           {health.access.detail && <span className={`block text-[12px] ${MUTED}`}>{health.access.detail}</span>}
         </>
       ),

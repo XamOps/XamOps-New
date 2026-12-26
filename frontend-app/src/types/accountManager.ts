@@ -14,6 +14,8 @@ export interface CloudAccount {
   provider: CloudProvider;
   status: 'CONNECTED' | 'PENDING' | 'FAILED';
   access?: string;
+  /** AWS: FULL, AUTOSPOTTING_ONLY (read-only plus the AutoSpotting role) or READ_ONLY. Absent from an older backend. */
+  autoSpottingAccess?: 'FULL' | 'AUTOSPOTTING_ONLY' | 'READ_ONLY' | null;
   /** How XamOps signs in, as the backend names it ("Cross-account role", "Service Principal"). */
   connection?: string;
   /** AWS: the role XamOps assumes. Null until the account is verified. */

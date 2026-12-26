@@ -1,0 +1,31 @@
+import type { AsConnection } from '../../../../api/autospottingApi';
+
+/** A read-only account that can enable AutoSpotting only; override per state. */
+export const asConn = (over: Partial<AsConnection> = {}): AsConnection => ({
+  available: true,
+  access: 'READ_ONLY',
+  state: null,
+  canManage: true,
+  templateVersion: null,
+  latestVersion: 'as-2026.12.1',
+  updateRequired: false,
+  missing: [],
+  versionStatus: null,
+  roleName: null,
+  stackName: null,
+  stackRegion: null,
+  stackStatus: null,
+  permissionsVerified: null,
+  missingActions: null,
+  failureCode: null,
+  setupStatus: null,
+  lastVerifiedAt: null,
+  pendingExpiresAt: null,
+  roleMissingSince: null,
+  throttled: false,
+  eventsEnabled: true,
+  managedGroupCount: 0,
+  recheckAvailable: false,
+  deleteStackUrl: null,
+  ...over,
+});

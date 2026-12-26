@@ -16,6 +16,11 @@ import { useSpotGroup } from '../../hooks/autospotting/useSpotGroup';
 import { useLedgerSummary } from '../../hooks/autospotting/useLedgerSavings';
 import { useCostView } from '../../hooks/autospotting/useCostView';
 import { useStackCapabilities } from '../../hooks/autospotting/useStackCapabilities';
+import { useAsConnection, useAsUpdateGuide } from '../../hooks/autospotting/useAsConnection';
+import EnableAutoSpottingOnlyPanel, { needsAsPanel } from './components/EnableAutoSpottingOnlyPanel';
+import AsConnectionStatus from './components/AsConnectionStatus';
+import DisconnectAsDialog from './components/DisconnectAsDialog';
+import RevertAllBatch from './components/RevertAllBatch';
 import StackUpdateModal from '../../components/AccountManager/StackUpdateModal';
 import UpdateStackBanner from './components/UpdateStackBanner';
 import Glossary from './components/Glossary';
@@ -27,6 +32,7 @@ import type { ProviderAdapter } from './adapters/types';
 import Filters, { EMPTY_FILTERS, REMOVED_FILTER, parseStateFilter, type FilterValues } from './components/Filters';
 import GroupTable, { rowKey, type SpotCounts } from './components/GroupTable';
 import { plainStateOf, type RowAction, type StateBucket } from './components/plainState';
+import { previewView } from './components/readOnlyPreview';
 import { attentionRows } from './components/AttentionList';
 import { DrawerShell } from '../../components/Dspm/datastores/drawer/DrawerShell';
 import DetailPanel, { disabledReason, type PanelAction, type TabId } from './components/DetailPanel';
@@ -51,7 +57,7 @@ import {
 } from './components/StatePanels';
 import { reasonForError } from './components/reasons';
 import AutoSpottingHeader from './components/AutoSpottingHeader';
-import { EmptyState, Notice } from './components/theme';
+import { EmptyState, LINK, Notice } from './components/theme';
 import { isManagedRow } from './components/savingsPause';
 
 const ADAPTERS: Record<string, ProviderAdapter> = { AWS: awsAdapter, GCP: gcpAdapter };
@@ -87,6 +93,14 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
   // The CloudFormation stack is AWS only.
   const stackCapabilities = useStackCapabilities(adapter && account?.provider !== 'GCP' ? accountId : null);
   const regionCoverage = useRegionCoverage(adapter && account?.provider === 'AWS' ? accountId : null);
+  // The AutoSpotting-only connection (AWS only). A read-only account that can enable it shows the setup panel on Overview and a preview table on Groups.
+  const asConnection = useAsConnection(adapter && account?.provider === 'AWS' ? accountId : null);
+  const asData = asConnection.data;
+  const asPreview = !!asData && asData.available && asData.access === 'READ_ONLY';
+  const asOnly = !!asData && asData.available && asData.access === 'AUTOSPOTTING_ONLY';
+  const asUpdateGuide = useAsUpdateGuide(accountId, asOnly && !!stackCapabilities.data?.updateRequired);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [revertingAll, setRevertingAll] = useState(false);
   const [updatingStack, setUpdatingStack] = useState(false);
   const isAws = account?.provider === 'AWS';
   // Live Spot counts and 7-day interruptions for the Groups table (the Overview reads the same cached queries).
@@ -128,6 +142,8 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
   const failed = groups.data?.failedLocations ?? [];
   const partial = groups.data?.partial ?? false;
 
+  /** The plain-state bucket of a row; in the read-only preview the read-only reason is left out. */
+  const bucketOf = (r: GroupRow): StateBucket => (asPreview ? previewView(r).plain.bucket : plainStateOf(r).bucket);
   const rows = useMemo(() => {
     const q = filters.q.trim().toLowerCase();
     return items.filter(r => {
@@ -137,16 +153,16 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
         if (!r.removedFromAws) return false;
       } else {
         if (r.removedFromAws) return false;
-        if (filters.state && plainStateOf(r).bucket !== filters.state) return false;
+        if (filters.state && bucketOf(r) !== filters.state) return false;
       }
       if (q && !r.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [items, filters.region, filters.state, filters.q]);
+  }, [items, filters.region, filters.state, filters.q, asPreview]);
   const bucketCounts = useMemo(() => {
     const c: Record<StateBucket | 'all', number> = { all: 0, saving: 0, attention: 0, starting: 0, notManaged: 0, notSupported: 0, removed: 0 };
     for (const r of items) {
-      const b = plainStateOf(r).bucket;
+      const b = bucketOf(r);
       if (b === 'removed') c.removed += 1;
       else {
         c.all += 1;
@@ -154,7 +170,7 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
       }
     }
     return c;
-  }, [items]);
+  }, [items, asPreview]);
   const spotCounts: SpotCounts | undefined = useMemo(
     () => (insights.data ? new Map(insights.data.groups.map(g => [g.groupId, { spotNow: g.spotNow, onDemandNow: g.onDemandNow }])) : undefined),
     [insights.data],
@@ -387,11 +403,30 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
       <AutoSpottingHeader
         refreshDisabled={accountId === null}
         onRefresh={refreshGroups}
-        coverage={coverage}
+        coverage={asPreview ? undefined : coverage}
         glossaryOpen={glossaryOpen}
         onToggleGlossary={toggleGlossary}
       />
       {glossaryOpen && <Glossary />}
+      {asOnly && asData && asData.state !== null && asData.state !== 'DISCONNECTED' && (
+        <div className="mb-5 flex justify-end">
+          <AsConnectionStatus connection={asData} updateGuide={asUpdateGuide.data} onDisconnect={() => setDisconnecting(true)} />
+        </div>
+      )}
+      {disconnecting && asData && accountId !== null && (
+        <DisconnectAsDialog
+          accountId={accountId}
+          connection={asData}
+          onClose={() => setDisconnecting(false)}
+          onRevertAll={() => {
+            setDisconnecting(false);
+            setRevertingAll(true);
+          }}
+        />
+      )}
+      {revertingAll && accountId !== null && (
+        <RevertAllBatch accountId={accountId} onClose={() => setRevertingAll(false)} onAllReverted={refreshGroups} />
+      )}
       {config?.dryRun && (
         <Notice tone="warning" icon="mdi:test-tube" className="mb-5">
           <p className="font-semibold">Dry run</p>
@@ -401,7 +436,8 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
         <UpdateStackBanner
           capabilities={stackCapabilities.data}
           onUpdate={() => setUpdatingStack(true)}
-          consoleHref="/account-manager"
+          consoleHref={asOnly ? asUpdateGuide.data?.consoleUrl ?? '/account-manager' : '/account-manager'}
+          asOnly={asOnly}
         />
       </div>
       {updatingStack && account && (
@@ -419,8 +455,12 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
                 {actionError}
               </Notice>
             )}
+            {/* A read-only account has nothing managed: Overview is the setup panel, with no savings figures or charts. */}
+            {accountId !== null && asData && view === 'overview' && needsAsPanel(asData) && (
+              <EnableAutoSpottingOnlyPanel accountId={accountId} connection={asData} />
+            )}
             {gate}
-            {dataReady && view === 'overview' && (
+            {dataReady && view === 'overview' && !asPreview && (
               <OverviewView
                 accountId={accountId}
                 rows={items}
@@ -433,6 +473,17 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
             )}
             {dataReady && view === 'groups' && (
               <>
+                {asPreview && (
+                  <Notice tone="info" icon="mdi:eye-outline" className="mb-5" role="status" aria-label="Preview">
+                    <p>
+                      <span className="font-semibold">Preview.</span> These groups are read from your account. To let XamOps move them to Spot,{' '}
+                      <button type="button" onClick={() => setView('overview')} className={`${LINK}`}>
+                        enable AutoSpotting only
+                      </button>
+                      .
+                    </p>
+                  </Notice>
+                )}
                 <Filters
                   values={filters}
                   locations={locations}
@@ -452,6 +503,7 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
                     cost={isAws ? cost.data ?? null : undefined}
                     spotCounts={spotCounts}
                     interruptions={interruptions}
+                    preview={asPreview}
                   />
                 )}
                 <p className="mt-3 text-[12px] text-neutral-600">Groups removed from AWS stay in Activity and under Removed from AWS.</p>
