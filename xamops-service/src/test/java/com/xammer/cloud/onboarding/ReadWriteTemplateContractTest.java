@@ -37,7 +37,7 @@ class ReadWriteTemplateContractTest {
     /** The module directory is the working directory of a surefire run. */
     private static final Path CLOUDFORMATION = Path.of("..", "cloudformation");
 
-    private static final String VERSION = "rw-2026.12.1";
+    private static final String VERSION = "rw-2026.12.2";
     private static final String ROLE = "XamOpsReadWriteRole";
     private static final String READ_ONLY_ROLE = "XamOpsReadOnlyRole";
     private static final String READ_ONLY_ACCESS = "arn:aws:iam::aws:policy/ReadOnlyAccess";
@@ -273,7 +273,7 @@ class ReadWriteTemplateContractTest {
         List<Statement> statements = statementsOf(policy.get("PolicyDocument"), AUTOSPOTTING_POLICY);
         assertThat(statements).extracting(Statement::sid).containsExactly(
                 "XamOpsAutoSpottingRead", "XamOpsAutoSpottingForwarderRoleLookup", "XamOpsAutoSpottingSimulateSelf",
-                "XamOpsAutoSpottingUpdateGroups", "XamOpsAutoSpottingMarkerTags", "XamOpsAutoSpottingLaunchTemplateUse",
+                "XamOpsAutoSpottingSimulateAsOnlyRole", "XamOpsAutoSpottingUpdateGroups", "XamOpsAutoSpottingMarkerTags", "XamOpsAutoSpottingLaunchTemplateUse",
                 "XamOpsAutoSpottingTagOnLaunch", "XamOpsAutoSpottingPassRoleToEc2");
         assertThat(statements).allMatch(Statement::isAllow);
 
@@ -282,6 +282,8 @@ class ReadWriteTemplateContractTest {
                 sub("arn:${AWS::Partition}:iam::${AWS::AccountId}:role/xamops-as-events-fwd-role*"), null);
         assertStatement(statements, "XamOpsAutoSpottingSimulateSelf", List.of("iam:SimulatePrincipalPolicy"),
                 Map.of("Fn::GetAtt", "XamOpsReadWriteRole.Arn"), null);
+        assertStatement(statements, "XamOpsAutoSpottingSimulateAsOnlyRole", List.of("iam:SimulatePrincipalPolicy"),
+                sub("arn:${AWS::Partition}:iam::${AWS::AccountId}:role/XamOpsAutoSpottingRole*"), null);
         assertStatement(statements, "XamOpsAutoSpottingUpdateGroups",
                 List.of("autoscaling:UpdateAutoScalingGroup", "autoscaling:StartInstanceRefresh"), ASG_ARN, null);
         assertStatement(statements, "XamOpsAutoSpottingMarkerTags",

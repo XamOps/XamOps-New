@@ -63,7 +63,7 @@ class StatefulTemplateTest {
         for (Variant v : Variant.values()) {
             String text = Files.readString(CLOUDFORMATION.resolve(v.readWriteFile));
             assertThat(text.lines().findFirst().orElse("")).contains("rw-2026.12.1");
-            assertThat(text).contains("TemplateVersion: rw-2026.12.1").contains("Value: rw-2026.12.1");
+            assertThat(text).contains("TemplateVersion: rw-2026.12.2").contains("Value: rw-2026.12.2");
             String s = CfnTemplate.canonical(v.readWrite().properties("XamOpsPolicySpots").get("PolicyDocument"));
             statements = statements == null ? s : statements;
             assertThat(s).isEqualTo(statements);

@@ -10,8 +10,13 @@
 # ec2:DeleteSnapshot and ec2:TerminateInstances (waste cleanup), ec2:CreateVolume and ec2:CreateSnapshot (EBS shrink) are
 # each used by a current feature, so none is narrowed in this version. The stateful feature uses none of them.
 #
-# Template version rw-2026.12.1 (Metadata.XamOps.TemplateVersion and Outputs.TemplateVersion).
+# Template version rw-2026.12.2 (Metadata.XamOps.TemplateVersion and Outputs.TemplateVersion).
 # Bump both, identically in the prod, uat and local variants, on every permission change.
+#
+# rw-2026.12.2: XamOpsAutoSpottingPolicy gains iam:SimulatePrincipalPolicy on role/XamOpsAutoSpottingRole* (OQ-41),
+# so the read-only twin can carry the same statement. Existing stacks keep working: until the customer runs
+# "Update stack" with this template, an AutoSpotting-only plan that cannot simulate proceeds with a warning
+# (PERMISSION_PRECHECK_UNAVAILABLE) instead of a blocker.
 #
 # rw-2026.12.1: XamOpsAutoSpottingRead gains ec2:DescribeTags. The event consumer falls back to it to find the
 # Auto Scaling group of an instance that has already left its group (a terminated Spot instance); without it those
@@ -50,7 +55,7 @@ Metadata:
       ignore_checks:
         - W2001
   XamOps:
-    TemplateVersion: rw-2026.12.1
+    TemplateVersion: rw-2026.12.2
   AWS::CloudFormation::Interface:
     ParameterGroups:
       - Label:
@@ -1355,6 +1360,11 @@ Resources:
             Effect: Allow
             Action: 'iam:SimulatePrincipalPolicy'
             Resource: !GetAtt XamOpsReadWriteRole.Arn
+          # OQ-41: pre-flight check of the AutoSpotting-only role (xamops-autospotting-only-role.yml).
+          - Sid: XamOpsAutoSpottingSimulateAsOnlyRole
+            Effect: Allow
+            Action: 'iam:SimulatePrincipalPolicy'
+            Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/XamOpsAutoSpottingRole*'
           # Enable, apply and disable. StartInstanceRefresh is for the current code only;
           # Phase B never starts a refresh.
           - Sid: XamOpsAutoSpottingUpdateGroups
@@ -1807,4 +1817,4 @@ Outputs:
     Value: !Sub 'XamOps-StatefulHandoff${XamOpsAutoSpottingResourceSuffix}'
   TemplateVersion:
     Description: Version of this XamOps read-write template. XamOps reads it to know which permissions the stack carries.
-    Value: rw-2026.12.1
+    Value: rw-2026.12.2

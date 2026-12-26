@@ -475,6 +475,10 @@ Resources:
           PolicyDocument:
             Version: '2012-10-17'
             Statement:
+              - Sid: XamOpsAutoSpottingSimulateAsOnlyRole
+                Effect: Allow
+                Action: 'iam:SimulatePrincipalPolicy'
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/XamOpsAutoSpottingRole*'
               - Sid: EksFleetInventory
                 Effect: Allow
                 Action:
