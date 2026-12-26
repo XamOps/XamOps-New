@@ -121,7 +121,7 @@ const EnableAutoSpottingOnlyPanel: React.FC<Props> = ({ accountId, connection: c
   const eventsOff = connected && !c.eventsEnabled;
   const settingUp = c.state === 'PENDING' && (c.setupStatus === 'SETTING_UP' || c.failureCode === 'STACK_CREATING');
   const pendingFailure = c.state === 'PENDING' && !settingUp ? failureMessage(c) : null;
-  const started = c.state === 'PENDING' || link !== null;
+  const started = c.state === 'PENDING' || connected || link !== null;
 
   let step3: { dot: AsDot; status: string; text: string | null };
   if (connected && !permissionsMissing) step3 = { dot: 'connected', status: 'Connected', text: null };
@@ -185,7 +185,7 @@ const EnableAutoSpottingOnlyPanel: React.FC<Props> = ({ accountId, connection: c
       ) : (
         <>
           <ol className="mt-4 divide-y divide-neutral-100 border-y border-neutral-100" aria-label="Setup steps">
-            <Step n={1} dot={started ? 'connected' : 'waiting'} label="Open AWS and create the stack" status={started ? 'Link issued' : 'Not started'}>
+            <Step n={1} dot={started ? 'connected' : 'waiting'} label="Open AWS and create the stack" status={connected ? 'Done' : started ? 'Link issued' : 'Not started'}>
               {link && (
                 <p className={`mt-1 text-[12px] ${AS_TEXT_MUTED}`}>
                   Did the AWS page not open?{' '}
@@ -194,7 +194,7 @@ const EnableAutoSpottingOnlyPanel: React.FC<Props> = ({ accountId, connection: c
                 </p>
               )}
             </Step>
-            <Step n={2} dot="waiting" label="Tick the IAM acknowledgement and choose Create stack" status="In AWS" />
+            <Step n={2} dot={connected ? 'connected' : 'waiting'} label="Tick the IAM acknowledgement and choose Create stack" status={connected ? 'Done' : 'In AWS'} />
             <Step n={3} dot={step3.dot} label="XamOps detects the role" status={step3.status}>
               {step3.text && <p className={`mt-1 text-[13px] ${AS_TEXT_SECONDARY}`} role={step3.dot === 'failure' ? 'alert' : 'status'}>{step3.text}</p>}
             </Step>
