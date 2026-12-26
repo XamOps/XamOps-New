@@ -70,9 +70,18 @@ public class HostAppSignals {
     /** Linux's ephemeral range starts here: a listener above it is a client library's, not a service's port. */
     static final int EPHEMERAL = 32768;
     static final int MAX_HOSTS = 500;
+    /** Above this many learned executables the live read is not narrowed by name (the bound list would be too long). */
+    static final int MAX_NAMES = 500;
     /** The XamPulse agent's own ports (OTLP gRPC, OTLP HTTP, health check). */
     static final Set<Integer> AGENT_PORTS = Set.of(4317, 4318, 13133);
     static final List<String> AGENT_PREFIXES = List.of("otelcol", "xampulse", "xamops", "beyla");
+    /**
+     * The container runtime's helpers (one docker-proxy per published port, one shim per container, runc while one
+     * starts): they live in docker.service or containerd.service and get new pids on every redeploy. Containers have
+     * their own alerts.
+     */
+    static final List<String> RUNTIME_HELPER_PREFIXES = List.of("docker-proxy", "containerd-shim", "runc:");
+    static final Set<String> RUNTIME_HELPERS = Set.of("runc");
     static final Set<String> IGNORED_UNITS = Set.of("xampulse-agent.service", "xampulse-beyla.service", "xamops-agent.service",
             "xamops-disk-agent.service");
     static final List<String> IGNORED_UNIT_PREFIXES = List.of("user@", "run-", "session-");
@@ -185,12 +194,58 @@ public class HostAppSignals {
         if (learned.isEmpty()) {
             return ServiceResult.EMPTY;
         }
-        List<Map<String, Object>> scrapes = executor.query(builder.processScrapes(scope(accountId, now.minus(PROCESS_WINDOW), now, hosts)));
-        if (scrapes.size() >= TenantScopedQueryBuilder.PROCESS_SCRAPES_LIMIT) {
-            // Cut off: the hosts at the end would look as if their services had stopped.
-            throw new IllegalStateException("process scrapes truncated");
+        // Only the hosts and executables that have a learned service are read; the host's own scrape times come apart.
+        Set<String> current = new HashSet<>(hosts);
+        TreeSet<String> learnedHosts = new TreeSet<>();
+        TreeSet<String> names = new TreeSet<>();
+        for (LearnedService s : learned) {
+            if (current.contains(s.instanceId())) {
+                learnedHosts.add(s.instanceId());
+                names.add(s.name());
+            }
         }
-        return judgeServices(learned, scrapes, now);
+        if (learnedHosts.isEmpty()) {
+            return ServiceResult.EMPTY;
+        }
+        QueryScope live = scope(accountId, now.minus(PROCESS_WINDOW), now, List.copyOf(learnedHosts));
+        List<Map<String, Object>> scrapes = executor.query(builder.processScrapes(live, names.size() <= MAX_NAMES ? names : List.of()));
+        List<Map<String, Object>> hostScrapes = executor.query(builder.processHostScrapes(live));
+        if (scrapes.size() >= TenantScopedQueryBuilder.PROCESS_SCRAPES_LIMIT) {
+            Cut cut = cut(scrapes, hostScrapes);
+            log.warn("XamPulse predefined {} for account {}: process scrapes cut at {} rows; {} of {} hosts not judged this minute",
+                    PredefinedAlertCatalog.SERVICE_DOWN, accountId, scrapes.size(), learnedHosts.size() - cut.judgedHosts(), learnedHosts.size());
+            scrapes = cut.scrapes();
+            hostScrapes = cut.hostScrapes();
+        }
+        return judgeServices(learned, scrapes, hostScrapes, now);
+    }
+    /** What is left to judge of a cut read, and how many hosts that is. */
+    record Cut(List<Map<String, Object>> scrapes, List<Map<String, Object>> hostScrapes, int judgedHosts) {}
+    /**
+     * A read cut at the row limit (rows ordered by host, then time): the last host in it may be incomplete and the hosts
+     * after it are missing, so only the hosts before the last one are judged; the others get neither hits nor recovery.
+     */
+    static Cut cut(List<Map<String, Object>> scrapes, List<Map<String, Object>> hostScrapes) {
+        if (scrapes.isEmpty()) {
+            return new Cut(List.of(), List.of(), 0);
+        }
+        String last = Rows.s(scrapes.get(scrapes.size() - 1), "instance_id");
+        List<Map<String, Object>> kept = new ArrayList<>();
+        Set<String> complete = new HashSet<>();
+        for (Map<String, Object> r : scrapes) {
+            String instance = Rows.s(r, "instance_id");
+            if (!instance.equals(last)) {
+                kept.add(r);
+                complete.add(instance);
+            }
+        }
+        List<Map<String, Object>> hostsKept = new ArrayList<>();
+        for (Map<String, Object> r : hostScrapes) {
+            if (complete.contains(Rows.s(r, "instance_id"))) {
+                hostsKept.add(r);
+            }
+        }
+        return new Cut(kept, hostsKept, complete.size());
     }
     private interface Learn<T> {
         List<T> get();
@@ -283,14 +338,18 @@ public class HostAppSignals {
     }
     /**
      * Services and long-running processes in 90% of the host's 5-minute process buckets of the learned period, one pid
-     * of which lived 6 hours (rows of processCoverage / processHostCoverage). Containers and the agent are left out.
+     * of which lived 6 hours and never missing for 5 minutes or more while the host reported (more such gaps than the
+     * host's own) (rows of processCoverage / processHostCoverage). Containers, the agent and the container runtime's
+     * helpers are left out.
      */
     static List<LearnedService> learnServices(List<Map<String, Object>> coverageRows, List<Map<String, Object>> hostRows) {
         Map<String, Long> hostBuckets = new HashMap<>();
+        Map<String, Long> hostGaps = new HashMap<>();
         for (Map<String, Object> r : hostRows) {
             hostBuckets.merge(Rows.s(r, "instance_id"), Rows.l(r, "buckets"), Math::max);
+            hostGaps.merge(Rows.s(r, "instance_id"), Rows.l(r, "gaps"), Math::max);
         }
-        Map<String, long[]> byIdentity = new LinkedHashMap<>(); // buckets, longest life
+        Map<String, long[]> byIdentity = new LinkedHashMap<>(); // buckets, longest life, absences of 5 minutes or more
         Map<String, LearnedService> identities = new LinkedHashMap<>();
         for (Map<String, Object> r : coverageRows) {
             String instance = Rows.s(r, "instance_id");
@@ -301,15 +360,21 @@ public class HostAppSignals {
             }
             String key = LearnedService.resourceKey(instance, where.unit(), name);
             identities.putIfAbsent(key, new LearnedService(instance, where.unit(), name, 0));
-            long[] v = byIdentity.computeIfAbsent(key, k -> new long[2]);
+            long[] v = byIdentity.computeIfAbsent(key, k -> new long[3]);
             v[0] = Math.max(v[0], Rows.l(r, "buckets"));
             v[1] = Math.max(v[1], Rows.l(r, "longest_life"));
+            v[2] = Math.max(v[2], Rows.l(r, "gaps"));
         }
         List<LearnedService> out = new ArrayList<>();
         identities.forEach((key, s) -> {
             Long hb = hostBuckets.get(s.instanceId());
             long[] v = byIdentity.get(key);
             if (hb == null || hb < LEARN_MIN_BUCKETS || v[1] < LONG_LIVED_SEC) {
+                return;
+            }
+            if (v[2] > hostGaps.getOrDefault(s.instanceId(), 0L)) {
+                // Missing for 5 minutes or more while the host reported (a small process the T1 tier drops under 1%
+                // memory): the alert would fire on it, so it is not a service to watch.
                 return;
             }
             double share = Math.min(1.0, (double) v[0] / hb);
@@ -320,7 +385,7 @@ public class HostAppSignals {
         return out;
     }
     static boolean ignoredProcess(String unit, String name) {
-        if (agentName(name)) {
+        if (agentName(name) || runtimeHelper(name)) {
             return true;
         }
         if (unit == null) {
@@ -334,7 +399,24 @@ public class HostAppSignals {
      * and those running now (rows of processScrapes over the live window). Down wins over crash-looping.
      */
     static ServiceResult judgeServices(List<LearnedService> learned, List<Map<String, Object>> scrapeRows, Instant now) {
+        return judgeServices(learned, scrapeRows, List.of(), now);
+    }
+    /** As above, with the host's own scrape times (rows of processHostScrapes) added to those seen in the scrape rows. */
+    static ServiceResult judgeServices(List<LearnedService> learned, List<Map<String, Object>> scrapeRows, List<Map<String, Object>> hostScrapeRows,
+                                       Instant now) {
         Map<String, TreeSet<Long>> hostScrapes = new HashMap<>();
+        for (Map<String, Object> r : hostScrapeRows) {
+            String instance = Rows.s(r, "instance_id");
+            if (instance.isBlank()) {
+                continue;
+            }
+            for (String t : Rows.s(r, "scrapes").split(",")) {
+                long v = number(t);
+                if (v > 0) {
+                    hostScrapes.computeIfAbsent(instance, k -> new TreeSet<>()).add(v);
+                }
+            }
+        }
         Map<String, TreeMap<Long, Set<String>>> seen = new HashMap<>();
         for (Map<String, Object> r : scrapeRows) {
             String instance = Rows.s(r, "instance_id");
@@ -476,6 +558,13 @@ public class HostAppSignals {
             case "loopback" -> "on loopback only";
             default -> "on one address";
         };
+    }
+    static boolean runtimeHelper(String name) {
+        if (name == null || name.isBlank()) {
+            return false;
+        }
+        String n = name.toLowerCase(Locale.ROOT);
+        return RUNTIME_HELPERS.contains(n) || RUNTIME_HELPER_PREFIXES.stream().anyMatch(n::startsWith);
     }
     private static boolean agentName(String name) {
         if (name == null || name.isBlank()) {

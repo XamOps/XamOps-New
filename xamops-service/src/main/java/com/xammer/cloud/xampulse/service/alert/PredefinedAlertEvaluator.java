@@ -97,6 +97,12 @@ public class PredefinedAlertEvaluator {
     }
     /** The host and last-error sentences added to application and container alerts; without it their text is as read. */
     private AppAlertContext appAlertContext;
+    /** The context read for a resource's incident, reused while it stays open. */
+    private record CachedContext(Long incidentId, String text, Instant at) {}
+    /** Context of a sustained 3-in-15 application alert, read once per incident: account, key and resource to it. */
+    private final java.util.Map<String, CachedContext> contexts = new java.util.concurrent.ConcurrentHashMap<>();
+    /** A cached context older than this is read again. */
+    private static final Duration CONTEXT_FOR = Duration.ofHours(1);
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setAppAlertContext(AppAlertContext appAlertContext) {
         this.appAlertContext = appAlertContext;
@@ -257,7 +263,7 @@ public class PredefinedAlertEvaluator {
                     PredefinedAlertSettingsService.Effective mine = PredefinedAlertSettingsService.of(effective, hit.key());
                     process(accountId, new Signal(hit.key(), hit.resourceKey(), hit.instanceId(), definition.title(), hit.text(),
                             definition.severity(), hit.sourceAt(), 1, hit.immediate(), mine.email(), mine.recipients()), now,
-                            applicationContext(accountId, hit, now));
+                            applicationContext(accountId, hit, now), !hit.immediate());
                 } catch (RuntimeException e) {
                     log.warn("XamPulse predefined {} failed for account {}: {}", hit.key(), accountId, e.getClass().getSimpleName());
                 }
@@ -278,6 +284,7 @@ public class PredefinedAlertEvaluator {
                 String hostName = hostNames == null ? null : hostNames.nameOf(accountId, row.getInstanceId());
                 incidents.recordPredefinedRecovery(accountId, row.getActiveIncidentId(), HostNames.named(text, row.getInstanceId(), hostName));
                 row.setActiveIncidentId(null);
+                contexts.remove(contextKey(accountId, row.getConditionKey(), row.getResourceKey()));
                 apply(row, List.of());
                 row.setUpdatedAt(now);
                 states.save(row);
@@ -297,8 +304,18 @@ public class PredefinedAlertEvaluator {
     private void process(Long accountId, Signal signal, Instant now) {
         process(accountId, signal, now, null);
     }
-    /** As {@link #process(Long, Signal, Instant)}; {@code context} is read only once the signal qualifies and added to its text. */
     private void process(Long accountId, Signal signal, Instant now, java.util.function.Supplier<String> context) {
+        process(accountId, signal, now, context, false);
+    }
+    private static String contextKey(Long accountId, String conditionKey, String resourceKey) {
+        return accountId + "\u0000" + conditionKey + "\u0000" + resourceKey;
+    }
+    /**
+     * As {@link #process(Long, Signal, Instant)}; {@code context} is read only once the signal qualifies and added to its
+     * text. With {@code reuseContext} (a breach that qualifies again every minute) it is read once for the resource's
+     * incident and the same sentences are added while that incident stays its active one.
+     */
+    private void process(Long accountId, Signal signal, Instant now, java.util.function.Supplier<String> context, boolean reuseContext) {
         XpPredefinedAlertState state = states.findByCloudAccountIdAndConditionKeyAndResourceKey(
                 accountId, signal.conditionKey(), signal.resourceKey()).orElseGet(() -> fresh(accountId, signal));
         PredefinedAlertStateMachine.Result result = stateMachine.step(
@@ -315,20 +332,33 @@ public class PredefinedAlertEvaluator {
             return;
         }
         String body = signal.text();
-        if (context != null) {
+        String contextKey = reuseContext && context != null ? contextKey(accountId, signal.conditionKey(), signal.resourceKey()) : null;
+        String extra = null;
+        boolean reused = false;
+        if (contextKey != null && state.getActiveIncidentId() != null) {
+            CachedContext cached = contexts.get(contextKey);
+            if (cached != null && cached.incidentId().equals(state.getActiveIncidentId()) && cached.at().isAfter(now.minus(CONTEXT_FOR))) {
+                extra = cached.text();
+                reused = true;
+            }
+        }
+        if (extra == null && context != null) {
             try {
-                String extra = context.get();
-                if (extra != null) {
-                    body = body + extra;
-                }
+                extra = context.get();
             } catch (RuntimeException e) {
                 log.warn("XamPulse predefined {} context failed for account {}: {}", signal.conditionKey(), accountId, e.getClass().getSimpleName());
             }
+        }
+        if (extra != null) {
+            body = body + extra;
         }
         String hostName = hostNames == null ? null : hostNames.nameOf(accountId, signal.instanceId());
         String text = HostNames.named(body, signal.instanceId(), hostName);
         XpIncident incident = incidents.openOrJoinPredefined(accountId, signal.severity(), signal.title(),
                 signal.conditionKey(), signal.resourceKey(), signal.instanceId(), text, now);
+        if (contextKey != null && extra != null && incident.getId() != null && !(reused && incident.getId().equals(state.getActiveIncidentId()))) {
+            contexts.put(contextKey, new CachedContext(incident.getId(), extra, now));
+        }
         state.setActiveIncidentId(incident.getId());
         state.setUpdatedAt(now);
         states.save(state);

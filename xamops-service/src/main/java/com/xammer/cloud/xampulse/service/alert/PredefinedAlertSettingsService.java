@@ -113,6 +113,8 @@ public class PredefinedAlertSettingsService {
             XpPredefinedAlertSetting fresh = new XpPredefinedAlertSetting();
             fresh.setCloudAccountId(accountId);
             fresh.setConditionKey(key);
+            // A change that does not set enabled leaves the alert on its default (some are off until switched on).
+            fresh.setEnabled(PredefinedAlertCatalog.defaultEnabled(key));
             return fresh;
         });
         if (change.enabled() != null) {

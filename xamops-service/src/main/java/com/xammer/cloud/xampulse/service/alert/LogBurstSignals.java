@@ -49,6 +49,14 @@ public class LogBurstSignals {
     private final Clock clock;
     private final TenantScopedQueryBuilder builder = new TenantScopedQueryBuilder();
     private final Map<Long, Baseline> baselines = new ConcurrentHashMap<>();
+    /**
+     * Per account, host and service: the error messages flagged as new and when. Once its first lines are older than
+     * the 10-minute window a message is no longer new; while it keeps coming (5 lines in 10 minutes) the resource is
+     * not back to normal. Forgotten when the resource is back to normal or after a day.
+     */
+    private final Map<Long, Map<String, Map<String, Instant>>> flagged = new ConcurrentHashMap<>();
+    /** Per account, when each burst was first seen (for the text). */
+    private final Map<Long, Map<String, AppSignals.Seen>> seen = new ConcurrentHashMap<>();
     @Autowired
     public LogBurstSignals(ClickHouseExecutor executor) {
         this(executor, Clock.systemUTC());
@@ -83,7 +91,23 @@ public class LogBurstSignals {
                 }
             }
         }
-        return judge(baseline, lines, patterns, known, now);
+        Map<String, Map<String, Instant>> mine = flagged.computeIfAbsent(accountId, k -> new ConcurrentHashMap<>());
+        Instant forget = now.minus(BASELINE);
+        mine.values().forEach(m -> m.values().removeIf(at -> at.isBefore(forget)));
+        mine.values().removeIf(Map::isEmpty);
+        Map<String, Set<String>> stillNew = new LinkedHashMap<>();
+        mine.forEach((resource, m) -> stillNew.put(resource, Set.copyOf(m.keySet())));
+        AppSignals.Reading reading = judge(baseline, lines, patterns, known, stillNew, now);
+        for (Map<String, Object> r : patterns) {
+            if (!Rows.s(r, "instance_id").isBlank() && Rows.l(r, "c") >= NEW_MIN_LINES && !known.contains(Rows.s(r, "tpl"))) {
+                mine.computeIfAbsent(resourceKey(Rows.s(r, "instance_id"), Rows.s(r, "service")), k -> new ConcurrentHashMap<>())
+                        .putIfAbsent(Rows.s(r, "tpl"), now);
+            }
+        }
+        for (String key : reading.healthy().keySet()) {
+            mine.remove(key.substring(key.indexOf('\u0000') + 1));
+        }
+        return AppSignals.firstSeen(seen.computeIfAbsent(accountId, k -> new ConcurrentHashMap<>()), reading, now);
     }
     private static QueryScope scope(Long accountId, Instant from, Instant to) {
         return new QueryScope(List.of(accountId), from, to, List.of(), List.of(), List.of(), List.of());
@@ -119,6 +143,15 @@ public class LogBurstSignals {
      */
     static AppSignals.Reading judge(List<Map<String, Object>> baselineRows, List<Map<String, Object>> currentRows,
                                     List<Map<String, Object>> patternRows, Set<String> knownTemplates, Instant now) {
+        return judge(baselineRows, currentRows, patternRows, knownTemplates, Map.of(), now);
+    }
+    /**
+     * As above; {@code flaggedNew}: per resource, the messages flagged as new before. A resource still logging one of
+     * them (5 lines in the 10 minutes) is neither hit (it is no longer new) nor back to normal.
+     */
+    static AppSignals.Reading judge(List<Map<String, Object>> baselineRows, List<Map<String, Object>> currentRows,
+                                    List<Map<String, Object>> patternRows, Set<String> knownTemplates,
+                                    Map<String, Set<String>> flaggedNew, Instant now) {
         Map<String, Long> usual = errors(baselineRows);
         Map<String, Long> current = errors(currentRows);
         Map<String, String[]> who = new LinkedHashMap<>(); // resource -> instance, service
@@ -131,6 +164,14 @@ public class LogBurstSignals {
             }
         }
         Map<String, List<NewError>> fresh = new LinkedHashMap<>();
+        Set<String> stillLogging = new HashSet<>();
+        for (Map<String, Object> r : patternRows) {
+            String res = resourceKey(Rows.s(r, "instance_id"), Rows.s(r, "service"));
+            if (!Rows.s(r, "instance_id").isBlank() && Rows.l(r, "c") >= NEW_MIN_LINES
+                    && flaggedNew.getOrDefault(res, Set.of()).contains(Rows.s(r, "tpl"))) {
+                stillLogging.add(res);
+            }
+        }
         for (Map<String, Object> r : patternRows) {
             if (Rows.s(r, "instance_id").isBlank() || Rows.l(r, "c") < NEW_MIN_LINES || knownTemplates.contains(Rows.s(r, "tpl"))) {
                 continue;
@@ -151,6 +192,9 @@ public class LogBurstSignals {
             boolean jump = now10 >= alertAt;
             List<NewError> newErrors = fresh.getOrDefault(resource, List.of());
             if (!jump && newErrors.isEmpty()) {
+                if (stillLogging.contains(resource)) {
+                    continue; // the error flagged as new is still coming: not back to normal
+                }
                 healthy.put(AppSignals.healthKey(PredefinedAlertCatalog.LOG_ERROR_BURST, resource), String.format(Locale.ROOT,
                         "Error lines from %s are back to normal (%d in the last 10 minutes).", from, now10));
                 continue;

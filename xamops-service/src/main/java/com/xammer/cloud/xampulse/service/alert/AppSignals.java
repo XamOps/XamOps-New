@@ -1,7 +1,9 @@
 package com.xammer.cloud.xampulse.service.alert;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,5 +33,31 @@ final class AppSignals {
     /** "10:42 UTC". */
     static String hhmm(Instant t) {
         return HHMM.format(t) + " UTC";
+    }
+    /** A breach not hit again for this long, or judged healthy, starts over: the state machine's 15 minutes. */
+    static final Duration SEEN_FOR = Duration.ofMinutes(15);
+    /** When one resource was first and last hit in a row, for {@link #firstSeen}. */
+    static final class Seen {
+        final Instant first;
+        Instant last;
+        Seen(Instant first) {
+            this.first = first;
+            this.last = first;
+        }
+    }
+    /**
+     * The reading with " First seen at HH:mm UTC." added to each hit: the first minute that alert was hit for that
+     * resource, kept in {@code seen} (one map per account) until the resource is judged healthy or not hit for 15 minutes.
+     */
+    static Reading firstSeen(Map<String, Seen> seen, Reading reading, Instant now) {
+        seen.keySet().removeAll(reading.healthy().keySet());
+        seen.values().removeIf(v -> v.last.isBefore(now.minus(SEEN_FOR)));
+        List<Hit> hits = new ArrayList<>();
+        for (Hit h : reading.hits()) {
+            Seen v = seen.computeIfAbsent(healthKey(h.key(), h.resourceKey()), k -> new Seen(now));
+            v.last = now;
+            hits.add(new Hit(h.key(), h.resourceKey(), h.instanceId(), h.text() + " First seen at " + hhmm(v.first) + ".", h.sourceAt(), h.immediate()));
+        }
+        return new Reading(hits, reading.healthy(), reading.judged());
     }
 }

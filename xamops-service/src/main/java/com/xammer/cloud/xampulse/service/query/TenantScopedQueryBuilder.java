@@ -1018,22 +1018,34 @@ public final class TenantScopedQueryBuilder {
             labelFilters(q, TCP_ONLY);
         }
     }
+    /** Two process samples this far apart (seconds) or more are a gap: as long as the service-down alert waits. */
+    public static final int PROCESS_GAP_SEC = 300;
+    /** How many gaps of {@link #PROCESS_GAP_SEC} or more there are between the sorted epoch-second times of {@code times}. */
+    private static String gaps(String times) {
+        return "length(arrayFilter(d -> d >= " + PROCESS_GAP_SEC + ", arrayDifference(arraySort(" + times + "))))";
+    }
     /**
      * Per host, cgroup and executable over the scope (raw process points): the 5-minute buckets any of its processes
-     * ran in, and the longest any one pid lived (seconds). Columns instance_id, cg, name, buckets, longest_life.
+     * ran in, the longest any one pid lived (seconds) and the gaps of 5 minutes or more between its samples. Columns
+     * instance_id, cg, name, buckets, longest_life, gaps.
      */
     public ScopedSql processCoverage(QueryScope scope) {
-        Q q = start("SELECT instance_id, cg, name, length(groupUniqArrayArray(bs)) AS buckets, max(life) AS longest_life FROM ("
+        Q q = start("SELECT instance_id, cg, name, length(groupUniqArrayArray(bs)) AS buckets, max(life) AS longest_life, "
+                + gaps("groupUniqArrayArray(tss)") + " AS gaps FROM ("
                 + "SELECT instance_id, labels['process.cgroup'] AS cg, labels['process.executable.name'] AS name, labels['process.pid'] AS pid, "
-                + "toUnixTimestamp(max(ts)) - toUnixTimestamp(min(ts)) AS life, groupUniqArray(toUnixTimestamp(toStartOfFiveMinutes(ts))) AS bs "
-                + "FROM xp_metric_points", scope);
+                + "toUnixTimestamp(max(ts)) - toUnixTimestamp(min(ts)) AS life, groupUniqArray(toUnixTimestamp(toStartOfFiveMinutes(ts))) AS bs, "
+                + "groupUniqArray(toUnixTimestamp(ts)) AS tss FROM xp_metric_points", scope);
         processWhere(q, scope);
         q.add(" GROUP BY instance_id, cg, name, pid) GROUP BY instance_id, cg, name");
         return q.build(scope);
     }
-    /** Per host, the 5-minute buckets in which it reported any process. Columns instance_id, buckets. */
+    /**
+     * Per host, the 5-minute buckets in which it reported any process and the gaps of 5 minutes or more between its
+     * process samples (the host itself not reporting). Columns instance_id, buckets, gaps.
+     */
     public ScopedSql processHostCoverage(QueryScope scope) {
-        Q q = start("SELECT instance_id, uniqExact(toStartOfFiveMinutes(ts)) AS buckets FROM xp_metric_points", scope);
+        Q q = start("SELECT instance_id, uniqExact(toStartOfFiveMinutes(ts)) AS buckets, " + gaps("groupUniqArray(toUnixTimestamp(ts))")
+                + " AS gaps FROM xp_metric_points", scope);
         processWhere(q, scope);
         q.add(" GROUP BY instance_id");
         return q.build(scope);
@@ -1045,10 +1057,23 @@ public final class TenantScopedQueryBuilder {
      * sorted and comma-joined. Columns instance_id, cg, name, t, pids; ordered by host and time.
      */
     public ScopedSql processScrapes(QueryScope scope) {
+        return processScrapes(scope, List.of());
+    }
+    /** As {@link #processScrapes(QueryScope)}, only for the executables named (every one when empty). */
+    public ScopedSql processScrapes(QueryScope scope, Collection<String> names) {
         Q q = start("SELECT instance_id, labels['process.cgroup'] AS cg, labels['process.executable.name'] AS name, toUnixTimestamp(ts) AS t, "
                 + "arrayStringConcat(arraySort(groupUniqArray(labels['process.pid'])), ',') AS pids FROM xp_metric_points", scope);
         processWhere(q, scope);
+        inList(q, "labels['process.executable.name']", names);
         q.add(" GROUP BY instance_id, cg, name, t ORDER BY instance_id, t LIMIT ?", PROCESS_SCRAPES_LIMIT);
+        return q.build(scope);
+    }
+    /** Per host, every process scrape time over the scope (epoch seconds, ascending, comma-joined). Columns instance_id, scrapes. */
+    public ScopedSql processHostScrapes(QueryScope scope) {
+        Q q = start("SELECT instance_id, arrayStringConcat(arrayMap(x -> toString(x), arraySort(groupUniqArray(toUnixTimestamp(ts)))), ',') AS scrapes"
+                + " FROM xp_metric_points", scope);
+        processWhere(q, scope);
+        q.add(" GROUP BY instance_id");
         return q.build(scope);
     }
     private static void processWhere(Q q, QueryScope scope) {

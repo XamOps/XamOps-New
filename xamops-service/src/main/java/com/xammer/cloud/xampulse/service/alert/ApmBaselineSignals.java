@@ -64,6 +64,8 @@ public class ApmBaselineSignals {
     private final Clock clock;
     private final TenantScopedQueryBuilder builder = new TenantScopedQueryBuilder();
     private final Map<Long, Baseline> baselines = new ConcurrentHashMap<>();
+    /** Per account, when each breach was first seen (for the text). */
+    private final Map<Long, Map<String, AppSignals.Seen>> seen = new ConcurrentHashMap<>();
     @Autowired
     public ApmBaselineSignals(ClickHouseExecutor executor, XpAgentRepository agents) {
         this(executor, agents, Clock.systemUTC());
@@ -98,7 +100,7 @@ public class ApmBaselineSignals {
                 healthy.put(k, v);
             }
         });
-        return new AppSignals.Reading(hits, healthy, wanted);
+        return AppSignals.firstSeen(seen.computeIfAbsent(accountId, k -> new ConcurrentHashMap<>()), new AppSignals.Reading(hits, healthy, wanted), now);
     }
     private static QueryScope scope(Long accountId, Instant from, Instant to, List<String> hosts) {
         return new QueryScope(List.of(accountId), from, to, List.of(), hosts, List.of(), List.of());
