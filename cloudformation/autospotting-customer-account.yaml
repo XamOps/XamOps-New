@@ -1,3 +1,5 @@
+# DEPRECATED: legacy AutoSpotting customer template. New connections use xamops-autospotting-only-role.yml
+# (AutoSpotting only) or the read-write XamOps stack. Kept so existing stacks can update; do not give it to new customers.
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   AutoSpotting Customer Account Template - Forwards EC2 and AutoScaling events

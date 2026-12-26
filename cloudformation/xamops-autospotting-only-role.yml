@@ -1,0 +1,400 @@
+# Template version as-2026.12.1 (Metadata.XamOps.TemplateVersion and Outputs.TemplateVersion).
+# Bump both on every permission change, together with AsOnlyTemplateContractTest.
+#
+# as-2026.12.1: first version. AutoSpotting-only connection for a customer who wants this one
+# automation: one role that XamOps assumes to convert Auto Scaling groups to Spot, plus the
+# AutoSpotting events nested stack. The role is written for the v2 code path: it has no
+# autoscaling:StartInstanceRefresh (v2 never starts an instance refresh) and no autoscaling:Describe*
+# (reads come from the read-only connection). Group-changing actions can be limited to regions
+# (AllowedRegions) and to groups tagged xamops:autospotting=enabled (RequireOptInTag).
+# iam:PassRole is granted only for the roles in AutoSpottingPassRoleArns.
+#
+# Do not change RoleName, Path, the trust policy or any logical id: those replace the resource
+# and break Update stack.
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  XamOps AutoSpotting-only stack: creates an IAM role that lets XamOps change Auto Scaling groups
+  in this account to use Spot capacity (and nothing else), and forwards Spot and Auto Scaling
+  events to XamOps. Creates a small Lambda, event rules and queues; typically under USD 1/month.
+Metadata:
+  XamOps:
+    TemplateVersion: as-2026.12.1
+    Family: autospotting-only
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: "XamOps connection"
+        Parameters:
+          - XamOpsPrincipalRoleArn
+          - ExternalId
+          - RoleNameSuffix
+      - Label:
+          default: "Limits (optional)"
+        Parameters:
+          - AllowedRegions
+          - RequireOptInTag
+          - AutoSpottingPassRoleArns
+      - Label:
+          default: "AutoSpotting events"
+        Parameters:
+          - XamOpsAutoSpottingQueueUrl
+          - XamOpsAutoSpottingTemplateUrl
+          - XamOpsFailureBusArn
+          - ResourceSuffix
+    ParameterLabels:
+      XamOpsPrincipalRoleArn:
+        default: "XamOps backend role ARN"
+      ExternalId:
+        default: "Unique External ID"
+      RoleNameSuffix:
+        default: "Role name suffix"
+      AllowedRegions:
+        default: "Allowed regions (blank for all)"
+      RequireOptInTag:
+        default: "Only change groups tagged xamops:autospotting=enabled"
+      AutoSpottingPassRoleArns:
+        default: "Instance-profile roles used by launch templates"
+      XamOpsAutoSpottingQueueUrl:
+        default: "AutoSpotting event queue URL"
+      XamOpsAutoSpottingTemplateUrl:
+        default: "AutoSpotting events template URL"
+      XamOpsFailureBusArn:
+        default: "Failure event bus ARN (optional)"
+      ResourceSuffix:
+        default: "Event resource suffix"
+Parameters:
+  XamOpsPrincipalRoleArn:
+    Type: String
+    Description: The one XamOps backend IAM role that may assume this role, full ARN. Issued by XamOps.
+    AllowedPattern: '^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]{1,512}$'
+  ExternalId:
+    Type: String
+    NoEcho: true
+    Description: Secret issued by XamOps. Do not reuse it elsewhere.
+    MinLength: 32
+    MaxLength: 128
+    AllowedPattern: '^[A-Za-z0-9+=,.@:/-]+$'
+  RoleNameSuffix:
+    Type: String
+    Default: ''
+    Description: Empty for production, -uat or -local for other XamOps environments.
+    AllowedPattern: '^$|^-[a-z0-9-]{1,20}$'
+  AllowedRegions:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: Regions where XamOps may change Auto Scaling groups, for example eu-west-1,us-east-1. Blank allows all regions.
+  RequireOptInTag:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: When true, XamOps may change only groups you have tagged xamops:autospotting=enabled. XamOps cannot add that tag.
+  AutoSpottingPassRoleArns:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: >
+      ARNs of the instance-profile roles your launch templates use, passed to EC2 only. Required when
+      any launch template of a group you want converted names an instance profile. Blank grants no PassRole.
+  XamOpsAutoSpottingQueueUrl:
+    Type: String
+    Description: URL of the XamOps AutoSpotting FIFO event queue for this environment. Issued by XamOps.
+    AllowedPattern: '^https://sqs\.[a-z0-9-]+\.amazonaws\.com/[0-9]{12}/[A-Za-z0-9_-]{1,75}\.fifo$'
+  XamOpsAutoSpottingTemplateUrl:
+    Type: String
+    Description: S3 URL of the nested AutoSpotting events template. Issued by XamOps.
+    AllowedPattern: '^https://[a-z0-9.-]+\.s3[a-z0-9.-]*\.amazonaws\.com/[A-Za-z0-9._/-]+\.ya?ml$'
+  XamOpsFailureBusArn:
+    Type: String
+    Default: ''
+    Description: XamOps event bus that receives forwarder failure records. Blank for none.
+    AllowedPattern: '^$|^arn:aws:events:[a-z0-9-]+:[0-9]{12}:event-bus/[A-Za-z0-9._-]{1,256}$'
+  ResourceSuffix:
+    Type: String
+    Default: ''
+    Description: Suffix for the events stack's named resources. Must equal the environment's queue suffix.
+    AllowedPattern: '^$|^-[a-z0-9-]{1,20}$'
+Conditions:
+  HasRegionScope: !Not [!Equals [!Join ['', !Ref AllowedRegions], '']]
+  OptIn: !Equals [!Ref RequireOptInTag, 'true']
+  ScopeNone: !And
+    - !Not [!Condition HasRegionScope]
+    - !Not [!Condition OptIn]
+  ScopeRegion: !And
+    - !Condition HasRegionScope
+    - !Not [!Condition OptIn]
+  ScopeOptIn: !And
+    - !Not [!Condition HasRegionScope]
+    - !Condition OptIn
+  ScopeBoth: !And
+    - !Condition HasRegionScope
+    - !Condition OptIn
+  HasPassRoleScope: !Not [!Equals [!Join ['', !Ref AutoSpottingPassRoleArns], '']]
+Resources:
+  AutoSpottingRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'XamOpsAutoSpottingRole${RoleNameSuffix}'
+      Path: /
+      MaxSessionDuration: 3600
+      Description: Lets XamOps convert Auto Scaling groups in this account to Spot capacity.
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Ref XamOpsPrincipalRoleArn
+            Action: 'sts:AssumeRole'
+            Condition:
+              StringEquals:
+                'sts:ExternalId': !Ref ExternalId
+                'sts:RoleSessionName': 'xamops-autospotting'
+  # A separate policy resource so a later stateful policy can sit next to it. CloudFormation
+  # allows neither an intrinsic function in a condition-key name nor YAML anchors, so each
+  # statement whose condition depends on a parameter is written once per combination and
+  # exactly one variant of each group renders.
+  AutoSpottingWritePolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: xamops-autospotting-only
+      Roles:
+        - !Ref AutoSpottingRole
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - !If
+            - ScopeNone
+            - Sid: AsUpdateGroups
+              Effect: Allow
+              Action: 'autoscaling:UpdateAutoScalingGroup'
+              Resource: !Sub 'arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*'
+            - !Ref 'AWS::NoValue'
+          - !If
+            - ScopeRegion
+            - Sid: AsUpdateGroupsRegion
+              Effect: Allow
+              Action: 'autoscaling:UpdateAutoScalingGroup'
+              Resource: !Sub 'arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*'
+              Condition:
+                StringEquals:
+                  'aws:RequestedRegion': !Ref AllowedRegions
+            - !Ref 'AWS::NoValue'
+          - !If
+            - ScopeOptIn
+            - Sid: AsUpdateGroupsOptIn
+              Effect: Allow
+              Action: 'autoscaling:UpdateAutoScalingGroup'
+              Resource: !Sub 'arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*'
+              Condition:
+                StringEquals:
+                  'autoscaling:ResourceTag/xamops:autospotting': enabled
+            - !Ref 'AWS::NoValue'
+          - !If
+            - ScopeBoth
+            - Sid: AsUpdateGroupsRegionOptIn
+              Effect: Allow
+              Action: 'autoscaling:UpdateAutoScalingGroup'
+              Resource: !Sub 'arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*'
+              Condition:
+                StringEquals:
+                  'aws:RequestedRegion': !Ref AllowedRegions
+                  'autoscaling:ResourceTag/xamops:autospotting': enabled
+            - !Ref 'AWS::NoValue'
+          - !If
+            - ScopeNone
+            - Sid: AsMarkerTags
+              Effect: Allow
+              Action:
+                - 'autoscaling:CreateOrUpdateTags'
+                - 'autoscaling:DeleteTags'
+              Resource: !Sub 'arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*'
+              Condition:
+                'ForAllValues:StringEquals':
+                  'aws:TagKeys':
+                    - 'spot-enabled'
+                    - 'xamops:autospotting:group-id'
+            - !Ref 'AWS::NoValue'
+          - !If
+            - ScopeRegion
+            - Sid: AsMarkerTagsRegion
+              Effect: Allow
+              Action:
+                - 'autoscaling:CreateOrUpdateTags'
+                - 'autoscaling:DeleteTags'
+              Resource: !Sub 'arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*'
+              Condition:
+                StringEquals:
+                  'aws:RequestedRegion': !Ref AllowedRegions
+                'ForAllValues:StringEquals':
+                  'aws:TagKeys':
+                    - 'spot-enabled'
+                    - 'xamops:autospotting:group-id'
+            - !Ref 'AWS::NoValue'
+          - !If
+            - ScopeOptIn
+            - Sid: AsMarkerTagsOptIn
+              Effect: Allow
+              Action:
+                - 'autoscaling:CreateOrUpdateTags'
+                - 'autoscaling:DeleteTags'
+              Resource: !Sub 'arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*'
+              Condition:
+                StringEquals:
+                  'autoscaling:ResourceTag/xamops:autospotting': enabled
+                'ForAllValues:StringEquals':
+                  'aws:TagKeys':
+                    - 'spot-enabled'
+                    - 'xamops:autospotting:group-id'
+            - !Ref 'AWS::NoValue'
+          - !If
+            - ScopeBoth
+            - Sid: AsMarkerTagsRegionOptIn
+              Effect: Allow
+              Action:
+                - 'autoscaling:CreateOrUpdateTags'
+                - 'autoscaling:DeleteTags'
+              Resource: !Sub 'arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*'
+              Condition:
+                StringEquals:
+                  'aws:RequestedRegion': !Ref AllowedRegions
+                  'autoscaling:ResourceTag/xamops:autospotting': enabled
+                'ForAllValues:StringEquals':
+                  'aws:TagKeys':
+                    - 'spot-enabled'
+                    - 'xamops:autospotting:group-id'
+            - !Ref 'AWS::NoValue'
+          - Sid: AsNeverManagedEks
+            Effect: Deny
+            Action:
+              - 'autoscaling:UpdateAutoScalingGroup'
+              - 'autoscaling:CreateOrUpdateTags'
+              - 'autoscaling:DeleteTags'
+            Resource: !Sub 'arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*'
+            Condition:
+              'Null':
+                'aws:ResourceTag/eks:cluster-name': 'false'
+          - Sid: AsNeverManagedBeanstalk
+            Effect: Deny
+            Action:
+              - 'autoscaling:UpdateAutoScalingGroup'
+              - 'autoscaling:CreateOrUpdateTags'
+              - 'autoscaling:DeleteTags'
+            Resource: !Sub 'arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*'
+            Condition:
+              'Null':
+                'aws:ResourceTag/elasticbeanstalk:environment-name': 'false'
+          - Sid: AsNeverManagedKarpenter
+            Effect: Deny
+            Action:
+              - 'autoscaling:UpdateAutoScalingGroup'
+              - 'autoscaling:CreateOrUpdateTags'
+              - 'autoscaling:DeleteTags'
+            Resource: !Sub 'arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*'
+            Condition:
+              'Null':
+                'aws:ResourceTag/karpenter.sh/discovery': 'false'
+          - Sid: AsNeverManagedEcs
+            Effect: Deny
+            Action:
+              - 'autoscaling:UpdateAutoScalingGroup'
+              - 'autoscaling:CreateOrUpdateTags'
+              - 'autoscaling:DeleteTags'
+            Resource: !Sub 'arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*'
+            Condition:
+              'Null':
+                'aws:ResourceTag/AmazonECSManaged': 'false'
+          - Sid: AsNeverManagedByCustomer
+            Effect: Deny
+            Action:
+              - 'autoscaling:UpdateAutoScalingGroup'
+              - 'autoscaling:CreateOrUpdateTags'
+              - 'autoscaling:DeleteTags'
+            Resource: !Sub 'arn:${AWS::Partition}:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*'
+            Condition:
+              'Null':
+                'aws:ResourceTag/xamops:never-touch': 'false'
+          # Auto Scaling dry-runs RunInstances for the caller when a group update involves its launch template.
+          - !If
+            - HasRegionScope
+            - Sid: AsLaunchTemplateUseRegion
+              Effect: Allow
+              Action: 'ec2:RunInstances'
+              Resource: '*'
+              Condition:
+                ArnLike:
+                  'ec2:LaunchTemplate': !Sub 'arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:launch-template/*'
+                StringEquals:
+                  'aws:RequestedRegion': !Ref AllowedRegions
+            - !Ref 'AWS::NoValue'
+          - !If
+            - HasRegionScope
+            - !Ref 'AWS::NoValue'
+            - Sid: AsLaunchTemplateUse
+              Effect: Allow
+              Action: 'ec2:RunInstances'
+              Resource: '*'
+              Condition:
+                ArnLike:
+                  'ec2:LaunchTemplate': !Sub 'arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:launch-template/*'
+          - Sid: AsTagOnLaunch
+            Effect: Allow
+            Action: 'ec2:CreateTags'
+            Resource: !Sub 'arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:*/*'
+            Condition:
+              StringEquals:
+                'ec2:CreateAction': 'RunInstances'
+          # Only the roles the customer names; no account-wide default.
+          - !If
+            - HasPassRoleScope
+            - Sid: AsPassRoleToEc2
+              Effect: Allow
+              Action: 'iam:PassRole'
+              Resource: !Ref AutoSpottingPassRoleArns
+              Condition:
+                StringEquals:
+                  'iam:PassedToService': 'ec2.amazonaws.com'
+            - !Ref 'AWS::NoValue'
+          # These Describe actions support no resource-level scoping.
+          - Sid: AsLaunchValidationReads
+            Effect: Allow
+            Action:
+              - 'ec2:DescribeImages'
+              - 'ec2:DescribeInstanceTypes'
+              - 'ec2:DescribeLaunchTemplateVersions'
+              - 'ec2:DescribeLaunchTemplates'
+              - 'ec2:DescribeSubnets'
+            Resource: '*'
+          - Sid: AsPublicAmiParameters
+            Effect: Allow
+            Action: 'ssm:GetParameters'
+            Resource: !Sub 'arn:${AWS::Partition}:ssm:*::parameter/aws/service/*'
+  # Created with the role, in every enabled region. Needs CAPABILITY_NAMED_IAM.
+  AutoSpottingEventsStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Ref XamOpsAutoSpottingTemplateUrl
+      TimeoutInMinutes: 20
+      Parameters:
+        XamOpsAutoSpottingQueueUrl: !Ref XamOpsAutoSpottingQueueUrl
+        XamOpsFailureBusArn: !Ref XamOpsFailureBusArn
+        ResourceSuffix: !Ref ResourceSuffix
+Outputs:
+  TemplateVersion:
+    Description: Version of this template. XamOps compares it with the version it requires.
+    Value: as-2026.12.1
+  AutoSpottingRoleArn:
+    Description: ARN of the role XamOps assumes.
+    Value: !GetAtt AutoSpottingRole.Arn
+  AutoSpottingRoleName:
+    Description: Name of the role XamOps assumes.
+    Value: !Ref AutoSpottingRole
+  AutoSpottingStatus:
+    Description: AutoSpotting event forwarding status in this account.
+    Value: ENABLED
+  AutoSpottingForwarderRoleId:
+    Description: RoleId of the AutoSpotting event forwarder role. XamOps matches it against the sender of queued events.
+    Value: !GetAtt AutoSpottingEventsStack.Outputs.ForwarderRoleId
+  AutoSpottingEventRegions:
+    Description: Regions where AutoSpotting event rules were created.
+    Value: !GetAtt AutoSpottingEventsStack.Outputs.RegionsConfigured
+  AutoSpottingEventRegionsSkipped:
+    Description: Regions skipped because of an error. Polling still covers them.
+    Value: !GetAtt AutoSpottingEventsStack.Outputs.RegionsSkipped

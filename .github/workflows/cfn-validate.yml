@@ -62,4 +62,5 @@ jobs:
             cloudformation/xamops-xampulse-uat.yml \
             cloudformation/xamops-xampulse-region.yml \
             cloudformation/xamops-xampulse-region-uat.yml \
-            cloudformation/xamops-autospotting-events-nested.yaml
+            cloudformation/xamops-autospotting-events-nested.yaml \
+            cloudformation/xamops-autospotting-only-role.yml
