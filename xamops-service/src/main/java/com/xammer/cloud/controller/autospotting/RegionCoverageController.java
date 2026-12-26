@@ -33,6 +33,14 @@ public class RegionCoverageController {
         this.store = store;
     }
 
+    private com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentityResolver identityResolver;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setIdentityResolver(
+            com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentityResolver identityResolver) {
+        this.identityResolver = identityResolver;
+    }
+
     @GetMapping("/accounts/{accountId}/region-coverage")
     public ResponseEntity<RegionCoverageDto> coverage(@PathVariable Long accountId,
                                                       @AuthenticationPrincipal ClientUserDetails userDetails) {
@@ -41,12 +49,18 @@ public class RegionCoverageController {
             throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_PROVIDER_NOT_READY",
                     "Region coverage applies to AWS accounts only.");
         }
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(describe(account, store));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(describe(account, store,
+                identityResolver != null && identityResolver.resolve(account).autoSpottingOnly()));
     }
 
     static RegionCoverageDto describe(CloudAccount account, AwsEventStore store) {
+        return describe(account, store, false);
+    }
+
+    /** Coverage is shown for a read-write account and for an AutoSpotting-only connection that is connected. */
+    static RegionCoverageDto describe(CloudAccount account, AwsEventStore store, boolean autoSpottingOnly) {
         boolean readWrite = account.getAccessType() != null && "read-write".equalsIgnoreCase(account.getAccessType().trim());
-        if (!readWrite) {
+        if (!readWrite && !autoSpottingOnly) {
             return new RegionCoverageDto(false, java.util.List.of());
         }
         return new RegionCoverageDto(true, store.coverage(account.getId()).stream()

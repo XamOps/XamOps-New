@@ -62,11 +62,12 @@ public final class VerifyRevertPreconditionsStep extends AwsRevertStep {
         }
         if (inputs.snapshotPayload() == null) {
             // ORIGINAL_UNAVAILABLE drain: nothing to resolve against. It only needs UpdateAutoScalingGroup.
-            if (live.account().getRoleArn() == null) {
+            if (services.simulateTarget(live.account()) == null) {
                 return failed(ErrorKind.PERMISSION, "PERMISSION_MISSING", "No connection role is stored for this account.");
             }
             AwsPlanReader.RevertPermissions perm = services.reader().revertPermissions(live.view(),
-                    live.account().getRoleArn(), facts.arn(), null);
+                    services.simulateTarget(live.account()), facts.arn(), null,
+                    services.scope(live.account(), facts, program.region()));
             if (!perm.missing().isEmpty()) {
                 return failed(ErrorKind.PERMISSION, "PERMISSION_MISSING",
                         "The connection role is missing: " + String.join(", ", perm.missing()) + ".");
@@ -87,7 +88,7 @@ public final class VerifyRevertPreconditionsStep extends AwsRevertStep {
                 }
             }
         }
-        if (live.account().getRoleArn() == null) {
+        if (services.simulateTarget(live.account()) == null) {
             return failed(ErrorKind.PERMISSION, "PERMISSION_MISSING", "No connection role is stored for this account.");
         }
         boolean sendsTemplate = inputs.mode() != AwsRestoreProgram.Mode.DRAIN_ONLY;
@@ -102,7 +103,8 @@ public final class VerifyRevertPreconditionsStep extends AwsRevertStep {
             }
         }
         AwsPlanReader.RevertPermissions perm = services.reader().revertPermissions(live.view(),
-                live.account().getRoleArn(), facts.arn(), launch);
+                services.simulateTarget(live.account()), facts.arn(), launch,
+                services.scope(live.account(), facts, program.region()));
         if (!perm.missing().isEmpty()) {
             return failed(ErrorKind.PERMISSION, "PERMISSION_MISSING",
                     "The connection role is missing: " + String.join(", ", perm.missing()) + ".");

@@ -66,6 +66,9 @@ public class AccountManagerController {
 
     @Autowired
     private CurStackService curStackService;
+    /** The only way this controller learns about AutoSpotting-only connections (never the repository). */
+    @Autowired(required = false)
+    private com.xammer.cloud.service.autospotting.aws.connection.AsConnectionService asConnectionService;
 
     /**
      * Where xamops-stack-updater.yml is published, for the one-click grant offered to an account
@@ -550,8 +553,15 @@ public class AccountManagerController {
 
         // ... Fetch Accounts ...
 
+        Map<Long, com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingAccess> asAccess =
+                autoSpottingAccessFor(accounts);
         return ResponseEntity.ok(accounts.stream()
                 .map(this::mapToAccountDto)
+                .peek(dto -> {
+                    if ("AWS".equalsIgnoreCase(dto.getProvider())) {
+                        dto.setAutoSpottingAccess(accessName(dto, asAccess));
+                    }
+                })
                 .collect(Collectors.toList()));
     }
 
@@ -611,6 +621,29 @@ public class AccountManagerController {
         }
     }
 
+    /** One query for the page; a failure leaves the chip off rather than failing the list. */
+    private Map<Long, com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingAccess> autoSpottingAccessFor(
+            List<CloudAccount> accounts) {
+        if (asConnectionService == null) {
+            return Map.of();
+        }
+        try {
+            List<Long> ids = accounts.stream().filter(a -> "AWS".equalsIgnoreCase(a.getProvider()))
+                    .map(CloudAccount::getId).toList();
+            return asConnectionService.accessByAccountIds(ids);
+        } catch (RuntimeException e) {
+            logger.warn("AutoSpotting access chips unavailable ({})", e.getClass().getSimpleName());
+            return Map.of();
+        }
+    }
+    private static String accessName(AccountDto dto,
+            Map<Long, com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingAccess> asAccess) {
+        if (dto.getAccess() != null && "read-write".equalsIgnoreCase(dto.getAccess().trim())) {
+            return com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingAccess.FULL.name();
+        }
+        return asAccess.getOrDefault(dto.getDbId(),
+                com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingAccess.READ_ONLY).name();
+    }
     private AccountDto mapToAccountDto(CloudAccount account) {
         String connectionType;
         String accountIdentifier;

@@ -196,4 +196,56 @@ class AwsAccountServiceDeleteAccountTest {
         assertThat(recordedSql).noneMatch(sql -> sql.contains("spot_") || sql.contains("autospotting_")
                 || sql.contains("ledger") || sql.contains("statement"));
     }
+
+    // ---- AutoSpotting-only accounts (design 5.3, OQ-27, OQ-49) ----
+
+    private com.xammer.cloud.service.autospotting.core.AccountDeletionGuard guard;
+    private com.xammer.cloud.service.autospotting.aws.connection.AsConnectionService asConnection;
+
+    private void wireGuards(com.xammer.cloud.service.autospotting.aws.connection.AsConnectionService.DeletionRule rule) {
+        guard = mock(com.xammer.cloud.service.autospotting.core.AccountDeletionGuard.class);
+        asConnection = mock(com.xammer.cloud.service.autospotting.aws.connection.AsConnectionService.class);
+        when(asConnection.deletionRule(7L)).thenReturn(rule);
+        ReflectionTestUtils.setField(service, "accountDeletionGuard", guard);
+        ReflectionTestUtils.setField(service, "asConnectionService", asConnection);
+    }
+
+    @Test
+    void deleteAccountById_autoSpottingOnlyUsesTheWiderGuardAndKeepsTheRowWhenItRefuses() {
+        wireGuards(com.xammer.cloud.service.autospotting.aws.connection.AsConnectionService.DeletionRule.NO_CONVERTED_GROUPS);
+        org.mockito.Mockito.doThrow(new com.xammer.cloud.service.autospotting.core.AccountHasManagedGroupsException(
+                List.of(), "/p")).when(guard).assertNoConvertedGroups(7L);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.deleteAccountById(7L))
+                .isInstanceOf(com.xammer.cloud.service.autospotting.core.AccountHasManagedGroupsException.class);
+        verify(guard, org.mockito.Mockito.never()).assertDeletable(7L);
+        verify(asConnection, org.mockito.Mockito.never()).onAccountDeleted(any(), any());
+        verify(cloudAccountRepository, org.mockito.Mockito.never()).deleteById(7L);
+    }
+
+    @Test
+    void deleteAccountById_autoSpottingOnlyWithNoConvertedGroupsDeletesTheConnectionRowThenTheAccount() {
+        wireGuards(com.xammer.cloud.service.autospotting.aws.connection.AsConnectionService.DeletionRule.NO_CONVERTED_GROUPS);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(guard, asConnection, cloudAccountRepository);
+        service.deleteAccountById(7L);
+        order.verify(guard).assertNoConvertedGroups(7L);
+        order.verify(asConnection).onAccountDeleted(org.mockito.ArgumentMatchers.eq(7L), any());
+        order.verify(cloudAccountRepository).deleteById(7L);
+    }
+
+    @Test
+    void deleteAccountById_otherAccountsKeepTheOriginalGuard() {
+        wireGuards(com.xammer.cloud.service.autospotting.aws.connection.AsConnectionService.DeletionRule.STANDARD);
+        service.deleteAccountById(7L);
+        verify(guard).assertDeletable(7L);
+        verify(guard, org.mockito.Mockito.never()).assertNoConvertedGroups(7L);
+    }
+
+    @Test
+    void deleteAccountById_aRoleMissingForMoreThanTheGracePeriodNoLongerBlocks() {
+        wireGuards(com.xammer.cloud.service.autospotting.aws.connection.AsConnectionService.DeletionRule.ROLE_GONE);
+        service.deleteAccountById(7L);
+        verify(guard, org.mockito.Mockito.never()).assertDeletable(7L);
+        verify(guard, org.mockito.Mockito.never()).assertNoConvertedGroups(7L);
+        verify(cloudAccountRepository).deleteById(7L);
+    }
 }

@@ -270,16 +270,105 @@ public class AwsPlanReader {
     }
 
     /**
+     * Where a simulated write lands, for a role whose policy is scoped (the AutoSpotting-only role): the group ARN,
+     * its region and its tags. The simulator treats an absent condition key as unmatched, so without this a scoped
+     * role would simulate as {@code implicitDeny} for every group (design 5.7). {@code null} keeps today's
+     * behaviour for read-write accounts.
+     */
+    public record SimulationScope(String groupArn, String region, Map<String, String> groupTags) {
+    }
+
+    /** The result of the pre-flight simulation: the missing actions, or {@code unavailable} when it could not run. */
+    public record PermissionCheck(List<String> missing, boolean unavailable) {
+        public static PermissionCheck ok() {
+            return new PermissionCheck(List.of(), false);
+        }
+
+        public static PermissionCheck notChecked() {
+            return new PermissionCheck(List.of(), true);
+        }
+    }
+
+    private static final List<String> WRITE_ACTIONS = List.of("autoscaling:UpdateAutoScalingGroup",
+            "autoscaling:CreateOrUpdateTags", "autoscaling:DeleteTags");
+
+    /** The scope's context entries (design 5.7); empty for a null scope. */
+    static List<ContextEntry> scopeContext(SimulationScope scope) {
+        List<ContextEntry> out = new ArrayList<>();
+        if (scope == null) {
+            return out;
+        }
+        if (scope.region() != null) {
+            out.add(stringEntry("aws:RequestedRegion", scope.region()));
+        }
+        Map<String, String> tags = scope.groupTags() == null ? Map.of() : scope.groupTags();
+        if (tags.containsKey("xamops:autospotting")) {
+            out.add(stringEntry("autoscaling:ResourceTag/xamops:autospotting", tags.get("xamops:autospotting")));
+        }
+        for (String key : AwsSessionPolicies.denyManagedTagKeys()) {
+            if (tags.containsKey(key)) {
+                out.add(stringEntry("aws:ResourceTag/" + key, tags.get(key)));
+            }
+        }
+        if (tags.containsKey(AS_NEVER_TOUCH_TAG)) {
+            out.add(stringEntry("aws:ResourceTag/" + AS_NEVER_TOUCH_TAG, tags.get(AS_NEVER_TOUCH_TAG)));
+        }
+        out.add(ContextEntry.builder().contextKeyName("aws:TagKeys").contextKeyType(ContextKeyTypeEnum.STRING_LIST)
+                .contextKeyValues(AwsSessionPolicies.markerTagKeys()).build());
+        return out;
+    }
+
+    /** The fixed customer opt-out tag the AutoSpotting-only role denies on (OQ-48, amended). */
+    public static final String AS_NEVER_TOUCH_TAG = "xamops:never-touch";
+
+    private static ContextEntry stringEntry(String key, String value) {
+        return ContextEntry.builder().contextKeyName(key).contextKeyType(ContextKeyTypeEnum.STRING)
+                .contextKeyValues(value == null ? "" : value).build();
+    }
+
+    private List<EvaluationResult> simulate(AwsReadOnlyView view, String roleArn, List<String> actions,
+                                            String resourceArn, List<ContextEntry> context) {
+        return AwsErrors.read("SimulatePrincipalPolicy", () -> view.iam()
+                .simulatePrincipalPolicy(r -> {
+                    r.policySourceArn(roleArn).actionNames(actions).resourceArns(resourceArn);
+                    if (!context.isEmpty()) {
+                        r.contextEntries(context);
+                    }
+                }).evaluationResults());
+    }
+
+    /**
      * The actions of the WRITE session the stored role must allow (design-aws.md §7.2 PERMISSION_MISSING),
-     * simulated against the role's own ARN. Returns the actions that are not allowed.
+     * simulated against the role's own ARN. Returns the actions that are not allowed. Read-write behaviour.
      */
     public List<String> missingPermissions(AwsReadOnlyView view, String roleArn, AwsLaunchInfo launch) {
+        return checkPermissions(view, roleArn, launch, null).missing();
+    }
+
+    /**
+     * The same check with an optional {@link SimulationScope}. With a scope (an AutoSpotting-only identity) a
+     * denied simulate call (the read-only role may not simulate another role) is reported as
+     * {@link PermissionCheck#unavailable()}, so the plan warns and AWS decides; other failures still throw.
+     * Without a scope every failure throws, as before (NFR-3).
+     */
+    public PermissionCheck checkPermissions(AwsReadOnlyView view, String roleArn, AwsLaunchInfo launch,
+                                            SimulationScope scope) {
+        try {
+            return simulateWriteSet(view, roleArn, launch, scope);
+        } catch (AwsReadException e) {
+            if (scope != null && e.kind() == ErrorKind.PERMISSION && "SimulatePrincipalPolicy".equals(e.check())) {
+                return PermissionCheck.notChecked();
+            }
+            throw e;
+        }
+    }
+
+    private PermissionCheck simulateWriteSet(AwsReadOnlyView view, String roleArn, AwsLaunchInfo launch,
+                                             SimulationScope scope) {
         List<String> missing = new ArrayList<>();
-        List<String> actions = List.of("autoscaling:UpdateAutoScalingGroup", "autoscaling:CreateOrUpdateTags",
-                "autoscaling:DeleteTags");
-        List<EvaluationResult> results = AwsErrors.read("SimulatePrincipalPolicy", () -> view.iam()
-                .simulatePrincipalPolicy(r -> r.policySourceArn(roleArn).actionNames(actions).resourceArns("*"))
-                .evaluationResults());
+        List<ContextEntry> context = scopeContext(scope);
+        String resource = scope == null || scope.groupArn() == null ? "*" : scope.groupArn();
+        List<EvaluationResult> results = simulate(view, roleArn, WRITE_ACTIONS, resource, context);
         for (EvaluationResult r : results) {
             if (!"allowed".equals(r.evalDecisionAsString())) {
                 missing.add(r.evalActionName());
@@ -291,11 +380,9 @@ public class AwsPlanReader {
                     .getInstanceProfile(r -> r.instanceProfileName(profileName)).instanceProfile().roles().stream()
                     .map(role -> role.arn()).findFirst().orElse(null));
             if (passRoleArn != null) {
-                ContextEntry ctx = ContextEntry.builder().contextKeyName("iam:PassedToService")
-                        .contextKeyType(ContextKeyTypeEnum.STRING).contextKeyValues("ec2.amazonaws.com").build();
-                List<EvaluationResult> pass = AwsErrors.read("SimulatePrincipalPolicy", () -> view.iam()
-                        .simulatePrincipalPolicy(r -> r.policySourceArn(roleArn).actionNames("iam:PassRole")
-                                .resourceArns(passRoleArn).contextEntries(ctx)).evaluationResults());
+                ContextEntry ctx = stringEntry("iam:PassedToService", "ec2.amazonaws.com");
+                List<EvaluationResult> pass = simulate(view, roleArn, List.of("iam:PassRole"), passRoleArn,
+                        List.of(ctx));
                 for (EvaluationResult r : pass) {
                     if (!"allowed".equals(r.evalDecisionAsString())) {
                         missing.add("iam:PassRole");
@@ -303,7 +390,7 @@ public class AwsPlanReader {
                 }
             }
         }
-        return missing;
+        return new PermissionCheck(missing, false);
     }
 
     /**
@@ -315,12 +402,20 @@ public class AwsPlanReader {
      */
     public RevertPermissions revertPermissions(AwsReadOnlyView view, String roleArn, String groupArn,
                                                AwsLaunchInfo launchWhoseTemplateIsSent) {
+        return revertPermissions(view, roleArn, groupArn, launchWhoseTemplateIsSent, null);
+    }
+
+    /**
+     * {@link #revertPermissions(AwsReadOnlyView, String, String, AwsLaunchInfo)} with an optional scope. With a scope
+     * a permission-denied simulate call is {@code unavailable} (not {@code checkFailed}); the callers treat it as a
+     * pass for an AutoSpotting-only identity (design 5.7).
+     */
+    public RevertPermissions revertPermissions(AwsReadOnlyView view, String roleArn, String groupArn,
+                                               AwsLaunchInfo launchWhoseTemplateIsSent, SimulationScope scope) {
         try {
             List<String> missing = new ArrayList<>();
-            List<EvaluationResult> results = AwsErrors.read("SimulatePrincipalPolicy", () -> view.iam()
-                    .simulatePrincipalPolicy(r -> r.policySourceArn(roleArn)
-                            .actionNames("autoscaling:UpdateAutoScalingGroup")
-                            .resourceArns(groupArn == null ? "*" : groupArn)).evaluationResults());
+            List<EvaluationResult> results = simulate(view, roleArn, List.of("autoscaling:UpdateAutoScalingGroup"),
+                    groupArn == null ? "*" : groupArn, scopeContext(scope));
             for (EvaluationResult r : results) {
                 if (!"allowed".equals(r.evalDecisionAsString())) {
                     missing.add(r.evalActionName());
@@ -333,22 +428,35 @@ public class AwsPlanReader {
                         .getInstanceProfile(r -> r.instanceProfileName(profileName)).instanceProfile().roles().stream()
                         .map(role -> role.arn()).findFirst().orElse(null));
                 if (passRoleArn != null) {
-                    ContextEntry ctx = ContextEntry.builder().contextKeyName("iam:PassedToService")
-                            .contextKeyType(ContextKeyTypeEnum.STRING).contextKeyValues("ec2.amazonaws.com").build();
-                    List<EvaluationResult> pass = AwsErrors.read("SimulatePrincipalPolicy", () -> view.iam()
-                            .simulatePrincipalPolicy(r -> r.policySourceArn(roleArn).actionNames("iam:PassRole")
-                                    .resourceArns(passRoleArn).contextEntries(ctx)).evaluationResults());
+                    ContextEntry ctx = stringEntry("iam:PassedToService", "ec2.amazonaws.com");
+                    List<EvaluationResult> pass = simulate(view, roleArn, List.of("iam:PassRole"), passRoleArn,
+                            List.of(ctx));
                     passRoleDenied = pass.stream().anyMatch(r -> !"allowed".equals(r.evalDecisionAsString()));
                 }
             }
-            return new RevertPermissions(missing, passRoleDenied, false);
+            return new RevertPermissions(missing, passRoleDenied, false, false);
         } catch (AwsReadException e) {
-            return new RevertPermissions(List.of(), false, true);
+            if (scope != null && e.kind() == ErrorKind.PERMISSION && "SimulatePrincipalPolicy".equals(e.check())) {
+                return new RevertPermissions(List.of(), false, false, true);
+            }
+            return new RevertPermissions(List.of(), false, true, false);
         }
     }
 
-    /** The result of {@link #revertPermissions}: the missing update actions, a denied PassRole, or a failed check. */
-    public record RevertPermissions(List<String> missing, boolean passRoleDenied, boolean checkFailed) {
+    /**
+     * The result of {@link #revertPermissions}: the missing update actions, a denied PassRole, a failed check, or an
+     * unavailable one (the simulation was refused for a scoped identity; never both unavailable and checkFailed).
+     */
+    public record RevertPermissions(List<String> missing, boolean passRoleDenied, boolean checkFailed,
+                                    boolean unavailable) {
+        public RevertPermissions(List<String> missing, boolean passRoleDenied, boolean checkFailed) {
+            this(missing, passRoleDenied, checkFailed, false);
+        }
+
+        public static RevertPermissions unavailableResult() {
+            return new RevertPermissions(List.of(), false, false, true);
+        }
+
         public boolean ok() {
             return missing.isEmpty() && !passRoleDenied && !checkFailed;
         }

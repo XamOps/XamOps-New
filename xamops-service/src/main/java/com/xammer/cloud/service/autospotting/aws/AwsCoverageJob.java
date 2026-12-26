@@ -2,6 +2,8 @@ package com.xammer.cloud.service.autospotting.aws;
 
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.repository.CloudAccountRepository;
+import com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentity.StackRef;
+import com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentityResolver;
 import com.xammer.cloud.service.autospotting.aws.events.AwsEventProperties;
 import com.xammer.cloud.service.autospotting.aws.events.AwsEventStore;
 import com.xammer.cloud.service.autospotting.aws.events.AwsEventStore.CoverageRow;
@@ -71,6 +73,22 @@ public class AwsCoverageJob {
         this.leaseProperties = leaseProperties;
     }
 
+    private AutoSpottingIdentityResolver identityResolver;
+
+    /** The identity names the stack that carries the events path; unset (unit tests) means the account's own. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setIdentityResolver(AutoSpottingIdentityResolver identityResolver) {
+        this.identityResolver = identityResolver;
+    }
+
+    /** The stack whose outputs carry the forwarder role id and regions; null when none is known. */
+    private StackRef eventsStack(CloudAccount account) {
+        if (identityResolver != null) {
+            return identityResolver.resolve(account).eventsStack();
+        }
+        return blank(account.getStackId()) ? null : new StackRef(account.getStackId(), account.getStackRegion());
+    }
+
     /** Hourly tick; the body runs on a {@code spot-jobs-} thread under the {@value #JOB} lease. */
     @Scheduled(scheduler = "spotTaskScheduler", fixedDelayString = "${autospotting.aws.coverage.interval-ms:3600000}",
             initialDelayString = "${autospotting.aws.coverage.initial-delay-ms:600000}")
@@ -83,7 +101,11 @@ public class AwsCoverageJob {
     public int runDue() {
         int checked = 0;
         for (CloudAccount account : accounts.findByProvider("AWS")) {
-            if (!"CONNECTED".equals(account.getStatus()) || blank(account.getStackId())) {
+            if (!"CONNECTED".equals(account.getStatus())) {
+                continue;
+            }
+            StackRef stack = eventsStack(account);
+            if (stack == null || blank(stack.stackId())) {
                 continue;
             }
             try {
@@ -111,16 +133,29 @@ public class AwsCoverageJob {
     /** One account: read the stack, probe each region, write the rows. */
     public void checkAccount(CloudAccount account) {
         Instant now = Instant.now();
-        String stackRegion = blank(account.getStackRegion()) ? "us-east-1" : account.getStackRegion();
+        StackRef stack = eventsStack(account);
+        if (stack == null || blank(stack.stackId())) {
+            // No events stack is known (an AutoSpotting-only stack not found yet): no rows, no UNKNOWN marks.
+            return;
+        }
+        String stackRegion = blank(stack.region()) ? "us-east-1" : stack.region();
         Map<String, String> outputs;
         try {
-            outputs = readOutputs(account, stackRegion);
+            outputs = readOutputs(account, stack.stackId(), stackRegion);
         } catch (RuntimeException e) {
             // Fail closed: the stack could not be read, so nothing is verified.
             markUnknown(account, now);
             return;
         }
         String roleId = outputs.get(OUT_ROLE_ID);
+        if (identityResolver != null && blank(roleId) && split(outputs.get(OUT_REGIONS)).isEmpty()
+                && split(outputs.get(OUT_SKIPPED)).isEmpty()
+                && identityResolver.resolve(account).autoSpottingOnly()) {
+            // The event path is always deployed in the AutoSpotting stack (OQ-13): outputs without it mean a
+            // modified or broken stack, which blocks like unknown, never "events off".
+            markUnknown(account, now);
+            return;
+        }
         if (!blank(roleId) && !roleId.equals(account.getAsForwarderRoleId())) {
             store.storeForwarderRoleId(account.getId(), roleId);
             account.setAsForwarderRoleId(roleId);
@@ -150,10 +185,10 @@ public class AwsCoverageJob {
         store.deleteCoverageNotIn(account.getId(), new ArrayList<>(seen));
     }
 
-    private Map<String, String> readOutputs(CloudAccount account, String stackRegion) {
+    private Map<String, String> readOutputs(CloudAccount account, String stackId, String stackRegion) {
         AwsReadOnlyView view = views.view(account, stackRegion);
         List<Stack> stacks = AwsErrors.read("DescribeStacks", () -> view.cloudFormation()
-                .describeStacks(r -> r.stackName(account.getStackId())).stacks());
+                .describeStacks(r -> r.stackName(stackId)).stacks());
         Map<String, String> out = new HashMap<>();
         if (stacks.isEmpty()) {
             throw new AwsReadException("DescribeStacks", com.xammer.cloud.service.autospotting.spi.ErrorKind.NOT_FOUND);

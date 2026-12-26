@@ -59,7 +59,7 @@ class AwsEligibilityRulesTest {
     static Inputs clean(AutoScalingGroup g) {
         return new Inputs(Sig.ok(Optional.of(AwsGroupFacts.from("ap-south-1", g))),
                 new AccountFacts(false, "rw-2026.11.1", true), null,
-                Sig.ok(launch(b -> b)), Sig.ok(false), Sig.ok(false), Sig.ok(false), Sig.ok(List.of()),
+                Sig.ok(launch(b -> b)), Sig.ok(false), Sig.ok(false), Sig.ok(false), Sig.ok(AwsPlanReader.PermissionCheck.ok()),
                 Sig.ok(new QuotaInfo("L-34B43A08", 1000, 10, 4, true, "cloudwatch")),
                 Sig.ok(new QuotaInfo("L-1216C47A", 1000, 10, 4, false, "cloudwatch")),
                 Sig.ok(List.of()), Sig.ok(30), Sig.ok(new CommitmentInfo(null, 80)),
@@ -216,7 +216,7 @@ class AwsEligibilityRulesTest {
                         i.odQuota(), i.lifecycleHooks(), i.maxDeregistrationDelay(), i.commitment(), i.types(), i.openReservations()))),
                 new Case("PERMISSION_MISSING", with(base, i -> new Inputs(i.group(), i.account(), null, i.launch(),
                         i.ecsManagedTermination(), i.refreshInProgress(), i.otherFeatureInFlight(),
-                        Sig.ok(List.of("iam:PassRole")), i.spotQuota(), i.odQuota(), i.lifecycleHooks(),
+                        Sig.ok(new AwsPlanReader.PermissionCheck(List.of("iam:PassRole"), false)), i.spotQuota(), i.odQuota(), i.lifecycleHooks(),
                         i.maxDeregistrationDelay(), i.commitment(), i.types(), i.openReservations()))),
                 new Case("SPOT_VCPU_QUOTA", with(base, i -> new Inputs(i.group(), i.account(), null, i.launch(),
                         i.ecsManagedTermination(), i.refreshInProgress(), i.otherFeatureInFlight(), i.missingPermissions(),
@@ -434,5 +434,54 @@ class AwsEligibilityRulesTest {
                 base.types(), base.openReservations());
         assertThat(AwsEligibilityRules.evaluate(in).blockers()).extracting(EligibilityResult.Check::code)
                 .contains("CHECK_FAILED");
+    }
+
+    /** The AutoSpotting-only family: a null version warns, never blocks (design 5.3, 5.10). */
+    @Test
+    void asFamilyWithNoRecordedVersionWarnsAndDoesNotBlock() {
+        Inputs base = clean(asg().build());
+        Inputs in = withAccount(base, new AccountFacts(false, null, true, "as"));
+        EligibilityResult result = AwsEligibilityRules.evaluate(in);
+        assertThat(result.blockers().stream().map(EligibilityResult.Check::code)).doesNotContain("STACK_TOO_OLD");
+        assertThat(result.warnings().stream().map(EligibilityResult.Check::code)).contains("AS_STACK_VERSION_UNVERIFIED");
+    }
+
+    @Test
+    void asFamilyWithTheCurrentVersionHasNoStackWarning() {
+        Inputs in = withAccount(clean(asg().build()), new AccountFacts(false, "as-2026.12.1", true, "as"));
+        EligibilityResult result = AwsEligibilityRules.evaluate(in);
+        assertThat(result.blockers().stream().map(EligibilityResult.Check::code)).doesNotContain("STACK_TOO_OLD");
+        assertThat(result.warnings().stream().map(EligibilityResult.Check::code))
+                .doesNotContain("AS_STACK_VERSION_UNVERIFIED");
+    }
+
+    /** An unavailable pre-check is a warning (OQ-41); a failed read of it is still a blocker. */
+    @Test
+    void unavailablePermissionPrecheckIsAWarningNotABlocker() {
+        Inputs base = clean(asg().build());
+        Inputs in = withPermissions(base, Sig.ok(AwsPlanReader.PermissionCheck.notChecked()));
+        EligibilityResult result = AwsEligibilityRules.evaluate(in);
+        assertThat(result.blockers().stream().map(EligibilityResult.Check::code)).doesNotContain("PERMISSION_MISSING");
+        assertThat(result.warnings().stream().map(EligibilityResult.Check::code))
+                .contains("PERMISSION_PRECHECK_UNAVAILABLE");
+    }
+
+    @Test
+    void failedPermissionReadIsStillABlocker() {
+        Inputs in = withPermissions(clean(asg().build()), Sig.failed(com.xammer.cloud.service.autospotting.spi.ErrorKind.TRANSIENT));
+        assertThat(AwsEligibilityRules.evaluate(in).blockers().stream().map(EligibilityResult.Check::id))
+                .contains("b-CHECK_FAILED-PERMISSION_MISSING");
+    }
+
+    private static Inputs withAccount(Inputs i, AccountFacts account) {
+        return new Inputs(i.group(), account, null, i.launch(), i.ecsManagedTermination(), i.refreshInProgress(),
+                i.otherFeatureInFlight(), i.missingPermissions(), i.spotQuota(), i.odQuota(), i.lifecycleHooks(),
+                i.maxDeregistrationDelay(), i.commitment(), i.types(), i.openReservations());
+    }
+
+    private static Inputs withPermissions(Inputs i, Sig<AwsPlanReader.PermissionCheck> perms) {
+        return new Inputs(i.group(), i.account(), null, i.launch(), i.ecsManagedTermination(), i.refreshInProgress(),
+                i.otherFeatureInFlight(), perms, i.spotQuota(), i.odQuota(), i.lifecycleHooks(),
+                i.maxDeregistrationDelay(), i.commitment(), i.types(), i.openReservations());
     }
 }

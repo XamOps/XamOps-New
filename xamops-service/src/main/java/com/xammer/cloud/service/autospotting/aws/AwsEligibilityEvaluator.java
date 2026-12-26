@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.domain.autospotting.Provider;
 import com.xammer.cloud.service.autospotting.aws.AwsEligibilityRules.AccountFacts;
+import com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentity;
+import com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentityResolver;
 import com.xammer.cloud.service.autospotting.aws.AwsEligibilityRules.CommitmentInfo;
 import com.xammer.cloud.service.autospotting.aws.AwsEligibilityRules.HookInfo;
 import com.xammer.cloud.service.autospotting.aws.AwsEligibilityRules.Inputs;
@@ -247,9 +249,9 @@ public class AwsEligibilityEvaluator {
         }
         String fingerprint = facts == null ? "none" : AwsFingerprint.of(facts);
 
-        AccountFacts accountFacts = new AccountFacts(
-                !(account.getAccessType() != null && "read-write".equalsIgnoreCase(account.getAccessType().trim())),
-                account.getStackTemplateVersion(), coverage.covered(account, region));
+        AutoSpottingIdentity identity = identityOf(account);
+        AccountFacts accountFacts = new AccountFacts(identity.readOnly(), identity.templateVersion(),
+                coverage.covered(account, region), identity.templateFamily());
         ProfileChoice profileChoice = profileChoice(profile);
 
         Sig<AwsLaunchInfo> launchSig = Sig.deferred();
@@ -257,7 +259,7 @@ public class AwsEligibilityEvaluator {
         Sig<Boolean> ecs = Sig.deferred();
         Sig<Boolean> refresh = Sig.deferred();
         Sig<Boolean> other = Sig.deferred();
-        Sig<List<String>> perms = Sig.deferred();
+        Sig<AwsPlanReader.PermissionCheck> perms = Sig.deferred();
         Sig<QuotaInfo> spot = Sig.deferred();
         Sig<QuotaInfo> od = Sig.deferred();
         Sig<List<HookInfo>> hooks = Sig.deferred();
@@ -298,15 +300,20 @@ public class AwsEligibilityEvaluator {
                             commitments.thresholdPercent())));
             final AwsLaunchInfo li = launch;
             Supplier<Sig<Boolean>> reservationsRead = null;
-            Supplier<Sig<List<String>>> permsRead = null;
+            Supplier<Sig<AwsPlanReader.PermissionCheck>> permsRead = null;
             Supplier<Sig<AwsPlanReader.TypePlan>> typeReadTask = null;
             // A pass with the option on says nothing about the option off, so the cache code differs.
             final String typesCode = allowBurstable ? "NO_COMPATIBLE_TYPES+BURSTABLE" : "NO_COMPATIBLE_TYPES";
             if (hasTemplate && li != null) {
                 reservationsRead = async(mode, deadlineNanos, () -> gated(account, groupKey, fingerprint, mode,
                         "OPEN_CAPACITY_RESERVATION", false, v -> !v, () -> reader.openReservations(view, li.instanceType())));
+                final AwsPlanReader.SimulationScope scope = identity.autoSpottingOnly()
+                        ? new AwsPlanReader.SimulationScope(g.arn(), region, g.tags()) : null;
+                final String simulateTarget = identity.simulateTargetArn() != null ? identity.simulateTargetArn()
+                        : account.getRoleArn();
                 permsRead = async(mode, deadlineNanos, () -> gated(account, groupKey, fingerprint, mode, "PERMISSION_MISSING",
-                        List.<String>of(), List::isEmpty, () -> reader.missingPermissions(view, account.getRoleArn(), li)));
+                        AwsPlanReader.PermissionCheck.ok(), c -> !c.unavailable() && c.missing().isEmpty(),
+                        () -> permissionCheck(account, simulateTarget, view, li, scope)));
                 final AwsTypeSelector chosen = selector.withBurstable(allowBurstable);
                 typeReadTask = async(mode, deadlineNanos, () -> gatedRaw(account, groupKey, fingerprint, mode,
                         typesCode, () -> reader.types(account, view, g, li, chosen),
@@ -416,6 +423,46 @@ public class AwsEligibilityEvaluator {
         return new Evaluation(result, raw, facts, launch, typePlan,
                 spot instanceof Sig.Ok<QuotaInfo> s ? s.value() : null,
                 od instanceof Sig.Ok<QuotaInfo> o ? o.value() : null, fingerprint);
+    }
+
+    // ---- identity and the unavailable pre-check ----
+
+    private AutoSpottingIdentityResolver identityResolver;
+    private final java.util.concurrent.ConcurrentHashMap<Long, Long> unavailableUntilNanos =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    /** One denied simulate call is not repeated for every group of a plan (design 5.7). */
+    static final long UNAVAILABLE_TTL_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setIdentityResolver(AutoSpottingIdentityResolver identityResolver) {
+        this.identityResolver = identityResolver;
+    }
+
+    /** The identity of the account; without a resolver (unit tests) the stored access type decides. */
+    private AutoSpottingIdentity identityOf(CloudAccount account) {
+        if (identityResolver != null) {
+            return identityResolver.resolve(account);
+        }
+        boolean rw = account.getAccessType() != null && "read-write".equalsIgnoreCase(account.getAccessType().trim());
+        return rw ? new AutoSpottingIdentity(AutoSpottingIdentity.Kind.FULL, account.getRoleArn(), null,
+                account.getStackTemplateVersion(), AutoSpottingIdentity.FAMILY_RW)
+                : AutoSpottingIdentity.readOnlyIdentity();
+    }
+
+    private AwsPlanReader.PermissionCheck permissionCheck(CloudAccount account, String simulateTarget,
+                                                          AwsReadOnlyView view, AwsLaunchInfo launch,
+                                                          AwsPlanReader.SimulationScope scope) {
+        if (scope != null) {
+            Long until = unavailableUntilNanos.get(account.getId());
+            if (until != null && System.nanoTime() - until < 0) {
+                return AwsPlanReader.PermissionCheck.notChecked();
+            }
+        }
+        AwsPlanReader.PermissionCheck check = reader.checkPermissions(view, simulateTarget, launch, scope);
+        if (check.unavailable() && account.getId() != null) {
+            unavailableUntilNanos.put(account.getId(), System.nanoTime() + UNAVAILABLE_TTL_NANOS);
+        }
+        return check;
     }
 
     // ---- gating and caching ----

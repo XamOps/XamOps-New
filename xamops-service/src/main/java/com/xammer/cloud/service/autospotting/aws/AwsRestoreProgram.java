@@ -317,9 +317,10 @@ public class AwsRestoreProgram implements AwsRevertProgramFactory {
                 launch = null; // unknown template details: no PassRole target to check
             }
         }
-        AwsPlanReader.RevertPermissions perm = account.getRoleArn() == null
+        AwsPlanReader.RevertPermissions perm = services.simulateTarget(account) == null
                 ? new AwsPlanReader.RevertPermissions(List.of("autoscaling:UpdateAutoScalingGroup"), false, false)
-                : services.reader().revertPermissions(view, account.getRoleArn(), live.arn(), launch);
+                : services.reader().revertPermissions(view, services.simulateTarget(account), live.arn(), launch,
+                        services.scope(account, live, live.region()));
 
         List<Check> blockers = new ArrayList<>();
         List<Check> warnings = new ArrayList<>();
@@ -452,9 +453,10 @@ public class AwsRestoreProgram implements AwsRevertProgramFactory {
      */
     private PlanBody originalUnavailable(CloudAccount account, AwsReadOnlyView view, AutoScalingGroup raw,
                                          AwsGroupFacts live, SpotGroup row, Integer spotNow) {
-        AwsPlanReader.RevertPermissions perm = account.getRoleArn() == null
+        AwsPlanReader.RevertPermissions perm = services.simulateTarget(account) == null
                 ? new AwsPlanReader.RevertPermissions(List.of("autoscaling:UpdateAutoScalingGroup"), false, false)
-                : services.reader().revertPermissions(view, account.getRoleArn(), live.arn(), null);
+                : services.reader().revertPermissions(view, services.simulateTarget(account), live.arn(), null,
+                        services.scope(account, live, live.region()));
         List<Check> blockers = new ArrayList<>();
         if (!perm.missing().isEmpty()) {
             blockers.add(check("PERMISSION_MISSING", "The connection role is missing: "

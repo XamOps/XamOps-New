@@ -3,6 +3,7 @@ package com.xammer.cloud.service.autospotting.aws.steps;
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.service.autospotting.aws.AwsGroupFacts;
 import com.xammer.cloud.service.autospotting.aws.AwsLaunchInfo;
+import com.xammer.cloud.service.autospotting.aws.AwsPlanReader;
 import com.xammer.cloud.service.autospotting.aws.AwsProgram;
 import com.xammer.cloud.service.autospotting.aws.AwsReadOnlyView;
 import com.xammer.cloud.service.autospotting.aws.AwsStepServices;
@@ -36,7 +37,8 @@ public final class CheckPermissionsStep extends AwsStep {
     @Override
     StepOutcome doExecute(StepContext ctx) {
         Optional<CloudAccount> account = account();
-        if (account.isEmpty() || account.get().getRoleArn() == null) {
+        String target = account.isEmpty() ? null : services.simulateTarget(account.get());
+        if (account.isEmpty() || target == null) {
             return failed(ErrorKind.PERMISSION, "PERMISSION_MISSING",
                     "No connection role is stored for this account.");
         }
@@ -48,7 +50,13 @@ public final class CheckPermissionsStep extends AwsStep {
         AwsGroupFacts facts = AwsGroupFacts.from(program.region(), raw.get());
         AwsLaunchInfo launch = facts.launchTemplate() == null ? null
                 : services.reader().launch(account.get(), view, facts.launchTemplate());
-        List<String> missing = services.reader().missingPermissions(view, account.get().getRoleArn(), launch);
+        AwsPlanReader.SimulationScope scope = services.scope(account.get(), facts, program.region());
+        AwsPlanReader.PermissionCheck check = services.reader().checkPermissions(view, target, launch, scope);
+        if (check.unavailable()) {
+            // The read-only role may not simulate the AutoSpotting role: a pass, AWS decides (design 5.7).
+            return done("{\"missing\":[],\"unavailable\":true}");
+        }
+        List<String> missing = check.missing();
         if (!missing.isEmpty()) {
             return failed(ErrorKind.PERMISSION, "PERMISSION_MISSING",
                     "The connection role is missing: " + String.join(", ", missing) + ".");

@@ -173,6 +173,63 @@ class AutoSpottingArchitectureTest {
         rule.allowEmptyShould(true).check(classes);
     }
 
+    @Test
+    void onlyTheConnectionPackageReadsTheConnectionRepositoryOrTheExternalId() {
+        // design section 12 (AC-11): the ExternalId of an AutoSpotting-only connection is reachable only through
+        // the aws.connection package; every other package asks AsConnectionService (accessFor and friends).
+        ArchRule repository = noClasses()
+                .that().resideOutsideOfPackage("..service.autospotting.aws.connection..")
+                .and().resideOutsideOfPackage("..repository..")
+                .should().dependOnClassesThat().haveFullyQualifiedName(
+                        "com.xammer.cloud.repository.FeatureConnectionRepository")
+                .because("only AsConnectionService and the identity resolver read the connection table");
+        repository.check(classes);
+        ArchRule externalId = noClasses()
+                .that().resideOutsideOfPackage("..service.autospotting.aws.connection..")
+                .should(callAccessorOf("com.xammer.cloud.domain.FeatureConnection",
+                        java.util.Set.of("getExternalId", "getNextExternalId")))
+                .because("the ExternalId never leaves the aws.connection package");
+        externalId.check(classes);
+    }
+
+    @Test
+    void onlyTheClientFactoryAndTheClientProviderMayAskForWriteCredentials() {
+        ArchRule rule = noClasses()
+                .that().doNotHaveFullyQualifiedName("com.xammer.cloud.service.autospotting.aws.AwsAutoSpottingClientFactory")
+                .and().doNotHaveFullyQualifiedName("com.xammer.cloud.service.AwsClientProvider")
+                .and().resideOutsideOfPackage("..service.autospotting.aws.connection..")
+                .should(callAccessorOf("com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentityResolver",
+                        java.util.Set.of("writeCredentials")))
+                .because("a write secret is obtained in one place, so no other path can sign an AutoSpotting write");
+        rule.check(classes);
+    }
+
+    @Test
+    void theConnectionPackageNeverReadsAnSdkExceptionMessage() {
+        ArchRule rule = noClasses()
+                .that().resideInAPackage("..service.autospotting.aws.connection..")
+                .should(callAccessorOf("software.amazon.awssdk.awscore.exception.AwsServiceException",
+                        java.util.Set.of("getMessage", "awsErrorDetails")))
+                .because("an SDK message can carry account details; this package logs the class name only");
+        rule.allowEmptyShould(true).check(classes);
+    }
+
+    private static ArchCondition<com.tngtech.archunit.core.domain.JavaClass> callAccessorOf(
+            String ownerFqcn, java.util.Set<String> methodNames) {
+        return new ArchCondition<>("call " + methodNames + " of " + ownerFqcn) {
+            @Override
+            public void check(com.tngtech.archunit.core.domain.JavaClass c, ConditionEvents events) {
+                // A violation is a "satisfied" event of a noClasses().should(...) rule.
+                for (JavaCall<?> call : c.getMethodCallsFromSelf()) {
+                    if (call.getTargetOwner().isAssignableTo(ownerFqcn) && methodNames.contains(call.getName())) {
+                        events.add(SimpleConditionEvent.satisfied(c, c.getName() + " calls "
+                                + call.getTargetOwner().getName() + "." + call.getName()));
+                    }
+                }
+            }
+        };
+    }
+
     /** A {@code @Scheduled} bound to {@code spotDispatchScheduler}: the dispatcher poll (§4.2 exception). */
     private static final DescribedPredicate<JavaMethod> ON_DISPATCH_SCHEDULER =
             new DescribedPredicate<>("@Scheduled(scheduler = \"spotDispatchScheduler\")") {

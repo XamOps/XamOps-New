@@ -21,6 +21,8 @@ public final class AwsEligibilityRules {
 
     /** The capability baseline: stacks older than this can't convert (design-aws.md §10.1). */
     public static final String MINIMUM_STACK_VERSION = "rw-2026.11.1";
+    /** The AutoSpotting-only stack baseline (family {@code as}). */
+    public static final String MINIMUM_AS_STACK_VERSION = AsOnlyCapabilities.MINIMUM_VERSION;
     /** A Spot quota margin under this share of the limit is {@code SPOT_VCPU_QUOTA_LOW}. */
     static final double QUOTA_MARGIN = 0.10;
     /** A deregistration delay above this is {@code DEREG_DELAY_LONG} (seconds). */
@@ -30,7 +32,15 @@ public final class AwsEligibilityRules {
     }
 
     /** What the connection says about the account (known without any AWS call). */
-    public record AccountFacts(boolean readOnlyConnection, String stackTemplateVersion, boolean regionCovered) {
+    public record AccountFacts(boolean readOnlyConnection, String stackTemplateVersion, boolean regionCovered,
+                               String templateFamily) {
+        public AccountFacts(boolean readOnlyConnection, String stackTemplateVersion, boolean regionCovered) {
+            this(readOnlyConnection, stackTemplateVersion, regionCovered, "rw");
+        }
+
+        boolean asFamily() {
+            return "as".equals(templateFamily);
+        }
     }
 
     /** A Service Quotas limit, current usage and the need of this conversion (§7.2). */
@@ -75,7 +85,7 @@ public final class AwsEligibilityRules {
             Sig<Boolean> ecsManagedTermination,
             Sig<Boolean> refreshInProgress,
             Sig<Boolean> otherFeatureInFlight,
-            Sig<List<String>> missingPermissions,
+            Sig<AwsPlanReader.PermissionCheck> missingPermissions,
             Sig<QuotaInfo> spotQuota,
             Sig<QuotaInfo> odQuota,
             Sig<List<HookInfo>> lifecycleHooks,
@@ -96,15 +106,30 @@ public final class AwsEligibilityRules {
             blockers.add(blocker("READ_ONLY_CONNECTION",
                     "This account is connected read-only, so XamOps can't change its Auto Scaling groups."));
         }
-        List<StackCapabilities> missingCapabilities = StackCapabilities.missingForConversion(
-                in.account().stackTemplateVersion(), provenByPreflight(in));
-        if (!missingCapabilities.isEmpty()) {
-            blockers.add(blocker("STACK_TOO_OLD",
-                    "The XamOps stack in this account is older than " + MINIMUM_STACK_VERSION
-                            + " and lacks: " + StackCapabilities.describe(missingCapabilities)
-                            + ". Update the stack, then plan again."));
+        if (in.account().asFamily()) {
+            List<AsOnlyCapabilities> missingAs = AsOnlyCapabilities.missingForConversion(
+                    in.account().stackTemplateVersion());
+            if (!missingAs.isEmpty()) {
+                blockers.add(blocker("STACK_TOO_OLD",
+                        "The AutoSpotting stack in this account is older than " + MINIMUM_AS_STACK_VERSION
+                                + " and lacks: " + AsOnlyCapabilities.describe(missingAs)
+                                + ". Update the stack, then plan again."));
+            }
+            if (in.account().stackTemplateVersion() == null) {
+                warnings.add(warning("AS_STACK_VERSION_UNVERIFIED",
+                        "XamOps could not read the AutoSpotting stack version. Open the stack in AWS to check it is "
+                                + MINIMUM_AS_STACK_VERSION + " or newer.", "as"));
+            }
+        } else {
+            List<StackCapabilities> missingCapabilities = StackCapabilities.missingForConversion(
+                    in.account().stackTemplateVersion(), provenByPreflight(in));
+            if (!missingCapabilities.isEmpty()) {
+                blockers.add(blocker("STACK_TOO_OLD",
+                        "The XamOps stack in this account is older than " + MINIMUM_STACK_VERSION
+                                + " and lacks: " + StackCapabilities.describe(missingCapabilities)
+                                + ". Update the stack, then plan again."));
+            }
         }
-
         AwsGroupFacts g = null;
         if (in.group() instanceof Sig.Failed<Optional<AwsGroupFacts>> f) {
             // The tags that carry the EKS lock could not be read: fail closed, never proceed (F-15).
@@ -153,10 +178,14 @@ public final class AwsEligibilityRules {
                             "EBS automation is updating this group. Retry after it finishes."));
                 }
             });
-            sig("PERMISSION_MISSING", in.missingPermissions(), blockers, deferred, missing -> {
-                if (!missing.isEmpty()) {
+            sig("PERMISSION_MISSING", in.missingPermissions(), blockers, deferred, check -> {
+                if (check.unavailable()) {
+                    warnings.add(warning("PERMISSION_PRECHECK_UNAVAILABLE",
+                            "XamOps could not pre-check permissions for this group. AWS will refuse the change if "
+                                    + "the role does not allow it.", "unavailable"));
+                } else if (!check.missing().isEmpty()) {
                     blockers.add(new Check("b-PERMISSION_MISSING", "PERMISSION_MISSING",
-                            "The XamOps role is missing permissions: " + String.join(", ", missing)
+                            "The XamOps role is missing permissions: " + String.join(", ", check.missing())
                                     + ". Update the stack.", null));
                 }
             });
@@ -441,7 +470,8 @@ public final class AwsEligibilityRules {
     /** Capabilities a passing pre-flight read proves on an older stack (design-aws.md §10.1). */
     private static java.util.Set<StackCapabilities> provenByPreflight(Inputs in) {
         java.util.Set<StackCapabilities> proven = java.util.EnumSet.noneOf(StackCapabilities.class);
-        if (in.missingPermissions() instanceof Sig.Ok<List<String>> ok && ok.value().isEmpty()) {
+        if (in.missingPermissions() instanceof Sig.Ok<AwsPlanReader.PermissionCheck> ok
+                && !ok.value().unavailable() && ok.value().missing().isEmpty()) {
             proven.add(StackCapabilities.AS_PASSROLE_SCOPED);
         }
         if (in.spotQuota() instanceof Sig.Ok) {

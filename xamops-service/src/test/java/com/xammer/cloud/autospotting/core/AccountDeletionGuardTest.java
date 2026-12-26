@@ -77,4 +77,20 @@ class AccountDeletionGuardTest {
         verify(groups).findByCloudAccountId(ACCOUNT);
         verifyNoMoreInteractions(groups);
     }
+
+    /** OQ-27: an AutoSpotting-only account uses BLOCKING plus STILL_CONVERTED. */
+    @Test
+    void assertNoConvertedGroupsAlsoRefusesPausedDegradedAndFailed() {
+        for (GroupState s : List.of(GroupState.PAUSED, GroupState.DEGRADED, GroupState.FAILED, GroupState.ACTIVE)) {
+            rows(group("us-east-1/a", s));
+            assertThatThrownBy(() -> guard.assertNoConvertedGroups(ACCOUNT)).as(s.name())
+                    .isInstanceOf(AccountHasManagedGroupsException.class);
+        }
+    }
+
+    @Test
+    void assertNoConvertedGroupsAllowsRevertedAndUnmanaged() {
+        rows(group("us-east-1/a", GroupState.REVERTED), group("us-east-1/b", GroupState.UNMANAGED));
+        assertThatCode(() -> guard.assertNoConvertedGroups(ACCOUNT)).doesNotThrowAnyException();
+    }
 }

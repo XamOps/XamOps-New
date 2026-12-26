@@ -59,9 +59,18 @@ public class AutoSpottingBlockedException extends RuntimeException {
     }
 
     public static AutoSpottingBlockedException readOnlyConnection() {
+        return readOnlyConnection(false);
+    }
+
+    /**
+     * The same refusal and code. When {@code autoSpottingOnlyOffered} the message also offers the AutoSpotting-only
+     * connection (OQ-01, OQ-36); callers pass {@code autospotting.only.enabled}.
+     */
+    public static AutoSpottingBlockedException readOnlyConnection(boolean autoSpottingOnlyOffered) {
         return new AutoSpottingBlockedException(HttpStatus.CONFLICT, READ_ONLY_CONNECTION,
                 "This AWS connection is read-only. "
-                        + "Reconnect it with read-write access to change Auto Scaling groups.");
+                        + "Reconnect it with read-write access to change Auto Scaling groups."
+                        + (autoSpottingOnlyOffered ? " You can enable AutoSpotting only for this account." : ""));
     }
 
     public static AutoSpottingBlockedException connectionNotVerified() {

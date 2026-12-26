@@ -38,6 +38,8 @@ public final class AwsSessionPolicies {
     public static final String SESSION_NAME = "xamops-autospotting";
 
     private static final String SERVICE_EC2 = "ec2.amazonaws.com";
+    /** Public AWS-published SSM parameters only, the same scope the AutoSpotting-only role template grants. */
+    static final String SSM_PUBLIC_PARAMETERS = "arn:aws:ssm:*::parameter/aws/service/*";
 
     /** The read/write session-policy modes (§2.2). */
     public enum Mode {
@@ -342,6 +344,10 @@ public final class AwsSessionPolicies {
             statements.add(allowStatement(writeActionsOnStar(), "*"));
             // PassRole to EC2 (instance profile in the launch template), §8.2/§8.3.
             statements.add(passRoleToEc2Statement());
+            // Auto Scaling resolves a launch template's public AMI parameter (resolve:ssm:/aws/service/...) with
+            // the caller's credentials. The session policy narrows the role, so without this the AutoSpotting-only
+            // role's ssm:GetParameters grant would be dead on v2 (design review finding 4).
+            statements.add(allowStatement(List.of("ssm:GetParameters"), SSM_PUBLIC_PARAMETERS));
             // Three Deny statements (§8.3), one per managed-group tag, session-policy only.
             for (String tagKey : denyManagedTagKeys()) {
                 statements.add(denyUpdateWhenTagPresent(tagKey));

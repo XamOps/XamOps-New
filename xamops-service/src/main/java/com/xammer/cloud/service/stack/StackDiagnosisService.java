@@ -58,7 +58,7 @@ public class StackDiagnosisService {
      * the application's own DEFAULT_REGIONS list, so a sweep built from that list would miss the
      * most common case entirely.
      */
-    private static final List<String> PROBE_REGIONS = List.of(
+    public static final List<String> PROBE_REGIONS = List.of(
             "us-east-1", "ap-south-1", "us-west-2", "eu-west-1", "ap-southeast-1",
             "us-east-2", "eu-central-1", "ap-northeast-1");
 

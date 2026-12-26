@@ -9,6 +9,9 @@ import com.xammer.cloud.permissions.XamOpsExecutionAttributes;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentityResolver;
+import com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingWriteCredentials;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
@@ -84,8 +87,19 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
     /** Per (account, mode) assume-role credentials providers, reused across the regional clients. */
     private final Cache<String, AwsCredentialsProvider> credentialsCache;
 
+    /** The identity decides which role signs a WRITE session; null keeps the stored read-write role (tests). */
+    private final AutoSpottingIdentityResolver identityResolver;
+
     public AwsAutoSpottingClientFactory(StsClient stsClient, AwsPermissionInterceptor permissionInterceptor,
-            @Value("${autospotting.aws.client-cache.max-clients:256}") long maxCachedClients) {
+            long maxCachedClients) {
+        this(stsClient, permissionInterceptor, maxCachedClients, null);
+    }
+
+    @Autowired
+    public AwsAutoSpottingClientFactory(StsClient stsClient, AwsPermissionInterceptor permissionInterceptor,
+            @Value("${autospotting.aws.client-cache.max-clients:256}") long maxCachedClients,
+            AutoSpottingIdentityResolver identityResolver) {
+        this.identityResolver = identityResolver;
         this.stsClient = stsClient;
         this.permissionInterceptor = permissionInterceptor;
         this.maxCachedClients = maxCachedClients;
@@ -126,7 +140,12 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
     @Override
     public AwsMutatingClient mutatingClient(CloudAccount account, String region) {
         String key = cacheKey(account, region, AwsSessionPolicies.Mode.WRITE);
-        return (AwsMutatingClient) mutatingCache.get(key, k -> buildMutating(account, region));
+        if (identityResolver != null) {
+            // A role change never reuses a client: the signing role is part of the key.
+            key = key + ":" + identityResolver.resolve(account).simulateTargetArn();
+        }
+        final String cacheKey = key;
+        return (AwsMutatingClient) mutatingCache.get(cacheKey, k -> buildMutating(account, region));
     }
 
     /**
@@ -288,19 +307,35 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
     AwsCredentialsProvider credentials(CloudAccount account, AwsSessionPolicies.Mode mode) {
         String roleArn = account.getRoleArn();
         String externalId = account.getExternalId();
+        String sessionName = AwsSessionPolicies.SESSION_NAME;
+        if (mode == AwsSessionPolicies.Mode.WRITE && identityResolver != null) {
+            // The resolver picks the role that signs writes: the read-write role, or the AutoSpotting role.
+            // It throws the read-only refusal for an identity that may not write (design 5.3).
+            AutoSpottingWriteCredentials write = identityResolver.writeCredentials(account);
+            roleArn = write.roleArn();
+            externalId = write.externalId();
+            sessionName = write.sessionName();
+            if (externalId == null || externalId.isBlank()) {
+                throw com.xammer.cloud.service.autospotting.AutoSpottingBlockedException.connectionNotVerified();
+            }
+        }
         if (roleArn == null || roleArn.isBlank()) {
             throw new IllegalStateException("CloudAccount " + account.getId() + " has no stored role ARN");
         }
+        String finalRole = roleArn;
+        String finalExternalId = externalId;
+        String finalSession = sessionName;
         String policy = new AwsSessionPolicies(roleArn).serialize(mode);
-        String key = account.getAwsAccountId() + ":" + mode;
+        // The role ARN is part of the key so a role change never reuses a provider.
+        String key = account.getAwsAccountId() + ":" + mode + ":" + roleArn;
         return credentialsCache.get(key, k -> StsAssumeRoleCredentialsProvider.builder()
                 .stsClient(stsClient)
                 .refreshRequest(req -> {
-                    req.roleArn(roleArn)
-                            .roleSessionName(AwsSessionPolicies.SESSION_NAME)
+                    req.roleArn(finalRole)
+                            .roleSessionName(finalSession)
                             .policy(policy);
-                    if (externalId != null && !externalId.isBlank()) {
-                        req.externalId(externalId);
+                    if (finalExternalId != null && !finalExternalId.isBlank()) {
+                        req.externalId(finalExternalId);
                     }
                 })
                 .build());
@@ -393,6 +428,20 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
         } catch (Exception e) {
             log.warn("Failed to close evicted AutoSpotting AWS client for {}", key, e);
         }
+    }
+
+    /**
+     * Drop every client and credentials provider built for an AWS account, so a state change of the AutoSpotting-only
+     * connection (disconnect, reconnect with a new ExternalId, rotation) never reuses a provider that holds the old one.
+     */
+    public void evictAccount(String awsAccountId) {
+        if (awsAccountId == null) {
+            return;
+        }
+        String prefix = awsAccountId + ":";
+        viewCache.asMap().keySet().removeIf(k -> k.startsWith(prefix));
+        mutatingCache.asMap().keySet().removeIf(k -> k.startsWith(prefix));
+        credentialsCache.asMap().keySet().removeIf(k -> k.startsWith(prefix));
     }
 
     /** Test seam: the configured LRU bound. */

@@ -263,6 +263,49 @@ public class AutoSpottingAuthorization {
         };
     }
 
+    /** What a caller wants to do to an AutoSpotting-only connection (design section 17, OQ-05 and OQ-42). */
+    public enum ConnectionAction {
+        ENABLE, ROTATE, VERIFY, DISCONNECT
+    }
+
+    /**
+     * Who may manage an AutoSpotting-only connection (design section 17, OQ-05 and OQ-42): the client owner, and a
+     * sub-user holding {@code autospottingWrite}, may enable, rotate, verify and disconnect. A platform admin may
+     * verify (audited by name) and disconnect with a reason, never enable or rotate. An impersonated session may do
+     * none of them. Throws {@link AutoSpottingApiException} on refusal; the returned decision carries the audit actor.
+     */
+    public Decision authorizeConnectionManagement(ClientUserDetails userDetails, CloudAccount account,
+                                                  ConnectionAction action, String reason) {
+        Role role = classify(userDetails, account);
+        Decision decision = switch (role) {
+            case CLIENT_OWNER -> Decision.allow(role, ownerActor(userDetails), false);
+            case SUB_USER -> hasAutospottingWrite(userDetails, account)
+                    ? Decision.allow(role, ownerActor(userDetails), false)
+                    : Decision.deny(role, "AS_FORBIDDEN_ROLE", HttpStatus.FORBIDDEN,
+                            "You do not have AutoSpotting write access to this account.");
+            case PLATFORM_ADMIN -> {
+                if (action == ConnectionAction.VERIFY) {
+                    yield Decision.allow(role, adminActor(userDetails), false);
+                }
+                if (action == ConnectionAction.DISCONNECT) {
+                    if (reason == null || reason.isBlank()) {
+                        yield Decision.deny(role, "CHECK_FAILED", HttpStatus.UNPROCESSABLE_ENTITY,
+                                "A reason is required when a platform admin disconnects AutoSpotting.");
+                    }
+                    yield Decision.allow(role, adminActor(userDetails), false);
+                }
+                yield Decision.deny(role, "AS_FORBIDDEN_ROLE", HttpStatus.FORBIDDEN,
+                        "Only the account owner can set up or rotate the AutoSpotting connection.");
+            }
+            case IMPERSONATED, NONE -> Decision.deny(role, "AS_FORBIDDEN_ROLE", HttpStatus.FORBIDDEN,
+                    "You are not allowed to manage the AutoSpotting connection.");
+        };
+        if (!decision.allowed()) {
+            throw new AutoSpottingApiException(decision.denyStatus(), decision.denyCode(), decision.denyDetail());
+        }
+        return decision;
+    }
+
     // ── actor classification ───────────────────────────────────────────────────
 
     /** Classify the caller against this account (impersonation first, then admin, then owner/sub-user). */

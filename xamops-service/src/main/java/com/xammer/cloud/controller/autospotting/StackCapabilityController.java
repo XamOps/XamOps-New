@@ -43,6 +43,21 @@ public class StackCapabilityController {
         this.accountAccessService = accountAccessService;
         this.stackDiagnosis = stackDiagnosis;
     }
+    private com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentityResolver identityResolver;
+    private com.xammer.cloud.service.autospotting.aws.connection.AsConnectionService connectionService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setIdentityResolver(
+            com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentityResolver identityResolver) {
+        this.identityResolver = identityResolver;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setConnectionService(
+            com.xammer.cloud.service.autospotting.aws.connection.AsConnectionService connectionService) {
+        this.connectionService = connectionService;
+    }
+
     @GetMapping("/accounts/{accountId}/stack-capabilities")
     public ResponseEntity<StackCapabilityDto> capabilities(@PathVariable Long accountId,
                                                            @AuthenticationPrincipal ClientUserDetails userDetails) {
@@ -50,6 +65,15 @@ public class StackCapabilityController {
         if (account.getProvider() != null && !"AWS".equalsIgnoreCase(account.getProvider())) {
             throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_PROVIDER_NOT_READY",
                     "AutoSpotting stack capabilities apply to AWS accounts only.");
+        }
+        if (identityResolver != null && identityResolver.resolve(account).autoSpottingOnly()) {
+            // The AutoSpotting-only stack has its own capability table (family "as"); its version is refreshed by
+            // the connection service under the same REFRESH_INTERVAL rule.
+            if (connectionService != null) {
+                connectionService.refreshVersion(account);
+            }
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .body(describeAs(identityResolver.resolve(account).templateVersion()));
         }
         refreshVersionIfUnrecorded(account);
         boolean stateful = statefulUsage != null && statefulUsage.inUse(account.getId());
@@ -73,6 +97,20 @@ public class StackCapabilityController {
     private static boolean isReadWrite(CloudAccount account) {
         return account.getAccessType() != null && "read-write".equalsIgnoreCase(account.getAccessType().trim());
     }
+    /** The AutoSpotting-only table: a null version is "not verified", never "update" (design 5.10). */
+    static StackCapabilityDto describeAs(String version) {
+        String latest = com.xammer.cloud.service.autospotting.aws.AsOnlyCapabilities.latestVersion();
+        if (version == null) {
+            return new StackCapabilityDto(true, null, latest, false, List.of(), StackCapabilityDto.UNVERIFIED);
+        }
+        List<StackCapabilityDto.Missing> missing =
+                com.xammer.cloud.service.autospotting.aws.AsOnlyCapabilities.missingForUpdate(version).stream()
+                        .map(c -> new StackCapabilityDto.Missing(c.name(), c.label(), c.requiredForConversion()))
+                        .toList();
+        return new StackCapabilityDto(true, version, latest, !missing.isEmpty(), missing,
+                StackCapabilityDto.RECORDED);
+    }
+
     static StackCapabilityDto describe(CloudAccount account) {
         return describe(account, false);
     }

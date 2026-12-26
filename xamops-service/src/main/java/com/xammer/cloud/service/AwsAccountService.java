@@ -3,6 +3,7 @@ package com.xammer.cloud.service;
 import com.xammer.cloud.domain.AwsBillingSource;
 import com.xammer.cloud.domain.Client;
 import com.xammer.cloud.domain.CloudAccount;
+import com.xammer.cloud.service.autospotting.aws.connection.AsConnectionService;
 import com.xammer.cloud.dto.VerifyAccountRequest;
 import com.xammer.cloud.event.CloudAccountConnectedEvent;
 import com.xammer.cloud.repository.AsgSpotConfigRepository;
@@ -726,6 +727,9 @@ public class AwsAccountService {
     @Autowired private SreInvestigationRepository sreInvestigationRepository;
     @Autowired private RedisCacheService redisCacheService;
     @Autowired private com.xammer.cloud.service.autospotting.core.AccountDeletionGuard accountDeletionGuard;
+    /** Reached only through accessFor-style calls and onAccountDeleted; this class never reads the connection table. */
+    @Autowired(required = false)
+    private com.xammer.cloud.service.autospotting.aws.connection.AsConnectionService asConnectionService;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -736,7 +740,20 @@ public class AwsAccountService {
         // (APPLYING, ACTIVE, FALLBACK or REVERTING). The guard only reads spot_group; this method never touches
         // spot_*, ledger, statement or audit tables, so those stay after a deletion that does go ahead.
         if (accountDeletionGuard != null) {
-            accountDeletionGuard.assertDeletable(accountId);
+            // An AutoSpotting-only account uses the wider rule (BLOCKING plus STILL_CONVERTED): once the connection
+            // and the account are gone, nobody can switch a PAUSED or DEGRADED group back (OQ-27). When the role
+            // has been missing past its grace period no group can be changed any more, so no guard applies (OQ-49).
+            AsConnectionService.DeletionRule rule = asConnectionService == null
+                    ? AsConnectionService.DeletionRule.STANDARD : asConnectionService.deletionRule(accountId);
+            switch (rule) {
+                case NO_CONVERTED_GROUPS -> accountDeletionGuard.assertNoConvertedGroups(accountId);
+                case ROLE_GONE -> { }
+                default -> accountDeletionGuard.assertDeletable(accountId);
+            }
+        }
+        if (asConnectionService != null) {
+            asConnectionService.onAccountDeleted(accountId, cloudAccountRepository.findById(accountId)
+                    .map(CloudAccount::getAwsAccountId).orElse(null));
         }
         deleteFinancialDependents(accountId);
 

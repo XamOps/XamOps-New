@@ -93,6 +93,16 @@ class AwsSessionPoliciesTest {
                 .contains("\"iam:PassedToService\":\"ec2.amazonaws.com\"");
     }
 
+    /** Design review finding 4: the AutoSpotting-only role's ssm:GetParameters grant is not dead on v2. */
+    @Test
+    void theWriteSessionAllowsPublicSsmParametersOnlyAndReadDoesNot() throws Exception {
+        String write = policies.serialize(AwsSessionPolicies.Mode.WRITE);
+        assertThat(allowedActions(write)).contains("ssm:GetParameters");
+        assertThat(write).contains("arn:aws:ssm:*::parameter/aws/service/*");
+        assertThat(allowedActions(policies.serialize(AwsSessionPolicies.Mode.READ))).doesNotContain("ssm:GetParameters");
+        assertThat(write.length()).isLessThanOrEqualTo(AwsSessionPolicies.MAX_POLICY_CHARS);
+    }
+
     @Test
     void policyIsMinifiedWithSortedActions() throws Exception {
         String read = policies.serialize(AwsSessionPolicies.Mode.READ);

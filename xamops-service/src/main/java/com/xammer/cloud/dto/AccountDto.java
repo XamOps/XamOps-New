@@ -29,6 +29,11 @@ public class AccountDto {
     private String stackStatus;
     /** AWS: when the stack was last inspected, ISO-8601. */
     private String stackCheckedAt;
+    /**
+     * AWS: what AutoSpotting may do here, FULL, AUTOSPOTTING_ONLY or READ_ONLY, for the Account Manager chip.
+     * Null for other providers. Never carries the ExternalId.
+     */
+    private String autoSpottingAccess;
     private String azureTenantId;
     /**
      * Azure: whether onboarding created the cost export. False means no spend data arrives for
@@ -199,6 +204,12 @@ public class AccountDto {
         this.stackStatus = stackStatus;
     }
 
+    public String getAutoSpottingAccess() {
+        return autoSpottingAccess;
+    }
+    public void setAutoSpottingAccess(String autoSpottingAccess) {
+        this.autoSpottingAccess = autoSpottingAccess;
+    }
     public String getStackCheckedAt() {
         return stackCheckedAt;
     }

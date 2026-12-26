@@ -135,4 +135,99 @@ class AwsAutoSpottingClientFactoryTest {
         verify(fake.iam).close();
         verify(fake.ecs).close();
     }
+
+    // ---- AutoSpotting-only identity (design 5.3, AC-09) ----
+
+    private static com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentityResolver resolverFor(
+            CloudAccount account, String kind) {
+        var resolver = mock(com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentityResolver.class);
+        String target = "AUTOSPOTTING_ONLY".equals(kind) ? "arn:aws:iam::111122223333:role/XamOpsAutoSpottingRole" : null;
+        when(resolver.resolve(account)).thenReturn(new com.xammer.cloud.service.autospotting.aws.connection
+                .AutoSpottingIdentity(com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentity.Kind
+                .valueOf(kind), target, null, null, "as"));
+        if ("AUTOSPOTTING_ONLY".equals(kind)) {
+            when(resolver.writeCredentials(account)).thenReturn(
+                    new com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingWriteCredentials(target,
+                            "as-external-id", AwsSessionPolicies.SESSION_NAME));
+        } else {
+            when(resolver.writeCredentials(account)).thenThrow(
+                    com.xammer.cloud.service.autospotting.AutoSpottingBlockedException.readOnlyConnection());
+        }
+        return resolver;
+    }
+
+    @Test
+    void anAutoSpottingOnlyWriteSessionAssumesTheAutoSpottingRoleAndPinsTheSimulateTarget() {
+        stubAssumeRole();
+        CloudAccount account = FakeAws.account();
+        AwsAutoSpottingClientFactory f = new AwsAutoSpottingClientFactory(sts, mock(AwsPermissionInterceptor.class), 4,
+                resolverFor(account, "AUTOSPOTTING_ONLY"));
+        try {
+            f.credentials(account, AwsSessionPolicies.Mode.WRITE).resolveCredentials();
+            ArgumentCaptor<AssumeRoleRequest> captor = ArgumentCaptor.forClass(AssumeRoleRequest.class);
+            verify(sts).assumeRole(captor.capture());
+            AssumeRoleRequest req = captor.getValue();
+            assertThat(req.roleArn()).isEqualTo("arn:aws:iam::111122223333:role/XamOpsAutoSpottingRole");
+            assertThat(req.externalId()).isEqualTo("as-external-id");
+            assertThat(req.roleSessionName()).isEqualTo("xamops-autospotting");
+            assertThat(req.policy()).isEqualTo(new AwsSessionPolicies(req.roleArn())
+                    .serialize(AwsSessionPolicies.Mode.WRITE));
+            assertThat(req.policy()).contains("arn:aws:iam::111122223333:role/XamOpsAutoSpottingRole".isEmpty()
+                    ? "" : "autoscaling:UpdateAutoScalingGroup");
+        } finally {
+            f.shutdown();
+        }
+    }
+
+    @Test
+    void readsKeepUsingTheStoredReadRoleEvenForAnAutoSpottingOnlyIdentity() {
+        stubAssumeRole();
+        CloudAccount account = FakeAws.account();
+        AwsAutoSpottingClientFactory f = new AwsAutoSpottingClientFactory(sts, mock(AwsPermissionInterceptor.class), 4,
+                resolverFor(account, "AUTOSPOTTING_ONLY"));
+        try {
+            f.credentials(account, AwsSessionPolicies.Mode.READ).resolveCredentials();
+            ArgumentCaptor<AssumeRoleRequest> captor = ArgumentCaptor.forClass(AssumeRoleRequest.class);
+            verify(sts).assumeRole(captor.capture());
+            assertThat(captor.getValue().roleArn()).isEqualTo(account.getRoleArn());
+            assertThat(captor.getValue().externalId()).isEqualTo(account.getExternalId());
+        } finally {
+            f.shutdown();
+        }
+    }
+
+    @Test
+    void aReadOnlyIdentityCannotBuildAWriteSession() {
+        CloudAccount account = FakeAws.account();
+        AwsAutoSpottingClientFactory f = new AwsAutoSpottingClientFactory(sts, mock(AwsPermissionInterceptor.class), 4,
+                resolverFor(account, "READ_ONLY"));
+        try {
+            org.assertj.core.api.Assertions.assertThatThrownBy(
+                            () -> f.credentials(account, AwsSessionPolicies.Mode.WRITE))
+                    .isInstanceOf(com.xammer.cloud.service.autospotting.AutoSpottingBlockedException.class);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> f.mutatingClient(account, "us-east-1"))
+                    .isInstanceOf(com.xammer.cloud.service.autospotting.AutoSpottingBlockedException.class);
+            verify(sts, never()).assumeRole(any(AssumeRoleRequest.class));
+        } finally {
+            f.shutdown();
+        }
+    }
+
+    @Test
+    void evictAccountDropsEveryProviderForThatAccountSoAReconnectUsesTheNewExternalId() {
+        stubAssumeRole();
+        CloudAccount account = FakeAws.account();
+        var resolver = resolverFor(account, "AUTOSPOTTING_ONLY");
+        AwsAutoSpottingClientFactory f = new AwsAutoSpottingClientFactory(sts, mock(AwsPermissionInterceptor.class), 4,
+                resolver);
+        try {
+            AwsCredentialsProvider first = f.credentials(account, AwsSessionPolicies.Mode.WRITE);
+            assertThat(f.credentials(account, AwsSessionPolicies.Mode.WRITE)).isSameAs(first);
+            f.evictAccount(account.getAwsAccountId());
+            assertThat(f.credentials(account, AwsSessionPolicies.Mode.WRITE)).isNotSameAs(first);
+            f.evictAccount(null);
+        } finally {
+            f.shutdown();
+        }
+    }
 }

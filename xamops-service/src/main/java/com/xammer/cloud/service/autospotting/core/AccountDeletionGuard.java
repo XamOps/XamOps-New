@@ -64,6 +64,20 @@ public class AccountDeletionGuard {
         }
     }
 
+    /**
+     * The wider rule for an AutoSpotting-only account (OQ-27): refuses while a group is in
+     * {@code BLOCKING ∪ STILL_CONVERTED}, because once the connection and the account are gone nobody can switch a
+     * PAUSED or DEGRADED group back. Other accounts keep {@link #assertDeletable}.
+     */
+    public void assertNoConvertedGroups(Long accountId) {
+        Check check = check(accountId);
+        if (!check.blocking().isEmpty() || !check.stillConverted().isEmpty()) {
+            java.util.List<ManagedGroup> all = new java.util.ArrayList<>(check.blocking());
+            all.addAll(check.stillConverted());
+            throw new AccountHasManagedGroupsException(all, check.revertAllPath());
+        }
+    }
+
     private static List<ManagedGroup> pick(List<SpotGroup> rows, Set<GroupState> states) {
         return rows.stream()
                 .filter(g -> states.contains(g.getState()))

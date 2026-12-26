@@ -116,6 +116,41 @@ public class AwsStepServices {
         return statefulStore;
     }
 
+    private com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentityResolver identityResolver;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setIdentityResolver(
+            com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentityResolver identityResolver) {
+        this.identityResolver = identityResolver;
+    }
+
+    /**
+     * Who signs writes for the account (design 5.3). Without a resolver (unit tests) the stored access type decides.
+     */
+    public com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentity identity(CloudAccount account) {
+        if (identityResolver != null) {
+            return identityResolver.resolve(account);
+        }
+        boolean rw = account.getAccessType() != null && "read-write".equalsIgnoreCase(account.getAccessType().trim());
+        return rw ? new com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentity(
+                com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentity.Kind.FULL,
+                account.getRoleArn(), null, account.getStackTemplateVersion(),
+                com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentity.FAMILY_RW)
+                : com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentity.readOnlyIdentity();
+    }
+
+    /** The role ARN to simulate: the AutoSpotting role for an AutoSpotting-only identity, else the stored role. */
+    public String simulateTarget(CloudAccount account) {
+        String target = identity(account).simulateTargetArn();
+        return target != null ? target : account.getRoleArn();
+    }
+
+    /** The simulation scope of a group; null (today's behaviour) unless the identity is AutoSpotting-only. */
+    public AwsPlanReader.SimulationScope scope(CloudAccount account, AwsGroupFacts group, String region) {
+        return identity(account).autoSpottingOnly()
+                ? new AwsPlanReader.SimulationScope(group.arn(), region, group.tags()) : null;
+    }
+
     public Optional<CloudAccount> account(Long id) {
         return id == null ? Optional.empty() : accounts.findById(id);
     }
