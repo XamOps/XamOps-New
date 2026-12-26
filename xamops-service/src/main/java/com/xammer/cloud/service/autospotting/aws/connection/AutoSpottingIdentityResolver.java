@@ -58,7 +58,11 @@ public class AutoSpottingIdentityResolver {
         return cache.get(id, k -> fromConnection(id));
     }
 
-    /** The only way to get the secret. Throws for READ_ONLY. */
+    /**
+     * The only way to get the secret. Throws for READ_ONLY. Uses {@code external_id} only: during a rotation the
+     * write role keeps the old ExternalId until the customer updates the stack and the next probe promotes
+     * {@code next_external_id} (design 17, OQ-23). Writes fail in that window and the setup panel says so.
+     */
     public AutoSpottingWriteCredentials writeCredentials(CloudAccount account) {
         AutoSpottingIdentity identity = resolve(account);
         return switch (identity.kind()) {
