@@ -204,6 +204,65 @@ class AppDownEvaluatorTest {
         verify(incidents).openOrJoinPredefined(eq(7L), eq("HIGH"), eq("Container repeatedly restarting"), eq("container_restarting"),
                 eq("i-1|worker"), eq("i-1"), eq("Container worker restarted. Restarted 3 times. Last restart at 10:00 UTC." + CONTEXT), eq(start));
     }
+    private static XpPredefinedAlertSetting enabled(String key) {
+        XpPredefinedAlertSetting on = new XpPredefinedAlertSetting();
+        on.setCloudAccountId(7L);
+        on.setConditionKey(key);
+        on.setEnabled(true);
+        return on;
+    }
+    @Test
+    void aServiceErrorJumpIsOffByDefaultAndOpensAfterThreeSightingsInFifteenMinutes() {
+        reading7 = new AppSignals.Reading(List.of(), Map.of(), Set.of());
+        ApmBaselineSignals apm = mock(ApmBaselineSignals.class);
+        String text = "checkout-api: 18% of 420 requests failed in the last 10 minutes (normal 0.4% over the last 24 hours; alert at 5.4%:"
+                + " 3 times normal, at least 5 points above it and at least 5%).";
+        when(apm.read(anyLong(), any(), any())).thenAnswer(invocation -> (Long) invocation.getArgument(0) != 7L
+                ? new AppSignals.Reading(List.of(), Map.of(), Set.of())
+                : new AppSignals.Reading(List.of(new AppSignals.Hit(PredefinedAlertCatalog.APM_ERROR_SPIKE, "service:checkout-api", "i-1", text,
+                        invocation.getArgument(1), false)), Map.of(), Set.of(PredefinedAlertCatalog.APM_ERROR_SPIKE)));
+        PredefinedAlertEvaluator off = evaluator(true);
+        off.setApmBaselineSignals(apm);
+        for (int m = 0; m < 4; m++) {
+            off.evaluateAll(start.plusSeconds(60L * m));
+        }
+        assertTrue(stateStore.isEmpty(), "off without a settings row: not even counted");
+        verify(incidents, never()).openOrJoinPredefined(anyLong(), anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), any());
+        PredefinedAlertEvaluator on = evaluator(true, enabled(PredefinedAlertCatalog.APM_ERROR_SPIKE));
+        on.setApmBaselineSignals(apm);
+        on.evaluateAll(start);
+        on.evaluateAll(start.plusSeconds(60));
+        verify(incidents, never()).openOrJoinPredefined(anyLong(), anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), any());
+        on.evaluateAll(start.plusSeconds(120));
+        verify(incidents, times(1)).openOrJoinPredefined(eq(7L), eq("HIGH"), eq("Service error rate jump"), eq("apm_error_spike"),
+                eq("service:checkout-api"), eq("i-1"), eq(text + CONTEXT), eq(start.plusSeconds(120)));
+        verify(context).hostAndLog(7L, "i-1", start.plusSeconds(120), start.plusSeconds(120), true);
+    }
+    @Test
+    void anErrorBurstOpensAfterThreeSightingsWithoutTheLogLineAndRecovers() {
+        reading7 = new AppSignals.Reading(List.of(), Map.of(), Set.of());
+        LogBurstSignals logs = mock(LogBurstSignals.class);
+        String text = "238 error lines from checkout-api in the last 10 minutes (usually about 3 per 10 minutes over the last 24 hours;"
+                + " alert at 50: at least 50 and 5 times usual).";
+        AppSignals.Reading[] next = {null};
+        when(logs.read(anyLong(), any(), any())).thenAnswer(invocation -> next[0] != null && (Long) invocation.getArgument(0) == 7L ? next[0]
+                : new AppSignals.Reading(List.of(new AppSignals.Hit(PredefinedAlertCatalog.LOG_ERROR_BURST, "i-1|logs:checkout-api", "i-1", text,
+                        invocation.getArgument(1), false)), Map.of(), Set.of(PredefinedAlertCatalog.LOG_ERROR_BURST)));
+        PredefinedAlertEvaluator on = evaluator(true, enabled(PredefinedAlertCatalog.LOG_ERROR_BURST));
+        on.setLogBurstSignals(logs);
+        for (int m = 0; m < 3; m++) {
+            on.evaluateAll(start.plusSeconds(60L * m));
+        }
+        verify(incidents, times(1)).openOrJoinPredefined(eq(7L), eq("HIGH"), eq("Error burst in logs"), eq("log_error_burst"),
+                eq("i-1|logs:checkout-api"), eq("i-1"), eq(text + CONTEXT), eq(start.plusSeconds(120)));
+        verify(context).hostAndLog(7L, "i-1", start.plusSeconds(120), start.plusSeconds(120), false);
+        verify(incidents, never()).openOrJoinPredefined(eq(8L), anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), any());
+        next[0] = new AppSignals.Reading(List.of(), Map.of(AppSignals.healthKey(PredefinedAlertCatalog.LOG_ERROR_BURST, "i-1|logs:checkout-api"),
+                "Error lines from checkout-api are back to normal (4 in the last 10 minutes)."), Set.of(PredefinedAlertCatalog.LOG_ERROR_BURST));
+        on.evaluateAll(start.plusSeconds(180));
+        verify(incidents).recordPredefinedRecovery(7L, 42L, "Error lines from checkout-api are back to normal (4 in the last 10 minutes).");
+        assertNull(stateStore.get(key(7L, "log_error_burst", "i-1|logs:checkout-api")).getActiveIncidentId());
+    }
     private static String key(Long accountId, String condition, String resource) {
         return accountId + "|" + condition + "|" + resource;
     }

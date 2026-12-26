@@ -1057,6 +1057,45 @@ public final class TenantScopedQueryBuilder {
         inList(q, "instance_id", scope.instanceIds());
         q.add(" AND labels['process.pid'] != ''");
     }
+    /**
+     * Per service over the scope, counted as the APM page counts requests (entry spans, held requests left out): requests,
+     * errors, p95 (ms), the minutes it had requests in, the host with its busiest minute and every host it ran on
+     * (sorted, comma-joined). Columns service, n, e, p95, minutes, top_instance, instances.
+     */
+    public ScopedSql apmServiceWindow(QueryScope scope) {
+        Q q = start("SELECT service, sum(cn) AS n, sum(ce) AS e, quantilesTDigestMerge(0.5, 0.95, 0.99)(st)[2] AS p95, uniqExact(minute) AS minutes, "
+                + "argMax(instance_id, cn) AS top_instance, arrayStringConcat(arraySort(groupUniqArray(instance_id)), ',') AS instances FROM ("
+                + "SELECT service, minute, instance_id, sum(calls) AS cn, sum(errors) AS ce, quantilesTDigestMergeState(0.5, 0.95, 0.99)(q_state) AS st "
+                + "FROM xp_span_stats_1m", scope);
+        q.add(" AND entry = 1 AND held = 0");
+        statsWindow(q, scope);
+        q.add(" GROUP BY service, minute, instance_id) GROUP BY service");
+        return q.build(scope);
+    }
+    /*
+     * The severity names of the error-line count are constants in the SELECT list (as errorVolume writes them): a
+     * placeholder there would come before the tenant predicate.
+     */
+    /** ERROR and FATAL lines per host and service over the scope, from the minute rollup; every host and service with any line. Columns instance_id, service, errors. */
+    public ScopedSql errorLinesByHostService(QueryScope scope) {
+        Q q = start("SELECT instance_id, service, sumIf(rows, severity IN ('ERROR', 'FATAL')) AS errors FROM xp_log_volume_1m", scope);
+        q.add(" AND minute >= toDateTime(?, 'UTC') AND minute < toDateTime(?, 'UTC')", scope.from().getEpochSecond(), scope.to().getEpochSecond());
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" GROUP BY instance_id, service");
+        return q.build(scope);
+    }
+    /**
+     * ERROR and FATAL lines per host, service and message pattern over the scope, patterns with at least
+     * {@code minLines} lines, busiest first. Columns instance_id, service, tpl, c, first_ms, template.
+     */
+    public ScopedSql errorPatternsByHostService(QueryScope scope, int minLines, int limit) {
+        Q q = start("SELECT instance_id, service, toString(tpl_hash) AS tpl, count() AS c, min(toUnixTimestamp64Milli(ts)) AS first_ms, any("
+                + TEMPLATE_EXPR + ") AS template FROM xp_logs", scope);
+        logWhere(q, scope, null);
+        q.add(" AND severity IN (?, ?)", "ERROR", "FATAL");
+        q.add(" GROUP BY instance_id, service, tpl HAVING c >= ? ORDER BY c DESC LIMIT ?", Math.max(1, minLines), Math.max(1, Math.min(limit, 200)));
+        return q.build(scope);
+    }
     // ------------------------------------------------------------ internals
 
     // ---- APM: spans (xp_spans) and their per-minute rollup (xp_span_stats_1m), V013 ----

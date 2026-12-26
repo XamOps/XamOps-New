@@ -86,4 +86,48 @@ class AppDownQueriesTest {
         assertTrue(b.processScrapes(s).sql().endsWith("ORDER BY instance_id, t LIMIT ?"));
         assertEquals(TenantScopedQueryBuilder.PROCESS_SCRAPES_LIMIT, b.processScrapes(s).params().get(b.processScrapes(s).params().size() - 1));
     }
+    /** The request and log-error reads: the same tenant rules; only the pattern template and the severity names are written in. */
+    @Test
+    void requestAndLogErrorReadsKeepTheTenantFirstAndBindTheirValues() {
+        Set<String> constants = Set.of("'UTC'", "','", "'[0-9a-fA-F-]{8,}|[0-9]+'", "'#'", "'ERROR'", "'FATAL'");
+        for (List<Long> tenants : List.of(TENANTS, List.of(7L))) {
+            QueryScope s = scope(tenants);
+            List<ScopedSql> all = List.of(b.apmServiceWindow(s), b.errorLinesByHostService(s), b.errorPatternsByHostService(s, 5, 50));
+            for (ScopedSql q : all) {
+                String sql = q.sql();
+                int where = sql.indexOf("WHERE ");
+                assertTrue(sql.startsWith("tenant_id IN (" + (tenants.size() == 2 ? "?, ?" : "?") + ")", where + "WHERE ".length()), sql);
+                assertEquals(1, sql.split("WHERE ", -1).length - 1, "one WHERE: " + sql);
+                assertFalse(sql.substring(0, where).contains("?"), "no placeholder before the tenant predicate: " + sql);
+                assertEquals(tenants, q.params().subList(0, tenants.size()), sql);
+                assertEquals(tenants, q.tenantIds());
+                assertTrue(sql.contains("instance_id IN (?, ?)"), sql);
+                assertFalse(sql.contains("i-1"), sql);
+                Matcher m = Pattern.compile("'[^']*'").matcher(sql);
+                while (m.find()) {
+                    assertTrue(constants.contains(m.group()), "unexpected literal " + m.group() + " in " + sql);
+                }
+                if (tenants.size() == 1) {
+                    ClickHouseExecutor.validate(q);
+                }
+            }
+        }
+        QueryScope s = scope(List.of(7L));
+        ScopedSql apm = b.apmServiceWindow(s);
+        assertTrue(apm.sql().contains("FROM xp_span_stats_1m WHERE"), apm.sql());
+        assertTrue(apm.sql().contains("AND entry = 1 AND held = 0"), apm.sql());
+        assertTrue(apm.sql().contains("GROUP BY service, minute, instance_id) GROUP BY service"), apm.sql());
+        assertTrue(apm.sql().contains("argMax(instance_id, cn) AS top_instance"), apm.sql());
+        assertTrue(apm.params().containsAll(List.of(TO.minusSeconds(7200).getEpochSecond(), TO.getEpochSecond())), String.valueOf(apm.params()));
+        ScopedSql lines = b.errorLinesByHostService(s);
+        assertTrue(lines.sql().contains("FROM xp_log_volume_1m"), lines.sql());
+        assertTrue(lines.sql().endsWith("GROUP BY instance_id, service"), lines.sql());
+        ScopedSql patterns = b.errorPatternsByHostService(s, 5, 50);
+        assertTrue(patterns.sql().contains("FROM xp_logs"), patterns.sql());
+        assertTrue(patterns.sql().contains("AND severity IN (?, ?)"), patterns.sql());
+        assertTrue(patterns.sql().endsWith("GROUP BY instance_id, service, tpl HAVING c >= ? ORDER BY c DESC LIMIT ?"), patterns.sql());
+        List<Object> p = patterns.params();
+        assertEquals(List.of("ERROR", "FATAL", 5, 50), p.subList(p.size() - 4, p.size()));
+        assertTrue(p.containsAll(List.of(TO.minusSeconds(7200).toEpochMilli(), TO.toEpochMilli())), String.valueOf(p));
+    }
 }

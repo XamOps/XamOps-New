@@ -83,6 +83,18 @@ public class PredefinedAlertEvaluator {
     public void setHostAppSignals(HostAppSignals hostAppSignals) {
         this.hostAppSignals = hostAppSignals;
     }
+    /** Service error rate, response time and traffic against its own last 24 hours; absent in some tests. */
+    private ApmBaselineSignals apmBaselineSignals;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setApmBaselineSignals(ApmBaselineSignals apmBaselineSignals) {
+        this.apmBaselineSignals = apmBaselineSignals;
+    }
+    /** Error bursts and new error messages in a service's logs; absent in some tests. */
+    private LogBurstSignals logBurstSignals;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setLogBurstSignals(LogBurstSignals logBurstSignals) {
+        this.logBurstSignals = logBurstSignals;
+    }
     /** The host and last-error sentences added to application and container alerts; without it their text is as read. */
     private AppAlertContext appAlertContext;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -212,6 +224,20 @@ public class PredefinedAlertEvaluator {
                 readings.add(hostAppSignals.read(accountId, now, on));
             } catch (RuntimeException e) {
                 log.warn("XamPulse predefined host application signals failed for account {}: {}", accountId, e.getClass().getSimpleName());
+            }
+        }
+        if (apmBaselineSignals != null) {
+            try {
+                readings.add(apmBaselineSignals.read(accountId, now, on));
+            } catch (RuntimeException e) {
+                log.warn("XamPulse predefined service request signals failed for account {}: {}", accountId, e.getClass().getSimpleName());
+            }
+        }
+        if (logBurstSignals != null) {
+            try {
+                readings.add(logBurstSignals.read(accountId, now, on));
+            } catch (RuntimeException e) {
+                log.warn("XamPulse predefined log burst signals failed for account {}: {}", accountId, e.getClass().getSimpleName());
             }
         }
         if (readings.isEmpty()) {

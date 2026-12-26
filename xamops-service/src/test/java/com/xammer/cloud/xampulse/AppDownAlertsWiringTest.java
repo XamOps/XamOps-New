@@ -17,6 +17,10 @@ class AppDownAlertsWiringTest {
             assertTrue(ctx.containsBean("xpAppAlertContext"));
             assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.service.alert.HostAppSignals.class));
             assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.service.alert.AppAlertContext.class));
+            assertTrue(ctx.containsBean("xpApmBaselineSignals"));
+            assertTrue(ctx.containsBean("xpLogBurstSignals"));
+            assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.service.alert.ApmBaselineSignals.class));
+            assertNotNull(ctx.getBean(com.xammer.cloud.xampulse.service.alert.LogBurstSignals.class));
         });
     }
     @Test
@@ -25,6 +29,8 @@ class AppDownAlertsWiringTest {
             assertNull(ctx.getStartupFailure());
             assertFalse(ctx.containsBean("xpHostAppSignals"));
             assertFalse(ctx.containsBean("xpAppAlertContext"));
+            assertFalse(ctx.containsBean("xpApmBaselineSignals"));
+            assertFalse(ctx.containsBean("xpLogBurstSignals"));
         });
     }
 }
