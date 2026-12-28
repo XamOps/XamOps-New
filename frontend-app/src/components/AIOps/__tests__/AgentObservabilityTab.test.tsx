@@ -53,6 +53,22 @@ const SPANS = {
   ],
 };
 
+const JUDGES = {
+  judges: [
+    { id: 'j1', name: 'Efficiency Judge', description: 'More steps than the job needed', category: 'behavioral', active: true, usage: { total: 22, errors: 0 } },
+    { id: 'j2', name: 'Customer Outcome Judge', description: 'Turns that leave the request unmet', category: 'behavioral', active: false, usage: { total: 0, errors: 0 } },
+  ],
+};
+const RULES = {
+  rules: [
+    { detector_type: 'runtime_failure', name: 'Step failed at runtime', category: 'reliability', severity: 'high', catches: 'Step failed at runtime', findings: 2, examined: 22, method: 'rule', active: true,
+      finding_why: "'{step}' raised an error.", finding_fix: 'Handle the failure in that step.', thresholds: [{ key: 'min_samples', value: 20, label: 'Calls needed' }] },
+    { detector_type: 'bloated_prompt', name: 'Prompt repeats a block verbatim', category: 'cost', severity: 'medium', catches: 'A large prompt repeats a block word for word', findings: 0, examined: 22, method: 'rule', active: true },
+    { detector_type: 'retry_storm', name: 'Retry storm on a failing tool', category: 'reliability', severity: 'high', catches: 'A failing tool is retried many times', findings: 0, examined: 22, method: 'rule', active: true,
+      suspended_until: new Date(Date.now() + 864e5).toISOString(), suspended_reason: 'too noisy' },
+  ],
+};
+
 beforeEach(() => {
   sessionStorage.clear();
   vi.mocked(apiFetch).mockClear();
@@ -62,9 +78,13 @@ beforeEach(() => {
   responses.set('/issues/rule_runtime_failure', { status: 200, body: ISSUES.issues[0] });
   responses.set('/issues', { status: 200, body: ISSUES });
   responses.set('/clusters', { status: 200, body: [] });
+  responses.set('/judges', { status: 200, body: JUDGES });
+  responses.set('/rules', { status: 200, body: RULES });
 });
 
 // The tab list fills in on a second render pass (react-aria collections), so wait for the tab.
+// The row of a table cell by its text.
+const row = (name: string) => screen.getByText(name, { selector: 'p' }).closest('tr')!;
 const openView = async (name: string) => userEvent.click(await screen.findByRole('tab', { name: new RegExp(name) }));
 
 describe('AgentObservabilityTab', () => {
@@ -115,11 +135,58 @@ describe('AgentObservabilityTab', () => {
     await screen.findByText('sre_agent_useast');
     await openView('Detectors');
     const det = (await screen.findByText('Catches', { selector: 'th' })).closest('table')!;
-    expect(within(det).getByText('Rule detector')).toBeInTheDocument();
-    expect(within(det).getByText('Live')).toBeInTheDocument();
+    expect(within(det).getAllByText('Rule detector').length).toBeGreaterThan(0);
+    expect(within(det).getAllByText('Live').length).toBeGreaterThan(0);
     await openView('Clustering');
     expect(await screen.findByText('Kytte is still grouping your requests')).toBeInTheDocument();
     expect(screen.getByText('Unclassified')).toBeInTheDocument();
+  });
+
+  it('lists the whole detector catalogue, not only the detectors attached to an issue', async () => {
+    render(<AgentObservabilityTab />);
+    await screen.findByText('sre_agent_useast');
+    await openView('Detectors');
+    const table = (await screen.findByText('Prompt repeats a block verbatim')).closest('table')!;
+    for (const name of ['Efficiency Judge', 'Customer Outcome Judge', 'Step failed at runtime', 'Retry storm on a failing tool']) {
+      expect(within(table).getByText(name, { selector: 'p' })).toBeInTheDocument();
+    }
+    expect(screen.getByText('5 of 5')).toBeInTheDocument();
+    // 5 detectors, of which one judge is off and one rule is suspended.
+    expect(screen.getByText('3 of 5')).toBeInTheDocument();
+    expect(within(row('Customer Outcome Judge')).getByText('Off')).toBeInTheDocument();
+    expect(within(row('Retry storm on a failing tool')).getByText('Suspended')).toBeInTheDocument();
+    expect(within(row('Step failed at runtime')).getByText('Live')).toBeInTheDocument();
+    expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument();
+  });
+
+  it('filters the catalogue by type and category, and opens a detector for its details', async () => {
+    render(<AgentObservabilityTab />);
+    await screen.findByText('sre_agent_useast');
+    await openView('Detectors');
+    await screen.findByText('Prompt repeats a block verbatim');
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'judge');
+    expect(screen.queryByText('Step failed at runtime')).not.toBeInTheDocument();
+    expect(screen.getByText('Efficiency Judge')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'any');
+    await userEvent.selectOptions(screen.getByLabelText('Category'), 'cost');
+    expect(screen.getByText('Prompt repeats a block verbatim')).toBeInTheDocument();
+    expect(screen.queryByText('Efficiency Judge')).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Category'), 'any');
+    await userEvent.click(row('Step failed at runtime'));
+    expect(await screen.findByText(/Handle the failure in that step\./)).toBeInTheDocument();
+    expect(screen.getByText(/Calls needed 20/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Open the issue it raises' }));
+    expect(await screen.findByText('Handle the failure in that step.', { selector: 'p' })).toBeInTheDocument();
+  });
+
+  it('falls back to the detectors attached to issues, and says so, when the catalogue cannot load', async () => {
+    responses.set('/judges', { status: 502, body: { error: 'kytte_unreachable' } });
+    render(<AgentObservabilityTab />);
+    await screen.findByText('sre_agent_useast');
+    await openView('Detectors');
+    expect(await screen.findByText(/could not be loaded/)).toBeInTheDocument();
+    expect(screen.getAllByText('Step failed at runtime').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Prompt repeats a block verbatim')).not.toBeInTheDocument();
   });
 
   it('sends the accounts selected in the dropdown with every Kytte call', async () => {

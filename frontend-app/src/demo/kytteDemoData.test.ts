@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  demoKytteClusters, demoKytteIssue, demoKytteIssues, demoKytteSpans, demoKytteTraces, resetKytteDemo,
+  demoKytteClusters, demoKytteIssue, demoKytteIssues, demoKytteJudges, demoKytteRules, demoKytteSpans, demoKytteTraces, resetKytteDemo,
 } from './kytteDemoData';
 import {
-  facedIssue, failurePatterns, groupByAgent, inWindow, issueSummary, parseTs, summarizeExecutions,
+  catalogueRows, facedIssue, failurePatterns, groupByAgent, inWindow, issueSummary, parseTs, summarizeExecutions,
 } from '../components/AIOps/kytte/kytteMetrics';
 import type { KytteSpan } from '../hooks/useKytte';
 
@@ -172,5 +172,46 @@ describe('Kytte demo data: clusters', () => {
   it('rejects an unknown view or window', () => {
     expect(demoKytteClusters('bogus', '30d')).toBeNull();
     expect(demoKytteClusters('approach', '90d')).toBeNull();
+  });
+});
+
+describe('Kytte demo data: detector catalogue', () => {
+  const issues = () => demoKytteIssues().issues;
+  const rows = () => catalogueRows(demoKytteJudges().judges, demoKytteRules().rules, issues());
+
+  it('has more detectors than the issues carry, with one judge switched off', () => {
+    const { judges } = demoKytteJudges();
+    const { rules } = demoKytteRules();
+    expect(judges).toHaveLength(7);
+    expect(judges.filter(j => !j.active)).toHaveLength(1);
+    expect(rules.length).toBeGreaterThanOrEqual(10);
+    const attached = new Set(issues().flatMap(i => (i.detectors ?? []).map(d => d.id)));
+    expect(judges.length + rules.length).toBeGreaterThan(attached.size);
+    expect(new Set(rules.map(r => r.detector_type)).size).toBe(rules.length);
+  });
+
+  it('agrees with the issues: judge counts and rule findings are the issue counts, and every issue detector exists', () => {
+    const { judges } = demoKytteJudges();
+    const { rules } = demoKytteRules();
+    for (const i of issues()) {
+      for (const d of i.detectors ?? []) {
+        const judge = judges.find(j => j.id === d.id);
+        const rule = rules.find(r => r.detector_type === d.id);
+        expect(judge || rule, `${d.id} must be in the catalogue`).toBeTruthy();
+        if (judge) {
+          expect(judge.usage!.errors).toBe(d.flagged);
+          expect(judge.usage!.total).toBe(d.judged);
+        } else {
+          expect(rule!.findings).toBe(d.flagged);
+        }
+      }
+    }
+  });
+
+  it('links every detector that raises an issue to that issue, and none of the others', () => {
+    const linked = rows().filter(r => r.issueId);
+    expect(linked.length).toBeGreaterThanOrEqual(8);
+    for (const r of linked) expect(demoKytteIssue(r.issueId!)).not.toBeNull();
+    expect(rows().filter(r => !r.issueId).length).toBeGreaterThan(0);
   });
 });

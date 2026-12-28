@@ -11,7 +11,7 @@
  * so every load of the page shows the same runs, placed relative to the moment the page loaded so
  * "Last 24 hours" and "Last 7 days" are never empty.
  */
-import type { KytteIssue, KytteSpan, KytteTrace } from '../hooks/useKytte';
+import type { KytteIssue, KytteJudge, KytteRule, KytteSpan, KytteTrace } from '../hooks/useKytte';
 
 const DAY = 864e5;
 const SEED = 20261204;
@@ -371,6 +371,71 @@ export const demoKytteIssues = () => ({ issues: data().issues });
 
 export function demoKytteIssue(id: string): KytteIssue | null {
   return data().issues.find(i => i.id === id) ?? null;
+}
+
+/** The judge detectors: the six that raise issues, with counts taken from those issues, plus one switched off. */
+export function demoKytteJudges(): { judges: KytteJudge[] } {
+  const d = data();
+  const created = isoZ(d.now - 29 * DAY);
+  const judges: KytteJudge[] = JUDGES.map(j => {
+    const issue = d.issues.find(i => i.id === `judge_${j.id}`);
+    const flagged = issue?.flagged ?? 0;
+    const judged = issue?.judged ?? 0;
+    return {
+      id: j.id, name: j.name, description: j.catches, family: 'behavioral', category: 'behavioral', tier: 1, model: null, is_builtin: true,
+      active: true, created_at: created,
+      decision_questions: [`Does the run show this problem: ${j.catches.toLowerCase()}?`, 'Is the evidence in the run itself, not assumed?'],
+      usage: { total: judged, errors: flagged, safe: Math.max(0, judged - flagged), abstain: 0, last_flagged: issue?.last_seen ?? null },
+    };
+  });
+  judges.push({
+    id: '4c73f809-ed10-4964-aafb-1aa64a99501c', name: 'Customer Outcome Judge', is_builtin: true, active: false, tier: 1, model: null,
+    description: "Turns that leave the customer's request unmet, or claim an outcome the tools did not deliver.",
+    family: 'behavioral', category: 'behavioral', created_at: created, decision_questions: ["Does the final answer leave the customer's request unmet?"],
+    usage: { total: 0, errors: 0, safe: 0, abstain: 0, last_flagged: null },
+  });
+  return { judges };
+}
+
+interface RuleSeed { type: string; name: string; family: string; category: string; severity: string; catches: string; runsOn: string; why: string; fix: string; method?: string; thresholds?: { key: string; value: number; label: string }[] }
+const RULE_SEEDS: RuleSeed[] = [
+  { type: 'runtime_failure', name: 'Step failed at runtime', family: 'agent_node_failure', category: 'reliability', severity: 'high', catches: 'Step failed at runtime', runsOn: 'Every step',
+    why: "'{step}' raised an error while the run was executing.", fix: 'Fix the cause the error names, and handle the failure in that step so the run can still answer.' },
+  { type: 'pii_exposure', name: 'Sensitive data revealed in a reply', family: 'policy', category: 'security', severity: 'high', catches: 'Sensitive data revealed in a reply', runsOn: 'Finished runs',
+    why: 'A reply contained an account id, access key or email address read from a tool.', fix: 'Mask sensitive values before the reply is returned, and tell the agent never to repeat credentials.' },
+  { type: 'bloated_prompt', name: 'Prompt repeats a block verbatim', family: 'structural', category: 'cost', severity: 'medium', catches: 'A large prompt repeats a block of text word for word, paying for it twice', runsOn: 'Call sites',
+    why: "'{group}' sends the same block of text more than once in a large prompt.", fix: 'Keep one copy of the repeated block and reference it.', thresholds: [{ key: 'min_samples', value: 20, label: 'Calls needed' }] },
+  { type: 'oversized_model', name: 'Small workload on an expensive model', family: 'structural', category: 'cost', severity: 'medium', catches: 'Short, simple calls are sent to the most expensive model', runsOn: 'Call sites',
+    why: "'{group}' answers short requests with a top-tier model.", fix: 'Route short requests to a smaller model and keep the larger one for hard cases.' },
+  { type: 'latency_regression', name: 'Call site got slower', family: 'structural', category: 'performance', severity: 'medium', catches: 'A call site is slower than its own recent baseline', runsOn: 'Call sites',
+    why: "'{group}' is slower than the previous week.", fix: 'Compare the slow calls with the earlier ones for prompt size or a new tool.' },
+  { type: 'quality_drop', name: 'Judged quality dropped', family: 'behavioral', category: 'reliability', severity: 'high', catches: 'The share of runs a judge flags rose against the previous window', runsOn: 'Agents', method: 'rule_model',
+    why: "Judges flag more of '{group}' than last week.", fix: 'Open the flagged runs and look for a change in the prompt, tools or model.' },
+  { type: 'token_ceiling', name: 'Output hitting a token ceiling', family: 'structural', category: 'reliability', severity: 'high', catches: 'Replies are cut off at the maximum output length', runsOn: 'Model steps',
+    why: "'{group}' stops at the output limit, so answers end mid-sentence.", fix: 'Raise the limit or ask for a shorter answer.' },
+  { type: 'serial_tool_calls', name: 'Independent tool calls run in series', family: 'structural', category: 'performance', severity: 'low', catches: 'Tool calls that do not depend on each other run one after another', runsOn: 'Tool steps',
+    why: "'{group}' waits for each tool in turn.", fix: 'Run independent tool calls together.' },
+  { type: 'repeated_tool_args', name: 'Same tool, same arguments, repeatedly', family: 'structural', category: 'reliability', severity: 'medium', catches: 'A tool is called again and again with identical arguments', runsOn: 'Tool steps',
+    why: "'{step}' was called with the same arguments several times in one run.", fix: 'Cache the result or stop the agent re-asking.' },
+  { type: 'retry_storm', name: 'Retry storm on a failing tool', family: 'structural', category: 'reliability', severity: 'high', catches: 'A failing tool is retried many times before the run gives up', runsOn: 'Tool steps',
+    why: "'{step}' failed and was retried repeatedly.", fix: 'Cap retries and back off between them.' },
+  { type: 'secrets_in_args', name: 'Secret passed in a tool argument', family: 'policy', category: 'security', severity: 'high', catches: 'A key or password appears in the arguments of a tool call', runsOn: 'Tool steps',
+    why: "A tool call to '{step}' carried a secret.", fix: 'Read secrets inside the tool, not from the model.' },
+  { type: 'unbounded_loop', name: 'Agent loops without progress', family: 'structural', category: 'reliability', severity: 'high', catches: 'The agent repeats the same steps without moving toward an answer', runsOn: 'Finished runs',
+    why: "'{group}' repeated the same steps more than the allowed number of times.", fix: 'Add a step limit and a stop condition.' },
+];
+
+/** The rule detectors. runtime_failure and pii_exposure carry the findings counted from the runs; the rest have found nothing. */
+export function demoKytteRules(): { rules: KytteRule[] } {
+  const d = data();
+  const findingsOf = (type: string) => d.issues.find(i => i.detectors?.some(x => x.id === type))?.detectors?.find(x => x.id === type)?.flagged ?? 0;
+  const rules: KytteRule[] = RULE_SEEDS.map(r => ({
+    detector_type: r.type, name: r.name, family: r.family, category: r.category, severity: r.severity, catches: r.catches, description: r.catches,
+    thresholds: r.thresholds ?? [], scan_window_days: 7, findings: findingsOf(r.type), examined: d.traces.length, unit: 'run',
+    outcome: 'verdict', method: r.method ?? 'rule', active: true, suspended_until: null, suspended_reason: '', runs_on: r.runsOn,
+    finding_why: r.why, finding_fix: r.fix,
+  }));
+  return { rules };
 }
 
 const WINDOW_MS: Record<string, number> = { '1h': 36e5, '24h': DAY, '7d': 7 * DAY, '30d': 30 * DAY, '60d': 60 * DAY };

@@ -3,7 +3,7 @@
  * Kytte's own dashboard computes the same figures server-side; its API only exposes the raw
  * traces, spans and issues, so they are derived here from the most recent traces.
  */
-import type { KytteIssue, KytteSpan, KytteTrace, KytteDetector } from '../../../hooks/useKytte';
+import type { KytteIssue, KytteJudge, KytteRule, KytteSpan, KytteTrace, KytteDetector } from '../../../hooks/useKytte';
 
 export type TimeWindow = '24h' | '7d' | '30d' | '60d' | 'all';
 
@@ -274,4 +274,67 @@ export const detectorsFromIssues = (issues: KytteIssue[]): DetectorRow[] => {
     }
   }
   return [...seen.values()].sort((a, b) => (b.flagged ?? 0) - (a.flagged ?? 0) || a.name.localeCompare(b.name));
+};
+
+export interface CatalogueRow {
+  key: string;
+  name: string;
+  kind: 'judge' | 'rule';
+  category: string;
+  severity: string | null;
+  catches: string;
+  description: string | null;
+  /** What runs it: a judge's model (or "Unbound judge"), or "Kytte logic" / "Rule + model" for a rule. */
+  executor: string;
+  /** Findings so far: verdicts that flagged a step for a judge, findings for a rule. */
+  findings: number;
+  /** Verdicts written (judge) or items examined (rule); null when Kytte reports none. */
+  checked: number | null;
+  active: boolean;
+  suspended: boolean;
+  suspendedReason: string | null;
+  runsOn: string | null;
+  thresholds: { label: string; value: number }[];
+  questions: string[];
+  why: string | null;
+  fix: string | null;
+  /** The issue this detector raises, when it has one, so a row can open it. */
+  issueId: string | null;
+}
+
+/**
+ * The full detector catalogue as table rows: every judge and rule from /v2/judges and /v2/rules, each
+ * linked to the issue it raises (matched on the detector id the issues list carries). Judges first,
+ * then rules, most findings first within each.
+ */
+export const catalogueRows = (judges: KytteJudge[], rules: KytteRule[], issues: KytteIssue[], now = Date.now()): CatalogueRow[] => {
+  const issueByDetector = new Map<string, string>();
+  for (const i of issues) for (const d of i.detectors ?? []) if (!issueByDetector.has(d.id)) issueByDetector.set(d.id, i.id);
+
+  const judgeRows: CatalogueRow[] = judges.map(j => ({
+    key: `judge:${j.id}`, name: j.name, kind: 'judge', category: j.category || j.family || 'judge', severity: null,
+    catches: j.description ?? '', description: j.description ?? null,
+    executor: j.model || 'Unbound judge',
+    findings: j.usage?.errors ?? 0, checked: j.usage?.total ?? null,
+    active: j.active, suspended: false, suspendedReason: null, runsOn: null, thresholds: [],
+    questions: j.decision_questions ?? [], why: null, fix: null,
+    issueId: issueByDetector.get(j.id) ?? null,
+  }));
+
+  const ruleRows: CatalogueRow[] = rules.map(r => {
+    const until = parseTs(r.suspended_until);
+    return {
+      key: `rule:${r.detector_type}`, name: r.name, kind: 'rule', category: r.category || r.family || 'rule', severity: r.severity ?? null,
+      catches: r.catches ?? r.description ?? '', description: r.description ?? null,
+      executor: r.method === 'rule_model' ? 'Rule + model' : 'Kytte logic',
+      findings: r.findings ?? 0, checked: r.examined ?? null,
+      active: r.active, suspended: until != null && until > now, suspendedReason: r.suspended_reason || null, runsOn: r.runs_on ?? null,
+      thresholds: (r.thresholds ?? []).map(t => ({ label: t.label || t.key, value: t.value })),
+      questions: [], why: r.finding_why ?? null, fix: r.finding_fix ?? null,
+      issueId: issueByDetector.get(r.detector_type) ?? null,
+    };
+  });
+
+  const byFindings = (a: CatalogueRow, b: CatalogueRow) => b.findings - a.findings || a.name.localeCompare(b.name);
+  return [...judgeRows.sort(byFindings), ...ruleRows.sort(byFindings)];
 };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { KytteIssue, KytteSpan, KytteTrace } from '../../../../hooks/useKytte';
+import type { KytteIssue, KytteJudge, KytteRule, KytteSpan, KytteTrace } from '../../../../hooks/useKytte';
 import {
-  dailySeries, detectorsFromIssues, facedIssue, failurePatterns, groupByAgent, inWindow, issueSummary,
+  catalogueRows, dailySeries, detectorsFromIssues, facedIssue, failurePatterns, groupByAgent, inWindow, issueSummary,
   modelBreakdown, parseTs, percentile, summarizeExecutions,
 } from '../kytteMetrics';
 
@@ -141,5 +141,53 @@ describe('issues and detectors', () => {
     const d = detectorsFromIssues(issues);
     expect(d.map(x => x.id)).toEqual(['runtime_failure', 'j1']);
     expect(d[0].issueId).toBe('rule_x');
+  });
+});
+
+describe('catalogueRows', () => {
+  const judge = (over: Partial<KytteJudge>): KytteJudge => ({ id: 'j1', name: 'Efficiency Judge', description: 'More steps than the job needed', category: 'behavioral', active: true, usage: { total: 40, errors: 3 }, ...over });
+  const rule = (over: Partial<KytteRule>): KytteRule => ({ detector_type: 'runtime_failure', name: 'Step failed at runtime', category: 'reliability', severity: 'high', catches: 'Step failed at runtime', findings: 2, examined: 10, method: 'rule', active: true, ...over });
+  const issues: KytteIssue[] = [
+    { id: 'rule_runtime_failure', title: 'Step failed', subtitle: null, category: null, detector: 'Rule', first_seen: null, last_seen: null,
+      detectors: [{ id: 'runtime_failure', name: 'Step failed at runtime', active: true, flagged: 2, judged: null }] },
+    { id: 'judge_j1', title: 'More steps', subtitle: null, category: null, detector: 'Unbound judge', first_seen: null, last_seen: null,
+      detectors: [{ id: 'j1', name: 'Efficiency Judge', active: true, flagged: 3, judged: 40 }] },
+  ];
+
+  it('lists judges first, then rules, most findings first, each linked to the issue it raises', () => {
+    const rows = catalogueRows(
+      [judge({}), judge({ id: 'j2', name: 'Relevance Judge', usage: { total: 40, errors: 9 } })],
+      [rule({ detector_type: 'bloated_prompt', name: 'Prompt repeats a block', findings: 0 }), rule({})],
+      issues);
+    expect(rows.map(r => r.name)).toEqual(['Relevance Judge', 'Efficiency Judge', 'Step failed at runtime', 'Prompt repeats a block']);
+    expect(rows.find(r => r.name === 'Efficiency Judge')).toMatchObject({ kind: 'judge', findings: 3, checked: 40, issueId: 'judge_j1', executor: 'Unbound judge' });
+    expect(rows.find(r => r.name === 'Step failed at runtime')).toMatchObject({ kind: 'rule', findings: 2, checked: 10, issueId: 'rule_runtime_failure', executor: 'Kytte logic', severity: 'high' });
+    expect(rows.find(r => r.name === 'Prompt repeats a block')!.issueId).toBeNull();
+    expect(rows.find(r => r.name === 'Relevance Judge')!.issueId).toBeNull();
+  });
+
+  it('names the executor: a pinned judge model, or a rule that also uses a model', () => {
+    const rows = catalogueRows([judge({ model: 'us.anthropic.claude-sonnet-4-6' })], [rule({ method: 'rule_model' })], []);
+    expect(rows[0].executor).toBe('us.anthropic.claude-sonnet-4-6');
+    expect(rows[1].executor).toBe('Rule + model');
+  });
+
+  it('treats a rule as suspended only while the suspension is in the future', () => {
+    const now = Date.parse('2026-12-04T12:00:00Z');
+    const rows = catalogueRows([], [
+      rule({ detector_type: 'a', name: 'A', suspended_until: '2026-12-05T00:00:00Z', suspended_reason: 'noisy' }),
+      rule({ detector_type: 'b', name: 'B', suspended_until: '2026-12-01T00:00:00Z' }),
+      rule({ detector_type: 'c', name: 'C', suspended_until: null }),
+    ], [], now);
+    const by = Object.fromEntries(rows.map(r => [r.name, r]));
+    expect(by.A).toMatchObject({ suspended: true, suspendedReason: 'noisy' });
+    expect(by.B.suspended).toBe(false);
+    expect(by.C.suspended).toBe(false);
+  });
+
+  it('carries thresholds and tolerates missing optional fields', () => {
+    const [row] = catalogueRows([], [rule({ thresholds: [{ key: 'min_samples', value: 20, label: 'Calls needed' }, { key: 'x', value: 1 }], findings: null, examined: null, catches: null, description: 'desc' })], []);
+    expect(row.thresholds).toEqual([{ label: 'Calls needed', value: 20 }, { label: 'x', value: 1 }]);
+    expect(row).toMatchObject({ findings: 0, checked: null, catches: 'desc' });
   });
 });

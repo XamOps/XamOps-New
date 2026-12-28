@@ -23,7 +23,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Read-only proxy to the Kytte agent-observability API (traces, spans, issues).
+ * Read-only proxy to the Kytte agent-observability API (traces, spans, issues, detectors).
  *
  * <p>The Kytte key is Xammer's own organisation key, so the data is Xammer's agent traffic, not a
  * customer's. {@link com.xammer.cloud.security.KytteAccess} decides who may read it: platform admins,
@@ -89,6 +89,18 @@ public class KytteController {
             return ResponseEntity.badRequest().build();
         }
         return forward("/v2/issues/" + id);
+    }
+
+    /** The judge detectors (built-in and custom), with their usage counts. */
+    @GetMapping("/judges")
+    public ResponseEntity<String> judges() {
+        return forward("/v2/judges");
+    }
+
+    /** The rule detectors, with their thresholds, findings and what each one decides. */
+    @GetMapping("/rules")
+    public ResponseEntity<String> rules() {
+        return forward("/v2/rules");
     }
 
     @GetMapping("/clusters")

@@ -33,6 +33,8 @@ describe.each(['ROLE_XAMOPS', 'ROLE_BILLOPS_ADMIN'] as const)('demo router: Kytt
     expect(traces.body.items.length).toBeGreaterThan(100);
     const id = traces.body.items[0].id;
     expect((await get(`/api/xamops/kytte/traces/${id}/spans?accountIds=demo-aws-001`)).body.items.length).toBeGreaterThan(1);
+    expect((await get('/api/xamops/kytte/judges?accountIds=demo-aws-001')).body.judges).toHaveLength(7);
+    expect((await get('/api/xamops/kytte/rules?accountIds=demo-aws-001')).body.rules.length).toBeGreaterThanOrEqual(10);
     const issues = await get('/api/xamops/kytte/issues?accountIds=demo-aws-001');
     expect(issues.body.issues.length).toBeGreaterThanOrEqual(8);
     expect((await get(`/api/xamops/kytte/issues/${issues.body.issues[0].id}`)).body.id).toBe(issues.body.issues[0].id);
@@ -75,6 +77,17 @@ describe('Agent Observability rendered on the demo data', () => {
     expect(failed).toBeTruthy();
     await user.click(failed!);
     expect(await screen.findByText('Timeline')).toBeInTheDocument();
+  });
+
+  it('shows the full detector catalogue, with a switched-off judge', async () => {
+    const user = userEvent.setup();
+    render(<AgentObservabilityTab />);
+    await screen.findByText('sre_agent_useast');
+    await user.click(await screen.findByRole('tab', { name: /Detectors/ }));
+    const judge = (await screen.findByText('Customer Outcome Judge', { selector: 'p' })).closest('tr')!;
+    expect(within(judge).getByText('Off')).toBeInTheDocument();
+    expect(within(judge.closest('table')!).getByText('Prompt repeats a block verbatim', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument();
   });
 
   it('shows issues in several fix states and a populated clustering view', async () => {

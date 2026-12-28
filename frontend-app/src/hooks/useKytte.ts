@@ -104,6 +104,48 @@ export interface KytteIssue {
   solved?: boolean;
 }
 
+/** A judge detector from /v2/judges (only the fields the Detectors view reads). */
+export interface KytteJudge {
+  id: string;
+  name: string;
+  description?: string | null;
+  family?: string | null;
+  category?: string | null;
+  tier?: number | null;
+  model?: string | null;
+  is_builtin?: boolean;
+  active: boolean;
+  created_at?: string | null;
+  decision_questions?: string[] | null;
+  /** errors = verdicts that flagged a step; total = verdicts written. */
+  usage?: { total?: number; errors?: number; safe?: number; abstain?: number; last_flagged?: string | null } | null;
+}
+
+/** A rule detector from /v2/rules (only the fields the Detectors view reads). */
+export interface KytteRule {
+  detector_type: string;
+  name: string;
+  family?: string | null;
+  category?: string | null;
+  severity?: string | null;
+  catches?: string | null;
+  limits?: string | null;
+  description?: string | null;
+  thresholds?: { key: string; value: number; label?: string }[] | null;
+  scan_window_days?: number | null;
+  findings?: number | null;
+  examined?: number | null;
+  unit?: string | null;
+  outcome?: string | null;
+  method?: string | null;
+  active: boolean;
+  suspended_until?: string | null;
+  suspended_reason?: string | null;
+  runs_on?: string | null;
+  finding_why?: string | null;
+  finding_fix?: string | null;
+}
+
 /** Kytte's clusters shape is not documented and has only been seen empty; rendered defensively. */
 export type KytteCluster = Record<string, unknown>;
 
@@ -227,6 +269,16 @@ export async function fetchIssue(id: string): Promise<KytteIssue> {
   const { status, body } = await getJson<KytteIssue>(`/issues/${encodeURIComponent(id)}`);
   if (status !== 200 || !body) throw new Error(`issue ${status}`);
   return body;
+}
+
+/** The full detector catalogue: every judge and rule, not only the ones attached to an issue. */
+export async function fetchDetectorCatalogue(): Promise<{ judges: KytteJudge[]; rules: KytteRule[] }> {
+  const [j, r] = await Promise.all([
+    getJson<{ judges: KytteJudge[] }>('/judges'),
+    getJson<{ rules: KytteRule[] }>('/rules'),
+  ]);
+  if (j.status !== 200 || r.status !== 200 || !j.body || !r.body) throw new Error(`detectors ${j.status}/${r.status}`);
+  return { judges: j.body.judges ?? [], rules: r.body.rules ?? [] };
 }
 
 export type KytteClusterView = 'approach' | 'results' | 'answer';

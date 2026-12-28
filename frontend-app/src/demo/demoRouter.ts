@@ -137,6 +137,8 @@ function routeKytte(url: string): Response {
     const found = kytte.demoKytteSpans(spans[1]);
     return found ? makeResponse(found) : makeResponse({ error: 'not_found' }, 404);
   }
+  if (path === '/judges') return makeResponse(kytte.demoKytteJudges());
+  if (path === '/rules') return makeResponse(kytte.demoKytteRules());
   if (path === '/issues') return makeResponse(kytte.demoKytteIssues());
   const issue = /^\/issues\/([A-Za-z0-9_-]{1,80})$/.exec(path);
   if (issue) {
