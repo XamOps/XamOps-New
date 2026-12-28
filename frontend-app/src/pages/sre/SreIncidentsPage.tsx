@@ -7,7 +7,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useIncident, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { actionError, fetchSreIncidents, incidentAction, isInProgress, SreIncident, SreIncidentList, SreIncidentVerb } from './sreApi';
 import { confirmResolve, HostList } from './SreActions';
-import { InvestigationBadge, Pill, severityClass, StateChip } from './SreBits';
+import { TonePill } from '../../components/XamPulse/ui/ui';
+import { InvestigationBadge, severityTone, StateChip } from './SreBits';
 import { ACTIVE_STATES, ageText } from './sreModel';
 import { FoldedTimeline } from './SreTimeline';
 import { RESPOND_INCIDENTS_TITLE } from '../../constants/xampulseNav';
@@ -185,7 +186,7 @@ const SreIncidentsPage: React.FC = () => {
                       className={`cursor-pointer border-b last:border-b-0 ${line} ${dark ? 'hover:bg-[rgba(255,255,255,0.04)]' : 'hover:bg-[rgba(0,0,0,0.02)]'}`}
                     >
                       <td className="px-4 py-3 align-top">
-                        <Pill className={severityClass(incident.severity, dark)}>{incident.severity}</Pill>
+                        <TonePill tone={severityTone(incident.severity)}>{incident.severity}</TonePill>
                       </td>
                       <td className={`px-4 py-3 align-top ${ink}`}>
                         <div className="font-medium">{incident.title}</div>

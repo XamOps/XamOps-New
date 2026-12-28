@@ -301,6 +301,9 @@
 .xp-t-xs { font-size: var(--xp-fs-xs); }
 .xp-t-sm { font-size: var(--xp-fs-sm); }
 .xp-t-md { font-size: var(--xp-fs-md); }
+/* Status words outside a chip (SRE investigation state): green done, red failed. Amber is .xp-warn-text. */
+.xp-ok-text { color: var(--xp-ok); }
+.xp-crit-text { color: var(--xp-crit); }
 .xp-table__detail td { height: auto; white-space: normal; padding: var(--xp-s3) 12px; }
 /* Progress steps: done in green, the current step ink-bordered, a step that is not available yet dashed and muted. */
 .xp-progress { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--xp-s2); }

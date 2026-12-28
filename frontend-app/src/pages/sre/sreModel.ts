@@ -4,13 +4,13 @@ import { isInProgress, SreIncident, SreInvestigation } from './sreApi';
 /** The list's default filter: every incident that still needs someone (sent as one comma-separated state). */
 export const ACTIVE_STATES = 'OPEN,ACKED,SNOOZED';
 
-export type ChipTone = 'red' | 'blue' | 'green' | 'amber' | 'grey';
+export type ChipTone = 'red' | 'green' | 'amber' | 'grey';
 
-/** One chip per state: red open, blue acknowledged, green resolved, amber snoozed, grey no data. */
+/** One chip per state: red open, amber acknowledged or snoozed (still needs attention), green resolved, grey no data. */
 export const stateChip = (state: string | null | undefined): { label: string; tone: ChipTone } => {
   switch ((state || '').toUpperCase()) {
     case 'OPEN': return { label: 'Open', tone: 'red' };
-    case 'ACKED': return { label: 'Acknowledged', tone: 'blue' };
+    case 'ACKED': return { label: 'Acknowledged', tone: 'amber' };
     case 'RESOLVED': return { label: 'Resolved', tone: 'green' };
     case 'SNOOZED': return { label: 'Snoozed', tone: 'amber' };
     default: return { label: 'No data', tone: 'grey' };

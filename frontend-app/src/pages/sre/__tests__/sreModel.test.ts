@@ -21,7 +21,8 @@ describe('sreModel', () => {
 
   it('gives each state one chip', () => {
     expect(stateChip('OPEN')).toEqual({ label: 'Open', tone: 'red' });
-    expect(stateChip('ACKED')).toEqual({ label: 'Acknowledged', tone: 'blue' });
+    // Amber, not blue: blue is not one of the four status meanings, and an acknowledged incident still needs attention.
+    expect(stateChip('ACKED')).toEqual({ label: 'Acknowledged', tone: 'amber' });
     expect(stateChip('RESOLVED')).toEqual({ label: 'Resolved', tone: 'green' });
     expect(stateChip('SNOOZED')).toEqual({ label: 'Snoozed', tone: 'amber' });
     expect(stateChip('')).toEqual({ label: 'No data', tone: 'grey' });

@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTheme } from '../../contexts/ThemeContext';
 import { fetchSreIncident, investigateAgain, isInProgress, SreIncident, SreInvestigation } from './sreApi';
-import { formatTime, Pill, severityClass, StateChip } from './SreBits';
+import { TonePill } from '../../components/XamPulse/ui/ui';
+import { formatTime, severityTone, StateChip } from './SreBits';
 import { serviceName } from '../../components/XamAI/agentTrace';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
 import { useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
@@ -124,7 +125,7 @@ const SreIncidentDetailPage: React.FC = () => {
 
       <header className={`rounded-xl border p-5 ${card}`} data-testid="sre-incident-header">
         <div className="flex flex-wrap items-center gap-2">
-          <Pill className={severityClass(incident.severity, dark)}>{incident.severity}</Pill>
+          <TonePill tone={severityTone(incident.severity)}>{incident.severity}</TonePill>
           <StateChip state={incident.state} dark={dark} />
         </div>
         <h1 className={`mt-2 text-[18px] font-semibold ${ink}`}>{incident.title}</h1>
