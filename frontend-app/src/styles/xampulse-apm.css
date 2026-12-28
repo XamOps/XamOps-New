@@ -10,7 +10,7 @@
 .xp-apm-map .xp-graph__canvas { height: 380px; }
 
 .xp-apm-share { display: inline-block; width: 70px; height: 6px; margin-right: 6px; border-radius: 3px; background: var(--xp-surface2); vertical-align: middle; overflow: hidden; }
-.xp-apm-share > span { display: block; height: 100%; background: var(--xp-accent); border-radius: 3px; }
+.xp-apm-share > span { display: block; height: 100%; background: var(--xp-muted); border-radius: 3px; }
 
 .xp-apm-hosts { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .xp-apm-help p { margin: 0 0 8px; }

@@ -107,7 +107,7 @@ export const OnboardingWizard: React.FC<{ account: XpAccountRef; onPlanned: (p: 
             const r = state.regions[region];
             const inRegion = items.filter((i) => i.region === region);
             return (
-              <fieldset key={region} style={{ border: '1px solid var(--xp-border)', borderRadius: 10, marginBottom: 12, padding: 12 }}>
+              <fieldset key={region} style={{ border: '1px solid var(--xp-border)', borderRadius: 'var(--xp-radius)', marginBottom: 12, padding: 12 }}>
                 <legend style={{ padding: '0 6px', fontWeight: 700 }}>{region} <span className="xp-muted">({inRegion.length} instances)</span></legend>
                 <div className="xp-seg" role="group" aria-label={`Targeting for ${region}`} style={{ marginBottom: 8 }}>
                   {([['INSTANCES', 'Pick instances'], ['ALL_MANAGED', 'All managed'], ['TAG', 'By tag']] as [XpTargetMode, string][]).map(([m, l]) => <button key={m} type="button" aria-pressed={r.mode === m} onClick={() => setRegion(region, { mode: m })}>{l}</button>)}

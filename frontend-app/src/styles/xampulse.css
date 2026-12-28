@@ -309,9 +309,22 @@
 /* SRE incident pages: the page fills the app's content column; the list table keeps its columns and scrolls at narrow widths. */
 .xp-sre { flex: 1; min-width: 0; }
 .xp-sre-ai { display: inline-flex; align-items: center; gap: 6px; }
-.xp-sre-table { min-width: 880px; }
+.xp-sre .xp-seg { align-self: flex-start; }
+/* Fixed layout so the row actions stay inside the card at desktop widths: fixed columns hold chips, owner, account
+   and actions; Incident takes the rest, its title wraps to two lines and other long text ends in an ellipsis. Actions wrap to a second line. */
+.xp-sre-table { table-layout: fixed; width: 100%; min-width: 1060px; }
+.xp-sre-table th:nth-child(2) { width: 108px; }
+.xp-sre-table th:nth-child(3) { width: 152px; }
+.xp-sre-table th:nth-child(4) { width: 150px; }
+.xp-sre-table th:nth-child(5) { width: 136px; }
+.xp-sre-table th:nth-child(6) { width: 17%; }
+.xp-sre-table th:nth-child(7) { width: 204px; }
 .xp-sre-table td { vertical-align: top; padding-block: 8px; }
+.xp-sre-table td:nth-child(4), .xp-sre-table td:nth-child(5) { overflow: hidden; text-overflow: ellipsis; }
 .xp-sre-table .xp-cell-sub .xp-t-sm { font-size: inherit; }
+.xp-sre-table td:first-child .xp-cell-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; max-width: none; white-space: normal; }
+.xp-sre-table td.xp-sre-table__actions { white-space: normal; padding-bottom: 4px; }
+.xp-sre-table__actions .xp-btn { margin-bottom: 4px; }
 .xp-sre-table__actions .xp-btn + .xp-btn { margin-left: var(--xp-s2); }
 .xp-sre__back { align-self: flex-start; }
 .xp-sre__title { margin-top: var(--xp-s2); }
@@ -703,6 +716,7 @@
 .xp-pagination__page[aria-current='page'] { background: var(--xp-text); border-color: var(--xp-text); color: var(--xp-bg); }
 .xp-pagination__gap { padding: 0 2px; }
 .xp-cell-sub--wrap { max-width: 300px; white-space: normal; line-height: 1.35; }
+.xp-cell-sub.xp-cell-clamp { display: -webkit-box; }
 .xp-lane--button { width: 100%; color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .xp-lane--button:hover { border-color: var(--xp-border); background: var(--xp-hover); }
 .xp-peer-values { margin-top: 5px; font-weight: 400; color: var(--xp-muted); font-size: var(--xp-fs-xs); }
@@ -771,6 +785,8 @@
 .xp-root, .xp-root * { scrollbar-width: none; -ms-overflow-style: none; }
 .xp-root::-webkit-scrollbar, .xp-root *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .main-content-scroll:has(.xp-root) { scrollbar-width: none; -ms-overflow-style: none; }
+/* Wide tables keep a thin horizontal scrollbar so columns past the card edge are discoverable. */
+.xp-root .xp-table-wrap { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--xp-text) 28%, transparent) transparent; }
 .main-content-scroll:has(.xp-root)::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
 /* ---- Infrastructure visibility and coverage ---- */
