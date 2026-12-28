@@ -7,7 +7,7 @@ import { isXpDemo } from '../../api/xampulseApi';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
 import { useAlertRecipients, useChannels, useHostNames, useIncident, useIncidents, useRules, useSilences } from '../../hooks/xampulse/useXamPulseQueries';
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
-import { Card, EmptyState, ErrorState, SkeletonBlock, friendlyError, TonePill, PageHead } from '../../components/XamPulse/ui/ui';
+import { Card, EmptyState, ErrorState, SkeletonBlock, friendlyError, TonePill, PageHead, INCIDENT_STATE_TONE } from '../../components/XamPulse/ui/ui';
 import { PredefinedAlerts } from '../../components/XamPulse/alerts/PredefinedAlerts';
 import { ApplicationAlerts } from '../../components/XamPulse/alerts/ApplicationAlerts';
 import { RuleEditor, blankRule } from '../../components/XamPulse/alerts/RuleEditor';
@@ -78,7 +78,7 @@ export const IncidentsView: React.FC = () => {
       <div className="xp-row">
         <TonePill tone={SEV_PILL[i.severity] as 'crit' | 'warn' | 'info'} live={i.state === 'OPEN' && (i.severity === 'CRITICAL' || i.severity === 'HIGH')}>{i.severity}</TonePill>
         <span className="xp-item__title">{i.title}</span>
-        <span className="xp-pill xp-pill--nodata">{i.state}</span>
+        <TonePill tone={INCIDENT_STATE_TONE[i.state] ?? 'nodata'}>{i.state}</TonePill>
         <span className="xp-spacer" />
         <span className="xp-item__meta">opened <span className="xp-mono">{formatAgo(i.openedAt)}</span></span>
       </div>
@@ -126,7 +126,7 @@ export const IncidentsView: React.FC = () => {
                 {renderIncident(linkedIncident.data!)}
               </section>
             )}
-            <p className="xp-muted" style={{ fontSize: 12, margin: '0 0 8px' }}>All incidents for the selected accounts, newest first, whatever the time range: the same list as <Link to={SRE_INCIDENTS_PATH}>{RESPOND_INCIDENTS_TITLE}</Link>, where XamAI's investigation of each one is shown.</p>
+            <p className="xp-muted xp-t-sm" style={{ margin: '0 0 8px' }}>All incidents for the selected accounts, newest first, whatever the time range: the same list as <Link to={SRE_INCIDENTS_PATH}>{RESPOND_INCIDENTS_TITLE}</Link>, where XamAI's investigation of each one is shown.</p>
             {act.error && <ErrorState error={act.error} compact />}
             {pageItems.length > 0
               ? <div className="xp-grid">{pageItems.map(renderIncident)}</div>
@@ -182,9 +182,9 @@ const RulesView: React.FC<{ initialPrefill: Partial<XpAlertRule['condition']> | 
       {email.error && <p className="xp-err" role="alert">{friendlyError(email.error)}</p>}
       {!editing && <PredefinedAlerts emailTo={emailTo} />}
       {!editing && <ApplicationAlerts emailTo={emailTo} />}
-      <h3 style={{ margin: '16px 0 8px', fontSize: 14 }}>Your rules</h3>
+      <Card title="Your rules">
       <QueryBoundary query={rules} skeleton={<SkeletonBlock height={200} />}>
-        {(list) => list.length === 0 ? <Card><EmptyState title="No alert rules yet" body="Start with a rule for high CPU or a host that stops reporting." action={<button type="button" className="xp-btn xp-btn--primary" onClick={() => setEditing(blankRule(accountId))}>Create a rule</button>} /></Card> : (
+        {(list) => list.length === 0 ? <EmptyState title="No alert rules yet" body="Start with a rule for high CPU or a host that stops reporting." action={<button type="button" className="xp-btn" onClick={() => setEditing(blankRule(accountId))}>Create a rule</button>} /> : (
           <div className="xp-table-wrap"><table className="xp-table">
             <caption className="xp-sr">Alert rules</caption>
             <thead><tr><th scope="col">Rule</th><th scope="col">What it does</th><th scope="col">Severity</th><th scope="col">Enabled</th><th scope="col">Email</th><th scope="col"><span className="xp-sr">Actions</span></th></tr></thead>
@@ -217,6 +217,7 @@ const RulesView: React.FC<{ initialPrefill: Partial<XpAlertRule['condition']> | 
           </table></div>
         )}
       </QueryBoundary>
+      </Card>
       {!editing && <div><button type="button" className="xp-btn xp-btn--primary" onClick={() => setEditing(blankRule(accountId))}>New rule</button></div>}
     </>
   );
@@ -295,7 +296,7 @@ const ChannelsView: React.FC<{ admin: boolean }> = ({ admin }) => {
             <div className="xp-field"><label htmlFor="c-name">Name</label><input id="c-name" className="xp-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
             <div className="xp-field" style={{ flex: 1 }}><label htmlFor="c-val">{form.kind === 'EMAIL' ? 'Email addresses' : 'Webhook URL (https)'}</label>
               <input id="c-val" className="xp-input xp-input--mono" type={form.kind === 'EMAIL' ? 'text' : 'password'} autoComplete="off" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} placeholder={form.kind === 'EMAIL' ? 'oncall@example.com' : 'https://hooks.example.com/...'} />
-              <span className="xp-muted" style={{ fontSize: 12 }}>Saved addresses are write-only. After saving you will only see a masked version.</span></div>
+              <span className="xp-muted xp-t-sm">Saved addresses are write-only. After saving you will only see a masked version.</span></div>
             <button type="button" className="xp-btn xp-btn--primary" style={{ alignSelf: 'flex-end' }} disabled={!form.name.trim() || !form.value.trim() || create.isPending} onClick={() => create.mutate()}>Add</button>
           </div>
           {create.error && <p className="xp-err" role="alert">{friendlyError(create.error)}</p>}

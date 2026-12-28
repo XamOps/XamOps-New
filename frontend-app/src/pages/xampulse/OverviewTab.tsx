@@ -71,7 +71,7 @@ export const EstateStatus: React.FC<{ overview: XpOverview; accountLabel: string
           </span>
         )}
         {reasons.length > 0 && (
-          <ul className="xp-muted" style={{ fontSize: 12, margin: '4px 0 0', paddingLeft: 16 }} aria-label="Why this score">
+          <ul className="xp-muted xp-t-sm" style={{ margin: '4px 0 0', paddingLeft: 16 }} aria-label="Why this score">
             {reasons.map((r) => <li key={r}>{r}</li>)}
           </ul>
         )}
@@ -124,7 +124,7 @@ const AttentionList: React.FC<{ items: XpAttentionItem[]; accountName: (id: numb
           <p className="xp-item__body">{item.detail}</p>
           <div className="xp-location"><strong>Impact:</strong> {accountName(item.accountId)}{item.instanceId ? ` · ${item.instanceId}` : ' · account-wide'}</div>
           <div className="xp-item__actions">
-            {item.instanceId && <Link className="xp-btn xp-btn--primary xp-btn--sm" to={ctx.link(xamPulseHostPath(item.instanceId, item.accountId))}>Investigate host <ArrowUpRight size={12} aria-hidden="true" /></Link>}
+            {item.instanceId && <Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulseHostPath(item.instanceId, item.accountId))}>Investigate host <ArrowUpRight size={12} aria-hidden="true" /></Link>}
             {item.evidence.map((evidence) => <Link key={`${evidence.kind}-${evidence.label}`} className="xp-btn xp-btn--sm" to={ctx.link(scopedEvidencePath(evidence.deepLink, item.accountId))}>{evidence.label}</Link>)}
           </div>
         </li>
@@ -146,7 +146,7 @@ export const AttentionFeed: React.FC<{ items: XpAttentionItem[]; accountName: (i
       {items.length > shown.length && (
         <div className="xp-row" style={{ marginTop: 10, gap: 10 }}>
           <button type="button" className="xp-btn xp-btn--sm" onClick={() => setPanel(true)}>View all {items.length}</button>
-          <span className="xp-muted" style={{ fontSize: 12 }}>Showing the worst {shown.length} of {items.length}</span>
+          <span className="xp-muted xp-t-sm">Showing the worst {shown.length} of {items.length}</span>
         </div>
       )}
       {panel && (

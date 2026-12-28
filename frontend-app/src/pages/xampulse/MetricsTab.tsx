@@ -157,7 +157,7 @@ const MetricsTab: React.FC = () => {
             {entry(r.metric) && <span className="xp-status-line">{entry(r.metric)!.kind.toLowerCase()} · {entry(r.metric)!.unit || 'unitless'}</span>}
             <label className="xp-sr" htmlFor={`xp-a-${r.id}`}>Aggregation {i + 1}</label>
             <select id={`xp-a-${r.id}`} className="xp-select" value={r.agg} onChange={(e) => update(r.id, { agg: e.target.value as XpAgg })}>{AGGS.map((a) => <option key={a} value={a}>{a}</option>)}</select>
-            <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize: 12.5, color: 'var(--xp-text2)' }}><input type="checkbox" checked={r.byHost} onChange={(e) => update(r.id, { byHost: e.target.checked })} />One line per host</label>
+            <label className="xp-t-sm" style={{ display: 'flex', gap: 7, alignItems: 'center', color: 'var(--xp-text2)' }}><input type="checkbox" checked={r.byHost} onChange={(e) => update(r.id, { byHost: e.target.checked })} />One line per host</label>
             <label className="xp-sr" htmlFor={`xp-f-${r.id}`}>Filters {i + 1}</label>
             <input id={`xp-f-${r.id}`} className="xp-input xp-input--mono" value={r.filter} onChange={(e) => update(r.id, { filter: e.target.value })} placeholder="state=steal, mountpoint=/var" style={{ minWidth: 220 }} />
             <label className="xp-sr" htmlFor={`xp-s-${r.id}`}>Split by {i + 1}</label>
@@ -169,7 +169,7 @@ const MetricsTab: React.FC = () => {
             {(() => {
               const k = mixedPartition(entry(r.metric)?.labelKeys, r);
               return k ? (
-                <div className="xp-banner xp-banner--warn" role="status" style={{ flexBasis: '100%', marginTop: 4, fontSize: 12.5 }}>
+                <div className="xp-banner xp-banner--warn" role="status" style={{ flexBasis: '100%', marginTop: 4 }}>
                   {r.metric.trim()} has a separate series per {k}. Combined into one line they give a number that means nothing (for CPU it is always about 1/8).{' '}
                   <button type="button" className="xp-btn xp-btn--sm" onClick={() => update(r.id, { splitBy: k })}>Split by {k}</button>{' '}
                   or filter one value, e.g. <code className="xp-mono">{k}={k === 'state' ? 'user' : 'receive'}</code>.

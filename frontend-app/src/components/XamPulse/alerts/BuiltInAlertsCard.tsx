@@ -27,7 +27,7 @@ const ThresholdInput: React.FC<{ a: XpPredefinedAlert; saving: boolean; onSave: 
         onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setDraft(null); }} />
       <span className="xp-muted">{a.unit}</span>
       {changed && <button type="button" className="xp-btn xp-btn--sm xp-btn--primary" disabled={saving} onClick={save}>Save</button>}
-      {draft != null && !valid && <span className="xp-err" role="alert" style={{ fontSize: 12 }}>{a.min}–{a.max} {a.unit}</span>}
+      {draft != null && !valid && <span className="xp-err xp-t-sm" role="alert">{a.min}–{a.max} {a.unit}</span>}
     </span>
   );
 };
@@ -61,19 +61,22 @@ export const BuiltInAlertsCard: React.FC<{
     ? `the ${recipientSummary(a.emailRecipients)} chosen for this alert` : emailTo ?? 'the alert email');
   return (
     <Card title={title} id={id} actions={<span className="xp-hint">{hint}</span>}>
-      {intro != null && <p className="xp-muted" style={{ margin: '0 0 10px', fontSize: 12.5 }}>{intro}</p>}
+      {intro != null && <p className="xp-muted xp-t-sm" style={{ margin: '0 0 10px' }}>{intro}</p>}
       {(update.error || reset.error) && <p className="xp-err" role="alert">{friendlyError((update.error ?? reset.error)!)}</p>}
       <QueryBoundary query={q} skeleton={<SkeletonBlock height={160} label={`Loading ${title.toLowerCase()}`} />}>
         {(list) => (
-          <div className="xp-table-wrap"><table className="xp-table">
+          <div className="xp-table-wrap"><table className="xp-table xp-table--rules">
             <caption className="xp-sr">{title}, with this account's settings</caption>
+            {/* Same widths in every built-in alerts table, so the stacked Built-in and App-down columns line up. */}
+            <colgroup><col />{multi && <col className="xp-col-account" />}<col className="xp-col-sev" /><col className="xp-col-threshold" />
+              <col className="xp-col-switch" /><col className="xp-col-email" /><col className="xp-col-actions" /></colgroup>
             <thead><tr><th scope="col">Alert</th>{multi && <th scope="col">Account</th>}<th scope="col">Severity</th><th scope="col">Threshold</th>
               <th scope="col">Enabled</th><th scope="col">Email</th><th scope="col"><span className="xp-sr">Actions</span></th></tr></thead>
             <tbody>{list.map((a) => (
               <tr key={keyOf(a)}>
-                <td style={{ whiteSpace: 'normal', maxWidth: 460 }}>
+                <td>
                   <span className="xp-cell-name">{a.title}</span>{tag?.(a)}{a.customized && <> <TonePill tone="info">changed</TonePill></>}
-                  <span className="xp-cell-sub xp-cell-sub--wrap">{a.description}</span>
+                  <span className="xp-cell-clamp xp-t-sm xp-muted" title={a.description}>{a.description}</span>
                 </td>
                 {multi && <td className="xp-muted">{a.accountId}</td>}
                 <td><TonePill tone={tone(a.severity)}>{a.severity}</TonePill></td>

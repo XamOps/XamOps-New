@@ -70,7 +70,7 @@ export const UsagePanel: React.FC<{ u: XpUsage }> = ({ u }) => {
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
           {u.bySource.map((s) => (
             <li key={s.source}>
-              <div className="xp-row" style={{ marginBottom: 6, fontSize: 12.5 }}><span className="xp-mono" style={{ color: 'var(--xp-text2)' }}>{s.source}</span><span className="xp-spacer" /><span className="xp-legend__v">{formatBytes(s.bytes)} · {s.pct.toFixed(1)}%</span></div>
+              <div className="xp-row xp-t-sm" style={{ marginBottom: 6 }}><span className="xp-mono" style={{ color: 'var(--xp-text2)' }}>{s.source}</span><span className="xp-spacer" /><span className="xp-legend__v">{formatBytes(s.bytes)} · {s.pct.toFixed(1)}%</span></div>
               <div className="xp-bar" style={{ width: '100%', marginRight: 0 }} role="img" aria-label={`${s.source} ${s.pct.toFixed(1)} percent`}><i style={{ width: `${s.pct}%` }} /></div>
             </li>
           ))}
@@ -110,8 +110,8 @@ const InsightsTab: React.FC = () => {
                     <div className="xp-item__head"><TonePill tone={SEV_PILL[i.severity] as 'crit' | 'warn' | 'info'}>{KIND_LABEL[i.kind]}</TonePill><span className="xp-item__title">{i.title}</span><span className="xp-spacer" /><span className="xp-item__meta"><span className="xp-mono">{formatAgo(i.asOf)}</span> · confidence {i.confidence.toLowerCase()}</span></div>
                     <p className="xp-item__body">{i.body}</p>
                     <div className="xp-location">Account {i.accountId}{i.instanceId ? ` · host ${i.instanceId}` : ' · account-wide'} · as of {formatAgo(i.asOf)}</div>
-                    {i.kind === 'COST' && <p className="xp-muted" style={{ margin: '-4px 0 10px', fontSize: 11.5 }}>Suggestion only. XamPulse never drops your logs on its own.</p>}
-                    <div className="xp-item__actions">{i.instanceId && <Link className="xp-btn xp-btn--primary xp-btn--sm" to={ctx.link(xamPulseHostPath(i.instanceId, i.accountId))}>Open host</Link>}{i.evidence.map((ev) => <Link key={ev.label} className="xp-btn xp-btn--sm" to={ctx.link(scopedEvidencePath(ev.deepLink, i.accountId))}>{ev.label}</Link>)}</div>
+                    {i.kind === 'COST' && <p className="xp-muted xp-t-sm" style={{ margin: '-4px 0 10px' }}>Suggestion only. XamPulse never drops your logs on its own.</p>}
+                    <div className="xp-item__actions">{i.instanceId && <Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulseHostPath(i.instanceId, i.accountId))}>Open host</Link>}{i.evidence.map((ev) => <Link key={ev.label} className="xp-btn xp-btn--sm" to={ctx.link(scopedEvidencePath(ev.deepLink, i.accountId))}>{ev.label}</Link>)}</div>
                   </li>
                 ))}
               </ul>

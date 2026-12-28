@@ -283,6 +283,15 @@
 .xp-level-note { font-family: inherit; font-size: var(--xp-fs-sm); max-width: 260px; white-space: normal; }
 .xp-level-confirm { display: grid; gap: 6px; max-width: 280px; font-size: var(--xp-fs-sm); }
 .xp-num { text-align: right; }
+/* Built-in and App-down alert tables: fixed columns, so the two stacked tables line up. The first column takes the rest. */
+.xp-table--rules { table-layout: fixed; min-width: 820px; }
+.xp-table--rules td:first-child { white-space: normal; padding-block: 8px; }
+.xp-table--rules .xp-col-account { width: 96px; }
+.xp-table--rules .xp-col-sev { width: 112px; }
+.xp-table--rules .xp-col-threshold { width: 184px; }
+.xp-table--rules .xp-col-switch { width: 84px; }
+.xp-table--rules .xp-col-email { width: 176px; }
+.xp-table--rules .xp-col-actions { width: 88px; }
 /* Utilities shared by XamPulse and SRE pages. */
 .xp-link { color: var(--xp-link); text-decoration: underline; text-underline-offset: 2px; }
 .xp-cell-clip { display: block; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
