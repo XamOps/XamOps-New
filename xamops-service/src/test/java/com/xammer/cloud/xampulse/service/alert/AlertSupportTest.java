@@ -266,14 +266,31 @@ class AlertSupportTest {
     @Test
     void incidentsGroupBySharedInstanceThenBySameRuleWithinTenMinutes() {
         IncidentCorrelator c = new IncidentCorrelator();
-        var a = new IncidentCorrelator.OpenIncident(1, List.of("i-1"), List.of(10L), now.minus(Duration.ofHours(2)));
+        // Was 2 hours old ("same instance, however old"); same-instance joins are now boxed to 60 minutes of activity.
+        var a = new IncidentCorrelator.OpenIncident(1, List.of("i-1"), List.of(10L), now.minus(Duration.ofMinutes(50)));
         var b = new IncidentCorrelator.OpenIncident(2, List.of("i-2"), List.of(20L), now.minus(Duration.ofMinutes(5)));
         assertEquals(1, c.pick(List.of(b, a), "i-1", 99L, now).orElseThrow().id(), "same instance beats recency");
+        var stale = new IncidentCorrelator.OpenIncident(3, List.of("i-1"), List.of(10L), now.minus(Duration.ofHours(2)));
+        assertTrue(c.pick(List.of(stale), "i-1", 99L, now).isEmpty(), "a same-instance incident quiet for 2 hours no longer absorbs a new firing");
         assertEquals(2, c.pick(List.of(a, b), "i-3", 20L, now).orElseThrow().id(), "same rule firing on another host joins");
         assertTrue(c.pick(List.of(a, b), "i-3", 30L, now).isEmpty(), "a different rule on an unrelated host opens its own incident");
         assertTrue(c.pick(List.of(a), "i-3", 10L, now).isEmpty(), "same rule but the incident went quiet long ago");
     }
 
+    @Test
+    void sameInstanceJoinsOnlyWithinTheJoinWindow() {
+        IncidentCorrelator c = new IncidentCorrelator();
+        var recent = new IncidentCorrelator.OpenIncident(1, List.of("i-1"), List.of(10L), now.minus(Duration.ofMinutes(59)));
+        var quiet = new IncidentCorrelator.OpenIncident(2, List.of("i-1"), List.of(10L), now.minus(Duration.ofMinutes(61)));
+        assertEquals(1, c.pick(List.of(recent), "i-1", 99L, now).orElseThrow().id(), "active 59 min ago: joins");
+        assertTrue(c.pick(List.of(quiet), "i-1", 99L, now).isEmpty(), "quiet 61 min: a different kind of firing opens its own incident");
+        var mid = new IncidentCorrelator.OpenIncident(3, List.of("i-1"), List.of(10L), now.minus(Duration.ofMinutes(45)));
+        assertTrue(c.pick(List.of(mid), "i-1", 99L, now).isPresent());
+        c.setSameInstanceWindow(Duration.ofMinutes(30));
+        assertTrue(c.pick(List.of(mid), "i-1", 99L, now).isEmpty(), "the window is a property");
+        c.setSameInstanceWindow(null);
+        assertTrue(c.pick(List.of(mid), "i-1", 99L, now).isPresent(), "no value keeps the 60 min default");
+    }
     @Test
     void differentRulesOnHostsOfOneTierGroupButUnrelatedHostsAndOldIncidentsDoNot() {
         IncidentCorrelator c = new IncidentCorrelator();

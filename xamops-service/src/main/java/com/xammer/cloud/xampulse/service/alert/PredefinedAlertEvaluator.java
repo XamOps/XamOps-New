@@ -114,6 +114,15 @@ public class PredefinedAlertEvaluator {
         this.ec2HostContext = ec2HostContext;
     }
 
+    /** Optional: marks conditions healthy again so recovered incidents resolve after the hold. */
+    private IncidentAutoResolver autoResolver;
+    /** The current account's health evidence while it is evaluated (one account at a time per thread). */
+    private final ThreadLocal<IncidentAutoResolver.PredefinedHealth> tickHealth = new ThreadLocal<>();
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setIncidentAutoResolver(IncidentAutoResolver autoResolver) {
+        this.autoResolver = autoResolver;
+    }
+
     public void evaluateAll(Instant now) {
         for (XpAccountConfig config : configs.findAll()) {
             if (config.getCloudAccountId() == null || !active(config)) {
@@ -130,6 +139,29 @@ public class PredefinedAlertEvaluator {
 
     void evaluateAccount(Long accountId, Instant now) {
         java.util.Map<String, PredefinedAlertSettingsService.Effective> effective = settings == null ? java.util.Map.of() : settings.effective(accountId);
+        IncidentAutoResolver.PredefinedHealth health = new IncidentAutoResolver.PredefinedHealth();
+        for (PredefinedAlertCatalog.Definition definition : catalog.allDefinitions()) {
+            if (!PredefinedAlertSettingsService.of(effective, definition.key()).enabled()) {
+                health.switchedOff.add(definition.key());
+            }
+        }
+        tickHealth.set(health);
+        try {
+            evaluateSignals(accountId, now, effective, health);
+        } finally {
+            tickHealth.remove();
+        }
+        if (autoResolver != null) {
+            try {
+                autoResolver.recordPredefinedHealth(accountId, health, now);
+            } catch (RuntimeException e) {
+                log.warn("XamPulse predefined recovery evidence failed for account {}: {}", accountId, e.getClass().getSimpleName());
+            }
+        }
+    }
+
+    private void evaluateSignals(Long accountId, Instant now, java.util.Map<String, PredefinedAlertSettingsService.Effective> effective,
+                                 IncidentAutoResolver.PredefinedHealth health) {
         for (PredefinedAlertCatalog.Definition definition : catalog.metricDefinitions()) {
             PredefinedAlertSettingsService.Effective mine = PredefinedAlertSettingsService.of(effective, definition.key());
             if (!mine.enabled()) {
@@ -137,6 +169,13 @@ public class PredefinedAlertEvaluator {
             }
             try {
                 for (ConditionEvaluator.Observation observation : conditions.observe(accountId, catalog.rule(accountId, definition, mine.threshold()), now)) {
+                    if (!observation.breaching() && observation.value() != null && observation.group() != null
+                            && !AlertEvaluator.NO_BASELINE.equals(observation.detail())) {
+                        health.healthy.add(AppSignals.healthKey(definition.key(), observation.group()));
+                        if (PredefinedAlertCatalog.HOST_UNREACHABLE.equals(definition.key())) {
+                            health.liveHosts.add(AlertEvaluator.instanceOf(observation.group()));
+                        }
+                    }
                     if (!observation.breaching() || (observation.value() == null
                             && !PredefinedAlertCatalog.HOST_UNREACHABLE.equals(definition.key()))) {
                         continue;
@@ -158,8 +197,15 @@ public class PredefinedAlertEvaluator {
             }
         }
         try {
-            for (ChangeIntelligenceService.ContainerFact fact : changes.predefinedContainerFacts(
-                    accountId, now.minus(Duration.ofMinutes(15)), now)) {
+            List<ChangeIntelligenceService.ContainerFact> facts = changes.predefinedContainerFacts(
+                    accountId, now.minus(Duration.ofMinutes(15)), now);
+            health.containerScanRead = true;
+            for (ChangeIntelligenceService.ContainerFact fact : facts) {
+                if ("CONTAINER_STOP".equals(fact.kind())) {
+                    health.stoppedContainers.add(fact.instanceId() + "|" + fact.container());
+                }
+            }
+            for (ChangeIntelligenceService.ContainerFact fact : facts) {
                 try {
                     String key;
                     if ("CONTAINER_STOP".equals(fact.kind())) {
@@ -188,7 +234,7 @@ public class PredefinedAlertEvaluator {
             log.warn("XamPulse predefined container scan failed for account {}: {}", accountId, e.getClass().getSimpleName());
         }
         try {
-            evaluateApplication(accountId, effective, now);
+            evaluateApplication(accountId, effective, now, health);
         } catch (RuntimeException e) {
             log.warn("XamPulse predefined application alerts failed for account {}: {}", accountId, e.getClass().getSimpleName());
         }
@@ -203,6 +249,7 @@ public class PredefinedAlertEvaluator {
             log.warn("XamPulse predefined host signals failed for account {}: {}", accountId, e.getClass().getSimpleName());
             return;
         }
+        health.hostSignalsRead = true;
         for (PredefinedHostSignals.Hit hit : hits) {
             try {
                 PredefinedAlertCatalog.Definition definition = catalog.definition(hit.key());
@@ -228,7 +275,8 @@ public class PredefinedAlertEvaluator {
      * The application alerts (port, service and, with their detectors, requests and logs): each hit through the same
      * state machine and incidents as the rest, then RECOVERED on the incident of each resource judged healthy again.
      */
-    private void evaluateApplication(Long accountId, java.util.Map<String, PredefinedAlertSettingsService.Effective> effective, Instant now) {
+    private void evaluateApplication(Long accountId, java.util.Map<String, PredefinedAlertSettingsService.Effective> effective, Instant now,
+                                     IncidentAutoResolver.PredefinedHealth health) {
         java.util.function.Function<String, Boolean> on = key -> PredefinedAlertSettingsService.of(effective, key).enabled();
         List<AppSignals.Reading> readings = new ArrayList<>();
         if (hostAppSignals != null) {
@@ -275,6 +323,7 @@ public class PredefinedAlertEvaluator {
                 }
             }
         }
+        health.healthy.addAll(healthy.keySet());
         if (healthy.isEmpty()) {
             return;
         }
@@ -324,10 +373,20 @@ public class PredefinedAlertEvaluator {
     private void process(Long accountId, Signal signal, Instant now, java.util.function.Supplier<String> context, boolean reuseContext) {
         XpPredefinedAlertState state = states.findByCloudAccountIdAndConditionKeyAndResourceKey(
                 accountId, signal.conditionKey(), signal.resourceKey()).orElseGet(() -> fresh(accountId, signal));
+        // Breaching again: the condition is no longer recovered, so an incident's auto-resolve hold restarts.
+        boolean recovering = state.getRecoveredAt() != null;
+        state.setRecoveredAt(null);
+        IncidentAutoResolver.PredefinedHealth health = tickHealth.get();
+        if (health != null) {
+            health.signalled.add(AppSignals.healthKey(signal.conditionKey(), signal.resourceKey()));
+        }
         PredefinedAlertStateMachine.Result result = stateMachine.step(
                 new PredefinedAlertStateMachine.Current(occurrences(state), state.getLastSignalAt()),
                 signal.sourceAt(), signal.occurrences(), signal.immediate(), now);
         if (!result.accepted()) {
+            if (recovering) {
+                states.save(state);
+            }
             return;
         }
         apply(state, result.occurrences());

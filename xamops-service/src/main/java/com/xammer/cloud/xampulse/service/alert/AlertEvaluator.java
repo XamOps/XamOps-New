@@ -83,6 +83,12 @@ public class AlertEvaluator {
         this.predefinedAlerts = predefinedAlerts;
     }
 
+    /** Optional: resolves incidents whose alerts all recovered and stayed clear; runs after both alert paths. */
+    private IncidentAutoResolver autoResolver;
+    @Autowired(required = false)
+    public void setIncidentAutoResolver(IncidentAutoResolver autoResolver) {
+        this.autoResolver = autoResolver;
+    }
     /** Optional: the host's EC2 Name tag, so alert text, incidents and channels show "Name (instance-id)". */
     private HostNames hostNames;
 
@@ -133,6 +139,13 @@ public class AlertEvaluator {
                 predefinedAlerts.evaluateAll(now);
             } catch (RuntimeException e) {
                 log.warn("XamPulse predefined alert evaluation failed: {}", e.getClass().getSimpleName());
+            }
+        }
+        if (autoResolver != null) {
+            try {
+                autoResolver.resolveAll(now);
+            } catch (RuntimeException e) {
+                log.warn("XamPulse incident auto-resolve failed: {}", e.getClass().getSimpleName());
             }
         }
     }

@@ -45,6 +45,9 @@ public class XpPredefinedAlertState {
     @Column(name = "active_incident_id")
     private Long activeIncidentId;
 
+    /** Healthy again, continuously since this time; null while breaching or before any health evidence. */
+    @Column(name = "recovered_at")
+    private Instant recoveredAt;
     @Column(name = "updated_at")
     private Instant updatedAt;
 

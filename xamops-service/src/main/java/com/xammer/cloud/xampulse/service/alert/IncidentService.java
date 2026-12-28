@@ -61,6 +61,18 @@ public class IncidentService {
         }
     }
 
+    /** A same-host firing joins that host's open predefined incident only if it had activity this recently. */
+    private Duration sameHostJoinWindow = IncidentCorrelator.SAME_INSTANCE_WINDOW;
+
+    public void setSameHostJoinWindow(Duration window) {
+        this.sameHostJoinWindow = IncidentCorrelator.positiveOr(window, IncidentCorrelator.SAME_INSTANCE_WINDOW);
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${xampulse.incidents.same-host-join-window:60m}")
+    void sameHostJoinWindowProperty(String window) {
+        setSameHostJoinWindow(IncidentCorrelator.duration(window, IncidentCorrelator.SAME_INSTANCE_WINDOW));
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setTopology(com.xammer.cloud.xampulse.service.insight.TopologyService topology) {
         this.topology = topology;
@@ -246,6 +258,7 @@ public class IncidentService {
         List<XpIncident> open = incidents.findByCloudAccountIdAndOriginAndStateIn(accountId, "PREDEFINED", OPEN_STATES);
         XpIncident joined = instanceId == null ? null : open.stream()
                 .filter(i -> summary(i).instanceIds.contains(instanceId))
+                .filter(i -> recentlyActive(i, now))
                 .min(java.util.Comparator.comparing(XpIncident::getId))
                 .orElse(null);
         if (joined != null) {
@@ -281,6 +294,12 @@ public class IncidentService {
         return i;
     }
 
+    /** Last timeline activity (else opened) within the same-host join window; unknown counts as recent. */
+    private boolean recentlyActive(XpIncident i, Instant now) {
+        Instant last = events.findTopByIncidentIdOrderByTsDesc(i.getId()).map(XpIncidentEvent::getTs).orElse(i.getOpenedAt());
+        return last == null || Duration.between(last, now).compareTo(sameHostJoinWindow) <= 0;
+    }
+
     /** Claims the one configured-email attempt allowed in this OPEN predefined incident phase. */
     @Transactional
     public boolean claimPredefinedEmail(Long accountId, Long incidentId, Instant now) {
@@ -298,8 +317,8 @@ public class IncidentService {
     }
 
     /**
-     * A predefined alert's resource is healthy again: records RECOVERED on its incident, which stays open for a person
-     * to resolve (as rule alerts do). Only an unresolved PREDEFINED incident of this account; false otherwise.
+     * A predefined alert's resource is healthy again: records RECOVERED on its incident, which stays open until every
+     * condition in it has stayed clear for the hold time ({@link IncidentAutoResolver}) or a person resolves it. Only an unresolved PREDEFINED incident of this account; false otherwise.
      */
     @Transactional
     public boolean recordPredefinedRecovery(Long accountId, Long incidentId, String text) {
@@ -359,6 +378,32 @@ public class IncidentService {
             resolved++;
         }
         return resolved;
+    }
+
+    /**
+     * System action: resolves one unresolved incident of this account whose alerts have all recovered and stayed clear
+     * (see {@link IncidentAutoResolver}). Records a RESOLVE event with {@code text}; sends and publishes nothing, so no
+     * email goes out and no XamAI investigation starts. False when the incident is not this account's or is resolved.
+     */
+    @Transactional
+    public boolean autoResolveRecovered(Long accountId, Long incidentId, String text, Instant now) {
+        if (accountId == null || incidentId == null) {
+            return false;
+        }
+        XpIncident i = incidents.findByIdAndCloudAccountId(incidentId, accountId).orElse(null);
+        if (i == null || !accountId.equals(i.getCloudAccountId()) || !OPEN_STATES.contains(i.getState())) {
+            return false;
+        }
+        i.setState("RESOLVED");
+        i.setResolvedAt(now);
+        incidents.save(i);
+        addEvent(i.getId(), "RESOLVE", text);
+        return true;
+    }
+
+    /** The incident's rules, hosts and predefined conditions, for the auto-resolver. */
+    Summary summaryOf(XpIncident i) {
+        return summary(i);
     }
     private void requireNotResolved(XpIncident i) {
         if ("RESOLVED".equals(i.getState())) {
