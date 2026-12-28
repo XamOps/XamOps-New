@@ -61,6 +61,14 @@ public class IncidentService {
         }
     }
 
+    /** Tells listeners (chat channels) that a person acknowledged or resolved the incident. */
+    private void publishStateChanged(XpIncident i, String change, String actor) {
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new com.xammer.cloud.xampulse.event.XpIncidentStateChangedEvent(
+                    i.getCloudAccountId(), i.getId(), change, actor));
+        }
+    }
+
     /** A same-host firing joins that host's open predefined incident only if it had activity this recently. */
     private Duration sameHostJoinWindow = IncidentCorrelator.SAME_INSTANCE_WINDOW;
 
@@ -172,7 +180,13 @@ public class IncidentService {
             }
             default -> throw XamPulseException.notFound();
         }
-        return toDto(incidents.save(i), true);
+        XpIncident saved = incidents.save(i);
+        if ("ack".equals(action)) {
+            publishStateChanged(saved, "ACKED", who);
+        } else if ("resolve".equals(action)) {
+            publishStateChanged(saved, "INCIDENT_RESOLVED", who);
+        }
+        return toDto(saved, true);
     }
 
     public List<com.xammer.cloud.xampulse.dto.XpIncident> openForInstance(Long accountId, String instanceId) {

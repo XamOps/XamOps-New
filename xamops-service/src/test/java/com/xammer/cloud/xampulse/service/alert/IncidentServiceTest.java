@@ -6,6 +6,8 @@ import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.security.ClientUserDetails;
 import com.xammer.cloud.xampulse.domain.XpIncident;
 import com.xammer.cloud.xampulse.domain.XpIncidentEvent;
+import com.xammer.cloud.xampulse.dto.XpIncidentAction;
+import com.xammer.cloud.xampulse.event.XpIncidentStateChangedEvent;
 import com.xammer.cloud.xampulse.exception.XamPulseException;
 import com.xammer.cloud.xampulse.repository.XpIncidentEventRepository;
 import com.xammer.cloud.xampulse.repository.XpIncidentRepository;
@@ -224,6 +226,39 @@ class IncidentServiceTest {
         assertEquals("UNACK", timeline.get(timeline.size() - 1).getKind());
         assertThrows(XamPulseException.class, () -> service.act(user, incident.getId(), "unack", null),
                 "unack itself is only a state transition and cannot be replayed");
+    }
+
+    @Test
+    void ackAndResolvePublishAStateChangeForTheIncidentsAccount() {
+        List<Object> published = new ArrayList<>();
+        service.setEventPublisher(published::add);
+        Instant now = Instant.parse("2026-02-01T10:00:00Z");
+        XpIncident incident = service.openOrJoin(7L, "HIGH", "High CPU", 5L, "i-1", "cpu high", new IncidentCorrelator(), now);
+        published.clear();
+
+        service.act(user, incident.getId(), "ack", null);
+        service.act(user, incident.getId(), "resolve", null);
+
+        assertEquals(List.of(
+                new XpIncidentStateChangedEvent(7L, incident.getId(), "ACKED", "alice"),
+                new XpIncidentStateChangedEvent(7L, incident.getId(), "INCIDENT_RESOLVED", "alice")), published);
+    }
+
+    @Test
+    void unackSnoozeCommentAndAutoResolvePublishNoStateChange() {
+        List<Object> published = new ArrayList<>();
+        service.setEventPublisher(published::add);
+        Instant now = Instant.now();
+        XpIncident incident = service.openOrJoin(7L, "HIGH", "High CPU", 5L, "i-1", "cpu high", new IncidentCorrelator(), now);
+        incident.setState("ACKED");
+        incident.setAckBy("alice");
+        service.act(user, incident.getId(), "unack", null);
+        service.act(user, incident.getId(), "snooze", new XpIncidentAction(null, now.plusSeconds(3600)));
+        service.act(user, incident.getId(), "comment", new XpIncidentAction("looking", null));
+        when(incidents.findByIdAndCloudAccountId(incident.getId(), 7L)).thenReturn(Optional.of(incident));
+        assertTrue(service.autoResolveRecovered(7L, incident.getId(), "recovered", now));
+
+        assertTrue(published.stream().noneMatch(e -> e instanceof XpIncidentStateChangedEvent), published.toString());
     }
 
     private XpIncident listedIncident(Long id, Long accountId, String state, Instant openedAt) {
