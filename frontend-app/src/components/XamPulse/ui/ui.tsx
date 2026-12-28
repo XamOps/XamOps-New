@@ -12,7 +12,7 @@ export const HEALTH_LABEL: Record<XpHealth, string> = { OK: 'Healthy', WARN: 'Wa
 const HEALTH_CLASS: Record<XpHealth, string> = { OK: 'ok', WARN: 'warn', CRIT: 'crit', NO_DATA: 'nodata' };
 export const HEALTH_VAR: Record<XpHealth, string> = { OK: 'var(--xp-ok)', WARN: 'var(--xp-warn)', CRIT: 'var(--xp-crit)', NO_DATA: 'var(--xp-nodata)' };
 
-/** Status badge: coloured dot + uppercase label on a barely tinted ground. Critical states pulse gently. */
+/** Status badge: coloured dot + uppercase label in a 1px bordered chip on a transparent ground. Critical states pulse gently. */
 export const StatusPill: React.FC<{ health: XpHealth; label?: string }> = ({ health, label }) => (
   <span className={`xp-pill xp-pill--${HEALTH_CLASS[health]}`}>
     <span className={`xp-dot${health === 'CRIT' ? ' xp-live-dot' : ''}`} aria-hidden="true" />
@@ -38,6 +38,13 @@ export const TonePill: React.FC<{ tone: 'ok' | 'warn' | 'crit' | 'info' | 'nodat
   <span className={`xp-pill xp-pill--${tone}`}><span className={`xp-dot${live ? ' xp-live-dot' : ''}`} aria-hidden="true" />{children}</span>
 );
 
+/**
+ * Incident state as a chip tone, the same everywhere (XamPulse Alerts and SRE incidents). The four meanings:
+ * crit = open, nobody has taken it; warn = needs attention (acknowledged or snoozed, still not fixed);
+ * ok = resolved; nodata = any state this map does not know (callers fall back to it with `?? 'nodata'`).
+ */
+export const INCIDENT_STATE_TONE: Record<string, 'crit' | 'warn' | 'ok' | 'nodata'> = { OPEN: 'crit', ACKED: 'warn', SNOOZED: 'warn', RESOLVED: 'ok' };
+
 export const SeverityBadge: React.FC<{ severity: XpSeverity }> = ({ severity }) => (
   <span className={`xp-sev xp-sev--${severity}`}>{severity}</span>
 );
@@ -51,7 +58,7 @@ export const DemoPill: React.FC = () => <span className="xp-pill xp-pill--demo" 
 export const PageHead: React.FC<{ sub?: React.ReactNode; actions?: React.ReactNode; extra?: React.ReactNode; className?: string }> = ({ sub, actions, extra, className }) => (
   <div className={`xp-pagehead${className ? ` ${className}` : ''}`}>
     <div className="xp-pagehead__l">
-      {extra && <div className="xp-row" style={{ gap: 14 }}>{extra}</div>}
+      {extra && <div className="xp-row xp-pagehead__extra">{extra}</div>}
       {sub && <p className="xp-sub">{sub}</p>}
     </div>
     {actions && <div className="xp-pagehead__r">{actions}</div>}
@@ -143,12 +150,15 @@ export const CountUpText: React.FC<{ text: string }> = ({ text }) => {
  * Summary tile: dot + uppercase label, a light hero number that counts up on load, one muted line.
  * One of the few places a bordered card earns its keep.
  */
-/** Icon-tile tints, as on the XamOps AWS cost page (emerald, violet, indigo, amber). */
-const KPI_TONE = { green: 'var(--xp-accent-text)', violet: 'var(--xp-violet)', indigo: 'var(--xp-info)', amber: 'var(--xp-warn)', red: 'var(--xp-crit)', neutral: 'var(--xp-muted)' } as const;
+/**
+ * Icon-tile colour. Colour is for status and the one primary action only, so every tone draws the icon in muted grey;
+ * the names stay so callers compile, and the tile's status lives in its chip and value.
+ */
+const KPI_TONE = { green: 'var(--xp-muted)', violet: 'var(--xp-muted)', indigo: 'var(--xp-muted)', amber: 'var(--xp-muted)', red: 'var(--xp-muted)', neutral: 'var(--xp-muted)' } as const;
 export type KpiTone = keyof typeof KPI_TONE;
 
 /**
- * One column of a KPI strip (wrap several in `xp-grid xp-grid--kpi`): tinted icon, label, value, context line.
+ * One column of a KPI strip (wrap several in `xp-grid xp-grid--kpi`): icon tile, label, value, context line.
  * `status` draws the tile's one status chip; `statusLabel` replaces its word (the colour still follows `status`);
  * `tintValue` colours the value with the same state, so the chip and the number carry one meaning.
  */
@@ -178,13 +188,13 @@ export const EmptyState: React.FC<{ title: string; body?: React.ReactNode; steps
   <div className="xp-empty">
     {Icon && <Icon size={20} strokeWidth={1.5} className="xp-empty__icon" aria-hidden="true" />}
     <h3>{title}</h3>
-    {body && <p className="xp-muted" style={{ margin: 0, maxWidth: 520, fontSize: 12.5 }}>{body}</p>}
+    {body && <p className="xp-muted xp-empty__body">{body}</p>}
     {steps && steps.length > 0 && (
-      <ol className="xp-muted" style={{ textAlign: 'left', margin: '4px 0', paddingLeft: 20, fontSize: 12.5, lineHeight: 1.8 }}>
+      <ol className="xp-muted xp-empty__steps">
         {steps.map((s) => <li key={s}>{s}</li>)}
       </ol>
     )}
-    {action && <div style={{ marginTop: 6 }}>{action}</div>}
+    {action && <div className="xp-empty__action">{action}</div>}
   </div>
 );
 
@@ -211,10 +221,10 @@ export const ErrorState: React.FC<{ error: unknown; onRetry?: () => void; compac
   const requestId = error instanceof XpApiError ? error.requestId : '';
   return (
     <div className={`xp-banner xp-banner--crit${compact ? '' : ' xp-empty'}`} role="alert">
-      <strong style={{ fontWeight: 500, color: 'var(--xp-text)' }}>{title}</strong>{' '}
+      <strong className="xp-err-state__title">{title}</strong>{' '}
       <span>{friendlyError(error)}</span>
-      {requestId && <div className="xp-muted xp-mono" style={{ fontSize: 11, marginTop: 4 }}>Request id: {requestId}</div>}
-      {onRetry && <div style={{ marginTop: 10 }}><button type="button" className="xp-btn xp-btn--sm" onClick={onRetry}>Retry</button></div>}
+      {requestId && <div className="xp-muted xp-mono xp-err-state__rid">Request id: {requestId}</div>}
+      {onRetry && <div className="xp-err-state__retry"><button type="button" className="xp-btn xp-btn--sm" onClick={onRetry}>Retry</button></div>}
     </div>
   );
 };
@@ -290,7 +300,7 @@ export const Modal: React.FC<{ title: string; onClose: () => void; children: Rea
   );
 };
 
-/** Linear meter. The bar always wears the accent; the number carries the state (warn at 75, crit at 90). */
+/** Linear meter. The bar is muted grey until warn (75) or crit (90); from there the bar and the number both take the status colour. */
 export const BarMeter: React.FC<{ pct: number | null; label: string }> = ({ pct, label }) => {
   if (pct == null) return <span className="xp-muted">{'—'}</span>;
   const level = pct >= 90 ? 'crit' : pct >= 75 ? 'warn' : 'ok';
