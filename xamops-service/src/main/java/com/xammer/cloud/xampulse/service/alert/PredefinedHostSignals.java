@@ -61,14 +61,19 @@ public class PredefinedHostSignals {
      * force (the account's, else the default) for those that have one. A check that cannot be read is skipped.
      */
     public List<Hit> read(Long accountId, Instant now, Function<String, Boolean> on, Function<String, Double> threshold) {
+        return read(accountId, now, on, threshold, new HashSet<>());
+    }
+    /** As {@link #read(Long, Instant, Function, Function)}, adding to {@code readKeys} each key whose own check completed. */
+    public List<Hit> read(Long accountId, Instant now, Function<String, Boolean> on, Function<String, Double> threshold,
+                          Set<String> readKeys) {
         List<Hit> out = new ArrayList<>();
-        run(out, accountId, PredefinedAlertCatalog.NETWORK_ALLOWANCE, on, () -> network(accountId, now));
-        run(out, accountId, PredefinedAlertCatalog.RESOURCE_PRESSURE, on, () -> pressure(accountId, now));
-        run(out, accountId, PredefinedAlertCatalog.LOAD_PER_CORE, on,
+        run(out, readKeys, accountId, PredefinedAlertCatalog.NETWORK_ALLOWANCE, on, () -> network(accountId, now));
+        run(out, readKeys, accountId, PredefinedAlertCatalog.RESOURCE_PRESSURE, on, () -> pressure(accountId, now));
+        run(out, readKeys, accountId, PredefinedAlertCatalog.LOAD_PER_CORE, on,
                 () -> loadPerCore(rate(accountId, now, SUSTAINED, new MetricSpec("system.cpu.load_average.1m", "avg", List.of(), List.of())),
                         latest(accountId, now, List.of("xp.cpu.core.utilization")), threshold.apply(PredefinedAlertCatalog.LOAD_PER_CORE)));
-        run(out, accountId, PredefinedAlertCatalog.JVM_HEAP, on, () -> jvmHeap(accountId, now, threshold.apply(PredefinedAlertCatalog.JVM_HEAP)));
-        run(out, accountId, PredefinedAlertCatalog.JVM_GC, on, () -> jvmGc(accountId, now, threshold.apply(PredefinedAlertCatalog.JVM_GC)));
+        run(out, readKeys, accountId, PredefinedAlertCatalog.JVM_HEAP, on, () -> jvmHeap(accountId, now, threshold.apply(PredefinedAlertCatalog.JVM_HEAP)));
+        run(out, readKeys, accountId, PredefinedAlertCatalog.JVM_GC, on, () -> jvmGc(accountId, now, threshold.apply(PredefinedAlertCatalog.JVM_GC)));
         boolean conntrack = Boolean.TRUE.equals(on.apply(PredefinedAlertCatalog.CONNTRACK_FULL));
         boolean files = Boolean.TRUE.equals(on.apply(PredefinedAlertCatalog.FILE_HANDLES));
         boolean ec2 = Boolean.TRUE.equals(on.apply(PredefinedAlertCatalog.EC2_EVENT));
@@ -85,6 +90,15 @@ public class PredefinedHostSignals {
                 if (ec2) {
                     out.addAll(ec2Events(rows));
                 }
+                if (conntrack) {
+                    readKeys.add(PredefinedAlertCatalog.CONNTRACK_FULL);
+                }
+                if (files) {
+                    readKeys.add(PredefinedAlertCatalog.FILE_HANDLES);
+                }
+                if (ec2) {
+                    readKeys.add(PredefinedAlertCatalog.EC2_EVENT);
+                }
             } catch (RuntimeException e) {
                 log.warn("XamPulse predefined host limits failed for account {}: {}", accountId, e.getClass().getSimpleName());
             }
@@ -96,12 +110,13 @@ public class PredefinedHostSignals {
         List<Hit> get();
     }
 
-    private static void run(List<Hit> out, Long accountId, String key, Function<String, Boolean> on, Check check) {
+    private static void run(List<Hit> out, Set<String> readKeys, Long accountId, String key, Function<String, Boolean> on, Check check) {
         if (!Boolean.TRUE.equals(on.apply(key))) {
             return;
         }
         try {
             out.addAll(check.get());
+            readKeys.add(key);
         } catch (RuntimeException e) {
             log.warn("XamPulse predefined {} failed for account {}: {}", key, accountId, e.getClass().getSimpleName());
         }

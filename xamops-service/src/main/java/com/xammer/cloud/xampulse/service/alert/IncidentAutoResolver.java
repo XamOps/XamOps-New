@@ -101,7 +101,8 @@ public class IncidentAutoResolver {
         /** {@link AppSignals#healthKey} of each key and resource that signalled a breach (accepted or not). */
         final Set<String> signalled = new HashSet<>();
         boolean containerScanRead;
-        boolean hostSignalsRead;
+        /** Host-signal keys whose own check completed this minute (a check that failed proves nothing). */
+        final Set<String> hostSignalsRead = new HashSet<>();
     }
 
     /** Sets {@code recovered_at} on this account's predefined conditions that show fresh health evidence. */
@@ -134,12 +135,12 @@ public class IncidentAutoResolver {
             return h.containerScanRead && !h.stoppedContainers.contains(row.getResourceKey())
                     && !row.getLastSignalAt().isBefore(now.minus(CONTAINER_RETURN_WINDOW));
         }
-        // Quiet keys (no explicit healthy reading) and switched-off keys: not hit this minute, on a live host, after a
-        // read that would have reported the hit.
+        // Quiet keys (no explicit healthy reading) and switched-off keys: not hit this minute, on a live host, after that
+        // key's own check completed (so it would have reported the hit).
         if (!off && PredefinedAlertCatalog.CONTAINER_RESTARTING.equals(key) && !h.containerScanRead) {
             return false;
         }
-        if (!off && hostSignalKeys.contains(key) && !h.hostSignalsRead) {
+        if (!off && hostSignalKeys.contains(key) && !h.hostSignalsRead.contains(key)) {
             return false;
         }
         if (!row.getLastSignalAt().isBefore(now.truncatedTo(ChronoUnit.MINUTES))) {

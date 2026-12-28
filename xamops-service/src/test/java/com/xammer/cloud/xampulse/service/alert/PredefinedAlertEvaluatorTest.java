@@ -234,7 +234,7 @@ class PredefinedAlertEvaluatorTest {
     @Test
     void hostSignalHitsOpenIncidentsAndFollowTheAccountsSwitches() {
         PredefinedHostSignals signals = mock(PredefinedHostSignals.class);
-        when(signals.read(eq(7L), any(), any(), any())).thenAnswer(inv -> {
+        when(signals.read(eq(7L), any(), any(), any(), any())).thenAnswer(inv -> {
             java.util.function.Function<String, Boolean> on = inv.getArgument(2);
             return Boolean.TRUE.equals(on.apply(PredefinedAlertCatalog.EC2_EVENT))
                     ? List.of(new PredefinedHostSignals.Hit(PredefinedAlertCatalog.EC2_EVENT, "i-9", "EC2 notice: Spot interruption notice."))
@@ -273,7 +273,7 @@ class PredefinedAlertEvaluatorTest {
     @Test
     void hostSignalTextWithoutTheId_isKeptAndTheNotificationStillCarriesTheName() {
         PredefinedHostSignals signals = mock(PredefinedHostSignals.class);
-        when(signals.read(eq(7L), any(), any(), any())).thenReturn(List.of(
+        when(signals.read(eq(7L), any(), any(), any(), any())).thenReturn(List.of(
                 new PredefinedHostSignals.Hit(PredefinedAlertCatalog.EC2_EVENT, "i-9", "EC2 notice: Spot interruption notice.")));
         HostNames names = mock(HostNames.class);
         when(names.nameOf(7L, "i-9")).thenReturn("batch-7");

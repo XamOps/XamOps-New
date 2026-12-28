@@ -104,7 +104,7 @@ class PredefinedRecoveryEvidenceTest {
         assertTrue(h.healthy.contains(AppSignals.healthKey(PredefinedAlertCatalog.HOST_UNREACHABLE, "i-1")));
         assertEquals(java.util.Set.of("i-1"), h.liveHosts);
         assertTrue(h.containerScanRead);
-        assertFalse(h.hostSignalsRead, "no host-signals bean: quiet host keys get no evidence");
+        assertTrue(h.hostSignalsRead.isEmpty(), "no host-signals bean: quiet host keys get no evidence");
     }
 
     @Test

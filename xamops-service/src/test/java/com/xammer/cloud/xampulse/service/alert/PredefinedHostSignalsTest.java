@@ -134,4 +134,22 @@ class PredefinedHostSignalsTest {
         assertEquals("1.0 GB", PredefinedHostSignals.bytes(1L << 30));
         assertEquals("512 MB", PredefinedHostSignals.bytes(512L << 20));
     }
+    @Test
+    void readReportsOnlyTheKeysWhoseOwnCheckCompleted() {
+        PredefinedHostSignals signals = new PredefinedHostSignals(org.mockito.Mockito.mock(com.xammer.cloud.xampulse.service.query.ClickHouseExecutor.class)) {
+            @Override
+            List<Hit> jvmHeap(Long accountId, java.time.Instant now, double pctLimit) {
+                throw new IllegalStateException("query timed out");
+            }
+            @Override
+            List<Hit> pressure(Long accountId, java.time.Instant now) {
+                return List.of(new Hit(PredefinedAlertCatalog.RESOURCE_PRESSURE, "i-1", "Memory stalled."));
+            }
+        };
+        java.util.Set<String> read = new java.util.HashSet<>();
+        java.util.Set<String> on = java.util.Set.of(PredefinedAlertCatalog.JVM_HEAP, PredefinedAlertCatalog.RESOURCE_PRESSURE);
+        List<PredefinedHostSignals.Hit> hits = signals.read(7L, java.time.Instant.parse("2026-02-01T10:00:00Z"), on::contains, key -> 90.0, read);
+        assertEquals(1, hits.size());
+        assertEquals(java.util.Set.of(PredefinedAlertCatalog.RESOURCE_PRESSURE), read, "the failed heap check and switched-off keys are not read");
+    }
 }

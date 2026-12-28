@@ -242,14 +242,15 @@ public class PredefinedAlertEvaluator {
             return;
         }
         List<PredefinedHostSignals.Hit> hits;
+        java.util.Set<String> readKeys = new java.util.HashSet<>();
         try {
             hits = hostSignals.read(accountId, now, key -> PredefinedAlertSettingsService.of(effective, key).enabled(),
-                    key -> catalog.thresholdValue(key, PredefinedAlertSettingsService.of(effective, key).threshold()));
+                    key -> catalog.thresholdValue(key, PredefinedAlertSettingsService.of(effective, key).threshold()), readKeys);
         } catch (RuntimeException e) {
             log.warn("XamPulse predefined host signals failed for account {}: {}", accountId, e.getClass().getSimpleName());
             return;
         }
-        health.hostSignalsRead = true;
+        health.hostSignalsRead.addAll(readKeys);
         for (PredefinedHostSignals.Hit hit : hits) {
             try {
                 PredefinedAlertCatalog.Definition definition = catalog.definition(hit.key());

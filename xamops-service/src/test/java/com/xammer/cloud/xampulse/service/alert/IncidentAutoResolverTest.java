@@ -313,7 +313,8 @@ class IncidentAutoResolverTest {
         h.healthy.add(AppSignals.healthKey(PredefinedAlertCatalog.HOST_UNREACHABLE, "i-1"));
         h.healthy.add(AppSignals.healthKey(PredefinedAlertCatalog.DISK_PRESSURE, "i-1|/"));
         h.liveHosts.add("i-1");
-        h.hostSignalsRead = true;
+        h.hostSignalsRead.add(PredefinedAlertCatalog.LOAD_PER_CORE);
+        h.hostSignalsRead.add(PredefinedAlertCatalog.FILE_HANDLES);
         h.containerScanRead = true;
         h.stoppedContainers.add("i-1|worker");
         resolver().recordPredefinedHealth(7L, h, now);
@@ -350,6 +351,18 @@ class IncidentAutoResolverTest {
         assertEquals(now, switchedOff.getRecoveredAt(), "switched off and not hit on a live host");
     }
 
+    @Test
+    void aQuietKeyWhoseOwnCheckFailedGetsNoEvidence() {
+        Instant earlier = now.minus(Duration.ofMinutes(3));
+        XpPredefinedAlertState heap = row(7L, PredefinedAlertCatalog.JVM_HEAP, "i-1|jvm", "i-1", earlier, null);
+        XpPredefinedAlertState load = row(7L, PredefinedAlertCatalog.LOAD_PER_CORE, "i-1", "i-1", earlier, null);
+        IncidentAutoResolver.PredefinedHealth h = new IncidentAutoResolver.PredefinedHealth();
+        h.liveHosts.add("i-1");
+        h.hostSignalsRead.add(PredefinedAlertCatalog.LOAD_PER_CORE); // the heap check failed, the load check completed
+        resolver().recordPredefinedHealth(7L, h, now);
+        assertNull(heap.getRecoveredAt(), "its own check failed: not proof of health");
+        assertEquals(now, load.getRecoveredAt(), "its own check completed without a hit");
+    }
     @Test
     void switchedOffResolvesNothingAndMarksNothing() {
         ruleOwner.put(10L, 7L);
