@@ -1449,9 +1449,10 @@ jobs:
   # Kytte's SDK is Python only, so xamops-service posts one JSON event per XamAI answer to this
   # container (http://xamai-kytte-bridge-uat:5003, application-uat.properties) and it writes the
   # trace with the official SDK. Not published on a host port: only containers on xamops-network
-  # can reach it. The Kytte key is read by the container from the uat/xamops_app secret
-  # (KYTTE_INGEST_KEY) through the host's instance role, so no GitHub secret is involved, and a
-  # missing key never fails the deploy (the service reports "kytte": "not_configured").
+  # can reach it. The Kytte key comes from the GitHub environment secret KYTTE_INGEST_KEY (uat),
+  # passed as KYTTE_TOKEN; if that is empty the container falls back to reading KYTTE_INGEST_KEY
+  # from the uat/xamops_app secret. A missing key never fails the deploy (the service reports
+  # "kytte": "not_configured").
   kytte-bridge-build-test:
     name: "[xamai-trace-bridge] Build & Test"
     runs-on: ubuntu-latest
@@ -1582,6 +1583,7 @@ jobs:
               -e KYTTE_SECRET_ID=uat/xamops_app \
               -e KYTTE_SECRET_KEY=KYTTE_INGEST_KEY \
               -e AWS_REGION=ap-south-1 \
+              -e KYTTE_TOKEN=${{ secrets.KYTTE_INGEST_KEY }} \
               ghcr.io/xamops/xamai-trace-bridge:latest
             # Probed inside the container (no published port). Ready on HTTP 200 with
             # "status": "healthy" AND the VERSION of this commit. Whether Kytte itself is
