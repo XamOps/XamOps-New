@@ -45,7 +45,6 @@ import { useAnalyticsInsights } from '../../hooks/autospotting/useAnalyticsInsig
 import ActivityView from './views/ActivityView';
 import CommitmentsView from './views/CommitmentsView';
 import PlanDialog from './components/PlanDialog';
-import RevertAllBatch from './components/RevertAllBatch';
 import RevertDialog from './components/RevertDialog';
 import { DrawerViewContext } from './components/AsDialog';
 import {

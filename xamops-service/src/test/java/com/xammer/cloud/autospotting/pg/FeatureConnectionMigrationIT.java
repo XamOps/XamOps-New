@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * {@code V20261228_1__feature_connection.sql} on real PostgreSQL (design section 12, repository IT): one row per
+ * {@code V20261228_3__feature_connection.sql} on real PostgreSQL (design section 12, repository IT): one row per
  * (account, feature), the state CHECK, the account foreign key, a delete by account, and an idempotent re-run.
  * Hibernate builds the base schema (including a constraint-less {@code feature_connection} from the entity), so the
  * fixture drops that table and lets the migration create the real one.

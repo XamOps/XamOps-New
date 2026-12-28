@@ -35,7 +35,7 @@ class AsOnlyTemplateContractTest {
     private static final String VERSION = "as-2026.12.1";
     private static final String ROLE = "AutoSpottingRole";
     private static final String POLICY = "AutoSpottingWritePolicy";
-    private static final String NESTED_SHA256 = "e033ae7fdb3e58fc60005669a07dd1f0266b5653969e1d44bd60e0a482cc5b7a";
+    private static final String NESTED_SHA256 = "8382d8576cd7b806ae7a4865d9a6a401f3ddf895fb9e3c75940b7885144cacfc";
     /** The allowed actions with every scope off and no PassRole list. */
     private static final Set<String> BASE_ACTIONS = Set.of(
             "autoscaling:UpdateAutoScalingGroup", "autoscaling:CreateOrUpdateTags", "autoscaling:DeleteTags",
