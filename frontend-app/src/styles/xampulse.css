@@ -252,6 +252,8 @@
 
 /* ---------- tables: flat, 1px dividers, sticky uppercase header, barely-there hover ---------- */
 .xp-table-wrap { overflow: auto; border: 0; border-radius: 0; background: transparent; }
+/* A screen-reader label in a wide row is placed by an ancestor outside the scroller; keep it at the left edge so it does not widen the page. */
+.xp-table .xp-sr { left: 0; }
 /* Host tag line: one line cut to the column with "…" (full set in the tooltip). Long AWS tag values such as
    aws-apn-id=pc:... otherwise stretch the Host column and push the table into horizontal scrolling. */
 .xp-cell-sub--clip { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
