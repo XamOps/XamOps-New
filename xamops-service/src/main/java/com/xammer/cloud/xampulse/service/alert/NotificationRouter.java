@@ -36,6 +36,8 @@ public class NotificationRouter {
             .expireAfterWrite(Duration.ofHours(24)).maximumSize(100_000).build();
     /** Resolves an alert's own email recipients; absent in some tests, where such a list sends nothing. */
     private AlertRecipientService recipients;
+    /** Sends chat and webhook messages off the caller's thread; absent in unit tests, which then send inline. */
+    private NotificationDispatcher dispatcher;
 
     public NotificationRouter(ChannelService channels) {
         this.channels = channels;
@@ -44,6 +46,11 @@ public class NotificationRouter {
     @Autowired(required = false)
     public void setRecipients(AlertRecipientService recipients) {
         this.recipients = recipients;
+    }
+
+    @Autowired(required = false)
+    public void setDispatcher(NotificationDispatcher dispatcher) {
+        this.dispatcher = dispatcher;
     }
 
     /** Sends to channelIds as they are, email channels included (the archive alerts, which nobody picks recipients for). */
@@ -109,8 +116,11 @@ public class NotificationRouter {
                     bad++;
                     continue;
                 }
-                channels.sender(kind).send(cfg, n);
-                ok++;
+                if (sendOne(id, kind, cfg, n, "rule=" + ruleId)) {
+                    ok++;
+                } else {
+                    bad++;
+                }
             } catch (Exception e) {
                 bad++;
                 // No destination or payload in the log line.
@@ -124,6 +134,68 @@ public class NotificationRouter {
         ok += sent[0];
         bad += sent[1];
         return new Result(ok > 0 ? Status.SENT : Status.FAILED, ok, bad);
+    }
+
+    /**
+     * An incident's state changed (a person acknowledged or resolved it): tells the chat and webhook channels among
+     * channelIds; email channels are skipped. A repeat of the same incident and kind inside the dedupe window is dropped.
+     */
+    public Result routeIncidentUpdate(Long accountId, Long ruleId, Long incidentId, Duration dedupe, List<Long> channelIds,
+                                      Notification n, boolean silenced, Instant now) {
+        if (silenced) {
+            return new Result(Status.SUPPRESSED_SILENCED, 0, 0);
+        }
+        if (n.instanceId() != null && n.instanceId().startsWith("i-demo")) {
+            return new Result(Status.SKIPPED_DEMO, 0, 0);
+        }
+        if (channelIds == null || channelIds.isEmpty()) {
+            return new Result(Status.NO_CHANNELS, 0, 0);
+        }
+        String key = "incident|" + incidentId + "|" + n.kind();
+        Instant prev = lastSent.getIfPresent(key);
+        if (prev != null && Duration.between(prev, now).compareTo(dedupe) < 0) {
+            return new Result(Status.SUPPRESSED_DEDUPE, 0, 0);
+        }
+        lastSent.put(key, now);
+        int ok = 0;
+        int bad = 0;
+        for (Long id : channelIds) {
+            try {
+                String kind = channels.kindOf(id, accountId);
+                if ("EMAIL".equals(kind)) {
+                    continue;
+                }
+                ChannelConfig cfg = channels.load(id, accountId);
+                if (kind == null || cfg == null) {
+                    bad++;
+                    continue;
+                }
+                if (sendOne(id, kind, cfg, n, "incident=" + incidentId)) {
+                    ok++;
+                } else {
+                    bad++;
+                }
+            } catch (Exception e) {
+                bad++;
+                log.warn("XamPulse notification failed incident={} channel={} reason={}", incidentId, id, e.getClass().getSimpleName());
+            }
+        }
+        if (ok == 0 && bad == 0) {
+            return new Result(Status.NO_CHANNELS, 0, 0);
+        }
+        return new Result(ok > 0 ? Status.SENT : Status.FAILED, ok, bad);
+    }
+
+    /**
+     * One channel send. Email, or any kind without a dispatcher, is sent here and throws on failure; other kinds are
+     * queued, and false means the queue refused the send. cfg and kind were loaded for this account by the caller.
+     */
+    private boolean sendOne(Long channelId, String kind, ChannelConfig cfg, Notification n, String logContext) throws Exception {
+        if (dispatcher == null || "EMAIL".equals(kind)) {
+            channels.sender(kind).send(cfg, n);
+            return true;
+        }
+        return dispatcher.submit(channels.sender(kind), cfg, n, channelId, logContext);
     }
 
     /** Delivers a database-claimed predefined incident without the custom rule/time-window dedupe cache. */
