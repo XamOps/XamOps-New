@@ -1,7 +1,9 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import EnableAutoSpottingOnlyPanel, { needsAsPanel } from '../EnableAutoSpottingOnlyPanel';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import EnableAutoSpottingOnlyPanel, { AS_ROLE_CAPABILITIES, needsAsPanel } from '../EnableAutoSpottingOnlyPanel';
 import { installFetch, renderWithProviders } from '../../__tests__/helpers';
 import { asConn } from './asConnectionFixture';
 
@@ -85,5 +87,21 @@ describe('EnableAutoSpottingOnlyPanel', () => {
     expect(needsAsPanel(asConn({ access: 'AUTOSPOTTING_ONLY', state: 'CONNECTED', permissionsVerified: true }))).toBe(false);
     expect(needsAsPanel(asConn({ access: 'AUTOSPOTTING_ONLY', state: 'STACK_UNREADABLE' }))).toBe(true);
     expect(needsAsPanel(undefined)).toBe(false);
+  });
+});
+
+describe('the capability list matches the role template', () => {
+  const template = readFileSync(resolve(__dirname, '../../../../../../cloudformation/xamops-autospotting-only-role.yml'), 'utf8');
+  it.each(AS_ROLE_CAPABILITIES.map(c => [c.text, c.actions] as const))('%s is granted by the role', (_text, actions) => {
+    for (const a of actions) expect(template).toContain(`'${a}'`);
+  });
+  it('lists nothing the role does not have (no instance refresh)', () => {
+    expect(template).not.toContain('StartInstanceRefresh');
+    expect(AS_ROLE_CAPABILITIES.map(c => c.text).join(' ')).not.toMatch(/refresh/i);
+  });
+  it('words the limits without claiming the role cannot delete the marker tags', () => {
+    renderWithProviders(<EnableAutoSpottingOnlyPanel accountId={7} connection={asConn()} />);
+    expect(screen.queryByText('Delete anything')).toBeNull();
+    expect(screen.getByText('Delete resources')).toBeInTheDocument();
   });
 });

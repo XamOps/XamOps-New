@@ -23,15 +23,18 @@ export function needsAsPanel(c: AsConnection | undefined): boolean {
   return c.state === 'STACK_UNREADABLE' || c.permissionsVerified === false || !c.eventsEnabled;
 }
 
-const CAN = [
-  "Change an Auto Scaling group's instance settings",
-  'Add and remove the XamOps marker tags',
-  'Start an instance refresh',
-  "Launch from the group's own launch templates",
-  'Hand EC2 the instance-profile roles you list in the AWS form',
+/**
+ * What the role can do, each with the IAM actions that back it. EnableAutoSpottingOnlyPanel.test.tsx checks every action
+ * against cloudformation/xamops-autospotting-only-role.yml, so this text cannot drift from the role.
+ */
+export const AS_ROLE_CAPABILITIES: Array<{ text: string; actions: string[] }> = [
+  { text: "Change an Auto Scaling group's instance settings", actions: ['autoscaling:UpdateAutoScalingGroup'] },
+  { text: 'Add and remove the XamOps marker tags', actions: ['autoscaling:CreateOrUpdateTags', 'autoscaling:DeleteTags'] },
+  { text: "Launch from the group's own launch templates", actions: ['ec2:RunInstances'] },
+  { text: 'Hand EC2 the instance-profile roles you list in the AWS form', actions: ['iam:PassRole'] },
 ];
-const CANNOT = ['Delete anything', 'Terminate instances', 'Create users or roles', 'Read data in your storage'];
-
+const CAN = AS_ROLE_CAPABILITIES.map(c => c.text);
+const CANNOT = ['Delete resources', 'Terminate instances', 'Create users or roles', 'Read data in your storage'];
 /** The plain failure sentence for a failure code; never a raw provider message. */
 export function failureMessage(c: Pick<AsConnection, 'failureCode' | 'missingActions'>): string | null {
   switch (c.failureCode) {
