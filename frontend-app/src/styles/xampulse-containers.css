@@ -77,16 +77,19 @@ a.xp-ct-n { text-decoration: underline; text-decoration-color: color-mix(in srgb
 @media (prefers-reduced-motion: no-preference) { .xp-ct-skel span { animation: xp-shimmer 1.6s ease-in-out infinite; } }
 
 /* ---------- Container 360: header ---------- */
-.xp-ct-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; font-family: var(--xp-mono); font-size: var(--xp-fs-sm); color: var(--xp-muted); }
+.xp-ct > header { min-width: 0; }
+/* Long container names and host ids break inside the page width at narrow sizes. */
+.xp-ct-crumbs { min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; font-family: var(--xp-mono); font-size: var(--xp-fs-sm); color: var(--xp-muted); }
 .xp-ct-crumbs a { color: var(--xp-muted); text-decoration: none; transition: color 150ms ease-out; }
 .xp-ct-crumbs a:hover { color: var(--xp-text); }
 .xp-ct-crumbs [aria-current='page'] { color: var(--xp-text2); }
 .xp-ct-crumbs__sep { color: color-mix(in srgb, var(--xp-muted) 60%, transparent); }
-.xp-ct-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
-.xp-ct-head__l { min-width: 0; }
+.xp-ct-crumbs > * { min-width: 0; }
+.xp-ct-head { min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
+.xp-ct-head__l { min-width: 0; overflow-wrap: anywhere; }
 .xp-ct-head__title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .xp-ct-head__title > svg { color: var(--xp-muted); flex: none; }
-.xp-ct-title { margin: 0; font-family: var(--xp-font); font-size: var(--xp-fs-2xl); font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; color: var(--xp-text); }
+.xp-ct-title { margin: 0; min-width: 0; font-family: var(--xp-font); font-size: var(--xp-fs-2xl); font-weight: 400; line-height: 1.3; letter-spacing: -0.02em; color: var(--xp-text); }
 .xp-ct-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin-top: 6px; font-family: var(--xp-mono); font-size: var(--xp-fs-sm); color: var(--xp-muted); }
 .xp-ct-meta > span + span::before { content: '·'; margin: 0 8px; color: color-mix(in srgb, var(--xp-muted) 60%, transparent); }
 .xp-ct-meta .xp-ct-image { color: var(--xp-text2); }

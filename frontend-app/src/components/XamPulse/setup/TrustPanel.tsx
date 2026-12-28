@@ -13,7 +13,7 @@ const List: React.FC<{ title: string; items: string[]; tone?: 'ok' | 'crit' }> =
 );
 
 export const TrustBody: React.FC<{ t: XpTrustPanel; compact?: boolean }> = ({ t, compact }) => (
-  <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+  <div className="xp-trust" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
     <List title="What XamPulse collects" items={t.collected} />
     <List title="What it never collects" items={t.neverCollected} tone="crit" />
     {!compact && (

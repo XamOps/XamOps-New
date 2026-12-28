@@ -281,6 +281,8 @@
 .xp-levels-help .xp-table th[scope="row"] { white-space: nowrap; font-weight: 500; vertical-align: top; }
 .xp-levels-help .xp-table td { vertical-align: top; }
 .xp-level-note { font-family: inherit; font-size: var(--xp-fs-sm); max-width: 260px; white-space: normal; }
+/* Setup, Trust: long role names, hashes and bucket names break instead of widening the page. */
+.xp-trust .xp-mono { overflow-wrap: anywhere; }
 .xp-level-confirm { display: grid; gap: 6px; max-width: 280px; font-size: var(--xp-fs-sm); }
 .xp-num { text-align: right; }
 /* Built-in and App-down alert tables: fixed columns, so the two stacked tables line up. The first column takes the rest. */
@@ -585,11 +587,15 @@
 .xp-switch:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ---- Host 360 page and Throttle Radar ---- */
-.xp-host { display: grid; gap: var(--xp-s4); min-width: 0; }
+.xp-host { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--xp-s4); min-width: 0; }
+.xp-host__head { min-width: 0; }
 .xp-host__head .xp-btn { gap: 6px; }
-.xp-host__nav { max-width: 100%; overflow-x: auto; justify-self: start; }
+.xp-host__title { gap: 10px; margin-top: 10px; }
+.xp-host__title .xp-h1 { min-width: 0; overflow-wrap: anywhere; }
+/* The section tabs scroll inside the page width; the ring sits inside each tab so the scroller does not clip it. */
+.xp-host__nav { max-width: 100%; min-width: 0; overflow-x: auto; justify-self: start; }
 .xp-host__nav button[aria-selected='true'] { background: var(--xp-text); color: var(--xp-bg); font-weight: 500; }
-.xp-host__nav button:focus-visible { outline: 2px solid var(--xp-focus); outline-offset: 1px; }
+.xp-host__nav button:focus-visible { outline: 2px solid var(--xp-focus); outline-offset: -2px; }
 .xp-host__panel { display: grid; gap: var(--xp-s4); min-width: 0; }
 /* Investigate and peers */
 .xp-inv { display: grid; gap: var(--xp-s4); min-width: 0; }
@@ -877,8 +883,8 @@
 .xp-chip__sw { color: var(--xp-muted); }
 
 /* ---- Infrastructure layers: tier rail | items of the tier | the selected item's stack ---- */
-.xp-layers { display: grid; grid-template-columns: 190px minmax(0, 1fr) minmax(260px, 340px); gap: 14px; align-items: start; }
-.xp-layers__rail { display: grid; gap: 6px; position: sticky; top: 8px; }
+.xp-layers { display: grid; grid-template-columns: 190px minmax(0, 1fr) minmax(260px, 340px); gap: 14px; align-items: start; min-width: 0; }
+.xp-layers__rail { display: grid; gap: 6px; position: sticky; top: 8px; min-width: 0; }
 .xp-layers__tier { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; text-align: left; font: inherit; cursor: pointer; padding: 9px 11px;
   border-radius: var(--xp-radius, 6px); border: 1px solid var(--xp-edge); background: var(--xp-surface); color: var(--xp-text); }
 .xp-layers__tier:hover { border-color: var(--xp-border); }

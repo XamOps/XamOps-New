@@ -78,10 +78,10 @@ const ServiceTable: React.FC<{ services: XpApmService[]; multiAccount: boolean; 
       <tr key={`${s.accountId}:${s.service}`}>
         <td><button type="button" className="xp-linkbtn" onClick={() => onOpen(s)}><strong>{s.service}</strong></button></td>
         {multiAccount && <td className="xp-muted">{s.accountId}</td>}
-        <td className="xp-num">{formatPerMin(s.perMinute)}<span className="xp-muted" style={{ display: 'block', fontSize: 11 }}>{formatCount(s.calls)}</span></td>
-        <td><ErrorRate errors={s.errors} calls={s.calls} /></td>
+        <td className="xp-num xp-mono">{formatPerMin(s.perMinute)}<span className="xp-cell-sub">{formatCount(s.calls)}</span></td>
+        <td className="xp-num"><ErrorRate errors={s.errors} calls={s.calls} /></td>
         <td className="xp-num xp-mono">{formatMs(s.p50Ms)}</td><td className="xp-num xp-mono">{formatMs(s.p95Ms)}</td><td className="xp-num xp-mono">{formatMs(s.p99Ms)}</td>
-        <td className="xp-num">{s.hosts}</td><td className="xp-muted">{s.lastSeen ? formatAgo(s.lastSeen) : '—'}</td>
+        <td className="xp-num xp-mono">{s.hosts}</td><td className="xp-muted">{s.lastSeen ? formatAgo(s.lastSeen) : '—'}</td>
         <td className="xp-muted">{tracedBy(s)}</td>
       </tr>
     ))}</tbody>
@@ -104,7 +104,7 @@ const CompareCell: React.FC<{ op: XpApmOperation; before?: XpApmOperation; label
         </span>
       )}
       {(d.moreErrors || d.fewerErrors) && (
-        <span data-status={d.moreErrors ? 'critical' : undefined} className={d.fewerErrors ? 'xp-apm-delta--better' : undefined} style={{ display: 'block', fontSize: 11.5 }}>
+        <span data-status={d.moreErrors ? 'critical' : undefined} className={d.fewerErrors ? 'xp-apm-delta--better xp-t-sm' : 'xp-t-sm'} style={{ display: 'block' }}>
           errors {pct(d.errBefore)} → {pct(op.errorPct)}
         </span>
       )}
@@ -147,12 +147,12 @@ export const OperationTable: React.FC<{ ops: XpApmOperation[]; label: string; ou
           {o.fromItself
             ? <span className="xp-pill xp-pill--info" style={{ marginLeft: 6 }} title="The service called itself over loopback (127.0.0.1), such as its own health check: not a request from anyone, so it is left out of its requests and response times">from itself</span>
             : o.held ? <span className="xp-pill xp-pill--info" style={{ marginLeft: 6 }} title="Held open by design (SockJS polling or streaming, a WebSocket): its duration is how long the connection stayed open, so it is left out of the service's response times">held open</span> : null}</td>
-        <td className="xp-num">{formatPerMin(o.calls / Math.max(1, minutes))}<span className="xp-muted" style={{ display: 'block', fontSize: 11 }}>{formatCount(o.calls)}</span></td>
+        <td className="xp-num">{formatPerMin(o.calls / Math.max(1, minutes))}<span className="xp-muted xp-t-xs" style={{ display: 'block' }}>{formatCount(o.calls)}</span></td>
         <td><ErrorRate errors={o.errors} calls={o.calls} /></td>
         <td className="xp-num xp-mono">{formatMs(o.p50Ms)}</td><td className="xp-num xp-mono">{formatMs(o.p95Ms)}</td><td className="xp-num xp-mono">{formatMs(o.p99Ms)}</td>
         {compare && <CompareCell op={o} before={compare.before.get(opKey(o))} label={compare.label} />}
         <td style={{ minWidth: 120 }}><span className="xp-apm-share"><span style={{ width: `${Math.min(100, o.timeSharePct)}%` }} aria-hidden="true" /></span>
-          <span className="xp-muted" style={{ fontSize: 11.5 }}>{pct(o.timeSharePct)}</span></td>
+          <span className="xp-muted xp-t-sm">{pct(o.timeSharePct)}</span></td>
       </tr>
     ))}</tbody>
   </table></div>
@@ -222,7 +222,7 @@ const ServiceView: React.FC<{ accountId: number; service: string; onBack: () => 
   return (
     <div className="xp-apm">
       <button type="button" className="xp-btn xp-btn--ghost xp-btn--sm" onClick={onBack}><ArrowLeft size={13} aria-hidden="true" /> All services</button>
-      <h1 className="xp-h1" style={{ margin: '10px 0 2px' }}>{service}</h1>
+      <h1 className="xp-h1 xp-apm-svc__title">{service}</h1>
       {hosts.length > 0 && (
         <p className="xp-muted" style={{ margin: 0 }}>
           {hosts.length === 1 ? 'On host ' : `On ${hosts.length} hosts: `}
@@ -251,9 +251,9 @@ const ServiceView: React.FC<{ accountId: number; service: string; onBack: () => 
           {(hasChanges || showSlow) && (
             <div className={hasChanges && showSlow ? 'xp-grid xp-grid--2' : undefined}>
               {hasChanges && (
-                <Card title="What changed where it runs" actions={<span className="xp-muted" style={{ fontSize: 12 }}>Marked on the charts above</span>}>
+                <Card title="What changed where it runs" actions={<span className="xp-muted xp-t-sm">Marked on the charts above</span>}>
                   <ChangeList changes={changes.data ?? []} limit={6} />
-                  {(changes.data?.length ?? 0) > 6 && <p className="xp-muted" style={{ margin: '6px 0 0', fontSize: 12 }}>and {(changes.data?.length ?? 0) - 6} earlier; each host&apos;s page lists all of them with what followed.</p>}
+                  {(changes.data?.length ?? 0) > 6 && <p className="xp-muted xp-t-sm" style={{ margin: '6px 0 0' }}>and {(changes.data?.length ?? 0) - 6} earlier; each host&apos;s page lists all of them with what followed.</p>}
                 </Card>
               )}
               {showSlow && (
@@ -274,13 +274,13 @@ const ServiceView: React.FC<{ accountId: number; service: string; onBack: () => 
               moved.length
                 ? <div className="xp-apm-moved" role="status"><strong>Changed most against the same hours {cmp.label}:</strong>
                     <ul>{moved.map((m) => <li key={`${m.what}:${m.name}`} data-status={m.what === 'more errors' ? 'critical' : m.what === 'slower' ? 'warning' : undefined}>{m.text}</li>)}</ul></div>
-                : <p className="xp-muted" style={{ margin: '0 0 8px', fontSize: 12.5 }}>No endpoint changed much against the same hours {cmp.label} (at least {COMPARE_MIN_CALLS} requests in both, and 25% and 10 ms, or 2 points of errors).</p>
+                : <p className="xp-muted xp-t-sm" style={{ margin: '0 0 8px' }}>No endpoint changed much against the same hours {cmp.label} (at least {COMPARE_MIN_CALLS} requests in both, and 25% and 10 ms, or 2 points of errors).</p>
             )}
             {q.data.endpoints.length ? <OperationTable key={pageKey} ops={q.data.endpoints} label="Endpoints and jobs of this service, most time first" minutes={minutes}
                 compare={cmp ? { label: cmp.label, before } : undefined} onOpen={(o) => onOp(operationKeyOf(o))} />
               : <p className="xp-muted" style={{ margin: 0 }}>No requests or jobs started in this service in the range.</p>}
             {q.data.endpoints.some((o) => o.held) && (
-              <p className="xp-muted" style={{ margin: '8px 0 0', fontSize: 12 }}>
+              <p className="xp-muted xp-t-sm" style={{ margin: '8px 0 0' }}>
                 Listed but left out of the service&apos;s requests, response times and slowest requests: <em>held open</em> requests wait for messages
                 by design (SockJS polling and streaming, WebSockets), and <em>from itself</em> are calls the service made to itself over loopback, such as
                 its own health check.
@@ -396,7 +396,7 @@ const PeerCallsTable: React.FC<{ accountId: number; data: XpApmPeerCalls; headin
         })}</tbody>
       </table></div>
       {unknown && (
-        <p className="xp-muted" style={{ margin: '6px 0 0', fontSize: 12 }}>
+        <p className="xp-muted xp-t-sm" style={{ margin: '6px 0 0' }}>
           <em>No response seen</em>: the call went out, but the tracer could not read the answer (eBPF tracing cannot read some HTTPS, such as
           HTTP/2), so it is not counted as failed. The caller&apos;s logs at that time say what happened; the OpenTelemetry agent in the app
           records the outcome itself.
@@ -434,7 +434,7 @@ const AwsMembers: React.FC<{ members: XpApmMember[]; minutes: number; accountId?
   return (
     <div className="xp-apm-sel__members">
       <h4>{heading}</h4>
-      <p className="xp-muted" style={{ margin: '0 0 6px', fontSize: 12 }}>{note ? `${note} ` : ''}Select a service for what was asked of it, region by region, and why calls failed.</p>
+      <p className="xp-muted xp-t-sm" style={{ margin: '0 0 6px' }}>{note ? `${note} ` : ''}Select a service for what was asked of it, region by region, and why calls failed.</p>
       <div className="xp-table-wrap"><table className="xp-table xp-table--compact">
         <caption className="xp-sr">AWS services represented by this node, busiest first</caption>
         <thead><tr><th scope="col">Service</th><th scope="col" className="xp-num">Calls</th><th scope="col" className="xp-num">Failed</th><th scope="col" className="xp-num">p95</th></tr></thead>
@@ -606,7 +606,7 @@ const MapDetails: React.FC<{ o: XpApmOverview; node: XpApmMapNode; minutes: numb
                   <td className="xp-num" data-status={m.errors ? 'critical' : undefined}>{m.errors ? formatCount(m.errors) : '—'}</td><td className="xp-num xp-mono">{formatMs(m.p95Ms)}</td></tr>
               ))}</tbody>
             </table>
-            {node.members.length > 40 && <p className="xp-muted" style={{ fontSize: 12 }}>and {node.members.length - 40} more</p>}
+            {node.members.length > 40 && <p className="xp-muted xp-t-sm">and {node.members.length - 40} more</p>}
           </div>
         )}
       </div>
@@ -738,7 +738,7 @@ const ApmTab: React.FC = () => {
                     ? <MapDetails o={visible} node={selected} minutes={minutes} onOpen={openService} onClose={() => setFocus(null)} onTrace={openTrace} onAddHost={addHost} />
                     : selectedEdge
                       ? <EdgeDetails o={visible} edge={selectedEdge} minutes={minutes} onClose={() => setEdgeFocus(null)} onTrace={openTrace} onOpen={openService} onAddHost={addHost} />
-                      : <p className="xp-muted" style={{ margin: '10px 0 0', fontSize: 12 }}>
+                      : <p className="xp-muted xp-t-sm" style={{ margin: '10px 0 0' }}>
                           {isLoopbackKey(focus)
                             ? 'Loopback: calls to 127.0.0.1, which stay on the caller\'s own host. These calls were not linked to a traced service, so the map shows the port, not a guess at what listens there. Select a port for its calls. '
                             : 'Select a card for its calls in and out, or a line for the endpoints and operations seen on it. '}

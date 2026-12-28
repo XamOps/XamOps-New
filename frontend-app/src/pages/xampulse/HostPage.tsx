@@ -76,7 +76,7 @@ const HealthLanes: React.FC<{ lanes: XpLane[]; onSelect: (id: SectionId) => void
     {lanes.slice().sort((a, b) => ({ CRIT: 0, WARN: 1, NO_DATA: 2, OK: 3 }[a.health] - { CRIT: 0, WARN: 1, NO_DATA: 2, OK: 3 }[b.health])).map((l) => (
       <button type="button" key={l.lane} className="xp-lane xp-lane--button" onClick={() => onSelect(laneSection(l.lane))}>
         <span className="xp-row"><span className="xp-eyebrow">{l.lane.charAt(0) + l.lane.slice(1).toLowerCase()}</span><span className="xp-spacer" /><StatusPill health={l.health} /></span>
-        <span className="xp-muted" style={{ fontSize: 12, marginTop: 8, textAlign: 'left' }}>{l.reason}</span>
+        <span className="xp-muted xp-t-sm" style={{ marginTop: 8, textAlign: 'left' }}>{l.reason}</span>
       </button>
     ))}
   </div>
@@ -167,7 +167,7 @@ const CpuSection: React.FC<{ m: XpHostSummary['series']; psiCpu: ChartSeries[]; 
                   const last = c.points[c.points.length - 1]?.[1] ?? 0;
                   return (
                     <div key={c.core} className="xp-lane">
-                      <div className="xp-row"><span className="xp-muted xp-mono" style={{ fontSize: 11 }}>core {c.core}</span><span className="xp-spacer" /><span className="xp-mono" style={{ fontSize: 12 }}>{pct(last)}</span></div>
+                      <div className="xp-row"><span className="xp-muted xp-mono xp-t-xs">core {c.core}</span><span className="xp-spacer" /><span className="xp-mono xp-t-sm">{pct(last)}</span></div>
                       <Sparkline values={c.points.map((p) => p[1])} width={130} label={`Core ${c.core} CPU`} />
                     </div>
                   );
@@ -197,7 +197,7 @@ const ChartCard: React.FC<{ title: string; series: ChartSeries[]; format: (v: nu
       ? <button type="button" className="xp-btn xp-btn--sm" onClick={() => openExplain(explain)} title="What grew in the worst minute of this range, compared with the hour before">
           <Search size={12} aria-hidden="true" /> Explain the peak
         </button> : undefined}>
-      {(hint || banded) && <p className="xp-muted" style={{ margin: '0 0 8px', fontSize: 12 }}>{hint}{hint && banded ? ' ' : ''}{banded ? 'Shaded: the range this host usually stays in at this hour of the week.' : ''}</p>}
+      {(hint || banded) && <p className="xp-muted xp-t-sm" style={{ margin: '0 0 8px' }}>{hint}{hint && banded ? ' ' : ''}{banded ? 'Shaded: the range this host usually stays in at this hour of the week.' : ''}</p>}
       {series.length === 0
         ? <p className="xp-muted" style={{ margin: 0 }}>{missing ?? 'No data for this range.'}</p>
         : <TimeSeriesChart showLegend series={series} height={180} format={format} yMax={max} markers={markers} onBrush={brush} ariaLabel={title} fromMs={ctx.fromMs} toMs={ctx.toMs}
@@ -274,7 +274,7 @@ const Processes: React.FC<{ accountId: number; instanceId: string }> = ({ accoun
         <label htmlFor="xp-scrub" className="xp-muted">Time</label>
         <input id="xp-scrub" type="range" min={0} max={100} step={1} value={scrub} onChange={(e) => setScrub(Number(e.target.value))} style={{ flex: 1, minWidth: 160 }}
           aria-valuetext={at ? `Processes at ${formatClock(at)}` : 'Latest sample'} />
-        <span className="xp-muted" style={{ fontSize: 12 }}>{at ? formatClock(at) : 'Latest'}</span>
+        <span className="xp-muted xp-t-sm">{at ? formatClock(at) : 'Latest'}</span>
       </div>
       <QueryBoundary query={procs} skeleton={<SkeletonBlock height={120} />}>
         {(rows) => rows.length === 0 ? <p className="xp-muted" style={{ margin: 0 }}>No process used more than about 1% of CPU or memory at this time (agent 1.2.0 and later report the significant processes on T1; T2 reports every process). Older agents report none until updated.</p> : (
@@ -408,7 +408,7 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
     case 'changes':
       return (
         <Card title="Changes" id="xp-changes">
-          <p className="xp-muted" style={{ margin: '0 0 8px', fontSize: 12.5 }}>
+          <p className="xp-muted xp-t-sm" style={{ margin: '0 0 8px' }}>
             Deploys, container restarts, reboots, package updates and recorded events, each compared with the 30 minutes before and after.
             What followed a change is shown; whether it caused it is not claimed.
           </p>
@@ -446,7 +446,7 @@ const Section: React.FC<{ id: SectionId; s: XpHostSummary; accountId: number; ch
             <ChartCard title="I/O pressure" series={psiIo} format={pct} max={100} missing={PSI_MISSING}
               hint="All tasks stalled on I/O is the clearest sign that storage is the bottleneck." />
           </div>
-          {!isAzureHost(s.host.instanceId) && <p className="xp-muted" style={{ fontSize: 12.5 }}>EBS volume and instance limits (IOPS, throughput, burst balance, exceeded checks) are in the AWS section.</p>}
+          {!isAzureHost(s.host.instanceId) && <p className="xp-muted xp-t-sm">EBS volume and instance limits (IOPS, throughput, burst balance, exceeded checks) are in the AWS section.</p>}
         </>
       );
     case 'network':
@@ -540,13 +540,14 @@ const HostPage: React.FC = () => {
     <div className="xp-host">
       <div className="xp-host__head">
         <Link className="xp-btn xp-btn--ghost xp-btn--sm" to={ctx.link('/xampulse/hosts')}><ArrowLeft size={13} aria-hidden="true" /> All hosts</Link>
-        <div className="xp-row" style={{ gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
-          <h1 className="xp-h1" style={{ margin: 0 }}>{h?.name ?? instanceId}</h1>
+        <div className="xp-row xp-host__title">
+          <h1 className="xp-h1">{h?.name ?? instanceId}</h1>
           {h && <StatusPill health={h.health} />}
           {instanceId.startsWith('i-demo') && <DemoPill />}
           {azure && <span className="xp-pill xp-pill--info">Azure VM</span>}
           {azureVm?.portalUrl && <a className="xp-btn xp-btn--ghost xp-btn--sm" href={azureVm.portalUrl} target="_blank" rel="noopener noreferrer">Azure portal <ExternalLink size={12} aria-hidden="true" /></a>}
           <span className="xp-spacer" />
+          <div className="xp-pagehead__r">
           {summary.data && <ChartControls id="xp-host-compare" />}
           {summary.data && accountId !== undefined && (
             <Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulseApmHostsPath([instanceId]), { accountIds: [accountId] })}
@@ -560,8 +561,9 @@ const HostPage: React.FC = () => {
               <Search size={13} aria-hidden="true" /> Investigate
             </button>
           )}
+          </div>
         </div>
-        <div className="xp-muted xp-mono" style={{ fontSize: 11.5, marginTop: 4 }}>
+        <div className="xp-muted xp-mono xp-t-xs" style={{ marginTop: 4 }}>
           {instanceId}{h ? ` · ${h.instanceType ?? 'unknown type'} · ${h.region} · last seen ${formatAgo(h.lastSeenAt)}` : ''}
         </div>
       </div>

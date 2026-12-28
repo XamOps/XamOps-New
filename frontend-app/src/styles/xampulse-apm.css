@@ -256,3 +256,5 @@ button.xp-smap__lr:hover, .xp-smap__lr[aria-pressed='true'] { background: var(--
 .xp-ep__rate { font-family: var(--xp-mono); color: var(--xp-muted); }
 .xp-ep__note { margin: -4px 0 6px; font-size: var(--xp-fs-sm); }
 @media (prefers-reduced-motion: reduce) { .xp-ep__bar { transition: none; } }
+/* Service page title: the back link above it, the host line below it. */
+.xp-h1.xp-apm-svc__title { margin: 10px 0 2px; }

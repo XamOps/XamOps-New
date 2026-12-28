@@ -279,7 +279,7 @@ const AgentsView: React.FC<{ accountId: number; admin: boolean }> = ({ accountId
                         onChange={(e) => choose(i, e.target.value as XpCollectionLevel)}>
                         {LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
                       </select>
-                      <span className="xp-cell-sub xp-level-note">{justSaved ? 'Saved. The server applies it within 30 seconds.' : current?.short}</span>
+                      <span className="xp-cell-sub xp-level-note xp-cell-clip" title={justSaved ? 'Saved. The server applies it within 30 seconds.' : current?.short}>{justSaved ? 'Saved. The server applies it within 30 seconds.' : current?.short}</span>
                     </>
                   )}
                 </td>
