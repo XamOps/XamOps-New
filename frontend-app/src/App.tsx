@@ -153,6 +153,7 @@ const DataOpsPage = lazy(() => import('./pages/DataOpsPage'));
 // SRE: XamPulse incidents with XamAI's view-only investigations. Replaces the earlier OpenSRE-based pages.
 const SreIncidentsPage = lazy(() => import('./pages/sre/SreIncidentsPage'));
 const SreIncidentDetailPage = lazy(() => import('./pages/sre/SreIncidentDetailPage'));
+const SreKnowledgeReviewPage = lazy(() => import('./pages/sre/SreKnowledgeReviewPage'));
 const MediaOpsPage = lazy(() => import('./pages/MediaOpsPage'));
 const ComplianceOpsPage = lazy(() => import('./pages/ComplianceOpsPage'));
 const Soc2ProgramPage = lazy(() => import('./pages/Soc2ProgramPage'));
@@ -616,6 +617,7 @@ const AppContent: React.FC = () => {
                             <Route path="/gcp-dataops" element={<GcpDataOpsPage />} />
                             <Route path="/azure-dataops" element={<AzureDataOpsPage />} />
                             <Route path="/sre" element={<SreIncidentsPage />} />
+                            <Route path="/sre/incidents/knowledge" element={<SreKnowledgeReviewPage />} />
                             <Route path="/sre/incidents/:id" element={<SreIncidentDetailPage />} />
                             {/* Old SRE paths (bookmarks) land on the new incident list. */}
                             <Route path="/sre/investigations" element={<Navigate to="/sre" replace />} />

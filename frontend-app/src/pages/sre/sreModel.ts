@@ -70,8 +70,10 @@ export const nextStep = (incident: Pick<SreIncident, 'state'>, inv: SreInvestiga
 export type StepStatus = 'done' | 'current' | 'todo' | 'unavailable';
 export interface ProgressStep { id: string; label: string; status: StepStatus }
 
-/** Signal → Alert → Incident → Root cause → Fix → Postmortem. Fix and Postmortem have no data, so are never done. */
-export const progressSteps = (incident: Pick<SreIncident, 'state'>, inv: SreInvestigation | null | undefined): ProgressStep[] => {
+/** Signal → Alert → Incident → Root cause → Fix → Postmortem. Fix is done once its knowledge entry is approved; Postmortem has no data. */
+export const progressSteps = (
+  incident: Pick<SreIncident, 'state'>, inv: SreInvestigation | null | undefined, knowledge?: { status: string } | null,
+): ProgressStep[] => {
   const resolved = incident.state === 'RESOLVED';
   const handled = incident.state === 'ACKED' || resolved;
   let rootCause: StepStatus = 'todo';
@@ -82,7 +84,7 @@ export const progressSteps = (incident: Pick<SreIncident, 'state'>, inv: SreInve
     { id: 'alert', label: 'Alert', status: 'done' },
     { id: 'incident', label: 'Incident', status: handled ? 'done' : 'current' },
     { id: 'rootCause', label: 'Root cause', status: rootCause },
-    { id: 'fix', label: 'Fix', status: 'unavailable' },
+    { id: 'fix', label: 'Fix', status: knowledge?.status === 'APPROVED' ? 'done' : knowledge?.status === 'DRAFT' ? 'current' : 'unavailable' },
     { id: 'postmortem', label: 'Postmortem', status: 'unavailable' },
   ];
 };

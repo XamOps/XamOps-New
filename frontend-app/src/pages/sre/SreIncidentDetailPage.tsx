@@ -13,6 +13,7 @@ import { HostList, IncidentActions } from './SreActions';
 import { SreIncidentSignals } from './SreIncidentSignals';
 import { ageText, ec2StatusLines, investigationStatus, nextStep, parseEvidence, progressSteps, StepStatus } from './sreModel';
 import { FoldedTimeline } from './SreTimeline';
+import { SreIncidentKnowledge, useIncidentKnowledge } from './SreIncidentKnowledge';
 import { RESPOND_INCIDENTS_TITLE } from '../../constants/xampulseNav';
 
 const POLL_MS = 5_000;
@@ -45,6 +46,7 @@ const SreIncidentDetailPage: React.FC = () => {
   const [requesting, setRequesting] = useState(false);
   const topbar = useOptionalTopbarDispatch();
   const { data: xpAccounts } = useXpAccounts();
+  const knowledge = useIncidentKnowledge(id, incident?.state);
 
   const load = useCallback(async () => {
     try {
@@ -150,13 +152,14 @@ const SreIncidentDetailPage: React.FC = () => {
         </section>
 
         <ol aria-label="Progress" className="xp-progress">
-          {progressSteps(incident, inv).map((step) => (
+          {progressSteps(incident, inv, knowledge.entry).map((step) => (
             <li key={step.id} data-status={step.status} aria-label={`${step.label}: ${STEP_TEXT[step.status]}`}>
               <div className="font-medium">{step.label}</div>
               <div className="xp-t-xs">{STEP_TEXT[step.status]}</div>
             </li>
           ))}
         </ol>
+        <SreIncidentKnowledge knowledge={knowledge} resolved={resolved} dark={dark} />
 
         {/* Signals span the full width above; the investigation and the timeline sit side by side below it. */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">

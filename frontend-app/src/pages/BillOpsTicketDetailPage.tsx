@@ -27,6 +27,7 @@ import ReplyEditEditor, { ReplyEditValue } from '../components/tickets/ReplyEdit
 import TicketEmailDetails from '../components/tickets/TicketEmailDetails';
 import TicketCallButton from '../components/calls/TicketCallButton';
 import TicketCallHistory from '../components/calls/TicketCallHistory';
+import TicketKnowledgePanel from '../components/Knowledge/TicketKnowledgePanel';
 import Quill from 'quill';
 import 'quill/dist/quill.snow.css';
 import '../styles/billopsTicketDetail.css';
@@ -1468,6 +1469,7 @@ const BillOpsTicketDetailPage: React.FC = () => {
             </div>
           </div>
 
+          <TicketKnowledgePanel ticketId={ticketId} />
           {/* Activity header — section label + "all activity vs messages only" filter */}
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[11px] font-semibold uppercase tracking-widest whitespace-nowrap text-[rgba(0,0,0,0.35)]">

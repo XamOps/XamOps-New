@@ -116,14 +116,17 @@ const SreIncidentsPage: React.FC = () => {
         <PageHead
           sub={<>XamAI investigates each XamPulse incident when it opens: probable cause, evidence and runbooks. Acknowledge or resolve an incident here, or open it to snooze and comment.</>}
           actions={(
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="xp-btn"
-              disabled={!accountId || loading}
-            >
-              Refresh
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => void load()}
+                className="xp-btn"
+                disabled={!accountId || loading}
+              >
+                Refresh
+              </button>
+              <Link to="/sre/incidents/knowledge" className="xp-btn">Knowledge</Link>
+            </>
           )}
         />
 

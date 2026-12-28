@@ -25,6 +25,7 @@ import { useSlaCountdown } from '../components/tickets/SlaCountdown';
 import { sanitizeRichText } from '../utils/sanitizeHtml';
 import TicketCallButton from '../components/calls/TicketCallButton';
 import TicketCallHistory from '../components/calls/TicketCallHistory';
+import TicketKnowledgePanel from '../components/Knowledge/TicketKnowledgePanel';
 import TicketEmailDetails, { TicketEmailDetails as TicketEmailDetailsData } from '../components/tickets/TicketEmailDetails';
 import ReplyEditEditor, { ReplyEditValue } from '../components/tickets/ReplyEditEditor';
 import ReactQuill from 'react-quill-new';
@@ -649,6 +650,7 @@ const TicketDetailPage: React.FC = () => {
             </div>
           </div>
 
+          <TicketKnowledgePanel ticketId={ticketId} />
           {/* Correspondence divider */}
           <div className="flex items-center gap-4 pt-4">
             <span className="text-[10px] font-semibold uppercase tracking-[0.2em] whitespace-nowrap text-[rgba(0,0,0,0.35)]">Correspondence</span>

@@ -68,6 +68,17 @@ describe('sreModel', () => {
     expect(statuses({ ...base, state: 'RESOLVED' }, null)).toMatchObject({ incident: 'done', rootCause: 'todo', fix: 'unavailable', postmortem: 'unavailable' });
   });
 
+  it('marks Fix from the knowledge entry', () => {
+    const fix = (knowledge: { status: string } | null | undefined) =>
+      progressSteps({ ...base, state: 'RESOLVED' }, null, knowledge).find((s) => s.id === 'fix')?.status;
+    expect(fix({ status: 'APPROVED' })).toBe('done');
+    expect(fix({ status: 'DRAFT' })).toBe('current');
+    for (const status of ['PENDING', 'REJECTED', 'SKIPPED', 'FAILED']) expect(fix({ status })).toBe('unavailable');
+    expect(fix(null)).toBe('unavailable');
+    expect(fix(undefined)).toBe('unavailable');
+    expect(progressSteps(base, null, { status: 'APPROVED' }).find((s) => s.id === 'postmortem')?.status).toBe('unavailable');
+  });
+
   it('folds repeated firings of one rule into one row', () => {
     const rows = foldTimeline([
       { ts: '2026-12-24T10:00:00Z', kind: 'OPENED', text: 'Opened' },
