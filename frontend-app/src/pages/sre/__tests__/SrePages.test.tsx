@@ -118,6 +118,37 @@ describe('SRE pages', () => {
     await waitFor(() => expect(apiFetchJson.mock.calls[apiFetchJson.mock.calls.length - 1][0]).toContain('state=OPEN'));
   });
 
+  it('shows what EC2 said about the silent host in the Next step box', async () => {
+    const ec2 = 'EC2 status for web-prod-1 (i-0123456789abcdef0): running, instance status check failed since 10:41 UTC. Try a reboot and check the system log.';
+    apiFetchJson.mockResolvedValue({
+      incident: {
+        ...incident, title: 'Host down or unreachable', instanceIds: ['i-0123456789abcdef0'],
+        timeline: [
+          { ts: '2026-12-24T10:00:00Z', kind: 'OPENED', text: 'Host down or unreachable on i-0123456789abcdef0: No data for 5 min' },
+          { ts: '2026-12-24T10:00:02Z', kind: 'CONTEXT', text: ec2 },
+        ],
+      },
+      investigation: null,
+    });
+    render(
+      <MemoryRouter initialEntries={['/sre/incidents/7']}>
+        <Routes><Route path="/sre/incidents/:id" element={<SreIncidentDetailPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    const box = await screen.findByTestId('sre-ec2-status');
+    expect(within(box).getByText('EC2 status')).toBeTruthy();
+    expect(within(box).getByText(ec2)).toBeTruthy();
+  });
+  it('shows no EC2 status line without a CONTEXT event', async () => {
+    apiFetchJson.mockResolvedValue({ incident, investigation: null });
+    render(
+      <MemoryRouter initialEntries={['/sre/incidents/7']}>
+        <Routes><Route path="/sre/incidents/:id" element={<SreIncidentDetailPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByText('Next step');
+    expect(screen.queryByTestId('sre-ec2-status')).toBeNull();
+  });
   it('shows the investigation report, runbooks and the sources checked', async () => {
     apiFetchJson.mockResolvedValue({
       incident,

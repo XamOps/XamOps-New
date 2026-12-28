@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { SreIncident, SreInvestigation } from '../sreApi';
 import {
+  ec2StatusLines,
   ACTIVE_STATES, ageText, foldedLabel, foldTimeline, formatDuration, incidentWindow, investigationStatus, nextStep,
   parseEvidence, progressSteps, signalLinks, stateChip, TimelineRow,
 } from '../sreModel';
@@ -127,6 +128,17 @@ describe('sreModel', () => {
     expect(label).toContain(new Date('2026-12-24T10:00:00Z').toLocaleDateString());
   });
 
+  it('keeps the latest EC2 status per host, newest first', () => {
+    const t = (ts: string, kind: string, text: string) => ({ ts, kind, text });
+    expect(ec2StatusLines([
+      t('1', 'OPENED', 'Host down'),
+      t('2', 'CONTEXT', 'EC2 status could not be read for i-1: AWS throttled the request.'),
+      t('3', 'CONTEXT', 'EC2 status for web-2 (i-2): stopped.'),
+      t('4', 'CONTEXT', 'EC2 status for i-1: running, both status checks ok.'),
+      t('5', 'COMMENT', 'EC2 status for i-9: typed by a person'),
+    ])).toEqual(['EC2 status for i-1: running, both status checks ok.', 'EC2 status for web-2 (i-2): stopped.']);
+    expect(ec2StatusLines(undefined)).toEqual([]);
+  });
   it('reads the evidence lines of the report', () => {
     const report = [
       'Probable cause: A cron job saturated CPU.',

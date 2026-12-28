@@ -314,6 +314,29 @@ public class IncidentService {
         return true;
     }
     /**
+     * Adds a CONTEXT event (what EC2 says about a silent host) to an incident of this account that has the host. Once
+     * per host: false, and nothing written, when the incident is another account's, does not have the host, or
+     * already has a CONTEXT event naming it. Changes nothing else on the incident.
+     */
+    @Transactional
+    public boolean recordContext(Long accountId, Long incidentId, String instanceId, String text) {
+        if (accountId == null || incidentId == null || instanceId == null || text == null) {
+            return false;
+        }
+        XpIncident i = incidents.findByIdAndCloudAccountIdIn(incidentId, List.of(accountId)).orElse(null);
+        if (i == null || !accountId.equals(i.getCloudAccountId()) || !summary(i).instanceIds.contains(instanceId)) {
+            return false;
+        }
+        for (XpIncidentEvent e : events.findByIncidentIdOrderByTsAsc(incidentId)) {
+            if ("CONTEXT".equals(e.getKind()) && e.getPayloadJson() != null && e.getPayloadJson().contains(instanceId)) {
+                return false;
+            }
+        }
+        addEvent(incidentId, "CONTEXT", text);
+        return true;
+    }
+
+    /**
      * System action: resolves every unresolved incident (open, acknowledged or snoozed) whose hosts have all
      * left the account for good. An incident with no host, or with any host not in {@code goneHosts}, is left alone.
      * Returns the number of incidents resolved.

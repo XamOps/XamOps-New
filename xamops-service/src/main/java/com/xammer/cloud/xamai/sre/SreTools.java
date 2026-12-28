@@ -88,6 +88,14 @@ public class SreTools {
         this.mapper = mapper;
     }
 
+    /** What EC2 says about the incident's hosts (read-only, free EC2 calls); absent when XamPulse runs without it. */
+    private com.xammer.cloud.xampulse.service.aws.Ec2HostContextService ec2Status;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEc2Status(com.xammer.cloud.xampulse.service.aws.Ec2HostContextService ec2Status) {
+        this.ec2Status = ec2Status;
+    }
+
     /** The tools for one incident. {@code now} caps the window for an incident that opened moments ago. */
     public ToolBox forIncident(XpIncident incident, Instant now) {
         Long accountId = incident.getCloudAccountId();
@@ -141,6 +149,15 @@ public class SreTools {
                         + "as [Title > Section].",
                 schema(Map.of("query", Map.of("type", "string", "description", "e.g. 'high CPU on a Linux host'"))),
                 (u, a) -> json(runbooks(str(a.get("query"))))));
+
+        if (ec2Status != null) {
+            tools.add(new AgentTool("get_ec2_status",
+                    "What AWS EC2 says about the incident's EC2 hosts now: instance state (stopped, terminated, running) "
+                            + "and why, the system and instance status checks, and scheduled events. Explains why a host "
+                            + "went silent. Optional 'instanceId' picks one of the incident's hosts. Read only.",
+                    schema(Map.of("instanceId", Map.of("type", "string", "description", "Optional: one of the incident's hosts"))),
+                    (u, a) -> json(ec2Status(accountId, hosts, str(a.get("instanceId"))))));
+        }
 
         return ToolBox.of(tools);
     }
@@ -253,6 +270,40 @@ public class SreTools {
                 }
             }
             m.put("notes", notes.size() > 3 ? notes.subList(notes.size() - 3, notes.size()) : notes);
+            out.add(m);
+        }
+        return out;
+    }
+
+    /** At most this many hosts are read per call. */
+    static final int MAX_EC2_HOSTS = 5;
+
+    /** EC2 status of the incident's own hosts only, under the incident's account; never another host or account. */
+    List<Map<String, Object>> ec2Status(Long accountId, List<String> hosts, String instanceId) {
+        List<String> wanted;
+        if (instanceId != null && !instanceId.isBlank()) {
+            if (!hosts.contains(instanceId.trim())) {
+                throw new IllegalArgumentException("not one of this incident's hosts");
+            }
+            wanted = List.of(instanceId.trim());
+        } else {
+            wanted = hosts.size() > MAX_EC2_HOSTS ? hosts.subList(0, MAX_EC2_HOSTS) : hosts;
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (String host : wanted) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("host", host);
+            var c = ec2Status.statusFor(accountId, host);
+            if (c == null) {
+                m.put("note", "not an AWS EC2 instance; EC2 status does not apply");
+            } else {
+                m.put("outcome", c.outcome());
+                m.put("state", c.state());
+                m.put("systemStatusCheck", c.systemStatus());
+                m.put("instanceStatusCheck", c.instanceStatus());
+                m.put("summary", com.xammer.cloud.xampulse.service.alert.AlertValueText.ec2Sentence(c).trim());
+                m.put("readAt", String.valueOf(c.readAt()));
+            }
             out.add(m);
         }
         return out;

@@ -168,7 +168,7 @@ public class IncidentHostLifecycleJob {
                 }
             } else {
                 counts.remove(host);
-                if (state.equals("terminated") || state.equals("shutting-down")) {
+                if (isGoneState(state)) {
                     gone.add(host);
                 }
             }
@@ -242,6 +242,11 @@ public class IncidentHostLifecycleJob {
             log.info("XamPulse auto-resolved {} incident(s) for terminated hosts in account {}", resolved, accountId);
         }
         return resolved;
+    }
+
+    /** An EC2 state that means the server is gone for good (stopped is not: it can start again). */
+    public static boolean isGoneState(String state) {
+        return "terminated".equals(state) || "shutting-down".equals(state);
     }
 
     private static boolean isActive(XpAccountConfig cfg) {

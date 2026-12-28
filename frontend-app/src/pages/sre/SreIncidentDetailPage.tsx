@@ -8,7 +8,7 @@ import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
 import { useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { HostList, IncidentActions } from './SreActions';
 import { SreIncidentSignals } from './SreIncidentSignals';
-import { ageText, investigationStatus, nextStep, parseEvidence, progressSteps, StepStatus } from './sreModel';
+import { ageText, ec2StatusLines, investigationStatus, nextStep, parseEvidence, progressSteps, StepStatus } from './sreModel';
 import { FoldedTimeline } from './SreTimeline';
 import { RESPOND_INCIDENTS_TITLE } from '../../constants/xampulseNav';
 
@@ -24,6 +24,7 @@ const TOOL_LABELS: Record<string, string> = {
   get_log_patterns: 'Log patterns',
   get_similar_incidents: 'Similar incidents',
   search_runbooks: 'Runbooks',
+  get_ec2_status: 'EC2 status',
 };
 
 /**
@@ -108,6 +109,7 @@ const SreIncidentDetailPage: React.FC = () => {
   const resolved = incident.state === 'RESOLVED';
   const status = investigationStatus(inv, resolved);
   const evidence = parseEvidence(inv?.report);
+  const ec2Lines = ec2StatusLines(incident.timeline);
   const accountName = xpAccounts?.find((a) => a.cloudAccountId === incident.accountId)?.name ?? `Account ${incident.accountId}`;
   const stepClass = (st: StepStatus): string => {
     if (st === 'done') return dark ? 'border-green-700 text-green-300 bg-[#0d2018]' : 'border-green-300 text-green-800 bg-green-50';
@@ -138,6 +140,12 @@ const SreIncidentDetailPage: React.FC = () => {
       <section aria-label="Next step" className={`rounded-xl border px-5 py-3 ${card}`}>
         <div className={`text-[12px] ${muted}`}>Next step</div>
         <p className={`text-[14px] font-medium ${ink}`}>{nextStep(incident, inv)}</p>
+        {ec2Lines.length > 0 && (
+          <div className="mt-2" data-testid="sre-ec2-status">
+            <div className={`text-[12px] ${muted}`}>EC2 status</div>
+            {ec2Lines.map((line) => <p key={line} className={`text-[13px] ${ink}`}>{line}</p>)}
+          </div>
+        )}
       </section>
 
       <ol aria-label="Progress" className="flex flex-wrap gap-2">

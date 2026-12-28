@@ -88,6 +88,20 @@ export const progressSteps = (incident: Pick<SreIncident, 'state'>, inv: SreInve
 };
 
 export interface TimelineEntry { ts: string; kind: string; text: string }
+/**
+ * What EC2 said about the incident's silent hosts: the CONTEXT events XamPulse records when a host-down incident
+ * opens ("EC2 status for web-1 (i-…): …" or "EC2 status could not be read for …"), the latest per host, newest first.
+ */
+export const ec2StatusLines = (entries: TimelineEntry[] | null | undefined, max = 3): string[] => {
+  const latest = new Map<string, string>();
+  for (const e of entries ?? []) {
+    if (e.kind !== 'CONTEXT' || !e.text?.startsWith('EC2 status')) continue;
+    const host = e.text.split(': ')[0].replace(/^EC2 status (could not be read )?for /, '');
+    latest.delete(host);
+    latest.set(host, e.text);
+  }
+  return [...latest.values()].reverse().slice(0, max);
+};
 export type TimelineRow =
   | { type: 'event'; entry: TimelineEntry }
   | { type: 'folded'; kind: string; headline: string; count: number; firstTs: string; lastTs: string; entries: TimelineEntry[] };

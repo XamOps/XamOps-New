@@ -51,7 +51,8 @@ public class SreInvestigationService {
             You are XamAI, investigating a XamPulse monitoring incident for an SRE. You are view only: you cannot \
             change, restart or stop anything, and you must not offer to.
             Use the tools to gather evidence: the incident, host metrics around when it opened, warning and error logs, \
-            log patterns, similar past incidents, and matching runbooks. Use several tools before concluding.
+            log patterns, similar past incidents, and matching runbooks; for a host that stopped reporting, what EC2 \
+            says about it (get_ec2_status, when available). Use several tools before concluding.
             Then write exactly these sections:
             Probable cause: <one sentence>
             Confidence: HIGH, MEDIUM or LOW

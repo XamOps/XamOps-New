@@ -251,4 +251,20 @@ class SreToolsTest {
                         .doesNotHaveBean(SreInvestigationService.class)
                         .doesNotHaveBean(SreController.class));
     }
+
+    @Test
+    void ec2StatusReadsOnlyTheIncidentsOwnHostsUnderItsAccount() throws Exception {
+        var ec2 = mock(com.xammer.cloud.xampulse.service.aws.Ec2HostContextService.class);
+        when(ec2.statusFor(ACCOUNT, "i-web-1")).thenReturn(new com.xammer.cloud.xampulse.service.aws.Ec2HostContext(
+                "i-web-1", "CHECKS_OK", "running", null, "ok", "ok", null, List.of(), null, NOW));
+        tools.setEc2Status(ec2);
+        ToolBox box = tools.forIncident(incident, NOW);
+        String out = run(box, "get_ec2_status", Map.of("accountId", 999L));
+        assertTrue(out.contains("\"outcome\":\"CHECKS_OK\""), out);
+        assertTrue(out.contains("EC2 says: running, both status checks ok"), out);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> run(box, "get_ec2_status", Map.of("instanceId", "i-someone-else")));
+        verify(ec2).statusFor(ACCOUNT, "i-web-1");
+        org.mockito.Mockito.verifyNoMoreInteractions(ec2);
+    }
 }

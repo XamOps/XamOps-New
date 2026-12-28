@@ -107,6 +107,12 @@ public class PredefinedAlertEvaluator {
     public void setAppAlertContext(AppAlertContext appAlertContext) {
         this.appAlertContext = appAlertContext;
     }
+    /** What EC2 says about a silent host, read after its host-down incident is written; absent in some tests. */
+    private com.xammer.cloud.xampulse.service.aws.Ec2HostContextService ec2HostContext;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEc2HostContext(com.xammer.cloud.xampulse.service.aws.Ec2HostContextService ec2HostContext) {
+        this.ec2HostContext = ec2HostContext;
+    }
 
     public void evaluateAll(Instant now) {
         for (XpAccountConfig config : configs.findAll()) {
@@ -352,6 +358,18 @@ public class PredefinedAlertEvaluator {
         if (extra != null) {
             body = body + extra;
         }
+        boolean hostDown = ec2HostContext != null && PredefinedAlertCatalog.HOST_UNREACHABLE.equals(signal.conditionKey());
+        if (hostDown) {
+            // Only what EC2 already said for this incident (read once, after it was written); never an EC2 call here.
+            try {
+                String ec2 = ec2HostContext.knownSentence(accountId, state.getActiveIncidentId(), signal.instanceId());
+                if (ec2 != null) {
+                    body = body + ec2;
+                }
+            } catch (RuntimeException e) {
+                log.warn("XamPulse EC2 context text failed for account {}: {}", accountId, e.getClass().getSimpleName());
+            }
+        }
         String hostName = hostNames == null ? null : hostNames.nameOf(accountId, signal.instanceId());
         String text = HostNames.named(body, signal.instanceId(), hostName);
         XpIncident incident = incidents.openOrJoinPredefined(accountId, signal.severity(), signal.title(),
@@ -362,6 +380,14 @@ public class PredefinedAlertEvaluator {
         state.setActiveIncidentId(incident.getId());
         state.setUpdatedAt(now);
         states.save(state);
+        if (hostDown) {
+            // The incident is written: queue the one EC2 read and carry on at once; its result or failure changes nothing here.
+            try {
+                ec2HostContext.onHostDown(accountId, incident.getId(), signal.instanceId());
+            } catch (RuntimeException e) {
+                log.warn("XamPulse EC2 context request failed for account {}: {}", accountId, e.getClass().getSimpleName());
+            }
+        }
         if (!signal.email()) {
             return; // email switched off for this predefined alert: the incident is still opened and shown
         }

@@ -446,7 +446,8 @@ public class Ec2FactsService {
                 || description.startsWith("[Cancelled]"));
     }
 
-    private static String humanEvent(String code) {
+    /** An EC2 scheduled event code in words ("host maintenance", "instance retirement"). */
+    public static String humanEvent(String code) {
         return code == null ? "event" : switch (code) {
             case "instance-reboot" -> "instance reboot";
             case "system-reboot" -> "host reboot";
