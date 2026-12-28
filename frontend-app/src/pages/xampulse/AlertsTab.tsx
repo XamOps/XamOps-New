@@ -12,6 +12,7 @@ import { PredefinedAlerts } from '../../components/XamPulse/alerts/PredefinedAle
 import { ApplicationAlerts } from '../../components/XamPulse/alerts/ApplicationAlerts';
 import { SecurityAlerts } from '../../components/XamPulse/alerts/SecurityAlerts';
 import { RuleEditor, blankRule } from '../../components/XamPulse/alerts/RuleEditor';
+import { ChannelsView } from '../../components/XamPulse/alerts/ChannelsView';
 import { defaultRecipients, emailChannelIds, recipientCount, recipientSummary, sendsEmail, withEmail } from '../../components/XamPulse/alerts/watches';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOptionalAccounts } from '../../contexts/AccountContext';
@@ -33,7 +34,7 @@ function impacted(ids: string[]): string {
   return parts.join(' · ');
 }
 import { formatAgo, formatDateTime } from '../../utils/xampulse/format';
-import type { XpAlertRule, XpChannelInput, XpIncident } from '../../types/xampulse';
+import type { XpAlertRule, XpIncident } from '../../types/xampulse';
 
 type Sub = 'rules' | 'incidents' | 'silences' | 'channels';
 const SUBS: [Sub, string][] = [['incidents', 'Incidents'], ['rules', 'Rules'], ['silences', 'Silences'], ['channels', 'Channels']];
@@ -259,51 +260,6 @@ const SilencesView: React.FC = () => {
           </table></div>
         )}
       </QueryBoundary>
-    </>
-  );
-};
-
-const ChannelsView: React.FC<{ admin: boolean }> = ({ admin }) => {
-  const ctx = useViewContext();
-  const q = useChannels(ctx.effectiveAccountIds[0], admin);
-  const refresh = useRefresh();
-  const [form, setForm] = useState<{ kind: XpChannelInput['kind']; name: string; value: string }>({ kind: 'SLACK', name: '', value: '' });
-  const [tested, setTested] = useState<number | null>(null);
-  const create = useMutation({
-    mutationFn: () => xampulseAlertsApi.createChannel({ accountId: ctx.effectiveAccountIds[0] ?? 0, kind: form.kind, name: form.name.trim(), config: form.kind === 'EMAIL' ? { to: form.value.split(',').map((s) => s.trim()).filter(Boolean) } : { url: form.value.trim() } }),
-    onSuccess: () => { setForm({ ...form, name: '', value: '' }); void refresh(); },
-  });
-  const test = useMutation({ mutationFn: (id: number) => xampulseAlertsApi.testChannel(id), onSuccess: (_d, id) => setTested(id) });
-  const del = useMutation({ mutationFn: (id: number) => xampulseAlertsApi.deleteChannel(id), onSuccess: () => { void refresh(); } });
-  if (!admin) return <Card><EmptyState title="Notification channels are administrator-only" body="Destinations are write-only and masked. Ask an administrator to review or change them." /></Card>;
-  return (
-    <>
-      {!admin && <div className="xp-banner xp-banner--warn" role="note">Only administrators can add or change notification channels. You can see which ones exist.</div>}
-      {isXpDemo() && <div className="xp-banner" role="note">DEMO: channels in demo mode never send real notifications.</div>}
-      <QueryBoundary query={q} skeleton={<SkeletonBlock height={120} />}>
-        {(list) => list.length === 0 ? <p className="xp-muted">No channels yet.</p> : (
-          <div className="xp-table-wrap"><table className="xp-table"><caption className="xp-sr">Notification channels</caption>
-            <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Destination (masked)</th><th scope="col"><span className="xp-sr">Actions</span></th></tr></thead>
-            <tbody>{list.map((c) => (
-              <tr key={c.id}><td className="xp-cell-name">{c.name}</td><td><span className="xp-pill xp-pill--nodata">{c.kind}</span></td><td className="xp-mono">{c.summary}</td>
-                <td>{admin && <div className="xp-row"><button type="button" className="xp-btn" onClick={() => test.mutate(c.id)} disabled={test.isPending}>Send test</button><button type="button" className="xp-btn xp-btn--danger" onClick={() => del.mutate(c.id)}>Delete</button>{tested === c.id && <span className="xp-pill xp-pill--ok" role="status">Test sent</span>}</div>}</td></tr>
-            ))}</tbody>
-          </table></div>
-        )}
-      </QueryBoundary>
-      {admin && (
-        <Card title="Add a channel" id="xp-chan">
-          <div className="xp-row">
-            <div className="xp-field"><label htmlFor="c-kind">Type</label><select id="c-kind" className="xp-select" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as XpChannelInput['kind'], value: '' })}>{(['SLACK', 'TEAMS', 'WEBHOOK', 'EMAIL'] as const).map((k) => <option key={k}>{k}</option>)}</select></div>
-            <div className="xp-field"><label htmlFor="c-name">Name</label><input id="c-name" className="xp-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-            <div className="xp-field" style={{ flex: 1 }}><label htmlFor="c-val">{form.kind === 'EMAIL' ? 'Email addresses' : 'Webhook URL (https)'}</label>
-              <input id="c-val" className="xp-input xp-input--mono" type={form.kind === 'EMAIL' ? 'text' : 'password'} autoComplete="off" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} placeholder={form.kind === 'EMAIL' ? 'oncall@example.com' : 'https://hooks.example.com/...'} />
-              <span className="xp-muted xp-t-sm">Saved addresses are write-only. After saving you will only see a masked version.</span></div>
-            <button type="button" className="xp-btn xp-btn--primary" style={{ alignSelf: 'flex-end' }} disabled={!form.name.trim() || !form.value.trim() || create.isPending} onClick={() => create.mutate()}>Add</button>
-          </div>
-          {create.error && <p className="xp-err" role="alert">{friendlyError(create.error)}</p>}
-        </Card>
-      )}
     </>
   );
 };

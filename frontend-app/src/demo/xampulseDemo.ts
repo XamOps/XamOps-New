@@ -1882,7 +1882,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     case 'GET /alerts/silences': return SILENCES as T;
     case 'POST /alerts/silences': return { ...b, id: 5 } as T;
     case 'GET /alerts/channels': return CHANNELS as T;
-    case 'POST /alerts/channels': { const input = b as unknown as XpChannelInput; const ch: XpChannel = { id: 10 + CHANNELS.length, accountId: ACCOUNT_ID, kind: input.kind, name: input.name, configured: true, summary: input.kind === 'EMAIL' ? (input.config.to ?? []).join(', ') : 'demo' }; CHANNELS.push(ch); return ch as T; }
+    case 'POST /alerts/channels': { const input = b as unknown as XpChannelInput; const ch: XpChannel = { id: 10 + CHANNELS.length, accountId: ACCOUNT_ID, kind: input.kind, name: input.name, configured: true, summary: input.kind === 'EMAIL' ? (input.config.to ?? []).join(', ') : 'demo' }; CHANNELS.push(ch); return (input.kind === 'WEBHOOK' ? { ...ch, signingSecret: 'demo-secret-not-used' } : ch) as T; }
     case 'GET /audit': return { items: [{ ts: iso(nowMs() - 2 * 3_600_000), userId: 1, accountId: ACCOUNT_ID, action: 'DEMO_VIEWED', target: 'DEMO' }], page: 0, size: 50, total: 1 } as T;
     default: break;
   }
