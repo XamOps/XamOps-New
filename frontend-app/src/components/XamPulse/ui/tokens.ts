@@ -10,6 +10,8 @@ export interface XpPalette {
   bg: string; surface: string; surface2: string; border: string;
   text: string; textMuted: string; accent: string; accentText: string; onAccent: string;
   ok: string; warn: string; crit: string; info: string; noData: string;
+  /** UI tokens: the one primary action (ink fill), its text, the focus ring and inline links. */
+  primary: string; onPrimary: string; focus: string; link: string;
 }
 
 export const XP_PALETTE: Record<XpTheme, XpPalette> = {
@@ -17,11 +19,13 @@ export const XP_PALETTE: Record<XpTheme, XpPalette> = {
     bg: '#0a1020', surface: '#111a2e', surface2: '#18243d', border: '#5d709a',
     text: '#e8eefc', textMuted: '#a3b1cf', accent: '#1be68b', accentText: '#1be68b', onAccent: '#04231a',
     ok: '#4ade80', warn: '#fbbf24', crit: '#ff7b7b', info: '#7cb7ff', noData: '#94a3b8',
+    primary: '#e8eefc', onPrimary: '#0a1020', focus: '#e8eefc', link: '#e8eefc',
   },
   light: {
     bg: '#ffffff', surface: '#ffffff', surface2: '#f1f5f9', border: '#6b7280',
     text: '#172033', textMuted: '#566176', accent: '#1be68b', accentText: '#087a4c', onAccent: '#04231a',
     ok: '#15803d', warn: '#b45309', crit: '#d11f2f', info: '#2563eb', noData: '#586274',
+    primary: '#172033', onPrimary: '#ffffff', focus: '#172033', link: '#172033',
   },
 };
 

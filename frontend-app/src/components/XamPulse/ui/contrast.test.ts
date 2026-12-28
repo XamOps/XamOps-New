@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '../../../utils/xampulse/contrast';
 import { XP_CHART, XP_LINES, XP_PALETTE, XP_SMAP, XP_VIS, type XpChartPalette, type XpPalette, type XpSmapPalette, type XpTheme, type XpVisPalette } from './tokens';
 
-const TEXT_ON_BG: (keyof XpPalette)[] = ['text', 'textMuted', 'accentText', 'ok', 'warn', 'crit', 'info', 'noData'];
+const TEXT_ON_BG: (keyof XpPalette)[] = ['text', 'textMuted', 'accentText', 'ok', 'warn', 'crit', 'info', 'noData', 'link'];
 const BACKGROUNDS: (keyof XpPalette)[] = ['bg', 'surface', 'surface2'];
 
 describe.each(['dark', 'light'] as XpTheme[])('XamPulse %s theme contrast', (theme) => {
@@ -14,6 +14,12 @@ describe.each(['dark', 'light'] as XpTheme[])('XamPulse %s theme contrast', (the
   });
   it('button text on the accent is at least 4.5:1', () => {
     expect(contrastRatio(p.onAccent, p.accent)).toBeGreaterThanOrEqual(4.5);
+  });
+  it('primary button text on the primary fill is at least 4.5:1', () => {
+    expect(contrastRatio(p.onPrimary, p.primary)).toBeGreaterThanOrEqual(4.5);
+  });
+  it.each(BACKGROUNDS)('the focus ring is at least 3:1 on %s', (bg) => {
+    expect(contrastRatio(p.focus, p[bg])).toBeGreaterThanOrEqual(3);
   });
   it('borders are at least 3:1 against the page and card surfaces', () => {
     expect(contrastRatio(p.border, p.bg)).toBeGreaterThanOrEqual(3);
@@ -27,6 +33,7 @@ describe('css token parity', () => {
   const map: Record<string, keyof XpPalette> = {
     '--xp-bg': 'bg', '--xp-surface': 'surface', '--xp-surface2': 'surface2', '--xp-border': 'border', '--xp-text': 'text', '--xp-muted': 'textMuted',
     '--xp-accent': 'accent', '--xp-accent-text': 'accentText', '--xp-on-accent': 'onAccent', '--xp-ok': 'ok', '--xp-warn': 'warn', '--xp-crit': 'crit', '--xp-info': 'info', '--xp-nodata': 'noData',
+    '--xp-primary': 'primary', '--xp-on-primary': 'onPrimary', '--xp-focus': 'focus', '--xp-link': 'link',
   };
   it.each(['dark', 'light'] as XpTheme[])('%s block matches XP_PALETTE', (theme) => {
     const block = new RegExp(`\\.xp-root\\[data-theme='${theme}'\\] \\{([^}]*)\\}`).exec(css)?.[1] ?? '';

@@ -7,17 +7,22 @@
    - light weights for big numbers and titles, small uppercase tracked labels for headers;
    - hairline dividers instead of nested boxes; cards only where they group something;
    - motion is short and ease-out (150ms colour, 180-240ms panels), never bouncy, off under reduced motion. */
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@500;600;700&display=swap');
-/* XamOps identity (login page + AWS cost page): Instrument Serif for page titles, Space Grotesk for numbers and
-   card headings, Inter for reading text, monospace only for ids, logs and code. Accent = XamOps green. */
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap');
+/* Two type families: Inter for words, titles and numbers (tabular figures), JetBrains Mono only for ids, logs and code.
+   --xp-num and --xp-display stay as names so existing rules keep working; both point at Inter. */
 
 .xp-root {
   --xp-font: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --xp-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --xp-display: 'Instrument Serif', Georgia, serif;
-  --xp-num: 'Space Grotesk', 'Inter Variable', Inter, sans-serif;
-  --xp-radius: 10px;
-  --xp-radius-sm: 7px;
+  --xp-display: var(--xp-font);
+  --xp-num: var(--xp-font);
+  --xp-radius: 6px;
+  --xp-radius-sm: 4px;
+  /* Type scale: xs uppercase labels, table headers, chips and mono ids; sm secondary text and hints; md body, table
+     cells, inputs and buttons; lg card and section titles; xl answer lines; 2xl resource page titles; num KPI values. */
+  --xp-fs-xs: 11px; --xp-fs-sm: 12px; --xp-fs-md: 13px; --xp-fs-lg: 14px; --xp-fs-xl: 16px; --xp-fs-2xl: 20px; --xp-fs-num: 24px;
+  --xp-ctl-h: 32px;
+  --xp-ctl-h-sm: 26px;
   --xp-s1: 4px; --xp-s2: 8px; --xp-s3: 12px; --xp-s4: 16px; --xp-s5: 24px; --xp-s6: 32px;
   --xp-row-h: 42px;
   --xp-pad: 16px;
@@ -36,6 +41,7 @@
   --xp-bg: #0a1020; --xp-surface: #111a2e; --xp-surface2: #18243d; --xp-border: #5d709a;
   --xp-text: #e8eefc; --xp-muted: #a3b1cf; --xp-accent: #1be68b; --xp-accent-text: #1be68b; --xp-on-accent: #04231a;
   --xp-violet: #c4b5fd; --xp-ok: #4ade80; --xp-warn: #fbbf24; --xp-crit: #ff7b7b; --xp-info: #7cb7ff; --xp-nodata: #94a3b8;
+  --xp-primary: #e8eefc; --xp-on-primary: #0a1020; --xp-focus: #e8eefc; --xp-link: #e8eefc;
   --xp-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
   --xp-glow: none;
 }
@@ -43,6 +49,7 @@
   --xp-bg: #ffffff; --xp-surface: #ffffff; --xp-surface2: #f1f5f9; --xp-border: #6b7280;
   --xp-text: #172033; --xp-muted: #566176; --xp-accent: #1be68b; --xp-accent-text: #087a4c; --xp-on-accent: #04231a;
   --xp-violet: #6d28d9; --xp-ok: #15803d; --xp-warn: #b45309; --xp-crit: #d11f2f; --xp-info: #2563eb; --xp-nodata: #586274;
+  --xp-primary: #172033; --xp-on-primary: #ffffff; --xp-focus: #172033; --xp-link: #172033;
   --xp-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
   --xp-glow: none;
 }
