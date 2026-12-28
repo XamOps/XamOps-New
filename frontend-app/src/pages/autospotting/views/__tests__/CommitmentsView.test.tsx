@@ -26,7 +26,7 @@ describe('CommitmentsView', () => {
     ]);
     renderWithProviders(<CommitmentsView accountId={7} />, '/autospotting?view=commitments');
     expect(await screen.findByText('75%')).toBeInTheDocument();
-    expect(screen.getByRole('switch')).toBeChecked();
+    expect(await screen.findByRole('switch')).toBeChecked();
     const urls = fx.calls.map(c => c.url);
     expect(urls.some(u => u.includes('/api/autospotting/v2/accounts/7/commitments/coverage'))).toBe(true);
     // The shell never reads the legacy paths.
@@ -45,7 +45,8 @@ describe('CommitmentsView', () => {
     ]);
     renderWithProviders(<CommitmentsView accountId={7} />, '/autospotting?view=commitments');
     await screen.findByText('Respect RI/SP Commitments');
-    await userEvent.click(screen.getByRole('switch'));
+    // The switch appears only once the settings request has answered; under CI load that is after the coverage.
+    await userEvent.click(await screen.findByRole('switch'));
     await userEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     // A confirm says what will change before anything is saved.
     expect(screen.getByRole('alertdialog', { name: 'Save these settings?' })).toBeInTheDocument();
@@ -137,7 +138,8 @@ describe('CommitmentsView', () => {
     ]);
     renderWithProviders(<CommitmentsView accountId={7} accountLabel="NK8" />, '/autospotting?view=commitments');
     expect(await screen.findByTestId('risp-strategy')).toHaveTextContent('Respect RI/SP is off. Spot is used whatever your commitments cover.');
-    await userEvent.click(screen.getByRole('switch'));
+    // The switch appears only once the settings request has answered; under CI load that is after the coverage.
+    await userEvent.click(await screen.findByRole('switch'));
     // average of 78.5 and 85.2 is about 81.8, below the 95% threshold
     expect(screen.getByTestId('risp-strategy')).toHaveTextContent('Respect RI/SP is on at 95%. Your RI and SP figures average 81.8%, below it, so On-Demand is used');
   });
