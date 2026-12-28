@@ -26,3 +26,34 @@ func TestPostgresIndexUsage(t *testing.T) {
 		t.Errorf("expected least-used-first intent preserved (idx_scan ASC):\n%s", q)
 	}
 }
+
+// Constraint indexes (primary key, unique, exclusion) are never reported as unused: dropping one
+// would drop the constraint. The queries read the flags and sort drop candidates first.
+func TestIndexUsageConstraintFlags(t *testing.T) {
+	cases := []struct {
+		name string
+		u    DbIndexUsage
+		want bool
+	}{
+		{"plain index, no scans", DbIndexUsage{IdxScan: 0}, true},
+		{"plain index, scanned", DbIndexUsage{IdxScan: 5}, false},
+		{"primary key, no scans", DbIndexUsage{IdxScan: 0, IsPrimary: true, IsUnique: true, BacksConstraint: true}, false},
+		{"unique index without a constraint", DbIndexUsage{IdxScan: 0, IsUnique: true}, false},
+		{"exclusion constraint", DbIndexUsage{IdxScan: 0, BacksConstraint: true}, false},
+	}
+	for _, c := range cases {
+		if got := unusedAndDroppable(c.u); got != c.want {
+			t.Errorf("%s: unusedAndDroppable = %v, want %v", c.name, got, c.want)
+		}
+	}
+	for _, want := range []string{"JOIN pg_index i ON i.indexrelid = s.indexrelid", "i.indisprimary", "c.conindid = sub.indexrelid", "(i.indisunique OR i.indisprimary) ASC"} {
+		if !strings.Contains(postgresIndexUsageQuery, want) {
+			t.Errorf("postgres index query is missing %q", want)
+		}
+	}
+	for _, want := range []string{"NON_UNIQUE = 0", "t.INDEX_NAME = 'PRIMARY'", "ORDER BY is_unique ASC"} {
+		if !strings.Contains(mysqlIndexUsageQuery, want) {
+			t.Errorf("mysql index query is missing %q", want)
+		}
+	}
+}

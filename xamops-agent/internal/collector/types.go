@@ -363,8 +363,13 @@ type DbIndexUsage struct {
 	IdxScan        int64  `json:"idxScan"`              // number of index scans initiated
 	IdxTupRead     int64  `json:"idxTupRead,omitempty"` // tuples read via index (Postgres)
 	IdxTupFetch    int64  `json:"idxTupFetch,omitempty"`// live tuples fetched (Postgres)
-	IsUnused       bool   `json:"isUnused"`             // idxScan == 0 since last reset
+	IsUnused       bool   `json:"isUnused"`             // idxScan == 0 since last reset and backs no constraint
 	IndexSizeBytes int64  `json:"indexSizeBytes,omitempty"`
+	// Constraint flags. Always sent (no omitempty) so the server can tell a new agent's false
+	// from an old agent that does not report them.
+	IsUnique        bool `json:"isUnique"`
+	IsPrimary       bool `json:"isPrimary"`
+	BacksConstraint bool `json:"backsConstraint"` // primary key, unique or exclusion constraint
 	CollectedAt    string `json:"collectedAt"`
 }
 

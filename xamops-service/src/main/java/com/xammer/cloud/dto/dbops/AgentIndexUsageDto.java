@@ -1,6 +1,7 @@
 package com.xammer.cloud.dto.dbops;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
@@ -23,6 +24,20 @@ public class AgentIndexUsageDto {
     @JsonProperty("isUnused")
     private boolean isUnused;
     private long    indexSizeBytes;
+
+    /**
+     * Constraint flags from agents that report them (pg_index / information_schema.STATISTICS).
+     * Null from older agents, so readers can tell "not unique" from "unknown". A primary key,
+     * unique or exclusion constraint index must never be offered as an unused index to drop.
+     */
+    @JsonProperty("isUnique")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Boolean isUnique;
+    @JsonProperty("isPrimary")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Boolean isPrimary;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Boolean backsConstraint;
 
     private String  collectedAt;
 
@@ -60,6 +75,20 @@ public class AgentIndexUsageDto {
 
     public long getIndexSizeBytes() { return indexSizeBytes; }
     public void setIndexSizeBytes(long indexSizeBytes) { this.indexSizeBytes = indexSizeBytes; }
+
+    public Boolean getIsUnique() { return isUnique; }
+    public void setIsUnique(Boolean isUnique) { this.isUnique = isUnique; }
+
+    public Boolean getIsPrimary() { return isPrimary; }
+    public void setIsPrimary(Boolean isPrimary) { this.isPrimary = isPrimary; }
+
+    public Boolean getBacksConstraint() { return backsConstraint; }
+    public void setBacksConstraint(Boolean backsConstraint) { this.backsConstraint = backsConstraint; }
+
+    /** True when the agent reported that this index enforces a constraint (null-safe). */
+    public boolean enforcesConstraint() {
+        return Boolean.TRUE.equals(isPrimary) || Boolean.TRUE.equals(isUnique) || Boolean.TRUE.equals(backsConstraint);
+    }
 
     public String getCollectedAt() { return collectedAt; }
     public void setCollectedAt(String collectedAt) { this.collectedAt = collectedAt; }

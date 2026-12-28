@@ -1,5 +1,6 @@
 package com.xammer.cloud.service;
 
+import com.xammer.cloud.dto.dbops.AgentIndexUsageDto;
 import com.xammer.cloud.dto.dbops.AgentInstanceMetricsDto;
 import com.xammer.cloud.dto.dbops.AgentQueryStatDto;
 import com.xammer.cloud.dto.dbops.DbHealthView;
@@ -120,5 +121,31 @@ class DbHealthConsoleServiceTest {
         DbHealthView view = service.build(inputs(List.of(), null, null, 0));
         assertThat(view.status()).isEqualTo("no_data");
         assertThat(view.findings()).isEmpty();
+    }
+
+    private AgentIndexUsageDto idx(String name, Boolean primary, Boolean unique) {
+        AgentIndexUsageDto i = new AgentIndexUsageDto();
+        i.setDsnAlias("db-0");
+        i.setSchemaName("public");
+        i.setTableName("orders");
+        i.setIndexName(name);
+        i.setIdxScan(0);
+        i.setIndexSizeBytes(512L * 1024 * 1024);
+        i.setIsPrimary(primary);
+        i.setIsUnique(unique);
+        return i;
+    }
+
+    @Test
+    void constraintIndexesAreNeverOfferedAsUnused() {
+        HealthInputs in = new HealthInputs("db-0", "pg.internal", List.of("db-0"), "2026-12-28T12:00:00Z", false,
+                List.of(), List.of(), List.of(),
+                List.of(idx("idx_orders_legacy", false, false), idx("orders_status_idx", true, true),
+                        idx("orders_ref_idx", false, true), idx("orders_pkey", null, null), idx("idx_old_agent", null, null)),
+                List.of(), List.of(), List.of(), null, null, 0, 60);
+        List<String> ids = service.build(in).findings().stream().map(Finding::id).toList();
+        // Old agents (no flags) still get findings; flagged primary/unique and _pkey-named indexes never do.
+        assertThat(ids).contains("unused-index:public.orders.idx_orders_legacy", "unused-index:public.orders.idx_old_agent");
+        assertThat(ids).noneMatch(id -> id.endsWith("orders_status_idx") || id.endsWith("orders_ref_idx") || id.endsWith("orders_pkey"));
     }
 }

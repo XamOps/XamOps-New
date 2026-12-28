@@ -24,7 +24,10 @@ SELECT
     sub.idx_scan,
     sub.idx_tup_read,
     sub.idx_tup_fetch,
-    COALESCE(pg_relation_size(sub.indexrelid), 0) AS index_size_bytes
+    COALESCE(pg_relation_size(sub.indexrelid), 0) AS index_size_bytes,
+    sub.is_unique,
+    sub.is_primary,
+    EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = sub.indexrelid) AS backs_constraint
 FROM (
     SELECT
         s.schemaname,
@@ -33,13 +36,38 @@ FROM (
         s.indexrelid,
         s.idx_scan,
         s.idx_tup_read,
-        s.idx_tup_fetch
+        s.idx_tup_fetch,
+        i.indisunique  AS is_unique,
+        i.indisprimary AS is_primary
     FROM pg_stat_user_indexes s
     JOIN pg_class ci ON ci.oid = s.indexrelid
-    ORDER BY s.idx_scan ASC, ci.relpages DESC
+    JOIN pg_index i ON i.indexrelid = s.indexrelid
+    ORDER BY (i.indisunique OR i.indisprimary) ASC, s.idx_scan ASC, ci.relpages DESC
     LIMIT 200
 ) sub
 ORDER BY sub.idx_scan ASC, index_size_bytes DESC`
+
+// mysqlIndexUsageQuery lists the least-used indexes; PRIMARY and unique indexes sort last because
+// they enforce constraints and are never drop candidates, however few scans they get.
+const mysqlIndexUsageQuery = `
+		SELECT
+			t.OBJECT_SCHEMA,
+			t.OBJECT_NAME,
+			t.INDEX_NAME,
+			COALESCE(t.COUNT_STAR, 0) AS idx_scan,
+			(t.INDEX_NAME = 'PRIMARY') AS is_primary,
+			(u.INDEX_NAME IS NOT NULL) AS is_unique
+		FROM performance_schema.table_io_waits_summary_by_index_usage t
+		LEFT JOIN (
+			SELECT DISTINCT TABLE_SCHEMA, TABLE_NAME, INDEX_NAME
+			FROM information_schema.STATISTICS
+			WHERE NON_UNIQUE = 0
+		) u ON u.TABLE_SCHEMA = t.OBJECT_SCHEMA AND u.TABLE_NAME = t.OBJECT_NAME AND u.INDEX_NAME = t.INDEX_NAME
+		WHERE t.INDEX_NAME IS NOT NULL
+		  AND t.OBJECT_SCHEMA NOT IN ('mysql','performance_schema','information_schema','sys')
+		ORDER BY is_unique ASC, t.COUNT_STAR ASC
+		LIMIT 200
+	`
 
 // collectDBIndexUsage collects per-index scan statistics.
 // Postgres: pg_stat_user_indexes. MySQL: performance_schema.table_io_waits_summary_by_index_usage.
@@ -100,10 +128,11 @@ func queryPostgresIndexUsage(ctx context.Context, dsn, alias, host string) ([]Db
 			&u.SchemaName, &u.TableName, &u.IndexName,
 			&u.IdxScan, &u.IdxTupRead, &u.IdxTupFetch,
 			&u.IndexSizeBytes,
+			&u.IsUnique, &u.IsPrimary, &u.BacksConstraint,
 		); err != nil {
 			continue
 		}
-		u.IsUnused = u.IdxScan == 0
+		u.IsUnused = unusedAndDroppable(u)
 		result = append(result, u)
 	}
 	return result, nil
@@ -121,18 +150,7 @@ func queryMySQLIndexUsage(ctx context.Context, dsn, alias, host string) ([]DbInd
 		return nil, fmt.Errorf("ping: %w", err)
 	}
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT
-			OBJECT_SCHEMA,
-			OBJECT_NAME,
-			INDEX_NAME,
-			COALESCE(COUNT_STAR, 0) AS idx_scan
-		FROM performance_schema.table_io_waits_summary_by_index_usage
-		WHERE INDEX_NAME IS NOT NULL
-		  AND OBJECT_SCHEMA NOT IN ('mysql','performance_schema','information_schema','sys')
-		ORDER BY COUNT_STAR ASC
-		LIMIT 200
-	`)
+	rows, err := db.QueryContext(ctx, mysqlIndexUsageQuery)
 	if err != nil {
 		return nil, fmt.Errorf("query table_io_waits_summary_by_index_usage: %w", err)
 	}
@@ -146,11 +164,19 @@ func queryMySQLIndexUsage(ctx context.Context, dsn, alias, host string) ([]DbInd
 		u.DBEngine = "mysql"
 		u.DBHost = host
 		u.CollectedAt = now
-		if err := rows.Scan(&u.SchemaName, &u.TableName, &u.IndexName, &u.IdxScan); err != nil {
+		if err := rows.Scan(&u.SchemaName, &u.TableName, &u.IndexName, &u.IdxScan, &u.IsPrimary, &u.IsUnique); err != nil {
 			continue
 		}
-		u.IsUnused = u.IdxScan == 0
+		u.BacksConstraint = u.IsPrimary || u.IsUnique
+		u.IsUnused = unusedAndDroppable(u)
 		result = append(result, u)
 	}
 	return result, nil
+}
+
+// unusedAndDroppable is true for an index with no scans since the statistics were reset that does
+// not back a primary key, unique or exclusion constraint. Constraint indexes stay "used" whatever
+// their scan count: dropping one would remove the constraint, so they must never be suggested.
+func unusedAndDroppable(u DbIndexUsage) bool {
+	return u.IdxScan == 0 && !u.IsUnique && !u.IsPrimary && !u.BacksConstraint
 }

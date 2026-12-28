@@ -292,6 +292,9 @@ public class DbHealthConsoleService {
         int emitted = 0;
         for (AgentIndexUsageDto idx : ranked) {
             if (emitted >= TOP_FINDINGS_PER_FAMILY) break;
+            // A primary key, unique or exclusion-constraint index is never a drop candidate. Newer
+            // agents report the flags; for older ones fall back to the usual constraint names.
+            if (idx.enforcesConstraint() || looksLikeConstraintIndex(idx.getIndexName())) continue;
             if (idx.getIdxScan() == 0 && idx.getIndexSizeBytes() >= UNUSED_INDEX_SIZE_FLOOR_BYTES) {
                 String tbl = idx.getSchemaName() + "." + idx.getTableName();
                 out.add(new Finding("unused-index:" + tbl + "." + idx.getIndexName(), "info", "unusedIndex",
@@ -302,6 +305,15 @@ public class DbHealthConsoleService {
                 emitted++;
             }
         }
+    }
+
+    /** Constraint-style index names (Postgres {@code _pkey}/{@code _key}, MySQL {@code PRIMARY}, common prefixes). */
+    static boolean looksLikeConstraintIndex(String name) {
+        if (name == null) return false;
+        String n = name.toLowerCase(Locale.ROOT);
+        return n.equals("primary") || n.endsWith("_pkey") || n.endsWith("_key") || n.endsWith("_uniq")
+                || n.endsWith("_unique") || n.startsWith("pk_") || n.startsWith("uk_") || n.startsWith("uq_")
+                || n.startsWith("ux_") || n.contains("unique");
     }
 
     private void addLockFindings(HealthInputs in, List<Finding> out) {
