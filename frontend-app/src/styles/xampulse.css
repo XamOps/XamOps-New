@@ -311,6 +311,13 @@
 .xp-sre-table td { vertical-align: top; padding-block: 8px; }
 .xp-sre-table .xp-cell-sub .xp-t-sm { font-size: inherit; }
 .xp-sre-table__actions .xp-btn + .xp-btn { margin-left: var(--xp-s2); }
+.xp-sre__back { align-self: flex-start; }
+.xp-sre__title { margin-top: var(--xp-s2); }
+.xp-sre__divider { margin-top: var(--xp-s3); padding-top: var(--xp-s3); border-top: 1px solid var(--xp-line); }
+.xp-sre__answer { margin: 4px 0 0; font-size: var(--xp-fs-lg); font-weight: 500; }
+.xp-sre__block { margin-top: var(--xp-s2); }
+.xp-sre__cause { font-size: var(--xp-fs-xl); font-weight: 500; }
+.xp-sre .xp-progress li { flex: 1 1 110px; }
 .xp-table__detail td { height: auto; white-space: normal; padding: var(--xp-s3) 12px; }
 /* Progress steps: done in green, the current step ink-bordered, a step that is not available yet dashed and muted. */
 .xp-progress { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--xp-s2); }

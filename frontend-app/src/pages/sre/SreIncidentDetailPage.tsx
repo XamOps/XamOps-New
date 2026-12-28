@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import '../../styles/xampulse.css';
+import XamAiMark from '../../components/XamAI/XamAiMark';
 import { useTheme } from '../../contexts/ThemeContext';
 import { fetchSreIncident, investigateAgain, isInProgress, SreIncident, SreInvestigation } from './sreApi';
-import { TonePill } from '../../components/XamPulse/ui/ui';
+import { ErrorState, SkeletonBlock, TonePill } from '../../components/XamPulse/ui/ui';
 import { formatTime, severityTone, StateChip } from './SreBits';
 import { serviceName } from '../../components/XamAI/agentTrace';
 import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
@@ -90,21 +92,24 @@ const SreIncidentDetailPage: React.FC = () => {
     }
   };
 
-  const card = dark ? 'bg-[#0b1220] border-[rgba(255,255,255,0.1)]' : 'bg-white border-[rgba(0,0,0,0.12)]';
-  const ink = dark ? 'text-[rgba(255,255,255,0.9)]' : 'text-[rgba(0,0,0,0.88)]';
-  const muted = dark ? 'text-[rgba(255,255,255,0.55)]' : 'text-[rgba(0,0,0,0.5)]';
-  const rule = dark ? 'border-[rgba(255,255,255,0.08)]' : 'border-[rgba(0,0,0,0.08)]';
-
   if (error && !incident) {
     return (
-      <main className="flex-1 px-6 pt-4 pb-6">
-        <Link to="/sre" className={`text-[13px] ${muted}`}>&larr; {RESPOND_INCIDENTS_TITLE}</Link>
-        <p className={`mt-4 text-[13px] ${dark ? 'text-red-300' : 'text-red-700'}`}>{error}</p>
-      </main>
+      <div className="xp-root xp-sre" data-theme={dark ? 'dark' : 'light'}>
+        <main className="xp-main">
+          <Link to="/sre" className="xp-link xp-muted xp-t-sm xp-sre__back">&larr; {RESPOND_INCIDENTS_TITLE}</Link>
+          <ErrorState error={new Error(error)} title="" onRetry={() => void load()} />
+        </main>
+      </div>
     );
   }
   if (!incident) {
-    return <main className={`flex-1 px-6 pt-4 pb-6 text-[13px] ${muted}`}>Loading…</main>;
+    return (
+      <div className="xp-root xp-sre" data-theme={dark ? 'dark' : 'light'}>
+        <main className="xp-main">
+          <SkeletonBlock height={160} label="Loading incident" />
+        </main>
+      </div>
+    );
   }
 
   const resolved = incident.state === 'RESOLVED';
@@ -112,175 +117,167 @@ const SreIncidentDetailPage: React.FC = () => {
   const evidence = parseEvidence(inv?.report);
   const ec2Lines = ec2StatusLines(incident.timeline);
   const accountName = xpAccounts?.find((a) => a.cloudAccountId === incident.accountId)?.name ?? `Account ${incident.accountId}`;
-  const stepClass = (st: StepStatus): string => {
-    if (st === 'done') return dark ? 'border-green-700 text-green-300 bg-[#0d2018]' : 'border-green-300 text-green-800 bg-green-50';
-    if (st === 'current') return dark ? 'border-blue-700 text-blue-300 bg-[#0d1a33]' : 'border-blue-300 text-blue-800 bg-blue-50';
-    if (st === 'unavailable') return `border-dashed ${dark ? 'border-[rgba(255,255,255,0.2)] bg-[#0b1220]' : 'border-[rgba(0,0,0,0.2)] bg-white'} ${muted}`;
-    return `${dark ? 'border-[rgba(255,255,255,0.15)] bg-[#0b1220]' : 'border-[rgba(0,0,0,0.12)] bg-white'} ${muted}`;
-  };
 
   return (
-    <main className="flex-1 px-6 pt-4 pb-6 space-y-4">
-      <Link to="/sre" className={`text-[13px] ${muted}`}>&larr; {RESPOND_INCIDENTS_TITLE}</Link>
+    <div className="xp-root xp-sre" data-theme={dark ? 'dark' : 'light'}>
+      <main className="xp-main">
+        <Link to="/sre" className="xp-link xp-muted xp-t-sm xp-sre__back">&larr; {RESPOND_INCIDENTS_TITLE}</Link>
 
-      <header className={`rounded-xl border p-5 ${card}`} data-testid="sre-incident-header">
-        <div className="flex flex-wrap items-center gap-2">
-          <TonePill tone={severityTone(incident.severity)}>{incident.severity}</TonePill>
-          <StateChip state={incident.state} dark={dark} />
-        </div>
-        <h1 className={`mt-2 text-[18px] font-semibold ${ink}`}>{incident.title}</h1>
-        <HostList ids={incident.instanceIds} names={hostNames} muted={muted} className={`text-[13px] ${ink}`} />
-        <p className={`mt-1 text-[12px] ${muted}`}>
-          Owner: {incident.ackBy || 'Unassigned'} · {ageText(incident, Date.now())} · opened {formatTime(incident.openedAt)} · Account: {accountName}
-        </p>
-        <div className={`mt-3 pt-3 border-t ${rule}`}>
-          <IncidentActions incident={incident} dark={dark} onChanged={load} />
-        </div>
-      </header>
-
-      <section aria-label="Next step" className={`rounded-xl border px-5 py-3 ${card}`}>
-        <div className={`text-[12px] ${muted}`}>Next step</div>
-        <p className={`text-[14px] font-medium ${ink}`}>{nextStep(incident, inv)}</p>
-        {ec2Lines.length > 0 && (
-          <div className="mt-2" data-testid="sre-ec2-status">
-            <div className={`text-[12px] ${muted}`}>EC2 status</div>
-            {ec2Lines.map((line) => <p key={line} className={`text-[13px] ${ink}`}>{line}</p>)}
+        <header className="xp-card" data-testid="sre-incident-header">
+          <div className="xp-row">
+            <TonePill tone={severityTone(incident.severity)}>{incident.severity}</TonePill>
+            <StateChip state={incident.state} />
           </div>
-        )}
-      </section>
+          <h1 className="xp-h1 xp-sre__title">{incident.title}</h1>
+          <HostList ids={incident.instanceIds} names={hostNames} muted="xp-muted" className="xp-sub" />
+          <p className="xp-sub">
+            Owner: {incident.ackBy || 'Unassigned'} · {ageText(incident, Date.now())} · opened {formatTime(incident.openedAt)} · Account: {accountName}
+          </p>
+          <div className="xp-sre__divider">
+            <IncidentActions incident={incident} onChanged={load} />
+          </div>
+        </header>
 
-      <ol aria-label="Progress" className="flex flex-wrap gap-2">
-        {progressSteps(incident, inv).map((step) => (
-          <li
-            key={step.id}
-            aria-label={`${step.label}: ${STEP_TEXT[step.status]}`}
-            className={`flex-1 min-w-[110px] rounded-lg border px-3 py-2 text-[12px] ${stepClass(step.status)}`}
-          >
-            <div className="font-medium">{step.label}</div>
-            <div className="text-[11px] opacity-80">{STEP_TEXT[step.status]}</div>
-          </li>
-        ))}
-      </ol>
-
-      {/* Signals span the full width above; the investigation and the timeline sit side by side below it. */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-        <section className={`min-w-0 order-2 lg:order-3 rounded-xl border p-5 ${card}`} aria-label="Timeline">
-          <h2 className={`text-[14px] font-semibold ${ink}`}>Timeline</h2>
-          <div className="mt-2">
-            <div className="max-h-[640px] overflow-y-auto pr-1">
-              <FoldedTimeline entries={incident.timeline} dark={dark} />
+        <section aria-label="Next step" className="xp-card">
+          <div className="xp-eyebrow">Next step</div>
+          <p className="xp-sre__answer">{nextStep(incident, inv)}</p>
+          {ec2Lines.length > 0 && (
+            <div className="xp-sre__block" data-testid="sre-ec2-status">
+              <div className="xp-eyebrow">EC2 status</div>
+              {ec2Lines.map((line) => <p key={line} className="xp-t-md">{line}</p>)}
             </div>
-          </div>
+          )}
         </section>
 
-        <section className={`min-w-0 order-1 lg:order-2 rounded-xl border p-5 ${card}`} aria-label="Investigation">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 className={`text-[14px] font-semibold ${ink}`}>XamAI investigation</h2>
-              <div className={`text-[12px] ${muted}`}>
-                {status.label}{status.at ? ` · ${formatTime(status.at)}` : ''}
+        <ol aria-label="Progress" className="xp-progress">
+          {progressSteps(incident, inv).map((step) => (
+            <li key={step.id} data-status={step.status} aria-label={`${step.label}: ${STEP_TEXT[step.status]}`}>
+              <div className="font-medium">{step.label}</div>
+              <div className="xp-t-xs">{STEP_TEXT[step.status]}</div>
+            </li>
+          ))}
+        </ol>
+
+        {/* Signals span the full width above; the investigation and the timeline sit side by side below it. */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <section className="xp-card min-w-0 order-2 lg:order-3" aria-label="Timeline">
+            <h2>Timeline</h2>
+            <div className="mt-2">
+              <div className="max-h-[640px] overflow-y-auto pr-1">
+                <FoldedTimeline entries={incident.timeline} />
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => void again()}
-              disabled={requesting}
-              className={`px-3 py-1.5 rounded-lg border text-[13px] whitespace-nowrap ${card} ${ink} disabled:opacity-50`}
-            >
-              {inv ? 'Investigate again' : 'Investigate'}
-            </button>
-          </div>
+          </section>
 
-          {!inv && resolved && (
-            <p className={`mt-3 text-[13px] ${muted}`}>
-              This incident was resolved before XamAI looked at it. Use Investigate to run one now.
-            </p>
-          )}
-          {((!inv && !resolved) || inv?.status === 'PENDING' || inv?.status === 'RUNNING') && (
-            <p className={`mt-3 text-[13px] ${muted}`}>
-              XamAI is reading this incident's metrics, logs and history. This usually takes under a minute.
-            </p>
-          )}
-          {inv && (inv.status === 'FAILED' || inv.status === 'SKIPPED') && inv.error && (
-            <p className={`mt-3 text-[13px] ${muted}`}>{inv.error}</p>
-          )}
-
-          {inv?.probableCause && (
-            <div className="mt-3">
-              <div className={`text-[12px] ${muted}`}>Probable cause</div>
-              <div className={`text-[15px] font-medium ${ink}`}>{inv.probableCause}</div>
-              {inv.confidence && <div className={`text-[12px] ${muted}`}>Confidence: {inv.confidence.toLowerCase()}</div>}
+          <section className="xp-card min-w-0 order-1 lg:order-2" aria-label="Investigation">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="xp-sre-ai"><XamAiMark size={15} /> XamAI investigation</h2>
+                <div className="xp-muted xp-t-sm">
+                  {status.label}{status.at ? ` · ${formatTime(status.at)}` : ''}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void again()}
+                disabled={requesting}
+                className="xp-btn"
+              >
+                {inv ? 'Investigate again' : 'Investigate'}
+              </button>
             </div>
-          )}
 
-          {evidence.length > 0 && (
-            <div className="mt-3 text-[13px]">
-              <div className={`text-[12px] ${muted}`}>Evidence</div>
-              <ul className={`mt-1 list-disc pl-5 space-y-1 ${ink}`} aria-label="Top evidence">
-                {evidence.slice(0, 3).map((e, i) => <li key={i}>{e}</li>)}
-              </ul>
-              {evidence.length > 3 && (
-                <details className="mt-1">
-                  <summary className={`cursor-pointer text-[12px] ${muted}`}>{evidence.length - 3} more</summary>
-                  <ul className={`mt-1 list-disc pl-5 space-y-1 ${ink}`}>
-                    {evidence.slice(3).map((e, i) => <li key={i}>{e}</li>)}
-                  </ul>
-                </details>
-              )}
+            {!inv && resolved && (
+              <p className="mt-3 xp-t-md xp-muted">
+                This incident was resolved before XamAI looked at it. Use Investigate to run one now.
+              </p>
+            )}
+            {((!inv && !resolved) || inv?.status === 'PENDING' || inv?.status === 'RUNNING') && (
+              <p className="mt-3 xp-t-md xp-muted">
+                XamAI is reading this incident's metrics, logs and history. This usually takes under a minute.
+              </p>
+            )}
+            {inv && (inv.status === 'FAILED' || inv.status === 'SKIPPED') && inv.error && (
+              <p className="mt-3 xp-t-md xp-muted">{inv.error}</p>
+            )}
+
+            {inv?.probableCause && (
+              <div className="mt-3">
+                <div className="xp-muted xp-t-sm">Probable cause</div>
+                <div className="xp-sre__cause">{inv.probableCause}</div>
+                {inv.confidence && <div className="xp-muted xp-t-sm">Confidence: {inv.confidence.toLowerCase()}</div>}
+              </div>
+            )}
+
+            {evidence.length > 0 && (
+              <div className="mt-3 xp-t-md">
+                <div className="xp-muted xp-t-sm">Evidence</div>
+                <ul className="mt-1 list-disc pl-5 space-y-1" aria-label="Top evidence">
+                  {evidence.slice(0, 3).map((e, i) => <li key={i}>{e}</li>)}
+                </ul>
+                {evidence.length > 3 && (
+                  <details className="mt-1">
+                    <summary className="cursor-pointer xp-link xp-t-sm">{evidence.length - 3} more</summary>
+                    <ul className="mt-1 list-disc pl-5 space-y-1">
+                      {evidence.slice(3).map((e, i) => <li key={i}>{e}</li>)}
+                    </ul>
+                  </details>
+                )}
+              </div>
+            )}
+
+            {inv?.report && (
+              <details className="mt-3">
+                <summary className="cursor-pointer xp-link xp-t-sm">Full report</summary>
+                <div className="mt-2 xp-t-md leading-relaxed whitespace-pre-wrap">{inv.report}</div>
+              </details>
+            )}
+
+            {inv?.sources && inv.sources.length > 0 && (
+              <div className="xp-sre__divider xp-t-sm">
+                <div className="xp-muted">Runbooks</div>
+                <ul className="mt-1 list-disc pl-5">
+                  {inv.sources.map((s) => (
+                    <li key={s.source || `${s.title}#${s.section}`} title={s.source}>
+                      {s.title} <span className="xp-muted">&rsaquo; {s.section}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {inv?.steps && inv.steps.length > 0 && (
+              <details className="mt-3 xp-t-sm xp-muted">
+                <summary className="cursor-pointer xp-link">Checked {inv.steps.length} {inv.steps.length === 1 ? 'source' : 'sources'}</summary>
+                <ol className="mt-1 list-decimal pl-5">
+                  {inv.steps.map((s, i) => (
+                    <li key={i}>
+                      {TOOL_LABELS[s.tool] ?? s.tool}
+                      {s.withheld && <span className="xp-warn-text"> (withheld for safety)</span>}
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )}
+
+            {inv?.protection && <div className="mt-3 xp-t-xs xp-muted">Screened by {inv.protection}</div>}
+            {serviceName(inv?.trace) && (
+              <div className="mt-1 xp-t-xs tabular-nums xp-muted" data-testid="sre-trace">
+                {serviceName(inv?.trace)}
+              </div>
+            )}
+          </section>
+
+          <section className="xp-card min-w-0 order-3 lg:order-1 lg:col-span-2" aria-label="Signals">
+            <h2>Signals</h2>
+            <p className="xp-muted xp-t-sm">From 30 minutes before the incident opened to 15 minutes after it closed, or to now while it is open (7 days at most).</p>
+            <div className="mt-2">
+              <SreIncidentSignals incident={incident} hostNames={hostNames} dark={dark} />
             </div>
-          )}
-
-          {inv?.report && (
-            <details className="mt-3">
-              <summary className={`cursor-pointer text-[12px] ${muted}`}>Full report</summary>
-              <div className={`mt-2 text-[13px] leading-relaxed whitespace-pre-wrap ${ink}`}>{inv.report}</div>
-            </details>
-          )}
-
-          {inv?.sources && inv.sources.length > 0 && (
-            <div className={`mt-4 pt-3 border-t text-[12px] ${rule}`}>
-              <div className={muted}>Runbooks</div>
-              <ul className={`mt-1 list-disc pl-5 ${ink}`}>
-                {inv.sources.map((s) => (
-                  <li key={s.source || `${s.title}#${s.section}`} title={s.source}>
-                    {s.title} <span className={muted}>&rsaquo; {s.section}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {inv?.steps && inv.steps.length > 0 && (
-            <details className={`mt-3 text-[12px] ${muted}`}>
-              <summary className="cursor-pointer">Checked {inv.steps.length} {inv.steps.length === 1 ? 'source' : 'sources'}</summary>
-              <ol className="mt-1 list-decimal pl-5">
-                {inv.steps.map((s, i) => (
-                  <li key={i}>
-                    {TOOL_LABELS[s.tool] ?? s.tool}
-                    {s.withheld && <span className={dark ? 'text-amber-300' : 'text-amber-700'}> (withheld for safety)</span>}
-                  </li>
-                ))}
-              </ol>
-            </details>
-          )}
-
-          {inv?.protection && <div className={`mt-3 text-[11px] ${muted}`}>Screened by {inv.protection}</div>}
-          {serviceName(inv?.trace) && (
-            <div className={`mt-1 text-[11px] tabular-nums ${muted}`} data-testid="sre-trace">
-              {serviceName(inv?.trace)}
-            </div>
-          )}
-        </section>
-
-        <section className={`min-w-0 order-3 lg:order-1 lg:col-span-2 rounded-xl border p-5 ${card}`} aria-label="Signals">
-          <h2 className={`text-[14px] font-semibold ${ink}`}>Signals</h2>
-          <p className={`text-[12px] ${muted}`}>From 30 minutes before the incident opened to 15 minutes after it closed, or to now while it is open (7 days at most).</p>
-          <div className="mt-2">
-            <SreIncidentSignals incident={incident} hostNames={hostNames} dark={dark} />
-          </div>
-        </section>
-      </div>
-    </main>
+          </section>
+        </div>
+      </main>
+    </div>
   );
 };
 
