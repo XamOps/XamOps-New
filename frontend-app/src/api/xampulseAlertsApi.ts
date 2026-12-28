@@ -18,6 +18,8 @@ export const xampulseAlertsApi = {
   predefined: (accountIds: number[]) => xpGet<XpPredefinedAlert[]>('/alerts/predefined', { accountIds }),
   /** The application (app-down) alerts: port, service, requests and logs, with each account's settings and the default. */
   applicationAlerts: (accountIds: number[]) => xpGet<XpPredefinedAlert[]>('/alerts/predefined/application', { accountIds }),
+  /** The security alerts (possible crypto mining), with each account's settings and the default. */
+  securityAlerts: (accountIds: number[]) => xpGet<XpPredefinedAlert[]>('/alerts/predefined/security', { accountIds }),
   updatePredefined: (accountId: number, key: string, change: XpPredefinedAlertUpdate) =>
     xpRequest<XpPredefinedAlert>('PUT', `/alerts/predefined/${encodeURIComponent(key)}`, { query: { accountId }, body: change }),
   resetPredefined: (accountId: number, key: string) =>

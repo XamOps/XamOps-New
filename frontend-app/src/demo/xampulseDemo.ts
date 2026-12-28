@@ -117,6 +117,10 @@ const APPLICATION: ApplicationDef[] = [
   ['apm_traffic_stopped', 'Service stopped receiving requests', 'HIGH', false, false, 'A service that gets requests nearly every minute receives none for 10 minutes while its servers still report'],
   ['log_error_burst', 'Error burst in logs', 'HIGH', false, false, '50 or more error lines in 10 minutes (5 times the usual rate) or a new error message seen 5 times in 10 minutes'],
 ];
+/** The security alerts (PredefinedAlertCatalog SECURITY): on by default, no threshold. */
+const SECURITY: ApplicationDef[] = [
+  ['crypto_mining', 'Possible crypto mining', 'CRITICAL', true, true, 'A process on the miner list using 80% of a CPU core or more for 13 of 15 minutes, or a process using that much CPU while the server connects to a mining pool port or looked up a mining pool, for 10 of 15 minutes'],
+];
 const predefinedSettings: Record<string, { enabled?: boolean; email?: boolean; threshold?: number; emailRecipients?: XpEmailRecipients }> = {};
 /** The demo account's team, for choosing who an alert emails. */
 const DEMO_RECIPIENTS: XpRecipientCandidate[] = [
@@ -138,7 +142,14 @@ function demoPredefined(): XpPredefinedAlert[] {
   });
 }
 function demoApplication(): XpPredefinedAlert[] {
-  return APPLICATION.map(([key, title, severity, immediate, defaultEnabled, words]) => {
+  return demoBuiltIn(APPLICATION);
+}
+function demoSecurity(): XpPredefinedAlert[] {
+  return demoBuiltIn(SECURITY);
+}
+/** The alerts of defs (application or security) with the demo account's settings. */
+function demoBuiltIn(defs: ApplicationDef[]): XpPredefinedAlert[] {
+  return defs.map(([key, title, severity, immediate, defaultEnabled, words]) => {
     const mine = predefinedSettings[key] ?? {};
     const enabled = mine.enabled ?? defaultEnabled;
     return {
@@ -1611,11 +1622,13 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
   if (key === 'GET /runbooks') return { enabled: true, runbooks: DEMO_RUNBOOKS } as T;
   if (key === 'GET /alerts/predefined') return demoPredefined() as T;
   if (key === 'GET /alerts/predefined/application') return demoApplication() as T;
+  if (key === 'GET /alerts/predefined/security') return demoSecurity() as T;
   if (key === 'GET /alerts/recipients') return DEMO_RECIPIENTS as T;
   const predefinedKey = /^(PUT|DELETE) \/alerts\/predefined\/([^/]+)$/.exec(key);
   if (predefinedKey) {
     const k = decodeURIComponent(predefinedKey[2]);
-    const app = APPLICATION.find((d) => d[0] === k);
+    const security = SECURITY.find((d) => d[0] === k);
+    const app = APPLICATION.find((d) => d[0] === k) ?? security;
     const def: PredefinedDef | undefined = PREDEFINED.find((d) => d[0] === k) ?? (app ? [app[0], app[1], app[2], null, app[3], () => app[5]] : undefined);
     if (!def) throw notFound();
     if (predefinedKey[1] === 'DELETE') {
@@ -1631,7 +1644,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
         ...(change.threshold != null ? { threshold: change.threshold === t?.[1] ? undefined : change.threshold } : {}),
         ...(change.emailRecipients != null ? { emailRecipients: change.emailRecipients.userIds.length + change.emailRecipients.emails.length > 0 ? change.emailRecipients : undefined } : {}) };
     }
-    return (app ? demoApplication() : demoPredefined()).find((a) => a.key === k) as T;
+    return (security ? demoSecurity() : app ? demoApplication() : demoPredefined()).find((a) => a.key === k) as T;
   }
   // The hosts an APM read is narrowed to, as the page sends them (comma-separated; none: every host).
   const apmHostsPicked = String(q.instanceIds ?? '').split(',').filter(Boolean);

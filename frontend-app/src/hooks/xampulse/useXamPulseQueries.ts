@@ -422,6 +422,7 @@ export function usePredefinedAlerts(accountIds: number[]): UseQueryResult<XpPred
     queryFn: () => xampulseAlertsApi.predefined(accountIds) });
 }
 export { useApplicationAlerts } from './useApplicationAlerts';
+export { useSecurityAlerts } from './useSecurityAlerts';
 
 /** The team members who can be picked to receive one account's alert emails. */
 export function useAlertRecipients(accountId: number | undefined): UseQueryResult<XpRecipientCandidate[], XpApiError> {
