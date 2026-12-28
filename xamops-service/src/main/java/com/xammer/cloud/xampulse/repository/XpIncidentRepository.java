@@ -26,6 +26,10 @@ public interface XpIncidentRepository extends JpaRepository<XpIncident, Long> {
     long countByCloudAccountIdAndStateIn(Long cloudAccountId, Collection<String> states);
     Optional<XpIncident> findByIdAndCloudAccountIdIn(Long id, Collection<Long> cloudAccountIds);
 
+    /** One account's incidents in a state resolved since a time (XamAI knowledge drafts). */
+    List<XpIncident> findByCloudAccountIdAndStateAndResolvedAtGreaterThanEqual(Long cloudAccountId, String state,
+                                                                               Instant since, Pageable pageable);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update XpIncident i set i.predefinedEmailSentAt = :sentAt "
             + "where i.id = :id and i.cloudAccountId = :cloudAccountId and i.origin = 'PREDEFINED' "

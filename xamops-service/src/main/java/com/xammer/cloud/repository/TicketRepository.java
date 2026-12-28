@@ -48,5 +48,10 @@ Optional<Ticket> findByIdWithRepliesAndAuthors(@Param("id") Long id);
            "AND t.reminderSentAt IS NULL")
     List<Ticket> findTicketsNeedingReminder(@Param("cutoff") LocalDateTime cutoff);
 
+    /** Ids of tickets closed since a time, oldest close first (XamAI knowledge drafts). Ids only, so no large object is read. */
+    @Transactional(readOnly = true)
+    @Query("SELECT t.id FROM Ticket t WHERE t.status = 'CLOSED' AND t.closedAt >= :since ORDER BY t.closedAt ASC")
+    List<Long> findClosedTicketIdsSince(@Param("since") LocalDateTime since, org.springframework.data.domain.Pageable pageable);
+
     // --- END: ADDED METHOD ---
 }

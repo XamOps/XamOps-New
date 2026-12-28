@@ -349,6 +349,36 @@ public class XamAiService {
         }
     }
 
+    /**
+     * One model call with no tools, for a task XamOps starts over data it read itself (for example drafting a
+     * knowledge entry). The data is screened like a tool result first, fail-closed: on an attack verdict, or when the
+     * screen cannot run (unless fail-open is set), the model is not called and the answer is {@code blocked}.
+     * Otherwise the data is appended as one user message ("Data:\n" + data) and the model is called exactly once.
+     *
+     * @throws IllegalStateException if no model provider is configured
+     */
+    public AgentAnswer completeOnce(List<ChatMessage> instructions, String untrustedData) {
+        ModelProvider model = modelProvider.getIfAvailable();
+        if (model == null) {
+            throw new IllegalStateException("No XamAI model provider is available for xamai.provider='"
+                    + configuredProvider + "'");
+        }
+        SafetyProvider safety = safetyProvider.getIfAvailable();
+        String protection = safety == null ? null : safety.displayName();
+        String data = untrustedData == null ? "" : untrustedData;
+        Screen dataScreen = screen(safety, () -> safety.screenToolOutput(data).attackDetected());
+        if (dataScreen != Screen.CLEAN) {
+            log.warn("XamAI withheld task data from the model: reason={}", dataScreen);
+            return new AgentAnswer(null, List.of(), false, true, protection, List.of());
+        }
+        List<ChatMessage> messages = new ArrayList<>(instructions == null ? List.of() : instructions);
+        messages.add(ChatMessage.user("Data:\n" + data));
+        TraceBuilder trace = new TraceBuilder();
+        ModelReply reply = model.complete(messages, List.of());
+        trace.add(reply.usage());
+        return new AgentAnswer(reply.content(), List.of(), false, false, protection, List.of(), trace.build());
+    }
+
     /** The shared loop: model turn, tool calls, screening of each result, until an answer or the step cap. */
     private AgentAnswer runLoop(ModelProvider model, SafetyProvider safety, String protection, ClientUserDetails user,
                                 List<ChatMessage> messages, ToolBox tools) {

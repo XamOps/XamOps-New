@@ -267,4 +267,43 @@ class SreToolsTest {
         verify(ec2).statusFor(ACCOUNT, "i-web-1");
         org.mockito.Mockito.verifyNoMoreInteractions(ec2);
     }
+
+    private static com.xammer.cloud.xamai.knowledge.KnowledgeEntry approved(long id, Long account, String cause) {
+        var e = new com.xammer.cloud.xamai.knowledge.KnowledgeEntry();
+        e.setId(id);
+        e.setClientId(7L);
+        e.setCloudAccountId(account);
+        e.setSourceType("INCIDENT");
+        e.setSourceId(1000 + id);
+        e.setStatus("APPROVED");
+        e.setTitleNorm("cpu usage above #%");
+        e.setHosts("i-web-1");
+        e.setCause(cause);
+        e.setFix("fix " + id);
+        e.setResolvedAt(Instant.parse("2026-12-01T00:00:00Z"));
+        return e;
+    }
+
+    @Test
+    void seenBeforeIsListedWhenTheKnowledgeBaseIsWiredAndReadsOnlyTheIncidentsAccount() throws Exception {
+        var accounts = mock(com.xammer.cloud.repository.CloudAccountRepository.class);
+        var entries = mock(com.xammer.cloud.xamai.knowledge.KnowledgeEntryRepository.class);
+        var client = new com.xammer.cloud.domain.Client();
+        client.setId(7L);
+        var account = new com.xammer.cloud.domain.CloudAccount();
+        account.setId(ACCOUNT);
+        account.setClient(client);
+        when(accounts.findById(ACCOUNT)).thenReturn(java.util.Optional.of(account));
+        when(entries.findTop200ByClientIdAndSourceTypeAndStatusOrderByResolvedAtDesc(7L, "INCIDENT", "APPROVED"))
+                .thenReturn(List.of(approved(1, ACCOUNT, "same account cause"), approved(2, 99L, "other account cause")));
+        tools.setKnowledge(new com.xammer.cloud.xamai.knowledge.IncidentKnowledgeSource(incidents, events,
+                mock(XamaiInvestigationRepository.class), accounts, entries, mapper, 30));
+
+        ToolBox box = tools.forIncident(incident, NOW);
+        assertTrue(box.specs().stream().anyMatch(s -> s.name().equals("get_seen_before")));
+        String out = run(box, "get_seen_before", Map.of("accountId", 99L));
+        assertTrue(out.contains("same account cause"), out);
+        assertFalse(out.contains("other account cause"), out);
+        assertTrue(out.contains("Same incident title on this account"), out);
+    }
 }

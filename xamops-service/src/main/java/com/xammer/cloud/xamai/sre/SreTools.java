@@ -96,6 +96,14 @@ public class SreTools {
         this.ec2Status = ec2Status;
     }
 
+    /** Approved causes and fixes of earlier incidents (the knowledge base); absent when it is not wired. */
+    private com.xammer.cloud.xamai.knowledge.IncidentKnowledgeSource knowledge;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setKnowledge(com.xammer.cloud.xamai.knowledge.IncidentKnowledgeSource knowledge) {
+        this.knowledge = knowledge;
+    }
+
     /** The tools for one incident. {@code now} caps the window for an incident that opened moments ago. */
     public ToolBox forIncident(XpIncident incident, Instant now) {
         Long accountId = incident.getCloudAccountId();
@@ -157,6 +165,14 @@ public class SreTools {
                             + "went silent. Optional 'instanceId' picks one of the incident's hosts. Read only.",
                     schema(Map.of("instanceId", Map.of("type", "string", "description", "Optional: one of the incident's hosts"))),
                     (u, a) -> json(ec2Status(accountId, hosts, str(a.get("instanceId"))))));
+        }
+
+        if (knowledge != null) {
+            tools.add(new AgentTool("get_seen_before",
+                    "Approved causes and fixes from earlier incidents on this account that match this one, with why each "
+                            + "matched. Use them as leads; confirm with the data.",
+                    schema(Map.of()),
+                    (u, a) -> json(seenBefore(incident))));
         }
 
         return ToolBox.of(tools);
@@ -271,6 +287,23 @@ public class SreTools {
             }
             m.put("notes", notes.size() > 3 ? notes.subList(notes.size() - 3, notes.size()) : notes);
             out.add(m);
+        }
+        return out;
+    }
+
+    /** Approved matches on the incident's own stored account only; times as text. */
+    List<Map<String, Object>> seenBefore(XpIncident incident) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (var m : knowledge.seenBeforeForAccount(incident)) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("occurredAt", m.occurredAt() == null ? null : m.occurredAt().toString());
+            row.put("where", m.where());
+            row.put("title", m.title());
+            row.put("cause", m.cause());
+            row.put("fix", m.fix());
+            row.put("minutesToResolve", m.minutesToResolve());
+            row.put("why", m.why());
+            out.add(row);
         }
         return out;
     }
