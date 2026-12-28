@@ -23,7 +23,7 @@ export const HostList: React.FC<{ ids?: string[]; names?: Record<string, string>
           <span key={id}>
             {i > 0 && ', '}
             <span>{h.name}</span>
-            {h.id && <span className={`text-[12px] ${muted}`}> {h.id}</span>}
+            {h.id && <span className={`xp-t-sm ${muted}`}> {h.id}</span>}
           </span>
         );
       })}

@@ -304,6 +304,13 @@
 /* Status words outside a chip (SRE investigation state): green done, red failed. Amber is .xp-warn-text. */
 .xp-ok-text { color: var(--xp-ok); }
 .xp-crit-text { color: var(--xp-crit); }
+/* SRE incident pages: the page fills the app's content column; the list table keeps its columns and scrolls at narrow widths. */
+.xp-sre { flex: 1; min-width: 0; }
+.xp-sre-ai { display: inline-flex; align-items: center; gap: 6px; }
+.xp-sre-table { min-width: 880px; }
+.xp-sre-table td { vertical-align: top; padding-block: 8px; }
+.xp-sre-table .xp-cell-sub .xp-t-sm { font-size: inherit; }
+.xp-sre-table__actions .xp-btn + .xp-btn { margin-left: var(--xp-s2); }
 .xp-table__detail td { height: auto; white-space: normal; padding: var(--xp-s3) 12px; }
 /* Progress steps: done in green, the current step ink-bordered, a step that is not available yet dashed and muted. */
 .xp-progress { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--xp-s2); }
