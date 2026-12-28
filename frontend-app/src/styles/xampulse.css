@@ -757,6 +757,8 @@
   .xp-logrow .svc { width: 9ch; }
   .xp-logrow .svc small { display: none; }
   .xp-card { padding: 12px; }
+  /* Card actions (Container Logs: severity, search, Live, Wrap, Fold, Open in Logs) wrap under the title instead of widening the page. */
+  .xp-card__head { flex-wrap: wrap; row-gap: 8px; }
 }
 
 
