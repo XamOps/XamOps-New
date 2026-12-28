@@ -10,9 +10,7 @@
 .xp-ct { display: grid; gap: 20px; min-width: 0; }
 
 /* ---------- panel ---------- */
-.xp-ct-panel { position: relative; min-width: 0; background: var(--xp-surface); border: 1px solid var(--xp-edge); border-radius: var(--xp-radius);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
-.xp-root[data-theme='dark'] .xp-ct-panel { box-shadow: none; }
+.xp-ct-panel { position: relative; min-width: 0; background: var(--xp-surface); border: 1px solid var(--xp-edge); border-radius: var(--xp-radius); }
 .xp-ct-panel__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 48px; padding: 10px 16px; border-bottom: 1px solid var(--xp-line); }
 .xp-ct-panel__title { margin: 0; font-family: var(--xp-font); font-size: 13px; font-weight: 600; letter-spacing: -0.005em; color: var(--xp-text); }
 .xp-ct-panel__hint { font-size: 11.5px; color: var(--xp-muted); }
@@ -35,7 +33,7 @@
 .xp-ct-table th.xp-num, .xp-ct-table td.xp-num { text-align: right; }
 .xp-ct-table th button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; letter-spacing: inherit; text-transform: inherit; transition: color 150ms ease-out; }
 .xp-ct-table th button:hover { color: var(--xp-text2); }
-.xp-ct-table th button:focus-visible { outline: 2px solid var(--xp-accent-text); outline-offset: 2px; border-radius: 3px; }
+.xp-ct-table th button:focus-visible { outline: 2px solid var(--xp-focus); outline-offset: 2px; border-radius: 3px; }
 .xp-ct-table th[aria-sort='ascending'] button, .xp-ct-table th[aria-sort='descending'] button { color: var(--xp-text); }
 .xp-ct-table th:first-child, .xp-ct-table td:first-child { padding-left: 16px; }
 .xp-ct-table th:last-child, .xp-ct-table td:last-child { padding-right: 16px; }
@@ -97,7 +95,7 @@ a.xp-ct-n { text-decoration: underline; text-decoration-color: color-mix(in srgb
 .xp-ct-copy { all: unset; cursor: pointer; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 4px; border-radius: 4px; color: var(--xp-muted);
   vertical-align: middle; transition: background-color 150ms ease-out, color 150ms ease-out; }
 .xp-ct-copy:hover { background: var(--xp-hover); color: var(--xp-text); }
-.xp-ct-copy:focus-visible { outline: 2px solid var(--xp-accent-text); outline-offset: 1px; }
+.xp-ct-copy:focus-visible { outline: 2px solid var(--xp-focus); outline-offset: 1px; }
 .xp-ct-copy[data-done='true'] { color: var(--xp-ok); }
 
 /* ---------- vitals strip: one panel, columns split by hairlines (inset shadows, so wrapping stays correct) ---------- */
@@ -108,13 +106,13 @@ a.xp-ct-n { text-decoration: underline; text-decoration-color: color-mix(in srgb
 button.xp-ct-vital { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; min-width: 0;
   padding: 14px 16px 15px; box-shadow: -1px 0 0 var(--xp-line), 0 -1px 0 var(--xp-line); cursor: pointer; transition: background-color 150ms ease-out; }
 button.xp-ct-vital:hover { background: var(--xp-hover); }
-button.xp-ct-vital:focus-visible { outline: 2px solid var(--xp-accent-text); outline-offset: -2px; }
+button.xp-ct-vital:focus-visible { outline: 2px solid var(--xp-focus); outline-offset: -2px; }
 .xp-ct-vital__v { display: block; margin-top: 7px; font-size: 20px; font-weight: 450; line-height: 1.1; letter-spacing: -0.02em; color: var(--xp-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .xp-ct-vital[data-tone='warn'] .xp-ct-vital__v { color: var(--xp-warn); }
 .xp-ct-vital[data-tone='crit'] .xp-ct-vital__v { color: var(--xp-crit); }
 .xp-ct-vital__s { display: block; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--xp-muted); }
-.xp-ct-vital__bar { display: block; height: 3px; margin-top: 9px; border-radius: 999px; background: var(--xp-track); overflow: hidden; }
-.xp-ct-vital__bar > i { display: block; height: 100%; border-radius: 999px; background: color-mix(in srgb, var(--xp-text) 45%, transparent); transition: width 700ms ease-out; }
+.xp-ct-vital__bar { display: block; height: 3px; margin-top: 9px; border-radius: 2px; background: var(--xp-track); overflow: hidden; }
+.xp-ct-vital__bar > i { display: block; height: 100%; border-radius: 2px; background: color-mix(in srgb, var(--xp-text) 45%, transparent); transition: width 700ms ease-out; }
 .xp-ct-vital[data-tone='warn'] .xp-ct-vital__bar > i { background: var(--xp-fill-warn); }
 .xp-ct-vital[data-tone='crit'] .xp-ct-vital__bar > i { background: var(--xp-fill-crit); }
 
@@ -149,8 +147,7 @@ button.xp-ct-vital:focus-visible { outline: 2px solid var(--xp-accent-text); out
 
 /* ---------- logs card (ContainerLogs) inside the container page ---------- */
 .xp-ct .xp-card h2 { font-family: var(--xp-font); font-size: 13px; font-weight: 600; letter-spacing: -0.005em; }
-.xp-ct .xp-card { border-radius: var(--xp-radius); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
-.xp-root[data-theme='dark'] .xp-ct .xp-card { box-shadow: none; }
+.xp-ct .xp-card { border-radius: var(--xp-radius); }
 .xp-ct .xp-logbox { border-color: var(--xp-line); border-radius: var(--xp-radius-sm); }
 
 /* ---------- inside it: memory split beside its processes ---------- */
