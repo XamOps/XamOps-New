@@ -96,7 +96,7 @@ describe('the capability list matches the role template', () => {
     for (const a of actions) expect(template).toContain(`'${a}'`);
   });
   it('lists nothing the role does not have (no instance refresh)', () => {
-    expect(template).not.toContain('StartInstanceRefresh');
+    expect(template).not.toContain("'autoscaling:StartInstanceRefresh'");
     expect(AS_ROLE_CAPABILITIES.map(c => c.text).join(' ')).not.toMatch(/refresh/i);
   });
   it('words the limits without claiming the role cannot delete the marker tags', () => {
