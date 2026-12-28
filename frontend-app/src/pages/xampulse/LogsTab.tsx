@@ -48,7 +48,7 @@ const SavedViews: React.FC<{ accountId: number | undefined; q: string; onApply: 
         </>
       )}
       <label className="xp-sr" htmlFor="xp-save-name">Name for this view</label>
-      <input id="xp-save-name" className="xp-input" placeholder="Name this search" value={name} onChange={(e) => setName(e.target.value)} style={{ width: 170, borderRadius: 999, paddingLeft: 14 }} />
+      <input id="xp-save-name" className="xp-input" placeholder="Name this search" value={name} onChange={(e) => setName(e.target.value)} style={{ width: 170 }} />
       <button type="button" className="xp-btn" disabled={!name.trim() || save.isPending || accountId === undefined} onClick={() => save.mutate({ name: name.trim(), kind: 'LOGS', shared: false, state: { q } })}>Save</button>
       {save.error && <span className="xp-err">Could not save.</span>}
     </div>

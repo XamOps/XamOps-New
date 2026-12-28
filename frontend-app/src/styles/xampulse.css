@@ -157,6 +157,15 @@
   background-image: linear-gradient(45deg, transparent 50%, var(--xp-muted) 50%), linear-gradient(135deg, var(--xp-muted) 50%, transparent 50%);
   background-position: calc(100% - 15px) 50%, calc(100% - 11px) 50%; background-size: 4px 4px; background-repeat: no-repeat; }
 .xp-input--mono { font-family: var(--xp-mono); font-size: var(--xp-fs-md); }
+.xp-select--sm { height: var(--xp-ctl-h-sm); font-size: var(--xp-fs-sm); }
+/* Logs query bar: one row on desktop; at <=640px the input takes its own line and the buttons wrap below it. */
+.xp-querybar { position: relative; flex-wrap: nowrap; }
+.xp-querybar__icon { position: absolute; left: 14px; top: calc((var(--xp-ctl-h) - 15px) / 2); color: var(--xp-muted); pointer-events: none; }
+.xp-querybar__input { flex: 1 1 260px; min-width: 260px; }
+@media (max-width: 640px) {
+  .xp-querybar { flex-wrap: wrap; }
+  .xp-querybar__input { flex-basis: 100%; min-width: 0; }
+}
 .xp-root input[type='checkbox'] { accent-color: var(--xp-primary); width: 14px; height: 14px; }
 /* segmented control: selected segment is solid ink on the page colour, no sliding underline. It scrolls inside its
    width on narrow screens instead of pushing the page wider. role=tab buttons (aria-selected) look the same as pressed ones. */

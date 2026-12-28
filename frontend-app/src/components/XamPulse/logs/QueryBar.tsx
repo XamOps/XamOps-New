@@ -3,6 +3,7 @@ import { MessageSquareText, Search, X } from 'lucide-react';
 import { DSL_FIELDS, parseFilter } from '../../../utils/xampulse/filterDsl';
 import { presetFor, translate } from '../../../utils/xampulse/plainEnglish';
 import { apiFetchJson } from '../../../utils/apiClient';
+import XamAiMark from '../../XamAI/XamAiMark';
 import type { RangePreset } from '../../../utils/xampulse/format';
 
 const RECENT_KEY = 'xp:recent-queries:v1';
@@ -110,33 +111,33 @@ export const QueryBar: React.FC<{
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <form className="xp-row" role="search" style={{ position: 'relative', flexWrap: 'nowrap' }} onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <form className="xp-row xp-querybar" role="search" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <label className="xp-sr" htmlFor="xp-query">{english ? 'Describe the logs you want' : 'Log query'}</label>
-        <Search size={15} strokeWidth={1.5} aria-hidden="true" style={{ position: 'absolute', left: 14, color: 'var(--xp-muted)', pointerEvents: 'none' }} />
+        <Search size={15} strokeWidth={1.5} aria-hidden="true" className="xp-querybar__icon" />
         {english ? (
-          <input id="xp-query" data-xp-query="" className="xp-input" style={{ flex: 1, minWidth: 260, height: 38, paddingLeft: 36, borderRadius: 999, background: 'var(--xp-surface)' }} value={words} onChange={(e) => setWords(e.target.value)}
+          <input id="xp-query" data-xp-query="" className="xp-input xp-querybar__input" style={{ paddingLeft: 36 }} value={words} onChange={(e) => setWords(e.target.value)}
             placeholder="e.g. errors from api in the last hour containing connection reset" aria-describedby="xp-query-reads" autoComplete="off" />
         ) : (
-          <input id="xp-query" data-xp-query="" className="xp-input xp-input--mono" style={{ flex: 1, minWidth: 260, height: 38, paddingLeft: 36, borderRadius: 999, background: 'var(--xp-surface)' }} value={draft} onChange={(e) => setDraft(e.target.value)}
+          <input id="xp-query" data-xp-query="" className="xp-input xp-input--mono xp-querybar__input" style={{ paddingLeft: 36 }} value={draft} onChange={(e) => setDraft(e.target.value)}
             placeholder={activeCount > 0
               ? 'Search will replace your current filters. To add one, type after them with a space.'
               : 'Search logs, e.g. service:nginx severity:>=warn "connection reset"'}
             aria-invalid={error ? true : undefined} aria-describedby={describedBy} spellCheck={false} autoComplete="off" />
         )}
-        <button type="button" className={`xp-btn${english ? ' xp-btn--primary' : ''}`} style={{ height: 38, gap: 6 }} aria-pressed={english}
+        <button type="button" className="xp-btn" aria-pressed={english}
           onClick={() => { if (!english) setWords(''); setEnglish((x) => !x); }} title="Describe the logs in plain English; the query is built in your browser">
           <MessageSquareText size={14} aria-hidden="true" /> Plain English
         </button>
         {english && xamaiAccountIds && xamaiAccountIds.length > 0 && (
-          <button type="button" className="xp-btn" style={{ height: 38, gap: 6 }} disabled={asking || !words.trim()} onClick={() => void askXamAi()}
+          <button type="button" className="xp-btn" disabled={asking || !words.trim()} onClick={() => void askXamAi()}
             title="Send these words to XamAI to write the query. The query is shown before results and can be edited.">
-            {asking ? 'Asking…' : 'Ask XamAI'}
+            <XamAiMark size={14} />{asking ? 'Asking…' : 'Ask XamAI'}
           </button>
         )}
-        <button type="submit" className="xp-btn xp-btn--primary" style={{ height: 38, padding: '0 20px' }} disabled={!parsed.ok || (english && !query)}>Search</button>
+        <button type="submit" className="xp-btn xp-btn--primary" disabled={!parsed.ok || (english && !query)}>Search</button>
       </form>
       {english && (
-        <div id="xp-query-reads" className="xp-muted" style={{ fontSize: 12, paddingLeft: 6 }} aria-live="polite">
+        <div id="xp-query-reads" className="xp-muted xp-t-sm" style={{ paddingLeft: 6 }} aria-live="polite">
           {query
             ? <>Will search: <code className="xp-mono" style={{ color: 'var(--xp-text)' }}>{query}</code>{t?.range ? ` \u00b7 last ${t.range}` : ''} <span>(read as: {t?.understood.join(', ')})</span>
               {' '}<button type="button" className="xp-btn xp-btn--ghost xp-btn--sm" onClick={() => { setDraft(query); setEnglish(false); }}>Edit as query</button></>
@@ -144,14 +145,14 @@ export const QueryBar: React.FC<{
         </div>
       )}
       {xamai?.explanation && !english && (
-        <div className="xp-muted" style={{ fontSize: 12, paddingLeft: 6 }} aria-live="polite">
+        <div className="xp-muted xp-t-sm" style={{ paddingLeft: 6 }} aria-live="polite">
           Query written by XamAI: {xamai.explanation}
         </div>
       )}
       {xamai?.error && <div className="xp-err" role="alert">{xamai.error}</div>}
       {error && <div id="xp-query-err" className="xp-err" role="alert">{error}</div>}
       {showTip && (
-        <div id="xp-query-tip" className="xp-muted" style={{ fontSize: 12, paddingLeft: 6 }} aria-live="polite">
+        <div id="xp-query-tip" className="xp-muted xp-t-sm" style={{ paddingLeft: 6 }} aria-live="polite">
           {activeCount === 0
             ? <>Separate filters with a space, e.g. <code className="xp-mono">service:nginx severity:&gt;=warn</code>. Each one narrows the results; put a phrase
               that has spaces in quotes, like <code className="xp-mono">&quot;connection reset&quot;</code>.</>
@@ -160,15 +161,15 @@ export const QueryBar: React.FC<{
               : `Searching now will clear all ${activeCount} ${activeCount === 1 ? 'filter' : 'filters'}. To keep them, undo (Ctrl+Z) and type after the existing text.`}
         </div>
       )}
-      <div className="xp-row" style={{ fontSize: 12, gap: 4, paddingLeft: 6 }}>
+      <div className="xp-row xp-t-sm" style={{ gap: 4, paddingLeft: 6 }}>
         {lead}
         <span className="xp-eyebrow" style={{ marginRight: 4, marginLeft: lead ? 14 : 0 }}>Fields</span>
-        {DSL_FIELDS.map((f) => <button key={f} type="button" className="xp-btn xp-btn--ghost" style={{ height: 24, padding: '0 7px', fontFamily: 'var(--xp-mono)', fontSize: 11.5 }} onClick={() => setDraft((d) => `${d}${d && !d.endsWith(' ') ? ' ' : ''}${f}:`)}>{f}:</button>)}
+        {DSL_FIELDS.map((f) => <button key={f} type="button" className="xp-btn xp-btn--ghost xp-btn--sm xp-mono" style={{ padding: '0 7px' }} onClick={() => setDraft((d) => `${d}${d && !d.endsWith(' ') ? ' ' : ''}${f}:`)}>{f}:</button>)}
         {recent.length > 0 && (
           <>
             <span className="xp-eyebrow" style={{ margin: '0 4px 0 10px' }}>Recent</span>
             <label className="xp-sr" htmlFor="xp-recent">Recent queries</label>
-            <select id="xp-recent" className="xp-select" style={{ height: 26, maxWidth: 260, fontSize: 12, borderRadius: 999 }} value="" onChange={(e) => { if (e.target.value) { setDraft(e.target.value); onSubmit(e.target.value); } }}>
+            <select id="xp-recent" className="xp-select xp-select--sm" style={{ maxWidth: 260 }} value="" onChange={(e) => { if (e.target.value) { setDraft(e.target.value); onSubmit(e.target.value); } }}>
               <option value="">Choose</option>
               {recent.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
