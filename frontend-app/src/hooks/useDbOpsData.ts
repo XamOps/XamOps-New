@@ -167,6 +167,8 @@ export interface AgentInstanceMetrics {
   comDelete: number;
   innodbBufferPoolReads: number;
   innodbBufferPoolHitPct: number;
+  /** PostgreSQL only: blks_hit / (blks_hit + blks_read) across pg_stat_database, 0-1. MySQL uses innodbBufferPoolHitPct. */
+  cacheHitRatio?: number;
   innodbRowLockWaits: number;
   innodbDeadlocks: number;
   threadsRunning: number;
@@ -242,6 +244,10 @@ export interface AgentIndexUsage {
   idxTupFetch: number;
   isUnused: boolean;
   indexSizeBytes: number;
+  /** Sent by agents from Dec 2026 on; absent from older agents. */
+  isUnique?: boolean;
+  isPrimary?: boolean;
+  backsConstraint?: boolean;
   collectedAt?: string;
 }
 

@@ -8,6 +8,8 @@ import type { Budget } from '../types/finops';
 import type { FlexComputeCapacity } from '../types/flexCompute';
 import type { ResourceChange, ResourceLineChange, DailyCost } from '../api/curInsightsApi';
 import { demoWasteData } from './awsFinOpsMockData';
+import { DBOPS_IDLE_UI_ENABLED, DBOPS_RIGHTSIZING_UI_ENABLED } from '../constants/dbOpsFeatureFlags';
+import type { DbSecurityCheck } from '../hooks/useDbOpsData';
 
 // ─── /api/xamops/account-manager/accounts ────────────────────────────────────
 // The cost-source fields are what the Accounts page reads to say whether each account reports
@@ -1230,22 +1232,11 @@ export const demoCicdRunLog = (runId: number) =>
       ].join('\n');
 
 // ─── /api/dbops/*/summary ─────────────────────────────────────────────────────
-export const demoDbSavingsSummary = {
-  totalDbMonthlyCost: 2840.00,
-  totalInstances: 8,
-  idleInstances: 2,
-  idleSavingsPotential: 280.00,
-  rightsizingCandidates: 3,
-  rightsizingSavingsPotential: 440.00,
-  snapshotWasteCost: 64.00,
-  totalPotentialSavings: 784.00,
-  savingsPercentage: 27.6,
-};
 
 export const demoDbInstances = [
-  { instanceId: 'rds-prod-001', instanceClass: 'db.m5.xlarge', engine: 'postgres', engineVersion: '15.4', status: 'available', region: 'us-east-1', multiAz: 'true',  storageType: 'gp3', allocatedStorage: 200, publiclyAccessible: false, storageEncrypted: true,  backupEnabled: true, backupRetentionDays: '7', endpoint: 'rds-prod-001.us-east-1.rds.amazonaws.com', estimatedMonthlyCost: 680.00, maxConnections: 1000 },
-  { instanceId: 'rds-prod-002', instanceClass: 'db.r5.large',  engine: 'mysql',    engineVersion: '8.0.35', status: 'available', region: 'us-east-1', multiAz: 'false', storageType: 'gp2', allocatedStorage: 100, publiclyAccessible: false, storageEncrypted: false, backupEnabled: true, backupRetentionDays: '7', endpoint: 'rds-prod-002.us-east-1.rds.amazonaws.com', estimatedMonthlyCost: 420.00, maxConnections: 500  },
-  { instanceId: 'rds-staging-001', instanceClass: 'db.t3.medium', engine: 'postgres', engineVersion: '15.4', status: 'available', region: 'eu-west-1', multiAz: 'false', storageType: 'gp2', allocatedStorage: 50, publiclyAccessible: false, storageEncrypted: true, backupEnabled: true, backupRetentionDays: '3', endpoint: 'rds-staging-001.eu-west-1.rds.amazonaws.com', estimatedMonthlyCost: 140.00, maxConnections: 200 },
+  { instanceId: 'rds-prod-001', instanceClass: 'db.m5.xlarge', engine: 'postgres', engineVersion: '15.4', status: 'available', region: 'us-east-1', multiAz: 'Yes',   storageType: 'gp3', allocatedStorage: 200, publiclyAccessible: false, storageEncrypted: true,  backupEnabled: true, backupRetentionDays: '7', endpoint: 'rds-prod-001.us-east-1.rds.amazonaws.com', estimatedMonthlyCost: 680.00, maxConnections: 1000 },
+  { instanceId: 'rds-prod-002', instanceClass: 'db.r5.large',  engine: 'mysql',    engineVersion: '8.0.35', status: 'available', region: 'us-east-1', multiAz: 'No',    storageType: 'gp2', allocatedStorage: 100, publiclyAccessible: false, storageEncrypted: false, backupEnabled: true, backupRetentionDays: '7', endpoint: 'rds-prod-002.us-east-1.rds.amazonaws.com', estimatedMonthlyCost: 420.00, maxConnections: 500  },
+  { instanceId: 'rds-staging-001', instanceClass: 'db.t3.medium', engine: 'postgres', engineVersion: '15.4', status: 'available', region: 'eu-west-1', multiAz: 'No',    storageType: 'gp2', allocatedStorage: 50, publiclyAccessible: false, storageEncrypted: true, backupEnabled: true, backupRetentionDays: '3', endpoint: 'rds-staging-001.eu-west-1.rds.amazonaws.com', estimatedMonthlyCost: 140.00, maxConnections: 200 },
 ];
 
 export const demoDbCosts = [
@@ -1265,6 +1256,68 @@ export const demoDbRightsizing = [
   { instanceId: 'rds-staging-001', currentInstanceClass: 'db.t3.medium', recommendedInstanceClass: 'db.t3.small',  engine: 'postgres', region: 'eu-west-1', avgCpuPercent: 4.2, avgFreeableMemoryMb: 3600,  currentMonthlyCost: 140.00, recommendedMonthlyCost: 80.00,  estimatedSavings:  60.00, reason: 'Average CPU below 5%, memory headroom available'    },
 ];
 
+// ─── DbOps snapshot waste (/api/dbops/aws/*/snapshots) ─────────────────────────
+// Same shape and rules as DbOpsCostService.getDbSnapshots: manual snapshots older than 30 days,
+// sized at the instance's allocated storage, priced at $0.095/GB-month.
+const DEMO_SNAPSHOT_COST_PER_GB = 0.095;
+const demoSnapshotWasteRow = (snapshotId: string, instanceId: string, region: string, ageDays: number, sizeGb: number) => ({
+  snapshotId, instanceId, region, ageDays, sizeGb,
+  estimatedMonthlyCost: +(sizeGb * DEMO_SNAPSHOT_COST_PER_GB).toFixed(2),
+  recommendation: ageDays > 90 ? 'Review retention before deleting — over 90 days old' : `Review — created ${ageDays} days ago`,
+});
+export const demoDbSnapshots = [
+  demoSnapshotWasteRow('rds-prod-001-before-pg15-upgrade', 'rds-prod-001', 'us-east-1', 142, 200),
+  demoSnapshotWasteRow('rds-prod-001-pre-index-rebuild', 'rds-prod-001', 'us-east-1', 47, 200),
+  demoSnapshotWasteRow('rds-prod-002-manual-2026-06-30', 'rds-prod-002', 'us-east-1', 178, 100),
+];
+// ─── DbOps security checks (/api/dbops/aws/*/security) ─────────────────────────
+// Mirrors DbOpsCostService.getSecurityChecks: four checks per inventory row, FAIL → WARN → PASS.
+// The demo used to return [] here, which is why its Security tab read "No security checks".
+export const demoDbSecurityChecks: DbSecurityCheck[] = (() => {
+  const checks = demoDbInstances.flatMap((i): DbSecurityCheck[] => {
+    const multiAz = i.multiAz === 'Yes';
+    return [
+      { instanceId: i.instanceId, region: i.region, checkName: 'Public Accessibility',
+        severity: i.publiclyAccessible ? 'HIGH' : 'INFO', status: i.publiclyAccessible ? 'FAIL' : 'PASS',
+        details: i.publiclyAccessible ? 'Instance is publicly accessible — reachable from the internet' : 'Not publicly accessible' },
+      { instanceId: i.instanceId, region: i.region, checkName: 'Storage Encryption',
+        severity: i.storageEncrypted ? 'INFO' : 'HIGH', status: i.storageEncrypted ? 'PASS' : 'FAIL',
+        details: i.storageEncrypted ? 'Storage is encrypted at rest' : 'Storage is NOT encrypted at rest — data at risk' },
+      { instanceId: i.instanceId, region: i.region, checkName: 'Automated Backups',
+        severity: i.backupEnabled ? 'INFO' : 'MEDIUM', status: i.backupEnabled ? 'PASS' : 'FAIL',
+        details: i.backupEnabled ? `Backups enabled (retention: ${i.backupRetentionDays} days)` : 'Automated backups are DISABLED — no recovery point' },
+      { instanceId: i.instanceId, region: i.region, checkName: 'Multi-AZ Deployment',
+        severity: multiAz ? 'INFO' : 'MEDIUM', status: multiAz ? 'PASS' : 'WARN',
+        details: multiAz ? 'Multi-AZ enabled — automatic failover available' : 'Single-AZ — no automatic failover on host failure' },
+    ];
+  });
+  const rank = (st: string) => (st === 'FAIL' ? 0 : st === 'WARN' ? 1 : 2);
+  return checks.sort((a, b) => rank(a.status) - rank(b.status));
+})();
+// ─── DbOps savings summary (/api/dbops/aws/*/summary) ──────────────────────────
+// Built the way DbOpsCostService.getSavingsSummary builds it: totalInstances is the inventory
+// size, a pillar that is switched off contributes 0, and snapshot waste is the sum of the list
+// above. The old hand-typed figures (8 instances, $784 savings) matched none of the lists.
+export const demoDbSavingsSummary = (() => {
+  const idle = DBOPS_IDLE_UI_ENABLED ? demoDbIdle : [];
+  const rightsizing = DBOPS_RIGHTSIZING_UI_ENABLED ? demoDbRightsizing : [];
+  const totalDbMonthlyCost = +demoDbCosts.reduce((sum, c) => sum + c.cost, 0).toFixed(2);
+  const idleSavingsPotential = +idle.reduce((sum, i) => sum + i.potentialSavings, 0).toFixed(2);
+  const rightsizingSavingsPotential = +rightsizing.reduce((sum, r) => sum + r.estimatedSavings, 0).toFixed(2);
+  const snapshotWasteCost = +demoDbSnapshots.reduce((sum, sn) => sum + sn.estimatedMonthlyCost, 0).toFixed(2);
+  const totalPotentialSavings = +(idleSavingsPotential + rightsizingSavingsPotential + snapshotWasteCost).toFixed(2);
+  return {
+    totalDbMonthlyCost,
+    totalInstances: demoDbInstances.length,
+    idleInstances: idle.length,
+    idleSavingsPotential,
+    rightsizingCandidates: rightsizing.length,
+    rightsizingSavingsPotential,
+    snapshotWasteCost,
+    totalPotentialSavings,
+    savingsPercentage: totalDbMonthlyCost > 0 ? +(totalPotentialSavings / totalDbMonthlyCost * 100).toFixed(2) : 0,
+  };
+})();
 // ─── /api/xamops/aiops/* enhanced data ───────────────────────────────────────
 export const demoAIOpsFilterOptions = {
   providers: ['OPENAI', 'ANTHROPIC', 'GEMINI'],
@@ -1796,6 +1849,23 @@ export const demoEksEmptyShellDashboard = (clusterName: string) => ({
 
 // ─── DbOps instance timeseries (/api/dbops/aws/*/instance/*/timeseries) ───────
 // Generate simple time series points for the last 24 hours
+// One daily load curve (trough ~04:00 UTC, peak ~16:00 UTC) for every demo connection series, so
+// the CloudWatch chart, the agent chart and the agent's "now" numbers describe the same day.
+function demoDailyLoad(ts: number): number {
+  const d = new Date(ts);
+  const hourOfDay = d.getUTCHours() + d.getUTCMinutes() / 60;
+  return 0.675 - 0.325 * Math.cos(((hourOfDay - 4) / 24) * 2 * Math.PI);
+}
+// rds-prod-001's connection peak; its average over a day is ~0.675 of this (~142).
+const DEMO_PROD_001_PEAK_CONNECTIONS = 210;
+// CloudWatch DatabaseConnections: hourly averages on the shared curve (fractional, as CloudWatch is).
+function genLoadTs(peak: number, count = 24, jitter = 0.08) {
+  const now = Date.now();
+  return Array.from({ length: count }, (_, i) => {
+    const ts = now - (count - i) * 3600_000;
+    return { ts, v: +(peak * demoDailyLoad(ts) * (1 + (Math.random() - 0.5) * jitter)).toFixed(2) };
+  });
+}
 function genTs(base: number, count = 24, jitter = 0.2) {
   const now = Date.now();
   return Array.from({ length: count }, (_, i) => ({
@@ -1807,7 +1877,7 @@ export const demoDbInstanceTimeseries = {
   instanceId: 'rds-prod-001',
   region: 'us-east-1',
   cpu:                genTs(34.0),
-  connections:        genTs(142),
+  connections:        genLoadTs(DEMO_PROD_001_PEAK_CONNECTIONS),
   readIops:           genTs(820),
   writeIops:          genTs(420),
   readLatencyMs:      genTs(1.8),
@@ -1816,6 +1886,43 @@ export const demoDbInstanceTimeseries = {
   freeableMemoryMb:   genTs(4200),
   networkReceiveMbps: genTs(12.4),
   networkTransmitMbps: genTs(8.6),
+};
+// ─── DbOps CloudWatch 7-day averages (/api/dbops/aws/*/metrics) ────────────────
+// Keyed by instanceId like the real endpoint. It used to return {}, so Overview said "No CloudWatch
+// metrics available" while the Performance tab drew CloudWatch charts. rds-prod-001's averages are
+// the means of the Performance-tab series below, so the two tabs agree.
+const demoAvg = (pts: { v: number }[]) => +(pts.reduce((sum, p) => sum + p.v, 0) / Math.max(pts.length, 1)).toFixed(2);
+const demoMetricsRow = (instanceId: string, region: string, m: Partial<Record<string, number>>) => ({
+  instanceId, region,
+  avgCpuPercent: 0, avgConnections: 0, avgFreeableMemoryMb: 0, avgReadIops: 0, avgWriteIops: 0,
+  avgReadLatencyMs: 0, avgWriteLatencyMs: 0, avgDiskQueueDepth: 0, freeStorageSpaceGb: 0, replicaLagSeconds: 0,
+  avgNetworkReceiveMbps: 0, avgNetworkTransmitMbps: 0, avgSwapUsageMb: 0, burstBalance: 0,
+  ...m,
+});
+export const demoDbMetrics = {
+  'rds-prod-001': demoMetricsRow('rds-prod-001', 'us-east-1', {
+    avgCpuPercent: demoAvg(demoDbInstanceTimeseries.cpu),
+    avgConnections: demoAvg(demoDbInstanceTimeseries.connections),
+    avgFreeableMemoryMb: demoAvg(demoDbInstanceTimeseries.freeableMemoryMb),
+    avgReadIops: demoAvg(demoDbInstanceTimeseries.readIops),
+    avgWriteIops: demoAvg(demoDbInstanceTimeseries.writeIops),
+    avgReadLatencyMs: demoAvg(demoDbInstanceTimeseries.readLatencyMs),
+    avgWriteLatencyMs: demoAvg(demoDbInstanceTimeseries.writeLatencyMs),
+    avgDiskQueueDepth: 0.8,
+    freeStorageSpaceGb: demoDbInstanceTimeseries.freeStorageGb[demoDbInstanceTimeseries.freeStorageGb.length - 1].v,
+    avgNetworkReceiveMbps: demoAvg(demoDbInstanceTimeseries.networkReceiveMbps),
+    avgNetworkTransmitMbps: demoAvg(demoDbInstanceTimeseries.networkTransmitMbps),
+  }),
+  'rds-prod-002': demoMetricsRow('rds-prod-002', 'us-east-1', {
+    avgCpuPercent: 8.4, avgConnections: 46, avgFreeableMemoryMb: 14200, avgReadIops: 310, avgWriteIops: 140,
+    avgReadLatencyMs: 1.1, avgWriteLatencyMs: 1.6, avgDiskQueueDepth: 0.3, freeStorageSpaceGb: 61,
+    avgNetworkReceiveMbps: 4.2, avgNetworkTransmitMbps: 3.1, burstBalance: 96,
+  }),
+  'rds-staging-001': demoMetricsRow('rds-staging-001', 'eu-west-1', {
+    avgCpuPercent: 4.2, avgConnections: 9, avgFreeableMemoryMb: 3600, avgReadIops: 42, avgWriteIops: 18,
+    avgReadLatencyMs: 0.9, avgWriteLatencyMs: 1.2, avgDiskQueueDepth: 0.1, freeStorageSpaceGb: 38,
+    avgNetworkReceiveMbps: 0.6, avgNetworkTransmitMbps: 0.4, burstBalance: 100,
+  }),
 };
 
 // ─── Workspace Licenses (/api/workspace/*) ────────────────────────────────────
@@ -1907,18 +2014,10 @@ export const demoDbSlowQueries = {
 
 // ─── DbOps Agent Vacuum Stats (/api/dbops/aws/*/agent-vacuum-stats) ───────────
 export const demoAgentVacuumStats = [
-  { dsnAlias: 'rds-prod-001', dbEngine: 'postgres', dbHost: 'rds-prod-001.us-east-1.rds.amazonaws.com', schemaName: 'public', tableName: 'users',         nLiveTup: 284200, nDeadTup: 4280, deadTupRatio: 1.48, lastVacuum: new Date(Date.now() - 86400_000).toISOString(),  lastAutoVacuum: new Date(Date.now() - 43200_000).toISOString(),  lastAnalyze: new Date(Date.now() - 86400_000).toISOString(), lastAutoAnalyze: new Date(Date.now() - 43200_000).toISOString(), collectedAt: new Date().toISOString() },
-  { dsnAlias: 'rds-prod-001', dbEngine: 'postgres', dbHost: 'rds-prod-001.us-east-1.rds.amazonaws.com', schemaName: 'public', tableName: 'orders',        nLiveTup: 142600, nDeadTup: 8420, deadTupRatio: 5.57, lastVacuum: new Date(Date.now() - 172800_000).toISOString(), lastAutoVacuum: new Date(Date.now() - 86400_000).toISOString(),  lastAnalyze: new Date(Date.now() - 172800_000).toISOString(), lastAutoAnalyze: new Date(Date.now() - 86400_000).toISOString(), collectedAt: new Date().toISOString() },
-  { dsnAlias: 'rds-prod-001', dbEngine: 'postgres', dbHost: 'rds-prod-001.us-east-1.rds.amazonaws.com', schemaName: 'public', tableName: 'billing_entries', nLiveTup: 864000, nDeadTup: 2160, deadTupRatio: 0.25, lastVacuum: new Date(Date.now() - 259200_000).toISOString(), lastAutoVacuum: new Date(Date.now() - 129600_000).toISOString(), lastAnalyze: new Date(Date.now() - 259200_000).toISOString(), lastAutoAnalyze: new Date(Date.now() - 129600_000).toISOString(), collectedAt: new Date().toISOString() },
-  { dsnAlias: 'rds-prod-001', dbEngine: 'postgres', dbHost: 'rds-prod-001.us-east-1.rds.amazonaws.com', schemaName: 'public', tableName: 'audit_logs',    nLiveTup: 432000, nDeadTup: 21600, deadTupRatio: 4.76, lastVacuum: null,                                             lastAutoVacuum: new Date(Date.now() - 172800_000).toISOString(), lastAnalyze: null,                                             lastAutoAnalyze: new Date(Date.now() - 172800_000).toISOString(), collectedAt: new Date().toISOString() },
-];
-
-// ─── DbOps Agent User Activity (/api/dbops/aws/*/agent-user-activity) ─────────
-export const demoAgentUserActivity = [
-  { dsnAlias: 'rds-prod-001', dbEngine: 'postgres', dbHost: 'rds-prod-001.us-east-1.rds.amazonaws.com', username: 'app_user',    activeConnections: 14, idleConnections: 8,  totalConnections: 22, callCount: 48420, totalTimeSeconds: 1840.2, collectedAt: new Date().toISOString() },
-  { dsnAlias: 'rds-prod-001', dbEngine: 'postgres', dbHost: 'rds-prod-001.us-east-1.rds.amazonaws.com', username: 'read_only',   activeConnections: 6,  idleConnections: 12, totalConnections: 18, callCount: 28600, totalTimeSeconds: 420.8,  collectedAt: new Date().toISOString() },
-  { dsnAlias: 'rds-prod-001', dbEngine: 'postgres', dbHost: 'rds-prod-001.us-east-1.rds.amazonaws.com', username: 'migrations',  activeConnections: 0,  idleConnections: 2,  totalConnections: 2,  callCount: 84,    totalTimeSeconds: 12.4,   collectedAt: new Date().toISOString() },
-  { dsnAlias: 'rds-prod-002', dbEngine: 'mysql',    dbHost: 'rds-prod-002.us-east-1.rds.amazonaws.com', username: 'app_backend', activeConnections: 8,  idleConnections: 4,  totalConnections: 12, callCount: 18400, totalTimeSeconds: 680.6,  collectedAt: new Date().toISOString() },
+  { dsnAlias: 'rds-prod-001', dbEngine: 'postgres', dbHost: 'rds-prod-001.us-east-1.rds.amazonaws.com', schemaName: 'public', tableName: 'users',         nLiveTup: 284200, nDeadTup: 4280, deadTupRatio: 0.0148, lastVacuum: new Date(Date.now() - 86400_000).toISOString(),  lastAutoVacuum: new Date(Date.now() - 43200_000).toISOString(),  lastAnalyze: new Date(Date.now() - 86400_000).toISOString(), lastAutoAnalyze: new Date(Date.now() - 43200_000).toISOString(), collectedAt: new Date().toISOString() },
+  { dsnAlias: 'rds-prod-001', dbEngine: 'postgres', dbHost: 'rds-prod-001.us-east-1.rds.amazonaws.com', schemaName: 'public', tableName: 'orders',        nLiveTup: 142600, nDeadTup: 8420, deadTupRatio: 0.0557, lastVacuum: new Date(Date.now() - 172800_000).toISOString(), lastAutoVacuum: new Date(Date.now() - 86400_000).toISOString(),  lastAnalyze: new Date(Date.now() - 172800_000).toISOString(), lastAutoAnalyze: new Date(Date.now() - 86400_000).toISOString(), collectedAt: new Date().toISOString() },
+  { dsnAlias: 'rds-prod-001', dbEngine: 'postgres', dbHost: 'rds-prod-001.us-east-1.rds.amazonaws.com', schemaName: 'public', tableName: 'billing_entries', nLiveTup: 864000, nDeadTup: 2160, deadTupRatio: 0.0025, lastVacuum: new Date(Date.now() - 259200_000).toISOString(), lastAutoVacuum: new Date(Date.now() - 129600_000).toISOString(), lastAnalyze: new Date(Date.now() - 259200_000).toISOString(), lastAutoAnalyze: new Date(Date.now() - 129600_000).toISOString(), collectedAt: new Date().toISOString() },
+  { dsnAlias: 'rds-prod-001', dbEngine: 'postgres', dbHost: 'rds-prod-001.us-east-1.rds.amazonaws.com', schemaName: 'public', tableName: 'audit_logs',    nLiveTup: 432000, nDeadTup: 21600, deadTupRatio: 0.0476, lastVacuum: null,                                             lastAutoVacuum: new Date(Date.now() - 172800_000).toISOString(), lastAnalyze: null,                                             lastAutoAnalyze: new Date(Date.now() - 172800_000).toISOString(), collectedAt: new Date().toISOString() },
 ];
 
 // ─── DbOps Agent Query Stats (/api/dbops/aws/*/agent-query-stats) ────────────
@@ -1981,11 +2080,10 @@ function buildDemoAgentSnapshots(hours: number, p: DemoAgentProfile) {
   for (let i = 0; i < points; i++) {
     const ts = start + i * stepMs;
     const d = new Date(ts);
-    const hourOfDay = d.getUTCHours() + d.getUTCMinutes() / 60;
     // Deterministic load curve — a daily trough around 04:00 and peak around 16:00, plus a
     // faster ripple for texture. No Math.random, so switching 6h/1d/2d/7d redraws a stable
     // shape rather than an unrelated random walk on every click.
-    const daily = 0.675 - 0.325 * Math.cos(((hourOfDay - 4) / 24) * 2 * Math.PI);
+    const daily = demoDailyLoad(ts);
     const ripple = 1 + 0.12 * Math.sin(i * 0.7) + 0.06 * Math.sin(i * 1.9);
     const load = Math.max(0.15, daily * ripple);
 
@@ -2007,7 +2105,7 @@ function buildDemoAgentSnapshots(hours: number, p: DemoAgentProfile) {
       totalQueries: Math.round(totalQueries),
       totalSlowQueries: p.slowQueriesCumulative
         ? Math.round(slowQueries)
-        : Math.max(1, Math.round(p.slowQueryBase * load)),
+        : p.slowQueryBase === 0 ? 0 : Math.max(1, Math.round(p.slowQueryBase * load)),
       comSelect: Math.round(comSelect),
       comInsert: Math.round(comInsert),
       comUpdate: Math.round(comUpdate),
@@ -2020,23 +2118,39 @@ function buildDemoAgentSnapshots(hours: number, p: DemoAgentProfile) {
   return snapshots;
 }
 
+// For postgres, totalSlowQueries is the agent's count of patterns averaging over 1 s. No
+// rds-prod-001 pattern in demoAgentQueryStats does (the slowest averages 574 ms), so its base is 0.
+const DEMO_AGENT_PROFILES: Record<'rds-prod-001' | 'rds-prod-002' | 'rds-staging-001', DemoAgentProfile> = {
+  'rds-prod-001':    { qpsBase: 620, connectionsBase: DEMO_PROD_001_PEAK_CONNECTIONS, maxConnections: 1000, threadsBase: 9, slowQueriesCumulative: false, slowQueryBase: 0 },
+  'rds-prod-002':    { qpsBase: 240, connectionsBase: 68, maxConnections: 500, threadsBase: 5, slowQueriesCumulative: true, slowQueryBase: 2 },
+  'rds-staging-001': { qpsBase: 40, connectionsBase: 14, maxConnections: 200, threadsBase: 2, slowQueriesCumulative: false, slowQueryBase: 1 },
+};
 export const demoAgentTimeseries = (hours = 24) => [
   {
     agentName: 'rds-prod-001',
     dbHost: 'rds-prod-001.us-east-1.rds.amazonaws.com',
-    snapshots: buildDemoAgentSnapshots(hours, { qpsBase: 620, connectionsBase: 142, maxConnections: 1000, threadsBase: 9, slowQueriesCumulative: false, slowQueryBase: 7 }),
+    snapshots: buildDemoAgentSnapshots(hours, DEMO_AGENT_PROFILES['rds-prod-001']),
   },
   {
     agentName: 'rds-prod-002',
     dbHost: 'rds-prod-002.us-east-1.rds.amazonaws.com',
-    snapshots: buildDemoAgentSnapshots(hours, { qpsBase: 240, connectionsBase: 68, maxConnections: 500, threadsBase: 5, slowQueriesCumulative: true, slowQueryBase: 2 }),
+    snapshots: buildDemoAgentSnapshots(hours, DEMO_AGENT_PROFILES['rds-prod-002']),
   },
   {
     agentName: 'rds-staging-001',
     dbHost: 'rds-staging-001.eu-west-1.rds.amazonaws.com',
-    snapshots: buildDemoAgentSnapshots(hours, { qpsBase: 40, connectionsBase: 14, maxConnections: 200, threadsBase: 2, slowQueriesCumulative: false, slowQueryBase: 1 }),
+    snapshots: buildDemoAgentSnapshots(hours, DEMO_AGENT_PROFILES['rds-staging-001']),
   },
 ];
+// The agent's "now" is its latest push, i.e. the last point of the series it is charted from, so
+// Overview's Open Connections and the Performance chart can't disagree (they read 142 and 63).
+const demoAgentNow = (alias: keyof typeof DEMO_AGENT_PROFILES) => {
+  const snaps = buildDemoAgentSnapshots(24, DEMO_AGENT_PROFILES[alias]);
+  return snaps[snaps.length - 1];
+};
+const DEMO_NOW_PROD_001 = demoAgentNow('rds-prod-001');
+const DEMO_NOW_PROD_002 = demoAgentNow('rds-prod-002');
+const DEMO_NOW_STAGING_001 = demoAgentNow('rds-staging-001');
 
 // ─── DbOps Agent Instance Metrics (/api/dbops/*/agent-instance-metrics) ──────
 // Matched by `endpoint.includes(dbHost)`, so dbHost carries no port. This also drives the
@@ -2045,11 +2159,65 @@ export const demoAgentTimeseries = (hours = 24) => [
 // ec2* fields are deliberately omitted — these are managed instances, and populating them would
 // put agent-derived EC2 pricing on the Cost & Savings tab.
 export const demoAgentInstanceMetrics = [
-  { agentName: 'rds-prod-001', dsnAlias: 'rds-prod-001', dbEngine: 'postgres', dbHost: 'rds-prod-001.us-east-1.rds.amazonaws.com', dbName: 'analytics', region: 'us-east-1', dbSizeBytes: 182_400_000_000, currentConnections: 142, maxConnections: 1000, maxUsedConnections: 318, totalQueries: 374_820_000, totalSlowQueries: 7, comSelect: 292_359_600, comInsert: 48_726_600, comUpdate: 26_237_400, comDelete: 7_496_400, innodbBufferPoolReads: 14_200, innodbBufferPoolHitPct: 99.4, innodbRowLockWaits: 1_240, innodbDeadlocks: 6, threadsRunning: 9, bytesReceived: 84_200_000_000, bytesSent: 412_800_000_000, uptime: 1_842_000, version: '15.4', collectedAt: new Date().toISOString() },
-  { agentName: 'rds-prod-002', dsnAlias: 'rds-prod-002', dbEngine: 'mysql',    dbHost: 'rds-prod-002.us-east-1.rds.amazonaws.com', dbName: 'sessions',  region: 'us-east-1', dbSizeBytes: 64_800_000_000,  currentConnections: 68,  maxConnections: 500,  maxUsedConnections: 142, totalQueries: 145_152_000, totalSlowQueries: 284, comSelect: 113_218_560, comInsert: 18_869_760, comUpdate: 10_160_640, comDelete: 2_903_040, innodbBufferPoolReads: 28_600, innodbBufferPoolHitPct: 98.1, innodbRowLockWaits: 3_480, innodbDeadlocks: 14, threadsRunning: 5, bytesReceived: 32_400_000_000, bytesSent: 148_200_000_000, uptime: 2_640_000, version: '8.0.35', collectedAt: new Date().toISOString() },
-  { agentName: 'rds-staging-001', dsnAlias: 'rds-staging-001', dbEngine: 'postgres', dbHost: 'rds-staging-001.eu-west-1.rds.amazonaws.com', dbName: 'staging', region: 'eu-west-1', dbSizeBytes: 8_400_000_000, currentConnections: 14, maxConnections: 200, maxUsedConnections: 42, totalQueries: 24_192_000, totalSlowQueries: 1, comSelect: 18_869_760, comInsert: 3_144_960, comUpdate: 1_693_440, comDelete: 483_840, innodbBufferPoolReads: 2_400, innodbBufferPoolHitPct: 99.8, innodbRowLockWaits: 120, innodbDeadlocks: 0, threadsRunning: 2, bytesReceived: 4_200_000_000, bytesSent: 18_600_000_000, uptime: 864_000, version: '15.4', collectedAt: new Date().toISOString() },
+  { agentName: 'rds-prod-001', dsnAlias: 'rds-prod-001', dbEngine: 'postgres', dbHost: 'rds-prod-001.us-east-1.rds.amazonaws.com', dbName: 'analytics', region: 'us-east-1', dbSizeBytes: 182_400_000_000, currentConnections: DEMO_NOW_PROD_001.connections, maxConnections: 1000, maxUsedConnections: DEMO_NOW_PROD_001.connections, totalQueries: 374_820_000, totalSlowQueries: 0, comSelect: 292_359_600, comInsert: 48_726_600, comUpdate: 26_237_400, comDelete: 7_496_400, innodbBufferPoolReads: 0, innodbBufferPoolHitPct: 0, cacheHitRatio: 0.978, innodbRowLockWaits: 1_240, innodbDeadlocks: 6, threadsRunning: DEMO_NOW_PROD_001.threadsRunning, bytesReceived: 84_200_000_000, bytesSent: 412_800_000_000, uptime: 1_842_000, version: '15.4', collectedAt: new Date().toISOString() },
+  { agentName: 'rds-prod-002', dsnAlias: 'rds-prod-002', dbEngine: 'mysql',    dbHost: 'rds-prod-002.us-east-1.rds.amazonaws.com', dbName: 'sessions',  region: 'us-east-1', dbSizeBytes: 64_800_000_000,  currentConnections: DEMO_NOW_PROD_002.connections, maxConnections: 500, maxUsedConnections: 142, totalQueries: 145_152_000, totalSlowQueries: 284, comSelect: 113_218_560, comInsert: 18_869_760, comUpdate: 10_160_640, comDelete: 2_903_040, innodbBufferPoolReads: 28_600, innodbBufferPoolHitPct: 98.1, innodbRowLockWaits: 3_480, innodbDeadlocks: 14, threadsRunning: DEMO_NOW_PROD_002.threadsRunning, bytesReceived: 32_400_000_000, bytesSent: 148_200_000_000, uptime: 2_640_000, version: '8.0.35', collectedAt: new Date().toISOString() },
+  { agentName: 'rds-staging-001', dsnAlias: 'rds-staging-001', dbEngine: 'postgres', dbHost: 'rds-staging-001.eu-west-1.rds.amazonaws.com', dbName: 'staging', region: 'eu-west-1', dbSizeBytes: 8_400_000_000, currentConnections: DEMO_NOW_STAGING_001.connections, maxConnections: 200, maxUsedConnections: DEMO_NOW_STAGING_001.connections, totalQueries: 24_192_000, totalSlowQueries: 1, comSelect: 18_869_760, comInsert: 3_144_960, comUpdate: 1_693_440, comDelete: 483_840, innodbBufferPoolReads: 0, innodbBufferPoolHitPct: 0, cacheHitRatio: 0.995, innodbRowLockWaits: 120, innodbDeadlocks: 0, threadsRunning: DEMO_NOW_STAGING_001.threadsRunning, bytesReceived: 4_200_000_000, bytesSent: 18_600_000_000, uptime: 864_000, version: '15.4', collectedAt: new Date().toISOString() },
 ];
 
+// ─── DbOps Agent Index Usage + Table Activity (/agent-index-usage, /agent-table-activity) ───
+// pg_stat_user_indexes / pg_stat_user_tables for rds-prod-001, cumulative since the last stats
+// reset, in the shapes the agent sends. They tell the same story as the other tabs: the nightly
+// DELETE on audit_logs and the cloud_resources → resource_tags join read their tables in full
+// (resource_tags has no index on resource_id), and idx_orders_legacy is the 128 MB unused index
+// the Health tab reports. The demo used to return [] here, so the Maintenance tab's index list
+// was empty.
+const DEMO_PROD_001 = { dsnAlias: 'rds-prod-001', dbEngine: 'postgres', dbHost: 'rds-prod-001.us-east-1.rds.amazonaws.com' };
+const MB = 1024 * 1024;
+export const demoAgentIndexUsage = [
+  { ...DEMO_PROD_001, schemaName: 'public', tableName: 'orders', indexName: 'idx_orders_legacy', idxScan: 0, idxTupRead: 0, idxTupFetch: 0, isUnused: true, indexSizeBytes: 128 * MB, collectedAt: new Date().toISOString() },
+  { ...DEMO_PROD_001, schemaName: 'public', tableName: 'orders', indexName: 'orders_pkey', idxScan: 1_842_000, idxTupRead: 1_842_000, idxTupFetch: 1_842_000, isUnused: false, indexSizeBytes: 9 * MB, collectedAt: new Date().toISOString() },
+  { ...DEMO_PROD_001, schemaName: 'public', tableName: 'orders', indexName: 'idx_orders_tenant_status', idxScan: 286_000, idxTupRead: 4_100_000, idxTupFetch: 3_900_000, isUnused: false, indexSizeBytes: 14 * MB, collectedAt: new Date().toISOString() },
+  { ...DEMO_PROD_001, schemaName: 'public', tableName: 'users', indexName: 'users_pkey', idxScan: 2_904_000, idxTupRead: 2_904_000, idxTupFetch: 2_904_000, isUnused: false, indexSizeBytes: 18 * MB, collectedAt: new Date().toISOString() },
+  { ...DEMO_PROD_001, schemaName: 'public', tableName: 'users', indexName: 'users_email_key', idxScan: 0, idxTupRead: 0, idxTupFetch: 0, isUnused: true, indexSizeBytes: 22 * MB, collectedAt: new Date().toISOString() },
+  { ...DEMO_PROD_001, schemaName: 'public', tableName: 'billing_entries', indexName: 'idx_billing_entries_account_month', idxScan: 19_260, idxTupRead: 5_400_000, idxTupFetch: 5_100_000, isUnused: false, indexSizeBytes: 41 * MB, collectedAt: new Date().toISOString() },
+  { ...DEMO_PROD_001, schemaName: 'public', tableName: 'audit_logs', indexName: 'audit_logs_pkey', idxScan: 1_200, idxTupRead: 1_200, idxTupFetch: 1_200, isUnused: false, indexSizeBytes: 12 * MB, collectedAt: new Date().toISOString() },
+];
+export const demoAgentTableActivity = [
+  { ...DEMO_PROD_001, schemaName: 'public', tableName: 'audit_logs', seqScan: 84, seqTupRead: 84 * 432_000, idxScan: 1_200, idxTupFetch: 1_200, nTupIns: 2_160_000, nTupUpd: 0, nTupDel: 1_728_000, nTupHotUpd: 0, collectedAt: new Date().toISOString() },
+  { ...DEMO_PROD_001, schemaName: 'public', tableName: 'resource_tags', seqScan: 3_280, seqTupRead: 3_280 * 210_000, idxScan: 0, idxTupFetch: 0, nTupIns: 42_000, nTupUpd: 1_200, nTupDel: 800, nTupHotUpd: 900, collectedAt: new Date().toISOString() },
+  { ...DEMO_PROD_001, schemaName: 'public', tableName: 'orders', seqScan: 12, seqTupRead: 12 * 142_600, idxScan: 2_128_000, idxTupFetch: 5_700_000, nTupIns: 186_000, nTupUpd: 28_600, nTupDel: 0, nTupHotUpd: 21_400, collectedAt: new Date().toISOString() },
+  { ...DEMO_PROD_001, schemaName: 'public', tableName: 'users', seqScan: 40, seqTupRead: 40 * 284_200, idxScan: 2_904_000, idxTupFetch: 3_100_000, nTupIns: 12_400, nTupUpd: 48_000, nTupDel: 0, nTupHotUpd: 39_000, collectedAt: new Date().toISOString() },
+  { ...DEMO_PROD_001, schemaName: 'public', tableName: 'billing_entries', seqScan: 6, seqTupRead: 6 * 864_000, idxScan: 19_260, idxTupFetch: 5_100_000, nTupIns: 96_000, nTupUpd: 0, nTupDel: 0, nTupHotUpd: 0, collectedAt: new Date().toISOString() },
+];
+// ─── DbOps Agent User Activity (/api/dbops/aws/*/agent-user-activity) ─────────
+// The agent counts sessions per user from the same pg_stat_activity snapshot as Open Connections,
+// so the rows add up to it (they read 42 against 142). `batch` is the nightly-reconcile session the
+// Health tab shows holding a lock; it is idle in transaction, so it counts in total, not active/idle.
+export const demoAgentUserActivity = (() => {
+  const host = 'rds-prod-001.us-east-1.rds.amazonaws.com';
+  const at = new Date().toISOString();
+  const open = DEMO_NOW_PROD_001.connections;
+  const fixed = 3; // migrations: 2 idle; batch: 1 idle in transaction
+  const active = Math.max(0, DEMO_NOW_PROD_001.threadsRunning - 1); // non-idle minus batch's session
+  const roTotal = Math.round((open - fixed) * 0.25);
+  const roActive = active >= 2 ? Math.max(1, Math.round(active * 0.3)) : 0;
+  const appTotal = open - fixed - roTotal;
+  const appActive = active - roActive;
+  const pg = (username: string, act: number, idle: number, total: number, callCount: number, totalTimeSeconds: number) => ({
+    dsnAlias: 'rds-prod-001', dbEngine: 'postgres', dbHost: host, username,
+    activeConnections: act, idleConnections: idle, totalConnections: total, callCount, totalTimeSeconds, collectedAt: at,
+  });
+  const myOpen = DEMO_NOW_PROD_002.connections;
+  const myActive = Math.min(myOpen, DEMO_NOW_PROD_002.threadsRunning);
+  return [
+    pg('app_user', appActive, appTotal - appActive, appTotal, 48420, 1840.2),
+    pg('read_only', roActive, roTotal - roActive, roTotal, 28600, 420.8),
+    pg('migrations', 0, 2, 2, 12, 3.1),
+    pg('batch', 0, 0, 1, 84, 48.2),
+    { dsnAlias: 'rds-prod-002', dbEngine: 'mysql', dbHost: 'rds-prod-002.us-east-1.rds.amazonaws.com', username: 'app_backend',
+      activeConnections: myActive, idleConnections: myOpen - myActive, totalConnections: myOpen, callCount: 18400, totalTimeSeconds: 680.6, collectedAt: at },
+  ];
+})();
 // ─── DbOps Agent Table Sizes (/api/dbops/*/agent-table-sizes) ────────────────
 // The "Table Sizes" table at the bottom of the Performance tab; sorted by totalSizeBytes and
 // capped at 20 rows by the drawer. Matched on dbHost only.
@@ -4090,21 +4258,26 @@ export const demoTicketCount = {
 
 // ── Phase 2 DbOps console fixtures (render the Health view + access/FK graphs in demo mode) ──
 
+// The Phase 2 console views (Health, Access, Tables) describe rds-prod-001 — the only Postgres
+// instance whose drawer shows them — at the time the demo loads. They used to describe a different
+// server ('orders-prod.internal', 'db-0', 29 Oct) with different users than the Users tab.
+const DEMO_CONSOLE_ALIAS = 'rds-prod-001';
+const DEMO_CONSOLE_HOST = 'rds-prod-001.us-east-1.rds.amazonaws.com';
+const DEMO_CONSOLE_NOW = Date.now();
+const demoConsoleAt = (secondsAgo = 0) => new Date(DEMO_CONSOLE_NOW - secondsAgo * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+const DEMO_CONSOLE_COLLECTED_AT = demoConsoleAt();
 export const demoDbHealthView = {
-  dsnAlias: 'db-0',
-  dbHost: 'orders-prod.internal',
+  dsnAlias: DEMO_CONSOLE_ALIAS,
+  dbHost: DEMO_CONSOLE_HOST,
   status: 'warning',
-  collectedAt: '2026-10-29T12:00:00Z',
+  collectedAt: DEMO_CONSOLE_COLLECTED_AT,
   stale: false,
   dsnCount: 1,
-  availableDsnAliases: ['db-0'],
+  availableDsnAliases: [DEMO_CONSOLE_ALIAS],
   findings: [
     { id: 'locks:4821', severity: 'critical', metric: 'locks', title: 'Blocked session',
-      evidence: 'pid 4821, user app, app checkout-svc, Lock/transactionid, txn age 142s, blocked by pid(s) 4790',
+      evidence: 'pid 4821, user app_user, app checkout-svc, Lock/transactionid, txn age 142s, blocked by pid(s) 4790',
       recommendation: 'Investigate the holding session; consider a statement/lock timeout for this workload.' },
-    { id: 'slow-queries', severity: 'warning', metric: 'slowQueries', title: 'Slow queries',
-      evidence: '214.63 ms weighted avg over 48,210 calls across 50 tracked digests; top digest 612.40 ms mean × 310 calls: SELECT * FROM orders WHERE customer_id = $1',
-      recommendation: 'Review the highest-total-time digests; add indexes or reduce call volume.' },
     { id: 'unused-index:public.orders.idx_orders_legacy', severity: 'info', metric: 'unusedIndex', title: 'Unused index',
       evidence: 'idx_orders_legacy on public.orders: 0 scans since reset, 128.0 MB reclaimable',
       recommendation: 'If this index is genuinely unused it can be dropped to reclaim space and speed writes.' },
@@ -4115,31 +4288,31 @@ export const demoDbHealthView = {
 };
 
 export const demoDbLockWaits = [
-  { dsnAlias: 'db-0', dbEngine: 'postgres', dbHost: 'orders-prod.internal', category: 'blocked',
-    pid: 4821, usename: 'app', applicationName: 'checkout-svc', state: 'active',
+  { dsnAlias: DEMO_CONSOLE_ALIAS, dbEngine: 'postgres', dbHost: DEMO_CONSOLE_HOST, category: 'blocked',
+    pid: 4821, usename: 'app_user', applicationName: 'checkout-svc', state: 'active',
     waitEventType: 'Lock', waitEvent: 'transactionid', backendXid: '90210',
-    xactStart: '2026-10-29T11:57:38Z', queryStart: '2026-10-29T11:57:38Z', stateChange: '2026-10-29T11:57:38Z',
-    xactAgeSeconds: 142, blockedByPids: '4790', queryId: '-512938471', collectedAt: '2026-10-29T12:00:00Z' },
-  { dsnAlias: 'db-0', dbEngine: 'postgres', dbHost: 'orders-prod.internal', category: 'blocking',
+    xactStart: demoConsoleAt(142), queryStart: demoConsoleAt(142), stateChange: demoConsoleAt(142),
+    xactAgeSeconds: 142, blockedByPids: '4790', queryId: '-512938471', collectedAt: DEMO_CONSOLE_COLLECTED_AT },
+  { dsnAlias: DEMO_CONSOLE_ALIAS, dbEngine: 'postgres', dbHost: DEMO_CONSOLE_HOST, category: 'blocking',
     pid: 4790, usename: 'batch', applicationName: 'nightly-reconcile', state: 'idle in transaction',
     waitEventType: 'Client', waitEvent: 'ClientRead', backendXid: '90180',
-    xactStart: '2026-10-29T11:55:10Z', queryStart: '2026-10-29T11:55:12Z', stateChange: '2026-10-29T11:55:12Z',
-    xactAgeSeconds: 290, blockedByPids: '', queryId: '771233120', collectedAt: '2026-10-29T12:00:00Z' },
+    xactStart: demoConsoleAt(290), queryStart: demoConsoleAt(288), stateChange: demoConsoleAt(288),
+    xactAgeSeconds: 290, blockedByPids: '', queryId: '771233120', collectedAt: DEMO_CONSOLE_COLLECTED_AT },
 ];
 
 export const demoDbReplication = [
-  { dsnAlias: 'db-0', dbEngine: 'postgres', dbHost: 'orders-prod.internal', role: 'primary',
+  { dsnAlias: DEMO_CONSOLE_ALIAS, dbEngine: 'postgres', dbHost: DEMO_CONSOLE_HOST, role: 'primary',
     clientAddr: '10.0.3.21', applicationName: 'standby-1', state: 'streaming',
-    writeLagSeconds: 0.4, flushLagSeconds: 0.6, replayLagSeconds: 1.2, collectedAt: '2026-10-29T12:00:00Z' },
+    writeLagSeconds: 0.4, flushLagSeconds: 0.6, replayLagSeconds: 1.2, collectedAt: DEMO_CONSOLE_COLLECTED_AT },
 ];
 
-// One datastore → READ/WRITE/DDL/ADMIN buckets → 3 group roles → 8 principals, with one superuser
-// and one unused grant flagged.
+// One datastore → READ/WRITE/DDL/ADMIN buckets → 3 group roles → 8 login roles, with one superuser
+// and one unused grant flagged. The login roles include every user on the Users tab.
 export const demoAccessGraph = (() => {
-  const principals = ['alice', 'bob', 'carol', 'dan', 'erin', 'frank', 'grace', 'heidi'];
+  const principals = ['read_only', 'xamops_reader', 'reporting', 'analyst', 'app_user', 'batch', 'migrations', 'legacy_admin'];
   const nodes: Array<Record<string, unknown>> = [
-    { id: 'ds:db-0', kind: 'datastore', label: 'orders-prod.internal',
-      data: { dbHost: 'orders-prod.internal', roleCount: 11, principalCount: 8 }, severity: null },
+    { id: 'ds:db-0', kind: 'datastore', label: DEMO_CONSOLE_HOST,
+      data: { dbHost: DEMO_CONSOLE_HOST, roleCount: 11, principalCount: 8 }, severity: null },
     { id: 'priv:READ', kind: 'privilege', label: 'Read', data: { privilegeClass: 'READ', objectCount: 120, hasPublic: false }, severity: null },
     { id: 'priv:WRITE', kind: 'privilege', label: 'Write', data: { privilegeClass: 'WRITE', objectCount: 64, hasPublic: false }, severity: null },
     { id: 'priv:DDL', kind: 'privilege', label: 'DDL', data: { privilegeClass: 'DDL', objectCount: 12, hasPublic: false }, severity: null },
@@ -4147,7 +4320,7 @@ export const demoAccessGraph = (() => {
     { id: 'priv:CONNECT', kind: 'privilege', label: 'Connect', data: { privilegeClass: 'CONNECT', objectCount: 1, hasPublic: true }, severity: 'warning' },
     { id: 'role:app_read', kind: 'role', label: 'app_read', data: { isGroup: true, memberOf: [], grantsClasses: ['READ'] }, severity: null },
     { id: 'role:app_write', kind: 'role', label: 'app_write', data: { isGroup: true, memberOf: ['app_read'], grantsClasses: ['WRITE'] }, severity: null },
-    { id: 'role:migrations', kind: 'role', label: 'migrations', data: { isGroup: true, memberOf: [], grantsClasses: ['DDL'] }, severity: null },
+    { id: 'role:schema_owner', kind: 'role', label: 'schema_owner', data: { isGroup: true, memberOf: [], grantsClasses: ['DDL'] }, severity: null },
   ];
   const edges: Array<Record<string, string>> = [
     { id: 'ds:db-0->priv:READ', source: 'ds:db-0', target: 'priv:READ', kind: 'datastore-class' },
@@ -4157,34 +4330,36 @@ export const demoAccessGraph = (() => {
     { id: 'ds:db-0->priv:CONNECT', source: 'ds:db-0', target: 'priv:CONNECT', kind: 'datastore-class' },
     { id: 'priv:READ->role:app_read', source: 'priv:READ', target: 'role:app_read', kind: 'holds-class' },
     { id: 'priv:WRITE->role:app_write', source: 'priv:WRITE', target: 'role:app_write', kind: 'holds-class' },
-    { id: 'priv:DDL->role:migrations', source: 'priv:DDL', target: 'role:migrations', kind: 'holds-class' },
+    { id: 'priv:DDL->role:schema_owner', source: 'priv:DDL', target: 'role:schema_owner', kind: 'holds-class' },
     { id: 'role:app_read->role:app_write', source: 'role:app_read', target: 'role:app_write', kind: 'membership' },
   ];
   principals.forEach((p, i) => {
-    const isSuper = p === 'heidi';
+    const isSuper = p === 'legacy_admin';
+    const isDdl = p === 'migrations';
     nodes.push({
       id: `principal:${p}`, kind: 'principal', label: p,
       data: { canLogin: true, isSuperuser: isSuper, bypassRls: false, connLimit: -1,
-        inheritedFrom: i < 4 ? ['app_read'] : [], effectivePrivilegeClasses: isSuper ? ['ADMIN'] : (i < 4 ? ['READ'] : ['READ', 'WRITE']),
+        inheritedFrom: isDdl ? ['schema_owner'] : (i < 4 ? ['app_read'] : []),
+        effectivePrivilegeClasses: isSuper ? ['ADMIN'] : isDdl ? ['DDL'] : (i < 4 ? ['READ'] : ['READ', 'WRITE']),
         flags: isSuper ? ['superuser'] : [] },
       severity: isSuper ? 'critical' : null,
     });
-    const group = isSuper ? 'priv:ADMIN' : (i < 4 ? 'role:app_read' : 'role:app_write');
+    const group = isSuper ? 'priv:ADMIN' : isDdl ? 'role:schema_owner' : (i < 4 ? 'role:app_read' : 'role:app_write');
     edges.push({ id: `${group}->principal:${p}`, source: group, target: `principal:${p}`, kind: group.startsWith('priv:') ? 'holds-class' : 'membership' });
   });
   return {
-    dsnAlias: 'db-0', collectedAt: '2026-10-29T12:00:00Z', stale: false,
+    dsnAlias: DEMO_CONSOLE_ALIAS, collectedAt: DEMO_CONSOLE_COLLECTED_AT, stale: false,
     nodes, edges,
     insights: [
-      { id: 'over-privileged:heidi', severity: 'critical', subject: 'heidi', title: 'Superuser account',
-        detail: 'Role heidi is a superuser (bypasses all permission checks). Least-privilege: grant only what is needed.' },
-      { id: 'unused:frank', severity: 'info', subject: 'frank', title: 'Granted, not observed in use',
-        detail: 'As of 2026-10-29T12:00:00Z; based on cumulative call counts since the last stats reset — a recent reset, or a role simply idle at snapshot time, can read as unused.' },
+      { id: 'over-privileged:legacy_admin', severity: 'critical', subject: 'legacy_admin', title: 'Superuser account',
+        detail: 'Role legacy_admin is a superuser (bypasses all permission checks). Least-privilege: grant only what is needed.' },
+      { id: 'unused:analyst', severity: 'info', subject: 'analyst', title: 'Granted, not observed in use',
+        detail: `As of ${DEMO_CONSOLE_COLLECTED_AT}; based on cumulative call counts since the last stats reset — a recent reset, or a role simply idle at snapshot time, can read as unused.` },
       { id: 'public-grant:CONNECT', severity: 'warning', subject: 'CONNECT', title: 'PUBLIC grant',
         detail: 'Privilege class CONNECT is granted to PUBLIC (every role).' },
     ],
     meta: { hiddenPrincipalCount: 0, truncated: false, totalPrincipals: 8 },
-    availableDsnAliases: ['db-0'],
+    availableDsnAliases: [DEMO_CONSOLE_ALIAS],
   };
 })();
 
@@ -4227,10 +4402,10 @@ export const demoFkGraph = (() => {
     fk('cart_items', 'products', 'product_id'),
   ];
   return {
-    dsnAlias: 'db-0', collectedAt: '2026-10-29T12:00:00Z', stale: false,
+    dsnAlias: DEMO_CONSOLE_ALIAS, collectedAt: DEMO_CONSOLE_COLLECTED_AT, stale: false,
     nodes, edges,
     meta: { declaredFkCount: edges.length, tableCount: nodes.length, boundaryNodeCount: 0, droppedEdgeCount: 0, truncated: false },
-    availableDsnAliases: ['db-0'],
+    availableDsnAliases: [DEMO_CONSOLE_ALIAS],
   };
 })();
 

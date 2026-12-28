@@ -4,11 +4,13 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Icon } from '@iconify/react';
 import apiClient from '../../utils/apiClient';
 import { currencyMeta } from '../../utils/currency';
-import { isAzureHa } from './multiAz';
+import { isHaEnabled } from './multiAz';
 import { useAccounts } from '../../contexts/AccountContext';
 import { useAgentInstallConfig } from '../../hooks/useAgentInstallConfig';
 import { QueryPlanViewer } from './QueryPlanViewer';
 import { useExplainQuery } from '../../hooks/useExplainQuery';
+import { fmtAgo, fmtDurationMs, fmtShare, indexDropCandidate, indexEnforcesConstraint, timeZoneLabel, vacuumGrade, queryGrade } from './dbOpsRules';
+import { QueriesView } from './queries/QueriesView';
 import { useMongoData } from '../../hooks/useMongoData';
 import { useRedisData } from '../../hooks/useRedisData';
 import {
@@ -22,12 +24,16 @@ import {
   AgentTimeseries, AgentTableSize, AgentVacuumStat, AgentUserActivity,
   AgentIndexUsage, AgentTableActivity,
   fetchHealthHistory, DbHealthSnapshotDto,
+  AgentLockWait, fetchConsoleHealth, fetchConsoleLockWaits,
 } from '../../hooks/useDbOpsData';
 import {
   DBOPS_IDLE_UI_ENABLED, DBOPS_RIGHTSIZING_UI_ENABLED, DBOPS_HEALTH_UI_ENABLED,
   DBOPS_MONGO_UI_ENABLED, DBOPS_REDIS_UI_ENABLED, DBOPS_CONSOLE_UI_ENABLED,
 } from '../../constants/dbOpsFeatureFlags';
 import HealthView from './health/HealthView';
+import { buildFixes } from './fixes/dbOpsFixes';
+import { FixesTab, TopFixes } from './fixes/FixesView';
+import { shownStatus, useFixStatuses } from './fixes/fixStatus';
 // Pillar B / C graph tabs are lazy-loaded so the cytoscape chunk stays off the main DbOps route
 // and loads only when a graph tab is opened (design §2 bundle-size rationale).
 const AccessGraph = lazy(() => import('./graph/AccessGraph'));
@@ -191,9 +197,17 @@ function StatCard({ label, value, unit, color, tooltip }: { label: string; value
   );
 }
 
+// One neutral ink for every chart (XamOps design rule: colour only for meaning). Spikes above
+// 2.5x the mean keep their red marker; that is the meaning.
+const CHART_INK = '#404040';
+
+/** The one time picker's ranges (Fleet and every instance view). */
+export const RANGE_HOURS = [1, 6, 24, 168] as const;
+export const rangeShort = (h: number) => (h >= 168 ? `${Math.round(h / 24)} d` : `${h} h`);
+export const rangeLong = (h: number) => (h === 1 ? 'Last hour' : h >= 168 ? `Last ${Math.round(h / 24)} days` : `Last ${h} hours`);
 // ── Perf Chart (futuristic, synced, anomaly-aware) ────────────────────────────
 function PerfChart({
-  title, data, color, unit, dataKey = 'v', domain, syncId,
+  title, data, color, unit, dataKey = 'v', domain, syncId, decimals = 2,
 }: {
   title: string;
   data: { ts: number; v: number; label: string }[];
@@ -202,7 +216,10 @@ function PerfChart({
   dataKey?: string;
   domain?: [number, number];
   syncId?: string;
+  /** 0 for counts such as connections; CloudWatch averages otherwise read as "146.69 connections". */
+  decimals?: number;
 }) {
+  const fmtV = (v: number) => decimals === 0 ? Math.round(v).toLocaleString() : String(round2(v));
   const [expanded, setExpanded] = useState(false);
   const chartHeight = expanded ? 200 : 110;
   const gradId = `pc_${title.replace(/\W+/g, '_')}`;
@@ -231,7 +248,6 @@ function PerfChart({
     return (
       <div
         className="relative rounded-xl overflow-hidden bg-white border border-[rgba(0,0,0,0.12)] shadow-sm p-4"
-        style={{ borderTop: `2px solid ${color}` }}
       >
         <p className="text-xs font-semibold text-[rgba(0,0,0,0.7)] mb-3">{title}</p>
         <div className="h-28 flex flex-col items-center justify-center gap-2 text-[rgba(0,0,0,0.35)]">
@@ -251,7 +267,6 @@ function PerfChart({
   return (
     <div
       className="relative rounded-xl overflow-hidden bg-white border border-[rgba(0,0,0,0.12)] shadow-sm p-4 transition-all duration-300"
-      style={{ borderTop: `2px solid ${color}` }}
     >
       {/* Header row: title | current value + peak + expand */}
       <div className="flex items-start justify-between mb-2">
@@ -259,10 +274,10 @@ function PerfChart({
         <div className="flex items-center gap-2 shrink-0 ml-2">
           <div className="text-right">
             <div className="text-sm font-bold leading-none" style={{ color }}>
-              {round2(current)}<span className="text-[10px] font-normal text-[rgba(0,0,0,0.4)] ml-0.5">{unit}</span>
+              {fmtV(current)}<span className="text-[10px] font-normal text-[rgba(0,0,0,0.4)] ml-0.5">{unit}</span>
             </div>
             <div className="text-[9px] text-[rgba(0,0,0,0.4)] mt-0.5">
-              peak: {round2(peak)}{unit}{peakPoint ? ` @ ${fmtTime(peakPoint.ts)}` : ''}
+              peak: {fmtV(peak)}{unit}{peakPoint ? ` @ ${fmtTime(peakPoint.ts)}` : ''}
             </div>
           </div>
           <button
@@ -296,7 +311,7 @@ function PerfChart({
           <YAxis tick={{ fontSize: 8, fill: '#9ca3af' }} axisLine={false} tickLine={false} />
           <Tooltip
             labelFormatter={(ts) => fmtLabel(Number(ts))}
-            formatter={(v) => [`${round2(Number(v))}${unit ? ' ' + unit : ''}`, title] as [string, string]}
+            formatter={(v) => [`${fmtV(Number(v))}${unit ? ' ' + unit : ''}`, title] as [string, string]}
             contentStyle={{
               background: 'rgba(15,23,42,0.92)',
               border: `1px solid ${color}55`,
@@ -681,12 +696,12 @@ db.grantRolesToUser("xamops_reader", [
           <div className="bg-[rgba(0,0,0,0.02)] rounded-lg p-3">
             <p className="text-xs text-[rgba(0,0,0,0.5)]">Queries tracked</p>
             <p className="text-2xl font-bold text-[rgba(0,0,0,0.88)]">{queryCount}</p>
-            <p className="text-[11px] text-[rgba(0,0,0,0.4)]">from performance_schema</p>
+            <p className="text-[11px] text-[rgba(0,0,0,0.4)]">{detectedPostgres ? 'from pg_stat_statements' : 'from performance_schema'}</p>
           </div>
           <div className="bg-[rgba(0,0,0,0.02)] rounded-lg p-3">
             <p className="text-xs text-[rgba(0,0,0,0.5)]">Metric snapshots</p>
             <p className="text-2xl font-bold text-[rgba(0,0,0,0.88)]">{metricCount}</p>
-            <p className="text-[11px] text-[rgba(0,0,0,0.4)]">connections, QPS, buffer pool</p>
+            <p className="text-[11px] text-[rgba(0,0,0,0.4)]">{detectedPostgres ? 'connections, QPS, cache hit' : 'connections, QPS, buffer pool'}</p>
           </div>
         </div>
         {onConnected && dsns.filter(d => d.host).length > 0 ? (
@@ -1282,9 +1297,16 @@ interface Props {
   fetchAgentTableActivity: () => Promise<AgentTableActivity[]>;
   onConnected?: (inst: DrawerInstance) => void;
   onHealthChange?: (health: { score: number; status: 'healthy' | 'warning' | 'critical'; issues: string[] }) => void;
+  /** Open on this tab (the DBOps landing page links straight to a fix). */
+  initialTab?: 'overview' | 'fixes';
+  /** With initialTab 'fixes': open this fix's detail. */
+  initialFixId?: string | null;
+  /** The page's shared time range in hours (the Fleet picker); the drawer keeps its own when absent. */
+  rangeHours?: number;
+  onRangeHoursChange?: (hours: number) => void;
 }
 
-type DetailTab = 'overview' | 'performance' | 'slowqueries' | 'queries' | 'maintenance' | 'users' | 'cost' | 'security' | 'snapshots'
+type DetailTab = 'overview' | 'fixes' | 'performance' | 'slowqueries' | 'queries' | 'maintenance' | 'users' | 'cost' | 'security' | 'snapshots'
   | 'health' | 'access-graph' | 'table-graph'
   | 'mongo-ops' | 'mongo-index' | 'redis-keyspace' | 'redis-slowlog';
 
@@ -1324,7 +1346,7 @@ interface NormSQ {
 }
 
 // ── Slow Queries Tab (sub-component, owns its own UI state) ────────────────────
-function SlowQueriesTab({ cloudwatchQueries, agentQueries, isPostgres, cloudProvider = 'aws', unavailableReason }: {
+export function SlowQueriesTab({ cloudwatchQueries, agentQueries, isPostgres, cloudProvider = 'aws', unavailableReason }: {
   cloudwatchQueries: SlowQuery[];
   agentQueries: AgentQueryStat[];
   isPostgres: boolean;
@@ -1386,7 +1408,7 @@ function SlowQueriesTab({ cloudwatchQueries, agentQueries, isPostgres, cloudProv
   });
   const minMs = parseFloat(minAvgMs);
   if (!isNaN(minMs) && minMs > 0) filtered = filtered.filter(q => q.avgMs >= minMs);
-  const dir = sortDir === 'desc' ? -1 : 1;
+  const dir = sortDir === 'desc' ? 1 : -1; // comparators are (b - a), i.e. already descending
   filtered = [...filtered].sort((a, b) => {
     switch (sortKey) {
       case 'avg': return dir * (b.avgMs - a.avgMs);
@@ -1430,7 +1452,7 @@ function SlowQueriesTab({ cloudwatchQueries, agentQueries, isPostgres, cloudProv
         </svg>
         <p className="text-sm font-medium text-[rgba(0,0,0,0.4)]">No slow queries detected</p>
         <p className="text-[11px] text-[rgba(0,0,0,0.4)] text-center max-w-xs leading-relaxed">
-          {unavailableReason ?? `Deploy the XamOps DB agent to collect performance_schema data, or ${logSourceHint}.`}
+          {unavailableReason ?? `Deploy the XamOps DB agent to collect ${isPostgres ? 'pg_stat_statements' : 'performance_schema'} data, or ${logSourceHint}.`}
         </p>
       </div>
     );
@@ -1582,13 +1604,13 @@ function SlowQueriesTab({ cloudwatchQueries, agentQueries, isPostgres, cloudProv
         {/* Sort pill group */}
         <div className="flex items-center gap-0.5 bg-[rgba(0,0,0,0.04)] rounded-lg p-0.5">
           <span className="text-[9px] text-[rgba(0,0,0,0.4)] px-1.5 font-medium shrink-0">Sort:</span>
-          {(['avg', 'max', 'calls', 'lock', 'rows'] as const).map(k => (
+          {(isAgent ? (['avg', 'max', 'calls', 'lock', 'rows'] as const) : (['avg', 'lock', 'rows'] as const)).map(k => (
             <button key={k} onClick={() => handleSort(k)}
               className={`px-2 py-1 text-[10px] font-medium rounded transition-all duration-150 flex items-center gap-0.5 ${sortKey === k
                 ? 'bg-[rgba(0,0,0,0.88)] text-white shadow-sm'
                 : 'text-[rgba(0,0,0,0.5)] hover:text-[rgba(0,0,0,0.7)]'
                 }`}>
-              {k === 'avg' ? 'Avg' : k === 'max' ? 'Max' : k === 'calls' ? 'Calls' : k === 'lock' ? 'Lock' : 'Rows'}
+              {k === 'avg' ? (isAgent ? 'Avg' : 'Time') : k === 'max' ? 'Max' : k === 'calls' ? 'Calls' : k === 'lock' ? 'Lock' : 'Rows'}
               {sortKey === k && <Icon icon={sortDir === 'desc' ? 'mdi:arrow-down' : 'mdi:arrow-up'} width={11} className="ml-0.5 inline" />}
             </button>
           ))}
@@ -1680,13 +1702,22 @@ function SlowQueriesTab({ cloudwatchQueries, agentQueries, isPostgres, cloudProv
 
                   {/* Stats row: Avg | Max | Calls | Lock | Examined | Rows Sent —
                       plain columns with hairline dividers; color only on thresholds */}
-                  <div className="grid grid-cols-6 divide-x divide-[rgba(0,0,0,0.05)] rounded-lg border border-[rgba(0,0,0,0.06)] py-1.5">
+                  <div className={`grid ${isPostgres ? (q.source === 'cloudwatch' ? 'grid-cols-2' : 'grid-cols-4') : q.source === 'cloudwatch' ? 'grid-cols-4' : 'grid-cols-6'} divide-x divide-[rgba(0,0,0,0.05)] rounded-lg border border-[rgba(0,0,0,0.06)] py-1.5`}>
                     {[
-                      { label: 'Avg', tip: 'Average execution time across all recorded calls of this query pattern.', val: `${Math.round(q.avgMs)}ms`, color: q.avgMs >= 500 ? 'text-red-600' : q.avgMs >= 100 ? 'text-amber-600' : 'text-[rgba(0,0,0,0.75)]' },
-                      { label: 'Max', tip: 'Slowest single execution of this query pattern — worst-case latency seen.', val: `${Math.round(q.maxMs)}ms`, color: q.maxMs >= 1000 ? 'text-red-600' : q.maxMs >= 500 ? 'text-amber-600' : 'text-[rgba(0,0,0,0.75)]' },
-                      { label: 'Calls', tip: 'Total number of times this query pattern was executed.', val: q.calls != null ? q.calls.toLocaleString() : '—', color: 'text-[rgba(0,0,0,0.75)]' },
-                      { label: 'Lock', tip: 'Time spent waiting to acquire a database lock. High lock wait often means contention with concurrent writes or long transactions.', val: q.lockMs > 0 ? `${Math.round(q.lockMs)}ms` : '—', color: q.lockMs > 100 ? 'text-red-500' : q.lockMs > 10 ? 'text-amber-600' : 'text-[rgba(0,0,0,0.5)]' },
-                      { label: 'Examined', tip: 'Rows scanned by the DB engine to produce the result. A much higher value than Rows Sent indicates an inefficient query or missing index.', val: q.rowsExamined.toLocaleString(), color: 'text-[rgba(0,0,0,0.75)]' },
+                      // A slow-log row is ONE logged run; Query Stats shows the average over every call,
+                      // which is why the same statement reads 5,960 ms here and 56 ms there.
+                      ...(q.source === 'cloudwatch' ? [
+                        { label: 'Run time', tip: 'Time this one logged run took, from the slow query log. Statements shows the average over every call of the pattern.', val: fmtDurationMs(q.avgMs), color: q.avgMs >= 500 ? 'text-red-600' : q.avgMs >= 100 ? 'text-amber-600' : 'text-[rgba(0,0,0,0.75)]' },
+                      ] : [
+                        { label: 'Avg', tip: 'Average execution time across all recorded calls of this query pattern.', val: fmtDurationMs(q.avgMs), color: q.avgMs >= 500 ? 'text-red-600' : q.avgMs >= 100 ? 'text-amber-600' : 'text-[rgba(0,0,0,0.75)]' },
+                        { label: 'Max', tip: 'Slowest single execution of this query pattern — worst-case latency seen.', val: fmtDurationMs(q.maxMs), color: q.maxMs >= 1000 ? 'text-red-600' : q.maxMs >= 500 ? 'text-amber-600' : 'text-[rgba(0,0,0,0.75)]' },
+                        { label: 'Calls', tip: 'Total number of times this query pattern was executed.', val: q.calls != null ? q.calls.toLocaleString() : '—', color: 'text-[rgba(0,0,0,0.75)]' },
+                      ]),
+                      // PostgreSQL reports neither lock time nor rows examined per statement: hide them, not "0" / "—".
+                      ...(isPostgres ? [] : [
+                        { label: 'Lock', tip: 'Time spent waiting to acquire a database lock. High lock wait often means contention with concurrent writes or long transactions.', val: q.lockMs > 0 ? fmtDurationMs(q.lockMs) : '—', color: q.lockMs > 100 ? 'text-red-500' : q.lockMs > 10 ? 'text-amber-600' : 'text-[rgba(0,0,0,0.5)]' },
+                        { label: 'Examined', tip: 'Rows scanned by the DB engine to produce the result. A much higher value than Rows Sent indicates an inefficient query or missing index.', val: q.rowsExamined.toLocaleString(), color: 'text-[rgba(0,0,0,0.75)]' },
+                      ]),
                       { label: 'Rows Sent', tip: 'Rows actually returned to the client. Compare with Examined — a large gap means the DB is doing unnecessary work.', val: q.rowsSent.toLocaleString(), color: 'text-[rgba(0,0,0,0.75)]' },
                     ].map(stat => (
                       <div key={stat.label} className="px-1 text-center">
@@ -1771,7 +1802,7 @@ function SlowQueriesTab({ cloudwatchQueries, agentQueries, isPostgres, cloudProv
 }
 
 // ── Query Stats Tab ───────────────────────────────────────────────────────────
-function QueryStatsTab({ stats, engine, instanceId, endpoint, onExplain }: {
+export function QueryStatsTab({ stats, engine, instanceId, endpoint, onExplain }: {
   stats: AgentQueryStat[];
   engine: string;
   instanceId: string;
@@ -1802,7 +1833,7 @@ function QueryStatsTab({ stats, engine, instanceId, endpoint, onExplain }: {
     const ratio = s.sharedBlksHit / hits;
     return cacheFilter === 'imperfect' ? ratio < 1 : ratio < 0.9;
   });
-  const dir = sortDir === 'desc' ? -1 : 1;
+  const dir = sortDir === 'desc' ? 1 : -1; // comparators are (b - a), i.e. already descending
   filtered = [...filtered].sort((a, b) => {
     switch (sortKey) {
       case 'calls': return dir * (b.callCount - a.callCount);
@@ -1891,8 +1922,10 @@ function QueryStatsTab({ stats, engine, instanceId, endpoint, onExplain }: {
       {/* ── Summary KPI strip ── */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[
-          { icon: 'mdi:layers-outline', label: 'Total Calls', val: totalCalls.toLocaleString(), sub: `${stats.length} digests`, color: 'text-[#0b8f5a]', tip: 'Sum of all query executions across every pattern since stats were last reset.' },
-          { icon: 'mdi:speedometer', label: 'Avg Latency', val: `${round2(overallAvgMs)}ms`, sub: 'mean across all queries', color: overallAvgMs >= 500 ? 'text-red-600' : overallAvgMs >= 100 ? 'text-amber-600' : 'text-emerald-600', tip: 'Weighted average execution time across all query patterns. Red ≥ 500 ms, amber ≥ 100 ms.' },
+          // The agent sends only the patterns with the most total time (DB_QUERY_LIMIT, default 50), so
+          // these totals cover the patterns listed here — not every statement Total Queries counts.
+          { icon: 'mdi:layers-outline', label: 'Total Calls', val: totalCalls.toLocaleString(), sub: `top ${stats.length} patterns`, color: 'text-[rgba(0,0,0,0.88)]', tip: 'Calls across the query patterns listed here. The agent sends the patterns with the most total time (top 50 by default), so this is lower than Total Queries on the Overview, which counts every pattern.' },
+          { icon: 'mdi:speedometer', label: 'Avg Latency', val: `${round2(overallAvgMs)}ms`, sub: 'weighted by calls', color: overallAvgMs >= 500 ? 'text-red-600' : overallAvgMs >= 100 ? 'text-amber-600' : 'text-emerald-600', tip: 'Average time per call across the patterns listed here, weighted by calls. Red ≥ 500 ms, amber ≥ 100 ms.' },
           { icon: 'mdi:trending-up', label: 'Peak Latency', val: `${round2(overallMaxMs)}ms`, sub: 'single-query maximum', color: overallMaxMs >= 1000 ? 'text-red-600' : overallMaxMs >= 500 ? 'text-orange-600' : 'text-[rgba(0,0,0,0.88)]', tip: 'Slowest single query execution recorded across all patterns — the absolute worst-case latency.' },
           { icon: 'mdi:alert-outline', label: 'No Index', val: noIndexCount.toString(), sub: `${round2(noIndexTotalExecS)}s total exec`, color: noIndexCount > 0 ? 'text-red-600' : 'text-emerald-600', tip: 'Number of query patterns running full table scans with no index. The sub-value shows total CPU time spent on these no-index scans.' },
         ].map(k => (
@@ -2207,16 +2240,17 @@ function MaintenanceTab({ vacuumStats, indexUsage, tableActivity, agentHost, rds
   // Filter to current instance
   const stats = vacuumStats.filter(v => matchHost(v.dbHost));
 
-  // Severity thresholds: critical >50%, warning 20–50%, healthy <20%
-  const sev = (ratio: number) => ratio > 0.50 ? 'critical' : ratio >= 0.20 ? 'warning' : 'healthy';
+  // Graded on dead rows above the autovacuum trigger (50 + 20% of live rows), not on % alone, so a
+  // table with 4 live and 5 dead rows is healthy. Same rule as the findings and the section badge.
+  const sev = (v: AgentVacuumStat) => vacuumGrade(v).level;
 
-  const critCount = stats.filter(v => sev(v.deadTupRatio ?? 0) === 'critical').length;
-  const warnCount = stats.filter(v => sev(v.deadTupRatio ?? 0) === 'warning').length;
-  const healthyCount = stats.filter(v => sev(v.deadTupRatio ?? 0) === 'healthy').length;
+  const critCount = stats.filter(v => sev(v) === 'critical').length;
+  const warnCount = stats.filter(v => sev(v) === 'warning').length;
+  const healthyCount = stats.filter(v => sev(v) === 'healthy').length;
 
   // Filter + sort
-  let filtered = sevFilter === 'all' ? stats : stats.filter(v => sev(v.deadTupRatio ?? 0) === sevFilter);
-  const d = sortDir === 'desc' ? -1 : 1;
+  let filtered = sevFilter === 'all' ? stats : stats.filter(v => sev(v) === sevFilter);
+  const d = sortDir === 'desc' ? 1 : -1; // comparators are (b - a), i.e. already descending
   const ds = (s?: string) => s ? new Date(s).getTime() : 0;
   filtered = [...filtered].sort((a, b) => {
     switch (sortKey) {
@@ -2321,7 +2355,7 @@ function MaintenanceTab({ vacuumStats, indexUsage, tableActivity, agentHost, rds
             <Icon icon="mdi:information-outline" width={14} color="#0ea5e9" />
           </div>
           <p className="text-[11px] text-sky-700 leading-relaxed flex-1">
-            PostgreSQL only. Sourced from <strong>pg_stat_user_tables</strong>. Dead tuple ratio above 20% means autovacuum may not be keeping up.
+            PostgreSQL only. Sourced from <strong>pg_stat_user_tables</strong>. A table needs attention once its dead rows pass the autovacuum trigger: 50 + 20% of its live rows.
           </p>
         </div>
         <div className="flex flex-col items-center justify-center py-12 gap-3">
@@ -2348,9 +2382,9 @@ function MaintenanceTab({ vacuumStats, indexUsage, tableActivity, agentHost, rds
       <div className="flex items-start gap-2 flex-wrap">
         {/* Clickable severity filter chips */}
         {([
-          { key: 'critical' as const, count: critCount, dot: 'bg-red-500', on: 'bg-red-600 text-white border-red-600', off: 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100', icon: 'mdi:circle-medium', tip: 'Dead tuple ratio > 50% — table is severely bloated. Autovacuum cannot keep up. Run VACUUM ANALYZE immediately.' },
-          { key: 'warning' as const, count: warnCount, dot: 'bg-amber-400', on: 'bg-amber-500 text-white border-amber-500', off: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100', icon: 'mdi:alert-outline', tip: 'Dead tuple ratio 20–50% — vacuum is falling behind. Consider tuning autovacuum_vacuum_cost_limit or running manual VACUUM.' },
-          { key: 'healthy' as const, count: healthyCount, dot: 'bg-emerald-400', on: 'bg-emerald-600 text-white border-emerald-600', off: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100', icon: 'mdi:check-circle-outline', tip: 'Dead tuple ratio < 20% — table bloat is under control. Autovacuum is keeping up.' },
+          { key: 'critical' as const, count: critCount, dot: 'bg-red-500', on: 'bg-red-600 text-white border-red-600', off: 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100', icon: 'mdi:circle-medium', tip: 'Dead rows at least twice the autovacuum trigger and over 100,000: autovacuum is not keeping up. Vacuum the table and lower its autovacuum_vacuum_scale_factor.' },
+          { key: 'warning' as const, count: warnCount, dot: 'bg-amber-400', on: 'bg-amber-500 text-white border-amber-500', off: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100', icon: 'mdi:alert-outline', tip: 'Dead rows above the autovacuum trigger (50 + 20% of live rows) and over 10,000. Autovacuum should pick it up soon; check it if it stays here.' },
+          { key: 'healthy' as const, count: healthyCount, dot: 'bg-emerald-400', on: 'bg-emerald-600 text-white border-emerald-600', off: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100', icon: 'mdi:check-circle-outline', tip: 'Below the autovacuum trigger, or too few dead rows to matter. Nothing to do.' },
         ].filter(b => b.count > 0).map(b => (
           <Tip key={b.key} text={b.tip} wide>
             <button
@@ -2384,7 +2418,7 @@ function MaintenanceTab({ vacuumStats, indexUsage, tableActivity, agentHost, rds
           <Icon icon="mdi:database-outline" width={14} color="#0ea5e9" className="mt-0.5 shrink-0" />
           <div className="space-y-1">
             <p><strong>Source:</strong> <code className="bg-sky-100 px-1 rounded">pg_stat_user_tables</code> (PostgreSQL only).</p>
-            <p><strong>Dead tuple ratio</strong> above 20% means autovacuum may not be keeping up with writes. Run <code className="bg-sky-100 px-1 rounded">VACUUM ANALYZE</code> manually or tune <code className="bg-sky-100 px-1 rounded">autovacuum_vacuum_cost_limit</code>.</p>
+            <p>Autovacuum starts on a table once its <strong>dead rows</strong> pass 50 + 20% of its live rows (the PostgreSQL defaults). Warning: above that and over 10,000 dead rows. Critical: twice that and over 100,000. Tiny tables are never flagged.</p>
             <p><strong>Thresholds:</strong> Critical &gt;50% · Warning 20–50% · Healthy &lt;20%.</p>
           </div>
         </div>
@@ -2444,7 +2478,7 @@ function MaintenanceTab({ vacuumStats, indexUsage, tableActivity, agentHost, rds
               </tr>
             ) : vacRows.map((v, i) => {
               const bloatPct = Math.round((v.deadTupRatio ?? 0) * 100);
-              const level = sev(v.deadTupRatio ?? 0);
+              const level = sev(v);
               const lastVac = v.lastAutoVacuum || v.lastVacuum;
               const lastAnz = v.lastAutoAnalyze || v.lastAnalyze;
 
@@ -2531,13 +2565,11 @@ function MaintenanceTab({ vacuumStats, indexUsage, tableActivity, agentHost, rds
                         onClick={() => handleCopyVacuum(v, i)}
                         className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium border transition-all duration-200 ${copied === i
                           ? 'bg-emerald-100 text-emerald-700 border-emerald-300/60'
-                          : level === 'critical'
-                            ? 'bg-red-50 text-red-600 border-red-200/60 hover:bg-red-100'
-                            : 'bg-[rgba(0,0,0,0.04)] text-[rgba(0,0,0,0.7)] border-[rgba(0,0,0,0.08)] hover:bg-[rgba(0,0,0,0.06)]'
+                          : 'bg-[rgba(0,0,0,0.04)] text-[rgba(0,0,0,0.7)] border-[rgba(0,0,0,0.08)] hover:bg-[rgba(0,0,0,0.06)]'
                           }`}
                       >
-                        {copied === i ? <Icon icon="mdi:check" width={11} /> : <Icon icon="mdi:broom" width={11} />}
-                        {copied === i ? 'Copied' : 'VACUUM'}
+                        {copied === i ? <Icon icon="mdi:check" width={11} /> : <Icon icon="mdi:content-copy" width={11} />}
+                        {copied === i ? 'Copied' : 'Copy VACUUM'}
                       </button>
                     </Tip>
                   </td>
@@ -2556,14 +2588,9 @@ function MaintenanceTab({ vacuumStats, indexUsage, tableActivity, agentHost, rds
             <h3 className="text-[11px] font-semibold text-[rgba(0,0,0,0.5)] uppercase tracking-wider flex-1 flex items-center gap-1.5">
               <Icon icon="mdi:sitemap-outline" width={13} color="#6366f1" className="inline" /> Index Usage
             </h3>
-            {filteredIdx.filter(x => x.isUnused).length > 0 && (
-              <Tip text="Indexes with 0 scans waste storage and slow writes. Consider DROP INDEX CONCURRENTLY after confirming they are not needed." wide>
-                <span className="px-2 py-0.5 rounded-full text-[10px] bg-red-100 text-red-600 border border-red-200/60 font-medium">
-                  <Icon icon="mdi:alert-outline" width={10} className="inline mr-1" />
-                  {filteredIdx.filter(x => x.isUnused).length} unused
-                </span>
-              </Tip>
-            )}
+            <span className="text-[11px] text-[rgba(0,0,0,0.5)]">
+              {filteredIdx.filter(indexDropCandidate).length} of the {filteredIdx.length} least-used indexes the agent reports have no scans and back no constraint
+            </span>
           </div>
           <div className="overflow-x-auto rounded-xl border border-[rgba(0,0,0,0.12)] shadow-sm">
             <table className="w-full text-xs min-w-[420px]">
@@ -2580,14 +2607,12 @@ function MaintenanceTab({ vacuumStats, indexUsage, tableActivity, agentHost, rds
               </thead>
               <tbody className="divide-y divide-[rgba(0,0,0,0.06)]">
                 {idxRows.map((idx, i) => (
-                  <tr key={i} className={`transition-colors ${idx.isUnused ? 'bg-red-50/40 hover:bg-red-50/60' : 'hover:bg-[rgba(0,0,0,0.025)]'}`}>
+                  <tr key={i} className="transition-colors hover:bg-[rgba(0,0,0,0.025)]">
                     <td className="px-3 py-2.5">
                       <div className="flex items-start gap-1.5">
-                        {idx.isUnused
-                          ? <Icon icon="mdi:alert-outline" width={12} className="text-red-500 mt-0.5 shrink-0" />
-                          : <Icon icon="mdi:sitemap-outline" width={12} className="text-[rgba(0,0,0,0.4)] mt-0.5 shrink-0" />}
+                        <Icon icon={indexEnforcesConstraint(idx) ? 'mdi:key-outline' : 'mdi:sitemap-outline'} width={12} className="text-[rgba(0,0,0,0.4)] mt-0.5 shrink-0" />
                         <div className="min-w-0">
-                          <code className={`break-all text-xs font-medium ${idx.isUnused ? 'text-red-700' : 'text-[#0b8f5a]'}`}>
+                          <code className="break-all text-xs font-medium text-[rgba(0,0,0,0.8)]">
                             {idx.indexName}
                           </code>
                           <div className="text-[11px] text-[rgba(0,0,0,0.4)] mt-0.5 font-mono">
@@ -2597,9 +2622,11 @@ function MaintenanceTab({ vacuumStats, indexUsage, tableActivity, agentHost, rds
                       </div>
                     </td>
                     <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                      {idx.isUnused
-                        ? <span className="text-red-500 font-semibold text-xs">0 — unused</span>
-                        : <span className="text-[rgba(0,0,0,0.7)] font-medium tabular-nums text-xs">{(idx.idxScan ?? 0).toLocaleString()}</span>}
+                      {indexDropCandidate(idx)
+                        ? <span className="text-amber-700 font-semibold text-xs">0, drop candidate</span>
+                        : idx.idxScan === 0 && indexEnforcesConstraint(idx)
+                          ? <span className="text-[rgba(0,0,0,0.5)] text-xs" title="Backs a primary key or unique constraint: keep it, whatever its scan count">0, keep (constraint)</span>
+                          : <span className="text-[rgba(0,0,0,0.7)] font-medium tabular-nums text-xs">{(idx.idxScan ?? 0).toLocaleString()}</span>}
                     </td>
                     <td className="px-3 py-2.5 text-right text-[rgba(0,0,0,0.4)] tabular-nums whitespace-nowrap text-xs">
                       {idx.indexSizeBytes > 0 ? fmtBytes(idx.indexSizeBytes) : '—'}
@@ -2609,7 +2636,7 @@ function MaintenanceTab({ vacuumStats, indexUsage, tableActivity, agentHost, rds
               </tbody>
             </table>
           </div>
-          {paginator(idxPg, indexUsage.length, IDX_PAGE_SIZE, setIdxPage)}
+          {paginator(idxPg, filteredIdx.length, IDX_PAGE_SIZE, setIdxPage)}
         </div>
       )}
 
@@ -2703,6 +2730,21 @@ function SnapshotsTab({ snapshots, rd, instanceId, cloudProvider = 'aws', curren
   const [page, setPage] = useState(0);
   const PAGE_SIZE = 10;
 
+  // A database the agent watches on its own server (EC2 or elsewhere) has no RDS snapshots to list,
+  // and the RDS CLI would not apply: say so and point at the backups that do.
+  if (!rd && cloudProvider === 'aws' && snapshots.length === 0) {
+    return (
+      <div className="rounded-xl border border-[rgba(0,0,0,0.08)] px-5 py-4 space-y-2 max-w-[720px]">
+        <p className="text-[13px] font-semibold text-[rgba(0,0,0,0.85)]">Snapshots are listed for RDS instances only</p>
+        <p className="text-[12px] text-[rgba(0,0,0,0.6)] leading-relaxed">
+          This database runs on a server the agent watches, not on RDS, so XamOps cannot see its backups. Back it up with
+          {' '}<code className="font-mono text-[11px]">pg_dump</code> or <code className="font-mono text-[11px]">mysqldump</code>, or with EBS snapshots of the
+          server's data volume (aws ec2 create-snapshot). Old EBS snapshots show up in the account's cost view, not here.
+        </p>
+      </div>
+    );
+  }
+
   // ── Helpers ───────────────────────────────────────────────────────────────
   const isAuto = (id: string) =>
     id.startsWith('rds:') || id.startsWith('awsbackup:') || id.toLowerCase().includes('auto');
@@ -2750,13 +2792,13 @@ function SnapshotsTab({ snapshots, rd, instanceId, cloudProvider = 'aws', curren
     `aws rds restore-db-instance-from-db-snapshot \\\n  --db-instance-identifier ${instanceId}-restored \\\n  --db-snapshot-identifier ${s.snapshotId} \\\n  --region ${s.region}`;
 
   // Azure reports 'ZoneRedundant' / 'None', which the 'true' / 'Yes' test always read as "No".
-  const haEnabled = (v?: string) => cloudProvider === 'azure' ? isAzureHa(v) : (v === 'true' || v === 'Yes');
+  const haEnabled = (v?: string) => isHaEnabled(cloudProvider, v);
 
   const takeSnapshotCmd = cloudProvider === 'azure' ? azureTakeBackupCmd() :
     `aws rds create-db-snapshot \\\n  --db-instance-identifier ${instanceId} \\\n  --db-snapshot-identifier ${instanceId}-manual-$(date +%Y%m%d%H%M%S) \\\n  --region ${rd?.region ?? 'us-east-1'}`;
 
   // ── Sort ──────────────────────────────────────────────────────────────────
-  const d = sortDir === 'desc' ? -1 : 1;
+  const d = sortDir === 'desc' ? 1 : -1; // comparators are (b - a), i.e. already descending
   const sorted = [...snapshots].sort((a, b) => {
     if (sortKey === 'age') return d * (b.ageDays - a.ageDays);
     if (sortKey === 'size') return d * (b.sizeGb - a.sizeGb);
@@ -3351,7 +3393,6 @@ export function SecurityTab({ checks, instanceSource, cloudProvider = 'aws' }: {
 
         {/* Illustrated empty state */}
         <div className="relative overflow-hidden rounded-xl border border-dashed border-[rgba(0,0,0,0.12)] bg-[rgba(0,0,0,0.02)] p-6">
-          <div className="absolute -top-8 -right-8 w-36 h-36 rounded-full bg-[rgba(0,0,0,0.05)]/40 pointer-events-none" />
           <div className="flex items-start gap-5">
             {/* Illustrated shield */}
             <div className="shrink-0 relative">
@@ -3386,7 +3427,7 @@ export function SecurityTab({ checks, instanceSource, cloudProvider = 'aws' }: {
                     : <>Security checks run automatically for <strong>Azure SQL, PostgreSQL and MySQL servers</strong> in this subscription. Checks may take a few minutes to populate after the first scan.</>
                 ) : (
                   instanceSource === 'agent'
-                    ? <>Security checks run automatically for <strong>RDS instances</strong> connected to your AWS account. This is an agent-monitored instance — AWS-level security checks (IAM auth, encryption, public access) are not available for it.</>
+                    ? <>Security checks run automatically for <strong>RDS instances</strong> connected to your AWS account. This database runs on a server the agent watches, so the RDS checks (encryption, public access, backups, Multi-AZ) do not apply, and in-database checks (SSL, password hashing, superuser roles, public schema grants) are not collected yet.</>
                     : <>Security checks run automatically for <strong>RDS instances</strong> connected to your AWS account. Checks may take a few minutes to populate after initial connection.</>
                 )}
               </p>
@@ -3980,8 +4021,8 @@ function CostTab({ rd, instanceIdle, instanceRightsizing, costs, agentMetrics, i
       {costs.length > 0 && (
         <div className="space-y-3">
           <h3 className="text-[11px] font-semibold text-[rgba(0,0,0,0.5)] uppercase tracking-wider flex items-center gap-1.5">
-            <Icon icon="mdi:chart-bar" width={13} color="#6366f1" className="inline" /> Account Cost Breakdown
-            <span className="ml-auto text-[10px] font-normal text-[rgba(0,0,0,0.4)] normal-case tracking-normal">Month-to-date</span>
+            <Icon icon="mdi:chart-bar" width={13} className="inline text-[rgba(0,0,0,0.45)]" /> Account DB spend, all databases
+            <span className="ml-auto text-[10px] font-normal text-[rgba(0,0,0,0.4)] normal-case tracking-normal">Month-to-date, not this database alone</span>
           </h3>
           <div className="rounded-xl border border-[rgba(0,0,0,0.12)] overflow-hidden shadow-sm">
             <table className="w-full text-xs">
@@ -4021,10 +4062,10 @@ function CostTab({ rd, instanceIdle, instanceRightsizing, costs, agentMetrics, i
                         <div className="w-16 h-1.5 bg-[rgba(0,0,0,0.06)] rounded-full overflow-hidden">
                           <div
                             className={`h-full rounded-full ${barGradients[i % barGradients.length]} transition-all duration-500`}
-                            style={{ width: `${Math.min(c.percentOfTotal, 100)}%` }}
+                            style={{ width: `${Math.min(100, (c.cost / Math.max(1e-9, costs.reduce((t, x) => t + x.cost, 0))) * 100)}%` }}
                           />
                         </div>
-                        <span className="text-[11px] font-medium text-[rgba(0,0,0,0.7)] tabular-nums w-8 text-right">{round2(c.percentOfTotal)}%</span>
+                        <span className="text-[11px] font-medium text-[rgba(0,0,0,0.7)] tabular-nums w-10 text-right">{fmtShare(c.cost, costs.reduce((t, x) => t + x.cost, 0))}</span>
                       </div>
                     </td>
                   </tr>
@@ -4094,10 +4135,10 @@ function UsersTab({ userActivity, agentHost, rdsEndpoint }: {
     : all;
 
   // Sort
-  const d = sortDir === 'desc' ? -1 : 1;
+  const d = sortDir === 'desc' ? 1 : -1; // comparators are (b - a), i.e. already descending
   const sorted = [...searched].sort((a, b) => {
     switch (sortKey) {
-      case 'username': return d * a.username.localeCompare(b.username);
+      case 'username': return d * b.username.localeCompare(a.username);
       case 'total': return d * (b.totalConnections - a.totalConnections);
       case 'active': return d * (b.activeConnections - a.activeConnections);
       case 'idle': return d * (b.idleConnections - a.idleConnections);
@@ -4194,30 +4235,21 @@ function UsersTab({ userActivity, agentHost, rdsEndpoint }: {
   return (
     <div className="space-y-4">
 
-      {/* ── Source info chips ── */}
-      <div className="grid grid-cols-3 gap-2">
-        {[
-          { icon: 'mdi:database-outline', label: 'PG source', detail: 'pg_stat_activity + pg_stat_statements' },
-          { icon: 'mdi:power-plug-outline', label: 'MySQL source', detail: 'PROCESSLIST + perf_schema.accounts' },
-          { icon: 'mdi:clock-outline', label: 'Mode', detail: 'Snapshot — not real-time' },
-        ].map(b => (
-          <div key={b.label} className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-sky-50 border border-sky-200">
-            <Icon icon={b.icon} width={13} className="text-sky-400 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-[9px] text-sky-500 uppercase tracking-wider truncate">{b.label}</p>
-              <p className="text-[10px] font-medium text-sky-700 truncate">{b.detail}</p>
-            </div>
-          </div>
-        ))}
-      </div>
+      {/* ── Where these numbers come from (one line, this engine only) ── */}
+      <p className="text-[11px] text-[rgba(0,0,0,0.5)]">
+        {/mysql|maria/i.test(all[0]?.dbEngine ?? '')
+          ? 'From PROCESSLIST and performance_schema.accounts'
+          : 'From pg_stat_activity, with time from pg_stat_statements'}
+        {all[0]?.collectedAt ? `, read ${new Date(all[0].collectedAt).toLocaleString()}` : ''}. A snapshot at that moment, so it can differ by a session or two from the connection count on Overview, which is read separately.
+      </p>
 
       {/* ── KPI strip ── */}
       <div className="grid grid-cols-4 gap-2">
         {[
-          { icon: 'mdi:account-group-outline', label: 'Users', value: all.length, color: 'text-[#0b8f5a]', glow: 'shadow-none' },
-          { icon: 'mdi:power-plug-outline', label: 'Total Conn', value: totalConnsAll.toLocaleString(), color: 'text-sky-600', glow: 'shadow-none' },
-          { icon: 'mdi:circle-medium', label: 'Active Sessions', value: totalActive.toLocaleString(), color: 'text-emerald-600', glow: 'shadow-none' },
-          { icon: 'mdi:weather-night', label: 'Idle Conn', value: totalIdle.toLocaleString(), color: 'text-[rgba(0,0,0,0.5)]', glow: '' },
+          { icon: 'mdi:account-group-outline', label: 'Users', value: all.length, color: 'text-[rgba(0,0,0,0.88)]', glow: 'shadow-none' },
+          { icon: 'mdi:power-plug-outline', label: 'Sessions', value: totalConnsAll.toLocaleString(), color: 'text-[rgba(0,0,0,0.88)]', glow: 'shadow-none' },
+          { icon: 'mdi:circle-medium', label: 'Active', value: totalActive.toLocaleString(), color: 'text-[rgba(0,0,0,0.88)]', glow: 'shadow-none' },
+          { icon: 'mdi:weather-night', label: 'Idle', value: totalIdle.toLocaleString(), color: 'text-[rgba(0,0,0,0.88)]', glow: '' },
         ].map(k => (
           <div key={k.label} className={`bg-white rounded-xl border border-[rgba(0,0,0,0.06)] px-3 py-2.5 shadow-sm ${k.glow}`}>
             <div className="flex items-center gap-1.5 mb-1">
@@ -4380,11 +4412,11 @@ function UsersTab({ userActivity, agentHost, rdsEndpoint }: {
                         }}
                         className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium border transition-all duration-200 ${copied === absIdx
                           ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
-                          : 'bg-red-50 text-red-500 border-red-200 hover:bg-red-100'
+                          : 'bg-[rgba(0,0,0,0.04)] text-[rgba(0,0,0,0.7)] border-[rgba(0,0,0,0.08)] hover:bg-[rgba(0,0,0,0.06)]'
                           }`}
                       >
-                        {copied === absIdx ? <Icon icon="mdi:check" width={11} className="inline" /> : <Icon icon="mdi:skull-crossbones-outline" width={11} className="inline" />}
-                        {copied === absIdx ? 'Copied' : 'Kill SQL'}
+                        {copied === absIdx ? <Icon icon="mdi:check" width={11} className="inline" /> : <Icon icon="mdi:content-copy" width={11} className="inline" />}
+                        {copied === absIdx ? 'Copied' : 'Copy terminate SQL'}
                       </button>
                     </Tip>
                   </td>
@@ -4429,6 +4461,7 @@ export default function DbInstanceDetailDrawer({
   fetchTimeseries, fetchAgentTimeseries, fetchAgentTableSizes,
   fetchAgentVacuumStats, fetchAgentUserActivity,
   fetchAgentIndexUsage, fetchAgentTableActivity, onConnected, onHealthChange,
+  initialTab, initialFixId, rangeHours, onRangeHoursChange,
 }: Props) {
   const fmt$ = moneyFormatter(currency);
   const isAzure = cloudProvider === 'azure';
@@ -4437,11 +4470,7 @@ export default function DbInstanceDetailDrawer({
   const metricSource = isAzure ? 'Azure Monitor' : 'CloudWatch';
   const [tab, setTab] = useState<DetailTab>('overview');
 
-  // Reset content scroll when switching tabs so each tab opens at its top
   const tabScrollRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    tabScrollRef.current?.scrollTo({ top: 0 });
-  }, [tab]);
   const [showAgentWizard, setShowAgentWizard] = useState(false);
   const [timeseries, setTimeseries] = useState<DbInstanceTimeseries | null>(null);
   const [waitEvents, setWaitEvents] = useState<AgentWaitEventDto[]>([]);
@@ -4453,10 +4482,32 @@ export default function DbInstanceDetailDrawer({
   const [userActivity, setUserActivity] = useState<AgentUserActivity[]>([]);
   const [indexUsage, setIndexUsage] = useState<AgentIndexUsage[]>([]);
   const [tableActivity, setTableActivity] = useState<AgentTableActivity[]>([]);
+  const [lockWaits, setLockWaits] = useState<AgentLockWait[]>([]);
+  const [selectedFixId, setSelectedFixId] = useState<string | null>(null);
+  // Each tab, and each fix opened from the list, starts at its top. The app shell usually does the
+  // scrolling rather than this component, so reset the nearest scrolling ancestor too.
+  useEffect(() => {
+    const el = tabScrollRef.current;
+    el?.scrollTo?.({ top: 0 });
+    for (let p = el?.parentElement; p; p = p.parentElement) {
+      const oy = getComputedStyle(p).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) {
+        p.scrollTo?.({ top: 0, behavior: 'instant' });
+        break;
+      }
+    }
+  }, [tab, selectedFixId]);
   const [tsLoading, setTsLoading] = useState(false);
-  const [tsHours, setTsHours] = useState(24);
+  // One time range for every view (review rule 2). Controlled by the Fleet page when it passes one.
+  const [ownHours, setOwnHours] = useState(24);
+  const tsHours = rangeHours ?? ownHours;
+  const setTsHours = (h: number) => { setOwnHours(h); onRangeHoursChange?.(h); };
+  // Health checks and Roles & grants are limited to the account's primary user (SEC-9 interim).
+  // Probe once so the views can be hidden with a reason instead of opening on a dead end.
+  const [consoleAccess, setConsoleAccess] = useState<'unknown' | 'ok' | 'denied'>('unknown');
   const { selectedAccountIds } = useAccounts();
   const accountId = selectedAccountIds[0] ?? '';
+  const [fixStatuses, setFixStatus] = useFixStatuses(accountId);
   const { explain, isLoading: explainLoading, result: explainResult, error: explainError, reset: resetExplain } = useExplainQuery(accountId);
 
   // Engine-specific: Mongo / Redis detection + hooks (called unconditionally at top level)
@@ -4503,8 +4554,26 @@ export default function DbInstanceDetailDrawer({
     fetchAgentUserActivity().then(data => setUserActivity(data));
   }, [tab, fetchAgentUserActivity]);
 
+  // Fixes (and the Maintenance badge) need these as soon as the database opens. They used to load
+  // only when their own tab was visited, so the badge read 0 until you had looked.
   useEffect(() => {
-    setTab('overview');
+    if (!instance?.instanceId) return;
+    fetchAgentVacuumStats().then(data => setVacuumStats(data));
+    fetchAgentIndexUsage().then(data => setIndexUsage(data));
+    fetchAgentTableActivity().then(data => setTableActivity(data));
+    fetchAgentUserActivity().then(data => setUserActivity(data));
+    if (accountId && cloudProvider === 'aws' && DBOPS_CONSOLE_UI_ENABLED && /postgres/i.test(instance.engine ?? instance.rdsData?.engine ?? '')) {
+      fetchConsoleLockWaits(accountId).then(r => setLockWaits(r.ok ? (r.data ?? []) : []));
+      fetchConsoleHealth(accountId).then(r => setConsoleAccess(r.ok ? 'ok' : r.status === 403 ? 'denied' : 'unknown'));
+    } else {
+      setLockWaits([]);
+    }
+  }, [instance?.instanceId, accountId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    setTab(initialTab ?? 'overview');
+    setSelectedFixId(initialTab === 'fixes' ? (initialFixId ?? null) : null);
+    setConsoleAccess('unknown');
     setShowAgentWizard(false);
     setTimeseries(null);
     setAgentTs([]);
@@ -4575,6 +4644,22 @@ export default function DbInstanceDetailDrawer({
     m.dbHost === instance.agentHost ||
     (instance.rdsData?.endpoint && instance.rdsData.endpoint.includes(m.dbHost))
   );
+  // One grey identity line on every view: host, engine and version, class, region, source, data time.
+  const engineLabel = (instance.rdsData?.engine ?? instance.engine ?? agentMetrics?.dbEngine ?? '').replace(/^postgres$/i, 'PostgreSQL').replace(/^mysql$/i, 'MySQL');
+  const engineVersion = instance.rdsData?.engineVersion ?? agentMetrics?.version;
+  const identityLine = [
+    instance.rdsData?.endpoint ?? agentMetrics?.dbHost ?? instance.agentHost,
+    [engineLabel, engineVersion].filter(Boolean).join(' '),
+    instance.rdsData?.instanceClass ?? agentMetrics?.ec2InstanceType,
+    instance.rdsData?.region ?? agentMetrics?.region,
+    instance.source === 'rds' ? (agentMetrics ? 'RDS + agent' : 'RDS, no agent') : 'Agent',
+    agentMetrics?.collectedAt ? `agent data ${fmtAgo(agentMetrics.collectedAt)}` : undefined,
+  ].filter(Boolean).join(' · ');
+  // One cost number for this database (same rule as the Cost view and the Fleet row).
+  const monthlyEstimate = (instance.rdsData?.estimatedMonthlyCost ?? 0) > 0
+    ? instance.rdsData!.estimatedMonthlyCost
+    : (agentMetrics?.ec2HourlyPrice ?? 0) > 0 ? agentMetrics!.ec2HourlyPrice! * 730 : undefined;
+  const monthlyEstimateSource = (instance.rdsData?.estimatedMonthlyCost ?? 0) > 0 ? 'RDS list price' : 'EC2 host list price';
   const instanceAgentTs = agentTs.find(a =>
     (agentMetrics && a.agentName === agentMetrics.agentName) ||
     (instance.instanceId && a.agentName === instance.instanceId) ||
@@ -4625,92 +4710,208 @@ export default function DbInstanceDetailDrawer({
     const h = dbHost.split(':')[0];
     return !!(h && instance.rdsData?.endpoint?.includes(h));
   };
-  const maintenanceAlertCount = vacuumStats.filter(v => instanceMatchesHost(v.dbHost) && (v.deadTupRatio ?? 0) > 0.10).length;
+  const fixes = buildFixes({
+    instanceId: instance.instanceId,
+    engine: instance.engine ?? instance.rdsData?.engine ?? agentMetrics?.dbEngine ?? '',
+    cloud: cloudProvider,
+    region: instance.rdsData?.region,
+    rds: instance.rdsData,
+    queryStats: instanceAgentStats,
+    vacuumStats: vacuumStats.filter(v => instanceMatchesHost(v.dbHost)),
+    indexUsage: indexUsage.filter(x => instanceMatchesHost(x.dbHost)),
+    tableActivity: tableActivity.filter(t => instanceMatchesHost(t.dbHost)),
+    userActivity: userActivity.filter(u => instanceMatchesHost(u.dbHost)),
+    lockWaits: lockWaits.filter(l => instanceMatchesHost(l.dbHost)),
+    security: instanceSecurity,
+    snapshots: instanceSnapshots,
+    instanceMetrics: agentMetrics,
+  });
+  const openFixes = fixes.filter(f => shownStatus(f, fixStatuses).status === 'open');
+  const highOpenFixes = openFixes.filter(f => f.impact === 'high').length;
+  const openFix = (id: string | null) => { setSelectedFixId(id); setTab('fixes'); };
+  // Overview verdict: findings, connection head-room and load, in one sentence.
+  const connRatio = agentMetrics && agentMetrics.maxConnections > 0 ? agentMetrics.currentConnections / agentMetrics.maxConnections : undefined;
+  const verdictHead = highOpenFixes > 0
+    ? `${highOpenFixes} high-impact finding${highOpenFixes > 1 ? 's' : ''}`
+    : openFixes.length > 0 ? `${openFixes.length} open finding${openFixes.length > 1 ? 's' : ''}, none high impact` : 'No open findings';
+  const verdictTail = [
+    connRatio !== undefined ? `${Math.round(connRatio * 100)}% of connections in use now (${agentMetrics!.currentConnections} of ${agentMetrics!.maxConnections})` : undefined,
+    metrics && metrics.avgCpuPercent > 0 ? `CPU ${Math.round(metrics.avgCpuPercent)}% on average over 7 days` : undefined,
+  ].filter((x): x is string => !!x);
+  const fixSources = [
+    instanceSecurity.length ? 'security checks' : '',
+    instanceAgentStats.length ? (/postgres/i.test(instance.engine ?? '') ? 'pg_stat_statements' : 'statement digests') : '',
+    tableActivity.some(t => instanceMatchesHost(t.dbHost)) || vacuumStats.some(v => instanceMatchesHost(v.dbHost)) ? 'table statistics' : '',
+    lockWaits.some(l => instanceMatchesHost(l.dbHost)) ? 'lock waits' : '',
+    agentMetrics ? 'agent metrics' : '',
+  ].filter(Boolean);
+  const fixSourcesNote = fixSources.length
+    ? `Built from ${fixSources.join(', ')}. Nothing runs on your database from here.`
+    : 'Connect the XamOps agent to get query, index and vacuum fixes; security checks still apply.';
 
+  // Same rule as the tab's Warning/Critical chips (dead ratio >= 20%, the autovacuum default trigger),
+  // so the badge counts exactly the tables the tab flags.
+  // Same grading as the Tables view chips (dead rows above the autovacuum trigger).
+  const maintenanceAlertCount = vacuumStats.filter(v => instanceMatchesHost(v.dbHost) && vacuumGrade(v).level !== 'healthy').length;
+
+  // Statements graded by impact; the section badge equals the "High" chip in the Statements view.
+  const queryTotalSeconds = instanceAgentStats.reduce((a, q) => a + Math.max(0, q.totalTimeSeconds), 0);
+  const queryHighCount = instanceAgentStats.filter(q => queryGrade(q, queryTotalSeconds).level === 'high').length;
+  const consoleOn = isPostgresConsole && DBOPS_CONSOLE_UI_ENABLED;
+  const consoleDenied = consoleOn && consoleAccess === 'denied';
   const tabs: { id: DetailTab; label: string; icon: string; badgeCount?: number; badgeColor?: string; dot?: string }[] = [
-    { id: 'overview', label: 'Overview', icon: 'mdi:gauge' },
-    { id: 'performance', label: 'Performance', icon: 'mdi:chart-line' },
+    { id: 'overview', label: 'Summary', icon: 'mdi:gauge' },
+    { id: 'performance', label: 'Load', icon: 'mdi:chart-line' },
+    { id: 'cost', label: 'Cost', icon: 'mdi:currency-usd' },
     {
-      id: 'slowqueries', label: 'Slow Queries', icon: 'mdi:timer-sand',
-      badgeCount: slowQueriesTabCount > 0 ? slowQueriesTabCount : undefined,
-      badgeColor: 'bg-red-100 text-red-700',
-      dot: slowQueriesTabCount > 0 ? 'bg-red-500' : undefined,
+      id: 'fixes', label: 'All findings', icon: 'mdi:format-list-checks',
+      badgeCount: openFixes.length > 0 ? openFixes.length : undefined,
+      dot: highOpenFixes > 0 ? 'bg-red-500' : undefined,
     },
+    ...(consoleOn && !consoleDenied ? [{ id: 'health' as const, label: 'Health checks', icon: 'mdi:heart-pulse' }] : []),
     {
-      id: 'queries', label: 'Query Stats', icon: 'mdi:magnify-scan',
-      badgeCount: instanceAgentStats.length > 0 ? instanceAgentStats.length : undefined,
-      badgeColor: 'bg-blue-100 text-blue-700',
-    },
-    {
-      id: 'maintenance', label: 'Maintenance', icon: 'mdi:wrench-outline',
-      dot: maintenanceAlertCount > 0 ? 'bg-yellow-400' : undefined,
-      badgeCount: maintenanceAlertCount > 0 ? maintenanceAlertCount : undefined,
-      badgeColor: 'bg-yellow-100 text-yellow-700',
-    },
-    { id: 'users', label: 'Users', icon: 'mdi:account-group-outline' },
-    { id: 'cost', label: 'Cost & Savings', icon: 'mdi:currency-usd' },
-    {
-      id: 'security', label: 'Security', icon: 'mdi:shield-half-full',
+      id: 'security', label: 'Security checks', icon: 'mdi:shield-half-full',
       badgeCount: securityFailCount > 0 ? securityFailCount : undefined,
-      badgeColor: 'bg-red-100 text-red-700',
       dot: securityFailCount > 0 ? 'bg-red-500' : undefined,
     },
     {
       id: 'snapshots', label: 'Snapshots', icon: 'mdi:camera-outline',
       badgeCount: instanceSnapshots.length > 0 ? instanceSnapshots.length : undefined,
-      badgeColor: 'bg-[rgba(0,0,0,0.05)] text-[rgba(0,0,0,0.7)]',
     },
+    {
+      id: 'queries', label: 'Statements', icon: 'mdi:magnify-scan',
+      badgeCount: queryHighCount > 0 ? queryHighCount : undefined,
+      dot: queryHighCount > 0 ? 'bg-red-500' : undefined,
+    },
+    // The cloud slow-query log only exists for managed instances; agent statements are in Statements.
+    ...(instance.source === 'rds' ? [{ id: 'slowqueries' as const, label: 'Slow log', icon: 'mdi:timer-sand',
+      badgeCount: instanceSlowQueries.length > 0 ? instanceSlowQueries.length : undefined }] : []),
+    {
+      id: 'maintenance', label: 'Tables & indexes', icon: 'mdi:table',
+      dot: maintenanceAlertCount > 0 ? 'bg-amber-500' : undefined,
+      badgeCount: maintenanceAlertCount > 0 ? maintenanceAlertCount : undefined,
+    },
+    { id: 'users', label: 'Sessions', icon: 'mdi:account-group-outline' },
+    ...(consoleOn && !consoleDenied ? [{ id: 'access-graph' as const, label: 'Roles & grants', icon: 'mdi:account-key-outline' }] : []),
+    ...(consoleOn ? [{ id: 'table-graph' as const, label: 'Table graph', icon: 'mdi:graph-outline' }] : []),
     ...(isMongo && DBOPS_MONGO_UI_ENABLED ? [
-      { id: 'mongo-ops' as const, label: 'Slow Ops', icon: 'fa-bolt' },
+      { id: 'mongo-ops' as const, label: 'Slow ops', icon: 'fa-bolt' },
       { id: 'mongo-index' as const, label: 'Indexes', icon: 'fa-list-tree' },
     ] : []),
     ...(isRedis && DBOPS_REDIS_UI_ENABLED ? [
       { id: 'redis-keyspace' as const, label: 'Keyspace', icon: 'fa-database' },
-      { id: 'redis-slowlog' as const, label: 'Slow Log', icon: 'fa-stopwatch' },
-    ] : []),
-    ...(isPostgresConsole && DBOPS_CONSOLE_UI_ENABLED ? [
-      { id: 'health' as const, label: 'Health', icon: 'mdi:heart-pulse' },
-      { id: 'access-graph' as const, label: 'Access', icon: 'mdi:account-key-outline' },
-      { id: 'table-graph' as const, label: 'Tables', icon: 'mdi:graph-outline' },
+      { id: 'redis-slowlog' as const, label: 'Slow log', icon: 'fa-stopwatch' },
     ] : []),
   ];
+  // The review's views: Overview, Findings, Queries, Schema & sessions (the Fleet list is the fifth).
+  // Tab ids are unchanged, so deep links (initialTab) keep working.
+  const TAB_GROUPS: { id: string; label: string; icon: string; members: DetailTab[]; badge?: number; dot?: string }[] = [
+    { id: 'overview', label: 'Overview', icon: 'mdi:gauge', members: ['overview', 'performance', 'cost'] },
+    { id: 'findings', label: 'Findings', icon: 'mdi:format-list-checks', members: ['fixes', 'health', 'security', 'snapshots'],
+      badge: openFixes.length > 0 ? openFixes.length : undefined, dot: highOpenFixes > 0 ? 'bg-red-500' : undefined },
+    { id: 'queries', label: 'Queries', icon: 'mdi:magnify-scan', members: ['queries', 'slowqueries', 'mongo-ops', 'redis-slowlog'],
+      badge: queryHighCount > 0 ? queryHighCount : undefined, dot: queryHighCount > 0 ? 'bg-red-500' : undefined },
+    { id: 'schema', label: 'Schema & sessions', icon: 'mdi:table-multiple', members: ['maintenance', 'users', 'access-graph', 'table-graph', 'mongo-index', 'redis-keyspace'],
+      badge: maintenanceAlertCount > 0 ? maintenanceAlertCount : undefined, dot: maintenanceAlertCount > 0 ? 'bg-amber-500' : undefined },
+  ];
+  const grouped = new Set<DetailTab>(TAB_GROUPS.flatMap(g => g.members));
+  const tabGroups = [
+    ...TAB_GROUPS.map(g => ({ ...g, members: g.members.map(id => tabs.find(t => t.id === id)).filter((t): t is typeof tabs[number] => !!t) })),
+    // Any tab added later without a section still shows, as its own section.
+    ...tabs.filter(t => !grouped.has(t.id)).map(t => ({ id: t.id, label: t.label, icon: t.icon, members: [t], badge: t.badgeCount, dot: t.dot })),
+  ].filter(g => g.members.length > 0);
+  const activeGroup = tabGroups.find(g => g.members.some(m => m.id === tab));
 
   return (
     <div className="flex flex-col flex-1 bg-white min-h-0">
 
-      {/* ── Tab bar ── sticky, with icons + badge pills */}
-      <div className="flex gap-0 px-4 border-b border-[rgba(0,0,0,0.06)] shrink-0 bg-white overflow-x-auto sticky top-0 z-10">
-        {tabs.map(t => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`relative flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-colors whitespace-nowrap ${tab === t.id
-              ? 'text-[rgba(0,0,0,0.88)]'
-              : 'text-[rgba(0,0,0,0.5)] hover:text-[rgba(0,0,0,0.7)]'
-              }`}
-          >
-            {/* Alert dot (shown when not active) */}
-            {t.dot && tab !== t.id && (
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${t.dot}`} />
-            )}
-            <Icon icon={t.icon} width={12} className={tab === t.id ? 'text-[rgba(0,0,0,0.7)]' : 'text-[rgba(0,0,0,0.4)]'} />
-            <span>{t.label}</span>
-            {/* Badge pill — neutral count; the alert dot carries severity */}
-            {t.badgeCount !== undefined && (
-              <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold leading-none bg-[rgba(0,0,0,0.05)] text-[rgba(0,0,0,0.6)] tabular-nums">
-                {t.badgeCount}
-              </span>
-            )}
-            {/* Sliding active underline — one shared element glides between tabs */}
-            {tab === t.id && (
-              <motion.span
-                layoutId="dbops-tab-underline"
-                className="absolute left-2 right-2 -bottom-px h-[2px] rounded-full bg-[rgba(0,0,0,0.85)]"
-                transition={{ type: 'spring', stiffness: 500, damping: 40 }}
-              />
-            )}
-          </button>
-        ))}
+      {/* ── Tab bar ── four views instead of thirteen tabs; a view with several parts shows them as
+          sub-tabs underneath. Above it, one grey identity line and the one time picker for every view. */}
+      <div className="sticky top-0 z-10 bg-white shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-6 py-2 border-b border-[rgba(0,0,0,0.06)]">
+        <p className="text-[11px] text-[rgba(0,0,0,0.55)] min-w-0 truncate" title={identityLine}>{identityLine}</p>
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-0.5 rounded-lg border border-[rgba(0,0,0,0.1)] p-0.5" role="group" aria-label="Time range">
+            {RANGE_HOURS.map(h => (
+              <button key={h} onClick={() => setTsHours(h)} aria-pressed={tsHours === h}
+                className={`h-6 px-2 rounded-md text-[11px] font-medium tabular-nums ${tsHours === h ? 'bg-[rgba(0,0,0,0.85)] text-white' : 'text-[rgba(0,0,0,0.55)] hover:text-[rgba(0,0,0,0.85)]'}`}>
+                {rangeShort(h)}
+              </button>
+            ))}
+          </div>
+          <span className="text-[11px] text-[rgba(0,0,0,0.5)] whitespace-nowrap" title="Applies to load charts. Statement and table totals are cumulative since the statistics were last reset.">
+            {rangeLong(tsHours)} · {timeZoneLabel()}
+          </span>
+          {tsLoading && <Icon icon="mdi:loading" width={13} className="animate-spin text-[rgba(0,0,0,0.4)]" />}
+        </div>
+      </div>
+      <div className="flex gap-0 px-4 border-b border-[rgba(0,0,0,0.06)] bg-white overflow-x-auto">
+        {tabGroups.map(g => {
+          const active = g.members.some(m => m.id === tab);
+          const alert = g.dot ? { dot: g.dot } : undefined;
+          const badge = g.badge;
+          return (
+            <button
+              key={g.id}
+              onClick={() => { if (!active) setTab(g.members[0].id); }}
+              aria-current={active ? 'page' : undefined}
+              className={`relative flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-colors whitespace-nowrap ${active
+                ? 'text-[rgba(0,0,0,0.88)]'
+                : 'text-[rgba(0,0,0,0.5)] hover:text-[rgba(0,0,0,0.7)]'
+                }`}
+            >
+              {/* Alert dot (shown when not active) */}
+              {alert && !active && (
+                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${alert.dot}`} />
+              )}
+              <Icon icon={g.icon} width={12} className={active ? 'text-[rgba(0,0,0,0.7)]' : 'text-[rgba(0,0,0,0.4)]'} />
+              <span>{g.label}</span>
+              {/* Badge pill — neutral count; the alert dot carries severity */}
+              {badge !== undefined && (
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold leading-none bg-[rgba(0,0,0,0.05)] text-[rgba(0,0,0,0.6)] tabular-nums">
+                  {badge}
+                </span>
+              )}
+              {/* Sliding active underline — one shared element glides between sections */}
+              {active && (
+                <motion.span
+                  layoutId="dbops-tab-underline"
+                  className="absolute left-2 right-2 -bottom-px h-[2px] rounded-full bg-[rgba(0,0,0,0.85)]"
+                  transition={{ type: 'spring', stiffness: 500, damping: 40 }}
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {activeGroup && activeGroup.members.length > 1 && (
+        <div role="tablist" aria-label={`${activeGroup.label} views`} className="flex flex-wrap items-center gap-1 px-6 py-2 border-b border-[rgba(0,0,0,0.06)] bg-[rgba(0,0,0,0.015)]">
+          {activeGroup.members.map(m => (
+            <button
+              key={m.id}
+              role="tab"
+              aria-selected={tab === m.id}
+              onClick={() => setTab(m.id)}
+              className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[12px] font-semibold transition-colors ${tab === m.id
+                ? 'bg-white text-[rgba(0,0,0,0.88)] shadow-[0_0_0_1px_rgba(0,0,0,0.1)]'
+                : 'text-[rgba(0,0,0,0.5)] hover:text-[rgba(0,0,0,0.75)]'}`}
+            >
+              {m.dot && tab !== m.id && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${m.dot}`} />}
+              {m.label}
+              {m.badgeCount !== undefined && (
+                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold leading-none bg-[rgba(0,0,0,0.05)] text-[rgba(0,0,0,0.6)] tabular-nums">{m.badgeCount}</span>
+              )}
+            </button>
+          ))}
+          {consoleDenied && (activeGroup.id === 'findings' || activeGroup.id === 'schema') && (
+            <span className="ml-auto text-[11px] text-[rgba(0,0,0,0.45)]">
+              {activeGroup.id === 'findings'
+                ? 'Health checks show query text, so only the account\'s primary user can open them.'
+                : 'Roles & grants lists every role and grant, so only the account\'s primary user can open it.'}
+            </span>
+          )}
+        </div>
+      )}
       </div>
 
       {/* Content — crossfades between tabs, scroll resets on switch */}
@@ -4727,6 +4928,32 @@ export default function DbInstanceDetailDrawer({
         {/* ── OVERVIEW ── */}
         {tab === 'overview' && (
           <div className="space-y-5">
+            {/* Verdict sentence first (words before colour), then what to do, then the numbers. */}
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+              <p className="text-[15px] leading-snug text-[rgba(0,0,0,0.85)]">
+                <span className={`font-semibold ${highOpenFixes > 0 ? 'text-red-700' : openFixes.some(f => f.impact === 'medium') ? 'text-amber-700' : ''}`}>{verdictHead}</span>
+                {verdictTail.length > 0 && <span className="text-[rgba(0,0,0,0.6)]">{', '}{verdictTail.join(', ')}</span>}.
+              </p>
+              {monthlyEstimate !== undefined && (
+                <button onClick={() => setTab('cost')} className="text-[12px] text-[rgba(0,0,0,0.6)] hover:text-[rgba(0,0,0,0.88)] inline-flex items-center gap-1.5">
+                  <Icon icon="mdi:currency-usd" width={13} />
+                  <span className="font-semibold tabular-nums text-[rgba(0,0,0,0.85)]">{fmt$(monthlyEstimate)}/mo</span>
+                  <span>{monthlyEstimateSource}</span>
+                  <Icon icon="mdi:chevron-right" width={13} />
+                </button>
+              )}
+            </div>
+            {/* What needs doing first, then the numbers behind it. */}
+            {!(instance.source === 'agent' && !agentMetrics && instanceAgentStats.length === 0) && (
+              <TopFixes
+                title="Top findings"
+                fixes={openFixes}
+                limit={3}
+                onOpen={f => openFix(f.id)}
+                onAll={() => openFix(null)}
+                emptyText="No open findings. Nothing in the latest data crosses a threshold worth acting on."
+              />
+            )}
             {/* New / empty agent instance — show wizard directly */}
             {instance.source === 'agent' && !agentMetrics && instanceAgentStats.length === 0 && (
               <AgentSetupWizard
@@ -4926,12 +5153,12 @@ export default function DbInstanceDetailDrawer({
             )}
             {metrics && (
               <div className="bg-white border border-[rgba(0,0,0,0.08)] rounded-xl p-5">
-                <p className="text-xs font-semibold text-[rgba(0,0,0,0.5)] uppercase tracking-wider mb-3">Live Metrics (7d avg)</p>
+                <p className="text-xs font-semibold text-[rgba(0,0,0,0.5)] uppercase tracking-wider mb-3">{metricSource} Metrics <span className="text-[rgba(0,0,0,0.45)] ml-1">(7-day avg)</span></p>
                 <div className="grid grid-cols-3 gap-2">
                   <StatCard label="CPU" value={`${metrics.avgCpuPercent}%`}
                     color={metrics.avgCpuPercent > 80 ? 'text-red-600' : metrics.avgCpuPercent > 60 ? 'text-yellow-600' : 'text-[rgba(0,0,0,0.88)]'}
                     tooltip={`7-day average CPU utilization from ${metricSource}. Above 80% is critical — consider scaling up or optimizing queries. Above 60% is elevated.`} />
-                  <StatCard label="Connections" value={metrics.avgConnections}
+                  <StatCard label="Avg Connections" value={Math.round(metrics.avgConnections)}
                     tooltip="7-day average number of database connections. High values relative to max_connections (RDS) may indicate connection pool exhaustion." />
                   {/* Azure Monitor is not asked for memory, write IOPS or latency (and SQL has no IOPS or
                       network metric), so those cards read 0 for every Azure database. They are hidden there. */}
@@ -4997,7 +5224,7 @@ export default function DbInstanceDetailDrawer({
                     // Azure's TLS floor used to sit in storageType and read as "32 GB (TLS1_2)".
                     ['Storage', rd.storageType ? `${rd.allocatedStorage} GB (${rd.storageType})` : `${rd.allocatedStorage} GB`],
                     ...(cloudProvider === 'azure' ? [['Minimum TLS', rd.minTlsVersion ?? 'Not read']] : []),
-                    [cloudProvider === 'azure' ? 'Zone redundant' : 'Multi-AZ', rd.multiAz],
+                    [cloudProvider === 'azure' ? 'Zone redundant' : 'Multi-AZ', isHaEnabled(cloudProvider, rd.multiAz) ? 'Yes' : 'No'],
                     ['Encrypted', rd.storageEncrypted ? '✓ Yes' : '✗ No'],
                     ['Backups', rd.backupEnabled ? `${rd.backupRetentionDays}d retention` : 'Disabled'],
                     ['Publicly Accessible', rd.publiclyAccessible ? '⚠ Yes' : 'No'],
@@ -5018,27 +5245,38 @@ export default function DbInstanceDetailDrawer({
                   Live Server Metrics <span className="text-[rgba(0,0,0,0.45)] ml-1">(via Agent)</span>
                 </p>
                 <div className="grid grid-cols-3 gap-2">
-                  <StatCard label="Connections" value={`${agentMetrics.currentConnections} / ${agentMetrics.maxConnections}`}
+                  <StatCard label="Open Connections" value={`${agentMetrics.currentConnections} / ${agentMetrics.maxConnections}`}
                     color={agentMetrics.currentConnections / Math.max(agentMetrics.maxConnections, 1) > 0.8 ? 'text-red-600' : 'text-[rgba(0,0,0,0.88)]'}
                     tooltip="Current open connections vs. max_connections limit. Above 80% risks connection exhaustion — your app will start seeing 'too many connections' errors." />
-                  <StatCard label="Peak Connections" value={agentMetrics.maxUsedConnections}
-                    tooltip={agentMetrics.dbEngine === 'postgres'
-                      ? "Current connections at collection time. PostgreSQL has no built-in historical peak counter — use this as a snapshot to right-size your HikariCP / connection pool."
-                      : "Highest simultaneous connections since the server last started (max_used_connections). Use this to right-size your connection pool (e.g. HikariCP maxPoolSize)."} />
+                  {/* PostgreSQL has no peak counter: the agent copies the current count into
+                      maxUsedConnections, so a "Peak" card there only repeated Open Connections. */}
+                  {agentMetrics.dbEngine !== 'postgres' && (
+                    <StatCard label="Peak Connections" value={agentMetrics.maxUsedConnections}
+                      tooltip="Highest simultaneous connections since the server last started (max_used_connections). Use this to right-size your connection pool (e.g. HikariCP maxPoolSize)." />
+                  )}
                   <StatCard label="Total Queries" value={agentMetrics.totalQueries.toLocaleString()}
                     tooltip={agentMetrics.dbEngine === 'postgres'
                       ? "Sum of all query executions tracked by pg_stat_statements since the extension was last reset. Covers every query pattern the agent monitors."
                       : "Cumulative queries executed since server startup. Sourced from Com_* status variables (MySQL). Resets on server restart."} />
-                  <StatCard label="Slow Queries" value={agentMetrics.dbEngine === 'postgres' ? agentSlowQueriesCount : agentMetrics.totalSlowQueries}
-                    color={(agentMetrics.dbEngine === 'postgres' ? agentSlowQueriesCount : agentMetrics.totalSlowQueries) > 0 ? 'text-orange-600' : 'text-[rgba(0,0,0,0.88)]'}
+                  {/* Postgres: the same number as the Slow Queries tab badge, so Overview and the tab
+                      can't disagree (they read 6 and 3 when the tab listed slow-log runs). */}
+                  <StatCard label="Slow Queries" value={agentMetrics.dbEngine === 'postgres' ? slowQueriesTabCount : agentMetrics.totalSlowQueries}
+                    color={(agentMetrics.dbEngine === 'postgres' ? slowQueriesTabCount : agentMetrics.totalSlowQueries) > 0 ? 'text-orange-600' : 'text-[rgba(0,0,0,0.88)]'}
                     tooltip={agentMetrics.dbEngine === 'postgres'
-                      ? "Queries averaging >10ms in pg_stat_statements. These are the same queries shown in the Slow Queries tab — patterns with high average execution time worth optimizing."
+                      ? "The entries in the Slow Queries tab: runs from the slow query log when it is published to CloudWatch Logs, otherwise query patterns averaging over 10 ms in pg_stat_statements."
                       : "Queries exceeding long_query_time threshold from MySQL Slow_queries counter. Enable slow_query_log to populate this."} />
                   {agentMetrics.dbSizeBytes != null && agentMetrics.dbSizeBytes > 0 && (
                     <StatCard label="DB Size" value={fmtBytes(agentMetrics.dbSizeBytes)}
                       tooltip="Total size of all databases on this server, including data and index files." />
                   )}
-                  {agentMetrics.innodbBufferPoolHitPct > 0 && (
+                  {/* Postgres sends its cache hit as cacheHitRatio (0-1, pg_stat_database); the InnoDB
+                      field is MySQL-only. Amber below 99% matches the Health tab's cache-hit finding. */}
+                  {agentMetrics.dbEngine === 'postgres' && (agentMetrics.cacheHitRatio ?? 0) > 0 && (
+                    <StatCard label="Cache Hit" value={`${round2((agentMetrics.cacheHitRatio ?? 0) * 100)}%`}
+                      color={(agentMetrics.cacheHitRatio ?? 0) < 0.99 ? 'text-amber-600' : 'text-green-600'}
+                      tooltip="Share of block reads served from shared_buffers instead of disk, across the whole server (pg_stat_database). Below 99% on a transactional database usually means shared_buffers or RAM is too small for the working set, or queries read more than they need." />
+                  )}
+                  {agentMetrics.dbEngine !== 'postgres' && agentMetrics.innodbBufferPoolHitPct > 0 && (
                     <StatCard label="Buffer Pool Hit" value={`${Math.round(agentMetrics.innodbBufferPoolHitPct)}%`}
                       color={agentMetrics.innodbBufferPoolHitPct < 90 ? 'text-orange-600' : 'text-green-600'}
                       tooltip="% of data reads served from RAM (InnoDB buffer pool) vs. disk. Below 90% means frequent disk I/O — increase innodb_buffer_pool_size to fit your working set in memory." />
@@ -5056,8 +5294,8 @@ export default function DbInstanceDetailDrawer({
                 {agentMetrics.maxConnections > 0 && (
                   <div className="mt-2 bg-[rgba(0,0,0,0.02)] rounded-lg p-3">
                     <div className="flex items-center justify-between text-xs mb-1.5">
-                      <Tip text="Current open connections as a percentage of max_connections. Above 60% = elevated (yellow zone), above 80% = critical (red zone) — risk of connection exhaustion." wide>
-                        <span className="text-[rgba(0,0,0,0.5)] font-medium">Connection Pool Usage</span>
+                      <Tip text="Open connections as a share of max_connections, the server's own limit (not an application pool). Above 60% is elevated (yellow zone), above 80% is critical (red zone): new connections start failing at 100%." wide>
+                        <span className="text-[rgba(0,0,0,0.5)] font-medium">Connections Used</span>
                       </Tip>
                       {(() => {
                         const pct = Math.round(agentMetrics.currentConnections / agentMetrics.maxConnections * 100);
@@ -5219,11 +5457,11 @@ export default function DbInstanceDetailDrawer({
                     </span>
                     <span className="flex items-center gap-1 text-[rgba(0,0,0,0.5)]">
                       <Icon icon="mdi:clock-outline" width={11} color="#9CA3AF" className="inline" />
-                      Avg: <strong className={`${round2(instanceAgentStats[0].avgTimeSeconds * 1000) > 100 ? 'text-orange-600' : 'text-[rgba(0,0,0,0.88)]'}`}>{round2(instanceAgentStats[0].avgTimeSeconds * 1000)}ms</strong>
+                      Avg: <strong className={`${round2(instanceAgentStats[0].avgTimeSeconds * 1000) > 100 ? 'text-orange-600' : 'text-[rgba(0,0,0,0.88)]'}`}>{fmtDurationMs(instanceAgentStats[0].avgTimeSeconds * 1000)}</strong>
                     </span>
                     <span className="flex items-center gap-1 text-[rgba(0,0,0,0.5)]">
                       <Icon icon="mdi:arrow-up" width={11} color="#9CA3AF" className="inline" />
-                      Max: <strong className="text-[rgba(0,0,0,0.88)]">{round2(instanceAgentStats[0].maxTimeSeconds * 1000)}ms</strong>
+                      Max: <strong className="text-[rgba(0,0,0,0.88)]">{fmtDurationMs(instanceAgentStats[0].maxTimeSeconds * 1000)}</strong>
                     </span>
                   </div>
                 </div>
@@ -5352,18 +5590,7 @@ export default function DbInstanceDetailDrawer({
                   {instance.source === 'rds' && timeseries !== null && instanceAgentTs ? ' · agent overlay' : ''}
                 </p>
               </div>
-              <div className="flex items-center gap-1 bg-[rgba(0,0,0,0.04)] rounded-xl p-0.5 shrink-0">
-                {([6, 24, 48, 168] as const).map(h => (
-                  <button key={h} onClick={() => setTsHours(h)}
-                    className={`px-2.5 py-1 text-[11px] font-medium rounded-lg transition-all duration-200 ${tsHours === h
-                      ? 'bg-[rgba(0,0,0,0.88)] text-white shadow-sm'
-                      : 'text-[rgba(0,0,0,0.5)] hover:text-[rgba(0,0,0,0.7)]'
-                      }`}>
-                    {h < 24 ? `${h}h` : h === 168 ? '7d' : `${h / 24}d`}
-                  </button>
-                ))}
-                {tsLoading && <Icon icon="mdi:loading" width={13} className="inline animate-spin text-[rgba(0,0,0,0.4)] mx-1" />}
-              </div>
+              <span className="text-[11px] text-[rgba(0,0,0,0.45)] shrink-0">{rangeLong(tsHours)}, set top right</span>
             </div>
 
             {/* ── CloudWatch charts (RDS only, when CloudWatch data is actually available) ── */}
@@ -5395,19 +5622,19 @@ export default function DbInstanceDetailDrawer({
                       </span>
                       {peakCpu && (
                         <span className="text-[rgba(0,0,0,0.7)]">
-                          CPU <span className="font-semibold text-[#0b8f5a]">{round2(peakCpu.v)}%</span>
+                          CPU <span className="font-semibold text-[rgba(0,0,0,0.88)]">{round2(peakCpu.v)}%</span>
                           <span className="text-[rgba(0,0,0,0.4)] ml-1">@ {fmtTime(peakCpu.ts)}</span>
                         </span>
                       )}
                       {peakConn && (
                         <span className="text-[rgba(0,0,0,0.7)]">
-                          Connections <span className="font-semibold text-sky-600">{Math.round(peakConn.v)}</span>
+                          Connections <span className="font-semibold text-[rgba(0,0,0,0.88)]">{Math.round(peakConn.v)}</span>
                           <span className="text-[rgba(0,0,0,0.4)] ml-1">@ {fmtTime(peakConn.ts)}</span>
                         </span>
                       )}
                       {peakRLat && (
                         <span className="text-[rgba(0,0,0,0.7)]">
-                          Read latency <span className="font-semibold text-[rgba(0,0,0,0.7)]">{round2(peakRLat.v)} ms</span>
+                          Read latency <span className="font-semibold text-[rgba(0,0,0,0.88)]">{round2(peakRLat.v)} ms</span>
                           <span className="text-[rgba(0,0,0,0.4)] ml-1">@ {fmtTime(peakRLat.ts)}</span>
                         </span>
                       )}
@@ -5415,18 +5642,18 @@ export default function DbInstanceDetailDrawer({
                   )}
 
                   <div className="grid grid-cols-2 gap-3">
-                    <PerfChart title="CPU Utilization" data={cpuData} color="#6366f1" unit="%" syncId="rds_perf" />
-                    <PerfChart title="Connections" data={connData} color="#0ea5e9" syncId="rds_perf" />
-                    <PerfChart title="Read IOPS" data={rIopsData} color="#10b981" unit="IOPS" syncId="rds_perf" />
-                    <PerfChart title="Write IOPS" data={wIopsData} color="#f59e0b" unit="IOPS" syncId="rds_perf" />
-                    <PerfChart title="Read Latency" data={rLatData} color="#8b5cf6" unit="ms" syncId="rds_perf" />
-                    <PerfChart title="Write Latency" data={wLatData} color="#ef4444" unit="ms" syncId="rds_perf" />
-                    <PerfChart title="Free Storage" data={storData} color="#14b8a6" unit="GB" syncId="rds_perf" />
-                    <PerfChart title="Freeable Memory" data={memData} color="#f97316" unit="MB" syncId="rds_perf" />
-                    <PerfChart title="Network In" data={netInData} color="#06b6d4" unit="MB/s" syncId="rds_perf" />
-                    <PerfChart title="Network Out" data={netOutData} color="#a78bfa" unit="MB/s" syncId="rds_perf" />
+                    <PerfChart title="CPU Utilization" data={cpuData} color={CHART_INK} unit="%" syncId="rds_perf" />
+                    <PerfChart title="Connections (avg)" data={connData} color={CHART_INK} syncId="rds_perf" decimals={0} />
+                    <PerfChart title="Read IOPS" data={rIopsData} color={CHART_INK} unit="IOPS" syncId="rds_perf" />
+                    <PerfChart title="Write IOPS" data={wIopsData} color={CHART_INK} unit="IOPS" syncId="rds_perf" />
+                    <PerfChart title="Read Latency" data={rLatData} color={CHART_INK} unit="ms" syncId="rds_perf" />
+                    <PerfChart title="Write Latency" data={wLatData} color={CHART_INK} unit="ms" syncId="rds_perf" />
+                    <PerfChart title="Free Storage" data={storData} color={CHART_INK} unit="GB" syncId="rds_perf" />
+                    <PerfChart title="Freeable Memory" data={memData} color={CHART_INK} unit="MB" syncId="rds_perf" />
+                    <PerfChart title="Network In" data={netInData} color={CHART_INK} unit="MB/s" syncId="rds_perf" />
+                    <PerfChart title="Network Out" data={netOutData} color={CHART_INK} unit="MB/s" syncId="rds_perf" />
                     {repData.length > 0 && (
-                      <PerfChart title="Replication Lag" data={repData} color="#a855f7" unit="s" syncId="rds_perf" />
+                      <PerfChart title="Replication Lag" data={repData} color={CHART_INK} unit="s" syncId="rds_perf" />
                     )}
                   </div>
                 </div>
@@ -5560,7 +5787,7 @@ export default function DbInstanceDetailDrawer({
                       Agent Metrics
                     </p>
                     <span className="px-2 py-0.5 rounded-full text-[10px] bg-[rgba(0,0,0,0.05)] text-[rgba(0,0,0,0.7)] border border-[rgba(0,0,0,0.1)] flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[rgba(0,0,0,0.03)]0 animate-pulse" /> Live · {snaps.length} snapshots
+                      <span className="w-1.5 h-1.5 rounded-full bg-[rgba(0,0,0,0.45)] animate-pulse" /> Live · {snaps.length} snapshots
                     </span>
                   </div>
 
@@ -5572,13 +5799,13 @@ export default function DbInstanceDetailDrawer({
                       </span>
                       {peakConn && (
                         <span className="text-[rgba(0,0,0,0.7)]">
-                          Connections <span className="font-semibold text-sky-600">{Math.round(peakConn.v)}</span>
+                          Connections <span className="font-semibold text-[rgba(0,0,0,0.88)]">{Math.round(peakConn.v)}</span>
                           <span className="text-[rgba(0,0,0,0.4)] ml-1">@ {fmtTime(peakConn.ts)}</span>
                         </span>
                       )}
                       {peakQps && (
                         <span className="text-[rgba(0,0,0,0.7)]">
-                          QPS spike <span className="font-semibold text-[#0b8f5a]">{round2(peakQps.v)}/s</span>
+                          QPS spike <span className="font-semibold text-[rgba(0,0,0,0.88)]">{round2(peakQps.v)}/s</span>
                           <span className="text-[rgba(0,0,0,0.4)] ml-1">@ {fmtTime(peakQps.ts)}</span>
                         </span>
                       )}
@@ -5586,26 +5813,26 @@ export default function DbInstanceDetailDrawer({
                   )}
 
                   <div className="grid grid-cols-2 gap-3">
-                    <PerfChart title="Active Connections" data={connData} color="#0ea5e9" domain={sharedDomain} syncId="agent_perf" />
-                    <PerfChart title="Connection Utilization" data={agentChartConnUtilPct(snaps)} color="#f43f5e" unit="%" domain={sharedDomain} syncId="agent_perf" />
+                    <PerfChart title="Open Connections" data={connData} color={CHART_INK} domain={sharedDomain} syncId="agent_perf" decimals={0} />
+                    <PerfChart title="Connection Utilization" data={agentChartConnUtilPct(snaps)} color={CHART_INK} unit="%" domain={sharedDomain} syncId="agent_perf" />
                     {!isPostgres && (
-                      <PerfChart title="Buffer Pool Hit %" data={agentChartDirect(snaps, 'bufferPoolHitPct')} color="#10b981" unit="%" domain={sharedDomain} syncId="agent_perf" />
+                      <PerfChart title="Buffer Pool Hit %" data={agentChartDirect(snaps, 'bufferPoolHitPct')} color={CHART_INK} unit="%" domain={sharedDomain} syncId="agent_perf" />
                     )}
-                    <PerfChart title="Query Throughput (QPS)" data={qpsData} color="#6366f1" unit="/s" domain={sharedDomain} syncId="agent_perf" />
+                    <PerfChart title="Query Throughput (QPS)" data={qpsData} color={CHART_INK} unit="/s" domain={sharedDomain} syncId="agent_perf" />
                     {isPostgres ? (
-                      <PerfChart title="Slow Query Patterns" data={agentChartDirect(snaps, 'totalSlowQueries')} color="#ef4444" unit=" patterns" domain={sharedDomain} syncId="agent_perf" />
+                      <PerfChart title="Slow Query Patterns" data={agentChartDirect(snaps, 'totalSlowQueries')} color={CHART_INK} unit=" patterns" domain={sharedDomain} syncId="agent_perf" />
                     ) : (
-                      <PerfChart title="Slow Query Rate" data={agentChartRate(snaps, 'totalSlowQueries')} color="#ef4444" unit="/s" domain={sharedDomain} syncId="agent_perf" />
+                      <PerfChart title="Slow Query Rate" data={agentChartRate(snaps, 'totalSlowQueries')} color={CHART_INK} unit="/s" domain={sharedDomain} syncId="agent_perf" />
                     )}
-                    <PerfChart title="SELECT/s" data={agentChartRate(snaps, 'comSelect')} color="#3b82f6" unit="/s" domain={sharedDomain} syncId="agent_perf" />
-                    <PerfChart title="INSERT/s" data={agentChartRate(snaps, 'comInsert')} color="#22c55e" unit="/s" domain={sharedDomain} syncId="agent_perf" />
-                    <PerfChart title="UPDATE/s" data={agentChartRate(snaps, 'comUpdate')} color="#f59e0b" unit="/s" domain={sharedDomain} syncId="agent_perf" />
-                    <PerfChart title="DELETE/s" data={agentChartRate(snaps, 'comDelete')} color="#f43f5e" unit="/s" domain={sharedDomain} syncId="agent_perf" />
-                    <PerfChart title="Active Threads" data={agentChartDirect(snaps, 'threadsRunning')} color="#a78bfa" domain={sharedDomain} syncId="agent_perf" />
+                    <PerfChart title="SELECT/s" data={agentChartRate(snaps, 'comSelect')} color={CHART_INK} unit="/s" domain={sharedDomain} syncId="agent_perf" />
+                    <PerfChart title="INSERT/s" data={agentChartRate(snaps, 'comInsert')} color={CHART_INK} unit="/s" domain={sharedDomain} syncId="agent_perf" />
+                    <PerfChart title="UPDATE/s" data={agentChartRate(snaps, 'comUpdate')} color={CHART_INK} unit="/s" domain={sharedDomain} syncId="agent_perf" />
+                    <PerfChart title="DELETE/s" data={agentChartRate(snaps, 'comDelete')} color={CHART_INK} unit="/s" domain={sharedDomain} syncId="agent_perf" />
+                    <PerfChart title="Active Threads" data={agentChartDirect(snaps, 'threadsRunning')} color={CHART_INK} domain={sharedDomain} syncId="agent_perf" />
                     {!isPostgres && (
-                      <PerfChart title="Row Lock Waits/s" data={agentChartRate(snaps, 'innodbRowLockWaits')} color="#fb923c" unit="/s" domain={sharedDomain} syncId="agent_perf" />
+                      <PerfChart title="Row Lock Waits/s" data={agentChartRate(snaps, 'innodbRowLockWaits')} color={CHART_INK} unit="/s" domain={sharedDomain} syncId="agent_perf" />
                     )}
-                    <PerfChart title="Deadlocks/s" data={agentChartRate(snaps, 'innodbDeadlocks')} color="#ef4444" unit="/s" domain={sharedDomain} syncId="agent_perf" />
+                    <PerfChart title="Deadlocks/s" data={agentChartRate(snaps, 'innodbDeadlocks')} color={CHART_INK} unit="/s" domain={sharedDomain} syncId="agent_perf" />
                   </div>
                 </div>
               );
@@ -5661,9 +5888,13 @@ export default function DbInstanceDetailDrawer({
                   <line x1="39" y1="4" x2="45" y2="10" stroke="currentColor" strokeWidth="1" strokeOpacity="0.5" />
                   <line x1="45" y1="4" x2="39" y2="10" stroke="currentColor" strokeWidth="1" strokeOpacity="0.5" />
                 </svg>
-                <p className="text-sm font-medium text-[rgba(0,0,0,0.4)]">No performance data</p>
-                <p className="text-[11px] text-[rgba(0,0,0,0.4)] text-center max-w-xs leading-relaxed">
-                  Connect the DB agent and wait for a few pushes — charts appear after 2+ snapshots are collected.
+                <p className="text-sm font-medium text-[rgba(0,0,0,0.6)]">No load history for {rangeLong(tsHours).toLowerCase()}</p>
+                <p className="text-[12px] text-[rgba(0,0,0,0.5)] text-center max-w-md leading-relaxed">
+                  {agentMetrics
+                    ? <>The agent last sent metrics {fmtAgo(agentMetrics.collectedAt)}, but no stored history came back for this range. Charts need two or more stored snapshots. If the agent has been running longer than this range, the server is not returning its history: contact XamOps support.</>
+                    : instance.source === 'rds'
+                      ? <>{metricSource} returned no data for this range, and no agent is connected. Connect the agent for connection and query load; charts appear after two pushes, about 10 minutes.</>
+                      : <>Connect the DB agent to see load over time. Charts appear after two pushes, about 10 minutes.</>}
                 </p>
               </div>
             )}
@@ -5676,12 +5907,24 @@ export default function DbInstanceDetailDrawer({
           </div>
         )}
 
+        {/* ── FIXES ── */}
+        {tab === 'fixes' && (
+          <FixesTab
+            fixes={fixes}
+            statuses={fixStatuses}
+            onSetStatus={setFixStatus}
+            selectedId={selectedFixId}
+            onSelect={setSelectedFixId}
+            sourcesNote={fixSourcesNote}
+          />
+        )}
+
         {/* ── SLOW QUERIES ── */}
         {tab === 'slowqueries' && (
           <SlowQueriesTab
             cloudwatchQueries={instanceSlowQueries}
-            agentQueries={instanceAgentStats}
-            isPostgres={agentMetrics?.dbEngine === 'postgres'}
+            agentQueries={[]}
+            isPostgres={/postgres/i.test(instance.rdsData?.engine ?? instance.engine ?? agentMetrics?.dbEngine ?? '')}
             cloudProvider={cloudProvider}
             unavailableReason={slowQueriesMessage}
           />
@@ -5689,12 +5932,14 @@ export default function DbInstanceDetailDrawer({
 
         {/* ── QUERY STATS (Agent) ── */}
         {tab === 'queries' && (
-          <QueryStatsTab
+          <QueriesView
             stats={instanceAgentStats}
-            engine={instance.engine ?? 'mysql'}
-            instanceId={instance.instanceId}
-            endpoint={instance.rdsData?.endpoint}
-            onExplain={setExplainTarget}
+            engine={instance.engine ?? agentMetrics?.dbEngine ?? 'postgres'}
+            findings={fixes}
+            onOpenFinding={id => openFix(id)}
+            totalQueries={agentMetrics?.totalQueries}
+            uptimeSeconds={agentMetrics?.uptime}
+            collectedAt={instanceAgentStats[0]?.collectedAt}
           />
         )}
 

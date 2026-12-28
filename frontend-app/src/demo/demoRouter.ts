@@ -1154,10 +1154,21 @@ function routeXamops(url: string, method = 'GET', body?: string): Response | nul
     return makeResponse(xamops.demoAgentQueryStats);
   if (url.includes('/api/dbops/') && url.includes('/agent-vacuum-stats'))
     return makeResponse(xamops.demoAgentVacuumStats);
+  if (url.includes('/api/dbops/') && url.includes('/agent-index-usage'))
+    return makeResponse(xamops.demoAgentIndexUsage);
+  if (url.includes('/api/dbops/') && url.includes('/agent-table-activity'))
+    return makeResponse(xamops.demoAgentTableActivity);
   if (url.includes('/api/dbops/') && url.includes('/agent-user-activity'))
     return makeResponse(xamops.demoAgentUserActivity);
+  // These three used to fall through ({} / []): Overview said "No CloudWatch metrics available"
+  // beside a full CloudWatch Performance tab, Security was empty, and Snapshots listed nothing
+  // while the summary card claimed snapshot waste.
   if (url.includes('/api/dbops/') && url.includes('/metrics'))
-    return makeResponse({});
+    return makeResponse(xamops.demoDbMetrics);
+  if (url.includes('/api/dbops/') && url.includes('/snapshots'))
+    return makeResponse(xamops.demoDbSnapshots);
+  if (url.includes('/api/dbops/') && url.includes('/security'))
+    return makeResponse(xamops.demoDbSecurityChecks);
   // Phase 2 console — health/access-graph/table-graph return OBJECTS, so they must precede the
   // `[]` catch-all below (an array where the view expects an object blanks the tab).
   if (url.includes('/api/dbops/') && url.includes('/console/health'))
