@@ -1,0 +1,20 @@
+{
+  "text": "[RECOVERED] *High CPU* (HIGH)\nHost: web-prod-1 (i-0abc1234def567890)\nCPU is back under 85%.\nhttps://live.xamops.com/xampulse/alerts",
+  "attachments": [
+    {
+      "color": "#12B76A",
+      "blocks": [
+        {"type": "header", "text": {"type": "plain_text", "text": "web-prod-1 (i-0abc1234def567890) — High CPU"}},
+        {"type": "section", "text": {"type": "mrkdwn", "text": "*RECOVERED* · CPU is back under 85%."}},
+        {"type": "section", "fields": [
+          {"type": "mrkdwn", "text": "*Severity*\nHIGH"},
+          {"type": "mrkdwn", "text": "*Account*\n7"},
+          {"type": "mrkdwn", "text": "*Host*\nweb-prod-1 (i-0abc1234def567890)"},
+          {"type": "mrkdwn", "text": "*Updated*\n2026-12-29 10:05 UTC"}
+        ]},
+        {"type": "context", "elements": [{"type": "mrkdwn", "text": "XamPulse"}]},
+        {"type": "section", "text": {"type": "mrkdwn", "text": "<https://live.xamops.com/xampulse/alerts|Open in XamOps>"}}
+      ]
+    }
+  ]
+}

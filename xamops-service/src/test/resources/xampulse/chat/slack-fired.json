@@ -1,0 +1,20 @@
+{
+  "text": "*High CPU* (HIGH)\nHost: web-prod-1 (i-0abc1234def567890)\nCPU averaged 92% for 5 minutes (threshold 85%).\nhttps://live.xamops.com/xampulse/alerts?incident=42",
+  "attachments": [
+    {
+      "color": "#D92D20",
+      "blocks": [
+        {"type": "header", "text": {"type": "plain_text", "text": "web-prod-1 (i-0abc1234def567890) — High CPU"}},
+        {"type": "section", "text": {"type": "mrkdwn", "text": "*FIRED* · CPU averaged 92% for 5 minutes (threshold 85%)."}},
+        {"type": "section", "fields": [
+          {"type": "mrkdwn", "text": "*Severity*\nHIGH"},
+          {"type": "mrkdwn", "text": "*Account*\n7"},
+          {"type": "mrkdwn", "text": "*Host*\nweb-prod-1 (i-0abc1234def567890)"},
+          {"type": "mrkdwn", "text": "*Opened*\n2026-12-29 10:05 UTC"}
+        ]},
+        {"type": "context", "elements": [{"type": "mrkdwn", "text": "XamPulse · incident #42"}]},
+        {"type": "section", "text": {"type": "mrkdwn", "text": "<https://live.xamops.com/xampulse/alerts?incident=42|Open in XamOps>"}}
+      ]
+    }
+  ]
+}

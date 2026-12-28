@@ -205,11 +205,17 @@ public class XamPulseAlertsController {
     @PreAuthorize(XamPulseRoles.ADMIN)
     public XpChannel createChannel(@AuthenticationPrincipal ClientUserDetails user, @Valid @RequestBody XpChannelInput body, HttpServletRequest http,
                                     @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
-        return once(user, "POST /alerts/channels", idempotencyKey, body, XpChannel.class, () -> {
+        // The signing secret is shown once: it stays out of the stored idempotency response, so a replay returns none.
+        java.util.concurrent.atomic.AtomicReference<String> secret = new java.util.concurrent.atomic.AtomicReference<>();
+        XpChannel stored = once(user, "POST /alerts/channels", idempotencyKey, body, XpChannel.class, () -> {
             XpChannel saved = channels.create(user, body);
             audit.record(user, saved.accountId(), "alerts.channel.create", "channel:" + saved.id() + ":" + saved.kind(), XamPulseControllerSupport.ip(http));
-            return saved;
+            secret.set(saved.signingSecret());
+            return saved.withoutSecret();
         });
+        return secret.get() == null ? stored
+                : new XpChannel(stored.id(), stored.accountId(), stored.kind(), stored.name(), stored.configured(), stored.summary(),
+                        stored.warning(), secret.get());
     }
 
     @PutMapping("/channels/{id}")

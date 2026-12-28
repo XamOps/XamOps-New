@@ -9,14 +9,19 @@ import com.xammer.cloud.xampulse.dto.XpChannelInput;
 import com.xammer.cloud.xampulse.exception.XamPulseException;
 import com.xammer.cloud.xampulse.repository.XpChannelRepository;
 import com.xammer.cloud.xampulse.service.alert.channel.ChannelConfig;
+import com.xammer.cloud.xampulse.service.alert.channel.ChannelUrlRules;
+import com.xammer.cloud.xampulse.service.alert.channel.DeliveryException;
 import com.xammer.cloud.xampulse.service.alert.channel.Notification;
 import com.xammer.cloud.xampulse.service.alert.channel.NotificationChannel;
 import com.xammer.cloud.xampulse.service.query.XamPulseAccessGuard;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,8 +37,9 @@ import java.util.stream.Collectors;
 @Service("xpChannelService")
 public class ChannelService {
 
-    static final Set<String> KINDS = Set.of("EMAIL", "SLACK", "TEAMS", "WEBHOOK");
+    static final Set<String> KINDS = Set.of("EMAIL", "SLACK", "TEAMS", "GOOGLE_CHAT", "WEBHOOK");
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s,;]{1,64}@[^@\\s,;]{1,255}$");
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final XpChannelRepository repo;
     private final XamPulseAccessGuard guard;
@@ -58,12 +64,22 @@ public class ChannelService {
     public com.xammer.cloud.xampulse.dto.XpChannel create(ClientUserDetails user, XpChannelInput in) {
         guard.require(user, in.accountId());
         ChannelConfig cfg = validate(in.kind(), in.config(), null);
+        String secret = "WEBHOOK".equals(in.kind()) ? newSecret() : null;
+        if (secret != null) {
+            cfg = new ChannelConfig(cfg.to(), cfg.url(), secret);
+        }
         XpChannel e = new XpChannel();
         e.setCloudAccountId(in.accountId());
         e.setKind(in.kind());
         e.setName(in.name());
         e.setConfigEnc(write(cfg));
-        return toDto(repo.save(e));
+        com.xammer.cloud.xampulse.dto.XpChannel dto = toDto(repo.save(e));
+        if (secret == null) {
+            return dto;
+        }
+        // Shown once: list, update and idempotent replays never carry it.
+        return new com.xammer.cloud.xampulse.dto.XpChannel(dto.id(), dto.accountId(), dto.kind(), dto.name(), dto.configured(),
+                dto.summary(), dto.warning(), secret);
     }
 
     public com.xammer.cloud.xampulse.dto.XpChannel update(ClientUserDetails user, Long id, XpChannelInput in) {
@@ -83,12 +99,20 @@ public class ChannelService {
         repo.deleteByIdAndCloudAccountId(e.getId(), e.getCloudAccountId());
     }
 
-    /** Sends a clearly-labelled test message and reports failure to the caller. */
+    /**
+     * Sends a clearly-labelled test message once and reports failure to the caller. Chat and webhook channels get a
+     * sample High CPU card, so the user sees what a real alert looks like.
+     */
     public void test(ClientUserDetails user, Long id) {
         XpChannel e = find(user, id);
+        Notification n = "EMAIL".equals(e.getKind())
+                ? new Notification("TEST", "XamPulse test notification",
+                        "This is a test message from XamPulse. No action is needed.", "LOW", e.getCloudAccountId(), null, null, null, Instant.now())
+                : new Notification("TEST", "High CPU",
+                        "CPU averaged 92% for 5 minutes (threshold 85%). This is a test from XamPulse; no action is needed.", "HIGH",
+                        e.getCloudAccountId(), "i-0123456789abcdef0", null, "/xampulse/alerts", Instant.now(), "web-prod-1");
         try {
-            sender(e.getKind()).send(read(e.getConfigEnc()), new Notification("TEST", "XamPulse test notification",
-                    "This is a test message from XamPulse. No action is needed.", "LOW", e.getCloudAccountId(), null, null, null, Instant.now()));
+            sender(e.getKind()).send(read(e.getConfigEnc()), n);
         } catch (Exception ex) {
             throw new XamPulseException("XP_INVALID_REQUEST", 400, "The test message could not be delivered: " + shortReason(ex));
         }
@@ -141,17 +165,29 @@ public class ChannelService {
             }
             return new ChannelConfig(to.stream().map(String::trim).toList(), null);
         }
-        String url = in.url() != null && !in.url().isBlank() ? in.url().trim() : (existing == null ? null : existing.url());
+        boolean supplied = in.url() != null && !in.url().isBlank();
+        String url = supplied ? in.url().trim() : (existing == null ? null : existing.url());
         if (url == null) {
             throw XamPulseException.invalid("A URL is required.");
         }
+        if (supplied) {
+            // Vendor rules apply to a newly supplied URL only; a stored URL keeps working as it did.
+            URI uri = urlGuard.validateSyntax(url);
+            ChannelUrlRules.requireAllowed(kind, uri);
+        }
         urlGuard.validate(url);
-        return new ChannelConfig(null, url);
+        return new ChannelConfig(null, url, existing == null ? null : existing.secret());
     }
 
     private String write(ChannelConfig cfg) {
         try {
-            return mapper.writeValueAsString(Map.of("to", cfg.to() == null ? List.of() : cfg.to(), "url", cfg.url() == null ? "" : cfg.url()));
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("to", cfg.to() == null ? List.of() : cfg.to());
+            m.put("url", cfg.url() == null ? "" : cfg.url());
+            if (cfg.secret() != null) {
+                m.put("secret", cfg.secret());
+            }
+            return mapper.writeValueAsString(m);
         } catch (JsonProcessingException e) {
             throw XamPulseException.invalid("Invalid channel settings.");
         }
@@ -167,15 +203,18 @@ public class ChannelService {
                 l.forEach(x -> to.add(String.valueOf(x)));
             }
             Object u = m.get("url");
-            return new ChannelConfig(to, u == null || String.valueOf(u).isEmpty() ? null : String.valueOf(u));
+            Object secret = m.get("secret");
+            return new ChannelConfig(to, u == null || String.valueOf(u).isEmpty() ? null : String.valueOf(u),
+                    secret == null || String.valueOf(secret).isEmpty() ? null : String.valueOf(secret));
         } catch (JsonProcessingException | RuntimeException e) {
             throw new IllegalStateException("Channel settings could not be read");
         }
     }
 
     private com.xammer.cloud.xampulse.dto.XpChannel toDto(XpChannel c) {
+        ChannelConfig cfg = read(c.getConfigEnc());
         return new com.xammer.cloud.xampulse.dto.XpChannel(c.getId(), c.getCloudAccountId(), c.getKind(), c.getName(), true,
-                mask(c.getKind(), read(c.getConfigEnc())));
+                mask(c.getKind(), cfg), ChannelUrlRules.notice(c.getKind(), cfg.url()), null);
     }
 
     /** "hooks.slack.com/…/••••" or "a***@example.com (+1)". */
@@ -193,9 +232,31 @@ public class ChannelService {
         }
     }
 
+    private static String newSecret() {
+        byte[] b = new byte[32];
+        RANDOM.nextBytes(b);
+        return HexFormat.of().formatHex(b);
+    }
+
     private static String shortReason(Exception e) {
         if (e instanceof XamPulseException x) {
             return x.getMessage();
+        }
+        if (e instanceof DeliveryException d && d.reason() != null) {
+            String r = d.reason();
+            if ("HTTP_429".equals(r)) {
+                return "the destination is rate limiting, try again in a minute";
+            }
+            if ("SLACK_channel_is_archived".equals(r)) {
+                return "the Slack channel is archived";
+            }
+            if (r.startsWith("SLACK_")) {
+                return "Slack answered " + r.substring("SLACK_".length());
+            }
+            if (r.startsWith("HTTP_")) {
+                return "the destination answered HTTP " + r.substring("HTTP_".length());
+            }
+            return r;
         }
         return e.getClass().getSimpleName();
     }

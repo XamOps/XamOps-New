@@ -1,0 +1,25 @@
+{
+  "text": "[ACKED] *High CPU* (HIGH)\nHost: web-prod-1 (i-0abc1234def567890)\nalice acknowledged the incident\n<https://live.xamops.com/xampulse/alerts?incident=42|Open in XamOps>",
+  "thread": {"threadKey": "xamops-incident-42"},
+  "cardsV2": [
+    {
+      "cardId": "xamops-incident-42",
+      "card": {
+        "header": {"title": "web-prod-1 (i-0abc1234def567890) — High CPU", "subtitle": "ACKED · HIGH"},
+        "sections": [
+          {"widgets": [
+            {"decoratedText": {"topLabel": "Status", "text": "<font color=\"#667085\">ACKED</font>"}},
+            {"decoratedText": {"topLabel": "Severity", "text": "HIGH"}},
+            {"decoratedText": {"topLabel": "Account", "text": "7"}},
+            {"decoratedText": {"topLabel": "Host", "text": "web-prod-1 (i-0abc1234def567890)"}},
+            {"decoratedText": {"topLabel": "Updated", "text": "2026-12-29 10:05 UTC"}},
+            {"textParagraph": {"text": "alice acknowledged the incident"}},
+            {"buttonList": {"buttons": [
+              {"text": "Open in XamOps", "onClick": {"openLink": {"url": "https://live.xamops.com/xampulse/alerts?incident=42"}}}
+            ]}}
+          ]}
+        ]
+      }
+    }
+  ]
+}

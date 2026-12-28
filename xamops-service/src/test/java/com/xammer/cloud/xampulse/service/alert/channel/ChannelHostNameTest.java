@@ -5,12 +5,15 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /** Slack, Teams and webhooks name the host the same way the email does: "Name (instance-id)". */
 class ChannelHostNameTest {
@@ -22,8 +25,14 @@ class ChannelHostNameTest {
     private final ChannelConfig config = new ChannelConfig(null, URL);
 
     @BeforeEach
-    void setUp() {
-        http = mock(OutboundHttp.class);
+    void setUp() throws Exception {
+        http = okHttp();
+    }
+
+    private static OutboundHttp okHttp() throws Exception {
+        OutboundHttp h = mock(OutboundHttp.class);
+        when(h.send(any(), any(), any())).thenReturn(new OutboundHttp.Response(200, null, "ok"));
+        return h;
     }
 
     @Test
@@ -39,10 +48,10 @@ class ChannelHostNameTest {
         new SlackChannel(http).send(config, EmailChannelTest.alert(ID, null, "High CPU on " + ID));
         assertThat(text(posted())).contains("\nHost: " + ID + "\n");
 
-        OutboundHttp other = mock(OutboundHttp.class);
+        OutboundHttp other = okHttp();
         new SlackChannel(other).send(config, EmailChannelTest.alert("checkout-service", null, "Error rate"));
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
-        verify(other).postJson(eq(URL), payload.capture());
+        verify(other).send(eq(URL), payload.capture(), any());
         assertThat(text(payload.getValue())).doesNotContain("Host:");
     }
 
@@ -50,14 +59,30 @@ class ChannelHostNameTest {
     void slack_escapesMarkupInTheName() throws Exception {
         new SlackChannel(http).send(config, EmailChannelTest.alert(ID, "<!channel> & co", "High CPU"));
 
-        assertThat(text(posted())).contains("Host: &lt;!channel&gt; &amp; co (" + ID + ")");
+        Object payload = posted();
+        assertThat(text(payload)).contains("Host: &lt;!channel&gt; &amp; co (" + ID + ")");
+        Map<?, ?> attachment = (Map<?, ?>) ((List<?>) ((Map<?, ?>) payload).get("attachments")).get(0);
+        List<?> blocks = (List<?>) attachment.get("blocks");
+        // The header is plain_text, which Slack never reads as markup; the mrkdwn fields are escaped.
+        Map<?, ?> header = (Map<?, ?>) ((Map<?, ?>) blocks.get(0)).get("text");
+        assertThat(header.get("type")).isEqualTo("plain_text");
+        assertThat(header.get("text")).isEqualTo("<!channel> & co (" + ID + ") \u2014 High CPU");
+        List<?> fields = (List<?>) ((Map<?, ?>) blocks.get(2)).get("fields");
+        assertThat(fields).anySatisfy(f -> assertThat(((Map<?, ?>) f).get("text"))
+                .isEqualTo("*Host*\n&lt;!channel&gt; &amp; co (" + ID + ")"));
+        assertThat(fields.toString()).doesNotContain("<!channel>");
     }
 
     @Test
     void teams_addsHostLineWithNameAndId() throws Exception {
         new TeamsChannel(http).send(config, EmailChannelTest.alert(ID, "web-prod-1", "Load averaged 9.2."));
 
-        assertThat(text(posted())).isEqualTo("Host: web-prod-1 (" + ID + ")\n\nLoad averaged 9.2.\n\n/xampulse/alerts?incident=42");
+        Map<?, ?> attachment = (Map<?, ?>) ((List<?>) ((Map<?, ?>) posted()).get("attachments")).get(0);
+        List<?> body = (List<?>) ((Map<?, ?>) attachment.get("content")).get("body");
+        assertThat(((Map<?, ?>) body.get(2)).get("text")).isEqualTo("Load averaged 9.2.");
+        List<Object> facts = new java.util.ArrayList<>((List<?>) ((Map<?, ?>) body.get(3)).get("facts"));
+        // Teams markdown: parentheses are escaped so user text can never form a link.
+        assertThat(facts).contains(Map.of("title", "Host", "value", "web-prod-1 \\(" + ID + "\\)"));
     }
 
     @Test
@@ -89,7 +114,7 @@ class ChannelHostNameTest {
 
     private Object posted() throws Exception {
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
-        verify(http).postJson(eq(URL), payload.capture());
+        verify(http).send(eq(URL), payload.capture(), any());
         return payload.getValue();
     }
 

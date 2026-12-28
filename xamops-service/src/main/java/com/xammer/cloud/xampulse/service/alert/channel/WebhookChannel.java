@@ -5,6 +5,10 @@ import org.springframework.stereotype.Component;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * Generic JSON webhook. When the channel has a signing secret, each request carries
+ * {@code X-XamOps-Signature: sha256=<HMAC-SHA256 of the raw body>} so the receiver can verify it came from XamOps.
+ */
 @Component("xpWebhookChannel")
 public class WebhookChannel implements NotificationChannel {
 
@@ -33,6 +37,6 @@ public class WebhookChannel implements NotificationChannel {
         body.put("incidentId", n.incidentId());
         body.put("link", n.deepLink());
         body.put("at", n.at() == null ? null : n.at().toString());
-        http.postJson(config.url(), body);
+        DeliveryErrors.check(kind(), http.send(config.url(), body, config.secret()));
     }
 }
