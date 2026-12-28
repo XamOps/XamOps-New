@@ -7,7 +7,8 @@
    - Inter for words, mono for what a machine wrote (ids, images, times, counts), small uppercase tracked labels;
    - hover and focus are 150ms colour changes. */
 
-.xp-ct { display: grid; gap: 20px; min-width: 0; }
+/* One column that never grows past the page: a wide table or chart scrolls inside its own panel. */
+.xp-ct { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
 
 /* ---------- panel ---------- */
 .xp-ct-panel { position: relative; min-width: 0; background: var(--xp-surface); border: 1px solid var(--xp-edge); border-radius: var(--xp-radius); }
