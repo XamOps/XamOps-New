@@ -6,7 +6,7 @@ import { useHosts, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { BarMeter, Card, DemoPill, EmptyState, PageHead, SkeletonBlock, StatusPill, TonePill } from '../../components/XamPulse/ui/ui';
 import { FleetHoneycomb, Sparkline } from '../../components/XamPulse/charts/Visuals';
-import { xamPulseHostPath } from '../../constants/xampulseTabs';
+import { xamPulseHostPath, xamPulsePath } from '../../constants/xampulseTabs';
 import { formatAgo, formatRate } from '../../utils/xampulse/format';
 import type { XpHealth, XpHostRow } from '../../types/xampulse';
 import { DISK_STATUS, diskLine } from '../../utils/xampulse/disk';
@@ -100,7 +100,8 @@ const HostsTab: React.FC = () => {
       {(result) => {
         const start = result.total === 0 ? 0 : result.page * result.size + 1;
         const end = Math.min(result.total, (result.page + 1) * result.size);
-        if (!result.items.length) return <Card><EmptyState title={term || health ? 'No hosts match these filters' : 'No hosts are reporting yet'} body={term || health ? 'Clear a filter or try another search.' : 'Check the enrollment and reporting funnel in Setup.'} /></Card>;
+        if (!result.items.length) return <Card><EmptyState title={term || health ? 'No hosts match these filters' : 'No hosts are reporting yet'} body={term || health ? 'Clear a filter or try another search.' : 'Check the enrollment and reporting funnel in Setup.'}
+          action={term || health ? undefined : <Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulsePath('setup', '?view=agents'))}>Check agents in Setup</Link>} /></Card>;
         const pager = <nav className="xp-pagination" aria-label="Host pages"><span className="xp-status-line" style={{ marginRight: 6 }} role="status">Showing {start}–{end} of {result.total.toLocaleString()} hosts · metrics reflect the latest 15-minute host window</span><button type="button" className="xp-btn" disabled={result.page === 0} onClick={() => setPage(result.page - 1)}>Previous</button><span>Page {result.page + 1} of {Math.max(1, Math.ceil(result.total / result.size))}</span><button type="button" className="xp-btn" disabled={end >= result.total} onClick={() => setPage(result.page + 1)}>Next</button></nav>;
         return <>
           {view === 'map' ? <Card title="Fleet map" id="xp-hmap" actions={<span className="xp-hint">Current result page</span>}><FleetHoneycomb tiles={result.items.map((row) => ({ accountId: row.accountId, instanceId: row.instanceId, name: row.name, health: row.health, score: row.score, cpuPct: row.cpuPct, memPct: row.memPct }))} hrefFor={(tile) => ctx.link(xamPulseHostPath(tile.instanceId, tile.accountId))} /></Card> :

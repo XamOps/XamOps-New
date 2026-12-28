@@ -30,7 +30,7 @@ import { compareLabel, compareOffsetSec } from '../../utils/xampulse/compare';
 import { LogActivity, Sparkline } from '../../components/XamPulse/charts/Visuals';
 import { formatAgo, formatBytes, formatClock, formatPct, formatRate } from '../../utils/xampulse/format';
 import { cpuVerdict } from '../../utils/xampulse/cpuVerdict';
-import { requestedXpAccount, xamPulseApmHostsPath, xamPulseContainerPath } from '../../constants/xampulseTabs';
+import { requestedXpAccount, xamPulseApmHostsPath, xamPulseContainerPath, xamPulsePath } from '../../constants/xampulseTabs';
 import type { XpChange, XpHostSummary, XpLane, XpScope } from '../../types/xampulse';
 import { isAzureHost } from '../../utils/xampulse/hostIds';
 
@@ -568,7 +568,7 @@ const HostPage: React.FC = () => {
         </div>
       </div>
 
-      {accountId === undefined && !accounts.isLoading && <Card><EmptyState title="Choose the host's account" body="This resource link is missing a valid authorized account. Return to Hosts and open it again." /></Card>}
+      {accountId === undefined && !accounts.isLoading && <Card><EmptyState title="Choose the host's account" body="This resource link is missing a valid authorized account. Return to Hosts and open it again." action={<Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulsePath('hosts'))}>All hosts</Link>} /></Card>}
       {accountId !== undefined && !notFound && <ThrottleRadar q={limits} />}
 
       <div className="xp-seg xp-host__nav" role="tablist" aria-label="Host sections">
@@ -583,7 +583,8 @@ const HostPage: React.FC = () => {
         {accountId === undefined && accounts.isLoading && <SkeletonBlock height={200} label="Loading accounts" />}
         {summary.isLoading && <><SkeletonBlock height={90} /><SkeletonBlock height={190} /></>}
         {notFound && azure && <Card><EmptyState title="No XamPulse agent reports from this VM"
-          body="Add the VM in Setup and run the install command to get OS, process and log data." /></Card>}
+          body="Add the VM in Setup and run the install command to get OS, process and log data."
+          action={<Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulsePath('setup', '?view=agents'))}>Check agents in Setup</Link>} /></Card>}
         {notFound && !azure && (
           section === 'aws' && accountId !== undefined
             ? <AwsPanel accountId={accountId} instanceId={instanceId} />

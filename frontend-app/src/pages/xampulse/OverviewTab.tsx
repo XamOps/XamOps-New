@@ -6,7 +6,7 @@ import { useEvents, useOverview, useXpAccounts } from '../../hooks/xampulse/useX
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { Card, Drawer, EmptyState, KpiTile, LoadingGrid, PageHead, SkeletonBlock, StatusPill, TonePill } from '../../components/XamPulse/ui/ui';
 import { formatAgo, formatBytes, formatCount, formatDateTime, formatPct } from '../../utils/xampulse/format';
-import { XP_ACCOUNT_PARAM, xamPulseHostPath } from '../../constants/xampulseTabs';
+import { XP_ACCOUNT_PARAM, xamPulseHostPath, xamPulsePath } from '../../constants/xampulseTabs';
 import type { XpAttentionItem, XpEvent, XpHealth, XpOverview } from '../../types/xampulse';
 import { isAzureHost } from '../../utils/xampulse/hostIds';
 
@@ -138,7 +138,8 @@ export const AttentionFeed: React.FC<{ items: XpAttentionItem[]; accountName: (i
   const [panel, setPanel] = useState(false);
   // Stable, so the drawer's focus trap does not re-run (and move focus) each time the overview refetches.
   const close = useCallback(() => setPanel(false), []);
-  if (!items.length) return <EmptyState title="Nothing needs attention" body="No returned finding is currently prioritized for this selection." />;
+  const ctx = useViewContext();
+  if (!items.length) return <EmptyState title="Nothing needs attention" body="No returned finding is currently prioritized for this selection." action={<Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulsePath('alerts', '?view=rules'))}>Review alert rules</Link>} />;
   const shown = items.slice(0, ATTENTION_PREVIEW);
   return (
     <>
@@ -171,7 +172,7 @@ const Changed: React.FC<{ accountName: (id: number) => string }> = ({ accountNam
     <Card title="What changed" id="xp-changed" actions={<span className="xp-eyebrow">Selected range</span>}>
       <QueryBoundary query={events} skeleton={<SkeletonBlock height={180} label="Loading recent changes" />}>
         {(list) => {
-          if (!list.length) return <EmptyState title="No recorded changes" body="No deploy, state, agent, alert, anomaly or configuration events were returned in this range." />;
+          if (!list.length) return <EmptyState title="No recorded changes" body="No deploy, state, agent, alert, anomaly or configuration events were returned in this range. Widen the time range in the top bar to look further back." />;
           const sorted = list.slice().sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts));
           const pages = Math.ceil(sorted.length / CHANGES_PER_PAGE);
           const current = Math.min(page, pages - 1);
@@ -214,7 +215,7 @@ const FleetWhere: React.FC<{ overview: XpOverview; accountName: (id: number) => 
   const ctx = useViewContext();
   const counts = Object.fromEntries(HEALTH_ORDER.map((health) => [health, overview.tiles.filter((tile) => tile.health === health).length])) as Record<XpHealth, number>;
   const ranked = overview.tiles.slice().sort((a, b) => HEALTH_ORDER.indexOf(a.health) - HEALTH_ORDER.indexOf(b.health) || (a.score ?? 101) - (b.score ?? 101));
-  if (!ranked.length) return <Card title="Where"><EmptyState title="No hosts yet" body="Hosts appear after telemetry starts reporting." /></Card>;
+  if (!ranked.length) return <Card title="Where"><EmptyState title="No hosts yet" body="Hosts appear after telemetry starts reporting." action={<Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulsePath('setup'))}>Connect hosts in Setup</Link>} /></Card>;
   return (
     <Card title="Where to look" id="xp-where" actions={<Link className="xp-btn xp-btn--sm" to={ctx.link('/xampulse/hosts')}>Open all hosts</Link>}>
       <div className="xp-health-distribution" aria-label="Fleet health distribution">

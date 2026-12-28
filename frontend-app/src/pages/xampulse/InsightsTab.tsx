@@ -5,7 +5,7 @@ import { useForecasts, useInsights } from '../../hooks/xampulse/useXamPulseQueri
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { Card, EmptyState, SkeletonBlock, PageHead, TonePill } from '../../components/XamPulse/ui/ui';
 import { ForecastFan } from '../../components/XamPulse/charts/Visuals';
-import { XP_ACCOUNT_PARAM, xamPulseHostPath } from '../../constants/xampulseTabs';
+import { XP_ACCOUNT_PARAM, xamPulseHostPath, xamPulsePath } from '../../constants/xampulseTabs';
 import { formatAgo, formatBytes, formatUsd } from '../../utils/xampulse/format';
 import type { XpInsight, XpUsage } from '../../types/xampulse';
 
@@ -100,7 +100,7 @@ const InsightsTab: React.FC = () => {
         <Card title="What we noticed" id="xp-feed">
           <QueryBoundary query={feed} skeleton={<SkeletonBlock height={240} />}>
             {(list) => {
-              if (list.length === 0) return <EmptyState title="Still learning your normal" body="Insights need about a week of data to be reliable. Until then, check Mission Control." />;
+              if (list.length === 0) return <EmptyState title="Still learning your normal" body="Insights need about a week of data to be reliable. Until then, check Mission Control." action={<Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulsePath('overview'))}>Open Mission Control</Link>} />;
               const sorted = list.slice().sort((a, b) => SEV_RANK[a.severity] - SEV_RANK[b.severity]);
               const p = paginate(sorted, feedPage, INSIGHTS_PER_PAGE);
               return (<>

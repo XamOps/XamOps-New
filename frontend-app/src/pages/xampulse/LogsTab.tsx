@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { XpApiError } from '../../api/xampulseErrors';
 import { xampulseApi, isXpDemo } from '../../api/xampulseApi';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
+import { xamPulsePath } from '../../constants/xampulseTabs';
 import { useHostNames, useLogFacets, useLogHistogram, useLogNoise, useLogPatterns, useLogSearch } from '../../hooks/xampulse/useXamPulseQueries';
 import { useLogTail } from '../../hooks/xampulse/useLogTail';
 import { setPrefs, usePrefs } from '../../hooks/xampulse/prefs';
@@ -170,7 +172,8 @@ const LogsTab: React.FC = () => {
                     {searchMeta.parsed?.normalised && searchMeta.parsed.normalised !== ctx.q.trim() ? ` · searched as ${searchMeta.parsed.normalised}` : ''}
                   </div>
                   {searchRows.length === 0
-                    ? <Card><EmptyState title="No log lines match" body={ctx.q ? 'Loosen the filter or widen the time range.' : 'No logs arrived in this range. Check your log sources in Setup.'} /></Card>
+                    ? <Card><EmptyState title="No log lines match" body={ctx.q ? 'Loosen the filter or widen the time range.' : 'No logs arrived in this range. Check your log sources in Setup.'}
+                      action={ctx.q ? undefined : <Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulsePath('setup', '?view=sources'))}>Check log sources</Link>} /></Card>
                     : <VirtualLogList rows={searchRows} selectedId={selected?.id} onSelect={setSelected} wrap={prefs.logWrap} fold={prefs.logFold} hostNames={hostNames.data} label="Log lines" onNearEnd={() => { if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage(); }} />}
                 </>
               )}

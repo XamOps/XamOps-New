@@ -1,8 +1,9 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { inPageState } from '../../utils/inPageNavigation';
 import { Boxes, Eye, Radar, Server, ServerOff, Waypoints } from 'lucide-react';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
+import { xamPulsePath } from '../../constants/xampulseTabs';
 import { useInfrastructure, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { Card, EmptyState, KpiTile, PageHead, SkeletonBlock, StatusPill, VisibilityBadge } from '../../components/XamPulse/ui/ui';
@@ -198,7 +199,7 @@ const InfrastructureTab: React.FC = () => {
       <QueryBoundary query={query} skeleton={<><SkeletonBlock height={96} label="Loading infrastructure" /><SkeletonBlock height={320} /></>}>
         {(x) => {
           if (!x.resources.length) {
-            return <Card><EmptyState icon={Boxes} title="No infrastructure found yet" body="XamOps reads your AWS resources from AWS Resource Explorer; they appear here after the first inventory sync. Hosts with the XamPulse agent appear as soon as they report." /></Card>;
+            return <Card><EmptyState icon={Boxes} title="No infrastructure found yet" body="XamOps reads your AWS resources from AWS Resource Explorer; they appear here after the first inventory sync. Hosts with the XamPulse agent appear as soon as they report." action={<Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulsePath('setup'))}>Open Setup</Link>} /></Card>;
           }
           const oldest = Object.values(x.inventoryAsOf).map((t) => Date.parse(t)).sort()[0];
           const staleInventory = oldest !== undefined && Date.now() - oldest > 24 * 3_600_000;

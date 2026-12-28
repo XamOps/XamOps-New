@@ -15,7 +15,7 @@ import { defaultRecipients, emailChannelIds, recipientCount, recipientSummary, s
 import { useAuth } from '../../contexts/AuthContext';
 import { useOptionalAccounts } from '../../contexts/AccountContext';
 import { useIsXpAdmin } from '../../components/XamPulse/shell/useXamTabAccess';
-import { xamPulseHostPath, xamPulseServicePath } from '../../constants/xampulseTabs';
+import { xamPulseHostPath, xamPulsePath, xamPulseServicePath } from '../../constants/xampulseTabs';
 import { canOpenSreIncidents, RESPOND_INCIDENTS_TITLE, SRE_INCIDENTS_PATH } from '../../constants/xampulseNav';
 import { useXamTabAccess as useSidebarTabAccess } from '../../contexts/XamTabAccessContext';
 
@@ -130,7 +130,7 @@ export const IncidentsView: React.FC = () => {
             {act.error && <ErrorState error={act.error} compact />}
             {pageItems.length > 0
               ? <div className="xp-grid">{pageItems.map(renderIncident)}</div>
-              : !linkedOutsidePage && <Card><EmptyState title="No incidents" body="Related alerts are grouped into incidents. These accounts have none." /></Card>}
+              : !linkedOutsidePage && <Card><EmptyState title="No incidents" body="Related alerts are grouped into incidents. These accounts have none." action={<Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulsePath('alerts', '?view=rules'))}>Review alert rules</Link>} /></Card>}
             {page.total > 0 && <nav className="xp-pagination" aria-label="Incident pages">
               <span className="xp-pagination__range" role="status">Showing {start}–{end} of {page.total.toLocaleString()} incidents</span>
               <button type="button" className="xp-btn xp-btn--sm" disabled={page.page === 0} onClick={() => setPageNumber(page.page - 1)}>Previous</button>

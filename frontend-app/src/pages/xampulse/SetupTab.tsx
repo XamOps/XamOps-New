@@ -319,7 +319,7 @@ const AuditView: React.FC<{ accountId: number; admin: boolean }> = ({ accountId,
   if (!admin) return <Card><p className="xp-muted" style={{ margin: 0 }}>The audit log is visible to administrators.</p></Card>;
   return (
     <QueryBoundary query={q} skeleton={<SkeletonBlock height={200} />}>
-      {(page) => page.items.length === 0 ? <Card><EmptyState title="No audit entries yet" /></Card> : <>
+      {(page) => page.items.length === 0 ? <Card><EmptyState title="No audit entries yet" body="Changes to sources, agents and alert rules are recorded here." /></Card> : <>
         <div className="xp-table-wrap"><table className="xp-table"><caption className="xp-sr">Audit log</caption>
           <thead><tr><th scope="col">When</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">User</th><th scope="col">Account</th><th scope="col">IP</th></tr></thead>
           <tbody>{page.items.map((a) => <tr key={`${a.ts}-${a.action}`}><td>{formatDateTime(a.ts)}</td><td>{a.action}</td><td>{a.target ?? '—'}</td><td>{a.userId}</td><td>{a.accountId ?? '—'}</td><td className="xp-mono">{a.ip ?? '—'}</td></tr>)}</tbody>

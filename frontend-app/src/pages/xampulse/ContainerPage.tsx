@@ -15,7 +15,7 @@ import { ConnectionsCard } from '../../components/XamPulse/hosts/ConnectionsCard
 import { evidenceLabel, formatEvidence } from '../../components/XamPulse/hosts/ThrottleRadar';
 import { ChangeList, changeMarkers } from '../../components/XamPulse/hosts/ChangeList';
 import { TimeSeriesChart, type ChartSeries } from '../../components/XamPulse/charts/TimeSeriesChart';
-import { requestedXpAccount, xamPulseHostPath } from '../../constants/xampulseTabs';
+import { requestedXpAccount, xamPulseHostPath, xamPulsePath } from '../../constants/xampulseTabs';
 import { formatAgo, formatBytes, formatClock, formatRate } from '../../utils/xampulse/format';
 import { containerVerdict, containerVitals, formatCorePct, memoryLimitState, type ContainerIssue, type ContainerVerdict, type ContainerVital } from '../../utils/xampulse/containerVerdict';
 import { containerLogQuery, severityTotals, type SeverityFilter } from '../../utils/xampulse/containerLogs';
@@ -50,10 +50,10 @@ const ContainerPage: React.FC = () => {
   return (
     <div className="xp-ct">
       <Head name={name} instanceId={instanceId} accountId={accountId} />
-      {accountId === undefined && !accounts.isLoading && <section className="xp-ct-panel"><EmptyState title="Choose the container's account" body="This resource link is missing a valid authorized account. Return to Containers and open it again." /></section>}
+      {accountId === undefined && !accounts.isLoading && <section className="xp-ct-panel"><EmptyState title="Choose the container's account" body="This resource link is missing a valid authorized account. Return to Containers and open it again." action={<Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulsePath('containers'))}>All containers</Link>} /></section>}
       {(q.isLoading || (accountId === undefined && accounts.isLoading)) && <><SkeletonBlock height={120} label="Loading container" /><SkeletonBlock height={84} /><SkeletonBlock height={260} /></>}
       {q.error && (q.error.status === 404
-        ? <section className="xp-ct-panel"><EmptyState icon={Box} title={`No data for container ${name} on this host`} body="It did not report in this range, or Docker metrics are not enabled for the host (Setup)." /></section>
+        ? <section className="xp-ct-panel"><EmptyState icon={Box} title={`No data for container ${name} on this host`} body="It did not report in this range, or Docker metrics are not enabled for the host (Setup)." action={<Link className="xp-btn xp-btn--sm" to={ctx.link(xamPulsePath('setup'))}>Open Setup</Link>} /></section>
         : <ErrorState error={q.error} onRetry={() => { void q.refetch(); }} />)}
     </div>
   );
