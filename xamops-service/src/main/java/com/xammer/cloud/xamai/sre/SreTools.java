@@ -1,8 +1,11 @@
 package com.xammer.cloud.xamai.sre;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xammer.cloud.security.ClientUserDetails;
 import com.xammer.cloud.xamai.core.AgentTool;
 import com.xammer.cloud.xamai.core.ToolBox;
+import com.xammer.cloud.xamai.knowledge.IncidentKnowledgeSource;
+import com.xammer.cloud.xamai.knowledge.KnowledgeService;
 import com.xammer.cloud.xamai.spi.GroundingPassage;
 import com.xammer.cloud.xamai.spi.GroundingProvider;
 import com.xammer.cloud.xampulse.domain.XpIncident;
@@ -22,6 +25,7 @@ import com.xammer.cloud.xampulse.service.query.MetricQueryService;
 import com.xammer.cloud.xampulse.service.query.QueryScope;
 import com.xammer.cloud.xampulse.service.query.QueryScopeFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.domain.PageRequest;
@@ -35,6 +39,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -97,10 +102,10 @@ public class SreTools {
     }
 
     /** Approved causes and fixes of earlier incidents (the knowledge base); absent when it is not wired. */
-    private com.xammer.cloud.xamai.knowledge.IncidentKnowledgeSource knowledge;
+    private IncidentKnowledgeSource knowledge;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setKnowledge(com.xammer.cloud.xamai.knowledge.IncidentKnowledgeSource knowledge) {
+    @Autowired(required = false)
+    public void setKnowledge(IncidentKnowledgeSource knowledge) {
         this.knowledge = knowledge;
     }
 
@@ -172,7 +177,7 @@ public class SreTools {
                     "Approved causes and fixes from earlier incidents on this account that match this one, with why each "
                             + "matched. Use them as leads; confirm with the data.",
                     schema(Map.of()),
-                    (u, a) -> json(seenBefore(incident))));
+                    (u, a) -> json(seenBefore(incident, u))));
         }
 
         return ToolBox.of(tools);
@@ -291,9 +296,16 @@ public class SreTools {
         return out;
     }
 
-    /** Approved matches on the incident's own stored account only; times as text. */
-    List<Map<String, Object>> seenBefore(XpIncident incident) {
+    /**
+     * Approved matches on the incident's own stored account only; times as text. When the tool runs for a signed-in
+     * user who is not staff, nothing unless the incident is of that user's own client.
+     */
+    List<Map<String, Object>> seenBefore(XpIncident incident, ClientUserDetails user) {
         List<Map<String, Object>> out = new ArrayList<>();
+        if (user != null && !KnowledgeService.isStaff(user)
+                && (user.getClientId() == null || !knowledge.clientIdOf(incident).equals(Optional.of(user.getClientId())))) {
+            return out;
+        }
         for (var m : knowledge.seenBeforeForAccount(incident)) {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("occurredAt", m.occurredAt() == null ? null : m.occurredAt().toString());

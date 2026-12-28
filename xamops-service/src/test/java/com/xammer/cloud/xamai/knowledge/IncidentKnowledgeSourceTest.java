@@ -18,7 +18,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -183,9 +182,10 @@ class IncidentKnowledgeSourceTest {
                 .thenReturn(List.of(same, otherAccount, otherClient));
 
         assertThat(source.seenBeforeForAccount(incident)).extracting(KnowledgeMatcher.Match::entryId).containsExactly(1L);
-        assertThat(source.matches(incident, Set.of(ACCOUNT, OTHER_ACCOUNT))).extracting(KnowledgeMatcher.Match::entryId)
+        // The viewer's filter sees only the incident's client's rows.
+        assertThat(source.matches(incident, batch -> batch)).extracting(KnowledgeMatcher.Match::entryId)
                 .containsExactlyInAnyOrder(1L, 2L);
-        assertThat(source.matches(incident, null)).extracting(KnowledgeMatcher.Match::entryId)
-                .containsExactlyInAnyOrder(1L, 2L);
+        assertThat(source.matches(incident, batch -> batch.stream().filter(e -> e.getId() == 2L).toList()))
+                .extracting(KnowledgeMatcher.Match::entryId).containsExactly(2L);
     }
 }

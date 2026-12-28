@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -33,13 +34,19 @@ import java.util.Set;
  * Review of knowledge entries: the queue, one entry, edit, approve and reject, and the entry plus "seen before"
  * matches for one incident or ticket.
  *
- * <p>Tenant isolation: staff (ROLE_SUPER_ADMIN, ROLE_BILLOPS_ADMIN) see every customer. Everyone else sees only their
- * own client's entries and, of entries with an account, only accounts they may access ({@link
- * CloudAccountAccessService}). An entry the caller cannot see is 404 on every endpoint. Matching never crosses the
- * source's customer.
+ * <p>Tenant isolation: staff (exactly the authorities ROLE_SUPER_ADMIN and ROLE_BILLOPS_ADMIN, the Xammer roles
+ * that see every client's tickets in TicketController) see every customer. Everyone else, including roles that merely
+ * contain "ADMIN" such as ROLE_XAMOPS_ADMIN and ROLE_BILLOPS_ADMIN_SUB, sees only their own client's entries and, of
+ * entries with an account, only accounts they may access ({@link CloudAccountAccessService}). This holds for the
+ * queue, single entries and every "seen before" list, whatever the source's own read check allowed. An entry the
+ * caller cannot see is 404 on every endpoint. Matching never crosses the source's customer.
  *
  * <p>Who may review: an incident entry needs ROLE_XAMOPS or ROLE_SUPER_ADMIN and access to its account (as acting on
  * the incident); a ticket entry needs ROLE_BILLOPS_ADMIN (as closing the ticket).
+ *
+ * <p>Who may read: a caller who may review an entry reads it in every status. Anyone else reads only APPROVED entries,
+ * and of ticket entries a non-staff caller reads only those of tickets they created (customers may open only their
+ * own tickets).
  */
 @Service("xamaiKnowledgeService")
 public class KnowledgeService {
@@ -51,6 +58,8 @@ public class KnowledgeService {
     private static final Set<String> STAFF = Set.of("ROLE_SUPER_ADMIN", "ROLE_BILLOPS_ADMIN");
     private static final Set<String> INCIDENT_REVIEWERS = Set.of("ROLE_XAMOPS", "ROLE_SUPER_ADMIN");
     private static final String TICKET_REVIEWER = "ROLE_BILLOPS_ADMIN";
+    private static final String APPROVED = KnowledgeEntry.Status.APPROVED.name();
+    private static final String TICKET = KnowledgeEntry.SourceType.TICKET.name();
 
     private final KnowledgeEntryRepository entries;
     private final ObjectProvider<IncidentKnowledgeSource> incidentSource;
@@ -98,12 +107,14 @@ public class KnowledgeService {
         int p = Math.max(0, page);
         Scope scope = scope(user);
         Set<Long> ids = scope.accountIds() == null || scope.accountIds().isEmpty() ? Set.of(-1L) : scope.accountIds();
+        boolean ticketDrafts = hasAny(user, Set.of(TICKET_REVIEWER));
         Page<KnowledgeEntry> found = entries.findQueue(scope.staff(), scope.clientId() == null ? -1L : scope.clientId(),
-                scope.staff(), ids, statuses, sourceType, PageRequest.of(p, PAGE_SIZE));
+                scope.staff(), ids, statuses, sourceType, ticketDrafts, hasAny(user, INCIDENT_REVIEWERS),
+                !scope.staff() && !ticketDrafts, user.getId() == null ? -1L : user.getId(), PageRequest.of(p, PAGE_SIZE));
         Map<Long, Optional<CloudAccount>> cache = new HashMap<>();
         List<EntryDto> items = new ArrayList<>();
-        for (KnowledgeEntry e : found.getContent()) {
-            if (scope.sees(e)) items.add(dto(user, e, cache));
+        for (KnowledgeEntry e : readable(user, scope, found.getContent(), cache)) {
+            items.add(dto(user, e, cache));
         }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("items", items);
@@ -123,8 +134,9 @@ public class KnowledgeService {
      */
     public EntryDto edit(ClientUserDetails user, Long id, EditRequest body) {
         KnowledgeEntry e = reviewable(user, id);
-        applyEdits(e, body);
-        if (KnowledgeEntry.Status.APPROVED.name().equals(e.getStatus())) {
+        boolean approved = APPROVED.equals(e.getStatus());
+        applyEdits(e, body, approved ? "An approved entry needs a cause and a fix." : null);
+        if (approved) {
             stampReview(user, e);
         }
         return save(user, e);
@@ -136,10 +148,7 @@ public class KnowledgeService {
         if (KnowledgeEntry.Status.APPROVED.name().equals(e.getStatus())) {
             throw KnowledgeException.conflict("This entry is already approved.");
         }
-        if (body != null) applyEdits(e, body);
-        if (blank(e.getCause()) || blank(e.getFix())) {
-            throw KnowledgeException.badRequest("Write a cause and a fix before approving.");
-        }
+        applyEdits(e, body, "Write a cause and a fix before approving.");
         if (blank(e.getTitle())) {
             e.setTitle(KnowledgeRedactor.cap(KnowledgeRedactor.redact(e.getSourceTitle()), KnowledgeRedactor.TITLE_MAX));
         }
@@ -177,11 +186,12 @@ public class KnowledgeService {
         }
         XpIncident incident = src.incident(incidentId).orElseThrow(KnowledgeException::notFound);
         Scope scope = scope(user);
+        Map<Long, Optional<CloudAccount>> cache = new HashMap<>();
         KnowledgeEntry own = entries.findBySourceTypeAndSourceId(KnowledgeEntry.SourceType.INCIDENT.name(), incidentId)
-                .filter(scope::sees).orElse(null);
+                .filter(e -> canRead(user, scope, e, cache)).orElse(null);
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("entry", own == null ? null : dto(user, own, new HashMap<>()));
-        body.put("seenBefore", src.matches(incident, scope.staff() ? null : scope.accountIds()));
+        body.put("entry", own == null ? null : dto(user, own, cache));
+        body.put("seenBefore", src.matches(incident, batch -> readable(user, scope, batch, cache)));
         return body;
     }
 
@@ -193,12 +203,20 @@ public class KnowledgeService {
             throw KnowledgeException.notFound();
         }
         Scope scope = scope(user);
-        KnowledgeEntry own = entries.findBySourceTypeAndSourceId(KnowledgeEntry.SourceType.TICKET.name(), ticketId)
-                .filter(scope::sees).orElse(null);
+        Map<Long, Optional<CloudAccount>> cache = new HashMap<>();
+        KnowledgeEntry own = entries.findBySourceTypeAndSourceId(TICKET, ticketId)
+                .filter(e -> canRead(user, scope, e, cache)).orElse(null);
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("entry", own == null ? null : dto(user, own, new HashMap<>()));
-        body.put("seenBefore", ticketSource.matches(ticketId, scope.staff() ? null : scope.accountIds()));
+        body.put("entry", own == null ? null : dto(user, own, cache));
+        // The ticket read check lets any role containing "ADMIN" open any client's ticket; readable() still drops
+        // every entry outside the caller's own client unless they are staff.
+        body.put("seenBefore", ticketSource.matches(ticketId, batch -> readable(user, scope, batch, cache)));
         return body;
+    }
+
+    /** Staff: the Xammer roles that see every customer (ROLE_SUPER_ADMIN, ROLE_BILLOPS_ADMIN). */
+    public static boolean isStaff(ClientUserDetails user) {
+        return user != null && hasAny(user, STAFF);
     }
 
     // ─── Internals ────────────────────────────────────────────────
@@ -220,8 +238,47 @@ public class KnowledgeService {
 
     private KnowledgeEntry visible(ClientUserDetails user, Long id) {
         KnowledgeEntry e = id == null ? null : entries.findById(id).orElse(null);
-        if (e == null || !scope(user).sees(e)) throw KnowledgeException.notFound();
+        if (e == null || !canRead(user, scope(user), e, new HashMap<>())) throw KnowledgeException.notFound();
         return e;
+    }
+
+    private boolean canRead(ClientUserDetails user, Scope scope, KnowledgeEntry e, Map<Long, Optional<CloudAccount>> cache) {
+        return !readable(user, scope, List.of(e), cache).isEmpty();
+    }
+
+    /**
+     * The entries of {@code batch} this caller may read, in order: in scope, and either reviewable by the caller or
+     * APPROVED; an approved ticket entry also needs staff or a ticket the caller created.
+     */
+    List<KnowledgeEntry> readable(ClientUserDetails user, Scope scope, List<KnowledgeEntry> batch,
+                                  Map<Long, Optional<CloudAccount>> cache) {
+        List<KnowledgeEntry> inScope = batch.stream().filter(scope::sees).toList();
+        Set<Long> ownTickets = null;
+        List<KnowledgeEntry> out = new ArrayList<>();
+        for (KnowledgeEntry e : inScope) {
+            if (canReview(user, e, cache)) {
+                out.add(e);
+                continue;
+            }
+            if (!APPROVED.equals(e.getStatus())) continue;
+            if (!TICKET.equals(e.getSourceType()) || scope.staff()) {
+                out.add(e);
+                continue;
+            }
+            if (ownTickets == null) ownTickets = ticketsCreatedBy(user, inScope);
+            if (ownTickets.contains(e.getSourceId())) out.add(e);
+        }
+        return out;
+    }
+
+    /** Of the batch's approved ticket entries, the source tickets this caller created. */
+    private Set<Long> ticketsCreatedBy(ClientUserDetails user, List<KnowledgeEntry> batch) {
+        if (user.getId() == null) return Set.of();
+        Set<Long> ids = new LinkedHashSet<>();
+        for (KnowledgeEntry e : batch) {
+            if (TICKET.equals(e.getSourceType()) && APPROVED.equals(e.getStatus())) ids.add(e.getSourceId());
+        }
+        return ids.isEmpty() ? Set.of() : new HashSet<>(entries.findTicketIdsCreatedBy(user.getId(), ids));
     }
 
     /** Visible, the caller may review it, and XamAI is not drafting it. */
@@ -241,11 +298,26 @@ public class KnowledgeService {
         return account.isPresent() && access.canAccess(user, account.get());
     }
 
-    private void applyEdits(KnowledgeEntry e, EditRequest body) {
+    /**
+     * Applies the edits. Validates first and changes nothing on a 400. {@code needsCauseAndFix} non-null: the cause and
+     * the fix must be non-blank after redaction, else 400 with that message.
+     */
+    private void applyEdits(KnowledgeEntry e, EditRequest body, String needsCauseAndFix) {
+        String title = e.getTitle();
+        String cause = e.getCause();
+        String fix = e.getFix();
+        if (body != null) {
+            if (body.title() != null) title = checked("Title", body.title(), KnowledgeRedactor.TITLE_MAX);
+            if (body.cause() != null) cause = checked("Cause", body.cause(), KnowledgeRedactor.CAUSE_MAX);
+            if (body.fix() != null) fix = checked("Fix", body.fix(), KnowledgeRedactor.FIX_MAX);
+        }
+        if (needsCauseAndFix != null && (blank(cause) || blank(fix))) {
+            throw KnowledgeException.badRequest(needsCauseAndFix);
+        }
         if (body == null) return;
-        if (body.title() != null) e.setTitle(checked("Title", body.title(), KnowledgeRedactor.TITLE_MAX));
-        if (body.cause() != null) e.setCause(checked("Cause", body.cause(), KnowledgeRedactor.CAUSE_MAX));
-        if (body.fix() != null) e.setFix(checked("Fix", body.fix(), KnowledgeRedactor.FIX_MAX));
+        e.setTitle(title);
+        e.setCause(cause);
+        e.setFix(fix);
         e.setEdited(!Objects.equals(e.getCause(), e.getDraftedCause()) || !Objects.equals(e.getFix(), e.getDraftedFix()));
     }
 

@@ -306,4 +306,36 @@ class SreToolsTest {
         assertFalse(out.contains("other account cause"), out);
         assertTrue(out.contains("Same incident title on this account"), out);
     }
+
+    private static com.xammer.cloud.security.ClientUserDetails viewer(Long clientId, String role) {
+        return new com.xammer.cloud.security.ClientUserDetails("u", "pw",
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(role)), clientId, 5L, null);
+    }
+
+    @Test
+    void seenBeforeGivesNonStaffAdminRolesOfAnotherClientNothing() throws Exception {
+        var accounts = mock(com.xammer.cloud.repository.CloudAccountRepository.class);
+        var entries = mock(com.xammer.cloud.xamai.knowledge.KnowledgeEntryRepository.class);
+        var client = new com.xammer.cloud.domain.Client();
+        client.setId(7L);
+        var account = new com.xammer.cloud.domain.CloudAccount();
+        account.setId(ACCOUNT);
+        account.setClient(client);
+        when(accounts.findById(ACCOUNT)).thenReturn(java.util.Optional.of(account));
+        when(entries.findTop200ByClientIdAndSourceTypeAndStatusOrderByResolvedAtDesc(7L, "INCIDENT", "APPROVED"))
+                .thenReturn(List.of(approved(1, ACCOUNT, "client seven cause")));
+        tools.setKnowledge(new com.xammer.cloud.xamai.knowledge.IncidentKnowledgeSource(incidents, events,
+                mock(XamaiInvestigationRepository.class), accounts, entries, mapper, 30));
+        var handler = tools.forIncident(incident, NOW).find("get_seen_before").orElseThrow().handler();
+
+        for (String role : List.of("ROLE_XAMOPS_ADMIN", "ROLE_BILLOPS_ADMIN_SUB", "ROLE_XAMOPS")) {
+            String other = handler.run(viewer(8L, role), Map.of());
+            assertFalse(other.contains("client seven cause"), role + ": " + other);
+            assertTrue(handler.run(viewer(7L, role), Map.of()).contains("client seven cause"), role);
+        }
+        assertFalse(handler.run(viewer(null, "ROLE_XAMOPS_ADMIN"), Map.of()).contains("client seven cause"));
+        for (String staff : List.of("ROLE_SUPER_ADMIN", "ROLE_BILLOPS_ADMIN")) {
+            assertTrue(handler.run(viewer(99L, staff), Map.of()).contains("client seven cause"), staff);
+        }
+    }
 }

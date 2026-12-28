@@ -16,7 +16,7 @@ import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /**
  * Closed support tickets as knowledge sources. Always on (tickets do not need XamPulse).
@@ -86,11 +86,10 @@ public class TicketKnowledgeSource {
     /**
      * Approved earlier fixes from the ticket's customer.
      *
-     * @param allowedAccountIds accounts the viewer may see (entries without an account are always included); null
-     *                          means every account of that customer
+     * @param visible narrows the candidates (already of the ticket's customer) to those the viewer may read
      */
     @Transactional(readOnly = true)
-    public List<KnowledgeMatcher.Match> matches(Long ticketId, Set<Long> allowedAccountIds) {
+    public List<KnowledgeMatcher.Match> matches(Long ticketId, UnaryOperator<List<KnowledgeEntry>> visible) {
         Ticket t = tickets.findById(ticketId).orElse(null);
         if (t == null || t.getClient() == null || t.getClient().getId() == null) return List.of();
         Long clientId = t.getClient().getId();
@@ -98,10 +97,8 @@ public class TicketKnowledgeSource {
                         clientId, KnowledgeEntry.SourceType.TICKET.name(), KnowledgeEntry.Status.APPROVED.name())
                 .stream()
                 .filter(e -> clientId.equals(e.getClientId()))
-                .filter(e -> e.getCloudAccountId() == null || allowedAccountIds == null
-                        || allowedAccountIds.contains(e.getCloudAccountId()))
                 .toList();
-        return KnowledgeMatcher.matchTicket(t.getId(), KnowledgeMatcher.ticketSignature(t), candidates);
+        return KnowledgeMatcher.matchTicket(t.getId(), KnowledgeMatcher.ticketSignature(t), visible.apply(candidates));
     }
 
     /** The ticket's account among its own client's accounts only; null when none matches. */

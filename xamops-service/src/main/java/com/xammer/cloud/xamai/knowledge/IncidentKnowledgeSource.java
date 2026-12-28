@@ -20,8 +20,9 @@ import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /**
  * XamPulse incidents as knowledge sources: the document XamAI drafts from, the noise skip rule, and "seen before"
@@ -136,25 +137,31 @@ public class IncidentKnowledgeSource {
 
     /** Approved earlier fixes on the incident's own account only (the get_seen_before tool). */
     public List<KnowledgeMatcher.Match> seenBeforeForAccount(XpIncident incident) {
-        return matches(incident, Set.of(incident.getCloudAccountId()));
+        Long accountId = incident.getCloudAccountId();
+        return matches(incident,
+                batch -> batch.stream().filter(e -> Objects.equals(accountId, e.getCloudAccountId())).toList());
+    }
+
+    /** The customer of the incident's stored account; empty when it has none. */
+    public Optional<Long> clientIdOf(XpIncident incident) {
+        return Optional.ofNullable(clientOf(incident.getCloudAccountId()));
     }
 
     /**
      * Approved earlier fixes from the incident's customer.
      *
-     * @param allowedAccountIds accounts the viewer may see; null means every account of that customer
+     * @param visible narrows the candidates (already of the incident's customer) to those the viewer may read
      */
-    public List<KnowledgeMatcher.Match> matches(XpIncident incident, Set<Long> allowedAccountIds) {
+    public List<KnowledgeMatcher.Match> matches(XpIncident incident, UnaryOperator<List<KnowledgeEntry>> visible) {
         Long clientId = clientOf(incident.getCloudAccountId());
         if (clientId == null) return List.of();
         List<KnowledgeEntry> candidates = entries.findTop200ByClientIdAndSourceTypeAndStatusOrderByResolvedAtDesc(
                         clientId, KnowledgeEntry.SourceType.INCIDENT.name(), KnowledgeEntry.Status.APPROVED.name())
                 .stream()
                 .filter(e -> clientId.equals(e.getClientId()))
-                .filter(e -> allowedAccountIds == null || allowedAccountIds.contains(e.getCloudAccountId()))
                 .toList();
         return KnowledgeMatcher.matchIncident(incident.getId(), incident.getCloudAccountId(),
-                KnowledgeMatcher.incidentSignature(incident, mapper), candidates, namer());
+                KnowledgeMatcher.incidentSignature(incident, mapper), visible.apply(candidates), namer());
     }
 
     /** Host display names, or none when XamPulse runs without them. */

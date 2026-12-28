@@ -169,14 +169,17 @@ class KnowledgeServiceTest {
         KnowledgeEntry hidden = entry(2, "INCIDENT", 101, CLIENT_A, ACC_A2, "DRAFT");
         KnowledgeEntry otherClient = entry(3, "INCIDENT", 102, CLIENT_B, ACC_B, "DRAFT");
         KnowledgeEntry ticketNoAccount = entry(4, "TICKET", 9, CLIENT_A, null, "DRAFT");
-        when(entries.findQueue(anyBoolean(), any(), anyBoolean(), anyCollection(), anyCollection(), any(), any()))
+        when(entries.findQueue(anyBoolean(), any(), anyBoolean(), anyCollection(), anyCollection(), any(), anyBoolean(),
+                anyBoolean(), anyBoolean(), any(), any()))
                 .thenReturn(new PageImpl<>(List.of(mine, hidden, otherClient, ticketNoAccount)));
 
         Map<String, Object> page = service.list(userA, "DRAFT", null, 0);
 
         List<KnowledgeService.EntryDto> items = (List<KnowledgeService.EntryDto>) page.get("items");
-        assertThat(items).extracting(KnowledgeService.EntryDto::id).containsExactly(1L, 4L);
-        verify(entries).findQueue(eq(false), eq(CLIENT_A), eq(false), eq(Set.of(ACC_A1)), eq(List.of("DRAFT")), org.mockito.ArgumentMatchers.isNull(), any());
+        // The ticket draft is hidden: alice may not review ticket entries, so she reads only approved ones.
+        assertThat(items).extracting(KnowledgeService.EntryDto::id).containsExactly(1L);
+        verify(entries).findQueue(eq(false), eq(CLIENT_A), eq(false), eq(Set.of(ACC_A1)), eq(List.of("DRAFT")),
+                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(true), eq(true), eq(1L), any());
         assertThat(page.get("size")).isEqualTo(25);
     }
 
@@ -196,13 +199,14 @@ class KnowledgeServiceTest {
     @Test
     void staffSeeEveryCustomer() {
         entry(3, "INCIDENT", 102, CLIENT_B, ACC_B, "DRAFT");
-        when(entries.findQueue(anyBoolean(), any(), anyBoolean(), anyCollection(), anyCollection(), any(), any()))
+        when(entries.findQueue(anyBoolean(), any(), anyBoolean(), anyCollection(), anyCollection(), any(), anyBoolean(),
+                anyBoolean(), anyBoolean(), any(), any()))
                 .thenReturn(new PageImpl<>(List.of()));
         assertThat(service.get(superAdmin, 3L).id()).isEqualTo(3L);
         assertThat(service.get(superAdmin, 3L).canReview()).isTrue();
         service.list(billopsAdmin, "APPROVED,REJECTED", "TICKET", 1);
         verify(entries).findQueue(eq(true), any(), eq(true), anyCollection(), eq(List.of("APPROVED", "REJECTED")),
-                eq("TICKET"), any());
+                eq("TICKET"), eq(true), eq(false), eq(false), any(), any());
     }
 
     private XpIncident incident(long id, Long account, String title) {
@@ -284,7 +288,7 @@ class KnowledgeServiceTest {
         KnowledgeEntry otherClient = entry(4, "TICKET", 13, CLIENT_B, ACC_B, "APPROVED");
         when(entries.findTop200ByClientIdAndSourceTypeAndStatusOrderByResolvedAtDesc(CLIENT_A, "TICKET", "APPROVED"))
                 .thenReturn(List.of(noAccount, accessible, hidden, otherClient));
-
+        when(entries.findTicketIdsCreatedBy(eq(1L), anyCollection())).thenReturn(List.of(10L, 11L, 12L, 13L));
         Map<String, Object> body = service.forTicket(userA, 9L, false);
 
         assertThat((List<KnowledgeMatcher.Match>) body.get("seenBefore")).extracting(KnowledgeMatcher.Match::entryId)
@@ -303,9 +307,10 @@ class KnowledgeServiceTest {
     @Test
     void incidentApprovalNeedsAnXamOpsRoleAndAccountAccess() {
         entry(1, "INCIDENT", 100, CLIENT_A, ACC_A1, "DRAFT");
-        expectStatus(403, () -> service.approve(plainA, 1L, null));
-        assertThat(service.get(plainA, 1L).canReview()).isFalse();
+        expectStatus(404, () -> service.approve(plainA, 1L, null)); // a draft is not even readable for pat
         KnowledgeService.EntryDto approved = service.approve(userA, 1L, null);
+        assertThat(service.get(plainA, 1L).canReview()).isFalse();
+        expectStatus(403, () -> service.reject(plainA, 1L, null));
         assertThat(approved.status()).isEqualTo("APPROVED");
         assertThat(approved.reviewedBy()).isEqualTo("alice");
         assertThat(approved.where()).isEqualTo("i-web-1");
@@ -314,7 +319,7 @@ class KnowledgeServiceTest {
     @Test
     void ticketApprovalNeedsBillopsAdmin() {
         entry(4, "TICKET", 9, CLIENT_A, null, "DRAFT");
-        expectStatus(403, () -> service.approve(userA, 4L, null));
+        expectStatus(404, () -> service.approve(userA, 4L, null)); // alice cannot review it, so cannot read the draft
         KnowledgeService.EntryDto approved = service.approve(billopsAdmin, 4L, null);
         assertThat(approved.status()).isEqualTo("APPROVED");
         assertThat(approved.where()).isEqualTo("EC2");
@@ -386,6 +391,169 @@ class KnowledgeServiceTest {
         assertThat(dto.status()).isEqualTo("APPROVED");
         assertThat(dto.title()).isEqualTo("title 1");
         assertThat(dto.edited()).isTrue();
+    }
+
+    // ─── Review findings: cross-client admin roles, drafts, own tickets, approved edits ──
+
+    private Ticket ticket(long id, Client client, Long creatorId) {
+        Ticket t = new Ticket();
+        t.setId(id);
+        t.setClient(client);
+        t.setSubject("Website down after deploy");
+        t.setCategory("Technical");
+        t.setService("EC2");
+        if (creatorId != null) {
+            com.xammer.cloud.domain.User creator = new com.xammer.cloud.domain.User();
+            creator.setId(creatorId);
+            t.setCreator(creator);
+        }
+        when(ticketRepo.findById(id)).thenReturn(Optional.of(t));
+        return t;
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void nonStaffAdminRolesOfClientAGetNothingOfClientBFromAnyEndpoint() {
+        Client clientB = b.getClient();
+        ticket(19, clientB, 500L);
+        incident(300, ACC_B, "CPU above 90%");
+        KnowledgeEntry ticketOwnB = entry(10, "TICKET", 19, CLIENT_B, null, "APPROVED");
+        KnowledgeEntry ticketMatchB = entry(11, "TICKET", 20, CLIENT_B, null, "APPROVED");
+        KnowledgeEntry ticketDraftB = entry(12, "TICKET", 21, CLIENT_B, null, "DRAFT");
+        KnowledgeEntry incidentOwnB = entry(13, "INCIDENT", 300, CLIENT_B, ACC_B, "APPROVED");
+        KnowledgeEntry incidentMatchB = entry(14, "INCIDENT", 301, CLIENT_B, ACC_B, "APPROVED");
+        when(entries.findBySourceTypeAndSourceId("TICKET", 19L)).thenReturn(Optional.of(ticketOwnB));
+        when(entries.findBySourceTypeAndSourceId("INCIDENT", 300L)).thenReturn(Optional.of(incidentOwnB));
+        when(entries.findTop200ByClientIdAndSourceTypeAndStatusOrderByResolvedAtDesc(CLIENT_B, "TICKET", "APPROVED"))
+                .thenReturn(List.of(ticketOwnB, ticketMatchB));
+        when(entries.findTop200ByClientIdAndSourceTypeAndStatusOrderByResolvedAtDesc(CLIENT_B, "INCIDENT", "APPROVED"))
+                .thenReturn(List.of(incidentOwnB, incidentMatchB));
+        // Even if the queue query returned client B's rows, they are filtered out.
+        when(entries.findQueue(anyBoolean(), any(), anyBoolean(), anyCollection(), anyCollection(), any(), anyBoolean(),
+                anyBoolean(), anyBoolean(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(ticketOwnB, ticketMatchB, ticketDraftB, incidentOwnB, incidentMatchB)));
+        when(entries.findTicketIdsCreatedBy(any(), anyCollection())).thenReturn(List.of(19L, 20L, 21L));
+        // The ticket and incident read checks (mocks) let these roles through, as TicketService does for any role
+        // containing "ADMIN".
+        for (String role : List.of("ROLE_XAMOPS_ADMIN", "ROLE_BILLOPS_ADMIN_SUB")) {
+            ClientUserDetails admin = user("adm", CLIENT_A, role);
+            Map<String, Object> t = service.forTicket(admin, 19L, false);
+            assertThat(t.get("entry")).as(role).isNull();
+            assertThat((List<KnowledgeMatcher.Match>) t.get("seenBefore")).as(role).isEmpty();
+            Map<String, Object> i = service.forIncident(admin, 300L);
+            assertThat(i.get("entry")).as(role).isNull();
+            assertThat((List<KnowledgeMatcher.Match>) i.get("seenBefore")).as(role).isEmpty();
+            for (String status : List.of("APPROVED", "DRAFT", "APPROVED,DRAFT,REJECTED,SKIPPED,FAILED")) {
+                assertThat((List<KnowledgeService.EntryDto>) service.list(admin, status, null, 0).get("items"))
+                        .as(role).isEmpty();
+            }
+            for (long id : new long[] {10, 11, 12, 13, 14}) {
+                expect404(() -> service.get(admin, id));
+                expect404(() -> service.edit(admin, id, new KnowledgeService.EditRequest(null, "x", "y")));
+                expect404(() -> service.approve(admin, id, null));
+                expect404(() -> service.reject(admin, id, null));
+            }
+            verify(entries, org.mockito.Mockito.atLeastOnce()).findQueue(eq(false), eq(CLIENT_A), eq(false), anyCollection(),
+                    anyCollection(), any(), anyBoolean(), anyBoolean(), anyBoolean(), any(), any());
+        }
+        verify(entries, never()).save(any());
+        // Staff keep seeing every customer.
+        Map<String, Object> staffView = service.forTicket(billopsAdmin, 19L, true);
+        assertThat(((KnowledgeService.EntryDto) staffView.get("entry")).id()).isEqualTo(10L);
+        assertThat((List<KnowledgeMatcher.Match>) staffView.get("seenBefore")).extracting(KnowledgeMatcher.Match::entryId)
+                .containsExactly(11L);
+    }
+
+    @Test
+    void usersWhoCannotReviewReadOnlyApprovedEntries() {
+        ticket(9, clientA, 1L);
+        incident(100, ACC_A1, "CPU above 90%");
+        KnowledgeEntry ticketEntry = entry(1, "TICKET", 9, CLIENT_A, null, "DRAFT");
+        KnowledgeEntry incidentEntry = entry(2, "INCIDENT", 100, CLIENT_A, ACC_A1, "DRAFT");
+        when(entries.findBySourceTypeAndSourceId("TICKET", 9L)).thenReturn(Optional.of(ticketEntry));
+        when(entries.findBySourceTypeAndSourceId("INCIDENT", 100L)).thenReturn(Optional.of(incidentEntry));
+        when(entries.findTicketIdsCreatedBy(eq(1L), anyCollection())).thenReturn(List.of(9L));
+        for (String status : List.of("DRAFT", "FAILED", "SKIPPED", "REJECTED", "PENDING")) {
+            ticketEntry.setStatus(status);
+            ticketEntry.setError("Skipped: this account reached 20 knowledge drafts");
+            incidentEntry.setStatus(status);
+            // pat (a customer) created ticket 9 and may open it, but sees no unreviewed entry anywhere.
+            assertThat(service.forTicket(plainA, 9L, false).get("entry")).as(status).isNull();
+            assertThat(service.forIncident(plainA, 100L).get("entry")).as(status).isNull();
+            expect404(() -> service.get(plainA, 1L));
+            expect404(() -> service.get(plainA, 2L));
+            // alice reviews incidents, not tickets.
+            assertThat(service.forTicket(userA, 9L, false).get("entry")).as(status).isNull();
+            assertThat(((KnowledgeService.EntryDto) service.forIncident(userA, 100L).get("entry")).status()).isEqualTo(status);
+            // The ticket reviewer still sees the draft.
+            assertThat(((KnowledgeService.EntryDto) service.forTicket(billopsAdmin, 9L, true).get("entry")).status())
+                    .isEqualTo(status);
+        }
+        ticketEntry.setStatus("APPROVED");
+        incidentEntry.setStatus("APPROVED");
+        assertThat(((KnowledgeService.EntryDto) service.forTicket(plainA, 9L, false).get("entry")).id()).isEqualTo(1L);
+        assertThat(((KnowledgeService.EntryDto) service.forIncident(plainA, 100L).get("entry")).id()).isEqualTo(2L);
+        assertThat(service.get(plainA, 1L).canReview()).isFalse();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theQueueHidesDraftsFromNonReviewersAndTellsTheQueryWhoIsAsking() {
+        KnowledgeEntry incidentDraft = entry(1, "INCIDENT", 100, CLIENT_A, ACC_A1, "DRAFT");
+        KnowledgeEntry incidentApproved = entry(2, "INCIDENT", 101, CLIENT_A, ACC_A1, "APPROVED");
+        KnowledgeEntry ticketFailed = entry(3, "TICKET", 9, CLIENT_A, null, "FAILED");
+        when(entries.findQueue(anyBoolean(), any(), anyBoolean(), anyCollection(), anyCollection(), any(), anyBoolean(),
+                anyBoolean(), anyBoolean(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(incidentDraft, incidentApproved, ticketFailed)));
+        List<KnowledgeService.EntryDto> items = (List<KnowledgeService.EntryDto>) service
+                .list(plainA, "DRAFT,APPROVED,FAILED", null, 0).get("items");
+        assertThat(items).extracting(KnowledgeService.EntryDto::id).containsExactly(2L);
+        verify(entries).findQueue(eq(false), eq(CLIENT_A), eq(false), anyCollection(), anyCollection(), any(),
+                eq(false), eq(false), eq(true), eq(1L), any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void nonReviewersGetTicketEntriesOnlyOfTicketsTheyCreated() {
+        ticket(9, clientA, 1L);
+        KnowledgeEntry mine = entry(1, "TICKET", 10, CLIENT_A, null, "APPROVED");
+        KnowledgeEntry colleagues = entry(2, "TICKET", 11, CLIENT_A, null, "APPROVED");
+        when(entries.findTicketIdsCreatedBy(eq(1L), anyCollection())).thenAnswer(inv -> {
+            java.util.Collection<Long> ids = inv.getArgument(1);
+            return ids.stream().filter(id -> id == 10L).toList();
+        });
+        when(entries.findTop200ByClientIdAndSourceTypeAndStatusOrderByResolvedAtDesc(CLIENT_A, "TICKET", "APPROVED"))
+                .thenReturn(List.of(mine, colleagues));
+        when(entries.findQueue(anyBoolean(), any(), anyBoolean(), anyCollection(), anyCollection(), any(), anyBoolean(),
+                anyBoolean(), anyBoolean(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(mine, colleagues)));
+        assertThat((List<KnowledgeService.EntryDto>) service.list(plainA, "APPROVED", "TICKET", 0).get("items"))
+                .extracting(KnowledgeService.EntryDto::id).containsExactly(1L);
+        assertThat((List<KnowledgeMatcher.Match>) service.forTicket(plainA, 9L, false).get("seenBefore"))
+                .extracting(KnowledgeMatcher.Match::entryId).containsExactly(1L);
+        assertThat(service.get(plainA, 1L).id()).isEqualTo(1L);
+        expect404(() -> service.get(plainA, 2L));
+        // The ticket reviewer sees both.
+        assertThat((List<KnowledgeMatcher.Match>) service.forTicket(billopsAdmin, 9L, true).get("seenBefore"))
+                .extracting(KnowledgeMatcher.Match::entryId).containsExactlyInAnyOrder(1L, 2L);
+        assertThat(service.get(billopsAdmin, 2L).id()).isEqualTo(2L);
+    }
+
+    @Test
+    void editingAnApprovedEntryCannotBlankItsCauseOrFix() {
+        entry(1, "INCIDENT", 100, CLIENT_A, ACC_A1, "APPROVED");
+        expectStatus(400, () -> service.edit(userA, 1L, new KnowledgeService.EditRequest(null, null, "")));
+        expectStatus(400, () -> service.edit(userA, 1L, new KnowledgeService.EditRequest(null, "   ", null)));
+        expectStatus(400, () -> service.edit(userA, 1L, new KnowledgeService.EditRequest("new title", "c", "  \n ")));
+        KnowledgeEntry row = rows.get(1L);
+        assertThat(row.getCause()).isEqualTo("cause 1");
+        assertThat(row.getFix()).isEqualTo("fix 1");
+        assertThat(row.getTitle()).isEqualTo("title 1");
+        assertThat(row.getStatus()).isEqualTo("APPROVED");
+        verify(entries, never()).save(any());
+        // A draft may still be saved half-written.
+        entry(2, "INCIDENT", 101, CLIENT_A, ACC_A1, "DRAFT");
+        assertThat(service.edit(userA, 2L, new KnowledgeService.EditRequest(null, null, "")).fix()).isNull();
     }
 
     @Test

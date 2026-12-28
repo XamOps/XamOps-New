@@ -15,7 +15,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -139,7 +138,7 @@ class TicketKnowledgeSourceTest {
     }
 
     @Test
-    void matchesComeOnlyFromTheTicketsClientAndAllowedAccounts() {
+    void matchesComeOnlyFromTheTicketsClientAndPassTheViewersFilter() {
         closedTicket(5, clientA, null);
         KnowledgeEntry noAccount = KnowledgeMatcherTest.ticketEntry(1, 11, "Technical", "EC2", "Website down today", null);
         KnowledgeEntry allowed = KnowledgeMatcherTest.ticketEntry(2, 12, "Technical", "EC2", "Website down today", null);
@@ -151,7 +150,10 @@ class TicketKnowledgeSourceTest {
         when(entries.findTop200ByClientIdAndSourceTypeAndStatusOrderByResolvedAtDesc(7L, "TICKET", "APPROVED"))
                 .thenReturn(List.of(noAccount, allowed, hidden, otherClient));
 
-        assertThat(source.matches(5L, Set.of(50L))).extracting(KnowledgeMatcher.Match::entryId)
-                .containsExactlyInAnyOrder(1L, 2L);
+        assertThat(source.matches(5L, batch -> batch)).extracting(KnowledgeMatcher.Match::entryId)
+                .containsExactlyInAnyOrder(1L, 2L, 3L);
+        assertThat(source.matches(5L, batch -> batch.stream().filter(e -> e.getCloudAccountId() == null
+                        || e.getCloudAccountId() == 50L).toList()))
+                .extracting(KnowledgeMatcher.Match::entryId).containsExactlyInAnyOrder(1L, 2L);
     }
 }
