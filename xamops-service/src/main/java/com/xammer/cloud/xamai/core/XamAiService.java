@@ -3,15 +3,18 @@ package com.xammer.cloud.xamai.core;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xammer.cloud.security.ClientUserDetails;
+import com.xammer.cloud.xamai.spi.AnswerRecord;
 import com.xammer.cloud.xamai.spi.ChatMessage;
 import com.xammer.cloud.xamai.spi.ModelProvider;
 import com.xammer.cloud.xamai.spi.ModelReply;
 import com.xammer.cloud.xamai.spi.SafetyProvider;
 import com.xammer.cloud.xamai.spi.ToolCall;
 import com.xammer.cloud.xamai.spi.ToolSpec;
+import com.xammer.cloud.xamai.spi.TraceSink;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -19,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * The XamAI agent loop: the model reads the conversation, optionally calls read-only tools, sees
@@ -100,6 +104,8 @@ public class XamAiService {
     private final ObjectMapper objectMapper;
     private final String configuredProvider;
     private final boolean failOpen;
+    /** Where finished answers are reported for tracking; none configured means nothing is reported. */
+    private ObjectProvider<TraceSink> traceSink;
 
     public XamAiService(ObjectProvider<ModelProvider> modelProvider,
                         ObjectProvider<SafetyProvider> safetyProvider,
@@ -113,6 +119,11 @@ public class XamAiService {
         this.objectMapper = objectMapper;
         this.configuredProvider = configuredProvider;
         this.failOpen = failOpen;
+    }
+
+    @Autowired(required = false)
+    void setTraceSink(ObjectProvider<TraceSink> traceSink) {
+        this.traceSink = traceSink;
     }
 
     /** One tool call. {@code withheld} is true when its result was kept from the model by the safety screen. */
@@ -223,7 +234,9 @@ public class XamAiService {
                     ? "I can't help with that. The message looks like an attempt to change my instructions, so "
                             + protection + " blocked it. Ask about cost, anomalies or wasted resources instead."
                     : "The safety check is unavailable, so I did not process this message. Try again shortly.";
-            return new AgentAnswer(why, List.of(), false, true, protection, List.of());
+            AgentAnswer refused = new AgentAnswer(why, List.of(), false, true, protection, List.of());
+            report("chat", null, user, selectedAccountId, trimmed, refused, false);
+            return refused;
         }
 
         List<ChatMessage> messages = new ArrayList<>();
@@ -249,7 +262,8 @@ public class XamAiService {
         }
         messages.add(ChatMessage.user(trimmed));
 
-        return runLoop(model, safety, protection, user, messages, registry);
+        return reported("chat", null, user, selectedAccountId, trimmed,
+                () -> runLoop(model, safety, protection, user, messages, registry));
     }
 
     /**
@@ -276,14 +290,63 @@ public class XamAiService {
      * @throws IllegalStateException if no model provider is configured
      */
     public AgentAnswer runTask(List<ChatMessage> instructions, ToolBox tools) {
+        return runTask(instructions, tools, "task", null);
+    }
+
+    /**
+     * Like {@link #runTask(List, ToolBox)}, naming the task for tracking.
+     *
+     * @param kind      short lowercase name of the kind of task, e.g. "sre"
+     * @param reference what it is about, e.g. "incident 16557"; may be null
+     */
+    public AgentAnswer runTask(List<ChatMessage> instructions, ToolBox tools, String kind, String reference) {
         ModelProvider model = modelProvider.getIfAvailable();
         if (model == null) {
             throw new IllegalStateException("No XamAI model provider is available for xamai.provider='"
                     + configuredProvider + "'");
         }
         SafetyProvider safety = safetyProvider.getIfAvailable();
-        return runLoop(model, safety, safety == null ? null : safety.displayName(), null,
-                new ArrayList<>(instructions), tools);
+        return reported(kind, reference, null, null, null,
+                () -> runLoop(model, safety, safety == null ? null : safety.displayName(), null,
+                        new ArrayList<>(instructions), tools));
+    }
+
+    /** Runs the loop and reports the outcome, including a failure, to the trace sink, then returns or rethrows. */
+    private AgentAnswer reported(String kind, String reference, ClientUserDetails user, String accountId,
+                                 String question, Supplier<AgentAnswer> run) {
+        AgentAnswer answer;
+        try {
+            answer = run.get();
+        } catch (RuntimeException e) {
+            report(kind, reference, user, accountId, question, null, true);
+            throw e;
+        }
+        report(kind, reference, user, accountId, question, answer, false);
+        return answer;
+    }
+
+    /** Hands one finished answer (or null, for a failure) to the trace sink. Never throws and never blocks the answer. */
+    private void report(String kind, String reference, ClientUserDetails user, String accountId, String question,
+                        AgentAnswer a, boolean failed) {
+        try {
+            TraceSink sink = traceSink == null ? null : traceSink.getIfAvailable();
+            if (sink == null) {
+                return;
+            }
+            Trace t = a == null ? Trace.EMPTY : a.trace();
+            List<AnswerRecord.Step> steps = new ArrayList<>();
+            if (a != null) {
+                for (AgentStep s : a.steps()) {
+                    steps.add(new AnswerRecord.Step(s.tool(), s.arguments(), s.resultPreview(), s.withheld()));
+                }
+            }
+            sink.record(new AnswerRecord(kind, reference, user == null ? null : user.getClientId(), accountId,
+                    question, a == null ? null : a.answer(), a != null && a.blocked(), a != null && a.stoppedEarly(),
+                    failed, a == null ? null : a.protection(), t.runtime(), t.modelCalls(), t.inputTokens(),
+                    t.outputTokens(), t.latencyMs(), t.responseIds(), steps));
+        } catch (RuntimeException e) {
+            log.debug("XamAI trace sink failed: {}", e.toString());
+        }
     }
 
     /** The shared loop: model turn, tool calls, screening of each result, until an answer or the step cap. */

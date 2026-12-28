@@ -287,7 +287,8 @@ public class SreInvestigationService {
                     ChatMessage.system("Now is " + now + "."),
                     ChatMessage.user("Investigate XamPulse incident " + incident.getId() + ": \"" + incident.getTitle()
                             + "\" (severity " + incident.getSeverity() + ", opened " + incident.getOpenedAt() + ")."));
-            XamAiService.AgentAnswer answer = agent.runTask(instructions, tools.forIncident(incident, now));
+            XamAiService.AgentAnswer answer = agent.runTask(instructions, tools.forIncident(incident, now), "sre",
+                    "incident " + incident.getId());
             inv.setReport(answer.answer());
             inv.setProbableCause(extract(CAUSE, answer.answer()));
             String conf = extract(CONFIDENCE, answer.answer());

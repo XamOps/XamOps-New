@@ -92,14 +92,14 @@ class SreInvestigationServiceTest {
 
     @Test
     void anOpenedIncidentGetsOneInvestigationLockedToItsAccount() {
-        when(agent.runTask(anyList(), any())).thenReturn(answer("Probable cause: a runaway process.\nConfidence: HIGH"));
+        when(agent.runTask(anyList(), any(), org.mockito.ArgumentMatchers.eq("sre"), org.mockito.ArgumentMatchers.anyString())).thenReturn(answer("Probable cause: a runaway process.\nConfidence: HIGH"));
 
         service.onIncidentOpened(new XpIncidentOpenedEvent(42L, 7L));
         service.onIncidentOpened(new XpIncidentOpenedEvent(42L, 7L)); // a duplicate event is ignored
         assertEquals(1, queued.size());
         runQueued();
 
-        verify(agent).runTask(anyList(), any());
+        verify(agent).runTask(anyList(), any(), org.mockito.ArgumentMatchers.eq("sre"), org.mockito.ArgumentMatchers.startsWith("incident "));
         verify(tools).forIncident(org.mockito.ArgumentMatchers.eq(incident), any());
         assertEquals(1, store.size());
         XamaiInvestigation inv = store.values().iterator().next();
@@ -109,7 +109,7 @@ class SreInvestigationServiceTest {
 
     @Test
     void theReportsCauseAndConfidenceAreStored() {
-        when(agent.runTask(anyList(), any())).thenReturn(answer("""
+        when(agent.runTask(anyList(), any(), org.mockito.ArgumentMatchers.eq("sre"), org.mockito.ArgumentMatchers.anyString())).thenReturn(answer("""
                 **Probable cause:** A cron job saturated CPU on i-web-1.
                 **Confidence:** Medium
                 Evidence:
@@ -140,7 +140,7 @@ class SreInvestigationServiceTest {
 
     @Test
     void aMissingModelIsRecordedAsNotConfigured() {
-        when(agent.runTask(anyList(), any())).thenThrow(new IllegalStateException("no provider"));
+        when(agent.runTask(anyList(), any(), org.mockito.ArgumentMatchers.eq("sre"), org.mockito.ArgumentMatchers.anyString())).thenThrow(new IllegalStateException("no provider"));
         XamaiInvestigation inv = service.request(7L, "AUTO").orElseThrow();
         service.run(inv.getId());
 
@@ -150,7 +150,7 @@ class SreInvestigationServiceTest {
 
     @Test
     void anyOtherFailureIsRecordedWithoutInternals() {
-        when(agent.runTask(anyList(), any())).thenThrow(new RuntimeException("jdbc://secret-host failed"));
+        when(agent.runTask(anyList(), any(), org.mockito.ArgumentMatchers.eq("sre"), org.mockito.ArgumentMatchers.anyString())).thenThrow(new RuntimeException("jdbc://secret-host failed"));
         XamaiInvestigation inv = service.request(7L, "AUTO").orElseThrow();
         service.run(inv.getId());
 
@@ -170,7 +170,7 @@ class SreInvestigationServiceTest {
 
     @Test
     void rerunResetsAFinishedInvestigation() {
-        when(agent.runTask(anyList(), any())).thenReturn(answer("Probable cause: x\nConfidence: LOW"));
+        when(agent.runTask(anyList(), any(), org.mockito.ArgumentMatchers.eq("sre"), org.mockito.ArgumentMatchers.anyString())).thenReturn(answer("Probable cause: x\nConfidence: LOW"));
         XamaiInvestigation inv = service.request(7L, "AUTO").orElseThrow();
         service.run(inv.getId());
 
@@ -206,7 +206,7 @@ class SreInvestigationServiceTest {
     void workLeftQueuedOrRunningByThePreviousStartRunsAgain() {
         XamaiInvestigation lost = leftOver("RUNNING", Instant.now().minusSeconds(30));
         when(repo.findByStatusIn(anyList())).thenReturn(List.of(lost));
-        when(agent.runTask(anyList(), any())).thenReturn(answer("Probable cause: x\nConfidence: LOW"));
+        when(agent.runTask(anyList(), any(), org.mockito.ArgumentMatchers.eq("sre"), org.mockito.ArgumentMatchers.anyString())).thenReturn(answer("Probable cause: x\nConfidence: LOW"));
 
         service.resumeAfterRestart();
         runQueued();
