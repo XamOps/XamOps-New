@@ -294,6 +294,52 @@ public class IncidentService {
         return i;
     }
 
+    /**
+     * As {@link #openOrJoinPredefined}, but joins only an open PREDEFINED incident of the account that already holds this
+     * condition for this resource and host (no join window); otherwise opens its own incident. Used by an alert whose
+     * incident must never be folded into another host incident (crypto mining).
+     */
+    @Transactional
+    public XpIncident openOrJoinOwnPredefined(Long accountId, String severity, String title, String conditionKey,
+                                              String resourceKey, String instanceId, String text, Instant now) {
+        List<XpIncident> open = incidents.findByCloudAccountIdAndOriginAndStateIn(accountId, "PREDEFINED", OPEN_STATES);
+        XpIncident joined = open.stream()
+                .filter(i -> accountId.equals(i.getCloudAccountId()))
+                .filter(i -> {
+                    Summary s = summary(i);
+                    return s.conditionKeys.contains(conditionKey) && s.resourceKeys.contains(resourceKey)
+                            && (instanceId == null || s.instanceIds.contains(instanceId));
+                })
+                .min(java.util.Comparator.comparing(XpIncident::getId))
+                .orElse(null);
+        if (joined != null) {
+            if (rank(severity) > rank(joined.getSeverity())) {
+                joined.setSeverity(severity);
+            }
+            addEvent(joined.getId(), "FIRING", text);
+            return incidents.save(joined);
+        }
+        XpIncident i = new XpIncident();
+        i.setCloudAccountId(accountId);
+        i.setOrigin("PREDEFINED");
+        i.setTitle(title);
+        i.setSeverity(severity);
+        i.setState("OPEN");
+        i.setOpenedAt(now);
+        Summary s = new Summary();
+        s.conditionKeys.add(conditionKey);
+        s.resourceKeys.add(resourceKey);
+        if (instanceId != null) {
+            s.instanceIds.add(instanceId);
+        }
+        s.text = text;
+        i.setSummaryJson(write(s));
+        i = incidents.save(i);
+        addEvent(i.getId(), "OPENED", text);
+        publishOpened(i);
+        return i;
+    }
+
     /** Last timeline activity (else opened) within the same-host join window; unknown counts as recent. */
     private boolean recentlyActive(XpIncident i, Instant now) {
         Instant last = events.findTopByIncidentIdOrderByTsDesc(i.getId()).map(XpIncidentEvent::getTs).orElse(i.getOpenedAt());

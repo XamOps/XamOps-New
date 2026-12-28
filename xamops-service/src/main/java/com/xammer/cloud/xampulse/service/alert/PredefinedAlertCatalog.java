@@ -43,6 +43,8 @@ public class PredefinedAlertCatalog {
     public static final String APM_LATENCY_SPIKE = "apm_latency_spike";
     public static final String APM_TRAFFIC_STOPPED = "apm_traffic_stopped";
     public static final String LOG_ERROR_BURST = "log_error_burst";
+    // Signs that a server was taken over (CryptoMiningSignals): kept in their own list so the lists above are unchanged.
+    public static final String CRYPTO_MINING = "crypto_mining";
 
     public record Definition(String key, String title, String severity, XpCondition condition, boolean immediate) {}
     public record Classification(String severity, boolean immediate) {}
@@ -95,6 +97,10 @@ public class PredefinedAlertCatalog {
             new Definition(APM_TRAFFIC_STOPPED, "Service stopped receiving requests", "HIGH", null, false),
             new Definition(LOG_ERROR_BURST, "Error burst in logs", "HIGH", null, false));
     private static final List<Definition> ALL = java.util.stream.Stream.concat(DEFINITIONS.stream(), APPLICATION.stream()).toList();
+    /** The security alerts. Crypto mining waits for its own persistence inside the detector, so it opens an incident at once. */
+    private static final List<Definition> SECURITY = List.of(
+            new Definition(CRYPTO_MINING, "Possible crypto mining", "CRITICAL", null, true));
+    private static final List<Definition> EVERY = java.util.stream.Stream.concat(ALL.stream(), SECURITY.stream()).toList();
     /** Alerts that are off until an account switches them on; every other one runs by default. */
     public static final java.util.Set<String> DEFAULT_OFF = java.util.Set.of(APM_ERROR_SPIKE, APM_LATENCY_SPIKE,
             APM_TRAFFIC_STOPPED, LOG_ERROR_BURST);
@@ -123,8 +129,16 @@ public class PredefinedAlertCatalog {
     public List<Definition> allDefinitions() {
         return ALL;
     }
+    /** The security alerts (crypto mining), in the order the Rules tab shows them. */
+    public List<Definition> securityDefinitions() {
+        return SECURITY;
+    }
+    /** Every predefined alert: {@link #allDefinitions()} followed by the security alerts. */
+    public List<Definition> everyDefinition() {
+        return EVERY;
+    }
     public Definition definition(String key) {
-        return ALL.stream().filter(d -> d.key().equals(key)).findFirst().orElseThrow();
+        return EVERY.stream().filter(d -> d.key().equals(key)).findFirst().orElseThrow();
     }
 
     /** A transient rule-shaped value lets the established ConditionEvaluator execute the catalog definition. */
@@ -221,6 +235,8 @@ public class PredefinedAlertCatalog {
                     + " and 100 ms or more above it (at least 20 requests)";
             case APM_TRAFFIC_STOPPED -> "A service that gets requests nearly every minute receives none for 10 minutes while its servers still report";
             case LOG_ERROR_BURST -> "50 or more error lines in 10 minutes (5 times the usual rate) or a new error message seen 5 times in 10 minutes";
+            case CRYPTO_MINING -> "A process on the miner list using 80% of a CPU core or more for 13 of 15 minutes, or a process using that much"
+                    + " CPU while the server connects to a mining pool port or looked up a mining pool, for 10 of 15 minutes";
             default -> definition.title();
         };
         return when + (definition.immediate() ? "; opens an incident at once." : "; opens an incident when seen 3 times in 15 minutes.");

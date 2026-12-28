@@ -95,6 +95,12 @@ public class PredefinedAlertEvaluator {
     public void setLogBurstSignals(LogBurstSignals logBurstSignals) {
         this.logBurstSignals = logBurstSignals;
     }
+    /** Possible crypto mining on a host; absent in some tests. */
+    private CryptoMiningSignals cryptoMiningSignals;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setCryptoMiningSignals(CryptoMiningSignals cryptoMiningSignals) {
+        this.cryptoMiningSignals = cryptoMiningSignals;
+    }
     /** The host and last-error sentences added to application and container alerts; without it their text is as read. */
     private AppAlertContext appAlertContext;
     /** The context read for a resource's incident, reused while it stays open. */
@@ -140,7 +146,7 @@ public class PredefinedAlertEvaluator {
     void evaluateAccount(Long accountId, Instant now) {
         java.util.Map<String, PredefinedAlertSettingsService.Effective> effective = settings == null ? java.util.Map.of() : settings.effective(accountId);
         IncidentAutoResolver.PredefinedHealth health = new IncidentAutoResolver.PredefinedHealth();
-        for (PredefinedAlertCatalog.Definition definition : catalog.allDefinitions()) {
+        for (PredefinedAlertCatalog.Definition definition : catalog.everyDefinition()) {
             if (!PredefinedAlertSettingsService.of(effective, definition.key()).enabled()) {
                 health.switchedOff.add(definition.key());
             }
@@ -301,6 +307,13 @@ public class PredefinedAlertEvaluator {
                 log.warn("XamPulse predefined log burst signals failed for account {}: {}", accountId, e.getClass().getSimpleName());
             }
         }
+        if (cryptoMiningSignals != null) {
+            try {
+                readings.add(cryptoMiningSignals.read(accountId, now, on));
+            } catch (RuntimeException e) {
+                log.warn("XamPulse predefined crypto-mining signals failed for account {}: {}", accountId, e.getClass().getSimpleName());
+            }
+        }
         if (readings.isEmpty()) {
             return;
         }
@@ -316,9 +329,11 @@ public class PredefinedAlertEvaluator {
                     }
                     PredefinedAlertCatalog.Definition definition = catalog.definition(hit.key());
                     PredefinedAlertSettingsService.Effective mine = PredefinedAlertSettingsService.of(effective, hit.key());
-                    process(accountId, new Signal(hit.key(), hit.resourceKey(), hit.instanceId(), definition.title(), hit.text(),
+                    boolean crypto = PredefinedAlertCatalog.CRYPTO_MINING.equals(hit.key());
+                    String title = crypto ? definition.title() + " on " + hit.instanceId() : definition.title();
+                    process(accountId, new Signal(hit.key(), hit.resourceKey(), hit.instanceId(), title, hit.text(),
                             definition.severity(), hit.sourceAt(), 1, hit.immediate(), mine.email(), mine.recipients()), now,
-                            applicationContext(accountId, hit, now), !hit.immediate());
+                            crypto ? cryptoContext(accountId, hit, now) : applicationContext(accountId, hit, now), !hit.immediate());
                 } catch (RuntimeException e) {
                     log.warn("XamPulse predefined {} failed for account {}: {}", hit.key(), accountId, e.getClass().getSimpleName());
                 }
@@ -356,6 +371,18 @@ public class PredefinedAlertEvaluator {
         }
         boolean withLog = !PredefinedAlertCatalog.LOG_ERROR_BURST.equals(hit.key());
         return () -> appAlertContext.hostAndLog(accountId, hit.instanceId(), hit.sourceAt(), now, withLog);
+    }
+    /** The crypto-mining incident's supporting evidence (server CPU and requests against yesterday), then the suggested next steps. */
+    private java.util.function.Supplier<String> cryptoContext(Long accountId, AppSignals.Hit hit, Instant now) {
+        return () -> {
+            String evidence = "";
+            try {
+                evidence = cryptoMiningSignals == null ? "" : cryptoMiningSignals.context(accountId, hit.instanceId(), now);
+            } catch (RuntimeException e) {
+                log.warn("XamPulse predefined {} context failed for account {}: {}", hit.key(), accountId, e.getClass().getSimpleName());
+            }
+            return (evidence == null ? "" : evidence) + CryptoMiningCatalog.NEXT_STEPS;
+        };
     }
     private void process(Long accountId, Signal signal, Instant now) {
         process(accountId, signal, now, null);
@@ -432,8 +459,13 @@ public class PredefinedAlertEvaluator {
         }
         String hostName = hostNames == null ? null : hostNames.nameOf(accountId, signal.instanceId());
         String text = HostNames.named(body, signal.instanceId(), hostName);
-        XpIncident incident = incidents.openOrJoinPredefined(accountId, signal.severity(), signal.title(),
-                signal.conditionKey(), signal.resourceKey(), signal.instanceId(), text, now);
+        // A crypto-mining incident is its own: it joins only an open incident that already holds it for this host.
+        boolean own = PredefinedAlertCatalog.CRYPTO_MINING.equals(signal.conditionKey());
+        XpIncident incident = own
+                ? incidents.openOrJoinOwnPredefined(accountId, signal.severity(), HostNames.named(signal.title(), signal.instanceId(), hostName),
+                        signal.conditionKey(), signal.resourceKey(), signal.instanceId(), text, now)
+                : incidents.openOrJoinPredefined(accountId, signal.severity(), signal.title(),
+                        signal.conditionKey(), signal.resourceKey(), signal.instanceId(), text, now);
         if (contextKey != null && extra != null && incident.getId() != null && !(reused && incident.getId().equals(state.getActiveIncidentId()))) {
             contexts.put(contextKey, new CachedContext(incident.getId(), extra, now));
         }

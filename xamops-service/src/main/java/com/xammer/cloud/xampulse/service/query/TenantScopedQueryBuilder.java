@@ -1121,6 +1121,126 @@ public final class TenantScopedQueryBuilder {
         q.add(" GROUP BY instance_id, service, tpl HAVING c >= ? ORDER BY c DESC LIMIT ?", Math.max(1, minLines), Math.max(1, Math.min(limit, 200)));
         return q.build(scope);
     }
+    // ------------------------------------------------------------ crypto-mining alert
+    /** Per-process CPU, one point per pid and CPU state per scrape, each a fraction of the whole host. */
+    public static final String PROCESS_CPU_METRIC = "process.cpu.utilization";
+    /** The agent's TCP connection gauge (direction, process, peer, port, ...). */
+    public static final String CONNECTIONS_METRIC = "xp.net.connections";
+    /** Hard cap of {@link #processCpuMinutes}; a result this long is incomplete. */
+    public static final int PROCESS_CPU_MINUTES_LIMIT = 20_000;
+    private static final Pattern DNS_SUFFIX = Pattern.compile("^[a-z0-9][a-z0-9.\\-]{0,252}$");
+    /**
+     * Per host, cgroup, executable and minute over the scope (raw process points): the CPU of all its pids, the states of
+     * one scrape added up first, averaged over the minute's scrapes, as a fraction of the whole host; only minutes at
+     * {@code minFraction} or more. Columns instance_id, cg, name, m (epoch seconds), v; ordered by host, cgroup, name, minute.
+     */
+    public ScopedSql processCpuMinutes(QueryScope scope, double minFraction, int limit) {
+        if (!Double.isFinite(minFraction)) {
+            throw new IllegalArgumentException("minFraction");
+        }
+        Q q = start("SELECT instance_id, cg, name, m, avg(sv) AS v FROM (SELECT instance_id, labels['process.cgroup'] AS cg, "
+                + "labels['process.executable.name'] AS name, toUnixTimestamp(toStartOfMinute(ts)) AS m, ts AS st, sum(value) AS sv "
+                + "FROM xp_metric_points", scope);
+        q.add(" AND metric = ?", PROCESS_CPU_METRIC);
+        q.add(" AND ts >= fromUnixTimestamp64Milli(?) AND ts < fromUnixTimestamp64Milli(?)", scope.from().toEpochMilli(), scope.to().toEpochMilli());
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" AND labels['process.pid'] != ''");
+        q.add(" GROUP BY instance_id, cg, name, m, st) GROUP BY instance_id, cg, name, m HAVING v >= ? ORDER BY instance_id, cg, name, m LIMIT ?",
+                minFraction, Math.max(1, Math.min(limit, PROCESS_CPU_MINUTES_LIMIT)));
+        return q.build(scope);
+    }
+    /**
+     * Per host, cgroup and executable, the processes whose lower-cased executable name matches {@code regex} (bound, RE2)
+     * in the scope, with their last sample (epoch seconds). Columns instance_id, cg, name, last_ts.
+     */
+    public ScopedSql processNamesMatching(QueryScope scope, String regex) {
+        if (regex == null || regex.isEmpty() || regex.length() > 1000) {
+            throw new IllegalArgumentException("regex");
+        }
+        Q q = start("SELECT instance_id, labels['process.cgroup'] AS cg, labels['process.executable.name'] AS name, "
+                + "toUnixTimestamp(max(ts)) AS last_ts FROM xp_metric_points", scope);
+        q.add(" AND metric IN (?, ?)", PROCESS_CPU_METRIC, PROCESS_PRESENCE_METRIC);
+        q.add(" AND ts >= fromUnixTimestamp64Milli(?) AND ts < fromUnixTimestamp64Milli(?)", scope.from().toEpochMilli(), scope.to().toEpochMilli());
+        inList(q, "instance_id", scope.instanceIds());
+        q.add(" AND labels['process.pid'] != ''");
+        q.add(" AND match(lower(labels['process.executable.name']), ?)", regex);
+        q.add(" GROUP BY instance_id, cg, name LIMIT 500");
+        return q.build(scope);
+    }
+    /**
+     * Per host, cgroup and executable (only the names given, 1 to 50), the distinct hours it had process samples in over
+     * the scope. Columns instance_id, cg, name, hours.
+     */
+    public ScopedSql processHistoryHours(QueryScope scope, Collection<String> names) {
+        if (names == null || names.isEmpty() || names.size() > 50) {
+            throw new IllegalArgumentException("names");
+        }
+        Q q = start("SELECT instance_id, labels['process.cgroup'] AS cg, labels['process.executable.name'] AS name, "
+                + "uniqExact(toStartOfHour(ts)) AS hours FROM xp_metric_points", scope);
+        processWhere(q, scope);
+        inList(q, "labels['process.executable.name']", names);
+        q.add(" GROUP BY instance_id, cg, name LIMIT 1000");
+        return q.build(scope);
+    }
+    /**
+     * Per host and connection series, the minutes (epoch seconds, ascending, comma-joined) of outbound connections to a
+     * public address on one of {@code ports} over the scope. Columns instance_id, labels_key, minutes.
+     */
+    public ScopedSql poolConnectionMinutes(QueryScope scope, Collection<Integer> ports) {
+        if (ports == null || ports.isEmpty() || ports.size() > 50) {
+            throw new IllegalArgumentException("ports");
+        }
+        StringBuilder alt = new StringBuilder();
+        for (Integer p : ports) {
+            if (p == null || p <= 0 || p > 65535) {
+                throw new IllegalArgumentException("port");
+            }
+            alt.append(alt.length() == 0 ? "" : "|").append(p.intValue());
+        }
+        Q q = start("SELECT instance_id, labels_key, arrayStringConcat(arrayMap(x -> toString(x), arraySort(groupUniqArray(toUnixTimestamp(ts)))), ',')"
+                + " AS minutes FROM xp_metrics_1m", scope);
+        q.add(" AND metric = ?", CONNECTIONS_METRIC);
+        q.add(" AND ts >= toDateTime(?, 'UTC') AND ts < toDateTime(?, 'UTC')", scope.from().getEpochSecond(), scope.to().getEpochSecond());
+        inList(q, "instance_id", scope.instanceIds());
+        labelFilters(q, List.of(new MetricSpec.LabelFilter("direction", "=", "out"), new MetricSpec.LabelFilter("peer", "=", "public"),
+                new MetricSpec.LabelFilter("port", "=~", alt.toString())));
+        q.add(" GROUP BY instance_id, labels_key LIMIT 2000");
+        return q.build(scope);
+    }
+    /**
+     * Per host, the names it looked up that equal one of {@code suffixes} or end with "." and one (1 to 30), with the latest
+     * lookup in the scope (milliseconds). Columns instance_id, name, seen_ms; the most recent first.
+     */
+    public ScopedSql poolDnsLookups(QueryScope scope, Collection<String> suffixes) {
+        if (suffixes == null || suffixes.isEmpty() || suffixes.size() > 30) {
+            throw new IllegalArgumentException("suffixes");
+        }
+        Q q = start("SELECT instance_id, name, toUnixTimestamp64Milli(max(last_seen)) AS seen_ms FROM xp_dns_names", scope);
+        q.add(" AND last_seen >= fromUnixTimestamp64Milli(?) AND last_seen < fromUnixTimestamp64Milli(?)", scope.from().toEpochMilli(),
+                scope.to().toEpochMilli());
+        inList(q, "instance_id", scope.instanceIds());
+        StringBuilder or = new StringBuilder();
+        List<Object> ps = new ArrayList<>();
+        for (String suffix : suffixes) {
+            if (suffix == null || !DNS_SUFFIX.matcher(suffix).matches()) {
+                throw new IllegalArgumentException("suffix");
+            }
+            or.append(ps.isEmpty() ? "" : " OR ").append("name = ? OR endsWith(name, ?)");
+            ps.add(suffix);
+            ps.add("." + suffix);
+        }
+        q.add(" AND (" + or + ")", ps.toArray());
+        q.add(" GROUP BY instance_id, name ORDER BY seen_ms DESC LIMIT 200");
+        return q.build(scope);
+    }
+    /** Requests per host over the scope, counted as the APM page counts them (entry spans, held requests left out). Columns instance_id, n. */
+    public ScopedSql apmHostRequests(QueryScope scope) {
+        Q q = start("SELECT instance_id, sum(calls) AS n FROM xp_span_stats_1m", scope);
+        q.add(" AND entry = 1 AND held = 0");
+        statsWindow(q, scope);
+        q.add(" GROUP BY instance_id");
+        return q.build(scope);
+    }
     // ------------------------------------------------------------ internals
 
     // ---- APM: spans (xp_spans) and their per-minute rollup (xp_span_stats_1m), V013 ----

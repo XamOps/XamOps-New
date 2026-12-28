@@ -85,6 +85,17 @@ public class PredefinedAlertSettingsService {
         }
         return out;
     }
+    /** The security alerts (crypto mining) of each account, as the account runs them. */
+    public List<XpPredefinedAlert> listSecurity(ClientUserDetails user, List<Long> accountIds) {
+        List<XpPredefinedAlert> out = new ArrayList<>();
+        for (Long accountId : guard.requireAll(user, accountIds)) {
+            Map<String, XpPredefinedAlertSetting> mine = byKey(accountId);
+            for (PredefinedAlertCatalog.Definition d : catalog.securityDefinitions()) {
+                out.add(view(accountId, d, mine.get(d.key())));
+            }
+        }
+        return out;
+    }
     /** Changes one predefined alert of one account; a null field is left as it is. */
     @Transactional
     public XpPredefinedAlert update(ClientUserDetails user, Long accountId, String key, XpPredefinedAlert.Update change) {
@@ -177,7 +188,7 @@ public class PredefinedAlertSettingsService {
     }
 
     private PredefinedAlertCatalog.Definition definition(String key) {
-        return catalog.allDefinitions().stream().filter(x -> x.key().equals(key)).findFirst()
+        return catalog.everyDefinition().stream().filter(x -> x.key().equals(key)).findFirst()
                 .orElseThrow(XamPulseException::notFound);
     }
 

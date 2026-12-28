@@ -51,7 +51,7 @@ public class IncidentAutoResolver {
 
     /** Threshold, anomaly, forecast and heartbeat keys: clear on an explicit healthy observation. */
     private final Set<String> metricKeys;
-    /** Port, service, request and log keys: clear when their detector judges the resource healthy. */
+    /** Port, service, request, log and security keys: clear when their detector judges the resource healthy. */
     private final Set<String> applicationKeys;
     /** Condition-less keys read by PredefinedHostSignals: no hit after a successful read, on a live host, means clear. */
     private final Set<String> hostSignalKeys;
@@ -80,7 +80,8 @@ public class IncidentAutoResolver {
         this.enabled = enabled;
         this.hold = IncidentCorrelator.duration(hold, DEFAULT_HOLD);
         this.metricKeys = keys(catalog.metricDefinitions());
-        this.applicationKeys = keys(catalog.applicationDefinitions());
+        this.applicationKeys = keys(java.util.stream.Stream.concat(catalog.applicationDefinitions().stream(),
+                catalog.securityDefinitions().stream()).toList());
         this.hostSignalKeys = catalog.definitions().stream()
                 .filter(d -> d.condition() == null)
                 .map(PredefinedAlertCatalog.Definition::key)
