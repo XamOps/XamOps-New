@@ -80,6 +80,14 @@ public class XamPulseSetupService {
         this.audit = audit;
     }
 
+    /** Reads the deployed stack for {@link #restoreDeployedTarget}; absent in tests that do not restore. */
+    private StackReader stackReader;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setStackReader(StackReader stackReader) {
+        this.stackReader = stackReader;
+    }
+
     // ------------------------------------------------------------------ overview
 
     @Transactional(readOnly = true)
@@ -316,6 +324,76 @@ public class XamPulseSetupService {
         upsertRegion(account.getId(), region, kind, name, tpl, sel, true);
         audit.record(user, account.getId(), "setup.region-plan", "region=" + region + " mode=" + req.targetMode(), ip);
         return link;
+    }
+
+    /**
+     * Discards a pending Manage replacement: the region's saved target becomes again exactly what its AWS stack runs,
+     * read from the stack's parameters. Nothing changes in AWS.
+     *
+     * <p>A saved replacement is the target agents are judged by from the moment it is saved (desired state, enrolment),
+     * while the stack keeps installing on its old targets until someone applies it. A replacement that is never applied
+     * therefore leaves servers the stack targets being told SKIP; this is the way back without a stack update.
+     */
+    @Transactional
+    public XpTargetRestoreResult restoreDeployedTarget(CloudAccount account, String region, XpTargetRestoreRequest req,
+                                                       ClientUserDetails user, String ip) {
+        if (region == null || !SetupPlanValidator.REGION.matcher(region).matches()) {
+            throw XamPulseException.invalid("That is not a valid AWS region.");
+        }
+        XpAccountConfig cfg = configs.findByCloudAccountIdForUpdate(account.getId()).orElseThrow(XamPulseException::notSetUp);
+        XpAccountState state = SetupStateMachine.parse(cfg.getState());
+        if (state == XpAccountState.NOT_SET_UP || state == XpAccountState.DISCONNECTED) {
+            throw XamPulseException.notSetUp();
+        }
+        XpAccountRegion row = regions.findByCloudAccountIdAndRegion(account.getId(), region).orElseThrow(XamPulseException::notFound);
+        if (req == null || req.expectedTargetRevision() == null || !req.expectedTargetRevision().equals(XpTargetState.revision(row))) {
+            throw XamPulseException.conflict("The target changed after this page was loaded. Refresh Setup and review the current target before restoring.");
+        }
+        if (!XpTargetState.pending(row)) {
+            throw XamPulseException.conflict("No replacement is pending in " + region + ": the saved target is already the one AWS runs.");
+        }
+        if (stackReader == null) {
+            throw XamPulseException.conflict("XamOps cannot read the AWS stack right now. Try again later, or apply the pending replacement in AWS.");
+        }
+        StackReader.Stack stack = stackReader.describe(account, region, row.getStackName()).orElseThrow(() -> XamPulseException.conflict(
+                "There is no XamPulse stack in " + region + " to restore from. Apply the pending replacement in AWS to create it."));
+        String observed = StackReader.rowState(stack.status());
+        if ("DEPLOYING".equals(observed)) {
+            throw XamPulseException.conflict("The AWS stack is still deploying. Wait for it to finish, refresh Setup, and then restore.");
+        }
+        if (!"OK".equals(observed)) {
+            throw XamPulseException.conflict("The AWS stack in " + region + " is not healthy (" + stack.status()
+                    + "). Repair it in AWS, refresh Setup, and then restore.");
+        }
+        XpSetupPlanRequest.RegionSelection deployed = XpTargetState.deployedSelection(region, stack.parameters())
+                .orElseThrow(() -> XamPulseException.conflict("XamOps cannot read a target rule from the stack's parameters in "
+                        + region + ". Apply the pending replacement in AWS instead."));
+        List<String> errors = new ArrayList<>();
+        validator.target(region, deployed.targetMode(), deployed.instanceIds(), deployed.tagKey(), deployed.tagValue(),
+                deployed.confirmAllManaged(), errors);
+        if (!errors.isEmpty()) {
+            throw XamPulseException.conflict("The stack's target cannot be restored as it is (" + errors.get(0)
+                    + "). Apply the pending replacement in AWS instead.");
+        }
+        // Never store a target the stack watcher would still call pending: that restore would not have restored.
+        XpAccountRegion probe = new XpAccountRegion();
+        setTarget(probe, deployed);
+        if (!XpTargetState.deployedTargetMatches(probe, stack.parameters())) {
+            throw XamPulseException.conflict("The stack's target in " + region
+                    + " cannot be restored exactly. Apply the pending replacement in AWS instead.");
+        }
+        setTarget(row, deployed);
+        row.setState(observed);
+        row.setStackId(stack.stackId());
+        row.setLastError(null);
+        String version = stack.outputs().get("TemplateVersion"); // as the stack watcher records it
+        if (version != null) {
+            row.setTemplateVersion(version);
+        }
+        regions.save(row);
+        audit.record(user, account.getId(), "setup.region-restore", "region=" + region + " mode=" + deployed.targetMode(), ip);
+        return new XpTargetRestoreResult(region, deployed.targetMode(), XpTargetState.targetIds(row), row.getObserveTagKey(),
+                row.getObserveTagValue());
     }
 
     /**
@@ -706,12 +784,7 @@ public class XamPulseSetupService {
         row.setTemplateVersion(XamPulseTemplateService.TEMPLATE_VERSION);
         row.setTemplateSha256(tpl.sha256());
         if (sel != null) {
-            row.setTargetMode(sel.targetMode());
-            boolean idList = "INSTANCES".equals(sel.targetMode()) || "TAG".equals(sel.targetMode());
-            row.setTargetInstanceIdsJson(idList && sel.instanceIds() != null && !sel.instanceIds().isEmpty()
-                    ? write(new ArrayList<>(new LinkedHashSet<>(sel.instanceIds()))) : null);
-            row.setObserveTagKey("TAG".equals(sel.targetMode()) ? sel.tagKey() : null);
-            row.setObserveTagValue("TAG".equals(sel.targetMode()) ? (sel.tagValue() == null || sel.tagValue().isEmpty() ? "true" : sel.tagValue()) : null);
+            setTarget(row, sel);
         } else if (row.getTargetMode() == null) {
             row.setTargetMode("INSTANCES");
         }
@@ -719,6 +792,16 @@ public class XamPulseSetupService {
             row.setState(XpTargetState.markPending(row.getState()));
         }
         return regions.save(row);
+    }
+
+    /** Stores a target rule on its region row, the one way every writer does. */
+    private void setTarget(XpAccountRegion row, XpSetupPlanRequest.RegionSelection sel) {
+        row.setTargetMode(sel.targetMode());
+        boolean idList = "INSTANCES".equals(sel.targetMode()) || "TAG".equals(sel.targetMode());
+        row.setTargetInstanceIdsJson(idList && sel.instanceIds() != null && !sel.instanceIds().isEmpty()
+                ? write(new ArrayList<>(new LinkedHashSet<>(sel.instanceIds()))) : null);
+        row.setObserveTagKey("TAG".equals(sel.targetMode()) ? sel.tagKey() : null);
+        row.setObserveTagValue("TAG".equals(sel.targetMode()) ? (sel.tagValue() == null || sel.tagValue().isEmpty() ? "true" : sel.tagValue()) : null);
     }
 
     Map<String, String> globalParams(String awsAccountId, XpAccountConfig cfg, XpSetupPlanRequest req, String externalId, String kmsMode,

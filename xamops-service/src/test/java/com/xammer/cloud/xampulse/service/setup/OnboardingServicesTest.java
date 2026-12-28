@@ -1000,6 +1000,141 @@ class OnboardingServicesTest {
         assertEquals("TAG", row.getTargetMode());
     }
 
+    /** A live home stack running "tag xamops:observe=true plus two by id", then a never-applied "pick these 3" replacement. */
+    private XpAccountRegion pendingPickOverDeployedTagRule() {
+        service.plan(account, planCreate(inst("ap-south-1", 1)), null, "ip");
+        stackIsLive("ap-south-1", "sid");
+        stored.setState("CONNECTED");
+        XpAccountRegion row = regionRows.get("ap-south-1");
+        service.regionPlan(account, "ap-south-1", new XpRegionPlanRequest(
+                "INSTANCES", ids(3), null, null, null, XpTargetState.revision(row)), null, "ip");
+        assertTrue(XpTargetState.pending(row));
+        return row;
+    }
+
+    private static Map<String, String> deployedTagRule() {
+        return Map.of("TargetMode", "Tag", "ObserveTagKey", "xamops:observe", "ObserveTagValue", "true",
+                "InstanceIds", ids(2).get(0) + "," + ids(2).get(1), "InstanceIds2", "");
+    }
+
+    private StackReader readerReturning(String status, Map<String, String> parameters) {
+        StackReader reader = mock(StackReader.class);
+        when(reader.describe(account, "ap-south-1", "XamOpsXamPulse-" + AWS)).thenReturn(
+                Optional.of(new StackReader.Stack(status, null, "sid", Map.of("TemplateVersion", "1.0.0"), List.of(), parameters)));
+        service.setStackReader(reader);
+        return reader;
+    }
+
+    @Test
+    void restoringPutsBackExactlyWhatTheStackRunsAndTheWatcherAgrees() {
+        XpAccountRegion row = pendingPickOverDeployedTagRule();
+        StackReader reader = readerReturning("UPDATE_COMPLETE", deployedTagRule());
+
+        XpTargetRestoreResult out = service.restoreDeployedTarget(account, "ap-south-1",
+                new XpTargetRestoreRequest(XpTargetState.revision(row)), null, "ip");
+
+        assertFalse(XpTargetState.pending(row), "the replacement is discarded");
+        assertEquals("OK", row.getState());
+        assertEquals("TAG", row.getTargetMode());
+        assertEquals("xamops:observe", row.getObserveTagKey());
+        assertEquals("true", row.getObserveTagValue());
+        assertEquals(ids(2), XpTargetState.targetIds(row));
+        assertEquals("1.0.0", row.getTemplateVersion(), "the template version the stack reports, as the watcher records it");
+        assertEquals(new XpTargetRestoreResult("ap-south-1", "TAG", ids(2), "xamops:observe", "true"), out);
+        verify(audit).record(isNull(), eq(7L), eq("setup.region-restore"), eq("region=ap-south-1 mode=TAG"), eq("ip"));
+
+        when(agents.findByCloudAccountId(7L)).thenReturn(List.of());
+        new XamPulseStackWatcher(configs, regions, agents, mock(CloudAccountRepository.class), reader,
+                mock(SchedulingEnvironmentConfig.class), t -> TelemetryProbe.Landed.unavailable()).refresh(account, 7L);
+        assertFalse(XpTargetState.pending(row), "the watcher sees the stored target running in AWS");
+        assertEquals("TAG", row.getTargetMode());
+    }
+
+    @Test
+    void restoringReadsInstanceListsAndAllManagedStacksToo() {
+        XpAccountRegion row = pendingPickOverDeployedTagRule();
+        readerReturning("UPDATE_COMPLETE", Map.of("TargetMode", "InstanceIds", "InstanceIds", String.join(",", ids(50)),
+                "InstanceIds2", ids(52).get(50) + "," + ids(52).get(51)));
+        service.restoreDeployedTarget(account, "ap-south-1", new XpTargetRestoreRequest(XpTargetState.revision(row)), null, "ip");
+        assertEquals("INSTANCES", row.getTargetMode());
+        assertEquals(ids(52), XpTargetState.targetIds(row));
+        assertNull(row.getObserveTagKey());
+        assertFalse(XpTargetState.pending(row));
+    }
+
+    @Test
+    void restoringRefusesAndChangesNothingWhenThereIsNothingSafeToRestore() {
+        XpAccountRegion row = pendingPickOverDeployedTagRule();
+        String pendingState = row.getState();
+        String pendingIds = row.getTargetInstanceIdsJson();
+        String revision = XpTargetState.revision(row);
+
+        XamPulseException noReader = assertThrows(XamPulseException.class, () -> service.restoreDeployedTarget(
+                account, "ap-south-1", new XpTargetRestoreRequest(revision), null, "ip"));
+        assertEquals(409, noReader.getHttpStatus());
+
+        readerReturning("UPDATE_COMPLETE", deployedTagRule());
+        XamPulseException stale = assertThrows(XamPulseException.class, () -> service.restoreDeployedTarget(
+                account, "ap-south-1", new XpTargetRestoreRequest("stale"), null, "ip"));
+        assertTrue(stale.getMessage().contains("changed after this page was loaded"), stale.getMessage());
+        assertThrows(XamPulseException.class, () -> service.restoreDeployedTarget(account, "ap-south-1", null, null, "ip"));
+
+        for (String status : List.of("UPDATE_IN_PROGRESS", "UPDATE_ROLLBACK_FAILED")) {
+            readerReturning(status, deployedTagRule());
+            assertThrows(XamPulseException.class, () -> service.restoreDeployedTarget(
+                    account, "ap-south-1", new XpTargetRestoreRequest(revision), null, "ip"), status);
+        }
+        for (Map<String, String> unreadable : List.of(Map.<String, String>of(), Map.of("TargetMode", "Somewhere"),
+                Map.of("TargetMode", "Tag", "ObserveTagKey", ""), Map.of("TargetMode", "InstanceIds", "InstanceIds", ""))) {
+            readerReturning("UPDATE_COMPLETE", unreadable);
+            assertThrows(XamPulseException.class, () -> service.restoreDeployedTarget(
+                    account, "ap-south-1", new XpTargetRestoreRequest(revision), null, "ip"), unreadable.toString());
+        }
+        StackReader gone = mock(StackReader.class);
+        when(gone.describe(any(), any(), any())).thenReturn(Optional.empty());
+        service.setStackReader(gone);
+        assertThrows(XamPulseException.class, () -> service.restoreDeployedTarget(
+                account, "ap-south-1", new XpTargetRestoreRequest(revision), null, "ip"));
+
+        assertEquals(pendingState, row.getState(), "a refused restore leaves the replacement pending");
+        assertEquals(pendingIds, row.getTargetInstanceIdsJson());
+        verify(audit, never()).record(any(), any(), eq("setup.region-restore"), any(), any());
+    }
+
+    @Test
+    void restoringWithoutAPendingReplacementIsRefused() {
+        service.plan(account, planCreate(inst("ap-south-1", 1)), null, "ip");
+        stackIsLive("ap-south-1", "sid");
+        stored.setState("CONNECTED");
+        XpAccountRegion row = regionRows.get("ap-south-1");
+        readerReturning("UPDATE_COMPLETE", deployedTagRule());
+        XamPulseException e = assertThrows(XamPulseException.class, () -> service.restoreDeployedTarget(
+                account, "ap-south-1", new XpTargetRestoreRequest(XpTargetState.revision(row)), null, "ip"));
+        assertTrue(e.getMessage().contains("No replacement is pending"), e.getMessage());
+        assertEquals("INSTANCES", row.getTargetMode());
+    }
+
+    @Test
+    void theDeployedSelectionIsTheInverseOfThePlannedParameters() {
+        List<XpSetupPlanRequest.RegionSelection> plans = List.of(
+                new XpSetupPlanRequest.RegionSelection("ap-south-1", "TAG", ids(2), "xamops:observe", "true", null),
+                new XpSetupPlanRequest.RegionSelection("ap-south-1", "TAG", List.of(), "team", "obs", null),
+                new XpSetupPlanRequest.RegionSelection("ap-south-1", "INSTANCES", ids(120), null, null, null),
+                new XpSetupPlanRequest.RegionSelection("ap-south-1", "ALL_MANAGED", List.of(), null, null, Boolean.TRUE));
+        for (XpSetupPlanRequest.RegionSelection plan : plans) {
+            List<List<String>> chunks = new ArrayList<>();
+            for (int from = 0; from < plan.instanceIds().size(); from += 50) {
+                chunks.add(plan.instanceIds().subList(from, Math.min(plan.instanceIds().size(), from + 50)));
+            }
+            Map<String, String> parameters = XamPulseSetupService.targetParams(plan, chunks);
+            assertEquals(Optional.of(plan), XpTargetState.deployedSelection("ap-south-1", parameters), plan.targetMode());
+        }
+        assertEquals("true", XpTargetState.deployedSelection("ap-south-1",
+                Map.of("TargetMode", "Tag", "ObserveTagKey", "k")).orElseThrow().tagValue(), "an empty tag value means true");
+        assertEquals(ids(2), XpTargetState.deployedSelection("ap-south-1", Map.of("TargetMode", "InstanceIds",
+                "InstanceIds", ids(2).get(0) + ", " + ids(2).get(1) + "," + ids(2).get(0))).orElseThrow().instanceIds());
+    }
+
     @Test
     void watcherSurvivesAnAwsErrorInOneRegion() {
         service.plan(account, planCreate(inst("ap-south-1", 1), inst("eu-west-1", 1)), null, "ip");

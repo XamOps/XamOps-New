@@ -691,6 +691,10 @@ export interface XpRegionPlanRequest {
   targetMode: XpTargetMode; instanceIds?: string[]; tagKey?: string; tagValue?: string; confirmAllManaged?: boolean;
   expectedTargetRevision?: string;
 }
+/** The target a region uses again after "Restore deployed target": exactly what its AWS stack runs. */
+export interface XpTargetRestoreResult {
+  region: string; targetMode: XpTargetMode; instanceIds?: string[]; tagKey?: string; tagValue?: string;
+}
 export interface XpAddInstancesRequest {
   instanceIds: string[];
   /** Selected instances in a tag-targeted region to add by instance ID next to the tag rule, instead of by adding the tag. */

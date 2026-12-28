@@ -3,6 +3,7 @@ package com.xammer.cloud.xampulse.service.setup;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xammer.cloud.xampulse.domain.XpAccountRegion;
+import com.xammer.cloud.xampulse.dto.XpSetupPlanRequest;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -11,6 +12,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /** Shared persisted target-state rules used by every serialized target writer. */
 public final class XpTargetState {
@@ -84,6 +86,44 @@ public final class XpTargetState {
 
     private static boolean sameIds(XpAccountRegion row, List<String> ids) {
         return targetIds(row).equals(ids == null ? List.of() : new ArrayList<>(new java.util.LinkedHashSet<>(ids)));
+    }
+
+    /**
+     * The target a stack runs, read back from its parameters: the inverse of the parameters a plan writes (TargetMode,
+     * ObserveTagKey/ObserveTagValue, InstanceIds..InstanceIds10). Empty when the parameters name no target XamOps
+     * writes, or a tag rule without its key.
+     */
+    public static Optional<XpSetupPlanRequest.RegionSelection> deployedSelection(String region, Map<String, String> parameters) {
+        if (parameters == null || parameters.isEmpty()) {
+            return Optional.empty();
+        }
+        List<String> ids = new ArrayList<>();
+        for (int index = 0; index < 10; index++) {
+            String chunk = parameters.get(index == 0 ? "InstanceIds" : "InstanceIds" + (index + 1));
+            if (chunk == null) {
+                continue;
+            }
+            for (String id : chunk.split(",")) {
+                if (!id.isBlank()) {
+                    ids.add(id.trim());
+                }
+            }
+        }
+        List<String> unique = List.copyOf(new java.util.LinkedHashSet<>(ids));
+        String mode = parameters.get("TargetMode");
+        if ("Tag".equals(mode)) {
+            String key = value(parameters.get("ObserveTagKey"));
+            return key.isEmpty() ? Optional.empty() : Optional.of(new XpSetupPlanRequest.RegionSelection(
+                    region, "TAG", unique, key, normalizeTagValue(parameters.get("ObserveTagValue")), null));
+        }
+        if ("AllManaged".equals(mode)) {
+            return Optional.of(new XpSetupPlanRequest.RegionSelection(region, "ALL_MANAGED", List.of(), null, null, Boolean.TRUE));
+        }
+        if ("InstanceIds".equals(mode)) {
+            return unique.isEmpty() ? Optional.empty()
+                    : Optional.of(new XpSetupPlanRequest.RegionSelection(region, "INSTANCES", unique, null, null, null));
+        }
+        return Optional.empty();
     }
 
     /** True only when DescribeStacks confirms the persisted target is the deployed target. */

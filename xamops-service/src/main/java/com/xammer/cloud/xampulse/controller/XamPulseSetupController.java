@@ -220,6 +220,15 @@ public class XamPulseSetupController {
         return setup.regionPlan(account(user, accountId), region, body, user, XamPulseControllerSupport.ip(request));
     }
 
+    /** Discards a pending Manage replacement: the region's target becomes again what its AWS stack runs. Changes nothing in AWS. */
+    @PostMapping("/regions/{region}/target/restore")
+    @PreAuthorize(XamPulseRoles.ADMIN)
+    public XpTargetRestoreResult restoreTarget(@AuthenticationPrincipal ClientUserDetails user, @PathVariable Long accountId,
+                                               @PathVariable String region, @RequestBody XpTargetRestoreRequest body,
+                                               HttpServletRequest request) {
+        return setup.restoreDeployedTarget(account(user, accountId), region, body, user, XamPulseControllerSupport.ip(request));
+    }
+
     /**
      * Applies the region's saved target to its AWS stack from XamOps (one click), when the stack grants it and the
      * change only touches install jobs; otherwise answers APPROVE_IN_AWS with the console path.

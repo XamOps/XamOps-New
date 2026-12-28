@@ -9,11 +9,15 @@ const mocks = vi.hoisted(() => ({
   addInstances: vi.fn(),
   applyStack: vi.fn(),
   stackStatus: vi.fn(),
+  restoreTarget: vi.fn(),
   useCandidates: vi.fn(),
 }));
 
 vi.mock('../../../api/xampulseSetupApi', () => ({
-  xampulseSetupApi: { regionPlan: mocks.regionPlan, addInstances: mocks.addInstances, applyStack: mocks.applyStack, stackStatus: mocks.stackStatus },
+  xampulseSetupApi: {
+    regionPlan: mocks.regionPlan, addInstances: mocks.addInstances, applyStack: mocks.applyStack, stackStatus: mocks.stackStatus,
+    restoreTarget: mocks.restoreTarget,
+  },
 }));
 vi.mock('../../../hooks/xampulse/useXamPulseQueries', () => ({ useInstanceCandidates: mocks.useCandidates }));
 
@@ -39,6 +43,7 @@ function draw(overview: XpSetupOverview, items: XpInstanceCandidate[]) {
 beforeEach(() => {
   mocks.regionPlan.mockReset();
   mocks.addInstances.mockReset();
+  mocks.restoreTarget.mockReset();
   mocks.useCandidates.mockReset();
 });
 afterEach(() => cleanup());
@@ -147,6 +152,58 @@ describe('ManageExistingEc2', () => {
     expect(mocks.regionPlan).toHaveBeenCalledWith(42, 'us-east-1', {
       targetMode: 'TAG', tagKey: 'xamops:observe', tagValue: 'true', expectedTargetRevision: 'revision-3',
     });
+  });
+
+  /** A pending "pick 3 instances" replacement over a deployed tag rule, as Setup lists it. */
+  function pendingOverview(): XpSetupOverview {
+    const overview = baseOverview();
+    overview.regions = [{
+      region: 'us-east-1', candidateInstances: 3, stackState: 'OK', targetMode: 'INSTANCES', covered: 3, reporting: 2, configured: true,
+      targetInstanceIds: [instanceId(1), instanceId(2), instanceId(3)], pendingTargetChange: true, targetRevision: 'pending-revision',
+    }];
+    return overview;
+  }
+
+  it('says a pending replacement already decides coverage, and restores the deployed target only after asking once', async () => {
+    mocks.restoreTarget.mockResolvedValue({
+      region: 'us-east-1', targetMode: 'TAG', instanceIds: [instanceId(2), instanceId(3)], tagKey: 'xamops:observe', tagValue: 'true',
+    });
+    draw(pendingOverview(), [candidate(1), candidate(2), candidate(3)]);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/a server outside it is told not to run one, even while the AWS stack still targets it/);
+    fireEvent.click(screen.getByRole('button', { name: 'Restore deployed target' }));
+    expect(screen.getByText(/Discard this replacement and use the target the AWS stack runs now\? Nothing changes in AWS\./)).toBeInTheDocument();
+    expect(mocks.restoreTarget).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep the replacement' }));
+    expect(screen.queryByText(/Discard this replacement/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore deployed target' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore deployed target in us-east-1' }));
+    expect(await screen.findByRole('heading', { name: 'Deployed target restored · us-east-1' })).toBeInTheDocument();
+    expect(mocks.restoreTarget).toHaveBeenCalledWith(42, 'us-east-1', 'pending-revision');
+    expect(screen.getByText(`Tag xamops:observe=true, plus 2 by instance ID: ${instanceId(2)}, ${instanceId(3)}`)).toBeInTheDocument();
+    expect(screen.getByText(/nothing changed in AWS\. Servers this rule covers get the agent at their next install run, within 30 minutes\./)).toBeInTheDocument();
+    expect(mocks.regionPlan).not.toHaveBeenCalled();
+  });
+
+  it('shows why a restore was refused and keeps the replacement on screen', async () => {
+    mocks.restoreTarget.mockRejectedValue(new Error('The AWS stack is still deploying. Wait for it to finish, refresh Setup, and then restore.'));
+    draw(pendingOverview(), [candidate(1), candidate(2), candidate(3)]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore deployed target' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore deployed target in us-east-1' }));
+    expect(await screen.findByText('The AWS stack is still deploying. Wait for it to finish, refresh Setup, and then restore.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Current target · us-east-1' })).toBeInTheDocument();
+  });
+
+  it('offers no restore when nothing is pending', () => {
+    const overview = baseOverview();
+    overview.regions = [{
+      region: 'us-east-1', candidateInstances: 1, stackState: 'OK', targetMode: 'INSTANCES', covered: 1, reporting: 1, configured: true,
+      targetInstanceIds: [instanceId(1)], pendingTargetChange: false, targetRevision: 'r1',
+    }];
+    draw(overview, [candidate(1)]);
+    expect(screen.queryByRole('button', { name: 'Restore deployed target' })).toBeNull();
   });
 
   it('reopens an unchanged pending replacement but blocks layering another draft on it', async () => {

@@ -3,7 +3,7 @@ import type {
   XpAuditEntry, XpBucketCandidate, XpChecklistCheck, XpDemoStatus, XpDisconnectRequest, XpDisconnectResponse,
   XpInstanceCandidate, XpLogSource, XpPage, XpSetupOverview, XpSetupPlanRequest, XpSetupPlanResponse,
   XpStackLink, XpStackStatus, XpVerifyResponse, XpCollectionUpdate, XpRegionPlanRequest,
-  XpAddInstancesRequest, XpAddInstancesResponse, XpStackApplyResult, XpAzureSetup,
+  XpAddInstancesRequest, XpAddInstancesResponse, XpStackApplyResult, XpAzureSetup, XpTargetRestoreResult,
 } from '../types/xampulse';
 
 /** Setup, onboarding and storage endpoints (contract 2.9). Admin-only calls are enforced server-side. */
@@ -25,6 +25,12 @@ export const xampulseSetupApi = {
   /** Replaces one region's complete target rule. Add EC2 must use addInstances instead. */
   regionPlan: (accountId: number, region: string, req: XpRegionPlanRequest) =>
     xpPost<XpStackLink>(`/accounts/${accountId}/regions/${encodeURIComponent(region)}/plan`, req),
+  /**
+   * Discards a pending Manage replacement: the region's target becomes again what its AWS stack runs. Nothing changes
+   * in AWS. `expectedTargetRevision` is the region's targetRevision, so a newer change is never overwritten.
+   */
+  restoreTarget: (accountId: number, region: string, expectedTargetRevision: string) =>
+    xpPost<XpTargetRestoreResult>(`/accounts/${accountId}/regions/${encodeURIComponent(region)}/target/restore`, { expectedTargetRevision }),
   /**
    * XamOps applies the region's saved target to its AWS stack itself (one click), or says why it must be approved in
    * AWS. While AWS prepares the change the answer is PREPARING with a changeSet: call again with it.

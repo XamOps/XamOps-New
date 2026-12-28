@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { xampulseSetupApi } from '../../../api/xampulseSetupApi';
 import { useInstanceCandidates } from '../../../hooks/xampulse/useXamPulseQueries';
 import type { XpInstanceCandidate, XpRegionPlanRequest, XpSetupOverview, XpSetupRegion, XpStackLink, XpTargetMode } from '../../../types/xampulse';
-import { Card, ErrorState, SkeletonBlock } from '../ui/ui';
+import { Card, ErrorState, SkeletonBlock, friendlyError } from '../ui/ui';
 import { INSTANCE_RE, MAX_INSTANCES_PER_REGION, REGION_RE } from './setupLogic';
 import { StackTemplateNote } from './StackTemplateNote';
 import { StackApply } from './StackApply';
@@ -136,6 +136,12 @@ const RegionEditor: React.FC<{
     mutationFn: () => xampulseSetupApi.regionPlan(accountId, region.region, request()),
     onSuccess: async () => { await client.invalidateQueries({ queryKey: ['xp'] }); },
   });
+  // Discarding a pending replacement is asked once, in place, before it is sent.
+  const [confirmRestore, setConfirmRestore] = useState(false);
+  const restore = useMutation({
+    mutationFn: () => xampulseSetupApi.restoreTarget(accountId, region.region, region.targetRevision ?? ''),
+    onSuccess: async () => { await client.invalidateQueries({ queryKey: ['xp'] }); },
+  });
 
   const update = (patch: Partial<TargetDraft>) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -143,6 +149,20 @@ const RegionEditor: React.FC<{
   };
 
   if (save.data) return <><StackResult accountId={accountId} link={save.data} onApplied={() => { void client.invalidateQueries({ queryKey: ['xp'] }); }} /><button type="button" className="xp-btn" onClick={onClose}>Done</button></>;
+  if (restore.data) {
+    const r = restore.data;
+    const ids = r.instanceIds ?? [];
+    const rule = r.targetMode === 'TAG' ? ruleLabel('TAG', [], r.tagKey ?? '', r.tagValue ?? '', ids) : ruleLabel(r.targetMode, ids, '', '');
+    return (
+      <div className="xp-grid">
+        <Card title={`Deployed target restored · ${r.region}`} id="xp-manage-restored">
+          <p style={{ marginTop: 0 }}><strong>{rule}</strong></p>
+          <p className="xp-muted" style={{ marginBottom: 0 }}>The pending replacement was discarded and nothing changed in AWS. Servers this rule covers get the agent at their next install run, within 30 minutes.</p>
+        </Card>
+        <div><button type="button" className="xp-btn" onClick={onClose}>Done</button></div>
+      </div>
+    );
+  }
 
   const oldRule = ruleLabel(region.targetMode, originalIds, oldTagKey, oldTagValue, originalTagIds);
   const newRule = ruleLabel(draft.mode, draft.ids, draft.tagKey.trim(), draft.tagValue.trim(), draft.tagIds);
@@ -154,7 +174,19 @@ const RegionEditor: React.FC<{
       <Card title={`Current target · ${region.region}`} id="xp-manage-current">
         <p style={{ marginTop: 0 }}><strong>{oldRule}</strong></p>
         <p className="xp-muted" style={{ marginBottom: 0 }}>Stack state: {region.stackState.toLowerCase()}. This Manage action replaces the complete target rule for this region.</p>
-        {pending && <div className="xp-banner xp-banner--warn" role="alert" style={{ marginTop: 10 }}><strong>A replacement is pending.</strong> Apply this target in AWS or restore the deployed target before using Add EC2 or drafting another replacement. You can review the unchanged rule below to reopen its AWS approval link.</div>}
+        {pending && <div className="xp-banner xp-banner--warn" role="alert" style={{ marginTop: 10 }}><strong>A replacement is pending.</strong> It already decides which servers keep the agent: a server outside it is told not to run one, even while the AWS stack still targets it. Apply this target in AWS or restore the deployed target before using Add EC2 or drafting another replacement. You can review the unchanged rule below to reopen its AWS approval link.</div>}
+        {pending && (
+          <div className="xp-row" style={{ gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+            {confirmRestore ? <>
+              <span>Discard this replacement and use the target the AWS stack runs now? Nothing changes in AWS.</span>
+              <button type="button" className="xp-btn xp-btn--sm xp-btn--primary" disabled={restore.isPending || !region.targetRevision} onClick={() => restore.mutate()}>
+                {restore.isPending ? 'Restoring…' : `Restore deployed target in ${region.region}`}
+              </button>
+              <button type="button" className="xp-btn xp-btn--sm" disabled={restore.isPending} onClick={() => setConfirmRestore(false)}>Keep the replacement</button>
+            </> : <button type="button" className="xp-btn xp-btn--sm" onClick={() => setConfirmRestore(true)}>Restore deployed target</button>}
+          </div>
+        )}
+        {restore.error && <p className="xp-err" role="alert">{friendlyError(restore.error)}</p>}
         {region.stackState === 'DEPLOYING' && <p className="xp-err" role="alert">Wait for the current AWS deployment to finish, then refresh Setup.</p>}
         {region.stackState === 'FAILED' && <p className="xp-err" role="alert">Repair or delete the existing failed stack in AWS before replacing its target. {cloudFormationConsoleUrl(region.region) && <a href={cloudFormationConsoleUrl(region.region)} target="_blank" rel="noopener noreferrer">Open the existing stack list.</a>}</p>}
       </Card>
