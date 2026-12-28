@@ -1,11 +1,15 @@
-/** The card, ink and muted classes the SRE incident pages use, so knowledge panels match them. */
-export const knowledgeClasses = (dark: boolean) => ({
-  card: dark ? 'bg-[#0b1220] border-[rgba(255,255,255,0.1)]' : 'bg-white border-[rgba(0,0,0,0.12)]',
-  ink: dark ? 'text-[rgba(255,255,255,0.9)]' : 'text-[rgba(0,0,0,0.88)]',
-  muted: dark ? 'text-[rgba(255,255,255,0.55)]' : 'text-[rgba(0,0,0,0.5)]',
-  rule: dark ? 'border-[rgba(255,255,255,0.08)]' : 'border-[rgba(0,0,0,0.08)]',
-  error: dark ? 'text-red-300' : 'text-red-700',
-  field: dark
-    ? 'bg-[#0b1220] border-[rgba(255,255,255,0.15)] text-[rgba(255,255,255,0.9)]'
-    : 'bg-white border-[rgba(0,0,0,0.15)] text-[rgba(0,0,0,0.88)]',
-});
+import type { KnowledgeStatus } from './knowledgeApi';
+/**
+ * The status chip colour for a knowledge entry, in the shared XamPulse meanings: green approved, amber a draft that
+ * needs review, red drafting failed, grey everything with no verdict to act on (drafting, not drafted, rejected).
+ */
+const TONES: Record<KnowledgeStatus, 'ok' | 'warn' | 'crit' | 'nodata'> = {
+  APPROVED: 'ok',
+  DRAFT: 'warn',
+  FAILED: 'crit',
+  PENDING: 'nodata',
+  SKIPPED: 'nodata',
+  REJECTED: 'nodata',
+};
+export const knowledgeTone = (status: string | null | undefined): 'ok' | 'warn' | 'crit' | 'nodata' =>
+  TONES[(status || '') as KnowledgeStatus] ?? 'nodata';

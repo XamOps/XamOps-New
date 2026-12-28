@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchIncidentKnowledge, KnowledgeEntry, SourceKnowledge } from '../../components/Knowledge/knowledgeApi';
 import { KnowledgeEntryEditor } from '../../components/Knowledge/KnowledgeEntryEditor';
 import { SeenBeforePanel } from '../../components/Knowledge/SeenBeforePanel';
-import { knowledgeClasses } from '../../components/Knowledge/knowledgeStyles';
 const POLL_MS = 30_000;
 const MAX_POLLS = 20;
 export interface IncidentKnowledge {
@@ -45,30 +44,32 @@ export const useIncidentKnowledge = (id: string, incidentState: string | null | 
   const setEntry = useCallback((entry: KnowledgeEntry) => setData((d) => ({ seenBefore: d?.seenBefore ?? [], entry })), []);
   return { data, entry: data?.entry ?? null, setEntry };
 };
-/** "Seen before" for any incident and, once it is resolved, its "Cause and fix". Renders nothing without data. */
-export const SreIncidentKnowledge: React.FC<{ knowledge: IncidentKnowledge; resolved: boolean; dark: boolean }> = ({ knowledge, resolved, dark }) => {
+/**
+ * "Seen before" for any incident and, once it is resolved, its "Cause and fix". Renders nothing without data.
+ * Sits inside the incident page's .xp-root, so the theme comes from there.
+ */
+export const SreIncidentKnowledge: React.FC<{ knowledge: IncidentKnowledge; resolved: boolean }> = ({ knowledge, resolved }) => {
   const { data, entry, setEntry } = knowledge;
   const seenBefore = data?.seenBefore ?? [];
   const showEntry = resolved && entry != null;
   if (!data || (seenBefore.length === 0 && !showEntry)) return null;
-  const { card, ink, muted } = knowledgeClasses(dark);
   return (
-    <div className={`grid grid-cols-1 gap-4 items-start ${seenBefore.length > 0 && showEntry ? 'lg:grid-cols-2' : ''}`}>
+    <div className={`grid grid-cols-1 gap-4 items-start${seenBefore.length > 0 && showEntry ? ' lg:grid-cols-2' : ''}`}>
       {seenBefore.length > 0 && (
-        <section aria-label="Seen before" className={`min-w-0 rounded-xl border p-5 ${card}`}>
-          <h2 className={`text-[14px] font-semibold ${ink}`}>Seen before</h2>
-          <p className={`text-[12px] ${muted}`}>Approved causes and fixes from earlier incidents on your accounts that match this one.</p>
-          <div className="mt-3">
-            <SeenBeforePanel matches={seenBefore} dark={dark} />
+        <section className="xp-card min-w-0" aria-label="Seen before">
+          <h2>Seen before</h2>
+          <p className="xp-muted xp-t-sm">Approved causes and fixes from earlier incidents on your accounts that match this one.</p>
+          <div className="mt-2">
+            <SeenBeforePanel matches={seenBefore} />
           </div>
         </section>
       )}
       {showEntry && entry && (
-        <section aria-label="Cause and fix" className={`min-w-0 rounded-xl border p-5 ${card}`}>
-          <h2 className={`text-[14px] font-semibold ${ink}`}>Cause and fix</h2>
-          <p className={`text-[12px] ${muted}`}>XamAI drafts the cause and fix a few minutes after an incident resolves.</p>
+        <section className="xp-card min-w-0" aria-label="Cause and fix">
+          <h2>Cause and fix</h2>
+          <p className="xp-muted xp-t-sm">XamAI drafts the cause and fix a few minutes after an incident resolves.</p>
           <div className="mt-3">
-            <KnowledgeEntryEditor entry={entry} dark={dark} onChange={setEntry} />
+            <KnowledgeEntryEditor entry={entry} onChange={setEntry} />
           </div>
         </section>
       )}

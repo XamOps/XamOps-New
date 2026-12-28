@@ -17,7 +17,7 @@ const match: SeenBeforeMatch = {
   cause: 'Expired certificate', fix: 'Rotated it', minutesToResolve: 30, why: 'Same category (Technical) and service (sso); 60% of subject words in common',
 };
 const renderEditor = (e: KnowledgeEntry, onChange = vi.fn()) =>
-  render(<MemoryRouter><KnowledgeEntryEditor entry={e} dark={false} onChange={onChange} /></MemoryRouter>);
+  render(<MemoryRouter><KnowledgeEntryEditor entry={e} onChange={onChange} /></MemoryRouter>);
 const lastCall = () => apiFetchJson.mock.calls[apiFetchJson.mock.calls.length - 1];
 beforeEach(() => { apiFetchJson.mockReset(); });
 describe('KnowledgeEntryEditor', () => {
@@ -81,7 +81,7 @@ describe('KnowledgeEntryEditor', () => {
 });
 describe('SeenBeforePanel', () => {
   it('renders nothing without matches', () => {
-    const { container } = render(<MemoryRouter><SeenBeforePanel matches={[]} dark={false} /></MemoryRouter>);
+    const { container } = render(<MemoryRouter><SeenBeforePanel matches={[]} /></MemoryRouter>);
     expect(container.innerHTML).toBe('');
   });
 });

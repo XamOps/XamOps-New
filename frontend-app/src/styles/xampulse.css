@@ -303,9 +303,13 @@
 .xp-t-xs { font-size: var(--xp-fs-xs); }
 .xp-t-sm { font-size: var(--xp-fs-sm); }
 .xp-t-md { font-size: var(--xp-fs-md); }
+.xp-t-lg { font-size: var(--xp-fs-lg); }
 /* Status words outside a chip (SRE investigation state): green done, red failed. Amber is .xp-warn-text. */
 .xp-ok-text { color: var(--xp-ok); }
 .xp-crit-text { color: var(--xp-crit); }
+/* XamPulse tokens inside a page that is not XamPulse (the knowledge panel on the ticket pages): the tokens and type
+   only, not the page background, height or the hidden page scrollbar. */
+.xp-root.xp-embed { min-height: 0; background: transparent; }
 /* SRE incident pages: the page fills the app's content column; the list table keeps its columns and scrolls at narrow widths. */
 .xp-sre { flex: 1; min-width: 0; }
 .xp-sre-ai { display: inline-flex; align-items: center; gap: 6px; }
@@ -784,10 +788,10 @@
    XamPulse page is inside it; other XamOps pages keep their scrollbar. */
 .xp-root, .xp-root * { scrollbar-width: none; -ms-overflow-style: none; }
 .xp-root::-webkit-scrollbar, .xp-root *::-webkit-scrollbar { display: none; width: 0; height: 0; }
-.main-content-scroll:has(.xp-root) { scrollbar-width: none; -ms-overflow-style: none; }
+.main-content-scroll:has(.xp-root:not(.xp-embed)) { scrollbar-width: none; -ms-overflow-style: none; }
 /* Wide tables keep a thin horizontal scrollbar so columns past the card edge are discoverable. */
 .xp-root .xp-table-wrap { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--xp-text) 28%, transparent) transparent; }
-.main-content-scroll:has(.xp-root)::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.main-content-scroll:has(.xp-root:not(.xp-embed))::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
 /* ---- Infrastructure visibility and coverage ---- */
 .xp-infra-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }

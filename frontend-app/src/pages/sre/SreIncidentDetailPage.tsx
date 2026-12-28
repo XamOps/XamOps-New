@@ -159,7 +159,7 @@ const SreIncidentDetailPage: React.FC = () => {
             </li>
           ))}
         </ol>
-        <SreIncidentKnowledge knowledge={knowledge} resolved={resolved} dark={dark} />
+        <SreIncidentKnowledge knowledge={knowledge} resolved={resolved} />
 
         {/* Signals span the full width above; the investigation and the timeline sit side by side below it. */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
