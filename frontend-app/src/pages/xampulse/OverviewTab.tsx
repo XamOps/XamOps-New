@@ -22,8 +22,35 @@ function scopedEvidencePath(path: string, accountId: number): string {
 const accountStateHealth = (state: XpOverview['state']): XpHealth => state === 'CONNECTED' ? 'OK' : state === 'DEGRADED' || state === 'VERIFYING' || state === 'DEPLOYING' ? 'WARN' : 'NO_DATA';
 const scoreHealth = (score: number | null): XpHealth => score == null ? 'NO_DATA' : score >= 80 ? 'OK' : score >= 60 ? 'WARN' : 'CRIT';
 
+/** A tile's state: the colour (`health`) and, where the plain health word would mislead, the word to show. */
+export interface TileState { health: XpHealth; label?: string }
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+/**
+ * The states the Overview shows, from data the overview already returns. Open incidents feed the host and estate
+ * states too, so no tile says Healthy while an incident is open (and none says better than Critical while a
+ * critical incident is open). Red = open/critical, amber = needs attention, green = healthy, grey = no data.
+ */
+export function overviewStates(overview: XpOverview) {
+  const k = overview.kpis;
+  const open = k.openIncidents;
+  const openCritical = overview.scoreCoverage?.openCriticalIncidents ?? 0;
+  const critical = overview.tiles.filter((tile) => tile.health === 'CRIT').length;
+  const warning = overview.tiles.filter((tile) => tile.health === 'WARN').length;
+  const hasFleetHealth = overview.tiles.length > 0;
+  const attention: TileState = { health: 'WARN', label: 'Needs attention' };
+  const score = scoreHealth(overview.healthScore);
+  const estate: XpHealth = openCritical > 0 ? 'CRIT' : open > 0 && (score === 'OK' || score === 'NO_DATA') ? 'WARN' : score;
+  return {
+    critical, warning, hasFleetHealth, open, openCritical,
+    estate,
+    reporting: (k.hostsTotal <= 0 ? { health: 'NO_DATA' } : k.hostsReporting < k.hostsTotal ? { health: 'WARN', label: 'Partial' } : { health: 'OK', label: 'All reporting' }) as TileState,
+    criticalHosts: (!hasFleetHealth ? { health: 'NO_DATA' } : critical ? { health: 'CRIT' } : open ? attention : { health: 'OK' }) as TileState,
+    warningHosts: (!hasFleetHealth ? { health: 'NO_DATA' } : warning ? { health: 'WARN' } : open ? attention : { health: 'OK' }) as TileState,
+    incidents: (open ? { health: 'CRIT', label: openCritical ? 'Critical' : 'Open' } : { health: 'OK', label: 'None open' }) as TileState,
+  };
+}
 export const EstateStatus: React.FC<{ overview: XpOverview; accountLabel: string }> = ({ overview, accountLabel }) => {
-  const health = scoreHealth(overview.healthScore);
+  const health = overviewStates(overview).estate;
   const coverage = overview.scoreCoverage;
   const reasons = overview.scoreReasons ?? [];
   const narrative = overview.narrative.length ? overview.narrative : [overview.lastDataAt ? 'No active narrative is available for this range.' : 'Health appears after telemetry starts reporting.'];
@@ -62,24 +89,22 @@ export const EstateStatus: React.FC<{ overview: XpOverview; accountLabel: string
   );
 };
 
-const KpiStrip: React.FC<{ overview: XpOverview }> = ({ overview }) => {
+export const KpiStrip: React.FC<{ overview: XpOverview }> = ({ overview }) => {
   const k = overview.kpis;
-  const critical = overview.tiles.filter((tile) => tile.health === 'CRIT').length;
-  const warning = overview.tiles.filter((tile) => tile.health === 'WARN').length;
-  const hasFleetHealth = overview.tiles.length > 0;
-  const hasHostDenominator = k.hostsTotal > 0;
+  const st = overviewStates(overview);
+  const fleetHint = (count: number, state: TileState) => !st.hasFleetHealth ? 'No host health measurements in this range'
+    : count === 0 && state.health === 'WARN' ? `None by host health · ${plural(st.open, 'open incident')}` : 'Derived from complete fleet health tiles';
   return (
     <div className="xp-grid xp-grid--kpi" aria-label="Operational summary">
-      <KpiTile icon={Server} tone="green" label="Reporting hosts" status={!hasHostDenominator ? 'NO_DATA' : k.hostsReporting < k.hostsTotal ? 'WARN' : 'OK'} value={`${k.hostsReporting} / ${k.hostsTotal}`} hint={`${formatPct(k.coveragePct)} coverage · selected range`} />
-      <KpiTile icon={OctagonAlert} tone="red" label="Critical hosts" status={!hasFleetHealth ? 'NO_DATA' : critical ? 'CRIT' : 'OK'} value={hasFleetHealth ? critical : '—'} hint={hasFleetHealth ? 'Derived from complete fleet health tiles' : 'No host health measurements in this range'} />
-      <KpiTile icon={AlertTriangle} tone="amber" label="Warning hosts" status={!hasFleetHealth ? 'NO_DATA' : warning ? 'WARN' : 'OK'} value={hasFleetHealth ? warning : '—'} hint={hasFleetHealth ? 'Derived from complete fleet health tiles' : 'No host health measurements in this range'} />
-      <KpiTile icon={Bell} tone="violet" label="Open incidents" status={k.openIncidents ? 'CRIT' : 'OK'} value={k.openIncidents} hint={k.openIncidents ? 'Needs triage' : 'None open'} />
-      <KpiTile icon={FileWarning} tone="indigo" label="Log errors" value={`${formatCount(k.errorsPerMin)} / min`} hint="Rate in selected range · no severity threshold configured" />
-      <KpiTile icon={Database} tone="indigo" label="Telemetry ingested" value={formatBytes(k.ingestBytes24h)} hint="Last 24 hours" />
+      <KpiTile icon={Server} tone="neutral" label="Reporting hosts" status={st.reporting.health} statusLabel={st.reporting.label} tintValue value={`${k.hostsReporting} / ${k.hostsTotal}`} hint={`${formatPct(k.coveragePct)} coverage · selected range`} />
+      <KpiTile icon={OctagonAlert} tone="neutral" label="Critical hosts" status={st.criticalHosts.health} statusLabel={st.criticalHosts.label} tintValue value={st.hasFleetHealth ? st.critical : '—'} hint={fleetHint(st.critical, st.criticalHosts)} />
+      <KpiTile icon={AlertTriangle} tone="neutral" label="Warning hosts" status={st.warningHosts.health} statusLabel={st.warningHosts.label} tintValue value={st.hasFleetHealth ? st.warning : '—'} hint={fleetHint(st.warning, st.warningHosts)} />
+      <KpiTile icon={Bell} tone="neutral" label="Open incidents" status={st.incidents.health} statusLabel={st.incidents.label} tintValue value={k.openIncidents} hint={k.openIncidents ? (st.openCritical ? `${st.openCritical} critical · needs triage` : 'Needs triage') : 'None open'} />
+      <KpiTile icon={FileWarning} tone="neutral" label="Log errors" value={`${formatCount(k.errorsPerMin)} / min`} hint="Rate in selected range · no severity threshold configured" />
+      <KpiTile icon={Database} tone="neutral" label="Telemetry ingested" value={formatBytes(k.ingestBytes24h)} hint="Last 24 hours" />
     </div>
   );
 };
-
 /** How many findings the Overview card shows before "View all". */
 export const ATTENTION_PREVIEW = 3;
 

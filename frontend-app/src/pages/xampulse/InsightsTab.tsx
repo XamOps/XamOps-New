@@ -50,10 +50,20 @@ export const UsagePanel: React.FC<{ u: XpUsage }> = ({ u }) => {
     <div className="xp-grid xp-grid--2">
       <div>
         <div className="xp-row" style={{ marginBottom: 14 }}><h3 style={{ margin: 0 }}>Ingested per day</h3><span className="xp-spacer" /><span className="xp-legend__v">peak {formatBytes(max)}</span></div>
-        <div className="xp-dbars" role="img" aria-label={`Daily ingest for ${days.length} days, peak ${formatBytes(max)}`}>
-          {totals.map((t, i) => <span key={days[i]} data-last={i === totals.length - 1} title={`${days[i]}: ${formatBytes(t)}`} style={{ height: `${Math.max(2, (t / max) * 100)}%` }} />)}
+        <div className="xp-dchart">
+          <span className="xp-dchart__unit" data-testid="xp-ingest-y-unit">Data ingested per day (bytes)</span>
+          <div className="xp-dchart__plot">
+            <div className="xp-dchart__y" aria-hidden="true" data-testid="xp-ingest-y-axis">
+              {[1, 0.5, 0].map((f) => <span key={f}>{f === 0 ? '0 B' : formatBytes(max * f)}</span>)}
+            </div>
+            <div className="xp-dchart__bars">
+              <div className="xp-dbars" role="img" aria-label={`Daily ingest for ${days.length} days, peak ${formatBytes(max)}`}>
+                {totals.map((t, i) => <span key={days[i]} data-last={i === totals.length - 1} title={`${days[i]}: ${formatBytes(t)}`} style={{ height: `${Math.max(2, (t / max) * 100)}%` }} />)}
+              </div>
+              <div className="xp-axis-row" style={{ borderTop: '1px solid var(--xp-edge)', paddingTop: 6 }}><span>{days[0]}</span><span>Day</span><span>{days[days.length - 1]}</span></div>
+            </div>
+          </div>
         </div>
-        <div className="xp-axis-row" style={{ borderTop: '1px solid var(--xp-edge)', paddingTop: 6 }}><span>{days[0]}</span><span>{days[days.length - 1]}</span></div>
       </div>
       <div>
         <h3 style={{ margin: '0 0 14px' }}>Where log volume comes from</h3>

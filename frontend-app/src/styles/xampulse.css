@@ -368,6 +368,14 @@
 .xp-dbars > span { flex: 1; max-width: 44px; min-width: 4px; border-radius: 3px 3px 1px 1px; background: color-mix(in srgb, var(--xp-text) 16%, transparent); transition: background-color 150ms ease-out; }
 .xp-dbars > span:hover { background: color-mix(in srgb, var(--xp-text) 30%, transparent); }
 .xp-dbars > span[data-last='true'] { background: var(--xp-accent); }
+/* Daily bars with a y axis: tick values on the left (same scale as the bars), unit above, days below. */
+.xp-dchart { display: flex; flex-direction: column; gap: 6px; }
+.xp-dchart__unit { font-family: var(--xp-mono); font-size: 10px; color: var(--xp-muted); }
+.xp-dchart__plot { display: flex; align-items: flex-start; gap: 8px; }
+.xp-dchart__y { flex: none; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; height: 110px; font-family: var(--xp-mono); font-size: 10px; color: var(--xp-muted); line-height: 1; }
+.xp-dchart__y > span:first-child { transform: translateY(-1px); }
+.xp-dchart__bars { flex: 1; min-width: 0; }
+.xp-dchart__bars > .xp-dbars { border-left: 1px solid var(--xp-edge); padding-left: 6px; background-image: linear-gradient(to bottom, color-mix(in srgb, var(--xp-text) 10%, transparent) 1px, transparent 1px); background-size: 100% 50%; }
 
 /* ---------- recent errors (host activity) ---------- */
 /* Log lines wrap anywhere (stack traces carry long unbroken class names) and are cut to two lines until expanded. */

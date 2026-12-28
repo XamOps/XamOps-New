@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { ATTENTION_PREVIEW, AttentionFeed, EstateStatus } from './OverviewTab';
+import { ATTENTION_PREVIEW, AttentionFeed, EstateStatus, KpiStrip, overviewStates } from './OverviewTab';
 import type { XpAttentionItem, XpOverview } from '../../types/xampulse';
 
 vi.mock('../../hooks/xampulse/useViewContext', () => ({ useViewContext: () => ({ link: (path: string) => path }) }));
@@ -70,5 +70,66 @@ describe('EstateStatus', () => {
     renderEstate(base);
     expect(screen.getByText('100 / 100')).toBeInTheDocument();
     expect(screen.queryByTestId('xp-score-coverage')).toBeNull();
+  });
+});
+
+describe('KpiStrip status chips', () => {
+  const tile = (health: 'OK' | 'WARN' | 'CRIT' | 'NO_DATA', n: number) => ({ accountId: 1, instanceId: `i-${n}`, name: `host-${n}`, health, score: null, cpuPct: null, memPct: null }) as unknown as XpOverview['tiles'][number];
+  const base: XpOverview = {
+    demo: false, state: 'CONNECTED', lastDataAt: '2026-12-24T10:00:00Z', healthScore: 100,
+    kpis: { hostsReporting: 6, hostsTotal: 6, errorsPerMin: 0, ingestBytes24h: 0, openIncidents: 0, coveragePct: 100 },
+    narrative: [], attention: [], tiles: [tile('OK', 1), tile('OK', 2)],
+    scoreCoverage: { hostsScored: 2, hostsTotal: 2, hostsNoData: 0, partial: false, openCriticalIncidents: 0 },
+  };
+  const tiles = (overview: XpOverview) => {
+    const { container } = render(<KpiStrip overview={overview} />);
+    return Array.from(container.querySelectorAll('.xp-kpi'));
+  };
+  const tileNamed = (all: Element[], name: string) => all.find((el) => el.textContent?.includes(name)) as HTMLElement;
+  it('gives every tile at most one status chip, and colours the value with that same state', () => {
+    const all = tiles({ ...base, tiles: [tile('CRIT', 1), tile('WARN', 2)], kpis: { ...base.kpis, hostsReporting: 5, openIncidents: 2 } });
+    expect(all).toHaveLength(6);
+    all.forEach((el) => {
+      expect(el.querySelectorAll('.xp-kpi__status').length).toBeLessThanOrEqual(1);
+      expect(el.querySelectorAll('.xp-pill').length).toBe(0);
+    });
+    const crit = tileNamed(all, 'Critical hosts');
+    expect(crit.querySelector('.xp-kpi__status')).toHaveTextContent('Critical');
+    expect((crit.querySelector('.xp-kpi__v') as HTMLElement).style.color).toBe('var(--xp-crit)');
+    expect(tileNamed(all, 'Reporting hosts').querySelector('.xp-kpi__status')).toHaveTextContent('Partial');
+    expect(tileNamed(all, 'Log errors').querySelector('.xp-kpi__status')).toBeNull();
+    expect((tileNamed(all, 'Log errors').querySelector('.xp-kpi__v') as HTMLElement).style.color).toBe('');
+  });
+  it('uses no state colour on tile icons', () => {
+    tiles(base).forEach((el) => expect((el.querySelector('.xp-kpi__icon') as HTMLElement).style.color).toBe('var(--xp-muted)'));
+  });
+  it('never says Healthy while incidents are open, and agrees with the open-incident tile', () => {
+    const overview = { ...base, kpis: { ...base.kpis, openIncidents: 2 }, scoreCoverage: { ...base.scoreCoverage!, openCriticalIncidents: 1 } };
+    const all = tiles(overview);
+    all.forEach((el) => expect(el.querySelector('.xp-kpi__status')?.textContent ?? '').not.toMatch(/healthy/i));
+    expect(tileNamed(all, 'Open incidents').querySelector('.xp-kpi__status')).toHaveTextContent('Critical');
+    expect(tileNamed(all, 'Critical hosts').querySelector('.xp-kpi__status')).toHaveTextContent('Needs attention');
+    expect(tileNamed(all, 'Critical hosts')).toHaveTextContent('None by host health · 2 open incidents');
+    const st = overviewStates(overview);
+    expect(st.estate).toBe('CRIT');
+    expect([st.criticalHosts, st.warningHosts].every((s) => s.health !== 'OK')).toBe(true);
+  });
+  it('calls an open non-critical incident Open, not Critical', () => {
+    const all = tiles({ ...base, kpis: { ...base.kpis, openIncidents: 1 } });
+    expect(tileNamed(all, 'Open incidents').querySelector('.xp-kpi__status')).toHaveTextContent('Open');
+    expect(overviewStates({ ...base, kpis: { ...base.kpis, openIncidents: 1 } }).estate).toBe('WARN');
+  });
+  it('says Healthy only when nothing is open and no host is unhealthy', () => {
+    const all = tiles(base);
+    expect(tileNamed(all, 'Critical hosts').querySelector('.xp-kpi__status')).toHaveTextContent('Healthy');
+    expect(tileNamed(all, 'Open incidents').querySelector('.xp-kpi__status')).toHaveTextContent('None open');
+    expect(tileNamed(all, 'Reporting hosts').querySelector('.xp-kpi__status')).toHaveTextContent('All reporting');
+    expect(overviewStates(base).estate).toBe('OK');
+  });
+  it('shows the estate chip as Critical while a critical incident is open, even at score 100', () => {
+    render(<MemoryRouter><EstateStatus overview={{ ...base, kpis: { ...base.kpis, openIncidents: 1 }, scoreCoverage: { ...base.scoreCoverage!, openCriticalIncidents: 1 } }} accountLabel="A" /></MemoryRouter>);
+    expect(screen.getByText('100 / 100')).toBeInTheDocument();
+    expect(screen.getAllByText('Critical').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Healthy')).toBeNull();
   });
 });

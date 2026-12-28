@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildMetricRequest, metricFormat, mixedPartition, parseFilters, type SeriesRow } from './MetricsTab';
+import { DEFAULT_ROW, buildMetricRequest, metricFormat, mixedPartition, parseFilters, type SeriesRow } from './MetricsTab';
 import { sortHosts, hostsToCsv } from './HostsTab';
 import { VALID_XAMPULSE_TABS, XAMPULSE_TABS, requestedXpAccount, xamPulseContainerPath, xamPulseHostPath } from '../../constants/xampulseTabs';
 import type { XpHostRow } from '../../types/xampulse';
@@ -89,5 +89,22 @@ describe('tab catalog', () => {
     expect(requestedXpAccount('?accountId=69')).toBe(69);
     expect(requestedXpAccount('?xpAccount=7&accountId=605134457560')).toBe(7);
     expect(requestedXpAccount('')).toBe(0);
+  });
+});
+
+describe('Metrics default chart', () => {
+  it('starts with busy CPU split by state, idle left out', () => {
+    expect(DEFAULT_ROW).toMatchObject({ metric: 'system.cpu.utilization', agg: 'avg', splitBy: 'state', filter: 'state!=idle' });
+    expect(buildMetricRequest(scope, [DEFAULT_ROW], 'off', false)?.series[0]).toEqual({ metric: 'system.cpu.utilization', agg: 'avg', groupBy: ['state'], filters: [{ k: 'state', op: '!=', v: 'idle' }] });
+    expect(mixedPartition(['state', 'instance_id'], DEFAULT_ROW)).toBeNull();
+  });
+  it('still lets idle be charted: clear the filter or add a state=idle series', () => {
+    expect(buildMetricRequest(scope, [{ ...DEFAULT_ROW, filter: '' }], 'off', false)?.series[0]).toEqual({ metric: 'system.cpu.utilization', agg: 'avg', groupBy: ['state'] });
+    const r = buildMetricRequest(scope, [DEFAULT_ROW, { ...DEFAULT_ROW, id: 2, filter: 'state=idle', splitBy: undefined }], 'off', false);
+    expect(r?.series[1]).toEqual({ metric: 'system.cpu.utilization', agg: 'avg', filters: [{ k: 'state', op: '=', v: 'idle' }] });
+  });
+  it('builds a saved view (its own rows) exactly as before, without the default filter', () => {
+    const saved: SeriesRow[] = [{ id: 1, metric: 'system.cpu.utilization', agg: 'avg', byHost: false, filter: '', splitBy: 'state' }];
+    expect(buildMetricRequest(scope, saved, 'off', false)?.series).toEqual([{ metric: 'system.cpu.utilization', agg: 'avg', groupBy: ['state'] }]);
   });
 });

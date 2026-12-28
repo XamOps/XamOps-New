@@ -144,16 +144,20 @@ export const CountUpText: React.FC<{ text: string }> = ({ text }) => {
  * One of the few places a bordered card earns its keep.
  */
 /** Icon-tile tints, as on the XamOps AWS cost page (emerald, violet, indigo, amber). */
-const KPI_TONE = { green: 'var(--xp-accent-text)', violet: 'var(--xp-violet)', indigo: 'var(--xp-info)', amber: 'var(--xp-warn)', red: 'var(--xp-crit)' } as const;
+const KPI_TONE = { green: 'var(--xp-accent-text)', violet: 'var(--xp-violet)', indigo: 'var(--xp-info)', amber: 'var(--xp-warn)', red: 'var(--xp-crit)', neutral: 'var(--xp-muted)' } as const;
 export type KpiTone = keyof typeof KPI_TONE;
 
-/** One column of a KPI strip (wrap several in `xp-grid xp-grid--kpi`): tinted icon, label, value, context line. */
-export const KpiTile: React.FC<{ label: string; value: React.ReactNode; hint?: React.ReactNode; status?: XpHealth; icon?: LucideIcon; tone?: KpiTone; children?: React.ReactNode }> = ({ label, value, hint, status, icon: Icon, tone = 'green', children }) => (
+/**
+ * One column of a KPI strip (wrap several in `xp-grid xp-grid--kpi`): tinted icon, label, value, context line.
+ * `status` draws the tile's one status chip; `statusLabel` replaces its word (the colour still follows `status`);
+ * `tintValue` colours the value with the same state, so the chip and the number carry one meaning.
+ */
+export const KpiTile: React.FC<{ label: string; value: React.ReactNode; hint?: React.ReactNode; status?: XpHealth; statusLabel?: string; tintValue?: boolean; icon?: LucideIcon; tone?: KpiTone; children?: React.ReactNode }> = ({ label, value, hint, status, statusLabel, tintValue, icon: Icon, tone = 'green', children }) => (
   <div className="xp-card xp-kpi">
     {Icon && <span className="xp-kpi__icon" style={{ color: KPI_TONE[tone] }} aria-hidden="true"><Icon size={18} strokeWidth={1.75} /></span>}
     <div className="xp-kpi__body">
-      <span className="xp-kpi__l"><span>{label}</span>{status && <span className="xp-kpi__status" style={{ color: HEALTH_VAR[status] }}><span className="xp-dot" aria-hidden="true" />{HEALTH_LABEL[status]}</span>}</span>
-      <span className="xp-kpi__v">{typeof value === 'number' ? <CountUpText text={String(value)} /> : typeof value === 'string' ? <CountUpText text={value} /> : value}</span>
+      <span className="xp-kpi__l"><span>{label}</span>{status && <span className="xp-kpi__status" data-status={status} style={{ color: HEALTH_VAR[status] }}><span className="xp-dot" aria-hidden="true" />{statusLabel ?? HEALTH_LABEL[status]}</span>}</span>
+      <span className="xp-kpi__v" style={tintValue && status ? { color: HEALTH_VAR[status] } : undefined}>{typeof value === 'number' ? <CountUpText text={String(value)} /> : typeof value === 'string' ? <CountUpText text={value} /> : value}</span>
       {hint && <span className="xp-kpi__h">{hint}</span>}
       {children}
     </div>

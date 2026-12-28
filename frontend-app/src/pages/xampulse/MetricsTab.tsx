@@ -15,8 +15,12 @@ import type { XpAgg, XpMetricFilter, XpMetricQueryRequest, XpMetricSeries, XpSco
 /** splitBy: a label to draw one line per value of (state, direction, mountpoint...), on top of one line per host. */
 export interface SeriesRow { id: number; metric: string; agg: XpAgg; byHost: boolean; filter: string; splitBy?: string }
 const AGGS: XpAgg[] = ['avg', 'min', 'max', 'sum', 'p50', 'p95', 'p99', 'rate', 'last'];
-/** CPU split by state (user, system, iowait, steal, idle...): averaging all states into one line always reads about 1/8. */
-const DEFAULT_ROW: SeriesRow = { id: 1, metric: 'system.cpu.utilization', agg: 'avg', byHost: false, filter: '', splitBy: 'state' };
+/**
+ * Busy CPU split by state (user, system, iowait, steal...): averaging all states into one line always reads about 1/8.
+ * Idle is filtered out of the first chart only, so the busy states get the whole axis; clearing the filter or adding
+ * a series with state=idle brings it back.
+ */
+export const DEFAULT_ROW: SeriesRow = { id: 1, metric: 'system.cpu.utilization', agg: 'avg', byHost: false, filter: 'state!=idle', splitBy: 'state' };
 
 /**
  * Labels that partition a metric (CPU time by state, traffic by direction): combining their series into one line
@@ -175,7 +179,7 @@ const MetricsTab: React.FC = () => {
           </div>
         ))}
         <div className="xp-row" style={{ marginTop: 14 }}>
-          <button type="button" className="xp-btn" disabled={rows.length >= 6} onClick={() => setRows([...rows, { ...DEFAULT_ROW, id: Math.max(...rows.map((x) => x.id)) + 1, metric: '' }])}><Plus size={14} strokeWidth={1.5} aria-hidden="true" />Add series</button>
+          <button type="button" className="xp-btn" disabled={rows.length >= 6} onClick={() => setRows([...rows, { ...DEFAULT_ROW, id: Math.max(...rows.map((x) => x.id)) + 1, metric: '', filter: '' }])}><Plus size={14} strokeWidth={1.5} aria-hidden="true" />Add series</button>
           <button type="button" className="xp-btn" disabled={!req || saved || ctx.effectiveAccountIds.length === 0} onClick={() => { void xampulseApi.saveView(ctx.effectiveAccountIds[0], { name: `${rows[0].metric} ${rows[0].agg}`, kind: 'METRICS', shared: false, state: { rows } }).then(() => setSaved(true)).catch(() => setSaved(false)); }}>{saved ? 'View saved' : 'Save view'}</button>
           <button type="button" className="xp-btn" disabled={!req} onClick={() => navigate(ctx.link('/xampulse/alerts'), { state: { prefill: { metric: rows[0].metric, agg: rows[0].agg === 'p95' ? 'p95' : rows[0].agg === 'min' || rows[0].agg === 'max' || rows[0].agg === 'sum' ? rows[0].agg : 'avg' } } })}>Create alert from this selection</button>
         </div>
