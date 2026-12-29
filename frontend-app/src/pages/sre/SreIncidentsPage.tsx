@@ -11,7 +11,7 @@ import { confirmResolve, HostList } from './SreActions';
 import XamAiMark from '../../components/XamAI/XamAiMark';
 import { Card, EmptyState, ErrorState, PageHead, SkeletonBlock, TonePill } from '../../components/XamPulse/ui/ui';
 import { InvestigationBadge, severityTone, StateChip } from './SreBits';
-import { ACTIVE_STATES, ageText } from './sreModel';
+import { ACTIVE_STATES, ageText, isSecurityIncident } from './sreModel';
 import { FoldedTimeline } from './SreTimeline';
 import { RESPOND_INCIDENTS_TITLE } from '../../constants/xampulseNav';
 
@@ -21,6 +21,12 @@ const STATES: { id: string | null; label: string }[] = [
   { id: 'OPEN', label: 'Open' },
   { id: 'ACKED', label: 'Acknowledged' },
   { id: 'RESOLVED', label: 'Resolved' },
+];
+
+/** The incident type filter: every incident, or only those a security finding opened (sent as origin). */
+const TYPES: { id: string | null; label: string }[] = [
+  { id: null, label: 'All types' },
+  { id: 'SECURITY', label: 'Security' },
 ];
 
 /** Refresh while any investigation on the page is queued or running. */
@@ -48,6 +54,7 @@ const SreIncidentsPage: React.FC = () => {
   const topbar = useOptionalTopbarDispatch();
   const { data: xpAccounts } = useXpAccounts();
   const [state, setState] = useState<string | null>(ACTIVE_STATES);
+  const [origin, setOrigin] = useState<string | null>(null);
   const [data, setData] = useState<SreIncidentList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -64,14 +71,14 @@ const SreIncidentsPage: React.FC = () => {
     if (!accountId) return;
     if (!quiet) setLoading(true);
     try {
-      setData(await fetchSreIncidents(accountId, state));
+      setData(await fetchSreIncidents(accountId, state, 0, origin));
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load incidents');
     } finally {
       if (!quiet) setLoading(false);
     }
-  }, [accountId, state]);
+  }, [accountId, state, origin]);
 
   useEffect(() => {
     void load();
@@ -143,6 +150,19 @@ const SreIncidentsPage: React.FC = () => {
             </button>
           ))}
         </div>
+        <div className="xp-seg" role="tablist" aria-label="Incident type">
+          {TYPES.map((t) => (
+            <button
+              key={t.label}
+              type="button"
+              role="tab"
+              aria-selected={origin === t.id}
+              onClick={() => setOrigin(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
 
         {!accountId && <p className="xp-muted">Select an account to see its incidents.</p>}
         {error && <ErrorState error={new Error(error)} title="" onRetry={() => void load()} compact />}
@@ -153,7 +173,9 @@ const SreIncidentsPage: React.FC = () => {
             {data.items.length === 0 ? (
               <EmptyState
                 title="No incidents"
-                body={<>No incidents for this account{state ? ' in this state' : ''}. Incidents open when a XamPulse alert rule fires.</>}
+                body={origin === 'SECURITY'
+                  ? <>No security incidents for this account{state ? ' in this state' : ''}. Security incidents open when a security finding is reported.</>
+                  : <>No incidents for this account{state ? ' in this state' : ''}. Incidents open when a XamPulse alert rule fires.</>}
                 action={(
                   <Link to={xamPulsePath('alerts', '?view=rules')} className="xp-btn xp-btn--sm">
                     Set up alert rules
@@ -184,6 +206,7 @@ const SreIncidentsPage: React.FC = () => {
                           </td>
                           <td>
                             <TonePill tone={severityTone(incident.severity)}>{incident.severity}</TonePill>
+                            {isSecurityIncident(incident) && <> <TonePill tone="nodata">Security</TonePill></>}
                           </td>
                           <td>
                             <StateChip state={incident.state} />

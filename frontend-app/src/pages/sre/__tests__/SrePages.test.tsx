@@ -431,3 +431,123 @@ describe('SRE incident detail layout', () => {
     expect(screen.getByText('Confidence: high')).toBeTruthy();
   });
 });
+
+describe('SRE security incidents', () => {
+  const detail = () => render(
+    <MemoryRouter initialEntries={['/sre/incidents/7']}>
+      <Routes><Route path="/sre/incidents/:id" element={<SreIncidentDetailPage />} /></Routes>
+    </MemoryRouter>,
+  );
+  const securityIncident = { ...incident, title: 'GuardDuty HIGH: credential exfiltration', severity: 'HIGH', origin: 'SECURITY' };
+  const report = [
+    'What happened: An access key was used from an unknown address.',
+    'Confidence: MEDIUM',
+    'Evidence:',
+    '- CloudTrail: CreateAccessKey by arn:aws:iam::123456789012:user/alice from 203.0.113.9 at 10:02',
+    '- GuardDuty HIGH finding at 10:01',
+    '- cloudtrail: DeleteTrail by alice from 203.0.113.9 at 10:05',
+    'Contain now:',
+    '- Disable access key AKIAEXAMPLE',
+    '- Remove the 0.0.0.0/0 rule on sg-0abc',
+    'What to check next:',
+    '- Other keys of alice',
+  ].join('\n');
+  const findings = [{
+    source: 'GuardDuty', severity: 'HIGH', title: 'Credential exfiltration', resource: 'i-0123456789abcdef0',
+    principal: 'alice', sourceIp: '203.0.113.9', region: 'us-east-1', status: 'ACTIVE', eventTime: '2026-12-24T10:01:00Z',
+  }];
+
+  beforeEach(() => apiFetchJson.mockReset());
+
+  it('sends origin=SECURITY only with the Security filter', async () => {
+    apiFetchJson.mockResolvedValue({ items: [], page: 0, size: 25, total: 0 });
+    render(<MemoryRouter><SreIncidentsPage /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByText(/No incidents for this account/)).toBeTruthy());
+    expect(apiFetchJson.mock.calls[0][0]).not.toContain('origin=');
+    const types = within(screen.getByRole('tablist', { name: 'Incident type' }));
+    expect(types.getByRole('tab', { name: 'All types' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(types.getByRole('tab', { name: 'Security' }));
+    await waitFor(() => expect(apiFetchJson.mock.calls).toHaveLength(2));
+    expect(apiFetchJson.mock.calls[1][0]).toContain('origin=SECURITY');
+    expect(apiFetchJson.mock.calls[1][0]).toContain('state=OPEN%2CACKED%2CSNOOZED');
+    await waitFor(() => expect(screen.getByText(/No security incidents for this account/)).toBeTruthy());
+  });
+
+  it('badges only SECURITY rows', async () => {
+    apiFetchJson.mockResolvedValue({
+      items: [
+        { incident: { ...securityIncident, id: 1 }, investigation: null },
+        { incident: { ...incident, id: 2, title: 'Disk full', origin: 'RULE' }, investigation: null },
+        { incident: { ...incident, id: 3, title: 'Host down' }, investigation: null },
+      ],
+      page: 0, size: 25, total: 3,
+    });
+    render(<MemoryRouter><SreIncidentsPage /></MemoryRouter>);
+    await screen.findByText('Disk full');
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    expect(within(rows[0]).getByText('Security')).toBeTruthy();
+    expect(within(rows[1]).queryByText('Security')).toBeNull();
+    expect(within(rows[2]).queryByText('Security')).toBeNull();
+  });
+
+  it('shows the findings, the cited CloudTrail events and the Contain now checklist with no buttons', async () => {
+    apiFetchJson.mockResolvedValue({
+      incident: securityIncident,
+      investigation: { status: 'DONE', probableCause: 'An access key was used from an unknown address.', report,
+        steps: [{ tool: 'get_cloudtrail_activity', arguments: '{}' }, { tool: 'search_security_logs', arguments: '{}' }] },
+      security: { findings },
+    });
+    detail();
+    const table = within(await screen.findByRole('region', { name: 'Findings' }));
+    expect(table.getAllByRole('columnheader').map((th) => th.textContent))
+      .toEqual(['Source', 'Severity', 'Title', 'Resource', 'Principal', 'Source IP', 'Region', 'Status']);
+    const cells = table.getAllByRole('row')[1];
+    for (const v of ['GuardDuty', 'HIGH', 'Credential exfiltration', 'i-0123456789abcdef0', 'alice', '203.0.113.9', 'us-east-1', 'ACTIVE']) {
+      expect(within(cells).getByText(v)).toBeTruthy();
+    }
+
+    const cited = within(screen.getByRole('region', { name: 'CloudTrail events XamAI cited' }));
+    expect(cited.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'CloudTrail: CreateAccessKey by arn:aws:iam::123456789012:user/alice from 203.0.113.9 at 10:02',
+      'cloudtrail: DeleteTrail by alice from 203.0.113.9 at 10:05',
+    ]);
+
+    const contain = screen.getByRole('region', { name: 'Contain now' });
+    expect(within(contain).getByText('Steps for a person. XamAI never runs them.')).toBeTruthy();
+    const boxes = within(contain).getAllByRole('checkbox');
+    expect(boxes).toHaveLength(2);
+    expect(within(contain).getByLabelText('Disable access key AKIAEXAMPLE')).toBeTruthy();
+    const calls = apiFetchJson.mock.calls.length;
+    fireEvent.click(boxes[0]);
+    expect((boxes[0] as HTMLInputElement).checked).toBe(true);
+    // A tick is local: it calls nothing.
+    expect(apiFetchJson.mock.calls).toHaveLength(calls);
+
+    for (const name of ['Findings', 'CloudTrail events XamAI cited', 'Contain now']) {
+      expect(within(screen.getByRole('region', { name })).queryAllByRole('button')).toHaveLength(0);
+    }
+    expect(screen.getByText('CloudTrail activity')).toBeTruthy();
+    expect(screen.getByText('Login, sudo and account logs')).toBeTruthy();
+  });
+
+  it('says when XamAI cited no CloudTrail event', async () => {
+    apiFetchJson.mockResolvedValue({ incident: securityIncident, investigation: { status: 'RUNNING' }, security: { findings } });
+    detail();
+    expect(await screen.findByText('XamAI has not cited any CloudTrail event for this incident.')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Contain now' })).queryAllByRole('checkbox')).toHaveLength(0);
+  });
+
+  it('shows none of the security sections on a RULE incident', async () => {
+    apiFetchJson.mockResolvedValue({
+      incident: { ...incident, origin: 'RULE' },
+      investigation: { status: 'DONE', probableCause: 'x', report },
+    });
+    detail();
+    await screen.findByText('Next step');
+    expect(screen.queryByTestId('sre-security')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Findings' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'CloudTrail events XamAI cited' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Contain now' })).toBeNull();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+  });
+});

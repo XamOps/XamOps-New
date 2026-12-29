@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import '../../styles/xampulse.css';
 import XamAiMark from '../../components/XamAI/XamAiMark';
 import { useTheme } from '../../contexts/ThemeContext';
-import { fetchSreIncident, investigateAgain, isInProgress, SreIncident, SreInvestigation } from './sreApi';
+import { fetchSreIncident, investigateAgain, isInProgress, SreIncident, SreInvestigation, SreSecurityFinding } from './sreApi';
 import { ErrorState, SkeletonBlock, TonePill } from '../../components/XamPulse/ui/ui';
 import { formatTime, severityTone, StateChip } from './SreBits';
 import { serviceName } from '../../components/XamAI/agentTrace';
@@ -11,12 +11,13 @@ import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
 import { useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { HostList, IncidentActions } from './SreActions';
 import { SreIncidentSignals } from './SreIncidentSignals';
-import { ageText, ec2StatusLines, investigationStatus, nextStep, parseEvidence, progressSteps, StepStatus } from './sreModel';
+import { ageText, ec2StatusLines, investigationStatus, isSecurityIncident, nextStep, parseEvidence, progressSteps, StepStatus } from './sreModel';
 import { FoldedTimeline } from './SreTimeline';
 import { SreRemediation } from './SreRemediation';
 import { SreIncidentKnowledge, useIncidentKnowledge } from './SreIncidentKnowledge';
 import { SreIncidentChanges } from './SreIncidentChanges';
 import { RESPOND_INCIDENTS_TITLE } from '../../constants/xampulseNav';
+import { SreIncidentSecurity } from './SreIncidentSecurity';
 
 const POLL_MS = 5_000;
 
@@ -32,6 +33,11 @@ const TOOL_LABELS: Record<string, string> = {
   search_runbooks: 'Runbooks',
   get_ec2_status: 'EC2 status',
   get_recent_changes: 'Recent changes',
+  get_security_findings: 'Security findings',
+  get_cloudtrail_activity: 'CloudTrail activity',
+  get_identity: 'Identity and permissions',
+  get_exposure: 'Internet exposure',
+  search_security_logs: 'Login, sudo and account logs',
 };
 
 /**
@@ -45,6 +51,7 @@ const SreIncidentDetailPage: React.FC = () => {
   const [incident, setIncident] = useState<SreIncident | null>(null);
   const [inv, setInv] = useState<SreInvestigation | null>(null);
   const [hostNames, setHostNames] = useState<Record<string, string> | undefined>(undefined);
+  const [securityFindings, setSecurityFindings] = useState<SreSecurityFinding[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [requesting, setRequesting] = useState(false);
   const topbar = useOptionalTopbarDispatch();
@@ -57,6 +64,7 @@ const SreIncidentDetailPage: React.FC = () => {
       setIncident(data.incident);
       setInv(data.investigation);
       setHostNames(data.hostNames);
+      setSecurityFindings(data.security?.findings ?? []);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load the incident');
@@ -164,6 +172,7 @@ const SreIncidentDetailPage: React.FC = () => {
         </ol>
         <SreIncidentKnowledge knowledge={knowledge} resolved={resolved} />
         <SreIncidentChanges incidentId={incident.id} />
+        {isSecurityIncident(incident) && <SreIncidentSecurity findings={securityFindings} report={inv?.report} />}
 
         {/* Signals span the full width above; the investigation and the timeline sit side by side below it. */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">

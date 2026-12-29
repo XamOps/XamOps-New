@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import type { SecurityFinding } from '../../../../types/security';
 
 // The export's save is stubbed; the CSV text itself is built with the real toCsv.
@@ -12,6 +13,8 @@ vi.mock('../../../../utils/csvExport', async importOriginal => ({
 import { downloadCsv } from '../../../../utils/csvExport';
 import { findingKey } from '../../../../hooks/useSecurityData';
 import SecurityFindingsTab from '../SecurityFindingsTab';
+import AffectedResources from '../AffectedResources';
+import { groupFindings } from '../findingsModel';
 import { FINDINGS, LIVE_BUCKET, SSH_A, SSH_B, TITLES, finding } from './fixtures';
 
 const download = downloadCsv as unknown as ReturnType<typeof vi.fn>;
@@ -32,6 +35,7 @@ interface Overrides {
 function setup(over: Overrides = {}) {
   const handlers = { onRunScan: vi.fn(), onRetry: vi.fn(), onResolve: vi.fn() };
   const element = (props: Overrides) => (
+    <MemoryRouter>
     <SecurityFindingsTab
       accountId={ACCOUNT}
       findings={props.findings ?? FINDINGS}
@@ -41,6 +45,7 @@ function setup(over: Overrides = {}) {
       resolvingKeys={props.resolvingKeys ?? []}
       {...handlers}
     />
+    </MemoryRouter>
   );
   const view = render(element(over));
   return { ...handlers, rerender: (next: Overrides) => view.rerender(element({ ...over, ...next })) };
@@ -371,6 +376,32 @@ describe('SecurityFindingsTab: the drawer', () => {
     expect(within(drawer()).getByText('Showing 1 - 2 of 2')).toBeInTheDocument();
   });
 
+  it('links a finding to its XamPulse incident only when it has one', async () => {
+    const linked = { ...SSH_A, xpIncidentId: 55 };
+    await openAffected({ findings: FINDINGS.map(f => (f === SSH_A ? linked : f)) });
+    const d = within(drawer());
+    const link = d.getByRole('link', { name: 'View XamPulse incident for sg-0aaa1111' });
+    expect(link).toHaveAttribute('href', '/sre/incidents/55');
+    expect(link).toHaveTextContent('View incident');
+    expect(d.getAllByRole('link')).toHaveLength(1);
+    expect(d.getByRole('button', { name: 'Mark fixed: VPC on sg-0aaa1111' })).toBeInTheDocument();
+    expect(d.getByRole('button', { name: 'Mark fixed: VPC on sg-0bbb2222' })).toBeInTheDocument();
+  });
+  it('shows no incident link when no finding has one', async () => {
+    await openAffected();
+    expect(within(drawer()).queryByRole('link', { name: /View XamPulse incident/ })).toBeNull();
+  });
+  it('shows the incident link without Mark fixed on a cloud with no resolve endpoint', () => {
+    const [row] = groupFindings([{ ...SSH_A, xpIncidentId: 9 }, SSH_B]);
+    const { unmount } = render(<MemoryRouter><AffectedResources row={row} onOpenResource={vi.fn()} /></MemoryRouter>);
+    expect(screen.getAllByRole('columnheader').map(th => th.textContent)).toEqual(['Affected Resource', 'Region', 'Actions']);
+    expect(screen.getByRole('link', { name: 'View XamPulse incident for sg-0aaa1111' })).toHaveAttribute('href', '/sre/incidents/9');
+    expect(screen.queryByRole('button', { name: /Mark fixed/ })).toBeNull();
+    unmount();
+    const [plain] = groupFindings([SSH_A, SSH_B]);
+    render(<MemoryRouter><AffectedResources row={plain} onOpenResource={vi.fn()} /></MemoryRouter>);
+    expect(screen.getAllByRole('columnheader').map(th => th.textContent)).toEqual(['Affected Resource', 'Region']);
+  });
   it('closes an open filter on the first Escape, the drawer on the second, and gives focus back to the row', async () => {
     const { user } = await openAffected();
     await user.click(within(drawer()).getByRole('button', { name: /^Region/ }));

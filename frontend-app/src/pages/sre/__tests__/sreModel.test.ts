@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { SreIncident, SreInvestigation } from '../sreApi';
 import {
-  ec2StatusLines,
+  citedCloudTrailEvents, containNowSteps, ec2StatusLines, isSecurityIncident, reportSection,
   ACTIVE_STATES, ageText, foldedLabel, foldTimeline, formatDuration, incidentWindow, investigationStatus, nextStep,
   parseEvidence, parseRemediation, progressSteps, signalLinks, stateChip, TimelineRow,
 } from '../sreModel';
@@ -209,5 +209,28 @@ describe('sreModel', () => {
     const links = signalLinks('i-web-1', 42, { from: '2026-12-24T09:30:00.000Z', to: '2026-12-24T12:01:00.000Z' });
     expect(links.logs).toBe('/xampulse/logs?q=instance%3Ai-web-1&from=2026-12-24T09%3A30%3A00.000Z&to=2026-12-24T12%3A01%3A00.000Z');
     expect(links.host).toBe('/xampulse/hosts/i-web-1?from=2026-12-24T09%3A30%3A00.000Z&to=2026-12-24T12%3A01%3A00.000Z&xpAccount=42');
+  });
+
+  it('reads one section of a report by its heading', () => {
+    const report = 'What happened: x\nEvidence:\n- CloudTrail: CreateUser by bob at 10:00\n- one\nContain now:\n- Disable key A\n* Close port 22\n\nWhat to check next:\n- look';
+    expect(reportSection(report, 'Contain now')).toEqual(['Disable key A', 'Close port 22']);
+    expect(reportSection(report, 'What to check next')).toEqual(['look']);
+    expect(reportSection('**Contain now:**\n- a', 'Contain now')).toEqual(['a']);
+    expect(reportSection(report, 'Missing')).toEqual([]);
+    expect(reportSection(null, 'Contain now')).toEqual([]);
+    expect(containNowSteps(report)).toEqual(['Disable key A', 'Close port 22']);
+    expect(citedCloudTrailEvents(report)).toEqual(['CloudTrail: CreateUser by bob at 10:00']);
+    expect(citedCloudTrailEvents('Evidence:\n- CloudTrailish thing\n- cloudtrail DeleteTrail')).toEqual(['cloudtrail DeleteTrail']);
+    expect(citedCloudTrailEvents(null)).toEqual([]);
+    // parseEvidence is unchanged: every Evidence line, CloudTrail or not.
+    expect(parseEvidence(report)).toEqual(['CloudTrail: CreateUser by bob at 10:00', 'one']);
+  });
+
+  it('knows a security incident by its origin', () => {
+    expect(isSecurityIncident({ origin: 'SECURITY' })).toBe(true);
+    expect(isSecurityIncident({ origin: 'security' })).toBe(true);
+    expect(isSecurityIncident({ origin: 'RULE' })).toBe(false);
+    expect(isSecurityIncident({})).toBe(false);
+    expect(isSecurityIncident(null)).toBe(false);
   });
 });

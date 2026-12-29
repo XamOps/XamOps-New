@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Icon } from '@iconify/react';
+import { Link } from 'react-router-dom';
 import type { SecurityFinding } from '../../../types/security';
 import { findingKey } from '../../../hooks/useSecurityData';
 import { downloadCsv } from '../../../utils/csvExport';
@@ -52,9 +53,19 @@ function renderCell(
       return finding.region ? <span className="whitespace-nowrap">{finding.region}</span> : <Dash />;
     case 'actions': {
       const onResolve = props.onResolve;
-      if (!onResolve) return <Dash />;
+      const incidentId = finding.xpIncidentId;
+      const incident = incidentId != null ? (
+        <Link
+          to={`/sre/incidents/${incidentId}`}
+          aria-label={`View XamPulse incident for ${finding.resourceName || finding.resourceId}`}
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-[rgba(0,0,0,0.12)] px-2.5 py-1 text-xs font-semibold text-[rgba(0,0,0,0.6)] transition-colors hover:bg-[rgba(0,0,0,0.03)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(0,0,0,0.25)] focus-visible:ring-offset-1"
+        >
+          View incident
+        </Link>
+      ) : null;
+      if (!onResolve) return incident ?? <Dash />;
       const busy = (props.resolvingKeys ?? []).includes(findingKey(finding));
-      return (
+      const markFixed = (
         <button
           type="button"
           onClick={() => onResolve(finding)}
@@ -67,6 +78,7 @@ function renderCell(
           Mark fixed
         </button>
       );
+      return incident ? <span className="inline-flex items-center gap-2">{incident}{markFixed}</span> : markFixed;
     }
   }
 }
@@ -86,8 +98,9 @@ const AffectedResources: React.FC<Props> = ({ row, onOpenResource, onResolve, re
   const labels = useMemo(() => new Map(options.map(option => [option.value, option.label])), [options]);
   const findings = useMemo(() => filterAffected(row.findings, search, filters), [row.findings, search, filters]);
   const paged = usePaged(findings, `${search.trim().toLowerCase()}|${(filters[REGION]?.values ?? []).join(',')}`);
-  // Actions holds only Mark fixed, so without it the column is not offered at all.
-  const available = onResolve ? AFFECTED_COLUMNS : AFFECTED_COLUMNS.filter(column => column.id !== 'actions');
+  // Actions holds Mark fixed and View incident, so with neither the column is not offered at all.
+  const linked = row.findings.some(finding => finding.xpIncidentId != null);
+  const available = onResolve || linked ? AFFECTED_COLUMNS : AFFECTED_COLUMNS.filter(column => column.id !== 'actions');
   const columns = available.filter((column, index) => index === 0 || !hidden.has(column.id));
   const exportRows = () => downloadCsv(affectedFileName(row, new Date()), affectedCsv(findings, columns));
   return (

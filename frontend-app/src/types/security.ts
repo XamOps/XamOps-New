@@ -21,6 +21,8 @@ export interface SecurityFinding {
   resourceType?: string;
   /** The provider's id for the check (Defender assessment key, Prowler check id). */
   checkId?: string;
+  /** The XamPulse incident this finding opened or joined, when it has one. */
+  xpIncidentId?: number | null;
 }
 
 export interface ProwlerStatus {

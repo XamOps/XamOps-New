@@ -217,6 +217,32 @@ export const parseRemediation = (report: string | null | undefined): string[] =>
   }
   return out;
 };
+
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** The bullet lines under the report's "Heading:" line, stopping at the next "Heading words:" line (as parseEvidence). */
+export const reportSection = (report: string | null | undefined, heading: string): string[] => {
+  if (!report) return [];
+  const lines = report.split(/\r?\n/);
+  const head = new RegExp(`^\\s*\\**\\s*${escapeRegExp(heading.trim()).replace(/ +/g, '\\s+')}\\s*\\**\\s*:`, 'i');
+  const start = lines.findIndex((l) => head.test(l));
+  if (start < 0) return [];
+  const out: string[] = [];
+  for (const raw of lines.slice(start + 1)) {
+    const l = raw.trim();
+    if (/^\**[A-Z][A-Za-z]*( [A-Za-z]+)*\**\s*:/.test(l)) break;
+    const m = /^[-*•]\s+(.*)$/.exec(l);
+    if (m && m[1].trim()) out.push(m[1].trim());
+  }
+  return out;
+};
+/** The steps a person can take now, from a security report's "Contain now:" section. XamAI never runs them. */
+export const containNowSteps = (report: string | null | undefined): string[] => reportSection(report, 'Contain now');
+/** The Evidence lines XamAI wrote from CloudTrail (each starts "CloudTrail"). */
+export const citedCloudTrailEvents = (report: string | null | undefined): string[] =>
+  parseEvidence(report).filter((l) => /^cloudtrail\b/i.test(l));
+/** Whether the incident was opened by a security finding. */
+export const isSecurityIncident = (incident: Pick<SreIncident, 'origin'> | null | undefined): boolean =>
+  (incident?.origin || '').toUpperCase() === 'SECURITY';
 const MAX_WINDOW_MS = 7 * DAY;
 
 /** The time range to chart: 30 minutes before it opened to 15 minutes after it closed (or now), at most 7 days. */

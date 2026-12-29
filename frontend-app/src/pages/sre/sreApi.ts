@@ -13,6 +13,21 @@ export interface SreIncident {
   ackBy?: string | null;
   instanceIds?: string[];
   timeline?: { ts: string; kind: string; text: string }[];
+  /** How the incident opened: RULE, PREDEFINED or SECURITY (added; absent on an older server). */
+  origin?: string | null;
+}
+
+/** One security finding linked to a SECURITY incident, from the detail response's `security.findings`. */
+export interface SreSecurityFinding {
+  source?: string;
+  severity?: string;
+  title?: string;
+  resource?: string;
+  region?: string;
+  eventTime?: string;
+  principal?: string;
+  sourceIp?: string;
+  status?: string;
 }
 
 export type InvestigationStatus = 'PENDING' | 'RUNNING' | 'DONE' | 'FAILED' | 'SKIPPED';
@@ -51,14 +66,21 @@ export interface SreIncidentList {
 export const isInProgress = (inv: SreInvestigation | null | undefined): boolean =>
   !inv || inv.status === 'PENDING' || inv.status === 'RUNNING';
 
-export const fetchSreIncidents = (accountId: string, state: string | null, page = 0) => {
+export const fetchSreIncidents = (accountId: string, state: string | null, page = 0, origin?: string | null) => {
   const q = new URLSearchParams({ accountId, page: String(page) });
   if (state) q.set('state', state);
+  if (origin) q.set('origin', origin);
   return apiFetchJson<SreIncidentList>(`/api/xamai/sre/incidents?${q}`);
 };
 
 export const fetchSreIncident = (id: string) =>
-  apiFetchJson<{ incident: SreIncident; investigation: SreInvestigation | null; hostNames?: Record<string, string> }>(
+  apiFetchJson<{
+    incident: SreIncident;
+    investigation: SreInvestigation | null;
+    hostNames?: Record<string, string>;
+    /** Only on SECURITY incidents: the findings linked to it. */
+    security?: { findings: SreSecurityFinding[] } | null;
+  }>(
     `/api/xamai/sre/incidents/${encodeURIComponent(id)}`);
 
 export const investigateAgain = (id: string) =>
