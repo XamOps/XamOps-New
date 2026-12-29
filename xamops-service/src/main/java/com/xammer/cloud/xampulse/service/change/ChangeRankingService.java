@@ -128,9 +128,9 @@ public class ChangeRankingService {
         return rankForAccount(accountId, hosts, firstAlertAt, now, excludeIncidentId, limit, false);
     }
     /**
-     * As {@link #rankForAccount(Long, List, Instant, Instant, Long, int)}; {@code forAlert} waits only briefly for the
-     * on-demand sources (a chat alert must not be held back), and a lookup still running then fills the cache for the
-     * next caller.
+     * As {@link #rankForAccount(Long, List, Instant, Instant, Long, int)}; {@code forAlert} (the chat alert, on the
+     * alert evaluator thread) never calls or waits for the on-demand sources: it uses only an answer they already
+     * cached for the same window, so the alert is sent as fast as without them.
      */
     public IncidentChanges rankForAccount(Long accountId, List<String> hosts, Instant firstAlertAt, Instant now,
                                           Long excludeIncidentId, int limit, boolean forAlert) {
@@ -151,8 +151,13 @@ public class ChangeRankingService {
         List<String> notes = List.of();
         if (live != null) {
             try {
-                ChangeSourceReader.Outcome o = live.read(accountId, lookupRegions(accountId, hostSet), from,
-                        lookupEnd(firstAlertAt, to), forAlert);
+                List<String> regions = lookupRegions(accountId, hostSet);
+                Instant lookupFrom = lookupStart(from);
+                Instant lookupTo = lookupEnd(firstAlertAt, to);
+                // A chat alert never waits for CloudTrail: it takes only what a lookup already cached (and what is
+                // stored in xp_changes, read above); the incident card's lookup fills the cache.
+                ChangeSourceReader.Outcome o = forAlert ? live.peek(accountId, regions, lookupFrom, lookupTo)
+                        : live.read(accountId, regions, lookupFrom, lookupTo, false);
                 candidates = merge(candidates, o.changes(), accountId, from, to);
                 notes = o.notes();
             } catch (RuntimeException e) {
@@ -165,15 +170,25 @@ public class ChangeRankingService {
         return new IncidentChanges(firstAlertAt, from, to, candidates.size(), ranked, notes);
     }
     /**
+     * The start of the on-demand lookup: the window start rounded down to the minute, so the incident card, XamAI and
+     * the chat alert of one incident (whose first alert times differ by seconds) ask the same window.
+     */
+    static Instant lookupStart(Instant from) {
+        return Instant.ofEpochSecond(Math.floorDiv(from.getEpochSecond(), 60) * 60);
+    }
+    /**
      * The end of the on-demand lookup: the ranking window's end rounded up to the minute, so the same incident asks
-     * the same window (and hits the cache) within a minute; once 5 minutes after the first alert have passed it is
-     * fixed.
+     * the same window (and hits the cache) within a minute; once 5 minutes after the first alert (rounded up to the
+     * minute) have passed it is fixed.
      */
     static Instant lookupEnd(Instant firstAlertAt, Instant to) {
-        Instant cap = firstAlertAt.plus(WhatChangedService.AFTER_FIRST_ALERT);
-        long s = to.getEpochSecond();
-        Instant up = Instant.ofEpochSecond(s % 60 == 0 && to.getNano() == 0 ? s : (s / 60 + 1) * 60);
+        Instant cap = ceilMinute(firstAlertAt.plus(WhatChangedService.AFTER_FIRST_ALERT));
+        Instant up = ceilMinute(to);
         return up.isAfter(cap) ? cap : up;
+    }
+    private static Instant ceilMinute(Instant t) {
+        long s = t.getEpochSecond();
+        return Instant.ofEpochSecond(s % 60 == 0 && t.getNano() == 0 ? s : (Math.floorDiv(s, 60) + 1) * 60);
     }
     /** Stored changes plus on-demand ones of the same account in the window, one per change id, newest first. */
     static List<ChangeEvent> merge(List<ChangeEvent> stored, List<ChangeEvent> found, Long accountId, Instant from, Instant to) {

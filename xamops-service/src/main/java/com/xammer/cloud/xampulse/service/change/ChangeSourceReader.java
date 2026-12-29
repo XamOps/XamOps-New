@@ -30,9 +30,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <ul>
  *   <li><b>Cache:</b> one answer per account, window and region set: a full answer for 10 minutes, one with missing
  *       data for 30 seconds. Callers asking for the same window at once share one lookup.</li>
- *   <li><b>Wait:</b> the caller waits at most its wait (the incident card and XamAI longer, a chat alert briefly). A
- *       lookup still running after that keeps going in the background and fills the cache, and the caller is told
- *       the changes could not be read yet.</li>
+ *   <li><b>Wait:</b> the caller waits at most its wait (the incident card and XamAI). A lookup still running after
+ *       that keeps going in the background and fills the cache, and the caller is told the changes could not be read
+ *       yet.</li>
+ *   <li><b>Peek:</b> the chat alert path ({@link #peek}) never starts a lookup and never waits: it takes a cached
+ *       answer for the same account, window start and regions whose window reaches at least as far, or nothing.</li>
  *   <li><b>Persist:</b> changes read are written to xp_changes once per lookup (idempotent on the provider's event id:
  *       the table keeps one row per change id, and reads use FINAL with one row per change id), so the Overview,
  *       later incidents' history and the postmortem can use them for the table's 90 days. A failed write is logged
@@ -66,6 +68,9 @@ public class ChangeSourceReader {
     private List<ChangeSource> sources = List.of();
     private final ThreadPoolExecutor pool;
     private final Map<String, CompletableFuture<Outcome>> running = new ConcurrentHashMap<>();
+    /** The widest window end answered per account, window start and regions, for {@link #peek}. */
+    private final Cache<String, Instant> widest = Caffeine.newBuilder()
+            .expireAfterWrite(FULL_TTL).maximumSize(2_000).build();
     private final Cache<String, Outcome> cache = Caffeine.newBuilder().maximumSize(2_000).expireAfter(new Expiry<String, Outcome>() {
         @Override
         public long expireAfterCreate(String key, Outcome value, long currentTime) {
@@ -110,9 +115,9 @@ public class ChangeSourceReader {
         if (sources.isEmpty() || accountId == null || from == null || to == null || !to.isAfter(from)) {
             return Outcome.NONE;
         }
-        List<String> regionList = regions == null ? List.of() : List.copyOf(new TreeSet<>(regions.stream()
-                .filter(r -> r != null && !r.isBlank()).toList()));
-        String key = accountId + "|" + from + "|" + to + "|" + String.join(",", regionList);
+        List<String> regionList = regionList(regions);
+        String start = startKey(accountId, regionList, from);
+        String key = start + "|" + to;
         Outcome hit = cache.getIfPresent(key);
         if (hit != null) {
             return hit;
@@ -130,6 +135,7 @@ public class ChangeSourceReader {
                         o = missingAll(REASON_FAILED);
                     }
                     cache.put(key, o);
+                    widest.asMap().merge(start, to, (a, b) -> a.isAfter(b) ? a : b);
                     running.remove(key, mine);
                     mine.complete(o);
                     // After the answer is handed over, so a waiting caller never waits for the store.
@@ -152,6 +158,38 @@ public class ChangeSourceReader {
         } catch (java.util.concurrent.ExecutionException | RuntimeException e) {
             return missingAll(REASON_FAILED);
         }
+    }
+    /**
+     * What is already cached for the account and window, without starting a lookup or waiting for one: the answer for
+     * the same window start and regions whose end is at or after {@code to} (the incident card's lookup, for the chat
+     * alert of the same incident). {@link Outcome#NONE} when nothing is cached.
+     */
+    public Outcome peek(Long accountId, List<String> regions, Instant from, Instant to) {
+        if (sources.isEmpty() || accountId == null || from == null || to == null || !to.isAfter(from)) {
+            return Outcome.NONE;
+        }
+        String start = startKey(accountId, regionList(regions), from);
+        Outcome hit = cache.getIfPresent(start + "|" + to);
+        if (hit != null) {
+            return hit;
+        }
+        Instant end = widest.getIfPresent(start);
+        if (end == null || end.isBefore(to)) {
+            return Outcome.NONE;
+        }
+        hit = cache.getIfPresent(start + "|" + end);
+        if (hit == null) {
+            widest.asMap().remove(start, end);
+            return Outcome.NONE;
+        }
+        return hit;
+    }
+    private static List<String> regionList(List<String> regions) {
+        return regions == null ? List.of() : List.copyOf(new TreeSet<>(regions.stream()
+                .filter(r -> r != null && !r.isBlank()).toList()));
+    }
+    private static String startKey(Long accountId, List<String> regionList, Instant from) {
+        return accountId + "|" + from + "|" + String.join(",", regionList);
     }
     private Outcome missingAll(String reason) {
         List<String> notes = new ArrayList<>();

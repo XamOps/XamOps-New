@@ -361,8 +361,10 @@ class ChangeRankingServiceTest {
         svc.rankForAccount(ACCOUNT, List.of("i-1"), T, NOW, 99L, 5);
         verify(r).read(eq(ACCOUNT), eq(List.of("us-east-1")), eq(T.minus(Duration.ofMinutes(120))),
                 eq(T.plus(Duration.ofMinutes(5))), eq(false));
+        // The chat alert only peeks at the cache for the same window; it never starts or waits for a lookup.
         svc.rankForAccount(ACCOUNT, List.of("i-1"), T, NOW, null, 5, true);
-        verify(r).read(eq(ACCOUNT), eq(List.of("us-east-1")), any(), any(), eq(true));
+        verify(r).peek(eq(ACCOUNT), eq(List.of("us-east-1")), eq(T.minus(Duration.ofMinutes(120))), eq(T.plus(Duration.ofMinutes(5))));
+        verify(r, org.mockito.Mockito.never()).read(any(), any(), any(), any(), eq(true));
         verify(r, org.mockito.Mockito.never()).read(org.mockito.ArgumentMatchers.longThat(a -> a != ACCOUNT), any(), any(), any(),
                 org.mockito.ArgumentMatchers.anyBoolean());
     }
@@ -426,6 +428,70 @@ class ChangeRankingServiceTest {
         assertThat(ChangeRankingService.lookupEnd(T, T.plusSeconds(60))).isEqualTo(T.plusSeconds(60));
         assertThat(ChangeRankingService.lookupEnd(T, T.plusSeconds(290))).isEqualTo(T.plusSeconds(300));
         assertThat(ChangeRankingService.lookupEnd(T, T.plusSeconds(300))).isEqualTo(T.plusSeconds(300));
+        // A first alert off the minute: the fixed end is rounded up to the minute too.
+        Instant off = T.plusSeconds(20);
+        assertThat(ChangeRankingService.lookupEnd(off, off.plusSeconds(300))).isEqualTo(T.plusSeconds(360));
+        assertThat(ChangeRankingService.lookupEnd(off, NOW)).isEqualTo(T.plusSeconds(360));
+    }
+    @Test
+    void theLookupStartIsRoundedDownToTheMinute() {
+        assertThat(ChangeRankingService.lookupStart(T)).isEqualTo(T);
+        assertThat(ChangeRankingService.lookupStart(T.plusSeconds(59).plusMillis(900))).isEqualTo(T);
+        assertThat(ChangeRankingService.lookupStart(T.minusSeconds(1))).isEqualTo(T.minusSeconds(60));
+    }
+    /** A source that counts its CloudTrail calls and answers with one change 10 minutes before T on i-1. */
+    private static final class CountingSource implements ChangeSource {
+        final java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        @Override
+        public String label() {
+            return "AWS";
+        }
+        @Override
+        public Read changes(Long accountId, List<String> regions, Instant from, Instant to) {
+            calls.incrementAndGet();
+            return new Read(List.of(trail("ev-sg", accountId, minutesBefore(10), "NETWORK", "us-east-1", "sg-1", "i-1")), null);
+        }
+    }
+    private ChangeSourceReader realReader(CountingSource source) {
+        ChangeSourceReader r = new ChangeSourceReader(null, 3000, 3000);
+        r.setSources(List.of(source));
+        svc.setLiveChanges(r);
+        return r;
+    }
+    @Test
+    void theAlertPathMakesNoCloudTrailCallWhenTheCacheIsCold() {
+        change("deploy-1", minutesBefore(30), "DEPLOY", "checkout", "us-east-1");
+        CountingSource source = new CountingSource();
+        ChangeSourceReader r = realReader(source);
+        try {
+            ChangeRankingService.IncidentChanges out = svc.rankForAccount(ACCOUNT, List.of("i-1"), T.plusSeconds(5),
+                    T.plusSeconds(10), null, 5, true);
+            // Falls back to the stored changes, with no note and no CloudTrail call, now or in the background.
+            assertThat(out.changes()).extracting(x -> x.change().changeId()).containsExactly("deploy-1");
+            assertThat(out.notes()).isEmpty();
+            assertThat(source.calls.get()).isZero();
+        } finally {
+            r.shutdown();
+        }
+    }
+    @Test
+    void theIncidentCardAndTheChatLineShareOneLookup() {
+        CountingSource source = new CountingSource();
+        ChangeSourceReader r = realReader(source);
+        try {
+            // The card (and XamAI) use the incident's opened time; the chat alert's first alert is the evaluator tick,
+            // seconds apart in the same minute.
+            Instant opened = T.plusSeconds(20);
+            Instant tick = T.plusSeconds(5);
+            ChangeRankingService.IncidentChanges card = svc.rankForAccount(ACCOUNT, List.of("i-1"), opened, NOW, 99L, 5);
+            svc.rankForAccount(ACCOUNT, List.of("i-1"), opened, NOW, 99L, 5);
+            ChangeRankingService.IncidentChanges chat = svc.rankForAccount(ACCOUNT, List.of("i-1"), tick, tick.plusSeconds(3), null, 5, true);
+            assertThat(card.changes()).extracting(x -> x.change().changeId()).contains("ev-sg");
+            assertThat(chat.changes()).extracting(x -> x.change().changeId()).contains("ev-sg");
+            assertThat(source.calls.get()).isEqualTo(1);
+        } finally {
+            r.shutdown();
+        }
     }
     @Test
     void withoutAReaderNothingChanges() {

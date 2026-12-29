@@ -77,6 +77,23 @@ class ChangeSourceReaderTest {
         assertThat(first.notes()).isEmpty();
     }
     @Test
+    void aPeekNeverStartsALookupAndTakesACachedWindowThatReachesFarEnough() {
+        FakeSource source = new FakeSource();
+        ChangeSourceReader r = reader(source, 2000, recordingWriter());
+        assertThat(r.peek(7L, List.of("us-east-1"), FROM, TO)).isEqualTo(ChangeSourceReader.Outcome.NONE);
+        assertThat(source.calls).isEmpty();
+        ChangeSourceReader.Outcome full = r.read(7L, List.of("us-east-1"), FROM, TO, false);
+        assertThat(r.peek(7L, List.of("us-east-1"), FROM, TO)).isEqualTo(full);
+        // A shorter window with the same start is covered by the wider answer.
+        assertThat(r.peek(7L, List.of("us-east-1"), FROM, TO.minusSeconds(240))).isEqualTo(full);
+        // A longer window, another start, other regions or another account are not.
+        assertThat(r.peek(7L, List.of("us-east-1"), FROM, TO.plusSeconds(60))).isEqualTo(ChangeSourceReader.Outcome.NONE);
+        assertThat(r.peek(7L, List.of("us-east-1"), FROM.plusSeconds(60), TO)).isEqualTo(ChangeSourceReader.Outcome.NONE);
+        assertThat(r.peek(7L, List.of("eu-west-1"), FROM, TO)).isEqualTo(ChangeSourceReader.Outcome.NONE);
+        assertThat(r.peek(8L, List.of("us-east-1"), FROM, TO)).isEqualTo(ChangeSourceReader.Outcome.NONE);
+        assertThat(source.calls).containsExactly(7L);
+    }
+    @Test
     void theCacheIsKeyedByAccountSoAnotherAccountNeverGetsTheseChanges() {
         FakeSource source = new FakeSource();
         ChangeSourceReader r = reader(source, 2000, recordingWriter());
