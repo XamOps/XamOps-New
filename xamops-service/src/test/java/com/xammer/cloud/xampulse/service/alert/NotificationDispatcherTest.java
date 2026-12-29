@@ -198,6 +198,28 @@ class NotificationDispatcherTest {
     }
 
     @Test
+    void shutdownLogsAndFailsEveryQueuedSend() {
+        runInline = false;
+        Fake hook = new Fake("WEBHOOK");
+        assertTrue(submit(hook, "https://hooks.example.com/1"));
+        assertTrue(submit(hook, "https://hooks.example.com/2"));
+        dispatcher.shutdown();
+        assertEquals(List.of(
+                "XamPulse notification dispatcher shut down with 2 queued sends dropped",
+                "XamPulse notification failed rule=5 channel=3 reason=SHUTDOWN",
+                "XamPulse notification failed rule=5 channel=3 reason=SHUTDOWN"), failureLines());
+        held.forEach(Runnable::run);
+        assertEquals(0, hook.attempts, "a dropped send never goes out late");
+        assertEquals(3, failureLines().size());
+    }
+
+    @Test
+    void shutdownWithNothingQueuedLogsNothing() {
+        dispatcher.shutdown();
+        assertTrue(failureLines().isEmpty());
+    }
+
+    @Test
     void shutdownStopsTheDispatcher() {
         assertFalse(dispatcher.isShutdown());
         dispatcher.shutdown();

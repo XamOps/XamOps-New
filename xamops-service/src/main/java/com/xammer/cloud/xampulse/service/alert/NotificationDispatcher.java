@@ -17,7 +17,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -28,7 +32,7 @@ import java.util.function.LongSupplier;
  * Sends chat and webhook notifications off the caller's thread. Each destination (kind + hash of its URL) gets a
  * minimum spacing between sends (Slack and Google Chat 1 per second, Teams 4 per second), and a 429 or 5xx answer is
  * retried at most twice, after the destination's Retry-After or 1 s then 2 s. Any other failure is final. At most
- * {@value #MAX_PENDING} sends wait at once; more are dropped. Log lines never carry the destination or the payload.
+ * {@value #MAX_PENDING} sends wait at once; more are dropped. Sends still queued at shutdown are logged as dropped. Log lines never carry the destination or the payload.
  */
 @Component("xpNotificationDispatcher")
 @ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
@@ -48,6 +52,8 @@ public class NotificationDispatcher {
     private final LongSupplier clockMillis;
     private final ScheduledThreadPoolExecutor executor;
     private final AtomicInteger pending = new AtomicInteger();
+    /** Attempts scheduled but not started; whoever removes one (the run or shutdown) owns it. */
+    private final Set<Attempt> queued = ConcurrentHashMap.newKeySet();
     /** Next free send time (epoch millis) per destination key. */
     private final Cache<String, Long> nextFree = Caffeine.newBuilder()
             .expireAfterAccess(Duration.ofMinutes(10)).maximumSize(10_000).build();
@@ -97,10 +103,26 @@ public class NotificationDispatcher {
     @PreDestroy
     void shutdown() {
         shutdown = true;
+        if (executor != null) {
+            // Cancels every queued send and retry (delayed tasks do not run after shutdown).
+            executor.shutdown();
+        }
+        List<Attempt> dropped = new ArrayList<>();
+        for (Attempt a : List.copyOf(queued)) {
+            if (queued.remove(a)) {
+                dropped.add(a);
+            }
+        }
+        if (!dropped.isEmpty()) {
+            log.warn("XamPulse notification dispatcher shut down with {} queued sends dropped", dropped.size());
+            for (Attempt a : dropped) {
+                pending.decrementAndGet();
+                fail(a.logContext, a.channelId, "SHUTDOWN");
+            }
+        }
         if (executor == null) {
             return;
         }
-        executor.shutdown();
         try {
             if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {
                 executor.shutdownNow();
@@ -146,10 +168,12 @@ public class NotificationDispatcher {
         if (shutdown) {
             return false;
         }
+        queued.add(a);
         try {
             scheduler.schedule(a, delay);
             return true;
         } catch (RejectedExecutionException e) {
+            queued.remove(a);
             return false;
         }
     }
@@ -190,6 +214,9 @@ public class NotificationDispatcher {
 
         @Override
         public void run() {
+            if (!queued.remove(this)) {
+                return; // dropped and recorded by shutdown
+            }
             String reason;
             try {
                 sender.send(cfg, n);
