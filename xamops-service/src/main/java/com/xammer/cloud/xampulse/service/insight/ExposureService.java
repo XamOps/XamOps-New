@@ -79,6 +79,23 @@ public class ExposureService {
         }
         Instant now = Instant.now();
         scopes.build(user, List.of(accountId), now.minus(FRESH), now);
+        return exposureOf(account, instanceId, now);
+    }
+
+    /**
+     * As {@link #exposure(ClientUserDetails, Long, String)} with no signed-in user, for system callers that took the
+     * account from a stored XamPulse incident (XamAI's investigations), never from a request or a model.
+     */
+    public XpExposure exposureForStoredIncident(CloudAccount account, String instanceId) {
+        if (account == null || account.getId() == null || account.getAwsAccountId() == null
+                || (account.getProvider() != null && !"AWS".equalsIgnoreCase(account.getProvider()))) {
+            throw XamPulseException.notFound();
+        }
+        return exposureOf(account, instanceId, Instant.now());
+    }
+
+    private XpExposure exposureOf(CloudAccount account, String instanceId, Instant now) {
+        Long accountId = account.getId();
         XpEc2Facts f = ec2.facts(account, instanceId, null);
         List<String> groupIds = new ArrayList<>();
         for (String g : f.securityGroups() == null ? List.<String>of() : f.securityGroups()) {

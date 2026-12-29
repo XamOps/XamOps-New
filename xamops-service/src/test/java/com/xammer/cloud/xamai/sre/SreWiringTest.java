@@ -47,4 +47,21 @@ class SreWiringTest {
             assertThat(ctx).hasBean("xamaiSreTools").hasBean("xamaiSreInvestigationService").hasBean("xamaiSreController");
         });
     }
+
+    @Test
+    void securityFlagOnAndOff() {
+        runner.run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            assertThat(ctx.getBean(SreTools.class).securityEnabled()).isFalse();
+        });
+        runner.withPropertyValues("xamai.sre.security.enabled=false").run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            assertThat(ctx.getBean(SreTools.class).securityEnabled()).isFalse();
+        });
+        runner.withPropertyValues("xamai.sre.security.enabled=true", "xamai.sre.security.reserved-per-hour=5").run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            assertThat(ctx).hasBean("xamaiSreTools").hasBean("xamaiSreInvestigationService").hasBean("xamaiSreController");
+            assertThat(ctx.getBean(SreTools.class).securityEnabled()).isTrue();
+        });
+    }
 }

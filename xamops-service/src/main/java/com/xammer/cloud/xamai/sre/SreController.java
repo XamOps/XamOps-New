@@ -9,8 +9,10 @@ import com.xammer.cloud.security.CloudAccountAccessService;
 import com.xammer.cloud.xampulse.dto.XpIncident;
 import com.xammer.cloud.xampulse.dto.XpPage;
 import com.xammer.cloud.xampulse.exception.XamPulseException;
+import com.xammer.cloud.xampulse.repository.XpIncidentRepository;
 import com.xammer.cloud.xampulse.service.alert.HostNames;
 import com.xammer.cloud.xampulse.service.alert.IncidentService;
+import com.xammer.cloud.xampulse.service.alert.SecurityIncidentFindings;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
@@ -72,11 +74,21 @@ public class SreController {
      *
      * @param accountId the provider id from the account dropdown (AWS account id or Azure subscription id)
      */
+    public ResponseEntity<?> incidents(ClientUserDetails user, String accountId, String state, int page) {
+        return incidents(user, accountId, state, page, null);
+    }
+
+    /**
+     * As {@link #incidents(ClientUserDetails, String, String, int)}, optionally of one incident type.
+     *
+     * @param origin RULE, PREDEFINED or SECURITY (any case); absent or blank lists every type. Anything else is 400.
+     */
     @GetMapping("/incidents")
     public ResponseEntity<?> incidents(@AuthenticationPrincipal ClientUserDetails user,
                                        @RequestParam String accountId,
                                        @RequestParam(required = false) String state,
-                                       @RequestParam(defaultValue = "0") int page) {
+                                       @RequestParam(defaultValue = "0") int page,
+                                       @RequestParam(required = false) String origin) {
         if (user == null || user.getClientId() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Not signed in"));
         }
@@ -84,7 +96,17 @@ public class SreController {
         if (account.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Account not found"));
         }
-        XpPage<XpIncident> incidents = incidentService.list(user, List.of(account.get().getId()), state, page, PAGE_SIZE);
+        XpPage<XpIncident> incidents;
+        if (origin == null || origin.isBlank()) {
+            incidents = incidentService.list(user, List.of(account.get().getId()), state, page, PAGE_SIZE);
+        } else {
+            try {
+                incidents = incidentService.list(user, List.of(account.get().getId()), state, origin, page, PAGE_SIZE);
+            } catch (XamPulseException e) {
+                if (e.getHttpStatus() != 400) throw e;
+                return ResponseEntity.badRequest().body(Map.of("error", String.valueOf(e.getMessage())));
+            }
+        }
 
         List<Long> unresolved = incidents.items().stream()
                 .filter(i -> !"RESOLVED".equals(i.state())).map(XpIncident::id).toList();
@@ -127,7 +149,45 @@ public class SreController {
         body.put("incident", incident);
         body.put("investigation", full(investigations.find(id).orElse(null)));
         body.put("hostNames", namesOf(incident));
+        Map<String, Object> security = securityOf(incident);
+        if (security != null) {
+            body.put("security", security);
+        }
         return ResponseEntity.ok(body);
+    }
+
+    /** Most linked findings shown on a SECURITY incident's page. */
+    static final int MAX_SECURITY_FINDINGS = 50;
+
+    /** Optional: the findings behind SECURITY incidents; absent, the incident page has no findings block. */
+    private SecurityIncidentFindings securityFindings;
+    private XpIncidentRepository incidentRows;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSecurityFindings(SecurityIncidentFindings securityFindings) {
+        this.securityFindings = securityFindings;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setIncidentRows(XpIncidentRepository incidentRows) {
+        this.incidentRows = incidentRows;
+    }
+
+    /**
+     * {@code {findings: [...]}} for a SECURITY incident the user may read (already checked by XamPulse), from the
+     * incident's own account only; null otherwise.
+     */
+    private Map<String, Object> securityOf(XpIncident incident) {
+        if (!"SECURITY".equals(incident.origin()) || securityFindings == null || incidentRows == null) {
+            return null;
+        }
+        com.xammer.cloud.xampulse.domain.XpIncident row = incidentRows.findById(incident.id())
+                .filter(r -> r.getCloudAccountId() != null && r.getCloudAccountId().equals(incident.accountId()))
+                .orElse(null);
+        if (row == null) {
+            return null;
+        }
+        return Map.of("findings", securityFindings.linked(row, MAX_SECURITY_FINDINGS));
     }
 
     /** Runs a fresh investigation. View only: it reads data and writes a report, nothing else. */

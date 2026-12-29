@@ -140,4 +140,81 @@ class SreControllerTest {
         assertEquals(401, controller.incident(null, 1L).getStatusCode().value());
         assertEquals(401, controller.investigate(null, 1L).getStatusCode().value());
     }
+
+    // ─── Security incidents ──────────────────────────────────────
+
+    private static XpIncident withOrigin(long id, String origin) {
+        return new XpIncident(id, 42L, "Security: SSH brute force", "HIGH", "OPEN", Instant.now(), null, null,
+                List.of(), List.of("i-web-1"), null, List.of(), origin);
+    }
+
+    @Test
+    void theOriginFilterPassesThrough() {
+        when(incidentService.list(eq(user), eq(List.of(42L)), any(), eq("SECURITY"), anyInt(), anyInt()))
+                .thenReturn(new XpPage<>(List.of(withOrigin(1, "SECURITY")), 0, 25, 1));
+
+        ResponseEntity<?> res = controller.incidents(user, "904f8213-cabb-4591-b6e4-2cb80ac93158", "OPEN", 0, "SECURITY");
+
+        assertEquals(200, res.getStatusCode().value());
+        verify(incidentService).list(user, List.of(42L), "OPEN", "SECURITY", 0, SreController.PAGE_SIZE);
+        verify(incidentService, never()).list(any(), any(), any(), anyInt(), anyInt());
+        // No origin: the unchanged call.
+        when(incidentService.list(eq(user), eq(List.of(42L)), any(), anyInt(), anyInt()))
+                .thenReturn(new XpPage<>(List.of(), 0, 25, 0));
+        controller.incidents(user, "904f8213-cabb-4591-b6e4-2cb80ac93158", null, 0, " ");
+        verify(incidentService).list(user, List.of(42L), null, 0, SreController.PAGE_SIZE);
+    }
+
+    @Test
+    void anUnknownOriginIsABadRequest() {
+        when(incidentService.list(eq(user), eq(List.of(42L)), any(), eq("NOPE"), anyInt(), anyInt()))
+                .thenThrow(XamPulseException.invalid("Unknown incident type."));
+
+        ResponseEntity<?> res = controller.incidents(user, "904f8213-cabb-4591-b6e4-2cb80ac93158", null, 0, "NOPE");
+
+        assertEquals(400, res.getStatusCode().value());
+        assertEquals("Unknown incident type.", ((Map<?, ?>) res.getBody()).get("error"));
+    }
+
+    @Test
+    void originFilterOnAnInaccessibleAccountOfTheSameClientIsNotFound() {
+        ResponseEntity<?> res = controller.incidents(user, "111111111111", null, 0, "SECURITY");
+
+        assertEquals(404, res.getStatusCode().value());
+        verifyNoInteractions(incidentService, investigations);
+    }
+
+    @Test
+    void theSecurityBlockIsOnlyForSecurityIncidents() {
+        com.xammer.cloud.xampulse.service.alert.SecurityIncidentFindings findings =
+                mock(com.xammer.cloud.xampulse.service.alert.SecurityIncidentFindings.class);
+        com.xammer.cloud.xampulse.repository.XpIncidentRepository rows =
+                mock(com.xammer.cloud.xampulse.repository.XpIncidentRepository.class);
+        controller.setSecurityFindings(findings);
+        controller.setIncidentRows(rows);
+        com.xammer.cloud.xampulse.domain.XpIncident row = new com.xammer.cloud.xampulse.domain.XpIncident();
+        row.setId(1L);
+        row.setCloudAccountId(42L);
+        row.setOrigin("SECURITY");
+        when(rows.findById(1L)).thenReturn(Optional.of(row));
+        when(findings.linked(eq(row), anyInt())).thenReturn(List.of(Map.of("source", "GuardDuty", "title", "SSH brute force")));
+        when(incidentService.get(user, 1L)).thenReturn(withOrigin(1, "SECURITY"));
+        when(incidentService.get(user, 2L)).thenReturn(withOrigin(2, "RULE"));
+
+        Map<?, ?> security = (Map<?, ?>) ((Map<?, ?>) controller.incident(user, 1L).getBody()).get("security");
+        assertEquals(1, ((List<?>) security.get("findings")).size());
+        assertEquals(null, ((Map<?, ?>) controller.incident(user, 2L).getBody()).get("security"));
+
+        // A row whose account differs from the incident the user may read is never shown.
+        row.setCloudAccountId(43L);
+        assertEquals(null, ((Map<?, ?>) controller.incident(user, 1L).getBody()).get("security"));
+        verify(findings, org.mockito.Mockito.times(1)).linked(any(), anyInt());
+        verify(rows, never()).findById(2L);
+    }
+
+    @Test
+    void withoutTheFindingsBeanThereIsNoSecurityBlock() {
+        when(incidentService.get(user, 1L)).thenReturn(withOrigin(1, "SECURITY"));
+        assertEquals(null, ((Map<?, ?>) controller.incident(user, 1L).getBody()).get("security"));
+    }
 }

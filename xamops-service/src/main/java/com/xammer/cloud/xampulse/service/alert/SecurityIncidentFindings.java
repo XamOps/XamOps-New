@@ -125,6 +125,24 @@ public class SecurityIncidentFindings {
         return new SummaryIds(findingIds, principals, resourceKeys, instanceIds);
     }
 
+    /**
+     * Display names of the finding sources (GuardDuty, Security Hub, AWS Config, XamOps detector) that ever produced a
+     * row for this account, in that order. A source missing here has never reported: it may be off.
+     */
+    public List<String> sourcesSeen(Long cloudAccountId) {
+        List<String> out = new ArrayList<>();
+        if (cloudAccountId == null) {
+            return out;
+        }
+        for (String source : List.of(CloudSecurityFinding.SOURCE_GUARDDUTY, CloudSecurityFinding.SOURCE_SECURITY_HUB,
+                CloudSecurityFinding.SOURCE_CONFIG, CloudSecurityFinding.SOURCE_XAMOPS_DETECTOR)) {
+            if (findings.existsByCloudAccountIdAndSource(cloudAccountId, source)) {
+                out.add(sourceLabel(source));
+            }
+        }
+        return out;
+    }
+
     /** Display name of a finding source. */
     public static String sourceLabel(String source) {
         if (source == null) {

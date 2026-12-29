@@ -188,4 +188,54 @@ class IncidentKnowledgeSourceTest {
         assertThat(source.matches(incident, batch -> batch.stream().filter(e -> e.getId() == 2L).toList()))
                 .extracting(KnowledgeMatcher.Match::entryId).containsExactly(2L);
     }
+
+    // ─── SECURITY incidents ──────────────────────────────────────
+
+    private XpIncident resolvedSecurity(long id) {
+        XpIncident i = resolved(id, 50);
+        i.setOrigin("SECURITY");
+        i.setTitle("Security: UnauthorizedAccess:IAMUser/InstanceCredentialExfiltration");
+        i.setSummaryJson("{\"instanceIds\":[\"i-web-1\"],\"findingIds\":[5],"
+                + "\"principals\":[\"arn:aws:iam::123456789012:user/alice\"]}");
+        return i;
+    }
+
+    @Test
+    void aResolvedSecurityIncidentIsADraftCandidate() {
+        XpIncident security = resolvedSecurity(20);
+        when(incidents.findByCloudAccountIdAndStateAndResolvedAtGreaterThanEqual(org.mockito.ArgumentMatchers.eq(ACCOUNT),
+                org.mockito.ArgumentMatchers.eq("RESOLVED"), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(List.of(security));
+        when(events.findByIncidentIdOrderByTsAsc(20L)).thenReturn(List.of(event(20, "RESOLVE", "Resolved by alice")));
+
+        assertThat(source.candidates(ACCOUNT, OPENED, 10)).containsExactly(20L);
+        KnowledgeSourceDocument doc = source.document(20L, ACCOUNT).orElseThrow();
+        assertThat(doc.skipReason()).isNull();
+        assertThat(doc.text()).contains("Source: XamPulse incident 20");
+    }
+
+    @Test
+    void aSecurityDocumentRedactsKeysAndTokens() {
+        resolvedSecurity(21);
+        XamaiInvestigation inv = new XamaiInvestigation();
+        inv.setIncidentId(21L);
+        inv.setCloudAccountId(ACCOUNT);
+        inv.setStatus("DONE");
+        inv.setProbableCause("Access key AKIAABCDEFGHIJKLMNOP was used from 203.0.113.9");
+        inv.setReport("What happened: key AKIAABCDEFGHIJKLMNOP used\nEvidence:\n- CloudTrail: GetSessionToken by alice "
+                + "returned sessionToken=FQoGZXIvYXdzEJr//////////wEaDOtherTokenValue and ASIAABCDEFGHIJKLMNOP\n"
+                + "- secret=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY");
+        when(investigations.findByIncidentId(21L)).thenReturn(Optional.of(inv));
+        when(events.findByIncidentIdOrderByTsAsc(21L)).thenReturn(List.of(
+                event(21, "FIRING", "GuardDuty HIGH: credentials AKIAABCDEFGHIJKLMNOP by alice from 203.0.113.9"),
+                event(21, "COMMENT", "rotated; old \"sessionToken\": \"IQoJb3JpZ2luX2VjEXAMPLE\" revoked, secret=abc123"),
+                event(21, "RESOLVE", "Resolved by alice")));
+
+        KnowledgeSourceDocument doc = source.document(21L, null).orElseThrow();
+
+        assertThat(doc.text()).doesNotContain("AKIAABCDEFGHIJKLMNOP").doesNotContain("ASIAABCDEFGHIJKLMNOP")
+                .doesNotContain("FQoGZXIvYXdzEJr").doesNotContain("IQoJb3JpZ2luX2VjEXAMPLE")
+                .doesNotContain("wJalrXUtnFEMI").doesNotContain("abc123")
+                .contains(KnowledgeRedactor.REDACTED);
+    }
 }

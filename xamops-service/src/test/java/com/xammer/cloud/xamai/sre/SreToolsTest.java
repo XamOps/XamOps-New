@@ -424,4 +424,337 @@ class SreToolsTest {
         String out = run(tools.forIncident(incident, NOW), "get_recent_changes", Map.of());
         assertThat(out).contains("no recorded changes in this window");
     }
+
+
+    // ─── Security tools ──────────────────────────────────────────
+
+    private static final String ALICE = "arn:aws:iam::123456789012:user/alice";
+    private com.xammer.cloud.xampulse.service.alert.SecurityIncidentFindings findings;
+    private com.xammer.cloud.xampulse.service.activity.CloudActivityLookup activity;
+    private com.xammer.cloud.xampulse.service.aws.IamIdentityLookupService identity;
+    private com.xammer.cloud.xampulse.service.insight.ExposureService exposure;
+    private com.xammer.cloud.repository.CloudAccountRepository accountRepo;
+    private com.xammer.cloud.domain.CloudAccount awsAccount;
+
+    private XpIncident securityIncident(String summaryJson) {
+        findings = mock(com.xammer.cloud.xampulse.service.alert.SecurityIncidentFindings.class);
+        activity = mock(com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.class);
+        identity = mock(com.xammer.cloud.xampulse.service.aws.IamIdentityLookupService.class);
+        exposure = mock(com.xammer.cloud.xampulse.service.insight.ExposureService.class);
+        accountRepo = mock(com.xammer.cloud.repository.CloudAccountRepository.class);
+        awsAccount = new com.xammer.cloud.domain.CloudAccount();
+        awsAccount.setId(ACCOUNT);
+        awsAccount.setAwsAccountId("123456789012");
+        awsAccount.setProvider("AWS");
+        when(accountRepo.findById(ACCOUNT)).thenReturn(java.util.Optional.of(awsAccount));
+        tools.setSecurityFindings(findings);
+        tools.setActivity(activity);
+        tools.setIdentity(identity);
+        tools.setExposure(exposure);
+        tools.setAccounts(accountRepo);
+        tools.setSecurityEnabled(true);
+        incident.setOrigin("SECURITY");
+        incident.setTitle("Security: UnauthorizedAccess:EC2/SSHBruteForce");
+        incident.setSummaryJson(summaryJson);
+        return incident;
+    }
+
+    private XpIncident securityIncident() {
+        return securityIncident("{\"instanceIds\":[\"i-web-1\"],\"resourceKeys\":[\"arn:aws:s3:::bucket\"],"
+                + "\"findingIds\":[5],\"principals\":[\"" + ALICE + "\",\"arn:aws:iam::999999999999:user/eve\"]}");
+    }
+
+    private static List<Map<String, Object>> rows(int n) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("id", (long) i);
+            m.put("source", "GuardDuty");
+            m.put("severity", "HIGH");
+            m.put("title", "finding " + i);
+            m.put("region", i == 0 ? "eu-west-1" : "us-east-1");
+            m.put("remediation", "r".repeat(600));
+            out.add(m);
+        }
+        return out;
+    }
+
+    private static com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.ActivityPage activityPage(
+            com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.Status status, int n) {
+        List<com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.ActivityEvent> events = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            events.add(new com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.ActivityEvent(OPENED, "eu-west-1",
+                    "e" + i, "ConsoleLogin", "signin.amazonaws.com", ALICE, "IAMUser", "203.0.113.9", "ua", null, false,
+                    List.of(), Map.of()));
+        }
+        return new com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.ActivityPage(status, events, false,
+                status == com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.Status.OK ? null : "CloudTrail is rate-limiting");
+    }
+
+    private Map<?, ?> parse(String json) throws Exception {
+        return mapper.readValue(json, Map.class);
+    }
+
+    private static final List<String> SECURITY_TOOL_NAMES = List.of("get_security_findings", "get_cloudtrail_activity",
+            "get_identity", "get_exposure", "search_security_logs");
+
+    @Test
+    void theFiveToolsAppearOnlyForSecurityIncidentsWithTheFlagOn() {
+        securityIncident();
+        List<String> on = tools.forIncident(incident, NOW).specs().stream().map(s -> s.name()).toList();
+        assertThat(on).containsAll(SECURITY_TOOL_NAMES);
+        assertEquals(new java.util.HashSet<>(SECURITY_TOOL_NAMES), SreTools.SECURITY_TOOLS);
+
+        incident.setOrigin("RULE");
+        List<String> rule = tools.forIncident(incident, NOW).specs().stream().map(s -> s.name()).toList();
+        assertThat(rule).doesNotContainAnyElementsOf(SECURITY_TOOL_NAMES);
+
+        incident.setOrigin("SECURITY");
+        tools.setSecurityEnabled(false);
+        assertEquals(List.of("get_incident", "get_host_metrics", "search_logs", "get_log_patterns",
+                "get_similar_incidents", "search_runbooks"), tools.forIncident(incident, NOW).specs().stream().map(s -> s.name()).toList());
+        org.mockito.Mockito.verifyNoInteractions(findings, activity, identity, exposure, accountRepo);
+    }
+
+    @Test
+    void aSecurityToolIsLeftOutWhenItsCollaboratorIsMissing() {
+        securityIncident();
+        tools.setActivity(null);
+        tools.setIdentity(null);
+        List<String> names = tools.forIncident(incident, NOW).specs().stream().map(s -> s.name()).toList();
+        assertThat(names).contains("get_security_findings", "get_exposure", "search_security_logs")
+                .doesNotContain("get_cloudtrail_activity", "get_identity");
+    }
+
+    @Test
+    void securityFindingsAreCapped() throws Exception {
+        securityIncident();
+        when(findings.linked(any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(rows(30));
+        when(findings.related(any(), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(rows(30));
+        when(findings.sourcesSeen(ACCOUNT)).thenReturn(List.of("GuardDuty"));
+        DetectorStub coverage = new DetectorStub();
+        tools.setCoverage(coverage);
+
+        Map<String, Object> out = tools.securityFindingsView(incident, NOW);
+
+        assertEquals(SreTools.MAX_FINDINGS, ((List<?>) out.get("findings")).size());
+        assertEquals(SreTools.MAX_RELATED, ((List<?>) out.get("related")).size());
+        assertFalse(out.containsKey("missingData"));
+        assertEquals(SreTools.UNTRUSTED_NOTE, out.get("note"));
+        assertEquals(List.of("GuardDuty"), out.get("sourcesSeen"));
+        assertThat(((Map<?, ?>) out.get("detectorCoverage")).get("status")).isEqualTo("NOT_CONNECTED");
+        verify(findings).related(any(), eq(NOW.minus(SreTools.RELATED_LOOKBACK)), eq(SreTools.MAX_RELATED));
+    }
+
+    /** DetectorCoverageService over an account whose forwarder never sent an event. */
+    private static final class DetectorStub extends com.xammer.cloud.service.security.DetectorCoverageService {
+        DetectorStub() {
+            super(mock(com.xammer.cloud.repository.AwsInventorySyncStateRepository.class));
+        }
+    }
+
+    @Test
+    void securityFindingsWithNoLinkedRowsAreMissingData() throws Exception {
+        securityIncident();
+        when(findings.linked(any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(List.of());
+        String out = run(tools.forIncident(incident, NOW), "get_security_findings", Map.of());
+        assertTrue(out.startsWith("{\"missingData\":true"), out);
+    }
+
+    @Test
+    void cloudTrailActivityIsCappedAt50() throws Exception {
+        securityIncident();
+        when(findings.linked(any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(rows(3));
+        when(activity.lookup(any())).thenReturn(activityPage(com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.Status.OK, 80));
+
+        // The tool's own map: fifty events can pass the 8,000-character result cap.
+        Map<String, Object> out = tools.cloudTrailActivity(incident, tools.securityIds(incident),
+                OPENED.minus(SreTools.SECURITY_WINDOW), OPENED.plus(SreTools.SECURITY_WINDOW), null, null);
+
+        assertEquals(SreTools.MAX_CLOUDTRAIL, ((List<?>) out.get("events")).size());
+        assertFalse(out.containsKey("missingData"));
+        ArgumentCaptor<com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.ActivityQuery> q =
+                ArgumentCaptor.forClass(com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.ActivityQuery.class);
+        verify(activity).lookup(q.capture());
+        var query = q.getValue();
+        assertEquals(ACCOUNT, query.cloudAccountId());
+        assertEquals(SreTools.MAX_CLOUDTRAIL, query.maxEvents());
+        assertEquals("incident:7", query.cacheScope());
+        assertEquals(com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.FilterKind.PRINCIPAL, query.filter().kind());
+        assertEquals(ALICE, query.filter().value());
+        assertEquals(List.of("eu-west-1", "us-east-1"), query.regions());
+        assertEquals(OPENED.minus(SreTools.SECURITY_WINDOW), query.from());
+        assertEquals(OPENED.plus(SreTools.SECURITY_WINDOW), query.to());
+        assertFalse(query.writesOnly());
+    }
+
+    @Test
+    void cloudTrailLooksUpAHostByResourceName() throws Exception {
+        securityIncident("{\"instanceIds\":[\"i-web-1\"],\"resourceKeys\":[\"arn:aws:s3:::bucket\"]}");
+        when(activity.lookup(any())).thenReturn(activityPage(com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.Status.OK, 1));
+
+        run(tools.forIncident(incident, NOW), "get_cloudtrail_activity", Map.of());
+        run(tools.forIncident(incident, NOW), "get_cloudtrail_activity", Map.of("resource", "arn:aws:s3:::bucket"));
+
+        ArgumentCaptor<com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.ActivityQuery> q =
+                ArgumentCaptor.forClass(com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.ActivityQuery.class);
+        verify(activity, org.mockito.Mockito.times(2)).lookup(q.capture());
+        assertEquals(List.of("i-web-1", "bucket"), q.getAllValues().stream().map(x -> x.filter().value()).toList());
+        assertTrue(q.getAllValues().stream().allMatch(x -> x.filter().kind()
+                == com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.FilterKind.RESOURCE_NAME));
+    }
+
+    @Test
+    void cloudTrailRefusesAPrincipalNotOnTheIncident() {
+        securityIncident();
+        ToolBox box = tools.forIncident(incident, NOW);
+        IllegalArgumentException e = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> run(box, "get_cloudtrail_activity", Map.of("principal", "arn:aws:iam::123456789012:user/mallory")));
+        assertThat(e.getMessage()).contains("not one of this incident's");
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> run(box, "get_cloudtrail_activity", Map.of("resource", "i-someone-else")));
+        org.mockito.Mockito.verifyNoInteractions(activity);
+    }
+
+    @Test
+    void aThrottledLookupComesBackAsMissingData() throws Exception {
+        securityIncident();
+        when(activity.lookup(any())).thenReturn(activityPage(com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.Status.THROTTLED, 0));
+
+        String out = run(tools.forIncident(incident, NOW), "get_cloudtrail_activity", Map.of());
+
+        assertTrue(out.startsWith("{\"missingData\":true"), out);
+        assertTrue(out.contains("\"status\":\"THROTTLED\""), out);
+    }
+
+    @Test
+    void identityPoliciesAreCapped() throws Exception {
+        securityIncident();
+        Map<String, Object> described = new java.util.LinkedHashMap<>();
+        described.put("kind", "USER");
+        described.put("name", "alice");
+        described.put("attachedPolicies", new ArrayList<>(java.util.Collections.nCopies(30, Map.of("name", "p"))));
+        described.put("risks", new ArrayList<>(java.util.Collections.nCopies(15, Map.of("code", "c"))));
+        when(identity.describe(awsAccount, ALICE)).thenReturn(described);
+
+        Map<?, ?> out = parse(run(tools.forIncident(incident, NOW), "get_identity", Map.of()));
+
+        assertEquals(SreTools.MAX_POLICIES, ((List<?>) out.get("attachedPolicies")).size());
+        assertEquals(SreTools.MAX_RISKS, ((List<?>) out.get("risks")).size());
+        assertEquals(ALICE, out.get("principal"));
+    }
+
+    @Test
+    void identityRefusesAPrincipalOfAnotherAwsAccount() throws Exception {
+        securityIncident();
+        ToolBox box = tools.forIncident(incident, NOW);
+
+        String out = run(box, "get_identity", Map.of("principal", "arn:aws:iam::999999999999:user/eve"));
+
+        assertTrue(out.startsWith("{\"missingData\":true"), out);
+        assertTrue(out.contains("another AWS account"), out);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> run(box, "get_identity", Map.of("principal", "arn:aws:iam::123456789012:user/mallory")));
+        verify(identity, org.mockito.Mockito.never()).describe(any(), any());
+    }
+
+    @Test
+    void exposureIsCappedPerHostAndHosts() throws Exception {
+        securityIncident("{\"instanceIds\":[\"i-1\",\"i-2\",\"i-3\",\"i-4\",\"i-5\",\"i-6\",\"i-7\"]}");
+        List<com.xammer.cloud.xampulse.dto.XpExposure.Socket> sockets = new ArrayList<>();
+        for (int i = 0; i < 30; i++) {
+            sockets.add(new com.xammer.cloud.xampulse.dto.XpExposure.Socket("tcp", 1000 + i, "all", "0.0.0.0", null, "INTERNET", "sg"));
+        }
+        when(exposure.exposureForStoredIncident(eq(awsAccount), any())).thenAnswer(a -> new com.xammer.cloud.xampulse.dto.XpExposure(
+                a.getArgument(1), "203.0.113.1", true, List.of("web (sg-1)"), sockets, List.of(), "note"));
+
+        Map<String, Object> out = tools.exposureView(ACCOUNT, tools.securityIds(incident), null);
+
+        List<?> hosts = (List<?>) out.get("hosts");
+        assertEquals(SreTools.MAX_EXPOSURE_HOSTS, hosts.size());
+        assertTrue(hosts.stream().allMatch(h -> ((List<?>) ((Map<?, ?>) h).get("sockets")).size() == SreTools.MAX_SOCKETS));
+        assertFalse(out.containsKey("missingData"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> run(tools.forIncident(incident, NOW), "get_exposure", Map.of("instanceId", "i-other")));
+    }
+
+    @Test
+    void securityLogsAreCappedAndHaveNoSeverityFloor() throws Exception {
+        securityIncident();
+        List<XpLogRow> many = new ArrayList<>();
+        for (int i = 0; i < 60; i++) {
+            many.add(new XpLogRow("id" + i, OPENED, ACCOUNT, "us-east-1", "i-web-1", "sshd", "journald",
+                    XpSeverity.INFO, "Failed password for root from 203.0.113.9", Map.of(), null, null));
+        }
+        when(logs.searchInScope(any(), any())).thenReturn(new XpLogSearchResponse(many, null, null, 1, false, null));
+
+        Map<?, ?> out = parse(run(tools.forIncident(incident, NOW), "search_security_logs", Map.of("filter", "\"203.0.113.9\"")));
+
+        assertEquals(SreTools.MAX_SECURITY_LOG_ROWS, ((List<?>) out.get("rows")).size());
+        ArgumentCaptor<XpLogSearchRequest> req = ArgumentCaptor.forClass(XpLogSearchRequest.class);
+        verify(logs).searchInScope(any(), req.capture());
+        assertEquals("(" + SreTools.SECURITY_LOG_FILTER + ") AND (\"203.0.113.9\")", req.getValue().query());
+        assertFalse(req.getValue().query().contains("severity"));
+        assertEquals(SreTools.MAX_SECURITY_LOG_ROWS, req.getValue().limit());
+        // Both forms parse as filters.
+        com.xammer.cloud.xampulse.service.query.FilterDslParser.parse(SreTools.SECURITY_LOG_FILTER);
+        com.xammer.cloud.xampulse.service.query.FilterDslParser.parse(req.getValue().query());
+        verify(scopes).forStoredIncident(eq(ACCOUNT), eq(OPENED.minus(SreTools.SECURITY_WINDOW)),
+                eq(OPENED.plus(SreTools.SECURITY_WINDOW)), eq(List.of("i-web-1")));
+    }
+
+    @Test
+    void noSecurityLogLinesOnAHostIsMissingData() throws Exception {
+        securityIncident();
+        when(logs.searchInScope(any(), any())).thenReturn(new XpLogSearchResponse(List.of(), null, null, 1, false, null));
+        assertTrue(run(tools.forIncident(incident, NOW), "search_security_logs", Map.of()).startsWith("{\"missingData\":true"));
+    }
+
+    @Test
+    void searchLogsStillUsesTheWarnFloor() throws Exception {
+        securityIncident();
+        when(logs.searchInScope(any(), any())).thenReturn(new XpLogSearchResponse(List.of(), null, null, 1, false, null));
+
+        run(tools.forIncident(incident, NOW), "search_logs", Map.of());
+
+        ArgumentCaptor<XpLogSearchRequest> req = ArgumentCaptor.forClass(XpLogSearchRequest.class);
+        verify(logs).searchInScope(any(), req.capture());
+        assertEquals("severity:>=WARN", req.getValue().query());
+        assertEquals("severity:>=WARN", SreTools.DEFAULT_LOG_FILTER);
+    }
+
+    @Test
+    void securityToolsReadOnlyTheIncidentsAccount() throws Exception {
+        securityIncident();
+        when(findings.linked(any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(rows(1));
+        when(activity.lookup(any())).thenReturn(activityPage(com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.Status.OK, 1));
+        when(identity.describe(any(), any())).thenReturn(Map.of("kind", "USER"));
+        when(exposure.exposureForStoredIncident(any(), any())).thenReturn(new com.xammer.cloud.xampulse.dto.XpExposure(
+                "i-web-1", null, true, List.of(), List.of(), List.of(), null));
+        when(logs.searchInScope(any(), any())).thenReturn(new XpLogSearchResponse(List.of(), null, null, 1, false, null));
+        ToolBox box = tools.forIncident(incident, NOW);
+
+        // Even if the model passes an account, it is ignored.
+        for (String name : SECURITY_TOOL_NAMES) {
+            run(box, name, Map.of("accountId", 999L));
+        }
+
+        verify(findings).sourcesSeen(ACCOUNT);
+        verify(accountRepo, atLeastOnce()).findById(ACCOUNT);
+        verify(accountRepo, org.mockito.Mockito.never()).findById(999L);
+        ArgumentCaptor<com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.ActivityQuery> q =
+                ArgumentCaptor.forClass(com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.ActivityQuery.class);
+        verify(activity).lookup(q.capture());
+        assertEquals(ACCOUNT, q.getValue().cloudAccountId());
+        verify(identity).describe(awsAccount, ALICE);
+        verify(exposure).exposureForStoredIncident(awsAccount, "i-web-1");
+        ArgumentCaptor<Long> account = ArgumentCaptor.forClass(Long.class);
+        verify(scopes, atLeastOnce()).forStoredIncident(account.capture(), any(), any(), anyList());
+        assertTrue(account.getAllValues().stream().allMatch(ACCOUNT::equals));
+        for (var spec : box.specs()) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> props = (Map<String, Object>) spec.parametersSchema().get("properties");
+            assertFalse(props.keySet().stream().anyMatch(k -> k.toLowerCase().contains("account")), spec.name());
+        }
+    }
 }

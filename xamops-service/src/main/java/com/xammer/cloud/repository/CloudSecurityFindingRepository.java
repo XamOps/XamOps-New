@@ -116,6 +116,9 @@ public interface CloudSecurityFindingRepository extends JpaRepository<CloudSecur
     // ── XamPulse security incidents ─────────────────────────────────────────
     /** One connection's findings by row id; ids of another connection are never returned. */
     List<CloudSecurityFinding> findByCloudAccountIdAndIdIn(Long cloudAccountId, Collection<Long> ids);
+
+    /** Whether this source ever produced a row for the account (any status). */
+    boolean existsByCloudAccountIdAndSource(Long cloudAccountId, String source);
     /** Links a finding to the XamPulse incident it opened or joined; scoped by id and connection. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE CloudSecurityFinding f SET f.xpIncidentId = :incidentId "

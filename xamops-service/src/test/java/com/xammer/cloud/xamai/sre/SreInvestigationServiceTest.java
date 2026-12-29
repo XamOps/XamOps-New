@@ -33,7 +33,7 @@ class SreInvestigationServiceTest {
     private SreTools tools;
     private XpIncidentRepository incidents;
     private XamaiInvestigationRepository repo;
-    private final Map<Long, XamaiInvestigation> store = new HashMap<>();
+    private final Map<Long, XamaiInvestigation> store = new java.util.concurrent.ConcurrentHashMap<>();
     private final AtomicLong ids = new AtomicLong();
     private SreInvestigationService service;
     private XpIncident incident;
@@ -274,5 +274,231 @@ class SreInvestigationServiceTest {
         assertEquals("medium", SreInvestigationService.extract(
                 java.util.regex.Pattern.compile("(?im)^\\s*\\**\\s*confidence\\s*\\**\\s*:\\s*\\**\\s*(high|medium|low)\\b"), report)
                 .toLowerCase());
+    }
+
+
+    // ─── Security investigations ─────────────────────────────────
+
+    private XpIncident stored(long id, String origin) {
+        XpIncident i = new XpIncident();
+        i.setId(id);
+        i.setCloudAccountId(42L);
+        i.setTitle(origin + " incident " + id);
+        i.setSeverity("HIGH");
+        i.setState("OPEN");
+        i.setOrigin(origin);
+        i.setOpenedAt(Instant.parse("2026-12-24T10:00:00Z"));
+        when(incidents.findById(id)).thenReturn(Optional.of(i));
+        return i;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<com.xammer.cloud.xamai.spi.ChatMessage> instructionsOfOneRun() {
+        org.mockito.ArgumentCaptor<List<com.xammer.cloud.xamai.spi.ChatMessage>> msgs = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(agent).runTask(msgs.capture(), any(), org.mockito.ArgumentMatchers.eq("sre"), org.mockito.ArgumentMatchers.anyString());
+        return msgs.getValue();
+    }
+
+    @Test
+    void aSecurityIncidentGetsTheSecurityPrompt() {
+        incident.setOrigin("SECURITY");
+        service.setSecurityEnabled(true);
+        when(agent.runTask(anyList(), any(), org.mockito.ArgumentMatchers.eq("sre"), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(answer("What happened: An access key was used from a new country.\nWho acted: alice\nConfidence: HIGH"));
+
+        XamaiInvestigation inv = service.request(7L, "AUTO").orElseThrow();
+        service.run(inv.getId());
+
+        List<com.xammer.cloud.xamai.spi.ChatMessage> msgs = instructionsOfOneRun();
+        assertEquals(SreInvestigationService.SECURITY_PROMPT, msgs.get(0).content());
+        assertTrue(msgs.get(2).content().startsWith("Investigate XamPulse security incident 7"));
+        assertEquals("An access key was used from a new country.", inv.getProbableCause());
+        assertEquals("HIGH", inv.getConfidence());
+        assertTrue(SreInvestigationService.SECURITY_PROMPT.contains("Contain now:"));
+        assertTrue(SreInvestigationService.SECURITY_PROMPT.contains("\"CloudTrail:\""));
+    }
+
+    @Test
+    void aRuleIncidentKeepsTheDefaultPrompt() {
+        incident.setOrigin("RULE");
+        service.setSecurityEnabled(true);
+        when(agent.runTask(anyList(), any(), org.mockito.ArgumentMatchers.eq("sre"), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(answer("Probable cause: x\nConfidence: LOW"));
+        XamaiInvestigation inv = service.request(7L, "AUTO").orElseThrow();
+        service.run(inv.getId());
+
+        List<com.xammer.cloud.xamai.spi.ChatMessage> msgs = instructionsOfOneRun();
+        assertEquals(SreInvestigationService.SYSTEM_PROMPT, msgs.get(0).content());
+        assertTrue(msgs.get(2).content().startsWith("Investigate XamPulse incident 7"));
+        assertEquals("x", inv.getProbableCause());
+    }
+
+    @Test
+    void withTheFlagOffASecurityIncidentKeepsTheDefaultPrompt() {
+        incident.setOrigin("SECURITY");
+        when(agent.runTask(anyList(), any(), org.mockito.ArgumentMatchers.eq("sre"), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(new XamAiService.AgentAnswer("Probable cause: x\nConfidence: HIGH", List.of(new XamAiService.AgentStep(
+                        "get_cloudtrail_activity", "{}", "{\"missingData\":true}", false)), false, false, "Test Shield", List.of()));
+        XamaiInvestigation inv = service.request(7L, "AUTO").orElseThrow();
+        service.run(inv.getId());
+
+        assertEquals(SreInvestigationService.SYSTEM_PROMPT, instructionsOfOneRun().get(0).content());
+        assertEquals("HIGH", inv.getConfidence());
+        verify(tools).forIncident(org.mockito.ArgumentMatchers.eq(incident), any());
+    }
+
+    @Test
+    void missingCloudTrailDataLowersTheStoredConfidence() {
+        incident.setOrigin("SECURITY");
+        service.setSecurityEnabled(true);
+        when(agent.runTask(anyList(), any(), org.mockito.ArgumentMatchers.eq("sre"), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(new XamAiService.AgentAnswer("What happened: x\nConfidence: HIGH", List.of(
+                        new XamAiService.AgentStep("get_incident", "{}", "{\"missingData\":true}", false),
+                        new XamAiService.AgentStep("get_cloudtrail_activity", "{}",
+                                "{\"missingData\":true,\"missingReason\":\"CloudTrail is rate-limiting\"}", false)),
+                        false, false, "Test Shield", List.of()));
+        XamaiInvestigation inv = service.request(7L, "AUTO").orElseThrow();
+        service.run(inv.getId());
+
+        assertEquals("MEDIUM", inv.getConfidence());
+        assertEquals("LOW", SreInvestigationService.lower("MEDIUM"));
+        assertEquals("LOW", SreInvestigationService.lower("LOW"));
+        assertNull(SreInvestigationService.lower(null));
+        // A non-security tool's missing data does not count.
+        assertTrue(!SreInvestigationService.missedSecurityData(List.of(
+                new XamAiService.AgentStep("get_incident", "{}", "{\"missingData\":true}", false))));
+    }
+
+    @Test
+    void aSecurityIncidentIsQueuedAheadOfOthers() throws Exception {
+        service.shutdown();
+        SreInvestigationService pooled = new SreInvestigationService(agent, tools, incidents, repo, new ObjectMapper(), true, 30, 1, 5);
+        pooled.setSecurityEnabled(true);
+        stored(8L, "RULE");
+        stored(9L, "SECURITY");
+        java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(3);
+        List<String> order = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        when(agent.runTask(anyList(), any(), org.mockito.ArgumentMatchers.eq("sre"), org.mockito.ArgumentMatchers.anyString())).thenAnswer(a -> {
+            String which = a.getArgument(3);
+            if ("incident 7".equals(which)) {
+                started.countDown();
+                release.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            order.add(which);
+            done.countDown();
+            return answer("Probable cause: x\nConfidence: LOW");
+        });
+        try {
+            pooled.request(7L, "AUTO");                 // occupies the only worker
+            assertTrue(started.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            pooled.request(8L, "AUTO");                 // RULE, queued first
+            pooled.request(9L, "AUTO");                 // SECURITY, queued second
+            release.countDown();
+            assertTrue(done.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(List.of("incident 7", "incident 9", "incident 8"), order);
+        } finally {
+            pooled.shutdown();
+        }
+    }
+
+    @Test
+    void withTheFlagOffTheQueueIsFirstComeFirstServed() throws Exception {
+        service.shutdown();
+        SreInvestigationService pooled = new SreInvestigationService(agent, tools, incidents, repo, new ObjectMapper(), true, 30, 1, 5);
+        stored(8L, "RULE");
+        stored(9L, "SECURITY");
+        java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(3);
+        List<String> order = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        when(agent.runTask(anyList(), any(), org.mockito.ArgumentMatchers.eq("sre"), org.mockito.ArgumentMatchers.anyString())).thenAnswer(a -> {
+            String which = a.getArgument(3);
+            if ("incident 7".equals(which)) {
+                started.countDown();
+                release.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            order.add(which);
+            done.countDown();
+            return answer("Probable cause: x\nConfidence: LOW");
+        });
+        try {
+            pooled.request(7L, "AUTO");
+            assertTrue(started.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            pooled.request(8L, "AUTO");
+            pooled.request(9L, "AUTO");
+            release.countDown();
+            assertTrue(done.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(List.of("incident 7", "incident 8", "incident 9"), order);
+        } finally {
+            pooled.shutdown();
+        }
+    }
+
+    @Test
+    void aFullQueueIsSkippedAsBusy() throws Exception {
+        service.shutdown();
+        SreInvestigationService pooled = new SreInvestigationService(agent, tools, incidents, repo, new ObjectMapper(), true, 30, 1, 1);
+        stored(8L, "RULE");
+        stored(9L, "RULE");
+        java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        when(agent.runTask(anyList(), any(), org.mockito.ArgumentMatchers.eq("sre"), org.mockito.ArgumentMatchers.anyString())).thenAnswer(a -> {
+            started.countDown();
+            release.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            return answer("Probable cause: x\nConfidence: LOW");
+        });
+        try {
+            pooled.request(7L, "AUTO");
+            assertTrue(started.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            pooled.request(8L, "AUTO");                     // fills the one queue slot
+            XamaiInvestigation third = pooled.request(9L, "AUTO").orElseThrow();
+            assertEquals("SKIPPED", third.getStatus());
+            assertTrue(third.getError().contains("busy"));
+        } finally {
+            release.countDown();
+            pooled.shutdown();
+        }
+    }
+
+    @Test
+    void securityGetsTenReservedSlotsWithinTheCap() {
+        service.setSecurityEnabled(true);
+        stored(8L, "RULE");
+        stored(9L, "SECURITY");
+        when(repo.countByCloudAccountIdAndCreatedAtAfter(any(), any())).thenReturn(20L);
+        when(repo.countSecurityByCloudAccountIdSince(any(), any())).thenReturn(0L);
+
+        XamaiInvestigation rule = service.request(8L, "AUTO").orElseThrow();
+        XamaiInvestigation security = service.request(9L, "AUTO").orElseThrow();
+
+        assertEquals("SKIPPED", rule.getStatus());
+        assertTrue(rule.getError().contains("20") && rule.getError().contains("10") && rule.getError().contains("30"), rule.getError());
+        assertEquals("PENDING", security.getStatus());
+
+        // Security work already used some of the 30: others still get their 20.
+        when(repo.countByCloudAccountIdAndCreatedAtAfter(any(), any())).thenReturn(25L);
+        when(repo.countSecurityByCloudAccountIdSince(any(), any())).thenReturn(6L);
+        assertEquals("PENDING", service.request(7L, "AUTO").orElseThrow().getStatus());
+
+        // The total cap still holds for security incidents.
+        stored(10L, "SECURITY");
+        when(repo.countByCloudAccountIdAndCreatedAtAfter(any(), any())).thenReturn(30L);
+        assertEquals("SKIPPED", service.request(10L, "AUTO").orElseThrow().getStatus());
+    }
+
+    @Test
+    void withTheFlagOffTheCapIsUnchanged() {
+        stored(8L, "RULE");
+        stored(9L, "SECURITY");
+        when(repo.countByCloudAccountIdAndCreatedAtAfter(any(), any())).thenReturn(20L, 29L, 30L);
+
+        assertEquals("PENDING", service.request(8L, "AUTO").orElseThrow().getStatus());
+        assertEquals("PENDING", service.request(9L, "AUTO").orElseThrow().getStatus());
+        XamaiInvestigation third = service.request(7L, "AUTO").orElseThrow();
+        assertEquals("SKIPPED", third.getStatus());
+        assertTrue(third.getError().contains("30 investigations in the last hour"));
+        verify(repo, org.mockito.Mockito.never()).countSecurityByCloudAccountIdSince(any(), any());
     }
 }

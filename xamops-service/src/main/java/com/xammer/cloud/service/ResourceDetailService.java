@@ -60,6 +60,14 @@ public class ResourceDetailService {
         this.metricsService = metricsService;
     }
 
+    /** Shared LookupEvents rate limit (XamPulse); absent when XamPulse is off. */
+    private com.xammer.cloud.xampulse.service.aws.CloudTrailLookupService cloudTrailLookup;
+
+    @Autowired(required = false)
+    public void setCloudTrailLookup(com.xammer.cloud.xampulse.service.aws.CloudTrailLookupService cloudTrailLookup) {
+        this.cloudTrailLookup = cloudTrailLookup;
+    }
+
     private CloudAccount getAccount(String accountId) {
         return cloudAccountRepository.findByProviderAccountId(accountId)
                 .orElseThrow(() -> new RuntimeException("Account not found in database: " + accountId));
@@ -285,6 +293,10 @@ public class ResourceDetailService {
             try {
                 LookupAttribute lookupAttribute = LookupAttribute.builder().attributeKey("ResourceName").attributeValue(resourceId).build();
                 LookupEventsRequest request = LookupEventsRequest.builder().lookupAttributes(lookupAttribute).maxResults(10).build();
+                if (cloudTrailLookup != null) {
+                    // Share the per-account LookupEvents budget; the page still loads when no permit comes free.
+                    cloudTrailLookup.acquire(account.getAwsAccountId(), region, java.time.Duration.ofSeconds(2));
+                }
                 return trailClient.lookupEvents(request).events().stream().map(this::mapToCloudTrailEventDto).collect(Collectors.toList());
             } catch (Exception e) {
                 logger.error("Could not fetch CloudTrail events for resource {}", resourceId, e);
