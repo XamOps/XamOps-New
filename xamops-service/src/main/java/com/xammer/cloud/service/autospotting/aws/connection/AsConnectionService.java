@@ -83,6 +83,8 @@ public class AsConnectionService {
     public static final String STACK_NOT_FOUND = "STACK_NOT_FOUND";
     public static final String STACK_READ_FAILED = "STACK_READ_FAILED";
     public static final String ROLE_EXPIRED = "ROLE_EXPIRED";
+    /** The {@code reason} of an {@code AS_ROLE_UNUSABLE} notice for an unreadable stack. */
+    static final String STACK_UNREADABLE_REASON = "STACK_UNREADABLE";
     static final String CAPABILITIES_NOTE = "The stack creates named IAM roles (CAPABILITY_NAMED_IAM), a small Lambda, "
             + "event rules and queues in your account; typically under USD 1/month. Spot needs the EC2 Spot "
             + "service-linked role (created automatically if missing). To keep XamOps away from a group, tag it "
@@ -395,6 +397,10 @@ public class AsConnectionService {
                 : saveWithAudit(c, actor, "AS_CONNECTION_STACK_UNREADABLE", account, "{\"from\":\"" + before + "\"}");
         if (before != AsConnectionState.STACK_UNREADABLE) {
             afterStateChange(account);
+            if (before != AsConnectionState.PENDING) {
+                Instant at = clock.instant();
+                notice(account, () -> roleExit.noticeRoleUnusable(account, at, STACK_UNREADABLE_REASON));
+            }
         }
         return saved;
     }
@@ -402,6 +408,7 @@ public class AsConnectionService {
     private FeatureConnection connect(CloudAccount account, FeatureConnection c, AsConnectionState before,
                                       StackInfo stack, Actor actor, Instant now) {
         recordStack(c, stack);
+        boolean wasDenied = Boolean.FALSE.equals(c.getPermissionsVerified());
         PermissionCheck check = simulate(account, c, stack, roleScopeProbeGroup(c, stack));
         if (check.unavailable()) {
             c.setPermissionsVerified(null);
@@ -430,10 +437,17 @@ public class AsConnectionService {
             c.setConnectedAt(now);
         }
         boolean changed = before != AsConnectionState.CONNECTED;
+        boolean restored = "AS_CONNECTION_RESTORED".equals(action);
         FeatureConnection saved = changed
                 ? saveWithAudit(c, actor, action, account, "{\"from\":\"" + before + "\"}")
                 : persist(c);
         afterStateChange(account);
+        boolean denied = Boolean.FALSE.equals(c.getPermissionsVerified());
+        if (denied && !wasDenied) {
+            notice(account, () -> roleExit.noticeRoleUnusable(account, now, PERMISSIONS_MISSING));
+        } else if (changed && !denied) {
+            notice(account, () -> roleExit.noticeConnected(account, now, restored));
+        }
         if (stack.forwarderRoleId() != null) {
             mirrorForwarder(account, stack.forwarderRoleId());
         }
@@ -594,6 +608,9 @@ public class AsConnectionService {
         String details = "{\"from\":\"" + before + "\",\"reason\":" + jsonString(cleanReason) + "}";
         FeatureConnection saved = saveWithAudit(c, decision.actor(), "AS_CONNECTION_DISCONNECTED", account, details);
         afterStateChange(account);
+        if (state != AsConnectionState.PENDING && !roleGone) {
+            notice(account, () -> roleExit.noticeDisconnected(account, now));
+        }
         AsConnectionDto dto = toDto(account, saved, true, false);
         return withDeleteUrl(dto, saved);
     }
@@ -837,6 +854,16 @@ public class AsConnectionService {
         FeatureConnection saved = repository.save(c);
         gapRecorder.sync(c, clock.instant());
         return saved;
+    }
+
+    /** A notice never fails the state change it describes: it runs in its own transaction and a failure is only logged. */
+    private void notice(CloudAccount account, Runnable record) {
+        try {
+            tx.executeWithoutResult(status -> record.run());
+        } catch (RuntimeException e) {
+            log.warn("AutoSpotting-only notice not recorded for account {} ({})", account.getId(),
+                    e.getClass().getSimpleName());
+        }
     }
 
     /** Caches that hold the old identity or an old ExternalId-built client go on every state change. */

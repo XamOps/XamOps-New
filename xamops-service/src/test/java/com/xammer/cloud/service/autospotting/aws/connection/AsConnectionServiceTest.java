@@ -503,6 +503,75 @@ class AsConnectionServiceTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.releaseGroupsForDeletion(account))
                 .isInstanceOf(AutoSpottingApiException.class);
     }
+    // ---- OQ-32 notices: connected, unusable, disconnected ----
+    @Test
+    void oq32FirstConnectTellsTheOwnerOnceAndAReProbeDoesNot() {
+        connected();
+        verify(roleExit).noticeConnected(any(), any(), org.mockito.ArgumentMatchers.eq(false));
+        clock.advance(Duration.ofMinutes(15));
+        service.verify(account, user);
+        verify(roleExit, org.mockito.Mockito.times(1)).noticeConnected(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+        verify(roleExit, never()).noticeRoleUnusable(any(), any(), any());
+    }
+    @Test
+    void oq32ARestoreAfterTheRoleWentMissingIsNoticedAsRestored() {
+        FeatureConnection c = connected();
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(clock.now);
+        org.mockito.Mockito.clearInvocations(roleExit);
+        clock.advance(Duration.ofMinutes(15));
+        service.verify(account, user);
+        verify(roleExit).noticeConnected(any(), any(), org.mockito.ArgumentMatchers.eq(true));
+    }
+    @Test
+    void oq32DeniedPermissionsAreNoticedOnceNotOnEveryProbe() {
+        connected();
+        org.mockito.Mockito.clearInvocations(roleExit);
+        when(reader.checkPermissions(any(), anyString(), any(), any())).thenReturn(
+                new PermissionCheck(List.of("autoscaling:DeleteTags"), false));
+        for (int i = 0; i < 3; i++) {
+            clock.advance(Duration.ofMinutes(15));
+            service.verify(account, user);
+        }
+        verify(roleExit, org.mockito.Mockito.times(1)).noticeRoleUnusable(any(), any(),
+                org.mockito.ArgumentMatchers.eq("PERMISSIONS_MISSING"));
+        verify(roleExit, never()).noticeConnected(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+    @Test
+    void oq32AnUnreadableStackIsNoticedOnce() {
+        connected();
+        org.mockito.Mockito.clearInvocations(roleExit);
+        stubNoStack();
+        for (int i = 0; i < 3; i++) {
+            clock.advance(Duration.ofMinutes(15));
+            service.verify(account, user);
+        }
+        assertThat(rows.get(5L).getState()).isEqualTo("STACK_UNREADABLE");
+        verify(roleExit, org.mockito.Mockito.times(1)).noticeRoleUnusable(any(), any(),
+                org.mockito.ArgumentMatchers.eq("STACK_UNREADABLE"));
+    }
+    @Test
+    void oq32ADisconnectIsNoticedButAPendingCancelAndTheRoleGoneExitAreNot() {
+        connected();
+        service.disconnect(account, user, "bye", false);
+        verify(roleExit).noticeDisconnected(any(), any());
+        org.mockito.Mockito.clearInvocations(roleExit);
+        pending();
+        service.disconnect(account, user, "never mind", false);
+        FeatureConnection c = rows.get(5L);
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(clock.now.minus(Duration.ofDays(2)));
+        service.disconnect(account, user, "gone", true);
+        verify(roleExit, never()).noticeDisconnected(any(), any());
+    }
+    @Test
+    void oq32ANoticeThatFailsToRecordDoesNotFailTheStateChange() {
+        pending();
+        org.mockito.Mockito.doThrow(new IllegalStateException("outbox down")).when(roleExit)
+                .noticeConnected(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+        clock.advance(Duration.ofSeconds(30));
+        assertThat(service.verify(account, user).state()).isEqualTo("CONNECTED");
+    }
     @Test
     void d9QuickCreateOnRoleMissingKeepsTheStoredStackName() {
         FeatureConnection c = connected();

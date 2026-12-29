@@ -30,7 +30,13 @@ public enum NotificationEvent {
     /** The AutoSpotting-only role went missing: groups cannot be managed and fees pause until it returns. */
     AS_ROLE_MISSING(true, "AutoSpotting connection role is missing"),
     /** The role stayed missing 30 days (or the owner confirmed the exit): the account's groups are released. */
-    AS_ROLE_MISSING_EXIT(true, "AutoSpotting released this account's groups");
+    AS_ROLE_MISSING_EXIT(true, "AutoSpotting released this account's groups"),
+    /** The AutoSpotting-only connection was made, or restored after it was lost (OQ-32). */
+    AS_CONNECTED(false, "AutoSpotting connection is active"),
+    /** The role works but cannot be used: its permissions are missing or its stack cannot be read (OQ-32). */
+    AS_ROLE_UNUSABLE(true, "AutoSpotting connection needs attention"),
+    /** The owner or an administrator disconnected the AutoSpotting-only connection (OQ-32). */
+    AS_DISCONNECTED(false, "AutoSpotting connection was disconnected");
 
     private final boolean mandatory;
     private final String title;

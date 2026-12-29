@@ -157,6 +157,9 @@ public class AutoSpottingEmailBuilder {
             case STATEFUL_SLOTLESS_SERVING -> "An instance is running without its data volume";
             case AS_ROLE_MISSING -> "The AutoSpotting connection role is missing";
             case AS_ROLE_MISSING_EXIT -> "AutoSpotting released the groups of this account";
+            case AS_CONNECTED -> "The AutoSpotting connection is active";
+            case AS_ROLE_UNUSABLE -> "The AutoSpotting connection needs attention";
+            case AS_DISCONNECTED -> "The AutoSpotting connection was disconnected";
         };
     }
 
@@ -245,6 +248,14 @@ public class AutoSpottingEmailBuilder {
                     + "the time it went missing. Recreate the stack to restore the connection.";
             case AS_ROLE_MISSING_EXIT -> "The groups of this account are no longer managed by XamOps and no fee applies "
                     + "from the time the role went missing. Your Auto Scaling groups keep their current settings.";
+            case AS_CONNECTED -> "XamOps can now manage Auto Scaling groups in this account through the AutoSpotting role.";
+            case AS_ROLE_UNUSABLE -> "PERMISSIONS_MISSING".equals(text(p, "reason"))
+                    ? "The AutoSpotting role no longer has all the permissions XamOps needs. Fees pause until it does. "
+                    + "Update the stack to restore them."
+                    : "XamOps cannot read the AutoSpotting stack in your account. Fees pause until it can. "
+                    + "Check that the stack exists and is healthy.";
+            case AS_DISCONNECTED -> "The AutoSpotting connection for this account was removed. Your Auto Scaling groups "
+                    + "keep their current settings. You can connect again at any time.";
         };
     }
 

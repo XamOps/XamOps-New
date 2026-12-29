@@ -78,7 +78,25 @@ public class AsRoleMissingExit {
     public void noticeExit(CloudAccount account, Instant since, int released) {
         record(NotificationEvent.AS_ROLE_MISSING_EXIT, account, since, released);
     }
+    /** The connection became active, first time or restored (once per change). Needs the caller's transaction. */
+    public void noticeConnected(CloudAccount account, Instant at, boolean restored) {
+        record(NotificationEvent.AS_CONNECTED, account, at, 0, restored ? "RESTORED" : "CONNECTED");
+    }
+    /**
+     * The role works but is unusable: {@code reason} is {@code PERMISSIONS_MISSING} or {@code STACK_UNREADABLE}.
+     * Once per entry into that condition. Needs the caller's transaction.
+     */
+    public void noticeRoleUnusable(CloudAccount account, Instant at, String reason) {
+        record(NotificationEvent.AS_ROLE_UNUSABLE, account, at, 0, reason);
+    }
+    /** The owner or an administrator disconnected (once per disconnect). Needs the caller's transaction. */
+    public void noticeDisconnected(CloudAccount account, Instant at) {
+        record(NotificationEvent.AS_DISCONNECTED, account, at, 0);
+    }
     private void record(NotificationEvent event, CloudAccount account, Instant since, int groupCount) {
+        record(event, account, since, groupCount, null);
+    }
+    private void record(NotificationEvent event, CloudAccount account, Instant since, int groupCount, String reason) {
         if (account.getClient() == null) {
             return;
         }
@@ -86,6 +104,9 @@ public class AsRoleMissingExit {
         payload.put("accountName", account.getAccountName());
         payload.put("roleMissingSince", since == null ? null : since.toString());
         payload.put("groupCount", groupCount);
+        if (reason != null) {
+            payload.put("reason", reason);
+        }
         notifications.record(event, account.getClient().getId(), account.getId(), null, null,
                 event.name().toLowerCase() + ":" + account.getId() + ":" + (since == null ? "" : since.getEpochSecond()),
                 payload);
