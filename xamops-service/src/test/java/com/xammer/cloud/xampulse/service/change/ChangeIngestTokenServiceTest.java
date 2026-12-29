@@ -172,6 +172,7 @@ class ChangeIngestTokenServiceTest {
         service.authenticate(created.token());
         assertThat(rows.get(0).getLastUsedAt()).isEqualTo(NOW.plusSeconds(301));
     }
+
     @Test
     void aRevokeThatLandsDuringAuthenticationStaysRevoked() {
         XpChangeToken created = service.create(user, A, "ci");
