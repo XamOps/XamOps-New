@@ -573,6 +573,18 @@ class AsConnectionServiceTest {
         assertThat(service.verify(account, user).state()).isEqualTo("CONNECTED");
     }
     @Test
+    void theUpdateGuideIsAuthorizedAndAnAuthorizationFailureReturnsNothing() {
+        connected();
+        org.assertj.core.api.Assertions.assertThat(service.updateGuide(account, user).templateUrl()).isNotBlank();
+        verify(authorization).authorizeConnectionManagement(user, account,
+                AutoSpottingAuthorization.ConnectionAction.UPDATE_GUIDE, null);
+        when(authorization.authorizeConnectionManagement(any(), any(), org.mockito.ArgumentMatchers.eq(
+                AutoSpottingAuthorization.ConnectionAction.UPDATE_GUIDE), any())).thenThrow(new AutoSpottingApiException(
+                org.springframework.http.HttpStatus.FORBIDDEN, "AS_FORBIDDEN_ROLE", "no"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.updateGuide(account, user))
+                .isInstanceOf(AutoSpottingApiException.class);
+    }
+    @Test
     void d9QuickCreateOnRoleMissingKeepsTheStoredStackName() {
         FeatureConnection c = connected();
         c.setState("ROLE_MISSING");

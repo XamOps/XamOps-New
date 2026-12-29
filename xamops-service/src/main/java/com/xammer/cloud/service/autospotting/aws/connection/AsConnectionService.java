@@ -634,6 +634,7 @@ public class AsConnectionService {
 
     public AsUpdateGuideDto updateGuide(CloudAccount account, ClientUserDetails user) {
         requireEnabledOrLive(account);
+        authorization.authorizeConnectionManagement(user, account, ConnectionAction.UPDATE_GUIDE, null);
         FeatureConnection c = find(account.getId()).orElseThrow(AsConnectionService::notConnected);
         String region = c.getStackRegion() == null ? properties.stackRegion() : c.getStackRegion();
         return new AsUpdateGuideDto(AsQuickCreateLinkBuilder.updateStackUrl(region, c.getStackId()),
