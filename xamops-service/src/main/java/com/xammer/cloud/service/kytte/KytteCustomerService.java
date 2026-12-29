@@ -1,5 +1,8 @@
 package com.xammer.cloud.service.kytte;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.xammer.cloud.domain.KytteCustomer;
 import com.xammer.cloud.domain.KytteCustomerKey;
 import com.xammer.cloud.repository.KytteCustomerKeyRepository;
@@ -50,10 +53,19 @@ public class KytteCustomerService {
     private final KytteAgentKeyClient kytteKeys;
     private final KytteGroupGateway groups;
     private final String ingestUrl;
+    /**
+     * Kytte keys that belong to Xammer itself (for example XamAI's own key). They are never offered to a customer,
+     * cannot be linked to one, and cannot be revoked from this screen, so onboarding can never cut off Xammer's
+     * own agent data.
+     */
+    private final Set<String> protectedKeyIds;
 
     public KytteCustomerService(KytteCustomerRepository customers, KytteCustomerKeyRepository keys,
                                 KytteAgentKeyClient kytteKeys, KytteGroupGateway groups,
-                                @Value("${kytte.sdk.ingest-url:https://connect.kytte.ai}") String ingestUrl) {
+                                @Value("${kytte.sdk.ingest-url:https://connect.kytte.ai}") String ingestUrl,
+                                @Value("${kytte.protected-key-ids:}") String protectedKeyIds) {
+        this.protectedKeyIds = java.util.Arrays.stream((protectedKeyIds == null ? "" : protectedKeyIds).split(","))
+                .map(String::trim).filter(id -> !id.isEmpty()).collect(java.util.stream.Collectors.toUnmodifiableSet());
         this.customers = customers;
         this.keys = keys;
         this.kytteKeys = kytteKeys;
@@ -76,7 +88,7 @@ public class KytteCustomerService {
         List<Map<String, Object>> unlinked = new ArrayList<>();
         if (read.keys != null) {
             for (KytteAgentKeyClient.KeyInfo k : read.keys.values()) {
-                if (!linked.contains(k.id())) {
+                if (!linked.contains(k.id()) && !protectedKeyIds.contains(k.id())) {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("kytteKeyId", k.id());
                     m.put("name", k.name());
@@ -111,6 +123,7 @@ public class KytteCustomerService {
 
     // ---------------------------------------------------------------- customer writes (XamOps only)
 
+    @Transactional
     public Map<String, Object> create(CustomerInput in, Long userId) {
         String name = requireName(in.name());
         if (customers.existsByNameIgnoreCase(name)) {
@@ -125,13 +138,14 @@ public class KytteCustomerService {
         c.setAwsAccountId(optionalAws(in.awsAccountId()));
         c.setContactEmail(optionalEmail(in.contactEmail()));
         c.setCreatedByUserId(userId);
-        customers.save(c);
+        saveCustomer(c);
         log.info("Kytte customer {} created by user {}", c.getId(), userId);
         return customer(c.getId());
     }
 
+    @Transactional
     public Map<String, Object> update(long id, CustomerInput in, Long userId) {
-        KytteCustomer c = find(id);
+        KytteCustomer c = lockedCustomer(id);
         if (in.name() != null) {
             String name = requireName(in.name());
             if (!name.equalsIgnoreCase(c.getName()) && customers.existsByNameIgnoreCase(name)) {
@@ -154,14 +168,15 @@ public class KytteCustomerService {
         if (in.contactEmail() != null) {
             c.setContactEmail(optionalEmail(in.contactEmail()));
         }
-        customers.save(c);
+        saveCustomer(c);
         log.info("Kytte customer {} updated by user {}", id, userId);
         return customer(id);
     }
 
     /** Removes a customer from XamOps. Refused while it holds an active key, so no key is left untracked. */
+    @Transactional
     public void delete(long id, Long userId) {
-        KytteCustomer c = find(id);
+        KytteCustomer c = lockedCustomer(id);
         if (keys.countByCustomerIdAndRevokedAtIsNull(c.getId()) > 0) {
             throw bad(HttpStatus.CONFLICT, "Revoke this customer's agent keys first.");
         }
@@ -176,8 +191,9 @@ public class KytteCustomerService {
      * Issues an agent key in Kytte for this customer. The response carries the key and its setup once; only the
      * key's id, name and prefix are kept.
      */
+    @Transactional
     public Map<String, Object> createKey(long id, String keyName, String agentName, Long userId) {
-        KytteCustomer c = find(id);
+        KytteCustomer c = lockedCustomer(id);
         if (c.getStatus() == KytteCustomer.Status.SUSPENDED) {
             throw bad(HttpStatus.CONFLICT, "This customer is suspended. Set it to Active or Trial to issue keys.");
         }
@@ -204,7 +220,8 @@ public class KytteCustomerService {
         k.setAgentName(agent);
         k.setCreatedByUserId(userId);
         try {
-            keys.save(k);
+            // Flushed here, not at commit, so a failed write lands in this catch while the key can still be revoked.
+            keys.saveAndFlush(k);
         } catch (RuntimeException e) {
             // Never leave a working key in Kytte that XamOps cannot show or revoke.
             log.error("Saving Kytte key {} failed; revoking it in Kytte", created.id());
@@ -224,12 +241,16 @@ public class KytteCustomerService {
         return out;
     }
 
+    @Transactional
     public void revokeKey(long id, long keyId, Long userId) {
-        KytteCustomer c = find(id);
+        KytteCustomer c = lockedCustomer(id);
         KytteCustomerKey k = keys.findByIdAndCustomerId(keyId, c.getId())
                 .orElseThrow(() -> bad(HttpStatus.NOT_FOUND, "No such key for this customer."));
         if (k.getRevokedAt() != null) {
             return;
+        }
+        if (protectedKeyIds.contains(k.getKytteKeyId())) {
+            throw bad(HttpStatus.CONFLICT, "That key is one of Xammer's own and cannot be revoked from here.");
         }
         callKytte(() -> {
             kytteKeys.revoke(k.getKytteKeyId());
@@ -242,10 +263,17 @@ public class KytteCustomerService {
     }
 
     /** Records that an existing Kytte key, made in Kytte's console, belongs to this customer. Reads Kytte only. */
+    @Transactional
     public Map<String, Object> linkKey(long id, String kytteKeyId, String agentName, Long userId) {
-        KytteCustomer c = find(id);
+        KytteCustomer c = lockedCustomer(id);
         if (kytteKeyId == null || !GROUP_ID.matcher(kytteKeyId).matches()) {
             throw bad(HttpStatus.BAD_REQUEST, "Unknown key.");
+        }
+        if (protectedKeyIds.contains(kytteKeyId)) {
+            throw bad(HttpStatus.CONFLICT, "That key is one of Xammer's own and cannot be given to a customer.");
+        }
+        if (keys.countByCustomerIdAndRevokedAtIsNull(c.getId()) >= c.getAgentLimit()) {
+            throw bad(HttpStatus.CONFLICT, "This customer is at its limit of " + c.getAgentLimit() + " agent keys.");
         }
         KytteRead read = readKytte();
         if (read.keys == null) {
@@ -269,7 +297,12 @@ public class KytteCustomerService {
         k.setPrefix(info.prefix());
         k.setAgentName(agent);
         k.setCreatedByUserId(userId);
-        keys.save(k);
+        try {
+            keys.saveAndFlush(k);
+        } catch (DataIntegrityViolationException e) {
+            // Another request linked the same key a moment ago (kytte_key_id is unique).
+            throw bad(HttpStatus.CONFLICT, "That key already belongs to a customer.");
+        }
         log.info("Kytte key {} linked to customer {} by user {}", info.id(), c.getId(), userId);
         return customer(id);
     }
@@ -294,8 +327,9 @@ public class KytteCustomerService {
      * Records the id of a group made in Kytte's console (Settings, Auth, Groups), or clears it with a blank id.
      * XamOps-only: nothing is sent to Kytte.
      */
+    @Transactional
     public Map<String, Object> setGroupId(long id, String groupId, Long userId) {
-        KytteCustomer c = find(id);
+        KytteCustomer c = lockedCustomer(id);
         if (groupId == null || groupId.isBlank()) {
             c.setKytteGroupId(null);
             c.setGroupState(KytteCustomer.GroupState.NOT_CREATED);
@@ -441,6 +475,20 @@ public class KytteCustomerService {
     private String defaultAgentName(KytteCustomer c, List<KytteCustomerKey> ks) {
         return ks.stream().filter(k -> k.getRevokedAt() == null).map(KytteCustomerKey::getAgentName).findFirst()
                 .orElse(truncate(slug(c.getName()) + "-agent", 80));
+    }
+
+    /** Saves now (not at commit) so a name another request took a moment ago is a clean 409, not a 500. */
+    private void saveCustomer(KytteCustomer c) {
+        try {
+            customers.saveAndFlush(c);
+        } catch (DataIntegrityViolationException e) {
+            throw bad(HttpStatus.CONFLICT, "A customer with that name already exists.");
+        }
+    }
+
+    /** The customer for a write, its row locked for the rest of the transaction (see findByIdForUpdate). */
+    private KytteCustomer lockedCustomer(long id) {
+        return customers.findByIdForUpdate(id).orElseThrow(() -> bad(HttpStatus.NOT_FOUND, "No such customer."));
     }
 
     private KytteCustomer find(long id) {

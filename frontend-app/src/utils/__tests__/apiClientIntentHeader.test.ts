@@ -26,6 +26,8 @@ describe('apiClient AutoSpotting intent header', () => {
     return record[name] ?? null;
   };
 
+  /** The init of the most recent fetch. */
+  const lastInit = (): RequestInit | undefined => fetchMock.mock.calls[fetchMock.mock.calls.length - 1]?.[1];
   beforeEach(() => {
     fetchMock = vi.fn(async () => okResponse());
     window.fetch = fetchMock as unknown as typeof fetch;
@@ -57,6 +59,18 @@ describe('apiClient AutoSpotting intent header', () => {
     await apiFetch('/api/autospotting/disable', { method: 'POST', body: '{}' });
     const [, init] = fetchMock.mock.calls[0];
     expect(headerValue(init, 'X-XamOps-Intent')).toBe('autospotting');
+  });
+
+  it('adds the intent header on Kytte customer onboarding writes (issue and revoke agent keys)', async () => {
+    await apiFetch('/api/xamops/kytte-admin/customers/1/keys', { method: 'POST', body: '{}' });
+    expect(headerValue(lastInit(), 'X-XamOps-Intent')).toBe('autospotting');
+    await apiFetch('/api/xamops/kytte-admin/customers/1/keys/5', { method: 'DELETE' });
+    expect(headerValue(lastInit(), 'X-XamOps-Intent')).toBe('autospotting');
+  });
+
+  it('does not add the header to the read-only Kytte proxy', async () => {
+    await apiFetch('/api/xamops/kytte/traces', { method: 'GET' });
+    expect(headerValue(lastInit(), 'X-XamOps-Intent')).toBeNull();
   });
 
   it('does not add the header on a GET to an AutoSpotting prefix', async () => {

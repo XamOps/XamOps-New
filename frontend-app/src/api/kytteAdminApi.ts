@@ -118,7 +118,9 @@ export class KytteAdminError extends Error {
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await apiFetch(`${BASE}${path}`, {
     method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    // Every write is JSON, even one without a body: the backend's CSRF/origin filter refuses any other
+    // content type on this route (apiClient adds the X-XamOps-Intent header it also requires).
+    headers: method === 'GET' ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
