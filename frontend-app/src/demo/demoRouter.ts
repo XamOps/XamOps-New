@@ -35,6 +35,7 @@ import * as war from './warMockData';
 import * as spot from './autospottingDemoData';
 import * as finops from './awsFinOpsMockData';
 import * as kytte from './kytteDemoData';
+import * as kytteAdmin from './kytteAdminDemoData';
 
 /** Reads a query-string value off a URL that may be relative. */
 function param(url: string, name: string): string {
@@ -150,6 +151,22 @@ function routeKytte(url: string): Response {
     return found ? makeResponse(found) : makeResponse({ error: 'bad_request' }, 400);
   }
   return makeResponse({ error: 'not_found' }, 404);
+}
+const KYTTE_ADMIN_PREFIX = '/api/xamops/kytte-admin/';
+/**
+ * BillOps admin > AIOps Admin > Customers (Kytte onboarding). Invented customers for reads; every write is
+ * refused, so a demo session can never issue or revoke a real Kytte key.
+ */
+function routeKytteAdmin(url: string, method = 'GET'): Response {
+  const path = url.slice(url.indexOf(KYTTE_ADMIN_PREFIX) + KYTTE_ADMIN_PREFIX.length).split('?')[0].replace(/\/+$/, '');
+  if (method.toUpperCase() !== 'GET') return makeResponse({ message: 'Not available in the demo.' }, 403);
+  if (path === 'customers') return makeResponse(kytteAdmin.demoKytteAdminOverview());
+  const one = /^customers\/(\d{1,9})$/.exec(path);
+  if (one) {
+    const found = kytteAdmin.demoKytteAdminCustomer(Number(one[1]));
+    return found ? makeResponse(found) : makeResponse({ message: 'No such customer.' }, 404);
+  }
+  return makeResponse({ message: 'Not found' }, 404);
 }
 const AUTOSPOTTING_ADMIN_PREFIX = '/api/xamops/autospotting-admin/';
 
@@ -1771,6 +1788,7 @@ export function resolveDemoResponse(url: string, method = 'GET', body?: string):
 
   // Before the per-role routers: neither demo role may ever reach the real Kytte proxy.
   if (url.includes(`${KYTTE_PREFIX}/`) || url.endsWith(KYTTE_PREFIX)) return routeKytte(url);
+  if (url.includes(KYTTE_ADMIN_PREFIX)) return routeKytteAdmin(url, method);
 
   if (role === 'ROLE_XAMOPS')        return routeXamops(url, method, body);
   if (role === 'ROLE_BILLOPS_ADMIN') return routeBillopsAdmin(url, method, body);

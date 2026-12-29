@@ -112,6 +112,8 @@ const AUTOSPOTTING_PREFIXES = [
   '/api/xamops/billops-admin/autospotting/',
   '/api/autospotting/',
   '/api/gcp/autospotting/',
+  // Kytte customer onboarding writes (issue and revoke agent keys) are gated by the same filter.
+  '/api/xamops/kytte-admin/',
 ];
 
 /** True when the request path (ignoring any origin) is under an AutoSpotting prefix. */

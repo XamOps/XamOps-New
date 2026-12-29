@@ -150,7 +150,7 @@ public class KytteController {
     }
 
     /** An absolute http(s) URL with a host and no user info, query or fragment; null otherwise. */
-    static URI parseBase(String url) {
+    public static URI parseBase(String url) {
         try {
             URI u = URI.create(url);
             String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(Locale.ROOT);
@@ -169,7 +169,7 @@ public class KytteController {
      * it builds would leave the configured Kytte host. {@code target} is a path such as
      * /v2/issues/abc, optionally followed by a query.
      */
-    static URI kytteUrl(URI base, String target) {
+    public static URI kytteUrl(URI base, String target) {
         if (base == null || target == null || target.contains("//") || target.contains("..")
                 || !SAFE_TARGET.matcher(target).matches()) {
             return null;

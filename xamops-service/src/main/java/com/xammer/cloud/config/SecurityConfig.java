@@ -445,7 +445,10 @@ public class SecurityConfig {
                                                                 "/api/xamops/autospotting-admin/",
                                                                 "/api/xamops/billops-admin/autospotting/",
                                                                 "/api/autospotting/",
-                                                                "/api/gcp/autospotting/"),
+                                                                "/api/gcp/autospotting/",
+                                                                // Kytte customer onboarding: issues and revokes Kytte agent keys
+                                                                // with Xammer's Kytte key, so its writes get the same gate.
+                                                                "/api/xamops/kytte-admin/"),
                                                 autospottingAllowedOrigins);
                 org.springframework.boot.web.servlet.FilterRegistrationBean<com.xammer.cloud.permissions.autospotting.AutoSpottingIntentFilter> registration =
                                 new org.springframework.boot.web.servlet.FilterRegistrationBean<>(filter);
@@ -454,7 +457,8 @@ public class SecurityConfig {
                                 "/api/xamops/autospotting-admin/*",
                                 "/api/xamops/billops-admin/autospotting/*",
                                 "/api/autospotting/*",
-                                "/api/gcp/autospotting/*");
+                                "/api/gcp/autospotting/*",
+                                "/api/xamops/kytte-admin/*");
                 registration.setName("autoSpottingIntentFilter");
                 // Before Spring Security so a rejected request never reaches a controller or the chain.
                 registration.setOrder(org.springframework.core.Ordered.HIGHEST_PRECEDENCE);
