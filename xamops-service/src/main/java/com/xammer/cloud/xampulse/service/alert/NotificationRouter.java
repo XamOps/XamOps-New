@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Decides whether and where a notification goes. Silences suppress delivery (the incident still exists), repeats of
@@ -30,6 +31,9 @@ public class NotificationRouter {
     public enum Status { SENT, SUPPRESSED_SILENCED, SUPPRESSED_DEDUPE, SKIPPED_DEMO, NO_CHANNELS, FAILED }
 
     public record Result(Status status, int delivered, int failed) {}
+
+    /** The channel kinds whose cards show the "Recent change" line; the lookup runs only when one is a target. */
+    private static final Set<String> CHAT_KINDS = Set.of("SLACK", "TEAMS", "GOOGLE_CHAT");
 
     private final ChannelService channels;
     private final Cache<String, Instant> lastSent = Caffeine.newBuilder()
@@ -98,11 +102,12 @@ public class NotificationRouter {
             }
             lastSent.put(key, now);
         }
-        n = withChange(accountId, n, now);
         int ok = 0;
         int bad = 0;
         // Looked up once, at the first email channel: who a rule without recipients of its own emails instead.
         List<String> primary = null;
+        // Looked up once, at the first chat channel: the notification with its "Recent change" line.
+        Notification chat = null;
         for (Long id : noChannels ? List.<Long>of() : channelIds) {
             try {
                 String kind = channels.kindOf(id, accountId);
@@ -124,7 +129,10 @@ public class NotificationRouter {
                     bad++;
                     continue;
                 }
-                if (sendOne(id, kind, cfg, n, "rule=" + ruleId)) {
+                if (CHAT_KINDS.contains(kind) && chat == null) {
+                    chat = withChange(accountId, n, now);
+                }
+                if (sendOne(id, kind, cfg, CHAT_KINDS.contains(kind) ? chat : n, "rule=" + ruleId)) {
                     ok++;
                 } else {
                     bad++;
@@ -223,7 +231,7 @@ public class NotificationRouter {
             if (kind == null || cfg == null) {
                 return new Result(Status.FAILED, 0, 1);
             }
-            channels.sender(kind).send(cfg, withChange(accountId, n, Instant.now()));
+            channels.sender(kind).send(cfg, CHAT_KINDS.contains(kind) ? withChange(accountId, n, Instant.now()) : n);
             return new Result(Status.SENT, 1, 0);
         } catch (Exception e) {
             log.warn("XamPulse predefined notification failed incident={} channel={} reason={}",
@@ -234,7 +242,8 @@ public class NotificationRouter {
 
     /**
      * A FIRED alert of the routed account with its "Recent change" line, when the lookup has one. Any other kind, a
-     * notification of another account, or a failed lookup is sent as it is.
+     * notification of another account, or a failed lookup is sent as it is. Called only for a Slack, Teams or Google
+     * Chat target: email and webhook payloads never carry the line, so they do not wait for the lookup.
      */
     private Notification withChange(Long accountId, Notification n, Instant now) {
         if (recentChanges == null || !"FIRED".equals(n.kind()) || accountId == null || !accountId.equals(n.accountId())) {

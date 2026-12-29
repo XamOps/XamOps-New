@@ -3,11 +3,13 @@ package com.xammer.cloud.xampulse.service.change;
 import com.xammer.cloud.xampulse.dto.ChangeEvent;
 import com.xammer.cloud.xampulse.exception.XamPulseException;
 import com.xammer.cloud.xampulse.service.insight.WhatChangedService.RankedChange;
+import com.github.benmanes.caffeine.cache.Ticker;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -98,5 +100,20 @@ class RecentChangeLineServiceTest {
         when(ranking.rankForAccount(any(), any(), any(), any(), any(), anyInt())).thenThrow(XamPulseException.storeUnavailable());
         assertThat(service.lineFor(7L, HOST, AT)).isEqualTo(Optional.empty());
         assertThat(service.lineFor(null, HOST, AT)).isEmpty();
+    }
+    @Test
+    void aFailureBacksOffTheAccountBrieflyThenTriesAgain() {
+        AtomicLong nanos = new AtomicLong();
+        Ticker ticker = nanos::get;
+        RecentChangeLineService s = new RecentChangeLineService(ranking, 0.6, ticker);
+        when(ranking.rankForAccount(eq(7L), any(), any(), any(), any(), anyInt())).thenThrow(XamPulseException.storeUnavailable());
+        assertThat(s.lineFor(7L, HOST, AT)).isEmpty();
+        assertThat(s.lineFor(7L, "i-0other00000000000", AT.plusSeconds(120))).as("another host of the same account").isEmpty();
+        verify(ranking, times(1)).rankForAccount(eq(7L), any(), any(), any(), any(), anyInt());
+        ranks(change("Deploy checkout-api v1.42", 0.82, false, 12));
+        assertThat(s.lineFor(8L, HOST, AT)).as("other accounts are not held back").isPresent();
+        nanos.addAndGet(RecentChangeLineService.FAILURE_BACKOFF.toNanos() + 1);
+        assertThat(s.lineFor(7L, HOST, AT.plusSeconds(240))).contains("Recent change: Deploy checkout-api v1.42 (12 min before)");
+        verify(ranking, times(2)).rankForAccount(eq(7L), any(), any(), any(), any(), anyInt());
     }
 }

@@ -28,11 +28,13 @@ class NotificationRouterRecentChangeTest {
     private NotificationChannel teams;
     private NotificationChannel googleChat;
     private NotificationChannel email;
+    private NotificationChannel webhook;
     private RecentChangeLookup lookup;
     private final ChannelConfig slackCfg = new ChannelConfig(null, "https://hooks.slack.com/services/A");
     private final ChannelConfig teamsCfg = new ChannelConfig(null, "https://example.webhook.office.com/A");
     private final ChannelConfig chatCfg = new ChannelConfig(null, "https://chat.googleapis.com/v1/spaces/A/messages");
     private final ChannelConfig emailCfg = new ChannelConfig(List.of("ops@example.com"), null);
+    private final ChannelConfig webhookCfg = new ChannelConfig(null, "https://example.com/hook");
 
     @BeforeEach
     void setUp() {
@@ -41,6 +43,7 @@ class NotificationRouterRecentChangeTest {
         teams = mock(NotificationChannel.class);
         googleChat = mock(NotificationChannel.class);
         email = mock(NotificationChannel.class);
+        webhook = mock(NotificationChannel.class);
         lookup = mock(RecentChangeLookup.class);
         // Channels 1-3: Slack, Teams, Google Chat of account 7. Channel 4: email of account 7.
         when(channels.kindOf(1L, 7L)).thenReturn("SLACK");
@@ -55,6 +58,10 @@ class NotificationRouterRecentChangeTest {
         when(channels.sender("TEAMS")).thenReturn(teams);
         when(channels.sender("GOOGLE_CHAT")).thenReturn(googleChat);
         when(channels.sender("EMAIL")).thenReturn(email);
+        // Channel 5: webhook of account 7.
+        when(channels.kindOf(5L, 7L)).thenReturn("WEBHOOK");
+        when(channels.load(5L, 7L)).thenReturn(webhookCfg);
+        when(channels.sender("WEBHOOK")).thenReturn(webhook);
     }
 
     private NotificationRouter router() {
@@ -136,6 +143,28 @@ class NotificationRouterRecentChangeTest {
         assertEquals(LINE, sent(googleChat).recentChange());
     }
 
+    @Test
+    void emailAndWebhookOnlyAlertsNeverAskForALine() throws Exception {
+        Notification fired = n("FIRED", 7L);
+        NotificationRouter r = router();
+        assertEquals(NotificationRouter.Status.SENT, r.route(7L, 5L, "i-1", window, List.of(4L, 5L), fired, false, now).status());
+        r.routePredefined(7L, 5L, n("FIRED", 7L));
+        verifyNoInteractions(lookup);
+        verify(email).send(emailCfg, fired);
+        verify(webhook, times(2)).send(webhookCfg, fired); // the rule's and the predefined send, both without a line
+    }
+    @Test
+    void withChatAndOtherTargetsOnlyTheChatChannelsGetTheLine() throws Exception {
+        when(lookup.lineFor(7L, "i-1", firedAt)).thenReturn(Optional.of(LINE));
+        Notification fired = n("FIRED", 7L);
+        var res = router().route(7L, 5L, "i-1", window, List.of(4L, 5L, 1L, 2L), fired, false, now);
+        assertEquals(4, res.delivered());
+        verify(lookup, times(1)).lineFor(any(), any(), any());
+        verify(email).send(emailCfg, fired);
+        verify(webhook).send(webhookCfg, fired);
+        assertEquals(LINE, sent(slack).recentChange());
+        assertEquals(LINE, sent(teams).recentChange());
+    }
     @Test
     void aDedupedRepeatDoesNotAskForALine() {
         when(lookup.lineFor(any(), any(), any())).thenReturn(Optional.empty());
