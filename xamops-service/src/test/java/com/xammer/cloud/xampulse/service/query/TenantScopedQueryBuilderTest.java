@@ -125,6 +125,9 @@ class TenantScopedQueryBuilderTest {
         out.add(b.containerRequestServices(s, "i-1", List.of("a".repeat(64))));
         out.add(b.containerRequestOperations(s, "i-1", List.of("a".repeat(64))));
         out.add(b.hostRequestContainers(s, "i-1"));
+        out.add(b.hostSshFailures(s, 10_000));
+        out.add(b.hostAuthEvents(s, 2_000));
+        out.add(b.hostAuthPresence(s));
         return out;
     }
 
@@ -511,5 +514,79 @@ class TenantScopedQueryBuilderTest {
         assertThrows(RuntimeException.class, () -> b.containerRequestSeries(s, "i-9", List.of(), 300));
         assertThrows(RuntimeException.class, () -> b.containerRequestSeries(s, "i-9", List.of(full), 0));
         assertThrows(RuntimeException.class, () -> b.hostRequestContainers(s, ""));
+    }
+    // ---- host security rules ----
+    private QueryScope hostScope() {
+        return new QueryScope(List.of(7L), from, to, List.of(), List.of("i-aaa", "i-bbb"), List.of(), List.of());
+    }
+    private static final List<Object> PATHS = List.of("/var/log/auth.log", "/var/log/secure", "/var/log/syslog", "/var/log/messages");
+    private void assertHostHead(ScopedSql q) {
+        assertEquals(List.of(7L), q.tenantIds());
+        assertTrue(q.sql().contains("WHERE tenant_id IN (?) AND ts >= fromUnixTimestamp64Milli(?) AND ts < fromUnixTimestamp64Milli(?)"
+                + " AND instance_id IN (?, ?)"), q.sql());
+        assertEquals(List.of(7L, from.toEpochMilli(), to.toEpochMilli(), "i-aaa", "i-bbb"), q.params().subList(0, 5));
+        ClickHouseExecutor.validate(q);
+    }
+    @Test
+    void hostSshFailuresCountsConnectionsPerHostSourceIpAndMinuteWithEveryRegexBound() {
+        ScopedSql q = b.hostSshFailures(hostScope(), 10_000);
+        assertHostHead(q);
+        String sql = q.sql();
+        assertTrue(sql.startsWith("SELECT instance_id, source, ip, toUnixTimestamp(toStartOfMinute(ts)) * 1000 AS minute_ms, "
+                + "uniqExactIf(port, port != '') + countIf(port = '') AS c FROM (SELECT instance_id, source, ts, arr[1] AS ip, arr[2] AS port"
+                + " FROM xp_logs WHERE tenant_id IN (?)"), sql);
+        assertTrue(sql.contains(" AND service IN ('', 'sshd', 'sshd-session') AND source IN ('file', 'journald')"), sql);
+        assertTrue(sql.contains("multiIf(source = 'journald' AND service IN (?, ?), extractGroups(body, ?), source = 'file' AND service = ''"
+                + " AND container_id = '' AND attrs['log.file.path'] IN (?, ?, ?, ?), extractGroups(body, ?), []) AS arr"), sql);
+        assertTrue(sql.endsWith(") WHERE ip != '' GROUP BY instance_id, source, ip, minute_ms ORDER BY minute_ms DESC, c DESC LIMIT ?"), sql);
+        List<Object> rest = new ArrayList<>(List.of("sshd", "sshd-session", com.xammer.cloud.xampulse.service.alert.HostAuthPatterns.FAILURE_JOURNALD));
+        rest.addAll(PATHS);
+        rest.add(com.xammer.cloud.xampulse.service.alert.HostAuthPatterns.FAILURE_FILE);
+        rest.add(10_000);
+        assertEquals(rest, q.params().subList(5, q.params().size()));
+        assertEquals(10_000, b.hostSshFailures(hostScope(), 50_000).params().getLast());
+        assertEquals(1, b.hostSshFailures(hostScope(), 0).params().getLast());
+    }
+    @Test
+    void hostAuthEventsReadsOnlyAuthProgramLinesThroughTheBoundPrefilter() {
+        ScopedSql q = b.hostAuthEvents(hostScope(), 2_000);
+        assertHostHead(q);
+        String sql = q.sql();
+        assertTrue(sql.startsWith("SELECT instance_id, source, service, toUnixTimestamp64Milli(ts) AS ts_ms, body, container_id,"
+                + " attrs['log.file.path'] AS log_path FROM xp_logs WHERE tenant_id IN (?)"), sql);
+        assertTrue(sql.contains(" AND ((source = 'journald' AND service IN (?, ?, ?, ?, ?, ?)) OR (source = 'file' AND service = ''"
+                + " AND container_id = '' AND attrs['log.file.path'] IN (?, ?, ?, ?))) AND match(body, ?) ORDER BY ts DESC LIMIT ?"), sql);
+        List<Object> rest = new ArrayList<>(com.xammer.cloud.xampulse.service.alert.HostAuthPatterns.EVENT_PROGRAMS);
+        rest.addAll(PATHS);
+        rest.add(com.xammer.cloud.xampulse.service.alert.HostAuthPatterns.EVENT_PREFILTER);
+        rest.add(2_000);
+        assertEquals(rest, q.params().subList(5, q.params().size()));
+        assertEquals(2_000, b.hostAuthEvents(hostScope(), 9_999).params().getLast());
+        assertEquals(1, b.hostAuthEvents(hostScope(), -1).params().getLast());
+    }
+    @Test
+    void hostAuthPresenceCountsAuthLinesPerHostCappedAtAThousandHosts() {
+        ScopedSql q = b.hostAuthPresence(hostScope());
+        assertHostHead(q);
+        String sql = q.sql();
+        assertTrue(sql.startsWith("SELECT instance_id, count() AS c FROM xp_logs WHERE tenant_id IN (?)"), sql);
+        assertTrue(sql.endsWith(" AND ((source = 'journald' AND service IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)) OR (source = 'file' AND service = ''"
+                + " AND container_id = '' AND attrs['log.file.path'] IN (?, ?, ?, ?) AND match(body, ?))) GROUP BY instance_id LIMIT ?"), sql);
+        List<Object> rest = new ArrayList<>(com.xammer.cloud.xampulse.service.alert.HostAuthPatterns.PRESENCE_PROGRAMS);
+        rest.addAll(PATHS);
+        rest.add(com.xammer.cloud.xampulse.service.alert.HostAuthPatterns.PRESENCE_FILE);
+        rest.add(1000);
+        assertEquals(rest, q.params().subList(5, q.params().size()));
+    }
+    @Test
+    void hostQueriesHaveBalancedParenthesesOutsideTheirParameters() {
+        for (ScopedSql q : List.of(b.hostSshFailures(hostScope(), 10), b.hostAuthEvents(hostScope(), 10), b.hostAuthPresence(hostScope()))) {
+            int depth = 0;
+            for (char c : q.sql().toCharArray()) {
+                depth += c == '(' ? 1 : c == ')' ? -1 : 0;
+                assertTrue(depth >= 0, q.sql());
+            }
+            assertEquals(0, depth, q.sql());
+        }
     }
 }

@@ -89,6 +89,12 @@ public class AlertEvaluator {
     public void setIncidentAutoResolver(IncidentAutoResolver autoResolver) {
         this.autoResolver = autoResolver;
     }
+    /** Optional: the built-in host security rules (auth logs to Security Center findings); run after the predefined alerts. */
+    private HostSecuritySignals hostSecuritySignals;
+    @Autowired(required = false)
+    public void setHostSecuritySignals(HostSecuritySignals hostSecuritySignals) {
+        this.hostSecuritySignals = hostSecuritySignals;
+    }
     /** Optional: the host's EC2 Name tag, so alert text, incidents and channels show "Name (instance-id)". */
     private HostNames hostNames;
 
@@ -139,6 +145,13 @@ public class AlertEvaluator {
                 predefinedAlerts.evaluateAll(now);
             } catch (RuntimeException e) {
                 log.warn("XamPulse predefined alert evaluation failed: {}", e.getClass().getSimpleName());
+            }
+        }
+        if (hostSecuritySignals != null) {
+            try {
+                hostSecuritySignals.evaluateAll(now);
+            } catch (RuntimeException e) {
+                log.warn("XamPulse host security rules failed: {}", e.getClass().getSimpleName());
             }
         }
         if (autoResolver != null) {

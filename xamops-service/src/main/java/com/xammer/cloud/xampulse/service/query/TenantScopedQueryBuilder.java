@@ -1,6 +1,7 @@
 package com.xammer.cloud.xampulse.service.query;
 
 import com.xammer.cloud.xampulse.dto.XpSeverity;
+import com.xammer.cloud.xampulse.service.alert.HostAuthPatterns;
 import com.xammer.cloud.xampulse.exception.XamPulseException;
 
 import java.time.Instant;
@@ -1150,6 +1151,71 @@ public final class TenantScopedQueryBuilder {
         q.add(" AND severity IN (?, ?)", "ERROR", "FATAL");
         q.add(" GROUP BY instance_id, service, tpl HAVING c >= ? ORDER BY c DESC LIMIT ?", Math.max(1, minLines), Math.max(1, Math.min(limit, 200)));
         return q.build(scope);
+    }
+    // ------------------------------------------------------------ host security rules
+    /*
+     * The auth-line guards: a journald line under the exact program, or a file line from a collected auth file with no
+     * service and no container. Regexes, programs and paths are HostAuthPatterns constants, all bound. The IP and port
+     * are extracted in WHERE (an alias there is visible to SELECT): a placeholder in the SELECT list would come before
+     * the tenant predicate.
+     */
+    /**
+     * Failed SSH logins per host, source (file or journald), IP and minute over the scope: one per distinct port (one
+     * connection), lines without a port once each. Newest minute first. Columns instance_id, source, ip, minute_ms, c.
+     */
+    public ScopedSql hostSshFailures(QueryScope scope, int limit) {
+        List<String> paths = HostAuthPatterns.FILE_PATHS;
+        List<String> ssh = HostAuthPatterns.SSH_PROGRAMS;
+        Q q = start("SELECT instance_id, source, ip, toUnixTimestamp(toStartOfMinute(ts)) * 1000 AS minute_ms, "
+                + "uniqExactIf(port, port != '') + countIf(port = '') AS c FROM (SELECT instance_id, source, ts, arr[1] AS ip, "
+                + "arr[2] AS port FROM xp_logs", scope);
+        logWhere(q, scope, null);
+        q.add(" AND service IN ('', 'sshd', 'sshd-session') AND source IN ('file', 'journald')");
+        q.add(" AND arrayElement(multiIf(source = 'journald' AND service IN (?, ?), extractGroups(body, ?), "
+                        + "source = 'file' AND service = '' AND container_id = '' AND attrs['log.file.path'] IN (?, ?, ?, ?), "
+                        + "extractGroups(body, ?), []) AS arr, 1) != '')",
+                ssh.get(0), ssh.get(1), HostAuthPatterns.FAILURE_JOURNALD,
+                paths.get(0), paths.get(1), paths.get(2), paths.get(3), HostAuthPatterns.FAILURE_FILE);
+        q.add(" WHERE ip != '' GROUP BY instance_id, source, ip, minute_ms ORDER BY minute_ms DESC, c DESC LIMIT ?",
+                Math.max(1, Math.min(limit, 10_000)));
+        return q.build(scope);
+    }
+    /**
+     * Raw lines that may be auth events (logins, new users, group changes, crontab replaces) over the scope, newest
+     * first; the rules parse them in Java. Columns instance_id, source, service, ts_ms, body, container_id, log_path.
+     */
+    public ScopedSql hostAuthEvents(QueryScope scope, int limit) {
+        Q q = start("SELECT instance_id, source, service, toUnixTimestamp64Milli(ts) AS ts_ms, body, container_id, "
+                + "attrs['log.file.path'] AS log_path FROM xp_logs", scope);
+        logWhere(q, scope, null);
+        authSources(q, HostAuthPatterns.EVENT_PROGRAMS);
+        q.add("))");
+        q.add(" AND match(body, ?)", HostAuthPatterns.EVENT_PREFILTER);
+        q.add(" ORDER BY ts DESC LIMIT ?", Math.max(1, Math.min(limit, 2_000)));
+        return q.build(scope);
+    }
+    /**
+     * Per host, the auth lines (sshd, sudo, cron, user changes) over the scope (the coverage check reads 24 hours): a
+     * host with none does not send its auth logs. At most 1000 hosts. Columns instance_id, c.
+     */
+    public ScopedSql hostAuthPresence(QueryScope scope) {
+        Q q = start("SELECT instance_id, count() AS c FROM xp_logs", scope);
+        logWhere(q, scope, null);
+        authSources(q, HostAuthPatterns.PRESENCE_PROGRAMS);
+        q.add(" AND match(body, ?)))", HostAuthPatterns.PRESENCE_FILE);
+        q.add(" GROUP BY instance_id LIMIT ?", 1000);
+        return q.build(scope);
+    }
+    /** Opens {@code AND ((journald line of these programs) OR (collected file line}; the caller extends the file branch and closes both. */
+    private static void authSources(Q q, List<String> programs) {
+        StringBuilder ph = new StringBuilder();
+        for (int i = 0; i < programs.size(); i++) {
+            ph.append(i == 0 ? "?" : ", ?");
+        }
+        List<String> paths = HostAuthPatterns.FILE_PATHS;
+        q.add(" AND ((source = 'journald' AND service IN (" + ph + "))", programs.toArray());
+        q.add(" OR (source = 'file' AND service = '' AND container_id = '' AND attrs['log.file.path'] IN (?, ?, ?, ?)",
+                paths.get(0), paths.get(1), paths.get(2), paths.get(3));
     }
     // ------------------------------------------------------------ crypto-mining alert
     /** Per-process CPU, one point per pid and CPU state per scrape, each a fraction of the whole host. */
