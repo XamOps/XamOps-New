@@ -40,10 +40,12 @@ import java.util.List;
  * @param original           the pre-enable configuration from the snapshot (design-ledger.md §3.2, §3.3)
  * @param commitmentsStatus  whether commitments were proven absent, are known, or could not be read
  * @param commitments        unused AWS RI and Savings Plan coverage in scope (design-ledger.md §5)
- * @param gcp                the GCP inputs of {@code gcp-1}; null for AWS and left out of the canonical text then, so
- *                           AWS inputs hash as before
  * @param gcp                the GCP-only inputs of {@code gcp-1} (shapes, core and RAM unit prices, SUD, CUD, billing
  *                           source); null for AWS, and left out of the canonical text then, so AWS inputs hash as before
+ * @param controlGaps        periods in which XamOps could not control the account's groups (role missing, stack
+ *                           unreadable, permissions denied); ACTIVE time inside one is excluded
+ *                           ({@link Reasons#CONNECTION_NOT_CONTROLLED}). Null when there are none, and left out of the
+ *                           canonical text then, so inputs without a gap hash and calculate as before
  */
 public record CalcInputs(
         String calcVersion,
@@ -65,7 +67,20 @@ public record CalcInputs(
         Original original,
         CommitmentsStatus commitmentsStatus,
         List<Commitment> commitments,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Gcp gcp) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) Gcp gcp,
+        @JsonInclude(JsonInclude.Include.NON_NULL) List<ControlGap> controlGaps) {
+
+    /** The GCP shape: no control gaps. */
+    public CalcInputs(String calcVersion, String provider, String currency, Instant windowStart, Instant windowEnd,
+                      Group group, Instant goLiveAt, Contract contract, FeeBasis feeBasis, Tier reconciledTier,
+                      List<Transition> transitions, List<RevertOp> revertOps, List<Interval> intervals,
+                      List<CapacitySample> capacitySamples, List<SpotPrice> spotPrices, List<OdPrice> odPrices,
+                      Original original, CommitmentsStatus commitmentsStatus, List<Commitment> commitments,
+                      Gcp gcp) {
+        this(calcVersion, provider, currency, windowStart, windowEnd, group, goLiveAt, contract, feeBasis,
+                reconciledTier, transitions, revertOps, intervals, capacitySamples, spotPrices, odPrices, original,
+                commitmentsStatus, commitments, gcp, null);
+    }
 
     /** The AWS shape: no GCP block. */
     public CalcInputs(String calcVersion, String provider, String currency, Instant windowStart, Instant windowEnd,
@@ -75,7 +90,7 @@ public record CalcInputs(
                       Original original, CommitmentsStatus commitmentsStatus, List<Commitment> commitments) {
         this(calcVersion, provider, currency, windowStart, windowEnd, group, goLiveAt, contract, feeBasis,
                 reconciledTier, transitions, revertOps, intervals, capacitySamples, spotPrices, odPrices, original,
-                commitmentsStatus, commitments, null);
+                commitmentsStatus, commitments, null, null);
     }
 
     @JsonCreator
@@ -87,6 +102,7 @@ public record CalcInputs(
         spotPrices = copy(spotPrices);
         odPrices = copy(odPrices);
         commitments = copy(commitments);
+        controlGaps = controlGaps == null || controlGaps.isEmpty() ? null : List.copyOf(controlGaps);
         if (reconciledTier == null) {
             reconciledTier = Tier.MEASURED_ONLY;
         }
@@ -138,6 +154,11 @@ public record CalcInputs(
 
     public enum CommitmentData { AVAILABLE, RATE_UNKNOWN, UNAVAILABLE }
 
+    /**
+     * A period in which XamOps could not control the account's groups. {@code to} null means still open. Instants are
+     * whole seconds in UTC; the writer reads them from {@code feature_connection_control_gap}.
+     */
+    public record ControlGap(Instant from, Instant to, String reason) {}
     public record Group(String groupId, Long cloudAccountId, Long clientId, String region) {}
 
     /** The contract in force for the statement month: its id and the percentage BillOps applies. */

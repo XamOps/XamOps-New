@@ -208,14 +208,29 @@ public class JdbcLedgerInputsSource implements LedgerInputsSource {
         }
         FeeBasis feeBasis = feeBasis(plan);
         return assemble(new Parts(accountId, g, region, start, end, goLive, contract, declaredDiscount, feeBasis,
-                transitions, revertOps, intervals, samples, original, plan));
+                transitions, revertOps, intervals, samples, original, plan, controlGaps(accountId, start, end)));
     }
 
     /** Everything read for one group-day that does not depend on the provider's prices. */
     protected record Parts(long accountId, GroupRow g, String region, Instant start, Instant end, Instant goLive,
                            Contract contract, BigDecimal declaredDiscount, FeeBasis feeBasis,
                            List<Transition> transitions, List<RevertOp> revertOps, List<Interval> intervals,
-                           List<CapacitySample> samples, Original original, JsonNode plan) {
+                           List<CapacitySample> samples, Original original, JsonNode plan,
+                           List<CalcInputs.ControlGap> controlGaps) {
+    }
+    /**
+     * The periods overlapping the day in which XamOps could not control the account (AWS AutoSpotting-only
+     * connection). Empty for GCP and for accounts that never had one, so those inputs are unchanged.
+     */
+    private List<CalcInputs.ControlGap> controlGaps(long accountId, Instant start, Instant end) {
+        if (!"AWS".equals(provider)) {
+            return List.of();
+        }
+        return jdbc.query("SELECT started_at, ended_at, reason FROM feature_connection_control_gap"
+                        + " WHERE cloud_account_id = ? AND started_at < ? AND (ended_at IS NULL OR ended_at > ?)"
+                        + " ORDER BY started_at, id",
+                (rs, i) -> new CalcInputs.ControlGap(sec(rs.getTimestamp(1)), sec(rs.getTimestamp(2)),
+                        rs.getString(3)), accountId, Timestamp.from(end), Timestamp.from(start));
     }
 
     /** The AWS prices and the {@code aws-1} inputs; the GCP source overrides this with its own. */
@@ -225,7 +240,8 @@ public class JdbcLedgerInputsSource implements LedgerInputsSource {
         return new CalcInputs(SavingsCalculator.VERSION, SavingsCalculator.PROVIDER, "USD", p.start(), p.end(),
                 new Group(p.g().id().toString(), p.accountId(), p.g().clientId(), p.region()), p.goLive(),
                 p.contract(), p.feeBasis(), Tier.MEASURED_ONLY, p.transitions(), p.revertOps(), p.intervals(),
-                p.samples(), spotPrices, odPrices, p.original(), CommitmentsStatus.UNAVAILABLE, List.of());
+                p.samples(), spotPrices, odPrices, p.original(), CommitmentsStatus.UNAVAILABLE, List.of(), null,
+                p.controlGaps());
     }
 
     // ------------------------------------------------------------------ plan, fee basis, original

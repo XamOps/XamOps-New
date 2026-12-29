@@ -151,7 +151,7 @@ final class GcpPrep {
         CalcInputs engine = new CalcInputs(in.calcVersion(), in.provider(), in.currency(), in.windowStart(),
                 in.windowEnd(), in.group(), in.goLiveAt(), in.contract(), in.feeBasis(), in.reconciledTier(),
                 in.transitions(), in.revertOps(), intervals, in.capacitySamples(), spot, od, original,
-                in.commitmentsStatus(), List.of(), gcp);
+                in.commitmentsStatus(), List.of(), gcp, in.controlGaps());
         return new Prepared(engine, shapes, problems, series, CSP.equals(gcp.billingSource()));
     }
 
