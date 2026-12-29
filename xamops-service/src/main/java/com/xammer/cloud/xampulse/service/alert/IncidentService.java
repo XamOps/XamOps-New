@@ -412,12 +412,24 @@ public class IncidentService {
     public SecurityJoin openOrJoinSecurity(Long accountId, String severity, String findingTitle, Long findingRowId,
                                            String instanceId, String resourceKey, String principal, String text,
                                            Instant now) {
+        return openOrJoinSecurity(accountId, severity, findingTitle, findingRowId, instanceId, resourceKey, principal, text, now, false);
+    }
+
+    /**
+     * As {@link #openOrJoinSecurity(Long, String, String, Long, String, String, String, String, Instant)};
+     * {@code newAttack} (newer evidence after a long gap) skips the ALREADY_LINKED check, so the finding joins an open
+     * incident active within the join window or opens a new one, even when an older open incident still holds it.
+     */
+    @Transactional
+    public SecurityJoin openOrJoinSecurity(Long accountId, String severity, String findingTitle, Long findingRowId,
+                                           String instanceId, String resourceKey, String principal, String text,
+                                           Instant now, boolean newAttack) {
         List<XpIncident> open = incidents.findByCloudAccountIdAndOriginAndStateIn(accountId, ORIGIN_SECURITY, OPEN_STATES)
                 .stream().filter(i -> accountId.equals(i.getCloudAccountId())).toList();
         String host = blankToNull(instanceId);
         String resource = blankToNull(resourceKey);
         String who = blankToNull(principal);
-        if (findingRowId != null) {
+        if (findingRowId != null && !newAttack) {
             XpIncident linked = open.stream()
                     .filter(i -> summary(i).findingIds.contains(findingRowId))
                     .min(java.util.Comparator.comparing(XpIncident::getId))
@@ -461,6 +473,18 @@ public class IncidentService {
         addEvent(i.getId(), "OPENED", text);
         publishOpened(i);
         return new SecurityJoin(i, SecurityJoin.OPENED);
+    }
+
+    /** Whether the incident is an open (OPEN, ACKED or SNOOZED) SECURITY incident of this account. */
+    @Transactional(readOnly = true)
+    public boolean isOpenSecurity(Long accountId, Long incidentId) {
+        if (accountId == null || incidentId == null) {
+            return false;
+        }
+        return incidents.findByIdAndCloudAccountId(incidentId, accountId)
+                .filter(i -> accountId.equals(i.getCloudAccountId()) && ORIGIN_SECURITY.equals(i.getOrigin())
+                        && OPEN_STATES.contains(i.getState()))
+                .isPresent();
     }
 
     /** A linked finding was resolved at the source: a RECOVERED note on each open SECURITY incident of the account that holds it. */

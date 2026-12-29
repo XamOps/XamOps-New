@@ -200,4 +200,89 @@ class HostSecurityIncidentPathTest {
         assertNull(f.getNotifiedAt());
         verify(router, times(1)).routePredefinedTo(eq(List.of("ops@example.com")), any());
     }
+    // ---- a repeat attack on an ACTIVE finding ----
+    /** 25 failed logins from 10.0.0.50 in the minute before {@code tickAt}: an ssh-brute-force hit (HIGH). */
+    private void bruteForceBefore(Instant tickAt) {
+        failures.clear();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("instance_id", HOST);
+        m.put("source", "journald");
+        m.put("ip", "10.0.0.50");
+        m.put("minute_ms", tickAt.minusSeconds(60).truncatedTo(ChronoUnit.MINUTES).toEpochMilli());
+        m.put("c", 25L);
+        failures.add(m);
+    }
+    private void assertNothingSent() {
+        verify(mem.repo, never()).claimSecurityEmail(anyLong(), anyLong(), any());
+        verify(router, never()).routePredefinedTo(anyList(), any());
+        verify(router, never()).routePredefined(anyLong(), anyLong(), any());
+    }
+    @Test
+    void newEvidenceAfterThePersonResolvedTheIncidentOpensANewOneWithoutEmailInTheObservePeriod() {
+        bruteForceBefore(NOW);
+        tick(NOW);
+        CloudSecurityFinding f = only();
+        assertEquals(HostSecuritySignals.SSH_BRUTE_FORCE, f.getControlId());
+        XpIncident first = security().get(0);
+        assertEquals(first.getId(), f.getXpIncidentId());
+        first.setState("RESOLVED"); // resolved by a person; the finding stays ACTIVE
+        assertEquals(CloudSecurityFinding.STATUS_ACTIVE, f.getStatus());
+        Instant later = NOW.plus(5, ChronoUnit.MINUTES);
+        bruteForceBefore(later);
+        tick(later);
+        assertEquals(1, stored.size(), "still one finding per host, rule and source IP");
+        assertEquals(2, security().size(), "the same attacker again opens a new incident");
+        XpIncident second = security().get(1);
+        assertEquals("OPEN", second.getState());
+        assertEquals("HIGH", second.getSeverity());
+        assertEquals(second.getId(), only().getXpIncidentId());
+        assertNothingSent();
+    }
+    @Test
+    void continuousEvidenceWithinTheGapStaysInTheOpenIncident() {
+        for (int m = 0; m <= 30; m += 5) {
+            Instant at = NOW.plus(m, ChronoUnit.MINUTES);
+            bruteForceBefore(at);
+            tick(at);
+        }
+        CloudSecurityFinding f = only();
+        assertEquals(1, security().size());
+        XpIncident i = security().get(0);
+        assertEquals(i.getId(), f.getXpIncidentId());
+        assertEquals(1, mem.eventsOf(i.getId()).size(), "only the OPENED event: continuous evidence adds nothing");
+        assertNothingSent();
+    }
+    @Test
+    void newEvidenceMoreThan60MinutesAfterThePreviousHitOpensANewIncidentEvenWhileTheOldOneIsOpen() {
+        bruteForceBefore(NOW);
+        tick(NOW);
+        XpIncident first = security().get(0);
+        // The old incident has been quiet for two hours (event times are wall-clock in the incident service).
+        mem.timeline.forEach(e -> e.setTs(Instant.now().minus(2, ChronoUnit.HOURS)));
+        Instant later = NOW.plus(90, ChronoUnit.MINUTES);
+        bruteForceBefore(later);
+        tick(later);
+        assertEquals(1, stored.size());
+        assertEquals(2, security().size(), "a new attack after a 60+ minute gap is a new incident");
+        assertEquals("OPEN", first.getState());
+        assertEquals(security().get(1).getId(), only().getXpIncidentId());
+        assertNothingSent();
+    }
+    @Test
+    void withHostNotificationsOnARepeatAfterAResolvedIncidentIsEmailedOnce() {
+        signals.setNotificationsEnabled(true);
+        bridge.setHostRuleNotifications(true);
+        bruteForceBefore(NOW);
+        tick(NOW);
+        verify(router, times(1)).routePredefinedTo(eq(List.of("ops@example.com")), any());
+        security().get(0).setState("RESOLVED");
+        Instant later = NOW.plus(5, ChronoUnit.MINUTES);
+        bruteForceBefore(later);
+        tick(later);
+        Instant again = NOW.plus(6, ChronoUnit.MINUTES);
+        bruteForceBefore(again);
+        tick(again);
+        assertEquals(2, security().size());
+        verify(router, times(2)).routePredefinedTo(eq(List.of("ops@example.com")), any());
+    }
 }

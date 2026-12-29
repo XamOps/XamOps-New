@@ -10,9 +10,14 @@ package com.xammer.cloud.service.security;
  *
  * @param cloudAccountId the {@code cloud_account} row the finding belongs to
  * @param findingRowId   {@code cloud_security_finding.id}
- * @param outcome        {@link #CREATED} or {@link #RESOLVED}
+ * @param outcome        {@link #CREATED}, {@link #RESOLVED}, or for an ACTIVE host-rule finding with newer evidence
+ *                       {@link #EVIDENCE} or {@link #REPEATED}
  */
 public record SecurityFindingChangedEvent(Long cloudAccountId, Long findingRowId, String outcome) {
     public static final String CREATED = "CREATED";
     public static final String RESOLVED = "RESOLVED";
+    /** Newer evidence on an ACTIVE host-rule finding, within {@code HOST_REPEAT_GAP} of the previous hit. */
+    public static final String EVIDENCE = "EVIDENCE";
+    /** Newer evidence on an ACTIVE host-rule finding more than {@code HOST_REPEAT_GAP} after the previous hit: a new attack. */
+    public static final String REPEATED = "REPEATED";
 }

@@ -14,6 +14,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Optional;
@@ -222,6 +223,12 @@ public class SecurityFindingIngestService {
     }
 
     /**
+     * Evidence more than this after the previous hit of an ACTIVE host finding counts as a new attack
+     * ({@link SecurityFindingChangedEvent#REPEATED}); the same as the 60 minute SECURITY incident join window.
+     */
+    public static final Duration HOST_REPEAT_GAP = Duration.ofMinutes(60);
+
+    /**
      * Applies one hit of a XamPulse host security rule.
      *
      * <p>
@@ -234,6 +241,11 @@ public class SecurityFindingIngestService {
      * <p>
      * {@code quiet} (the observe period, {@code xampulse.security.host-rules.notifications.enabled=false}) marks a
      * created or reopened row as already notified, so the Security Center sweep does not email or push it.
+     *
+     * <p>
+     * Newer evidence on an ACTIVE row publishes {@link SecurityFindingChangedEvent#EVIDENCE}, or
+     * {@link SecurityFindingChangedEvent#REPEATED} when it comes more than {@link #HOST_REPEAT_GAP} after the previous
+     * hit, so a repeat attack can open an incident again (the bridge decides).
      */
     @Transactional
     public Result ingestHostFinding(CloudAccount account, HostFinding f, boolean quiet) {
@@ -244,11 +256,15 @@ public class SecurityFindingIngestService {
         String findingId = "xamops-host:" + f.ruleKey() + ":"
                 + sha256Short(f.instanceId() + "|" + (f.subjectKey() == null ? "" : f.subjectKey()));
         Optional<CloudSecurityFinding> existing = repository.findByCloudAccountIdAndFindingId(account.getId(), findingId);
+        Instant previousEvidence = null;
         if (existing.isPresent()) {
             CloudSecurityFinding row = existing.get();
             if (CloudSecurityFinding.STATUS_ACTIVE.equals(row.getStatus()) && row.getEventTime() != null
                     && !row.getEventTime().isBefore(f.evidenceAt())) {
                 return result;
+            }
+            if (CloudSecurityFinding.STATUS_ACTIVE.equals(row.getStatus())) {
+                previousEvidence = row.getEventTime();
             }
             if (CloudSecurityFinding.STATUS_RESOLVED.equals(row.getStatus()) && row.getResolvedAt() != null
                     && !row.getResolvedAt().isBefore(f.evidenceAt())) {
@@ -260,6 +276,13 @@ public class SecurityFindingIngestService {
                 f.remediation(), f.evidenceAt(), CloudSecurityFinding.STATUS_ACTIVE,
                 new SecurityFindingContext.Context(f.instanceId(), f.principal(), f.sourceIp()));
         result.merge(outcome);
+        if (outcome == Outcome.UPDATED && existing.isPresent() && CloudSecurityFinding.STATUS_ACTIVE.equals(existing.get().getStatus())) {
+            // Newer evidence on an ACTIVE finding: the bridge opens or joins an incident again when the linked one is
+            // resolved (EVIDENCE) or when the gap since the previous hit says this is a new attack (REPEATED).
+            boolean repeated = previousEvidence == null
+                    || Duration.between(previousEvidence, f.evidenceAt()).compareTo(HOST_REPEAT_GAP) > 0;
+            publish(account, existing.get(), repeated ? SecurityFindingChangedEvent.REPEATED : SecurityFindingChangedEvent.EVIDENCE);
+        }
         if (quiet) {
             repository.findByCloudAccountIdAndFindingId(account.getId(), findingId).ifPresent(row -> {
                 if (row.getNotifiedAt() == null) {

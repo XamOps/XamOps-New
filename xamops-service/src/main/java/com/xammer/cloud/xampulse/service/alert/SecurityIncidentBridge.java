@@ -24,7 +24,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * A new or reopened security finding opens or joins a XamPulse SECURITY incident; a resolved one notes it on the
- * incident. Only with {@code xampulse.security.incidents.enabled=true}, only for accounts with XamPulse (an
+ * incident. Newer evidence on an ACTIVE host-rule finding opens or joins one again when its linked incident is no longer
+ * open (EVIDENCE), or when it comes more than {@code SecurityFindingIngestService.HOST_REPEAT_GAP} (60 minutes) after
+ * the previous hit (REPEATED, a new attack); otherwise it stays in the open incident. Only with
+ * {@code xampulse.security.incidents.enabled=true}, only for accounts with XamPulse (an
  * {@code xp_account_config} row), only for ACTIVE findings at or above
  * {@code xampulse.security.incident-min-severity} (HIGH; an invalid value means HIGH).
  *
@@ -105,7 +108,11 @@ public class SecurityIncidentBridge {
                 return; // no XamPulse on this account: Security Center keeps notifying as before
             }
             if (SecurityFindingChangedEvent.CREATED.equals(event.outcome())) {
-                onCreated(accountId, event.findingRowId());
+                onCreated(accountId, event.findingRowId(), false);
+            } else if (SecurityFindingChangedEvent.REPEATED.equals(event.outcome())) {
+                onCreated(accountId, event.findingRowId(), true);
+            } else if (SecurityFindingChangedEvent.EVIDENCE.equals(event.outcome())) {
+                onEvidence(accountId, event.findingRowId());
             } else if (SecurityFindingChangedEvent.RESOLVED.equals(event.outcome())) {
                 onResolved(accountId, event.findingRowId());
             }
@@ -114,9 +121,24 @@ public class SecurityIncidentBridge {
         }
     }
 
-    private void onCreated(Long accountId, Long rowId) {
+    /** Continuous evidence: nothing while the linked incident is open; once it is resolved the finding opens or joins one again. */
+    private void onEvidence(Long accountId, Long rowId) {
         CloudSecurityFinding row = row(accountId, rowId).orElse(null);
-        if (row == null || !CloudSecurityFinding.STATUS_ACTIVE.equals(row.getStatus())
+        if (row == null || (row.getXpIncidentId() != null && incidents.isOpenSecurity(accountId, row.getXpIncidentId()))) {
+            return;
+        }
+        onCreated(accountId, row, false);
+    }
+
+    private void onCreated(Long accountId, Long rowId, boolean newAttack) {
+        CloudSecurityFinding row = row(accountId, rowId).orElse(null);
+        if (row != null) {
+            onCreated(accountId, row, newAttack);
+        }
+    }
+
+    private void onCreated(Long accountId, CloudSecurityFinding row, boolean newAttack) {
+        if (!CloudSecurityFinding.STATUS_ACTIVE.equals(row.getStatus())
                 || !SecuritySeverity.atLeast(row.getSeverity(), minSeverity)) {
             return;
         }
@@ -133,7 +155,7 @@ public class SecurityIncidentBridge {
         Opened opened = tx.execute(status -> {
             IncidentService.SecurityJoin join = incidents.openOrJoinSecurity(accountId,
                     SecuritySeverity.normalize(row.getSeverity()), row.getTitle(), row.getId(), instanceId,
-                    row.getResourceArn(), row.getPrincipal(), text, now);
+                    row.getResourceArn(), row.getPrincipal(), text, now, newAttack);
             Long incidentId = join.incident().getId();
             findings.linkIncident(accountId, row.getId(), incidentId);
             boolean claimed = canEmail && !IncidentService.SecurityJoin.ALREADY_LINKED.equals(join.outcome())

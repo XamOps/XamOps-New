@@ -646,7 +646,25 @@ class SecurityFindingIngestServiceTest {
         assertEquals(1, r.updated);
         assertEquals(1, stored.size());
         assertEquals(T0.plusSeconds(60), stored.get(HOST_ID).getEventTime());
-        assertEquals(1, published(publisher).size(), "an update is not news");
+        assertEquals(java.util.List.of(SecurityFindingChangedEvent.CREATED, SecurityFindingChangedEvent.EVIDENCE),
+                published(publisher).stream().map(SecurityFindingChangedEvent::outcome).toList(),
+                "an update is EVIDENCE: the bridge acts only when the linked incident is no longer open");
+    }
+
+    @Test
+    void newerHostEvidenceMoreThan60MinutesAfterThePreviousHitIsARepeat() {
+        org.springframework.context.ApplicationEventPublisher publisher = publisher();
+        service.ingestHostFinding(account(), hostHit(T0), false);
+        service.ingestHostFinding(account(), hostHit(T0.plus(java.time.Duration.ofMinutes(60))), false);
+        SecurityFindingIngestService.Result r = service.ingestHostFinding(account(),
+                hostHit(T0.plus(java.time.Duration.ofMinutes(121))), false);
+        assertEquals(1, r.updated);
+        assertEquals(1, stored.size(), "still one finding per host, rule and source IP");
+        assertEquals(java.util.List.of(SecurityFindingChangedEvent.CREATED, SecurityFindingChangedEvent.EVIDENCE,
+                        SecurityFindingChangedEvent.REPEATED),
+                published(publisher).stream().map(SecurityFindingChangedEvent::outcome).toList(),
+                "exactly 60 minutes is continuous; 61 is a new attack");
+        assertEquals(java.time.Duration.ofMinutes(60), SecurityFindingIngestService.HOST_REPEAT_GAP);
     }
 
     @Test
@@ -696,9 +714,11 @@ class SecurityFindingIngestServiceTest {
         service.ingestHostFinding(account(), hostHit(T0), false);
         CloudSecurityFinding row = stored.get(HOST_ID);
         row.setStatus(CloudSecurityFinding.STATUS_SUPPRESSED);
-        SecurityFindingIngestService.Result r = service.ingestHostFinding(account(), hostHit(T0.plusSeconds(60)), false);
+        org.springframework.context.ApplicationEventPublisher publisher = publisher();
+        SecurityFindingIngestService.Result r = service.ingestHostFinding(account(), hostHit(T0.plus(java.time.Duration.ofHours(3))), false);
         assertEquals(1, r.updated);
         assertEquals(CloudSecurityFinding.STATUS_SUPPRESSED, row.getStatus());
+        assertTrue(published(publisher).isEmpty(), "a suppressed finding never opens an incident again");
     }
 
     @Test
