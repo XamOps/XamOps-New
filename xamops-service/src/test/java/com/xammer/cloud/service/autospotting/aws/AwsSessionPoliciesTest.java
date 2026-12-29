@@ -70,6 +70,17 @@ class AwsSessionPoliciesTest {
     }
 
     @Test
+    void readModeLetsThePreflightSimulateTheAutoSpottingRoleOfTheSameAccountOnly() {
+        String read = policies.serialize(AwsSessionPolicies.Mode.READ);
+        assertThat(read).contains("arn:aws:iam::111122223333:role/XamOpsAutoSpottingRole*");
+        assertThat(read).doesNotContain("iam::*:role/XamOpsAutoSpottingRole");
+    }
+    @Test
+    void readModeAllowsListStacksForTheStackLookupListing() throws Exception {
+        assertThat(allowedActions(policies.serialize(AwsSessionPolicies.Mode.READ)))
+                .contains("cloudformation:ListStacks");
+    }
+    @Test
     void writeModeAddsTheWriteActionsAndTheThreeDenyStatements() throws Exception {
         String write = policies.serialize(AwsSessionPolicies.Mode.WRITE);
         List<String> actions = allowedActions(write);

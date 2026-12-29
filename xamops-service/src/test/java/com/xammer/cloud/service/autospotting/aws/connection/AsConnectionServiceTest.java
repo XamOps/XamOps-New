@@ -16,6 +16,7 @@ import com.xammer.cloud.service.autospotting.aws.AwsReadOnlyView;
 import com.xammer.cloud.service.autospotting.aws.AwsViewSource;
 import com.xammer.cloud.service.autospotting.aws.events.AwsEventProperties;
 import com.xammer.cloud.service.autospotting.core.AccountDeletionGuard;
+import com.xammer.cloud.service.autospotting.core.AsRoleMissingExit;
 import com.xammer.cloud.service.autospotting.core.AutoSpottingApiException;
 import com.xammer.cloud.service.autospotting.core.AutoSpottingAuthorization;
 import com.xammer.cloud.service.autospotting.core.AutoSpottingAuthorization.ConnectionAction;
@@ -99,6 +100,7 @@ class AsConnectionServiceTest {
     final AutoSpottingAuditWriter audit = mock(AutoSpottingAuditWriter.class);
     final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     final MovableClock clock = new MovableClock();
+    final AsRoleMissingExit roleExit = mock(AsRoleMissingExit.class);
     final ClientUserDetails user = mock(ClientUserDetails.class);
     AwsEventProperties eventProps = new AwsEventProperties(false, true,
             "https://sqs.ap-south-1.amazonaws.com/982534352845/xamops-autospotting-events-uat.fifo", false);
@@ -171,7 +173,7 @@ class AsConnectionServiceTest {
     private void build(AsConnectionProperties properties) {
         service = new AsConnectionService(repo, properties, sts, new AsStackLookup(views), views, reader, resolver,
                 factory, provider, coverage, eventProps, authorization, guard, audit,
-                new AuditRedactor(new com.fasterxml.jackson.databind.ObjectMapper()), events, tm(), clock);
+                new AuditRedactor(new com.fasterxml.jackson.databind.ObjectMapper()), events, tm(), roleExit, clock);
     }
 
     private static PlatformTransactionManager tm() {
@@ -338,6 +340,164 @@ class AsConnectionServiceTest {
         service.createQuickCreate(account, user);
     }
 
+    // ---- live-test defects (AutoSpotting-only connection) ----
+    @Test
+    void d1AStackStillCreatingWithoutOutputsIsFoundByItsName() {
+        pending();
+        stubStack(Stack.builder().stackId(STACK_ID).stackName("XamOps-AutoSpotting-AcmeProd")
+                .stackStatus("CREATE_IN_PROGRESS").build());
+        clock.advance(Duration.ofSeconds(20));
+        AsConnectionDto dto = service.verify(account, user);
+        assertThat(dto.state()).isEqualTo("PENDING");
+        assertThat(dto.failureCode()).isEqualTo("STACK_CREATING");
+    }
+    @Test
+    void d9ARecreatedStackIsFoundByNameWhenTheStoredStackIsDeleted() {
+        FeatureConnection c = connected();
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(clock.now);
+        Stack deleted = Stack.builder().stackId(STACK_ID).stackName("XamOps-AutoSpotting-AcmeProd")
+                .stackStatus("DELETE_COMPLETE").build();
+        Stack recreated = stack("CREATE_COMPLETE", "as-2026.12.1").toBuilder()
+                .stackId(STACK_ID.replace("/abc", "/def")).build();
+        when(cfn.describeStacks(any(DescribeStacksRequest.class))).thenAnswer(inv -> {
+            DescribeStacksRequest r = inv.getArgument(0);
+            Stack hit = STACK_ID.equals(r.stackName()) ? deleted : recreated;
+            return DescribeStacksResponse.builder().stacks(hit).build();
+        });
+        clock.advance(Duration.ofMinutes(15));
+        assertThat(service.verify(account, user).state()).isEqualTo("CONNECTED");
+        assertThat(rows.get(5L).getStackId()).endsWith("/def");
+    }
+    @Test
+    void d4XamOpsOwnExpiredCredentialsAreNotTheCustomersRoleFailing() {
+        connected();
+        when(sts.assumeRole(any(AssumeRoleRequest.class))).thenThrow(AwsServiceException.builder().statusCode(403)
+                .awsErrorDetails(software.amazon.awssdk.awscore.exception.AwsErrorDetails.builder()
+                        .errorCode("ExpiredToken").build()).message("expired").build());
+        clock.advance(Duration.ofMinutes(1));
+        AsConnectionDto dto = service.verify(account, user);
+        assertThat(dto.failureCode()).isEqualTo("PROBE_UNAVAILABLE");
+        assertThat(dto.state()).isEqualTo("CONNECTED");
+        assertThat(rows.get(5L).getConsecutiveFailures()).isZero();
+    }
+    @Test
+    void d7ARotationExternalIdStopsWorkingWhenItsWindowEnds() {
+        FeatureConnection c = connected();
+        String old = c.getExternalId();
+        String next = service.rotate(account, user).newExternalId();
+        when(sts.assumeRole(any(AssumeRoleRequest.class))).thenAnswer(inv -> {
+            AssumeRoleRequest r = inv.getArgument(0);
+            if (next.equals(r.externalId())) {
+                throw AwsServiceException.builder().statusCode(403).message("not authorized").build();
+            }
+            return AssumeRoleResponse.builder().assumedRoleUser(AssumedRoleUser.builder().arn(ASSUMED)
+                    .assumedRoleId("x:xamops-autospotting").build()).build();
+        });
+        clock.advance(Duration.ofHours(1));
+        service.verify(account, user);
+        // a healthy probe inside the window keeps the window
+        assertThat(rows.get(5L).getNextExternalId()).isEqualTo(next);
+        assertThat(rows.get(5L).getPendingExpiresAt()).isNotNull();
+        clock.advance(Duration.ofHours(25));
+        service.verify(account, user);
+        assertThat(rows.get(5L).getNextExternalId()).isNull();
+        assertThat(rows.get(5L).getExternalId()).isEqualTo(old);
+    }
+    // ---- D-8 role-missing exit and D-10 hide-only flag ----
+    @Test
+    void d8EnteringRoleMissingTellsTheOwner() {
+        connected();
+        assumeDenied();
+        for (int i = 0; i < 3; i++) {
+            clock.advance(Duration.ofMinutes(15));
+            service.verify(account, user);
+        }
+        verify(roleExit).noticeRoleMissing(any(), any());
+        verify(roleExit, never()).releaseGroups(any(), any(), any());
+    }
+    @Test
+    void d8AConfirmedExitReleasesTheGroupsFromTheDayTheRoleWentMissing() {
+        connected();
+        FeatureConnection c = rows.get(5L);
+        Instant since = clock.now.minus(Duration.ofDays(3));
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(since);
+        when(roleExit.releaseGroups(any(), any(), any())).thenReturn(2);
+        service.disconnect(account, user, "gone", true);
+        verify(roleExit).releaseGroups(any(), org.mockito.ArgumentMatchers.eq(since), any());
+        verify(roleExit).noticeExit(any(), org.mockito.ArgumentMatchers.eq(since), org.mockito.ArgumentMatchers.eq(2));
+        assertThat(rows.get(5L).getState()).isEqualTo("DISCONNECTED");
+    }
+    @Test
+    void d8TheThirtyDayExpiryReleasesTheGroups() {
+        connected();
+        FeatureConnection c = rows.get(5L);
+        Instant since = clock.now.minus(Duration.ofDays(31));
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(since);
+        service.runHealthPass(ids -> List.of(account), 10);
+        verify(roleExit).releaseGroups(any(), org.mockito.ArgumentMatchers.eq(since), any());
+        verify(roleExit).noticeExit(any(), org.mockito.ArgumentMatchers.eq(since), org.mockito.ArgumentMatchers.anyInt());
+        assertThat(rows.get(5L).getState()).isEqualTo("DISCONNECTED");
+    }
+    @Test
+    void d8AFailedGroupReleaseKeepsTheConnectionRoleMissingForARetry() {
+        connected();
+        FeatureConnection c = rows.get(5L);
+        Instant since = clock.now.minus(Duration.ofDays(31));
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(since);
+        when(roleExit.releaseGroups(any(), any(), any())).thenThrow(new AutoSpottingApiException(
+                org.springframework.http.HttpStatus.CONFLICT, "AS_ONLY_RELEASE_INCOMPLETE", "x"));
+        service.runHealthPass(ids -> List.of(account), 10);
+        assertThat(rows.get(5L).getState()).isEqualTo("ROLE_MISSING");
+        assertThat(rows.get(5L).getRoleMissingSince()).isEqualTo(since);
+        verify(roleExit, never()).noticeExit(any(), any(), org.mockito.ArgumentMatchers.anyInt());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.disconnect(account, user, "gone", true))
+                .isInstanceOf(AutoSpottingApiException.class);
+        assertThat(rows.get(5L).getState()).isEqualTo("ROLE_MISSING");
+    }
+    @Test
+    void d9QuickCreateOnRoleMissingKeepsTheStoredStackName() {
+        FeatureConnection c = connected();
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(clock.now);
+        c.setStackName("my-renamed-stack");
+        service.createQuickCreate(account, user);
+        assertThat(rows.get(5L).getStackName()).isEqualTo("my-renamed-stack");
+    }
+    @Test
+    void d9ARecoveryAfterRoleMissingIsAuditedAsRestoredEvenViaStackUnreadable() {
+        FeatureConnection c = connected();
+        c.setState("STACK_UNREADABLE");
+        c.setRoleMissingSince(clock.now);
+        clock.advance(Duration.ofMinutes(15));
+        service.verify(account, user);
+        assertThat(rows.get(5L).getState()).isEqualTo("CONNECTED");
+        org.mockito.ArgumentCaptor<com.xammer.cloud.service.autospotting.core.audit.AutoSpottingAuditWriter.AuditRecord> e =
+                org.mockito.ArgumentCaptor.forClass(
+                        com.xammer.cloud.service.autospotting.core.audit.AutoSpottingAuditWriter.AuditRecord.class);
+        verify(audit, org.mockito.Mockito.atLeastOnce()).write(e.capture());
+        assertThat(e.getAllValues()).anyMatch(x -> "AS_CONNECTION_RESTORED".equals(x.action()));
+    }
+    @Test
+    void d8AnOrdinaryDisconnectDoesNotReleaseGroups() {
+        connected();
+        service.disconnect(account, user, "bye", false);
+        verify(roleExit, never()).releaseGroups(any(), any(), any());
+    }
+    @Test
+    void d10FlagOffOnlyClosesNewSetupAnExistingConnectionStaysViewableAndDisconnectable() {
+        connected();
+        build(props(false, "*"));
+        assertThat(service.describe(account, user).state()).isEqualTo("CONNECTED");
+        assertThat(service.describe(account, user).available()).isTrue();
+        assertThat(service.verify(account, user).state()).isEqualTo("CONNECTED");
+        assertCode(() -> service.createQuickCreate(account, user), "AS_ONLY_NOT_AVAILABLE");
+        assertThat(service.disconnect(account, user, "bye", false).state()).isEqualTo("DISCONNECTED");
+        assertCode(() -> service.describe(account, user), "AS_ONLY_NOT_AVAILABLE");
+    }
     // ---- probe ----
 
     @Test
