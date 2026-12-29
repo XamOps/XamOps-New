@@ -76,7 +76,7 @@ export default function AccessGraph({ accountId }: { accountId: string }) {
   const zoomBy = (f: number) => { const cy = cyRef.current; if (cy) cy.zoom({ level: cy.zoom() * f, renderedPosition: { x: (cy.width() || 0) / 2, y: (cy.height() || 0) / 2 } }); };
 
   if (status === 'loading') return <Centered>Loading access graph…</Centered>;
-  if (status === 'no-access') return <Centered>You don’t have access to this database’s access graph.</Centered>;
+  if (status === 'no-access') return <Centered>Roles and grants list every database role, so only this XamOps account’s primary user can open them. Ask them to open this view for you.</Centered>;
   if (status === 'error' || !doc) return <ErrorState onRetry={load} />;
   if (doc.nodes.length === 0) return <Centered>No grants collected yet for this datastore.</Centered>;
 
@@ -100,13 +100,13 @@ function DetailPanel({ node, onClose }: { node: SelectedNode; onClose: () => voi
     <div className="absolute top-2 right-2 w-64 max-h-[92%] overflow-y-auto bg-white border border-[rgba(0,0,0,0.12)] rounded-md shadow-sm p-3 text-xs">
       <div className="flex items-center justify-between mb-2">
         <span className="font-semibold text-[rgba(0,0,0,0.85)] truncate">{node.label}</span>
-        <button onClick={onClose} className="text-[rgba(0,0,0,0.4)] hover:text-[rgba(0,0,0,0.7)]">✕</button>
+        <button onClick={onClose} className="text-[rgba(0,0,0,0.55)] hover:text-[rgba(0,0,0,0.7)]">✕</button>
       </div>
-      <div className="text-[rgba(0,0,0,0.5)] uppercase tracking-wide text-[10px] mb-2">{node.kind}</div>
+      <div className="text-[rgba(0,0,0,0.55)] uppercase tracking-wide text-xs mb-2">{node.kind}</div>
       <dl className="space-y-1">
         {detailRows(d).map(([k, v]) => (
           <div key={k} className="flex justify-between gap-2">
-            <dt className="text-[rgba(0,0,0,0.45)]">{k}</dt>
+            <dt className="text-[rgba(0,0,0,0.55)]">{k}</dt>
             <dd className="text-[rgba(0,0,0,0.8)] text-right break-words">{v}</dd>
           </div>
         ))}
@@ -138,9 +138,9 @@ function Toolbar(props: { search: string; setSearch: (s: string) => void; zoomPc
       />
       <div className="flex items-center gap-1">
         <IconBtn onClick={props.onZoomOut} label="−" />
-        <span className="text-[11px] text-[rgba(0,0,0,0.5)] tabular-nums w-10 text-center">{props.zoomPct}%</span>
+        <span className="text-xs text-[rgba(0,0,0,0.55)] tabular-nums w-10 text-center">{props.zoomPct}%</span>
         <IconBtn onClick={props.onZoomIn} label="+" />
-        <button onClick={props.onFit} className="ml-1 px-2 py-1 rounded-md border border-[rgba(0,0,0,0.12)] text-[11px] hover:bg-[rgba(0,0,0,0.03)]">Fit</button>
+        <button onClick={props.onFit} className="ml-1 px-2 py-1 rounded-md border border-[rgba(0,0,0,0.12)] text-xs hover:bg-[rgba(0,0,0,0.03)]">Fit</button>
       </div>
     </div>
   );
@@ -149,10 +149,10 @@ function IconBtn({ onClick, label }: { onClick: () => void; label: string }) {
   return <button onClick={onClick} className="w-6 h-6 rounded-md border border-[rgba(0,0,0,0.12)] text-xs leading-none hover:bg-[rgba(0,0,0,0.03)]">{label}</button>;
 }
 function Banner({ children }: { children: React.ReactNode }) {
-  return <div className="text-[11px] text-[rgba(0,0,0,0.6)] bg-[rgba(0,0,0,0.03)] border border-[rgba(0,0,0,0.08)] rounded-md px-2.5 py-1.5">{children}</div>;
+  return <div className="text-xs text-[rgba(0,0,0,0.6)] bg-[rgba(0,0,0,0.03)] border border-[rgba(0,0,0,0.08)] rounded-md px-2.5 py-1.5">{children}</div>;
 }
 function Centered({ children }: { children: React.ReactNode }) {
-  return <div className="flex items-center justify-center py-16 text-sm text-[rgba(0,0,0,0.5)]">{children}</div>;
+  return <div className="flex items-center justify-center py-16 text-sm text-[rgba(0,0,0,0.55)]">{children}</div>;
 }
 function ErrorState({ onRetry }: { onRetry: () => void }) {
   return (

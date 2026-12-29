@@ -55,11 +55,21 @@ export function fmtAgo(iso: string | undefined, now: number = Date.now()): strin
 }
 
 /** The viewer's time zone as a short label, e.g. "IST" or "GMT+5:30". */
-export function timeZoneLabel(): string {
+/** Zones whose usual short name en-US prints only as a GMT offset. */
+const ZONE_ABBR: Record<string, string> = {
+  'Asia/Kolkata': 'IST', 'Asia/Calcutta': 'IST', 'Asia/Dubai': 'GST', 'Asia/Singapore': 'SGT',
+  'Asia/Tokyo': 'JST', 'Asia/Hong_Kong': 'HKT', 'Asia/Karachi': 'PKT',
+  'Asia/Kathmandu': 'NPT', 'Asia/Colombo': 'IST',
+};
+
+export function timeZoneLabel(timeZone?: string, at: Date = new Date()): string {
   try {
-    const part = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(new Date())
+    const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const part = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short', timeZone: zone }).formatToParts(at)
       .find(p => p.type === 'timeZoneName');
-    return part?.value ?? 'local time';
+    const label = part?.value;
+    if (label && !/^(GMT|UTC)[+-]/.test(label)) return label;
+    return (zone && ZONE_ABBR[zone]) ?? label ?? 'local time';
   } catch {
     return 'local time';
   }

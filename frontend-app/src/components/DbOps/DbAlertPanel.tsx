@@ -43,7 +43,7 @@ export function DbAlertPanel({ alerts }: { alerts: DbHealthAlertDto[] }) {
       >
         <i className="fas fa-bell text-xs" />
         {total > 0 && (
-          <span className={`absolute -top-1 -right-1 min-w-[16px] h-4 flex items-center justify-center rounded-full text-[9px] font-bold text-white px-1 ${critical > 0 ? 'bg-red-500' : 'bg-amber-500'}`}>
+          <span className={`absolute -top-1 -right-1 min-w-[16px] h-4 flex items-center justify-center rounded-full text-xs font-bold text-white px-1 ${critical > 0 ? 'bg-red-500' : 'bg-amber-500'}`}>
             {total}
           </span>
         )}
@@ -52,7 +52,7 @@ export function DbAlertPanel({ alerts }: { alerts: DbHealthAlertDto[] }) {
         <div className="absolute right-0 top-full mt-2 w-96 max-h-[480px] overflow-y-auto inventory-hide-scrollbar z-50 bg-white rounded-xl shadow-lg border border-[rgba(0,0,0,0.1)]">
           <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
             <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">DB Health Alerts</p>
-            <span className="text-[11px] text-gray-400">{total} active</span>
+            <span className="text-xs text-gray-400">{total} active</span>
           </div>
           {alerts.length === 0 ? (
             <div className="px-4 py-8 text-center">
@@ -65,15 +65,15 @@ export function DbAlertPanel({ alerts }: { alerts: DbHealthAlertDto[] }) {
                 <span className={`mt-1 shrink-0 w-2 h-2 rounded-full ${!a.active ? 'bg-gray-400' : a.severity === 'CRITICAL' ? 'bg-red-500' : 'bg-amber-500'}`} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-gray-700 dark:text-gray-300">
+                    <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
                       {typeLabels[a.alertType] ?? a.alertType}
                     </span>
-                    <span className="text-[10px] text-gray-400 shrink-0">{timeAgo(a.triggeredAt)}</span>
+                    <span className="text-xs text-gray-400 shrink-0">{timeAgo(a.triggeredAt)}</span>
                   </div>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 break-words">{a.message}</p>
-                  <p className="text-[10px] font-mono text-gray-400 mt-0.5">{a.instanceId}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 break-words">{a.message}</p>
+                  <p className="text-xs font-mono text-gray-400 mt-0.5">{a.instanceId}</p>
                   {!a.active && a.resolvedAt && (
-                    <p className="text-[10px] text-emerald-500 mt-0.5">
+                    <p className="text-xs text-emerald-500 mt-0.5">
                       <i className="fas fa-check mr-1" />Resolved {timeAgo(a.resolvedAt)}
                     </p>
                   )}

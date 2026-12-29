@@ -6,7 +6,7 @@
  * latency threshold. A row opens a side drawer with the full statement, its numbers, the related
  * findings and a plan command to copy. Nothing runs on the database from here.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@iconify/react';
 import type { AgentQueryStat } from '../../../hooks/useDbOpsData';
 import type { Fix } from '../fixes/dbOpsFixes';
@@ -95,7 +95,7 @@ export function QueriesView({ stats, engine, findings, onOpenFinding, totalQueri
     return (
       <div className="py-14 text-center space-y-1.5">
         <p className="text-sm font-medium text-[rgba(0,0,0,0.6)]">No statement statistics yet</p>
-        <p className="text-[12px] text-[rgba(0,0,0,0.45)] max-w-md mx-auto leading-relaxed">
+        <p className="text-[12px] text-[rgba(0,0,0,0.55)] max-w-md mx-auto leading-relaxed">
           {pg
             ? 'The agent reads pg_stat_statements. Enable the extension (shared_preload_libraries = pg_stat_statements, then CREATE EXTENSION pg_stat_statements) and wait for the next push.'
             : 'The agent reads performance_schema statement digests. Check that performance_schema is ON and wait for the next push.'}
@@ -109,7 +109,7 @@ export function QueriesView({ stats, engine, findings, onOpenFinding, totalQueri
     : '';
   const th = (k: SortKey, label: string, align: 'left' | 'right' = 'right', title?: string) => (
     <th scope="col" aria-sort={sortKey === k ? (sortDir === 'desc' ? 'descending' : 'ascending') : 'none'}
-      className={`px-3 py-2.5 ${align === 'left' ? 'text-left' : 'text-right'} text-[11px] font-semibold text-[rgba(0,0,0,0.5)] whitespace-nowrap`}>
+      className={`px-3 py-2.5 ${align === 'left' ? 'text-left' : 'text-right'} text-xs font-semibold text-[rgba(0,0,0,0.55)] whitespace-nowrap`}>
       <button onClick={() => sortBy(k)} title={title} className="inline-flex items-center gap-1 hover:text-[rgba(0,0,0,0.85)]">
         {label}
         <Icon icon={sortKey === k ? (sortDir === 'desc' ? 'mdi:arrow-down' : 'mdi:arrow-up') : 'mdi:swap-vertical'} width={11}
@@ -130,14 +130,14 @@ export function QueriesView({ stats, engine, findings, onOpenFinding, totalQueri
           <Icon icon="mdi:lock-outline" width={14} className="mt-0.5 shrink-0" />
           <span>
             {hiddenCount} statement{hiddenCount > 1 ? 's' : ''} read "&lt;insufficient privilege&gt;": the agent's database user may not see other users' query text.
-            {pg ? <> Grant it <code className="font-mono text-[11px]">pg_read_all_stats</code>: <code className="font-mono text-[11px]">GRANT pg_read_all_stats TO &lt;agent user&gt;;</code></> : ' Grant it SELECT on performance_schema.'}
+            {pg ? <> Grant it <code className="font-mono text-xs">pg_read_all_stats</code>: <code className="font-mono text-xs">GRANT pg_read_all_stats TO &lt;agent user&gt;;</code></> : ' Grant it SELECT on performance_schema.'}
           </span>
         </div>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative">
-          <Icon icon="mdi:magnify" width={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[rgba(0,0,0,0.35)]" />
+          <Icon icon="mdi:magnify" width={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[rgba(0,0,0,0.55)]" />
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search statements"
             aria-label="Search statements"
             className="h-8 pl-8 pr-3 w-64 rounded-lg border border-[rgba(0,0,0,0.12)] text-[12px] focus:outline-none focus:border-[rgba(0,0,0,0.35)]" />
@@ -160,8 +160,8 @@ export function QueriesView({ stats, engine, findings, onOpenFinding, totalQueri
         <table className="w-full text-[12px]">
           <thead className="border-b border-[rgba(0,0,0,0.06)] bg-[rgba(0,0,0,0.015)]">
             <tr>
-              <th scope="col" className="px-3 py-2.5 text-left text-[11px] font-semibold text-[rgba(0,0,0,0.5)] w-[84px]">Severity</th>
-              <th scope="col" className="px-3 py-2.5 text-left text-[11px] font-semibold text-[rgba(0,0,0,0.5)]">Statement</th>
+              <th scope="col" className="px-3 py-2.5 text-left text-xs font-semibold text-[rgba(0,0,0,0.55)] w-[84px]">Severity</th>
+              <th scope="col" className="px-3 py-2.5 text-left text-xs font-semibold text-[rgba(0,0,0,0.55)]">Statement</th>
               {th('share', 'Share of time', 'left', 'This statement\'s share of total execution time across the listed statements')}
               {th('total', 'Total')}
               {th('calls', 'Calls')}
@@ -169,8 +169,8 @@ export function QueriesView({ stats, engine, findings, onOpenFinding, totalQueri
               {th('max', 'Max')}
               {th('rows', 'Rows/call')}
               {pg
-                ? <th scope="col" className="px-3 py-2.5 text-right text-[11px] font-semibold text-[rgba(0,0,0,0.5)]">Cache hit</th>
-                : <th scope="col" className="px-3 py-2.5 text-right text-[11px] font-semibold text-[rgba(0,0,0,0.5)]">Index</th>}
+                ? <th scope="col" className="px-3 py-2.5 text-right text-xs font-semibold text-[rgba(0,0,0,0.55)]">Cache hit</th>
+                : <th scope="col" className="px-3 py-2.5 text-right text-xs font-semibold text-[rgba(0,0,0,0.55)]">Index</th>}
             </tr>
           </thead>
           <tbody>
@@ -183,9 +183,9 @@ export function QueriesView({ stats, engine, findings, onOpenFinding, totalQueri
                   className="border-b border-[rgba(0,0,0,0.04)] last:border-0 hover:bg-[rgba(0,0,0,0.02)] cursor-pointer focus:outline-none focus:bg-[rgba(0,0,0,0.03)]">
                   <td className="px-3 py-2.5 align-top" title={r.grade.reason}><ImpactLabel impact={r.grade.level} /></td>
                   <td className="px-3 py-2.5 align-top max-w-[420px]">
-                    <span className={`block font-mono text-[11px] truncate ${r.hidden ? 'text-[rgba(0,0,0,0.4)] italic' : 'text-[rgba(0,0,0,0.85)]'}`}>{s.queryDigest}</span>
+                    <span className={`block font-mono text-xs truncate ${r.hidden ? 'text-[rgba(0,0,0,0.55)] italic' : 'text-[rgba(0,0,0,0.85)]'}`}>{s.queryDigest}</span>
                     {findingsFor(s.queryDigest).length > 0 && (
-                      <span className="text-[11px] text-[rgba(0,0,0,0.5)]">{findingsFor(s.queryDigest).length} finding{findingsFor(s.queryDigest).length > 1 ? 's' : ''}</span>
+                      <span className="text-xs text-[rgba(0,0,0,0.55)]">{findingsFor(s.queryDigest).length} finding{findingsFor(s.queryDigest).length > 1 ? 's' : ''}</span>
                     )}
                   </td>
                   <td className="px-3 py-2.5 align-top min-w-[120px]">
@@ -208,13 +208,13 @@ export function QueriesView({ stats, engine, findings, onOpenFinding, totalQueri
               );
             })}
             {shown.length === 0 && (
-              <tr><td colSpan={9} className="px-3 py-8 text-center text-[12px] text-[rgba(0,0,0,0.45)]">No statements match.</td></tr>
+              <tr><td colSpan={9} className="px-3 py-8 text-center text-[12px] text-[rgba(0,0,0,0.55)]">No statements match.</td></tr>
             )}
           </tbody>
         </table>
       </div>
       {pages > 1 && (
-        <div className="flex items-center justify-between text-[11px] text-[rgba(0,0,0,0.5)]">
+        <div className="flex items-center justify-between text-xs text-[rgba(0,0,0,0.55)]">
           <span className="tabular-nums">{pg0 * PAGE + 1}–{Math.min(filtered.length, (pg0 + 1) * PAGE)} of {filtered.length}</span>
           <div className="flex gap-1">
             <button disabled={pg0 === 0} onClick={() => setPage(pg0 - 1)} className="h-7 px-2 rounded border border-[rgba(0,0,0,0.12)] disabled:opacity-30">Previous</button>
@@ -236,6 +236,13 @@ function StatementDrawer({ stat: s, pg, totalSeconds, findings, onOpenFinding, o
   onOpenFinding: (id: string) => void; onClose: () => void;
 }) {
   const [copied, setCopied] = useState<'sql' | 'plan' | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  // Move focus into the drawer when it opens, and give it back to the row that opened it on close.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    return () => { opener?.focus?.(); };
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -250,27 +257,27 @@ function StatementDrawer({ stat: s, pg, totalSeconds, findings, onOpenFinding, o
   };
   const stat = (label: string, value: string) => (
     <div className="px-3 py-2 rounded-lg bg-[rgba(0,0,0,0.025)]">
-      <div className="text-[10px] uppercase tracking-wide text-[rgba(0,0,0,0.45)]">{label}</div>
+      <div className="text-xs uppercase tracking-wide text-[rgba(0,0,0,0.55)]">{label}</div>
       <div className="text-[13px] font-semibold text-[rgba(0,0,0,0.85)] tabular-nums">{value}</div>
     </div>
   );
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Statement details">
-      <button aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/20" />
+      <button aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/20" />
       <aside className="relative w-full max-w-[560px] h-full bg-white shadow-xl border-l border-[rgba(0,0,0,0.08)] overflow-y-auto">
         <div className="sticky top-0 bg-white border-b border-[rgba(0,0,0,0.06)] px-5 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <ImpactLabel impact={grade.level} />
             <span className="text-[12px] text-[rgba(0,0,0,0.55)] truncate">{grade.reason}</span>
           </div>
-          <button onClick={onClose} aria-label="Close" className="p-1 rounded hover:bg-[rgba(0,0,0,0.05)]"><Icon icon="mdi:close" width={16} /></button>
+          <button ref={closeRef} onClick={onClose} aria-label="Close statement details" className="p-1 rounded hover:bg-[rgba(0,0,0,0.05)]"><Icon icon="mdi:close" width={16} /></button>
         </div>
         <div className="px-5 py-4 space-y-5">
           <section className="space-y-2">
             <div className="flex items-center justify-between">
               <h4 className="text-[13px] font-semibold text-[rgba(0,0,0,0.88)]">Statement</h4>
               {!hidden && (
-                <button onClick={() => copy('sql', s.queryDigest)} className="h-7 px-2.5 rounded-md border border-[rgba(0,0,0,0.15)] text-[11px] font-semibold inline-flex items-center gap-1">
+                <button onClick={() => copy('sql', s.queryDigest)} className="h-7 px-2.5 rounded-md border border-[rgba(0,0,0,0.15)] text-xs font-semibold inline-flex items-center gap-1">
                   <Icon icon={copied === 'sql' ? 'mdi:check' : 'mdi:content-copy'} width={12} />{copied === 'sql' ? 'Copied' : 'Copy SQL'}
                 </button>
               )}
@@ -293,7 +300,7 @@ function StatementDrawer({ stat: s, pg, totalSeconds, findings, onOpenFinding, o
           <section className="space-y-2">
             <h4 className="text-[13px] font-semibold text-[rgba(0,0,0,0.88)]">Findings</h4>
             {findings.length === 0
-              ? <p className="text-[12px] text-[rgba(0,0,0,0.5)]">No finding is about this statement.</p>
+              ? <p className="text-[12px] text-[rgba(0,0,0,0.55)]">No finding is about this statement.</p>
               : findings.map(f => (
                 <button key={f.id} onClick={() => onOpenFinding(f.id)}
                   className="w-full text-left px-3 py-2.5 rounded-lg border border-[rgba(0,0,0,0.08)] hover:bg-[rgba(0,0,0,0.02)] flex items-center gap-3">
@@ -306,12 +313,12 @@ function StatementDrawer({ stat: s, pg, totalSeconds, findings, onOpenFinding, o
             <section className="space-y-2">
               <div className="flex items-center justify-between">
                 <h4 className="text-[13px] font-semibold text-[rgba(0,0,0,0.88)]">See the plan</h4>
-                <button onClick={() => copy('plan', plan)} className="h-7 px-2.5 rounded-md border border-[rgba(0,0,0,0.15)] text-[11px] font-semibold inline-flex items-center gap-1">
+                <button onClick={() => copy('plan', plan)} className="h-7 px-2.5 rounded-md border border-[rgba(0,0,0,0.15)] text-xs font-semibold inline-flex items-center gap-1">
                   <Icon icon={copied === 'plan' ? 'mdi:check' : 'mdi:content-copy'} width={12} />{copied === 'plan' ? 'Copied' : 'Copy command'}
                 </button>
               </div>
-              <pre className="bg-[rgba(0,0,0,0.03)] rounded-lg px-4 py-3 text-[11px] leading-relaxed font-mono whitespace-pre-wrap break-words text-[rgba(0,0,0,0.75)]">{plan}</pre>
-              <p className="text-[11px] text-[rgba(0,0,0,0.5)] leading-relaxed">
+              <pre className="bg-[rgba(0,0,0,0.03)] rounded-lg px-4 py-3 text-xs leading-relaxed font-mono whitespace-pre-wrap break-words text-[rgba(0,0,0,0.75)]">{plan}</pre>
+              <p className="text-xs text-[rgba(0,0,0,0.55)] leading-relaxed">
                 Replace {pg ? '$1, $2 …' : 'each ?'} with real values first. ANALYZE runs the statement, so wrap an UPDATE or DELETE in BEGIN; … ROLLBACK;. XamOps does not run plans on your database.
               </p>
             </section>

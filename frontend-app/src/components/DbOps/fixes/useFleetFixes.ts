@@ -60,22 +60,35 @@ export function useFleetFixes({
   const [tableActivity, setTableActivity] = useState<AgentTableActivity[]>([]);
   const [userActivity, setUserActivity] = useState<AgentUserActivity[]>([]);
   const [lockWaits, setLockWaits] = useState<AgentLockWait[]>([]);
+  // False until every request for the current account has settled, so the Fleet list can say
+  // "Checking" instead of a "Healthy" built from no data.
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    // A new account starts empty: never show the previous account's rows while this one loads.
+    setVacuum([]); setIndexUsage([]); setTableActivity([]); setUserActivity([]); setLockWaits([]);
+    setLoaded(false);
     if (!accountId || !enabled) return;
     let live = true;
-    fetchAgentVacuumStats().then(d => live && setVacuum(d));
-    fetchAgentIndexUsage().then(d => live && setIndexUsage(d));
-    fetchAgentTableActivity().then(d => live && setTableActivity(d));
-    fetchAgentUserActivity().then(d => live && setUserActivity(d));
+    const settled = <T,>(p: Promise<T>, set: (v: T) => void) => p.then(d => { if (live) set(d); }, () => undefined);
+    const requests: Promise<unknown>[] = [
+      settled(fetchAgentVacuumStats(), setVacuum),
+      settled(fetchAgentIndexUsage(), setIndexUsage),
+      settled(fetchAgentTableActivity(), setTableActivity),
+      settled(fetchAgentUserActivity(), setUserActivity),
+    ];
     if (cloud === 'aws' && DBOPS_CONSOLE_UI_ENABLED) {
-      fetchConsoleLockWaits(accountId).then(r => live && setLockWaits(r.ok ? (r.data ?? []) : []));
+      requests.push(settled(fetchConsoleLockWaits(accountId), r => setLockWaits(r.ok ? (r.data ?? []) : [])));
     }
+    Promise.all(requests).then(() => { if (live) setLoaded(true); });
     return () => { live = false; };
   }, [accountId, enabled, cloud, fetchAgentVacuumStats, fetchAgentIndexUsage, fetchAgentTableActivity, fetchAgentUserActivity]);
 
   return useMemo(() => {
     const byInstance = new Map<string, Fix[]>();
+    // Rows with something to judge: agent statistics or metrics, or cloud-side security checks.
+    // A row without any of these has not been checked, which is not the same as healthy.
+    const hasData = new Set<string>();
     for (const row of fleetRows(inventory, agentStats)) {
       const match = hostMatcher({ instanceId: row.instanceId, agentHost: row.agentHost, endpoint: row.rdsData?.endpoint });
       // Same rule as the instance view's instanceAgentStats, so both build the same list.
@@ -101,7 +114,8 @@ export function useFleetFixes({
         instanceMetrics: metrics,
       });
       byInstance.set(row.instanceId, fixes);
+      if (metrics || statsFor.length > 0 || security.some(c => c.instanceId === row.instanceId)) hasData.add(row.instanceId);
     }
-    return { byInstance, all: rankFixes(Array.from(byInstance.values()).flat()) };
-  }, [inventory, agentStats, agentInstanceMetrics, security, snapshots, vacuum, indexUsage, tableActivity, userActivity, lockWaits, cloud]);
+    return { byInstance, all: rankFixes(Array.from(byInstance.values()).flat()), hasData, loaded };
+  }, [inventory, agentStats, agentInstanceMetrics, security, snapshots, vacuum, indexUsage, tableActivity, userActivity, lockWaits, cloud, loaded]);
 }

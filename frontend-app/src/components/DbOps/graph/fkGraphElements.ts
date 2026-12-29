@@ -39,6 +39,11 @@ export function buildFkGraphElements(doc: FkGraphDocDto): CyElement[] {
  */
 export function fkSparseMessage(doc: FkGraphDocDto): string | null {
   if (doc.edges.length > 0) return null;
+  // No tables at all means the graph has no data yet (or the feature is off on this server),
+  // not an empty schema: say so rather than "0 foreign keys across 0 tables".
+  if (doc.meta.tableCount === 0) {
+    return 'No table relationships have arrived for this database yet. The table list under Tables and indexes is read separately.';
+  }
   return `This schema declares ${doc.meta.declaredFkCount} foreign key${doc.meta.declaredFkCount === 1 ? '' : 's'} `
     + `across ${doc.meta.tableCount} table${doc.meta.tableCount === 1 ? '' : 's'}; `
     + `relationships that exist only in application code are not shown.`;

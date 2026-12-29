@@ -14,7 +14,7 @@ import { useFleetFixes } from '../components/DbOps/fixes/useFleetFixes';
 import { TopFixes, fixVerdict } from '../components/DbOps/fixes/FixesView';
 import { shownStatus, useFixStatuses } from '../components/DbOps/fixes/fixStatus';
 import type { Fix } from '../components/DbOps/fixes/dbOpsFixes';
-import { timeZoneLabel } from '../components/DbOps/dbOpsRules';
+import { fmtAgo, timeZoneLabel } from '../components/DbOps/dbOpsRules';
 import {
   DBOPS_IDLE_UI_ENABLED, DBOPS_RIGHTSIZING_UI_ENABLED, DBOPS_HEALTH_UI_ENABLED,
 } from '../constants/dbOpsFeatureFlags';
@@ -27,7 +27,7 @@ const fmt$ = (n: number) =>
 /** Neutral pill + colored dot — the house pattern for source/category tags */
 function SourcePill({ source }: { source: 'rds' | 'agent' }) {
   return (
-    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[rgba(0,0,0,0.6)] whitespace-nowrap">
+    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-[rgba(0,0,0,0.08)] text-xs font-medium text-[rgba(0,0,0,0.6)] whitespace-nowrap">
       <span className={`w-1.5 h-1.5 rounded-full ${source === 'rds' ? 'bg-orange-500' : 'bg-violet-500'}`} />
       {source === 'rds' ? 'RDS' : 'Agent'}
     </span>
@@ -57,9 +57,9 @@ function SummaryCards({ s, agentOnlyHosts = 0 }: { s: DbSavingsSummary; agentOnl
     <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1.5 px-4 py-3 mb-5 bg-white border border-[rgba(0,0,0,0.08)] rounded-xl" aria-label="Cost">
       {items.map(c => (
         <span key={c.label} className="inline-flex items-baseline gap-1.5 text-[12px]" title={c.note}>
-          <span className="text-[rgba(0,0,0,0.5)]">{c.label}</span>
+          <span className="text-[rgba(0,0,0,0.55)]">{c.label}</span>
           <span className={`font-semibold tabular-nums ${c.accent ? 'text-[#0b8f5a]' : 'text-[rgba(0,0,0,0.88)]'}`}>{c.value}</span>
-          <span className="text-[11px] text-[rgba(0,0,0,0.4)]">{c.note}</span>
+          <span className="text-xs text-[rgba(0,0,0,0.55)]">{c.note}</span>
         </span>
       ))}
     </div>
@@ -82,7 +82,7 @@ export function qpsSeries(snaps: AgentTimeseriesSnapshot[]): number[] {
 }
 
 function Sparkline({ points, label }: { points: number[]; label: string }) {
-  if (points.length < 2) return <span className="text-[rgba(0,0,0,0.3)]" title="No load history in this range">—</span>;
+  if (points.length < 2) return <span className="text-[rgba(0,0,0,0.55)]" title="No load history in this range">—</span>;
   const w = 88, h = 22;
   const max = Math.max(...points), min = Math.min(...points);
   const span = max - min || 1;
@@ -90,16 +90,17 @@ function Sparkline({ points, label }: { points: number[]; label: string }) {
   return (
     <span className="inline-flex items-center gap-2" title={label}>
       <svg width={w} height={h} role="img" aria-label={label}><polyline points={d} fill="none" stroke="#404040" strokeWidth="1.25" strokeLinejoin="round" /></svg>
-      <span className="text-[11px] text-[rgba(0,0,0,0.6)] tabular-nums whitespace-nowrap">{Math.round(points[points.length - 1]).toLocaleString('en-US')}/s</span>
+      <span className="text-xs text-[rgba(0,0,0,0.6)] tabular-nums whitespace-nowrap">{Math.round(points[points.length - 1]).toLocaleString('en-US')}/s</span>
     </span>
   );
 }
 
 const IMPACT_ORDER = { high: 0, medium: 1, low: 2 } as const;
-const VERDICT_TONE = { red: 'text-red-700', amber: 'text-amber-700', green: 'text-[#0b8f5a]' } as const;
+const VERDICT_TONE = { red: 'text-red-700', amber: 'text-amber-700', green: 'text-[#0b8f5a]', grey: 'text-[rgba(0,0,0,0.6)]' } as const;
 
 function InventoryTab({
   inventory, agentStats, agentInstanceMetrics, metrics, agentTs, rangeHours, onSelect, onRemove, healthSnapshots, healthFilter, openFixesByInstance, onOpenFixes,
+  checkedInstances, fixesLoaded,
 }: {
   inventory: DbInstance[];
   agentStats: AgentQueryStat[];
@@ -113,6 +114,10 @@ function InventoryTab({
   healthFilter: string | null;
   /** Open findings per instance id (the same list as each database's Findings view). */
   openFixesByInstance: Map<string, Fix[]>;
+  /** Databases with data to judge; the others read "No data", not "Healthy". */
+  checkedInstances: Set<string>;
+  /** False while the findings requests are still out. */
+  fixesLoaded: boolean;
   onOpenFixes: (inst: DrawerInstance) => void;
 }) {
   const [search, setSearch] = useState('');
@@ -191,17 +196,17 @@ function InventoryTab({
       <div className="flex items-center gap-1 mb-3" role="tablist" aria-label="Databases">
         {([['on', `Onboarded`, onCount], ['off', `Not onboarded`, offCount]] as const).map(([k, l, n]) => (
           <button key={k} role="tab" aria-selected={shownView === k} onClick={() => setView(k)}
-            className={`h-8 px-3 rounded-md text-[12px] font-semibold ${shownView === k ? 'bg-[rgba(0,0,0,0.06)] text-[rgba(0,0,0,0.88)]' : 'text-[rgba(0,0,0,0.5)] hover:text-[rgba(0,0,0,0.75)]'}`}>
-            {l} <span className="tabular-nums text-[rgba(0,0,0,0.45)] font-medium">{n}</span>
+            className={`h-8 px-3 rounded-md text-[12px] font-semibold ${shownView === k ? 'bg-[rgba(0,0,0,0.06)] text-[rgba(0,0,0,0.88)]' : 'text-[rgba(0,0,0,0.55)] hover:text-[rgba(0,0,0,0.75)]'}`}>
+            {l} <span className="tabular-nums text-[rgba(0,0,0,0.55)] font-medium">{n}</span>
           </button>
         ))}
-        <span className="ml-2 text-[11px] text-[rgba(0,0,0,0.45)]">
+        <span className="ml-2 text-xs text-[rgba(0,0,0,0.55)]">
           {shownView === 'on' ? 'The agent is connected, so load, queries and tables are available.' : 'Found in the account, no agent yet: cost and security only. Open one to connect the agent.'}
         </span>
       </div>
       <div className="flex items-center gap-2 mb-4 flex-wrap">
         <div className="relative flex-1 min-w-[180px] max-w-xs">
-          <Icon icon="mdi:magnify" width={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[rgba(0,0,0,0.35)]" />
+          <Icon icon="mdi:magnify" width={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[rgba(0,0,0,0.55)]" />
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
@@ -213,7 +218,7 @@ function InventoryTab({
         {select(engine, setEngine, 'All engines', engines, 'Engine')}
         {select(source, setSource, 'All sources', ['rds', 'agent'], 'Source')}
         {select(region, setRegion, 'All regions', regions, 'Region')}
-        <span className="text-[11px] text-[rgba(0,0,0,0.45)] tabular-nums">{filtered.length} of {shownView === 'on' ? onCount : offCount}</span>
+        <span className="text-xs text-[rgba(0,0,0,0.55)] tabular-nums">{filtered.length} of {shownView === 'on' ? onCount : offCount}</span>
         <button
           onClick={() => onSelect({ instanceId: '', source: 'agent', engine: 'mysql' })}
           className="ml-auto flex items-center gap-1.5 h-8 px-3.5 bg-[#1BE68B] hover:bg-[#12c574] text-[#04231a] rounded-lg text-[12px] font-semibold transition-colors"
@@ -227,7 +232,7 @@ function InventoryTab({
             <thead>
               <tr className="border-b border-[rgba(0,0,0,0.06)]">
                 {['Database', 'Health', `Load, ${rangeHours >= 168 ? `${Math.round(rangeHours / 24)} d` : `${rangeHours} h`}`, 'Connections', 'Cost/mo', 'Source', 'Region', ''].map(h => (
-                  <th key={h} scope="col" className="text-left px-4 py-2.5 text-[11px] font-semibold text-[rgba(0,0,0,0.45)] uppercase tracking-wider whitespace-nowrap">{h}</th>
+                  <th key={h} scope="col" className="text-left px-4 py-2.5 text-xs font-semibold text-[rgba(0,0,0,0.55)] uppercase tracking-wider whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
@@ -237,14 +242,14 @@ function InventoryTab({
                   <td colSpan={8}>
                     <div className="flex flex-col items-center justify-center py-14 gap-2">
                       <Icon icon="mdi:database-outline" width={22} color="rgba(0,0,0,0.3)" />
-                      <p className="text-sm font-medium text-[rgba(0,0,0,0.5)]">
+                      <p className="text-sm font-medium text-[rgba(0,0,0,0.55)]">
                         {shownView === 'on' && onCount === 0 ? 'No database has the agent yet' : 'No databases match'}
                       </p>
                     </div>
                   </td>
                 </tr>
               ) : filtered.map(({ row, am, open }) => {
-                const v = fixVerdict(open);
+                const v = fixVerdict(open, { checked: checkedInstances.has(row.instanceId), loading: !fixesLoaded });
                 const by = (['high', 'medium', 'low'] as const).map(k => [k, open.filter(f => f.impact === k).length] as const).filter(([, n]) => n > 0);
                 const series = seriesFor(row, am);
                 const qps = series ? qpsSeries(series.snapshots) : [];
@@ -254,28 +259,31 @@ function InventoryTab({
                 const version = row.rdsData?.engineVersion ?? am?.version;
                 return (
                   <tr key={row.instanceId} onClick={() => onSelect(row)}
-                    className="group border-b border-[rgba(0,0,0,0.04)] last:border-0 hover:bg-[rgba(0,0,0,0.02)] cursor-pointer transition-colors">
+                    tabIndex={0}
+                    aria-label={`Open ${row.instanceId}`}
+                    onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelect(row); } }}
+                    className="group border-b border-[rgba(0,0,0,0.04)] last:border-0 hover:bg-[rgba(0,0,0,0.02)] focus-visible:bg-[rgba(0,0,0,0.03)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[rgba(0,0,0,0.6)] cursor-pointer transition-colors">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-[rgba(0,0,0,0.85)] whitespace-nowrap">
                         <span className="group-hover:underline underline-offset-2">{row.instanceId}</span>
-                        {am?.dbName && <span className="ml-1.5 text-[10px] text-[rgba(0,0,0,0.35)] font-normal">({am.dbName})</span>}
+                        {am?.dbName && <span className="ml-1.5 text-xs text-[rgba(0,0,0,0.55)] font-normal">({am.dbName})</span>}
                       </div>
-                      <div className="text-[11px] text-[rgba(0,0,0,0.45)] whitespace-nowrap">
+                      <div className="text-xs text-[rgba(0,0,0,0.55)] whitespace-nowrap">
                         {[row.engine, version].filter(Boolean).join(' ')}{(row.rdsData?.instanceClass ?? am?.ec2InstanceType) ? ` · ${row.rdsData?.instanceClass ?? am?.ec2InstanceType}` : ''}
                       </div>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap" onClick={e => e.stopPropagation()}>
                       <button onClick={() => onOpenFixes(row)} title={`${v.word}: ${v.detail}`} className="text-left hover:underline underline-offset-2">
                         <span className={`block text-[12px] font-semibold ${VERDICT_TONE[v.tone]}`}>{v.word}</span>
-                        <span className="block text-[11px] text-[rgba(0,0,0,0.5)]">
-                          {by.length ? by.map(([k, n]) => `${n} ${k}`).join(' · ') : 'No open findings'}
+                        <span className="block text-xs text-[rgba(0,0,0,0.55)]">
+                          {by.length ? by.map(([k, n]) => `${n} ${k}`).join(' · ') : v.tone === 'grey' ? v.detail : 'No open findings'}
                         </span>
                       </button>
                     </td>
                     <td className="px-4 py-3">
                       {am || series
                         ? <Sparkline points={qps} label={`Queries per second, ${qps.length} points`} />
-                        : <span className="text-[11px] text-[rgba(0,0,0,0.4)]">{cw ? `CPU ${Math.round(cw.avgCpuPercent)}% avg` : '—'}</span>}
+                        : <span className="text-xs text-[rgba(0,0,0,0.55)]">{cw ? `CPU ${Math.round(cw.avgCpuPercent)}% avg` : '—'}</span>}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       {ratio !== undefined ? (
@@ -289,14 +297,14 @@ function InventoryTab({
                         </span>
                       ) : cw ? (
                         <span className="text-[12px] text-[rgba(0,0,0,0.6)] tabular-nums" title="CloudWatch average over 7 days; the limit needs the agent">{Math.round(cw.avgConnections)} avg</span>
-                      ) : <span className="text-[rgba(0,0,0,0.3)]">—</span>}
+                      ) : <span className="text-[rgba(0,0,0,0.55)]">—</span>}
                     </td>
                     <td className="px-4 py-3 font-semibold text-[rgba(0,0,0,0.85)] whitespace-nowrap tabular-nums"
                       title={(row.rdsData?.estimatedMonthlyCost ?? 0) > 0 ? 'RDS list price estimate' : 'EC2 host list price estimate'}>
-                      {cost !== undefined ? fmt$(cost) : <span className="text-[rgba(0,0,0,0.3)] font-normal">—</span>}
+                      {cost !== undefined ? fmt$(cost) : <span className="text-[rgba(0,0,0,0.55)] font-normal">—</span>}
                     </td>
                     <td className="px-4 py-3"><SourcePill source={row.source} /></td>
-                    <td className="px-4 py-3 text-[12px] text-[rgba(0,0,0,0.6)] whitespace-nowrap">{regionOf(row, am) || <span className="text-[rgba(0,0,0,0.3)]">—</span>}</td>
+                    <td className="px-4 py-3 text-[12px] text-[rgba(0,0,0,0.6)] whitespace-nowrap">{regionOf(row, am) || <span className="text-[rgba(0,0,0,0.55)]">—</span>}</td>
                     <td className="px-3 py-3" onClick={e => e.stopPropagation()}>
                       {row.source === 'rds' && (
                         <button
@@ -307,7 +315,7 @@ function InventoryTab({
                             onRemove();
                             setRemoving(null);
                           }}
-                          className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-[rgba(0,0,0,0.35)] hover:text-red-500 hover:bg-red-50 transition-all disabled:opacity-40"
+                          className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-[rgba(0,0,0,0.55)] hover:text-red-500 hover:bg-red-50 transition-all disabled:opacity-40"
                         >
                           {removing === row.instanceId
                             ? <i className="fas fa-spinner fa-spin text-xs" />
@@ -367,7 +375,7 @@ function HealthSummaryCard({ snapshots, onFilter }: {
   const warning = snapshots.filter(s => s.status === 'warning').length;
   const healthy = snapshots.filter(s => s.status === 'healthy').length;
   if (snapshots.length === 0) return null;
-  const pill = 'flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[rgba(0,0,0,0.1)] hover:border-[rgba(0,0,0,0.3)] text-[11px] font-medium text-[rgba(0,0,0,0.65)] transition-colors';
+  const pill = 'flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[rgba(0,0,0,0.1)] hover:border-[rgba(0,0,0,0.3)] text-xs font-medium text-[rgba(0,0,0,0.65)] transition-colors';
   return (
     <div className="flex items-center gap-2 mb-4 flex-wrap">
       {critical > 0 && (
@@ -466,7 +474,7 @@ const DataOpsPage: React.FC = () => {
           {/* ── Back ── */}
           <button
             onClick={() => { setSelectedInstance(null); setInstanceHealth(null); }}
-            className="flex items-center gap-1.5 h-8 px-3 rounded-md text-[11px] font-medium
+            className="flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium
               bg-white border border-[rgba(0,0,0,0.1)] text-[rgba(0,0,0,0.55)]
               hover:text-[rgba(0,0,0,0.88)] hover:border-[rgba(0,0,0,0.25)] transition-colors"
           >
@@ -481,16 +489,16 @@ const DataOpsPage: React.FC = () => {
               width={13}
               color="rgba(0,0,0,0.45)"
             />
-            <span className="text-[11px] text-[rgba(0,0,0,0.6)] font-medium">{engine}</span>
+            <span className="text-xs text-[rgba(0,0,0,0.6)] font-medium">{engine}</span>
             <SourcePill source={selectedInstance.source} />
             {rd?.status && (
-              <span className="flex items-center gap-1 text-[11px] font-medium text-[#0b8f5a]">
+              <span className="flex items-center gap-1 text-xs font-medium text-[#0b8f5a]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#1BE68B]" />
                 {rd.status}
               </span>
             )}
             {DBOPS_IDLE_UI_ENABLED && instanceIdle && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600">
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-600">
                 <Icon icon="mdi:moon-waning-crescent" width={11} />Idle
               </span>
             )}
@@ -520,13 +528,13 @@ const DataOpsPage: React.FC = () => {
                   />
                 </svg>
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <span className={`text-[9px] font-bold leading-none tabular-nums
+                  <span className={`text-xs font-bold leading-none tabular-nums
                     ${h.status === 'healthy' ? 'text-emerald-700'
                       : h.status === 'warning' ? 'text-amber-700'
                         : 'text-red-700'}`}>{h.score}</span>
                 </div>
               </div>
-              <span className={`text-[11px] font-semibold
+              <span className={`text-xs font-semibold
                 ${h.status === 'healthy' ? 'text-emerald-700'
                   : h.status === 'warning' ? 'text-amber-700'
                     : 'text-red-700'}`}>
@@ -539,7 +547,7 @@ const DataOpsPage: React.FC = () => {
           {h && h.issues.length > 0 && (
             <div className="hidden md:flex items-center gap-1.5">
               {h.issues.slice(0, 2).map((issue, i) => (
-                <span key={i} className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-[10px] font-medium
+                <span key={i} className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-xs font-medium
                   ${h.status === 'critical'
                     ? 'bg-white border-red-200 text-red-600'
                     : 'bg-white border-amber-200 text-amber-600'}`}>
@@ -548,7 +556,7 @@ const DataOpsPage: React.FC = () => {
                 </span>
               ))}
               {h.issues.length > 2 && (
-                <span className="text-[10px] text-[rgba(0,0,0,0.35)] font-medium">
+                <span className="text-xs text-[rgba(0,0,0,0.55)] font-medium">
                   +{h.issues.length - 2}
                 </span>
               )}
@@ -556,17 +564,17 @@ const DataOpsPage: React.FC = () => {
           )}
 
           {/* ── Meta strip (class · region · cost) ── */}
-          <div className="hidden lg:flex items-center gap-1.5 text-[11px] text-[rgba(0,0,0,0.45)] font-medium">
+          <div className="hidden lg:flex items-center gap-1.5 text-xs text-[rgba(0,0,0,0.55)] font-medium">
             {rd?.instanceClass && (
               <span className="flex items-center gap-1">
-                <Icon icon="mdi:chip" width={11} className="inline text-[rgba(0,0,0,0.3)]" />{rd.instanceClass}
+                <Icon icon="mdi:chip" width={11} className="inline text-[rgba(0,0,0,0.55)]" />{rd.instanceClass}
               </span>
             )}
             {rd?.region && (
               <>
                 <span className="text-[rgba(0,0,0,0.2)]">·</span>
                 <span className="flex items-center gap-1">
-                  <Icon icon="mdi:map-marker-outline" width={11} className="inline text-[rgba(0,0,0,0.3)]" />{rd.region}
+                  <Icon icon="mdi:map-marker-outline" width={11} className="inline text-[rgba(0,0,0,0.55)]" />{rd.region}
                 </span>
               </>
             )}
@@ -591,7 +599,7 @@ const DataOpsPage: React.FC = () => {
                 setCopiedEndpoint(true);
                 setTimeout(() => setCopiedEndpoint(false), 2000);
               }}
-              className={`flex items-center gap-1.5 h-8 px-3 rounded-md text-[11px] font-medium transition-colors
+              className={`flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium transition-colors
                 ${copiedEndpoint
                   ? 'bg-emerald-50 border border-emerald-200 text-[#0b8f5a]'
                   : 'bg-white border border-[rgba(0,0,0,0.1)] text-[rgba(0,0,0,0.6)] hover:border-[rgba(0,0,0,0.25)] hover:text-[rgba(0,0,0,0.88)]'}`}
@@ -610,7 +618,16 @@ const DataOpsPage: React.FC = () => {
               bg-white border border-[rgba(0,0,0,0.1)] text-[rgba(0,0,0,0.55)]
               hover:text-[rgba(0,0,0,0.88)] hover:border-[rgba(0,0,0,0.25)]
               transition-colors disabled:opacity-40"
-            title={`Last updated: ${lastRefreshed.toLocaleTimeString()}`}
+            title={(() => {
+              // Say when the agent last read the database, not when this page loaded.
+              const read = agentInstanceMetrics
+                .map(m => m.collectedAt).filter(Boolean)
+                .sort().pop();
+              return read
+                ? `Refresh. Agent data read ${fmtAgo(read)} (${new Date(read).toLocaleString()}); page checked ${lastRefreshed.toLocaleTimeString()}.`
+                : `Refresh. No agent data yet; page checked ${lastRefreshed.toLocaleTimeString()}.`;
+            })()}
+            aria-label="Refresh database data"
           >
             <Icon icon="mdi:refresh" width={14} className={loading ? 'animate-spin' : ''} />
           </button>
@@ -621,7 +638,7 @@ const DataOpsPage: React.FC = () => {
       setInstanceHealth(null);
       setActions(
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[rgba(0,0,0,0.1)] text-[rgba(0,0,0,0.55)] text-[11px] font-medium">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[rgba(0,0,0,0.1)] text-[rgba(0,0,0,0.55)] text-xs font-medium">
             <Icon icon="mdi:flask-outline" width={12} />
             Beta
           </span>
@@ -638,7 +655,7 @@ const DataOpsPage: React.FC = () => {
       );
     }
     return () => clearActions();
-  }, [setActions, clearActions, selectedInstance, accountId, summary, loading, refresh, idle, instanceHealth, copiedEndpoint, lastRefreshed]);
+  }, [setActions, clearActions, selectedInstance, accountId, summary, loading, refresh, idle, instanceHealth, copiedEndpoint, lastRefreshed, agentInstanceMetrics]);
 
   return (
     <main className="flex-1 flex flex-col min-h-screen">
@@ -651,7 +668,7 @@ const DataOpsPage: React.FC = () => {
               <Icon icon="mdi:database-outline" width={26} color="rgba(0,0,0,0.35)" />
             </div>
             <h3 className="text-[15px] font-semibold text-[rgba(0,0,0,0.88)] mb-2">Select an AWS Account</h3>
-            <p className="text-sm text-[rgba(0,0,0,0.5)] max-w-sm mx-auto leading-relaxed">
+            <p className="text-sm text-[rgba(0,0,0,0.55)] max-w-sm mx-auto leading-relaxed">
               Choose an AWS account from the sidebar to view database cost optimisation data.
             </p>
           </div>
@@ -694,6 +711,7 @@ const DataOpsPage: React.FC = () => {
                 fetchAgentIndexUsage={fetchAgentIndexUsage}
                 fetchAgentTableActivity={fetchAgentTableActivity}
                 onConnected={async (inst) => { await refresh(); openInstance(inst); }}
+                onAgentRemoved={async () => { setSelectedInstance(null); setInstanceHealth(null); await refresh(); }}
                 onHealthChange={handleHealthChange}
                 initialTab={drawerTarget.tab}
                 initialFixId={drawerTarget.fixId}
@@ -738,7 +756,7 @@ const DataOpsPage: React.FC = () => {
                             </button>
                           ))}
                         </div>
-                        <span className="text-[12px] text-[rgba(0,0,0,0.5)] whitespace-nowrap">{rangeLong(rangeHours)} · {timeZoneLabel()}</span>
+                        <span className="text-[12px] text-[rgba(0,0,0,0.55)] whitespace-nowrap">{rangeLong(rangeHours)} · {timeZoneLabel()}</span>
                       </div>
                     </div>
                     {combinedSummary && <SummaryCards s={combinedSummary} agentOnlyHosts={agentOnlyHosts.size} />}
@@ -754,7 +772,7 @@ const DataOpsPage: React.FC = () => {
                       const high = openFleetFixes.filter(f => f.impact === 'high').length;
                       const dbs = new Set(openFleetFixes.filter(f => f.impact === 'high').map(f => f.instanceId)).size;
                       return (
-                        <span className={`text-[12px] font-medium ${high ? 'text-red-700' : 'text-[rgba(0,0,0,0.5)]'}`}>
+                        <span className={`text-[12px] font-medium ${high ? 'text-red-700' : 'text-[rgba(0,0,0,0.55)]'}`}>
                           {openFleetFixes.length} open{high ? ` · ${high} high impact on ${dbs} database${dbs > 1 ? 's' : ''}` : ''}
                         </span>
                       );
@@ -771,7 +789,8 @@ const DataOpsPage: React.FC = () => {
               <InventoryTab inventory={inventory} agentStats={agentQueryStats} agentInstanceMetrics={agentInstanceMetrics}
                 metrics={metrics} agentTs={fleetTs} rangeHours={rangeHours}
                 onSelect={inst => openInstance(inst)} onRemove={refresh} healthSnapshots={healthSnapshots} healthFilter={healthFilter}
-                openFixesByInstance={openFixesByInstance} onOpenFixes={inst => openInstance(inst, 'fixes')} />
+                openFixesByInstance={openFixesByInstance} onOpenFixes={inst => openInstance(inst, 'fixes')}
+                checkedInstances={fleetFixes.hasData} fixesLoaded={fleetFixes.loaded} />
             </motion.div>
           )}
         </AnimatePresence>

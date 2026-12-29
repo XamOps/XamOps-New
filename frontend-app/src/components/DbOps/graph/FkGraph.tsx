@@ -90,7 +90,7 @@ export default function FkGraph({ accountId }: { accountId: string }) {
   const zoomBy = (f: number) => { const cy = cyRef.current; if (cy) cy.zoom({ level: cy.zoom() * f, renderedPosition: { x: (cy.width() || 0) / 2, y: (cy.height() || 0) / 2 } }); };
 
   if (status === 'loading') return <Centered>Loading table graph…</Centered>;
-  if (status === 'no-access') return <Centered>You don’t have access to this database’s table graph.</Centered>;
+  if (status === 'no-access') return <Centered>Your XamOps role can’t open the table graph for this account. Ask an account admin to give you access to DBOps for it.</Centered>;
   if (status === 'error' || !doc) return <ErrorState onRetry={load} />;
 
   const sparse = fkSparseMessage(doc);
@@ -108,14 +108,14 @@ export default function FkGraph({ accountId }: { accountId: string }) {
         </select>
         <div className="flex items-center gap-1">
           <IconBtn onClick={() => zoomBy(0.83)} label="−" />
-          <span className="text-[11px] text-[rgba(0,0,0,0.5)] tabular-nums w-10 text-center">{zoomPct}%</span>
+          <span className="text-xs text-[rgba(0,0,0,0.55)] tabular-nums w-10 text-center">{zoomPct}%</span>
           <IconBtn onClick={() => zoomBy(1.2)} label="+" />
-          <button onClick={fit} className="ml-1 px-2 py-1 rounded-md border border-[rgba(0,0,0,0.12)] text-[11px] hover:bg-[rgba(0,0,0,0.03)]">Fit</button>
+          <button onClick={fit} className="ml-1 px-2 py-1 rounded-md border border-[rgba(0,0,0,0.12)] text-xs hover:bg-[rgba(0,0,0,0.03)]">Fit</button>
         </div>
       </div>
       {hidden && <Banner>{hidden}</Banner>}
       {sparse && <Banner>{sparse}</Banner>}
-      <button disabled className="self-start text-[11px] text-[rgba(0,0,0,0.35)] border border-dashed border-[rgba(0,0,0,0.12)] rounded-md px-2 py-1 cursor-not-allowed">
+      <button disabled className="self-start text-xs text-[rgba(0,0,0,0.55)] border border-dashed border-[rgba(0,0,0,0.12)] rounded-md px-2 py-1 cursor-not-allowed">
         Add query-usage edges (coming later)
       </button>
       <div className="relative border border-[rgba(0,0,0,0.08)] rounded-md" style={{ height: 460 }}>
@@ -133,9 +133,9 @@ function DetailPanel({ node, doc, onClose }: { node: FkNode; doc: FkGraphDocDto;
     <div className="absolute top-2 right-2 w-64 max-h-[92%] overflow-y-auto bg-white border border-[rgba(0,0,0,0.12)] rounded-md shadow-sm p-3 text-xs">
       <div className="flex items-center justify-between mb-2">
         <span className="font-semibold text-[rgba(0,0,0,0.85)] truncate">{node.schema}.{node.table}</span>
-        <button onClick={onClose} className="text-[rgba(0,0,0,0.4)] hover:text-[rgba(0,0,0,0.7)]">✕</button>
+        <button onClick={onClose} className="text-[rgba(0,0,0,0.55)] hover:text-[rgba(0,0,0,0.7)]">✕</button>
       </div>
-      {node.boundary && <div className="text-[10px] text-amber-700 mb-2">Boundary — outside the current selection</div>}
+      {node.boundary && <div className="text-xs text-amber-700 mb-2">Boundary — outside the current selection</div>}
       <dl className="space-y-1">
         <Row k="Size" v={humanBytes(node.sizeBytes)} />
         <Row k="Rows (est.)" v={node.rowEstimate.toLocaleString()} />
@@ -145,10 +145,10 @@ function DetailPanel({ node, doc, onClose }: { node: FkNode; doc: FkGraphDocDto;
       </dl>
       {outbound.length > 0 && (
         <div className="mt-2">
-          <div className="text-[10px] uppercase tracking-wide text-[rgba(0,0,0,0.4)] mb-1">References</div>
+          <div className="text-xs uppercase tracking-wide text-[rgba(0,0,0,0.55)] mb-1">References</div>
           {outbound.map((e) => (
-            <div key={e.id} className="text-[11px] text-[rgba(0,0,0,0.65)] break-words">
-              → {e.target.split('.')[1]} <span className="text-[rgba(0,0,0,0.4)]">({e.columns.join(', ')}{e.onDelete ? `, ON DELETE ${e.onDelete}` : ''})</span>
+            <div key={e.id} className="text-xs text-[rgba(0,0,0,0.65)] break-words">
+              → {e.target.split('.')[1]} <span className="text-[rgba(0,0,0,0.55)]">({e.columns.join(', ')}{e.onDelete ? `, ON DELETE ${e.onDelete}` : ''})</span>
             </div>
           ))}
         </div>
@@ -160,7 +160,7 @@ function DetailPanel({ node, doc, onClose }: { node: FkNode; doc: FkGraphDocDto;
 function Row({ k, v }: { k: string; v: string }) {
   return (
     <div className="flex justify-between gap-2">
-      <dt className="text-[rgba(0,0,0,0.45)]">{k}</dt>
+      <dt className="text-[rgba(0,0,0,0.55)]">{k}</dt>
       <dd className="text-[rgba(0,0,0,0.8)] text-right break-words">{v}</dd>
     </div>
   );
@@ -169,10 +169,10 @@ function IconBtn({ onClick, label }: { onClick: () => void; label: string }) {
   return <button onClick={onClick} className="w-6 h-6 rounded-md border border-[rgba(0,0,0,0.12)] text-xs leading-none hover:bg-[rgba(0,0,0,0.03)]">{label}</button>;
 }
 function Banner({ children }: { children: React.ReactNode }) {
-  return <div className="text-[11px] text-[rgba(0,0,0,0.6)] bg-[rgba(0,0,0,0.03)] border border-[rgba(0,0,0,0.08)] rounded-md px-2.5 py-1.5">{children}</div>;
+  return <div className="text-xs text-[rgba(0,0,0,0.6)] bg-[rgba(0,0,0,0.03)] border border-[rgba(0,0,0,0.08)] rounded-md px-2.5 py-1.5">{children}</div>;
 }
 function Centered({ children }: { children: React.ReactNode }) {
-  return <div className="flex items-center justify-center py-16 text-sm text-[rgba(0,0,0,0.5)]">{children}</div>;
+  return <div className="flex items-center justify-center py-16 text-sm text-[rgba(0,0,0,0.55)]">{children}</div>;
 }
 function ErrorState({ onRetry }: { onRetry: () => void }) {
   return (
