@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 
 const responses = new Map<string, { status: number; body: unknown }>();
@@ -82,116 +83,146 @@ beforeEach(() => {
   responses.set('/rules', { status: 200, body: RULES });
 });
 
-// The tab list fills in on a second render pass (react-aria collections), so wait for the tab.
+const BASE = '/aiops/agent-observability';
+const renderAt = (path = `${BASE}/workflows`) => render(
+  <MemoryRouter initialEntries={[path]}>
+    <Routes><Route path={`${BASE}/*`} element={<AgentObservabilityTab />} /></Routes>
+  </MemoryRouter>,
+);
 // The row of a table cell by its text.
 const row = (name: string) => screen.getByText(name, { selector: 'p' }).closest('tr')!;
-const openView = async (name: string) => userEvent.click(await screen.findByRole('tab', { name: new RegExp(name) }));
+const openPage = async (name: string) => userEvent.click(await screen.findByRole('link', { name }));
 
-describe('AgentObservabilityTab', () => {
-  it('shows agents for the default 30-day window, excluding older runs', async () => {
-    render(<AgentObservabilityTab />);
-    expect(await screen.findByText('sre_agent_useast')).toBeInTheDocument();
-    expect(screen.queryByText('old_agent')).not.toBeInTheDocument();
-    expect(screen.getByText('50.0%')).toBeInTheDocument();
+describe('Agent Observability console', () => {
+  it('lists the console pages in Kytte order, and no Alerting or Settings', async () => {
+    renderAt(BASE);
+    const nav = await screen.findByRole('complementary', { name: 'Agent Observability' });
+    const names = within(nav).getAllByRole('link').map(a => a.textContent);
+    expect(names).toEqual(['Home', 'Workflows', 'Executions', 'Analytics', 'Issues', 'Detectors', 'Clustering', 'Remediation']);
+    expect(screen.getByText(/improve your/)).toBeInTheDocument();
+    expect(screen.getByText('Worth knowing')).toBeInTheDocument();
   });
 
-  it('drills from an agent into its failure patterns, read from the failed run steps', async () => {
-    render(<AgentObservabilityTab />);
+  it('shows agents for the default 30-day window, excluding older runs', async () => {
+    renderAt();
+    expect(await screen.findByText('sre_agent_useast')).toBeInTheDocument();
+    expect(screen.queryByText('old_agent')).not.toBeInTheDocument();
+    expect(within(row('sre_agent_useast')).getByText('50%')).toBeInTheDocument();
+  });
+
+  it('prefers Kytte\'s own agent figures when the proxy reaches them', async () => {
+    responses.set('/upstream/v2/workflows/agents', { status: 200, body: { agents: [
+      { agent: 'strands|sre_agent_useast', label: 'sre_agent_useast', framework: 'strands', runs: 35, successful_count: 35, failed_count: 0, success_rate: 100, routes: 1, top_workflow: 'Strands Agents', last_seen_at: iso(36e5), avg_duration_seconds: 12.7 },
+    ] } });
+    renderAt();
+    const r = (await screen.findByText('sre_agent_useast')).closest('tr')!;
+    expect(within(r).getByText('100%')).toBeInTheDocument();
+    expect(within(r).getByText('35')).toBeInTheDocument();
+    expect(vi.mocked(apiFetch).mock.calls.map(c => String(c[0]))).toContainEqual(expect.stringMatching(/\/upstream\/v2\/workflows\/agents\?hours=720&limit=200&offset=0/));
+  });
+
+  it('opens a workflow and reads its failure patterns from the failed runs\' steps', async () => {
+    renderAt();
     fireEvent.click(await screen.findByText('sre_agent_useast'));
-    expect(await screen.findByText(/ClientError/)).toBeInTheDocument();
+    expect(await screen.findByText('ClientError')).toBeInTheDocument();
     expect(screen.getByText('check_ec2_health')).toBeInTheDocument();
     expect(screen.getByText('InvalidInstanceID.Malformed')).toBeInTheDocument();
+    expect(screen.getByText('still failed', { exact: false })).toBeInTheDocument();
   });
 
   it('lists executions with completion and runtime errors, and opens one on the timeline', async () => {
-    render(<AgentObservabilityTab />);
+    renderAt();
     await screen.findByText('sre_agent_useast');
-    await openView('Executions');
-    const row = (await screen.findByText('Check EC2 health')).closest('tr')!;
-    expect(within(row).getByText('Failed')).toBeInTheDocument();
-    expect(within(row).getByText('2 errors')).toBeInTheDocument();
-    fireEvent.click(row);
-    expect(await screen.findByText('Timeline')).toBeInTheDocument();
-    fireEvent.click(screen.getAllByText('check_ec2_health')[0]);
+    await openPage('Executions');
+    const r = (await screen.findByText('Check EC2 health')).closest('tr')!;
+    expect(within(r).getByText('Failed')).toBeInTheDocument();
+    expect(within(r).getByText('2 errors')).toBeInTheDocument();
+    fireEvent.click(r);
+    expect(await screen.findByRole('tab', { name: 'Timeline' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByText('check_ec2_health'));
     expect(await screen.findByText('ClientError')).toBeInTheDocument();
     fireEvent.click(screen.getByText('model'));
     expect(await screen.findByText(/The instance id is malformed/)).toBeInTheDocument();
   });
 
+  it('searches executions from the Home ask box', async () => {
+    renderAt(BASE);
+    await userEvent.type(await screen.findByLabelText("Search your agents' runs"), 'EC2{enter}');
+    expect(await screen.findByText('Check EC2 health')).toBeInTheDocument();
+    expect(screen.queryByText('Why is checkout slow?')).not.toBeInTheDocument();
+  });
+
   it('shows issues with fix states and opens the detail from the issue endpoint', async () => {
-    render(<AgentObservabilityTab />);
-    await screen.findByText('sre_agent_useast');
-    await openView('Issues');
+    renderAt(`${BASE}/issues`);
     const pii = (await screen.findByText('Sensitive data revealed in a reply')).closest('tr')!;
     expect(within(pii).getByText('Needs your call')).toBeInTheDocument();
     const runtime = screen.getByText('Step failed at runtime').closest('tr')!;
     expect(within(runtime).getByText('Learning')).toBeInTheDocument();
     fireEvent.click(runtime);
-    expect(await screen.findByText('Handle the failure in that step.')).toBeInTheDocument();
+    expect(await screen.findByText(/Handle the failure in that step\./)).toBeInTheDocument();
+    expect(screen.getByText('How XamOps detects it')).toBeInTheDocument();
   });
 
-  it('lists detectors and shows the unclassified fallback when Kytte has no clusters', async () => {
-    render(<AgentObservabilityTab />);
-    await screen.findByText('sre_agent_useast');
-    await openView('Detectors');
-    const det = (await screen.findByText('Catches', { selector: 'th' })).closest('table')!;
-    expect(within(det).getAllByText('Rule detector').length).toBeGreaterThan(0);
-    expect(within(det).getAllByText('Live').length).toBeGreaterThan(0);
-    await openView('Clustering');
-    expect(await screen.findByText('Kytte is still grouping your requests')).toBeInTheDocument();
-    expect(screen.getByText('Unclassified')).toBeInTheDocument();
+  it('narrows issues with a fix: token in the search box', async () => {
+    renderAt(`${BASE}/issues`);
+    await screen.findByText('Sensitive data revealed in a reply');
+    await userEvent.type(screen.getByPlaceholderText('Search issues... try fix:ready'), 'fix:needs-you');
+    expect(screen.getByText('Sensitive data revealed in a reply')).toBeInTheDocument();
+    expect(screen.queryByText('Step failed at runtime')).not.toBeInTheDocument();
   });
 
-  it('lists the whole detector catalogue, not only the detectors attached to an issue', async () => {
-    render(<AgentObservabilityTab />);
-    await screen.findByText('sre_agent_useast');
-    await openView('Detectors');
-    const table = (await screen.findByText('Prompt repeats a block verbatim')).closest('table')!;
+  it('lists the whole detector catalogue with Kytte\'s status labels', async () => {
+    renderAt(`${BASE}/detectors`);
+    const table = (await screen.findByText('Prompt repeats a block verbatim', { selector: 'p' })).closest('table')!;
     for (const name of ['Efficiency Judge', 'Customer Outcome Judge', 'Step failed at runtime', 'Retry storm on a failing tool']) {
       expect(within(table).getByText(name, { selector: 'p' })).toBeInTheDocument();
     }
-    expect(screen.getByText('5 of 5')).toBeInTheDocument();
-    // 5 detectors, of which one judge is off and one rule is suspended.
-    expect(screen.getByText('3 of 5')).toBeInTheDocument();
-    expect(within(row('Customer Outcome Judge')).getByText('Off')).toBeInTheDocument();
-    expect(within(row('Retry storm on a failing tool')).getByText('Suspended')).toBeInTheDocument();
+    expect(within(row('Customer Outcome Judge')).getByText('Retired')).toBeInTheDocument();
+    expect(within(row('Retry storm on a failing tool')).getByText('Paused')).toBeInTheDocument();
     expect(within(row('Step failed at runtime')).getByText('Live')).toBeInTheDocument();
-    expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument();
+    expect(screen.getByText('5 detectors')).toBeInTheDocument();
   });
 
-  it('filters the catalogue by type and category, and opens a detector for its details', async () => {
-    render(<AgentObservabilityTab />);
-    await screen.findByText('sre_agent_useast');
-    await openView('Detectors');
-    await screen.findByText('Prompt repeats a block verbatim');
+  it('filters detectors by type and category, and opens one for its definition', async () => {
+    renderAt(`${BASE}/detectors`);
+    await screen.findByText('Prompt repeats a block verbatim', { selector: 'p' });
     await userEvent.selectOptions(screen.getByLabelText('Type'), 'judge');
-    expect(screen.queryByText('Step failed at runtime')).not.toBeInTheDocument();
-    expect(screen.getByText('Efficiency Judge')).toBeInTheDocument();
+    expect(screen.queryByText('Step failed at runtime', { selector: 'p' })).not.toBeInTheDocument();
+    expect(screen.getByText('Efficiency Judge', { selector: 'p' })).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Type'), 'any');
     await userEvent.selectOptions(screen.getByLabelText('Category'), 'cost');
-    expect(screen.getByText('Prompt repeats a block verbatim')).toBeInTheDocument();
-    expect(screen.queryByText('Efficiency Judge')).not.toBeInTheDocument();
+    expect(screen.getByText('Prompt repeats a block verbatim', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.queryByText('Efficiency Judge', { selector: 'p' })).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Category'), 'any');
     await userEvent.click(row('Step failed at runtime'));
-    expect(await screen.findByText(/Handle the failure in that step\./)).toBeInTheDocument();
-    expect(screen.getByText(/Calls needed 20/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Open the issue it raises' }));
-    expect(await screen.findByText('Handle the failure in that step.', { selector: 'p' })).toBeInTheDocument();
+    expect(await screen.findByText('Handle the failure in that step.')).toBeInTheDocument();
+    expect(screen.getByText('Calls needed')).toBeInTheDocument();
+    expect(screen.getByText('How it runs')).toBeInTheDocument();
   });
 
   it('falls back to the detectors attached to issues, and says so, when the catalogue cannot load', async () => {
     responses.set('/judges', { status: 502, body: { error: 'kytte_unreachable' } });
-    render(<AgentObservabilityTab />);
-    await screen.findByText('sre_agent_useast');
-    await openView('Detectors');
-    expect(await screen.findByText(/could not be loaded/)).toBeInTheDocument();
+    renderAt(`${BASE}/detectors`);
+    expect(await screen.findByText(/full catalogue did not load/)).toBeInTheDocument();
     expect(screen.getAllByText('Step failed at runtime').length).toBeGreaterThan(0);
     expect(screen.queryByText('Prompt repeats a block verbatim')).not.toBeInTheDocument();
   });
 
+  it('shows the unclassified fallback when Kytte has no clusters', async () => {
+    renderAt(`${BASE}/clustering`);
+    expect(await screen.findByText('Grouping your requests')).toBeInTheDocument();
+    expect(screen.getByText('Unclassified')).toBeInTheDocument();
+  });
+
+  it('lists the code change an issue waits on under Remediation', async () => {
+    renderAt(`${BASE}/remediation`);
+    expect(await screen.findByText('Needs a code change from you')).toBeInTheDocument();
+    expect(screen.getByText('Sensitive data revealed in a reply')).toBeInTheDocument();
+  });
+
   it('sends the accounts selected in the dropdown with every Kytte call', async () => {
     sessionStorage.setItem('selectedAccountIds', JSON.stringify(['605134457560', '111111111111']));
-    render(<AgentObservabilityTab />);
+    renderAt();
     await screen.findByText('sre_agent_useast');
     const urls = vi.mocked(apiFetch).mock.calls.map(c => String(c[0]));
     expect(urls.length).toBeGreaterThan(0);
@@ -200,20 +231,20 @@ describe('AgentObservabilityTab', () => {
   });
 
   it('sends no account parameter when nothing is selected', async () => {
-    render(<AgentObservabilityTab />);
+    renderAt();
     await screen.findByText('sre_agent_useast');
     for (const c of vi.mocked(apiFetch).mock.calls) expect(String(c[0])).not.toContain('accountIds');
   });
 
   it('tells a non-admin the data is restricted', async () => {
     responses.set('/traces?', { status: 403, body: null });
-    render(<AgentObservabilityTab />);
+    renderAt();
     expect(await screen.findByText('Restricted')).toBeInTheDocument();
   });
 
   it('says when the key is missing on the server', async () => {
     responses.set('/traces?', { status: 503, body: { error: 'kytte_not_configured' } });
-    render(<AgentObservabilityTab />);
+    renderAt();
     await waitFor(() => expect(screen.getByText('Kytte is not configured')).toBeInTheDocument());
   });
 });

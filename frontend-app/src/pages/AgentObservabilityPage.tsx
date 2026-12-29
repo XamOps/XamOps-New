@@ -7,7 +7,7 @@ import AgentObservabilityTab from '../components/AIOps/AgentObservabilityTab';
  */
 const AgentObservabilityPage: React.FC = () => (
   <main className="flex-1 flex flex-col min-h-screen bg-white">
-    <div className="flex-1 p-6">
+    <div className="flex-1 p-4">
       <AgentObservabilityTab />
     </div>
   </main>

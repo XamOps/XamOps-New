@@ -1,5 +1,6 @@
 package com.xammer.cloud.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -112,6 +113,26 @@ public class KytteController {
         return forward("/v2/request-types/clusters?view=" + view + "&window=" + window);
     }
 
+    /**
+     * Any other Kytte read the console needs, from the fixed list in {@link KytteUpstream}: the path
+     * after /upstream is Kytte's own (for example /upstream/v2/workflows/agents?hours=720). Paths not
+     * on the list are a 404 here, and only listed query parameters are passed on.
+     */
+    @GetMapping("/upstream/**")
+    public ResponseEntity<String> upstream(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        int at = uri.indexOf("/upstream/");
+        String path = at < 0 ? null : uri.substring(at + "/upstream".length());
+        if (!KytteUpstream.allowed(path)) {
+            return ResponseEntity.notFound().build();
+        }
+        String query = KytteUpstream.query(request.getParameterMap());
+        if (query == null) {
+            return ResponseEntity.badRequest().build();
+        }
+        return forward(path + query);
+    }
+
     private ResponseEntity<String> forward(String path) {
         if (apiKey.isBlank()) {
             return ResponseEntity.status(503).contentType(MediaType.APPLICATION_JSON)
@@ -119,6 +140,8 @@ public class KytteController {
         }
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(apiKey);
+        // Kytte's API reference names X-API-Key; the console's earlier calls used the bearer header.
+        headers.set("X-API-Key", apiKey);
         headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON));
         try {
             ResponseEntity<String> upstream = http.exchange(baseUrl + path, HttpMethod.GET,

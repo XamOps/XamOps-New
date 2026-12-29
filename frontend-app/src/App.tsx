@@ -612,7 +612,7 @@ const AppContent: React.FC = () => {
                             <Route path="/cicd-pipelines" element={<CICDPipelinesPage />} />
                             <Route path="/sonarqube" element={<SonarQubePage />} />
                             <Route path="/aiops" element={<AIOpsPage />} />
-                            <Route path="/aiops/agent-observability" element={<AgentObservabilityPage />} />
+                            <Route path="/aiops/agent-observability/*" element={<AgentObservabilityPage />} />
                             <Route path="/dataops" element={<DataOpsPage />} />
                             <Route path="/gcp-dataops" element={<GcpDataOpsPage />} />
                             <Route path="/azure-dataops" element={<AzureDataOpsPage />} />
