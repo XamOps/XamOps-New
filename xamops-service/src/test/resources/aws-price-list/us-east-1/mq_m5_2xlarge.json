@@ -1,0 +1,247 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "RabbitMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.2xlarge",
+    "licenseModel": "No license required",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "16",
+    "operation": "CreateBroker:0001",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "USE1-RabbitMQ-Single-InstanceUsage:mq.m5.2xl",
+    "vcpu": "8"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "KHWECZGM9556B64K"
+  },
+  "terms": {
+   "OnDemand": {
+    "KHWECZGM9556B64K.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KHWECZGM9556B64K.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "single-instance mq.m5.2xlarge hour (or partial hour) running RabbitMQ in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.1520000000"
+       },
+       "rateCode": "KHWECZGM9556B64K.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "KHWECZGM9556B64K",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.2xlarge",
+    "licenseModel": "No license required",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "16",
+    "operation": "CreateBroker:0001",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "USE1-Single-AZUsage:mq.m5.2xl",
+    "vcpu": "8"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "ME7QKN5DXTTWDZVR"
+  },
+  "terms": {
+   "OnDemand": {
+    "ME7QKN5DXTTWDZVR.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ME7QKN5DXTTWDZVR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "single-instance mq.m5.2xlarge hour (or partial hour) running ActiveMQ in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.1520000000"
+       },
+       "rateCode": "ME7QKN5DXTTWDZVR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ME7QKN5DXTTWDZVR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "RabbitMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Multi-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.2xlarge",
+    "licenseModel": "No license required",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "48",
+    "operation": "CreateBroker:0001",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "USE1-RabbitMQ-3-InstanceUsage:mq.m5.2xl",
+    "vcpu": "8"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "RXB9RXU55DCN4BFT"
+  },
+  "terms": {
+   "OnDemand": {
+    "RXB9RXU55DCN4BFT.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RXB9RXU55DCN4BFT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "3-node cluster mq.m5.2xlarge hour (or partial hour) running RabbitMQ in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.4560000000"
+       },
+       "rateCode": "RXB9RXU55DCN4BFT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "RXB9RXU55DCN4BFT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Multi-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.2xlarge",
+    "licenseModel": "No license required",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "16",
+    "operation": "CreateBroker:0001",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "USE1-Multi-AZUsage:mq.m5.2xl",
+    "vcpu": "8"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "SMTW8Q7EA2PWW2H2"
+  },
+  "terms": {
+   "OnDemand": {
+    "SMTW8Q7EA2PWW2H2.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SMTW8Q7EA2PWW2H2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "active-standby mq.m5.2xlarge hour (or partial hour) running ActiveMQ in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.3040000000"
+       },
+       "rateCode": "SMTW8Q7EA2PWW2H2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "SMTW8Q7EA2PWW2H2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "Yes",
+    "deploymentOption": "Multi-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.2xlarge",
+    "licenseModel": "No license required",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "16",
+    "operation": "ActiveMQ-CRDR",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "USE1-Multi-AZUsage:mq.m5.2xl",
+    "vcpu": "8"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "TDGX6TCFZUTNNJU6"
+  },
+  "terms": {
+   "OnDemand": {
+    "TDGX6TCFZUTNNJU6.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TDGX6TCFZUTNNJU6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Cross-region data replication for ActiveMQ broker mq.m5.2xl hour (or partial hour) in US East (N.Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "TDGX6TCFZUTNNJU6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "TDGX6TCFZUTNNJU6",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

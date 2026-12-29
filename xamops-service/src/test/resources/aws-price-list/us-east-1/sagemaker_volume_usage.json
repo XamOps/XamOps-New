@@ -1,0 +1,372 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "125 mb/sec",
+    "operation": "CreateVolume-Gp3",
+    "platoclassificationtype": "studio:volumeusage",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "USE1-Studio:VolumeUsage.gp3",
+    "volumeType": "general purpose-studio"
+   },
+   "productFamily": "Storage",
+   "sku": "4C29WKKQYXYHGPK4"
+  },
+  "terms": {
+   "OnDemand": {
+    "4C29WKKQYXYHGPK4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4C29WKKQYXYHGPK4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.112 per GB-Mo of provisioned ML storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1120000000"
+       },
+       "rateCode": "4C29WKKQYXYHGPK4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "4C29WKKQYXYHGPK4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Host:VolumeUsage",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "USE1-Host:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Hosting"
+   },
+   "productFamily": "Storage",
+   "sku": "4NYGFZJW6GNFGM9C"
+  },
+  "terms": {
+   "OnDemand": {
+    "4NYGFZJW6GNFGM9C.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4NYGFZJW6GNFGM9C.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.14 per GB-Mo of Endpoint ML storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1400000000"
+       },
+       "rateCode": "4NYGFZJW6GNFGM9C.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "4NYGFZJW6GNFGM9C",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Train:VolumeUsage",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "USE1-Train:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Training"
+   },
+   "productFamily": "Storage",
+   "sku": "5SQ6HDMJ2VYK8B8Q"
+  },
+  "terms": {
+   "OnDemand": {
+    "5SQ6HDMJ2VYK8B8Q.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5SQ6HDMJ2VYK8B8Q.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.14 per GB-Mo of Training Job ML storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1400000000"
+       },
+       "rateCode": "5SQ6HDMJ2VYK8B8Q.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "5SQ6HDMJ2VYK8B8Q",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Processing_DW:VolumeUsage",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "USE1-Processing_DW:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Processing_DW"
+   },
+   "productFamily": "Storage",
+   "sku": "A3MAWEE789NSG46C"
+  },
+  "terms": {
+   "OnDemand": {
+    "A3MAWEE789NSG46C.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "A3MAWEE789NSG46C.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.125 per GB-Mo of Data Wrangler ML storage in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1250000000"
+       },
+       "rateCode": "A3MAWEE789NSG46C.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "A3MAWEE789NSG46C",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Train:VolumeUsage",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "USE1-Cluster:VolumeUsage.gp2",
+    "volumeType": "General Purpose"
+   },
+   "productFamily": "Storage",
+   "sku": "ESJJ83NZTBRSYYKP"
+  },
+  "terms": {
+   "OnDemand": {
+    "ESJJ83NZTBRSYYKP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ESJJ83NZTBRSYYKP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.14 per GB-Mo of Cluster storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1400000000"
+       },
+       "rateCode": "ESJJ83NZTBRSYYKP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "ESJJ83NZTBRSYYKP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Processing:VolumeUsage",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "USE1-Processing:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Processing"
+   },
+   "productFamily": "Storage",
+   "sku": "H5PGQ5CQKFRVCK44"
+  },
+  "terms": {
+   "OnDemand": {
+    "H5PGQ5CQKFRVCK44.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "H5PGQ5CQKFRVCK44.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.100 per GB-Mo of Processing ML storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "H5PGQ5CQKFRVCK44.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "H5PGQ5CQKFRVCK44",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "TrainDebugFreeTier:VolumeUsage",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "USE1-TrainDebugFreeTier:VolumeUsage.gp2",
+    "volumeType": "General Purpose-TrainDebugFreeTier"
+   },
+   "productFamily": "Storage",
+   "sku": "M9U4Z2SZ4RY8A8DJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "M9U4Z2SZ4RY8A8DJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M9U4Z2SZ4RY8A8DJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 for SageMaker Debugger Built-in Rule Volume",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "M9U4Z2SZ4RY8A8DJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "M9U4Z2SZ4RY8A8DJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "UnifiedStudio",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "125 mb/sec",
+    "operation": "CreateVolume-Gp3",
+    "platoclassificationtype": "studio:volumeusage",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "USE1-UnifiedStudio:VolumeUsage.gp3",
+    "volumeType": "UnifiedStudio:VolumeUsage"
+   },
+   "productFamily": "Storage",
+   "sku": "M9VATAWX74GMRB8P"
+  },
+  "terms": {
+   "OnDemand": {
+    "M9VATAWX74GMRB8P.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M9VATAWX74GMRB8P.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.112 per GB per Month for UnifiedStudio:VolumeUsage.gp3 in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1120000000"
+       },
+       "rateCode": "M9VATAWX74GMRB8P.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "M9VATAWX74GMRB8P",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Notebk:VolumeUsage",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "USE1-Notebk:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Notebook"
+   },
+   "productFamily": "Storage",
+   "sku": "MM4XVUQHGWZY6H46"
+  },
+  "terms": {
+   "OnDemand": {
+    "MM4XVUQHGWZY6H46.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MM4XVUQHGWZY6H46.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.14 per GB-Mo of Notebook Instance ML storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1400000000"
+       },
+       "rateCode": "MM4XVUQHGWZY6H46.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "MM4XVUQHGWZY6H46",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,82 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "AWSClientVPN",
+    "groupDescription": "Hourly charge for Client VPN connections",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "ClientVPNConnections",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "USE1-ClientVPN-ConnectionHours"
+   },
+   "productFamily": null,
+   "sku": "FBSC9FB2KXJ38ZUZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "FBSC9FB2KXJ38ZUZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FBSC9FB2KXJ38ZUZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per Client VPN Connection Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "FBSC9FB2KXJ38ZUZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "FBSC9FB2KXJ38ZUZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "AWSClientVPN",
+    "groupDescription": "Hourly charge for Client VPN Endpoints",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "ClientVPNEndpoints",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "USE1-ClientVPN-EndpointHours"
+   },
+   "productFamily": null,
+   "sku": "JJTHUHDDR6A6AMZ2"
+  },
+  "terms": {
+   "OnDemand": {
+    "JJTHUHDDR6A6AMZ2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JJTHUHDDR6A6AMZ2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1 per Client VPN Endpoint Association Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "JJTHUHDDR6A6AMZ2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "JJTHUHDDR6A6AMZ2",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

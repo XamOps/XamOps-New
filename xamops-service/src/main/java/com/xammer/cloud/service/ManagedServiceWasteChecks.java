@@ -122,7 +122,7 @@ final class ManagedServiceWasteChecks {
     static final int RESERVATION_WINDOW_DAYS = 14;
     static final int RESERVATION_MIN_DAYS = 13;
 
-    private static final int DAY_SECONDS = 86_400;
+    static final int DAY_SECONDS = 86_400;
 
     /** EMR applications that do their work outside YARN, so {@code IsIdle} reads 1 while they serve. */
     private static final Set<String> NON_YARN_EMR_APPLICATIONS = Set.of("hbase", "presto", "prestosql", "trino",
@@ -1255,7 +1255,7 @@ final class ManagedServiceWasteChecks {
 
     // ── shared ──────────────────────────────────────────────────────────────────────
 
-    private static WastedResource finding(String id, String name, String type, String region, MonthlyCost cost,
+    static WastedResource finding(String id, String name, String type, String region, MonthlyCost cost,
                                           String reason) {
         double monthly = cost.value();
         return OptimizationService.wasteWithRate(id, name, type, region, monthly, monthly, reason).advisory();
@@ -1342,10 +1342,33 @@ final class ManagedServiceWasteChecks {
         Map<String, List<Double>> run(CloudWatchClient cw, Instant start, Instant end) {
             return queries.isEmpty() ? Map.of() : OptimizationService.batchGetMetrics(cw, queries, start, end);
         }
+
+        /**
+         * The UTC days on which each series has a data point, for when coverage is the union of several
+         * series (a WorkSpace reports {@code Available} on some days and {@code Stopped} on others).
+         */
+        Map<String, Set<java.time.LocalDate>> runDays(CloudWatchClient cw, Instant start, Instant end) {
+            Map<String, Set<java.time.LocalDate>> out = new HashMap<>();
+            for (int i = 0; i < queries.size(); i += 500) {
+                List<MetricDataQuery> chunk = queries.subList(i, Math.min(i + 500, queries.size()));
+                String token = null;
+                int pages = 0;
+                do {
+                    var response = cw.getMetricData(software.amazon.awssdk.services.cloudwatch.model.GetMetricDataRequest
+                            .builder().startTime(start).endTime(end).metricDataQueries(chunk).nextToken(token).build());
+                    response.metricDataResults().forEach(r -> {
+                        Set<java.time.LocalDate> days = out.computeIfAbsent(r.id(), k -> new java.util.HashSet<>());
+                        r.timestamps().forEach(t -> days.add(java.time.LocalDate.ofInstant(t, java.time.ZoneOffset.UTC)));
+                    });
+                    token = response.nextToken();
+                } while (notBlank(token) && ++pages < 20);
+            }
+            return out;
+        }
     }
 
     /** Every series of {@code metricName} (all names when null) in the namespace with recent data. */
-    private static List<Metric> listMetrics(CloudWatchClient cw, String namespace, String metricName) {
+    static List<Metric> listMetrics(CloudWatchClient cw, String namespace, String metricName) {
         ListMetricsRequest.Builder request = ListMetricsRequest.builder().namespace(namespace);
         if (metricName != null) {
             request.metricName(metricName);
@@ -1355,7 +1378,7 @@ final class ManagedServiceWasteChecks {
         return out;
     }
 
-    private static Map<String, List<Metric>> byDimension(Collection<Metric> metrics, String dimension) {
+    static Map<String, List<Metric>> byDimension(Collection<Metric> metrics, String dimension) {
         Map<String, List<Metric>> out = new LinkedHashMap<>();
         for (Metric m : metrics) {
             String value = dimension(m, dimension);
@@ -1366,7 +1389,7 @@ final class ManagedServiceWasteChecks {
         return out;
     }
 
-    private static String dimension(Metric m, String name) {
+    static String dimension(Metric m, String name) {
         return m.dimensions().stream().filter(d -> name.equals(d.name())).map(Dimension::value).findFirst().orElse(null);
     }
 
@@ -1374,11 +1397,11 @@ final class ManagedServiceWasteChecks {
         return daily != null && daily.size() >= minDays;
     }
 
-    private static boolean anyCovered(Map<String, List<Double>> data, List<String> ids, int minDays) {
+    static boolean anyCovered(Map<String, List<Double>> data, List<String> ids, int minDays) {
         return ids != null && ids.stream().anyMatch(id -> covered(data.get(id), minDays));
     }
 
-    private static boolean allCovered(Map<String, List<Double>> data, List<String> ids, int minDays) {
+    static boolean allCovered(Map<String, List<Double>> data, List<String> ids, int minDays) {
         return ids != null && !ids.isEmpty() && ids.stream().allMatch(id -> covered(data.get(id), minDays));
     }
 
@@ -1386,11 +1409,11 @@ final class ManagedServiceWasteChecks {
         return values != null && values.stream().anyMatch(v -> v != null && v > threshold);
     }
 
-    private static boolean anyAbove(Map<String, List<Double>> data, List<String> ids, double threshold) {
+    static boolean anyAbove(Map<String, List<Double>> data, List<String> ids, double threshold) {
         return ids != null && ids.stream().anyMatch(id -> anyAbove(data.get(id), threshold));
     }
 
-    private static boolean olderThan(Instant created, Instant start) {
+    static boolean olderThan(Instant created, Instant start) {
         return created != null && created.isBefore(start);
     }
 
@@ -1406,16 +1429,16 @@ final class ManagedServiceWasteChecks {
         }
     }
 
-    private static String nameTag(List<software.amazon.awssdk.services.ec2.model.Tag> tags, String fallback) {
+    static String nameTag(List<software.amazon.awssdk.services.ec2.model.Tag> tags, String fallback) {
         return tags.stream().filter(t -> "Name".equals(t.key()) && notBlank(t.value()))
                 .map(software.amazon.awssdk.services.ec2.model.Tag::value).findFirst().orElse(fallback);
     }
 
-    private static boolean notBlank(String s) {
+    static boolean notBlank(String s) {
         return s != null && !s.isBlank();
     }
 
-    private static int n(Integer value) {
+    static int n(Integer value) {
         return value == null ? 0 : value;
     }
 }

@@ -1,0 +1,53 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "Lightsail unused static IP",
+    "groupDescription": "Number of unused Lightsail static IP hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "usagetype": "EU-UnusedStaticIP"
+   },
+   "productFamily": "Lightsail Networking",
+   "sku": "7BHMTQCG3VYCM7NA"
+  },
+  "terms": {
+   "OnDemand": {
+    "7BHMTQCG3VYCM7NA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7BHMTQCG3VYCM7NA.JRTCKXETXF.8EEUB22XNJ": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 / hour of Static IP address not attached to an instance (first hour free)",
+       "endRange": "1",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "7BHMTQCG3VYCM7NA.JRTCKXETXF.8EEUB22XNJ",
+       "unit": "Hrs"
+      },
+      "7BHMTQCG3VYCM7NA.JRTCKXETXF.JTU8TKNAMW": {
+       "appliesTo": [],
+       "beginRange": "1",
+       "description": "$0.005 / hour of Static IP address not attached to an instance",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0050000000"
+       },
+       "rateCode": "7BHMTQCG3VYCM7NA.JRTCKXETXF.JTU8TKNAMW",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "7BHMTQCG3VYCM7NA",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,713 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "RStudio:RSessionGateway",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-RSessionGateway",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "RStudio:RSessionGateway",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-RStudio:RSessionGateway-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "3RETWBNVEVY4MA5W"
+  },
+  "terms": {
+   "OnDemand": {
+    "3RETWBNVEVY4MA5W.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3RETWBNVEVY4MA5W.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per RStudio:RSessionGateway ml.t3.medium hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "3RETWBNVEVY4MA5W.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "3RETWBNVEVY4MA5W",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Notebook",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Notebook",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Low to Moderate",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "None",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Notebook",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Notebk:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "3TQK9JP4RR8T8UMP"
+  },
+  "terms": {
+   "OnDemand": {
+    "3TQK9JP4RR8T8UMP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3TQK9JP4RR8T8UMP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per Notebook ml.t3.medium hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "3TQK9JP4RR8T8UMP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "3TQK9JP4RR8T8UMP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "RStudio:RServer",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-RServer",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "RStudio:RServer",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-RStudio:RServer-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "5RS2AGCC7YUDSPPB"
+  },
+  "terms": {
+   "OnDemand": {
+    "5RS2AGCC7YUDSPPB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5RS2AGCC7YUDSPPB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 per RStudio:RServer ml.t3.medium hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "5RS2AGCC7YUDSPPB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "5RS2AGCC7YUDSPPB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Studio-Notebook",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Notebook",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "N/A",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "None",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Notebook",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Studio:KernelGateway-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "65JMX6QZMMTHVGXJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "65JMX6QZMMTHVGXJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "65JMX6QZMMTHVGXJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per Studio-Notebook ml.t3.medium hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "65JMX6QZMMTHVGXJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "65JMX6QZMMTHVGXJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Training-Debug-Free-Tier",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-TrainDebugFreeTier",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Low to Moderate",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "None",
+    "platoinstancename": "t3",
+    "platoinstancetype": "TrainDebugFreeTier",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-TrainDebugFreeTier:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "CBG79BK7QR32EPW9"
+  },
+  "terms": {
+   "OnDemand": {
+    "CBG79BK7QR32EPW9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CBG79BK7QR32EPW9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 for SageMaker Debugger Built-in Rule Instance",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "CBG79BK7QR32EPW9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CBG79BK7QR32EPW9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "RStudio:RSession",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-RSession",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "RStudio:RSession",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-RStudio:RSession-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "DKQ6JC44U57BAD82"
+  },
+  "terms": {
+   "OnDemand": {
+    "DKQ6JC44U57BAD82.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DKQ6JC44U57BAD82.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per RStudio:RSession ml.t3.medium hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "DKQ6JC44U57BAD82.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "DKQ6JC44U57BAD82",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "component": "Cluster",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Cluster",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "up to 5 gbps",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Cluster",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Cluster:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "KDBB7HE5FR4YFMWN"
+  },
+  "terms": {
+   "OnDemand": {
+    "KDBB7HE5FR4YFMWN.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KDBB7HE5FR4YFMWN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.05 per Hrs for Cluster:ml.t3.medium in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "KDBB7HE5FR4YFMWN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "KDBB7HE5FR4YFMWN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "studio-codeeditor",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "studio-codeeditor",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Studio:CodeEditor-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "KM3X72NJ65GBKDSM"
+  },
+  "terms": {
+   "OnDemand": {
+    "KM3X72NJ65GBKDSM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KM3X72NJ65GBKDSM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per CodeEditor ml.t3.medium hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "KM3X72NJ65GBKDSM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "KM3X72NJ65GBKDSM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Hosting",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Hosting",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Hosting",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Host:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "M95WWMB8VND6RJSK"
+  },
+  "terms": {
+   "OnDemand": {
+    "M95WWMB8VND6RJSK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M95WWMB8VND6RJSK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.04992 per hour for Hosting ml.t3.medium in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0499200000"
+       },
+       "rateCode": "M95WWMB8VND6RJSK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "M95WWMB8VND6RJSK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "studio-jupyterlab",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Studio-JupyterLab",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Studio:JupyterLab-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "MGM7A97J7ZBEV2RU"
+  },
+  "terms": {
+   "OnDemand": {
+    "MGM7A97J7ZBEV2RU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MGM7A97J7ZBEV2RU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per JupyterLab ml.t3.medium hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "MGM7A97J7ZBEV2RU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "MGM7A97J7ZBEV2RU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Processing",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Processing",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Low to Moderate",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "None",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Processing",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Processing:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "PKCBR4462JK8YVN4"
+  },
+  "terms": {
+   "OnDemand": {
+    "PKCBR4462JK8YVN4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PKCBR4462JK8YVN4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per Processing ml.t3.medium hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "PKCBR4462JK8YVN4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PKCBR4462JK8YVN4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "AsyncInf",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-asyncinf",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "AsyncInf",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-AsyncInf:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "TJ5K93RCTA9GVJHK"
+  },
+  "terms": {
+   "OnDemand": {
+    "TJ5K93RCTA9GVJHK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TJ5K93RCTA9GVJHK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.04992 per hour for AsyncInf ml.t3.medium in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0499200000"
+       },
+       "rateCode": "TJ5K93RCTA9GVJHK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "TJ5K93RCTA9GVJHK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "component": "Cluster-Reserved",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Cluster",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "up to 5 gbps",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Cluster-Reserved",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Cluster:ml.t3.medium-Reserved",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "VP4HCWKX955DZH6N"
+  },
+  "terms": {
+   "OnDemand": {
+    "VP4HCWKX955DZH6N.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VP4HCWKX955DZH6N.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.05 per Hrs for Cluster:ml.t3.medium-Reserved in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "VP4HCWKX955DZH6N.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "VP4HCWKX955DZH6N",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

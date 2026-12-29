@@ -1,0 +1,3213 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "125",
+    "usagetype": "EU-Storage.SSD.125"
+   },
+   "productFamily": "Storage",
+   "sku": "27GK7ZDQDYEV9KJR"
+  },
+  "terms": {
+   "OnDemand": {
+    "27GK7ZDQDYEV9KJR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "27GK7ZDQDYEV9KJR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.160 per GB-Month of persistent SSD Lustre storage with 125 MB/s per TiB - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1600000000"
+       },
+       "rateCode": "27GK7ZDQDYEV9KJR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "27GK7ZDQDYEV9KJR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "Windows",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.MultiAZ:HDD"
+   },
+   "productFamily": "Storage",
+   "sku": "2ERHBG862GGZM5RM"
+  },
+  "terms": {
+   "OnDemand": {
+    "2ERHBG862GGZM5RM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2ERHBG862GGZM5RM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.025 per GB-Month of provisioned Windows File Server Multi-AZ HDD storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0250000000"
+       },
+       "rateCode": "2ERHBG862GGZM5RM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "2ERHBG862GGZM5RM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "requestType": "Write",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-Requests.SAZ_2N:CPoolStdWr"
+   },
+   "productFamily": "Request",
+   "sku": "2QZ4QT6BXUP2GF3T"
+  },
+  "terms": {
+   "OnDemand": {
+    "2QZ4QT6BXUP2GF3T.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2QZ4QT6BXUP2GF3T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0050 per 1,000 write requests to ONTAP standard capacity pool storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000050000"
+       },
+       "rateCode": "2QZ4QT6BXUP2GF3T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "2QZ4QT6BXUP2GF3T",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "requestType": "Read",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Requests.MAZ:INT_Read"
+   },
+   "productFamily": "Storage",
+   "sku": "2YANJ2EQRUTQYD5Y"
+  },
+  "terms": {
+   "OnDemand": {
+    "2YANJ2EQRUTQYD5Y.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2YANJ2EQRUTQYD5Y.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0004 per 1,000 read requests to OpenZFS Intelligent-Tiering storage - Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000004000"
+       },
+       "rateCode": "2YANJ2EQRUTQYD5Y.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "2YANJ2EQRUTQYD5Y",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ-2",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ThroughputCapacity.MAZ2"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "38VENVXBK65JTVFM"
+  },
+  "terms": {
+   "OnDemand": {
+    "38VENVXBK65JTVFM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "38VENVXBK65JTVFM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.823 per MBps-Month of provisioned ONTAP Multi-AZ-2 throughput capacity - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.8230000000"
+       },
+       "rateCode": "38VENVXBK65JTVFM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "38VENVXBK65JTVFM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage"
+   },
+   "productFamily": "Storage",
+   "sku": "3SWS4VXDHQH9A96F"
+  },
+  "terms": {
+   "OnDemand": {
+    "3SWS4VXDHQH9A96F.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3SWS4VXDHQH9A96F.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.154 per GB-Month of provisioned Lustre storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1540000000"
+       },
+       "rateCode": "3SWS4VXDHQH9A96F.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "3SWS4VXDHQH9A96F",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ThroughputCapacity.MAZ"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "3ZD42VMSR5Q96BP5"
+  },
+  "terms": {
+   "OnDemand": {
+    "3ZD42VMSR5Q96BP5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3ZD42VMSR5Q96BP5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.355 per MBps-Month of provisioned ONTAP Multi-AZ throughput capacity - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.3550000000"
+       },
+       "rateCode": "3ZD42VMSR5Q96BP5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "3ZD42VMSR5Q96BP5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "requestType": "Read",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-Requests.MAZ:CPoolStdRd"
+   },
+   "productFamily": "Request",
+   "sku": "43B45XYYQD8NAT55"
+  },
+  "terms": {
+   "OnDemand": {
+    "43B45XYYQD8NAT55.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "43B45XYYQD8NAT55.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00040 per 1,000 read requests to ONTAP standard capacity pool storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000004000"
+       },
+       "rateCode": "43B45XYYQD8NAT55.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "43B45XYYQD8NAT55",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Monitoring",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.P2:INT_Monitoring"
+   },
+   "productFamily": "Storage",
+   "sku": "46FDDDNA7BRQJFYJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "46FDDDNA7BRQJFYJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "46FDDDNA7BRQJFYJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0006 per GB-Month of Lustre Intelligent-Tiering storage for monitoring and automation - Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0006000000"
+       },
+       "rateCode": "46FDDDNA7BRQJFYJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "46FDDDNA7BRQJFYJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "No",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "100",
+    "usagetype": "EU-Storage.SSD.100"
+   },
+   "productFamily": "Storage",
+   "sku": "4A7RZ74BVJMVP92V"
+  },
+  "terms": {
+   "OnDemand": {
+    "4A7RZ74BVJMVP92V.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4A7RZ74BVJMVP92V.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.209 per GB-Mo per GB-Month of provisioned persistent Lustre storage with 100 MB/s per TiB - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2090000000"
+       },
+       "rateCode": "4A7RZ74BVJMVP92V.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "4A7RZ74BVJMVP92V",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "12",
+    "usagetype": "EU-Storage.HDD.12"
+   },
+   "productFamily": "Storage",
+   "sku": "4GVWPEEW8G6KD82J"
+  },
+  "terms": {
+   "OnDemand": {
+    "4GVWPEEW8G6KD82J.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4GVWPEEW8G6KD82J.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.025 per GB-Month of persistent HDD Lustre storage with 12 MB/s per TiB - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0250000000"
+       },
+       "rateCode": "4GVWPEEW8G6KD82J.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "4GVWPEEW8G6KD82J",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Infrequent Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.P2:INT_IA"
+   },
+   "productFamily": "Storage",
+   "sku": "58EEASUM8Q3AMS8C"
+  },
+  "terms": {
+   "OnDemand": {
+    "58EEASUM8Q3AMS8C.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "58EEASUM8Q3AMS8C.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0125 per GB-Month of Lustre Intelligent-Tiering storage in the Infrequent Access tier - Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0125000000"
+       },
+       "rateCode": "58EEASUM8Q3AMS8C.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "58EEASUM8Q3AMS8C",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.MAZ:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "5GAKEJN2YDEK5PVY"
+  },
+  "terms": {
+   "OnDemand": {
+    "5GAKEJN2YDEK5PVY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5GAKEJN2YDEK5PVY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.198 per GB-Month of provisioned OpenZFS Multi-AZ SSD storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1980000000"
+       },
+       "rateCode": "5GAKEJN2YDEK5PVY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "5GAKEJN2YDEK5PVY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "requestType": "Write",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-Requests.MAZ:CPoolStdWr"
+   },
+   "productFamily": "Request",
+   "sku": "5X5DPE6NKGWZGGCB"
+  },
+  "terms": {
+   "OnDemand": {
+    "5X5DPE6NKGWZGGCB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5X5DPE6NKGWZGGCB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0050 per 1,000 write requests to ONTAP standard capacity pool storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000050000"
+       },
+       "rateCode": "5X5DPE6NKGWZGGCB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "5X5DPE6NKGWZGGCB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Windows",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-BackupUsage"
+   },
+   "productFamily": "Storage",
+   "sku": "66JJPJDY2TNEC3F5"
+  },
+  "terms": {
+   "OnDemand": {
+    "66JJPJDY2TNEC3F5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "66JJPJDY2TNEC3F5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of Windows File Server backup storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "66JJPJDY2TNEC3F5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "66JJPJDY2TNEC3F5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "fileCacheType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileCache:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "throughputCapacity": "1000",
+    "usagetype": "EU-Storage.1000"
+   },
+   "productFamily": "Storage",
+   "sku": "6WJZS2SQBB93W7J9"
+  },
+  "terms": {
+   "OnDemand": {
+    "6WJZS2SQBB93W7J9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6WJZS2SQBB93W7J9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.489 per GB-Month of File Cache Lustre storage with 1000 MB/s/TiB - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.4890000000"
+       },
+       "rateCode": "6WJZS2SQBB93W7J9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "6WJZS2SQBB93W7J9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "requestType": "Read",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-Requests.P2:INT_Read"
+   },
+   "productFamily": "Storage",
+   "sku": "7NS4ES7MAN2JBWSP"
+  },
+  "terms": {
+   "OnDemand": {
+    "7NS4ES7MAN2JBWSP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7NS4ES7MAN2JBWSP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00040 per 1,000 read requests to Lustre Intelligent-Tiering storage - Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000004000"
+       },
+       "rateCode": "7NS4ES7MAN2JBWSP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "7NS4ES7MAN2JBWSP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-BackupUsage"
+   },
+   "productFamily": "Storage",
+   "sku": "7V24RUJTY2Y52TGV"
+  },
+  "terms": {
+   "OnDemand": {
+    "7V24RUJTY2Y52TGV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7V24RUJTY2Y52TGV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of FSx for Lustre backup storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "7V24RUJTY2Y52TGV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "7V24RUJTY2Y52TGV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ProvisionedSSDIOPS.MAZ"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "7YGKS6WNWC6RXZ47"
+  },
+  "terms": {
+   "OnDemand": {
+    "7YGKS6WNWC6RXZ47.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7YGKS6WNWC6RXZ47.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0374 per IOPS-Month of provisioned ONTAP Multi-AZ SSD IOPS - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0374000000"
+       },
+       "rateCode": "7YGKS6WNWC6RXZ47.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "7YGKS6WNWC6RXZ47",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "Windows",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ThroughputCapacity.MultiAZ"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "85UPKYGH3QQUXXYT"
+  },
+  "terms": {
+   "OnDemand": {
+    "85UPKYGH3QQUXXYT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "85UPKYGH3QQUXXYT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$4.950 per MBps-Month of provisioned Multi-AZ Windows File Server throughput capacity - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "4.9500000000"
+       },
+       "rateCode": "85UPKYGH3QQUXXYT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "85UPKYGH3QQUXXYT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ProvisionedSSDIOPS.SAZ_2N"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "8EYD2PC7SABKS5HD"
+  },
+  "terms": {
+   "OnDemand": {
+    "8EYD2PC7SABKS5HD.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8EYD2PC7SABKS5HD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0187 per IOPS-Month of provisioned ONTAP Single-AZ SSD IOPS - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0187000000"
+       },
+       "rateCode": "8EYD2PC7SABKS5HD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "8EYD2PC7SABKS5HD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-BackupUsage.MAZ"
+   },
+   "productFamily": "Storage",
+   "sku": "8JYDPNN78P6ASJWZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "8JYDPNN78P6ASJWZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8JYDPNN78P6ASJWZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of OpenZFS Multi-AZ Backup storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "8JYDPNN78P6ASJWZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "8JYDPNN78P6ASJWZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ThroughputCapacity.SAZ_2N"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "AZCKQDCZMTFV3T39"
+  },
+  "terms": {
+   "OnDemand": {
+    "AZCKQDCZMTFV3T39.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "AZCKQDCZMTFV3T39.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.813 per MBps-Month of provisioned ONTAP Single-AZ throughput capacity - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.8130000000"
+       },
+       "rateCode": "AZCKQDCZMTFV3T39.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "AZCKQDCZMTFV3T39",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "Windows",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ProvisionedSSDIOPS.MultiAZ"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "B33GUCGRTAWXMY4K"
+  },
+  "terms": {
+   "OnDemand": {
+    "B33GUCGRTAWXMY4K.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "B33GUCGRTAWXMY4K.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0264 per IOPS-Month of Windows File Server Multi-AZ provisioned SSD IOPS - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0264000000"
+       },
+       "rateCode": "B33GUCGRTAWXMY4K.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "B33GUCGRTAWXMY4K",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ThroughputCapacity.SAZ2"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "B6TKKUCKMDBABE6V"
+  },
+  "terms": {
+   "OnDemand": {
+    "B6TKKUCKMDBABE6V.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "B6TKKUCKMDBABE6V.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.286 per MBps-Month for provisioned Single-AZ OpenZFS throughput capacity - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2860000000"
+       },
+       "rateCode": "B6TKKUCKMDBABE6V.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "B6TKKUCKMDBABE6V",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ThroughputCapacity.MAZ"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "B9NXBMZE8GKV5W6E"
+  },
+  "terms": {
+   "OnDemand": {
+    "B9NXBMZE8GKV5W6E.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "B9NXBMZE8GKV5W6E.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.982375 per MBps-Month of OpenZFS Multi-AZ Provisioned throughput - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.9824000000"
+       },
+       "rateCode": "B9NXBMZE8GKV5W6E.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "B9NXBMZE8GKV5W6E",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "N/A",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-BackupUsage"
+   },
+   "productFamily": "Storage",
+   "sku": "BKYKE64C97WH5U6J"
+  },
+  "terms": {
+   "OnDemand": {
+    "BKYKE64C97WH5U6J.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BKYKE64C97WH5U6J.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month for OpenZFS backup storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "BKYKE64C97WH5U6J.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "BKYKE64C97WH5U6J",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ProvisionedSSDIOPS.MAZ"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "BNRDD75YUND7TWAT"
+  },
+  "terms": {
+   "OnDemand": {
+    "BNRDD75YUND7TWAT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BNRDD75YUND7TWAT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0264 per IOPS-Month of OpenZFS Multi-AZ Provisioned SSD IOPS - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0264000000"
+       },
+       "rateCode": "BNRDD75YUND7TWAT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "BNRDD75YUND7TWAT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "Windows",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-BackupUsage.MultiAZ"
+   },
+   "productFamily": "Storage",
+   "sku": "BVBB3WQJUXSSSC3D"
+  },
+  "terms": {
+   "OnDemand": {
+    "BVBB3WQJUXSSSC3D.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BVBB3WQJUXSSSC3D.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of Multi-AZ Windows File Server backup storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "BVBB3WQJUXSSSC3D.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "BVBB3WQJUXSSSC3D",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Infrequent Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.MAZ:INT_IA"
+   },
+   "productFamily": "Storage",
+   "sku": "BYJMURPCET442E9N"
+  },
+  "terms": {
+   "OnDemand": {
+    "BYJMURPCET442E9N.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BYJMURPCET442E9N.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0125 per GB-Month of OpenZFS Intelligent-Tiering storage in the Infrequent Access tier - Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0125000000"
+       },
+       "rateCode": "BYJMURPCET442E9N.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "BYJMURPCET442E9N",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N-2",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ThroughputCapacity.SAZ_2N2"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "CFWWPGRUEMHDEMHP"
+  },
+  "terms": {
+   "OnDemand": {
+    "CFWWPGRUEMHDEMHP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CFWWPGRUEMHDEMHP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.807 per MBps-Month of provisioned ONTAP Single-AZ-2 throughput capacity - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.8070000000"
+       },
+       "rateCode": "CFWWPGRUEMHDEMHP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "CFWWPGRUEMHDEMHP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "1000",
+    "usagetype": "EU-Storage.SSD.1000"
+   },
+   "productFamily": "Storage",
+   "sku": "CMZ5S6D6YAW75TUU"
+  },
+  "terms": {
+   "OnDemand": {
+    "CMZ5S6D6YAW75TUU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CMZ5S6D6YAW75TUU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.660 per GB-Month of persistent SSD Lustre storage with 1000 MB/s per TiB - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.6600000000"
+       },
+       "rateCode": "CMZ5S6D6YAW75TUU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "CMZ5S6D6YAW75TUU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ThroughputCapacity.SAZ"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "CNYVD5XBAZ6CFNJ9"
+  },
+  "terms": {
+   "OnDemand": {
+    "CNYVD5XBAZ6CFNJ9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CNYVD5XBAZ6CFNJ9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.286 per MBps-Month for provisioned Single-AZ OpenZFS throughput capacity - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2860000000"
+       },
+       "rateCode": "CNYVD5XBAZ6CFNJ9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "CNYVD5XBAZ6CFNJ9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Monitoring",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.MAZ:INT_Monitoring"
+   },
+   "productFamily": "Storage",
+   "sku": "D7KMY8KFR2UHRYBQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "D7KMY8KFR2UHRYBQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "D7KMY8KFR2UHRYBQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0006 per GB-Month of OpenZFS Intelligent-Tiering storage for monitoring and automation - Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0006000000"
+       },
+       "rateCode": "D7KMY8KFR2UHRYBQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "D7KMY8KFR2UHRYBQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "No",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "200",
+    "usagetype": "EU-Storage.SSD.200"
+   },
+   "productFamily": "Storage",
+   "sku": "D9PG39QM6GB74GE6"
+  },
+  "terms": {
+   "OnDemand": {
+    "D9PG39QM6GB74GE6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "D9PG39QM6GB74GE6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.319 per GB-Mo per GB-Month of provisioned persistent Lustre storage with 200 MB/s per TiB - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3190000000"
+       },
+       "rateCode": "D9PG39QM6GB74GE6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "D9PG39QM6GB74GE6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Frequent Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.P2:INT_FA"
+   },
+   "productFamily": "Storage",
+   "sku": "DUQ8E9MGSEF8XGMH"
+  },
+  "terms": {
+   "OnDemand": {
+    "DUQ8E9MGSEF8XGMH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DUQ8E9MGSEF8XGMH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0230 per GB-Month of Lustre Intelligent-Tiering storage in the Frequent Access tier - Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0230000000"
+       },
+       "rateCode": "DUQ8E9MGSEF8XGMH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "DUQ8E9MGSEF8XGMH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "requestType": "Read",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-Requests.SAZ_2N:CPoolStdRd"
+   },
+   "productFamily": "Request",
+   "sku": "E8CXYVZQ36HDBG22"
+  },
+  "terms": {
+   "OnDemand": {
+    "E8CXYVZQ36HDBG22.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "E8CXYVZQ36HDBG22.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00040 per 1,000 read requests to ONTAP standard capacity pool storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000004000"
+       },
+       "rateCode": "E8CXYVZQ36HDBG22.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "E8CXYVZQ36HDBG22",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "N/A",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-BackupUsage"
+   },
+   "productFamily": "Storage",
+   "sku": "EZXM2SQDCUQN4MK9"
+  },
+  "terms": {
+   "OnDemand": {
+    "EZXM2SQDCUQN4MK9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EZXM2SQDCUQN4MK9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.050 per GB-Month of ONTAP backup storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "EZXM2SQDCUQN4MK9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "EZXM2SQDCUQN4MK9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Archive Instant Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.P2:INT_AIA"
+   },
+   "productFamily": "Storage",
+   "sku": "F79GVFFXPH85GXXY"
+  },
+  "terms": {
+   "OnDemand": {
+    "F79GVFFXPH85GXXY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "F79GVFFXPH85GXXY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0040 per GB-Month of Lustre Intelligent-Tiering storage in the Archive Instant Access tier - Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0040000000"
+       },
+       "rateCode": "F79GVFFXPH85GXXY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "F79GVFFXPH85GXXY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "250",
+    "usagetype": "EU-Storage.SSD.250"
+   },
+   "productFamily": "Storage",
+   "sku": "F8E4TZWDUUYQDY7X"
+  },
+  "terms": {
+   "OnDemand": {
+    "F8E4TZWDUUYQDY7X.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "F8E4TZWDUUYQDY7X.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.231 per GB-Month of persistent SSD Lustre storage with 250 MB/s per TiB - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2310000000"
+       },
+       "rateCode": "F8E4TZWDUUYQDY7X.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "F8E4TZWDUUYQDY7X",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ThroughputCapacity.P2"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "G59WEVS6Y6MKDNEW"
+  },
+  "terms": {
+   "OnDemand": {
+    "G59WEVS6Y6MKDNEW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "G59WEVS6Y6MKDNEW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.572 per MBps-Month of persistent Intelligent-Tiering Lustre provisioned throughput - Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5720000000"
+       },
+       "rateCode": "G59WEVS6Y6MKDNEW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "G59WEVS6Y6MKDNEW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "SSD",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "SSD cache",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.P2:INT_SSDCache"
+   },
+   "productFamily": "Storage",
+   "sku": "GQJBSEEPSUBP9T8Y"
+  },
+  "terms": {
+   "OnDemand": {
+    "GQJBSEEPSUBP9T8Y.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GQJBSEEPSUBP9T8Y.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0990 per GB-Month of Lustre Intelligent-Tiering provisioned SSD read cache - Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0990000000"
+       },
+       "rateCode": "GQJBSEEPSUBP9T8Y.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "GQJBSEEPSUBP9T8Y",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ProvisionedSSDIOPS.SAZ2"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "HP24QG477WPCX625"
+  },
+  "terms": {
+   "OnDemand": {
+    "HP24QG477WPCX625.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HP24QG477WPCX625.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0066 per IOPS-Month for provisioned OpenZFS Single-AZ SSD IOPS - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0066000000"
+       },
+       "rateCode": "HP24QG477WPCX625.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "HP24QG477WPCX625",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ProvisionedSSDIOPS.SAZ"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "HV6MHDZK73UB93QE"
+  },
+  "terms": {
+   "OnDemand": {
+    "HV6MHDZK73UB93QE.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HV6MHDZK73UB93QE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0066 per IOPS-Month for provisioned OpenZFS Single-AZ SSD IOPS - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0066000000"
+       },
+       "rateCode": "HV6MHDZK73UB93QE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "HV6MHDZK73UB93QE",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "Windows",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.MultiAZ:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "J49XAR5WZ6ZQ6H6Z"
+  },
+  "terms": {
+   "OnDemand": {
+    "J49XAR5WZ6ZQ6H6Z.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "J49XAR5WZ6ZQ6H6Z.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.253 per GB-Month of provisioned Windows File Server Multi-AZ SSD storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2530000000"
+       },
+       "rateCode": "J49XAR5WZ6ZQ6H6Z.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "J49XAR5WZ6ZQ6H6Z",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "SSD",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "SSD cache",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.MAZ:INT_SSDCache"
+   },
+   "productFamily": "Storage",
+   "sku": "JBYXZJV34M422AKF"
+  },
+  "terms": {
+   "OnDemand": {
+    "JBYXZJV34M422AKF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JBYXZJV34M422AKF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1980 per GB-Month of OpenZFS Intelligent-Tiering Multi-AZ provisioned SSD read cache - Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1980000000"
+       },
+       "rateCode": "JBYXZJV34M422AKF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "JBYXZJV34M422AKF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Windows",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ThroughputCapacity"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "JNMV94WKB4DXVRUR"
+  },
+  "terms": {
+   "OnDemand": {
+    "JNMV94WKB4DXVRUR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JNMV94WKB4DXVRUR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.42 per MB-per-second-Month of provisioned Windows File Server throughput capacity - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.4200000000"
+       },
+       "rateCode": "JNMV94WKB4DXVRUR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "JNMV94WKB4DXVRUR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "Capacity pool - Standard",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.SAZ_2N:CPoolStd"
+   },
+   "productFamily": "Storage",
+   "sku": "KSU286H9ZS9H4Y6A"
+  },
+  "terms": {
+   "OnDemand": {
+    "KSU286H9ZS9H4Y6A.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KSU286H9ZS9H4Y6A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0219 per GB-Month of ONTAP standard capacity pool storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0219000000"
+       },
+       "rateCode": "KSU286H9ZS9H4Y6A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "KSU286H9ZS9H4Y6A",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Frequent Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.MAZ:INT_FA"
+   },
+   "productFamily": "Storage",
+   "sku": "KZTY3FCVSJP48333"
+  },
+  "terms": {
+   "OnDemand": {
+    "KZTY3FCVSJP48333.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KZTY3FCVSJP48333.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0230 per GB-Month of OpenZFS Intelligent-Tiering storage in the Frequent Access tier - Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0230000000"
+       },
+       "rateCode": "KZTY3FCVSJP48333.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "KZTY3FCVSJP48333",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.SAZ_2N:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "MHYKW4X76ZZ2N2RC"
+  },
+  "terms": {
+   "OnDemand": {
+    "MHYKW4X76ZZ2N2RC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MHYKW4X76ZZ2N2RC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.138 per GB-Month of provisioned ONTAP Single-AZ SSD storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1380000000"
+       },
+       "rateCode": "MHYKW4X76ZZ2N2RC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "MHYKW4X76ZZ2N2RC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "500",
+    "usagetype": "EU-Storage.SSD.500"
+   },
+   "productFamily": "Storage",
+   "sku": "MU47VS5FA3QUV28R"
+  },
+  "terms": {
+   "OnDemand": {
+    "MU47VS5FA3QUV28R.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MU47VS5FA3QUV28R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.374 per GB-Month of persistent SSD Lustre storage with 500 MB/s per TiB - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3740000000"
+       },
+       "rateCode": "MU47VS5FA3QUV28R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "MU47VS5FA3QUV28R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.MAZ:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "P6HTNZDNKTXSG7U4"
+  },
+  "terms": {
+   "OnDemand": {
+    "P6HTNZDNKTXSG7U4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "P6HTNZDNKTXSG7U4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.275 per GB-Month of provisioned ONTAP Multi-AZ SSD storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2750000000"
+       },
+       "rateCode": "P6HTNZDNKTXSG7U4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "P6HTNZDNKTXSG7U4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_HA_2",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ProvisionedSSDIOPS.SAZ_HA2"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "PHS7X7GQ7KKTVF3S"
+  },
+  "terms": {
+   "OnDemand": {
+    "PHS7X7GQ7KKTVF3S.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PHS7X7GQ7KKTVF3S.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0132 per IOPS-Month for provisioned OpenZFS Single-AZ (HA) SSD IOPS - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0132000000"
+       },
+       "rateCode": "PHS7X7GQ7KKTVF3S.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "PHS7X7GQ7KKTVF3S",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Windows",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage"
+   },
+   "productFamily": "Storage",
+   "sku": "PTC4QTGHGBRWX5TY"
+  },
+  "terms": {
+   "OnDemand": {
+    "PTC4QTGHGBRWX5TY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PTC4QTGHGBRWX5TY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.143 per GB-Month of provisioned Windows File Server storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1430000000"
+       },
+       "rateCode": "PTC4QTGHGBRWX5TY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "PTC4QTGHGBRWX5TY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "Capacity pool - Standard",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.MAZ:CPoolStd"
+   },
+   "productFamily": "Storage",
+   "sku": "Q2UF7W5N7V8NKEN6"
+  },
+  "terms": {
+   "OnDemand": {
+    "Q2UF7W5N7V8NKEN6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Q2UF7W5N7V8NKEN6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0438 per GB-Month of ONTAP standard capacity pool storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0438000000"
+       },
+       "rateCode": "Q2UF7W5N7V8NKEN6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "Q2UF7W5N7V8NKEN6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ-2",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ProvisionedSSDIOPS.MAZ2"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "Q9FDWBW5K5PGX3R6"
+  },
+  "terms": {
+   "OnDemand": {
+    "Q9FDWBW5K5PGX3R6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Q9FDWBW5K5PGX3R6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0374 per IOPS-Month of provisioned ONTAP Multi-AZ-2 SSD IOPS - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0374000000"
+       },
+       "rateCode": "Q9FDWBW5K5PGX3R6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "Q9FDWBW5K5PGX3R6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_HA_2",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.SAZ_HA2:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "QNYH55SRVDK3UWGX"
+  },
+  "terms": {
+   "OnDemand": {
+    "QNYH55SRVDK3UWGX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QNYH55SRVDK3UWGX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.099 per GB-Month for provisioned OpenZFS Single-AZ (HA) SSD storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0990000000"
+       },
+       "rateCode": "QNYH55SRVDK3UWGX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "QNYH55SRVDK3UWGX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_HA",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ThroughputCapacity.SAZ_HA"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "RF5G6RHUDP9PEW7C"
+  },
+  "terms": {
+   "OnDemand": {
+    "RF5G6RHUDP9PEW7C.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RF5G6RHUDP9PEW7C.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.572 per MBps-Month for provisioned Single-AZ (HA) OpenZFS throughput capacity - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5720000000"
+       },
+       "rateCode": "RF5G6RHUDP9PEW7C.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "RF5G6RHUDP9PEW7C",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "RC20",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "40",
+    "usagetype": "EU-Storage.HDD.40.RC20"
+   },
+   "productFamily": "Storage",
+   "sku": "RGHWG2ZJNTEQFR3R"
+  },
+  "terms": {
+   "OnDemand": {
+    "RGHWG2ZJNTEQFR3R.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RGHWG2ZJNTEQFR3R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.101 per GB-Month of persistent HDD Lustre storage with 40 MB/s per TiB with SSD cache - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1010000000"
+       },
+       "rateCode": "RGHWG2ZJNTEQFR3R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "RGHWG2ZJNTEQFR3R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "40",
+    "usagetype": "EU-Storage.HDD.40"
+   },
+   "productFamily": "Storage",
+   "sku": "RQ7G2XMF8FXBAQYA"
+  },
+  "terms": {
+   "OnDemand": {
+    "RQ7G2XMF8FXBAQYA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RQ7G2XMF8FXBAQYA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.083 per GB-Month of persistent HDD Lustre storage with 40 MB/s per TiB - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0830000000"
+       },
+       "rateCode": "RQ7G2XMF8FXBAQYA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "RQ7G2XMF8FXBAQYA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_2",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.SAZ2:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "RR5SQY5P4H97EC9U"
+  },
+  "terms": {
+   "OnDemand": {
+    "RR5SQY5P4H97EC9U.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RR5SQY5P4H97EC9U.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.099 per GB-Month for provisioned OpenZFS Single-AZ SSD storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0990000000"
+       },
+       "rateCode": "RR5SQY5P4H97EC9U.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "RR5SQY5P4H97EC9U",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Windows",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ProvisionedSSDIOPS"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "SSMB89MCC7CV7VCV"
+  },
+  "terms": {
+   "OnDemand": {
+    "SSMB89MCC7CV7VCV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SSMB89MCC7CV7VCV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0132 per IOPS-Month of Windows File Server Single-AZ provisioned SSD IOPS - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0132000000"
+       },
+       "rateCode": "SSMB89MCC7CV7VCV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "SSMB89MCC7CV7VCV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ-2",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.MAZ2:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "T3BPWD3QKDAUESNB"
+  },
+  "terms": {
+   "OnDemand": {
+    "T3BPWD3QKDAUESNB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "T3BPWD3QKDAUESNB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.275 per GB-Month of provisioned ONTAP Multi-AZ-2 SSD storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2750000000"
+       },
+       "rateCode": "T3BPWD3QKDAUESNB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "T3BPWD3QKDAUESNB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "requestType": "Write",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Requests.MAZ:INT_Write"
+   },
+   "productFamily": "Storage",
+   "sku": "T5VK4NE5XC8P8QUG"
+  },
+  "terms": {
+   "OnDemand": {
+    "T5VK4NE5XC8P8QUG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "T5VK4NE5XC8P8QUG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0050 per 1,000 write requests to OpenZFS Intelligent-Tiering storage - Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000050000"
+       },
+       "rateCode": "T5VK4NE5XC8P8QUG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "T5VK4NE5XC8P8QUG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_HA",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ProvisionedSSDIOPS.SAZ_HA"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "T9RCCUCYZZ7AQDMU"
+  },
+  "terms": {
+   "OnDemand": {
+    "T9RCCUCYZZ7AQDMU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "T9RCCUCYZZ7AQDMU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0132 per IOPS-Month for provisioned OpenZFS Single-AZ (HA) SSD IOPS - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0132000000"
+       },
+       "rateCode": "T9RCCUCYZZ7AQDMU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "T9RCCUCYZZ7AQDMU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_HA_2",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ThroughputCapacity.SAZ_HA2"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "U7ME47SPJP4WEM2A"
+  },
+  "terms": {
+   "OnDemand": {
+    "U7ME47SPJP4WEM2A.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "U7ME47SPJP4WEM2A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.572 per MBps-Month for provisioned Single-AZ (HA) OpenZFS throughput capacity - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5720000000"
+       },
+       "rateCode": "U7ME47SPJP4WEM2A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "U7ME47SPJP4WEM2A",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Archive Instant Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.MAZ:INT_AIA"
+   },
+   "productFamily": "Storage",
+   "sku": "UXCM8PPSZZ7S2ZCT"
+  },
+  "terms": {
+   "OnDemand": {
+    "UXCM8PPSZZ7S2ZCT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UXCM8PPSZZ7S2ZCT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0040 per GB-Month of OpenZFS Intelligent-Tiering storage in the Archive Instant Access tier - Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0040000000"
+       },
+       "rateCode": "UXCM8PPSZZ7S2ZCT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "UXCM8PPSZZ7S2ZCT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-MetadataIOPS"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "W9T2XWPEF2S2JXET"
+  },
+  "terms": {
+   "OnDemand": {
+    "W9T2XWPEF2S2JXET.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "W9T2XWPEF2S2JXET.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.062 per IOPS-Month of provisioned Lustre Metadata IOPS - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0620000000"
+       },
+       "rateCode": "W9T2XWPEF2S2JXET.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "W9T2XWPEF2S2JXET",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Windows",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage:HDD"
+   },
+   "productFamily": "Storage",
+   "sku": "WGH2C2FG3B9Y7BE3"
+  },
+  "terms": {
+   "OnDemand": {
+    "WGH2C2FG3B9Y7BE3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WGH2C2FG3B9Y7BE3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.013 per GB-Month of provisioned Windows File Server Single-AZ HDD storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0130000000"
+       },
+       "rateCode": "WGH2C2FG3B9Y7BE3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "WGH2C2FG3B9Y7BE3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N-2",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-ProvisionedSSDIOPS.SAZ_2N2"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "WU26HW6MT92GX7F6"
+  },
+  "terms": {
+   "OnDemand": {
+    "WU26HW6MT92GX7F6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WU26HW6MT92GX7F6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0187 per IOPS-Month of provisioned ONTAP Single-AZ-2 SSD IOPS - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0187000000"
+       },
+       "rateCode": "WU26HW6MT92GX7F6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "WU26HW6MT92GX7F6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.SAZ:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "WVTMTHS5CNSX9ZZE"
+  },
+  "terms": {
+   "OnDemand": {
+    "WVTMTHS5CNSX9ZZE.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WVTMTHS5CNSX9ZZE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.099 per GB-Month for provisioned OpenZFS Single-AZ SSD storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0990000000"
+       },
+       "rateCode": "WVTMTHS5CNSX9ZZE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "WVTMTHS5CNSX9ZZE",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "requestType": "Write",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "EU-Requests.P2:INT_Write"
+   },
+   "productFamily": "Storage",
+   "sku": "WZUDNJHUW4E3DM6E"
+  },
+  "terms": {
+   "OnDemand": {
+    "WZUDNJHUW4E3DM6E.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WZUDNJHUW4E3DM6E.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00500 per 1,000 write requests to Lustre Intelligent-Tiering storage - Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000050000"
+       },
+       "rateCode": "WZUDNJHUW4E3DM6E.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "WZUDNJHUW4E3DM6E",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_HA",
+    "fileSystemType": "OpenZFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.SAZ_HA:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "XBKNCWYABUBB3AFY"
+  },
+  "terms": {
+   "OnDemand": {
+    "XBKNCWYABUBB3AFY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XBKNCWYABUBB3AFY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.099 per GB-Month for provisioned OpenZFS Single-AZ (HA) SSD storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0990000000"
+       },
+       "rateCode": "XBKNCWYABUBB3AFY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "XBKNCWYABUBB3AFY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "No",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "50",
+    "usagetype": "EU-Storage.SSD.50"
+   },
+   "productFamily": "Storage",
+   "sku": "XQ2292WUJPTY58ND"
+  },
+  "terms": {
+   "OnDemand": {
+    "XQ2292WUJPTY58ND.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XQ2292WUJPTY58ND.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.154 per GB-Mo per GB-Month of provisioned persistent Lustre storage with 50 MB/s per TiB - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1540000000"
+       },
+       "rateCode": "XQ2292WUJPTY58ND.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "XQ2292WUJPTY58ND",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "RC20",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "12",
+    "usagetype": "EU-Storage.HDD.12.RC20"
+   },
+   "productFamily": "Storage",
+   "sku": "YWRVA89X45YZNSRG"
+  },
+  "terms": {
+   "OnDemand": {
+    "YWRVA89X45YZNSRG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YWRVA89X45YZNSRG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.044 per GB-Month of persistent HDD Lustre storage with 12 MB/s per TiB with SSD cache - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0440000000"
+       },
+       "rateCode": "YWRVA89X45YZNSRG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "YWRVA89X45YZNSRG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_2N-2",
+    "fileSystemType": "ONTAP",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "EU-Storage.SAZ_2N2:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "ZWB4MTDPG776K2EF"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZWB4MTDPG776K2EF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZWB4MTDPG776K2EF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.138 per GB-Month of provisioned ONTAP Single-AZ-2 SSD storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1380000000"
+       },
+       "rateCode": "ZWB4MTDPG776K2EF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "ZWB4MTDPG776K2EF",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

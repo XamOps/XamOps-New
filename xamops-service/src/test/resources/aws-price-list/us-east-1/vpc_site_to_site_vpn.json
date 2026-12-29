@@ -1,0 +1,242 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "IPsec",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateVpnConcentrator",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "USE1-VPN-concentrator-Usage-Hours:ipsec.1",
+    "vpnType": "VPN Concentrator"
+   },
+   "productFamily": "Cloud Connectivity",
+   "sku": "723D42P2A7BBTQKG"
+  },
+  "terms": {
+   "OnDemand": {
+    "723D42P2A7BBTQKG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "723D42P2A7BBTQKG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.95 per hour for CreateVpnConcentrator in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.9500000000"
+       },
+       "rateCode": "723D42P2A7BBTQKG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "723D42P2A7BBTQKG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "IPsec",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateVpnConnection",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "USE1-VPN-concentrator-site-Usage-Hours:ipsec.1",
+    "vpnType": "VPN Concentrator Sites"
+   },
+   "productFamily": "Cloud Connectivity",
+   "sku": "7A7HYVQ5AWVHXR48"
+  },
+  "terms": {
+   "OnDemand": {
+    "7A7HYVQ5AWVHXR48.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7A7HYVQ5AWVHXR48.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per hour for CreateVpnConnection in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "7A7HYVQ5AWVHXR48.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "7A7HYVQ5AWVHXR48",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "IPsec",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateVpnConnection",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "USE1-VPN-large-Usage-Hours:ipsec.1",
+    "vpnType": "VPN Large (5 Gbps)"
+   },
+   "productFamily": "Cloud Connectivity",
+   "sku": "7MHS8JCF79BWXVUJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "7MHS8JCF79BWXVUJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7MHS8JCF79BWXVUJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.60 per hour for CreateVpnConnection in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.6000000000"
+       },
+       "rateCode": "7MHS8JCF79BWXVUJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "7MHS8JCF79BWXVUJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "IPsec",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateVpnConnection",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "VPN-Usage-Hours:ipsec.1",
+    "vpnType": "VPN Standard (1.25 Gbps)"
+   },
+   "productFamily": "Cloud Connectivity",
+   "sku": "EC5BHP9ZANKN9EQD"
+  },
+  "terms": {
+   "OnDemand": {
+    "EC5BHP9ZANKN9EQD.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EC5BHP9ZANKN9EQD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per VPN Connection-Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "EC5BHP9ZANKN9EQD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "EC5BHP9ZANKN9EQD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "AWSClientVPN",
+    "groupDescription": "Hourly charge for Client VPN connections",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "ClientVPNConnections",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "USE1-ClientVPN-ConnectionHours"
+   },
+   "productFamily": null,
+   "sku": "FBSC9FB2KXJ38ZUZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "FBSC9FB2KXJ38ZUZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FBSC9FB2KXJ38ZUZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per Client VPN Connection Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "FBSC9FB2KXJ38ZUZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "FBSC9FB2KXJ38ZUZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "AWSClientVPN",
+    "groupDescription": "Hourly charge for Client VPN Endpoints",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "ClientVPNEndpoints",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "USE1-ClientVPN-EndpointHours"
+   },
+   "productFamily": null,
+   "sku": "JJTHUHDDR6A6AMZ2"
+  },
+  "terms": {
+   "OnDemand": {
+    "JJTHUHDDR6A6AMZ2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JJTHUHDDR6A6AMZ2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1 per Client VPN Endpoint Association Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "JJTHUHDDR6A6AMZ2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "JJTHUHDDR6A6AMZ2",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

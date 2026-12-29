@@ -41,6 +41,14 @@ public final class AwsPriceQueries {
     static final String EMR = "ElasticMapReduce";
     static final String ROUTE53 = "AmazonRoute53";
     static final String NETWORK_FIREWALL = "AWSNetworkFirewall";
+    static final String AMAZON_MQ = "AmazonMQ";
+    static final String DMS = "AWSDatabaseMigrationSvc";
+    static final String FSX = "AmazonFSx";
+    static final String TRANSFER = "AWSTransfer";
+    static final String GLOBAL_ACCELERATOR = "AWSGlobalAccelerator";
+    static final String BEDROCK = "AmazonBedrock";
+    static final String LIGHTSAIL = "AmazonLightsail";
+    static final String WORKSPACES = "AmazonWorkSpaces";
 
     private static final String GB_MONTH = "GB-Mo";
     private static final String HOURS = "Hrs";
@@ -93,6 +101,47 @@ public final class AwsPriceQueries {
             this.startsAbove = startsAbove;
         }
     }
+
+    /** FSx API file system type to its Price List {@code fileSystemType}. */
+    private static final Map<String, String> FSX_TYPE = Map.of(
+            "WINDOWS", "Windows",
+            "LUSTRE", "Lustre",
+            "ONTAP", "ONTAP",
+            "OPENZFS", "OpenZFS");
+
+    /** FSx for ONTAP deployment type to the code in its usage types ({@code Storage.MAZ:SSD}). */
+    private static final Map<String, String> FSX_ONTAP_DEPLOYMENT = Map.of(
+            "MULTI_AZ_1", "MAZ",
+            "MULTI_AZ_2", "MAZ2",
+            "SINGLE_AZ_1", "SAZ_2N",
+            "SINGLE_AZ_2", "SAZ_2N2");
+
+    /** FSx for OpenZFS deployment type to the code in its usage types ({@code Storage.SAZ:SSD}). */
+    private static final Map<String, String> FSX_OPENZFS_DEPLOYMENT = Map.of(
+            "SINGLE_AZ_1", "SAZ",
+            "SINGLE_AZ_2", "SAZ2",
+            "SINGLE_AZ_HA_1", "SAZ_HA",
+            "SINGLE_AZ_HA_2", "SAZ_HA2",
+            "MULTI_AZ_1", "MAZ");
+
+    /**
+     * Amazon foundation models with a no-commitment Provisioned Throughput product, by model id without
+     * its version and context suffixes ({@code amazon.nova-pro-v1:0:300k} is {@code amazon.nova-pro-v1}),
+     * to the start of its usage type. Read from the live Price List on 2026-12-29; AWS lists no
+     * no-commitment rate for other providers' models in {@code AmazonBedrock}.
+     */
+    private static final Map<String, String> BEDROCK_PT_MODEL = Map.ofEntries(
+            Map.entry("amazon.nova-pro-v1", "NovaPro"),
+            Map.entry("amazon.nova-lite-v1", "NovaLite"),
+            Map.entry("amazon.nova-micro-v1", "NovaMicro"),
+            Map.entry("amazon.nova-canvas-v1", "NovaCanvas"),
+            Map.entry("amazon.nova-2-lite-v1", "Nova2.0Lite"),
+            Map.entry("amazon.titan-text-express-v1", "TitanTextG1-Express"),
+            Map.entry("amazon.titan-text-lite-v1", "TitanTextG1-Lite"),
+            Map.entry("amazon.titan-text-premier-v1", "TitanText-Premier"),
+            Map.entry("amazon.titan-image-generator-v1", "TitanImageGeneratorG1"),
+            Map.entry("amazon.titan-image-generator-v2", "TitanImageGeneratorV2"),
+            Map.entry("amazon.titan-embed-image-v1", "TitanEmbeddingsG1-Image"));
 
     private AwsPriceQueries() {
     }
@@ -508,6 +557,319 @@ public final class AwsPriceQueries {
                 "TransitGateway-Hours", HOURS);
     }
 
+    /**
+     * Hour of one Amazon MQ broker, all its nodes: the Multi-AZ product already bills both ActiveMQ
+     * nodes and the RabbitMQ cluster product all three. Storage is billed by use and priced apart.
+     *
+     * @param engineType       the API's engine, {@code ACTIVEMQ} or {@code RABBITMQ}
+     * @param deploymentMode   {@code SINGLE_INSTANCE}, {@code ACTIVE_STANDBY_MULTI_AZ} or {@code CLUSTER_MULTI_AZ}
+     * @param hostInstanceType e.g. {@code mq.m5.large}; usage types shorten sizes from 2xlarge up ({@code mq.m5.2xl})
+     */
+    public static Optional<PriceQuery> amazonMqBroker(String region, String engineType, String deploymentMode,
+                                                      String hostInstanceType) {
+        String type = hostInstanceType == null ? "" : hostInstanceType.trim();
+        if (!type.startsWith("mq.") || type.length() <= "mq.".length()) {
+            return Optional.empty();
+        }
+        String base = type.substring("mq.".length());
+        int dot = base.indexOf('.');
+        if (dot <= 0 || dot == base.length() - 1) {
+            return Optional.empty();
+        }
+        String size = base.substring(dot + 1);
+        String usageSize = size.matches("[0-9]+xlarge") ? size.substring(0, size.length() - "arge".length()) : size;
+        String usageInstance = "mq." + base.substring(0, dot) + "." + usageSize;
+        String engine = upper(engineType);
+        String mode = upper(deploymentMode);
+        String option;
+        String usage;
+        if (engine.equals("ACTIVEMQ") && mode.equals("SINGLE_INSTANCE")) {
+            option = "Single-AZ";
+            usage = "Single-AZUsage:";
+        } else if (engine.equals("ACTIVEMQ") && mode.equals("ACTIVE_STANDBY_MULTI_AZ")) {
+            option = "Multi-AZ";
+            usage = "Multi-AZUsage:";
+        } else if (engine.equals("RABBITMQ") && mode.equals("SINGLE_INSTANCE")) {
+            option = "Single-AZ";
+            usage = "RabbitMQ-Single-InstanceUsage:";
+        } else if (engine.equals("RABBITMQ") && mode.equals("CLUSTER_MULTI_AZ")) {
+            option = "Multi-AZ";
+            usage = "RabbitMQ-3-InstanceUsage:";
+        } else {
+            return Optional.empty();
+        }
+        return Optional.of(PriceQuery.of(AMAZON_MQ, region,
+                List.of(Filter.term("productFamily", "Broker Instances"),
+                        Filter.term("brokerEngine", engine.equals("ACTIVEMQ") ? "ActiveMQ" : "RabbitMQ"),
+                        Filter.term("deploymentOption", option), Filter.term("instanceType", base),
+                        Filter.term("cross-regionDataReplication", "No")),
+                usage + usageInstance, HOURS));
+    }
+
+    /** Hour of one DMS replication instance, e.g. {@code dms.t3.medium}; Multi-AZ is its own product. */
+    public static Optional<PriceQuery> dmsReplicationInstance(String region, String instanceClass, boolean multiAz) {
+        String type = instanceClass == null ? "" : instanceClass.trim();
+        if (!type.startsWith("dms.") || type.length() <= "dms.".length()) {
+            return Optional.empty();
+        }
+        return Optional.of(PriceQuery.of(DMS, region,
+                List.of(Filter.term("productFamily", "Replication Server"),
+                        Filter.term("instanceType", type.substring("dms.".length())),
+                        Filter.term("availabilityZone", multiAz ? "Multiple" : "Single")),
+                (multiAz ? "Multi-AZUsg:" : "InstanceUsg:") + type, HOURS));
+    }
+
+    /** GB-month of DMS replication instance storage beyond what the instance includes. */
+    public static PriceQuery dmsStorage(String region, boolean multiAz) {
+        return PriceQuery.of(DMS, region,
+                List.of(Filter.term("productFamily", "Replication Storage"),
+                        Filter.term("availabilityZone", multiAz ? "Multiple" : "Single")),
+                multiAz ? "DMS:Multi-AZ-GP2-Storage" : "DMS:GP2-Storage", GB_MONTH);
+    }
+
+    /**
+     * GB-month of an FSx file system's provisioned storage. Empty for a form with no single product:
+     * Intelligent-Tiering, Lustre throughput tiers not listed, unknown deployment types.
+     *
+     * @param fileSystemType    the API's type: {@code WINDOWS}, {@code LUSTRE}, {@code ONTAP}, {@code OPENZFS}
+     * @param deploymentType    the API's deployment type for that file system type
+     * @param storageType       {@code SSD}, {@code HDD} or {@code INTELLIGENT_TIERING}
+     * @param perUnitThroughput Lustre persistent MB/s per TiB (50, 100, 200, 125, 250, 500, 1000; 12 or 40 on HDD)
+     * @param driveCacheType    Lustre HDD read cache, {@code READ} or {@code NONE}
+     */
+    public static Optional<PriceQuery> fsxStorage(String region, String fileSystemType, String deploymentType,
+                                                  String storageType, Integer perUnitThroughput,
+                                                  String driveCacheType) {
+        String type = upper(fileSystemType);
+        String deployment = upper(deploymentType);
+        String storage = upper(storageType);
+        String usage = switch (type) {
+            case "WINDOWS" -> {
+                boolean multiAz = deployment.equals("MULTI_AZ_1");
+                boolean single = deployment.equals("SINGLE_AZ_1") || deployment.equals("SINGLE_AZ_2");
+                if (!(multiAz || single) || !(storage.equals("SSD") || storage.equals("HDD"))) {
+                    yield null;
+                }
+                yield multiAz ? "Storage.MultiAZ:" + storage : storage.equals("SSD") ? "Storage" : "Storage:HDD";
+            }
+            case "LUSTRE" -> lustreStorageUsage(deployment, storage, perUnitThroughput, upper(driveCacheType));
+            case "ONTAP", "OPENZFS" -> {
+                String code = fsxDeploymentCode(type, deployment);
+                yield code == null || !storage.equals("SSD") ? null : "Storage." + code + ":SSD";
+            }
+            default -> null;
+        };
+        return usage == null ? Optional.empty() : Optional.of(fsxPrice(region, type, "Storage", usage, GB_MONTH));
+    }
+
+    /** MiB/s-month of an FSx file system's provisioned throughput (Windows, ONTAP, OpenZFS). */
+    public static Optional<PriceQuery> fsxThroughput(String region, String fileSystemType, String deploymentType) {
+        String usage = fsxCapacityUsage("ThroughputCapacity", upper(fileSystemType), upper(deploymentType));
+        return usage == null ? Optional.empty()
+                : Optional.of(fsxPrice(region, upper(fileSystemType), "Provisioned Throughput", usage, "MiBps-Mo"));
+    }
+
+    /**
+     * IOPS-month of SSD IOPS provisioned beyond the three per GB that FSx for Windows, ONTAP and OpenZFS
+     * include.
+     */
+    public static Optional<PriceQuery> fsxSsdIops(String region, String fileSystemType, String deploymentType) {
+        String usage = fsxCapacityUsage("ProvisionedSSDIOPS", upper(fileSystemType), upper(deploymentType));
+        return usage == null ? Optional.empty()
+                : Optional.of(fsxPrice(region, upper(fileSystemType), "Provisioned IOPS", usage, "IOPS-Mo"));
+    }
+
+    private static String lustreStorageUsage(String deployment, String storage, Integer perUnitThroughput,
+                                             String driveCache) {
+        int t = perUnitThroughput == null ? 0 : perUnitThroughput;
+        return switch (deployment) {
+            case "SCRATCH_1", "SCRATCH_2" -> storage.equals("SSD") ? "Storage" : null;
+            case "PERSISTENT_1" -> {
+                if (storage.equals("SSD") && (t == 50 || t == 100 || t == 200)) {
+                    yield "Storage.SSD." + t;
+                }
+                if (storage.equals("HDD") && (t == 12 || t == 40)) {
+                    yield "Storage.HDD." + t + (driveCache.equals("READ") ? ".RC20" : "");
+                }
+                yield null;
+            }
+            case "PERSISTENT_2" -> storage.equals("SSD") && (t == 125 || t == 250 || t == 500 || t == 1000)
+                    ? "Storage.SSD." + t : null;
+            default -> null;
+        };
+    }
+
+    private static String fsxCapacityUsage(String name, String type, String deployment) {
+        if (type.equals("WINDOWS")) {
+            if (deployment.equals("MULTI_AZ_1")) {
+                return name + ".MultiAZ";
+            }
+            return deployment.equals("SINGLE_AZ_1") || deployment.equals("SINGLE_AZ_2") ? name : null;
+        }
+        if (type.equals("ONTAP") || type.equals("OPENZFS")) {
+            String code = fsxDeploymentCode(type, deployment);
+            return code == null ? null : name + "." + code;
+        }
+        return null;
+    }
+
+    private static String fsxDeploymentCode(String type, String deployment) {
+        return type.equals("ONTAP") ? FSX_ONTAP_DEPLOYMENT.get(deployment) : FSX_OPENZFS_DEPLOYMENT.get(deployment);
+    }
+
+    private static PriceQuery fsxPrice(String region, String type, String productFamily, String usage, String unit) {
+        return PriceQuery.of(FSX, region,
+                List.of(Filter.term("productFamily", productFamily), Filter.term("fileSystemType", FSX_TYPE.get(type))),
+                usage, unit);
+    }
+
+    /**
+     * Hour of one protocol enabled on a Transfer Family server; AWS bills each enabled protocol from the
+     * server's creation to its deletion, stopped or not.
+     *
+     * @param protocol {@code SFTP}, {@code FTP}, {@code FTPS} or {@code AS2}
+     * @param domain   {@code S3} or {@code EFS}
+     */
+    public static Optional<PriceQuery> transferProtocolHour(String region, String protocol, String domain) {
+        String p = upper(protocol);
+        String d = upper(domain);
+        if (!(p.equals("SFTP") || p.equals("FTP") || p.equals("FTPS") || p.equals("AS2"))
+                || !(d.equals("S3") || d.equals("EFS")) || (p.equals("AS2") && !d.equals("S3"))) {
+            return Optional.empty();
+        }
+        return Optional.of(PriceQuery.of(TRANSFER, region,
+                List.of(Filter.term("operation", (p.equals("AS2") ? "AS2-HTTP" : p) + ":" + d),
+                        Filter.contains("usagetype", "ProtocolHours")),
+                "ProtocolHours", "Hourly"));
+    }
+
+    /** Hour of one Client VPN endpoint association (each associated subnet is billed). */
+    public static PriceQuery clientVpnEndpointAssociation(String region) {
+        return PriceQuery.of(VPC, region,
+                List.of(Filter.term("operation", "ClientVPNEndpoints"), Filter.contains("usagetype", "ClientVPN")),
+                "ClientVPN-EndpointHours", "Hourly");
+    }
+
+    /** Hour of one Site-to-Site VPN connection: standard tunnels, or large (5 Gbps) tunnels. */
+    public static PriceQuery siteToSiteVpnConnection(String region, boolean largeTunnels) {
+        return PriceQuery.of(VPC, region,
+                List.of(Filter.term("operation", "CreateVpnConnection"), Filter.contains("usagetype", "VPN")),
+                largeTunnels ? "VPN-large-Usage-Hours:ipsec.1" : "VPN-Usage-Hours:ipsec.1", HOURS);
+    }
+
+    /** Hour of a Global Accelerator standard accelerator's fixed fee, enabled or disabled; one global price. */
+    public static PriceQuery globalAcceleratorFixedFee() {
+        return PriceQuery.of(GLOBAL_ACCELERATOR, PriceQuery.GLOBAL,
+                List.of(Filter.term("usagetype", "Global-Accelerator-fixed-fee")),
+                "Global-Accelerator-fixed-fee", "Accelerator-Hours");
+    }
+
+    /** Hour of one On-Demand EC2 Dedicated Host of an instance family, e.g. {@code m5}, {@code mac1}. */
+    public static Optional<PriceQuery> dedicatedHost(String region, String instanceFamily) {
+        if (blank(instanceFamily)) {
+            return Optional.empty();
+        }
+        String family = instanceFamily.trim();
+        return Optional.of(PriceQuery.of(EC2, region,
+                List.of(Filter.term("productFamily", "Dedicated Host"), Filter.term("tenancy", "Host"),
+                        Filter.term("instanceType", family)),
+                "HostUsage:" + family, HOURS));
+    }
+
+    /**
+     * Hour of one model unit of no-commitment Bedrock Provisioned Throughput for an Amazon model, or for a
+     * custom model built on one. Empty for a model with no such product.
+     *
+     * @param foundationModelId e.g. {@code amazon.nova-pro-v1:0:300k}
+     */
+    public static Optional<PriceQuery> bedrockProvisionedThroughput(String region, String foundationModelId,
+                                                                    boolean customModel) {
+        String id = foundationModelId == null ? "" : foundationModelId.trim().toLowerCase(Locale.ROOT);
+        int colon = id.indexOf(':');
+        String stem = BEDROCK_PT_MODEL.get(colon < 0 ? id : id.substring(0, colon));
+        if (stem == null) {
+            return Optional.empty();
+        }
+        return Optional.of(PriceQuery.of(BEDROCK, region,
+                List.of(Filter.contains("usagetype", stem + "-ProvisionedThroughput")),
+                stem + (customModel ? "-ProvisionedThroughput-Custom-NoCommit-ModelUnits"
+                        : "-ProvisionedThroughput-NoCommit-ModelUnits"), HOURS));
+    }
+
+    /** Hour of one SageMaker notebook instance, e.g. {@code ml.t3.medium}. */
+    public static Optional<PriceQuery> sageMakerNotebook(String region, String instanceType) {
+        if (blank(instanceType)) {
+            return Optional.empty();
+        }
+        return Optional.of(PriceQuery.of(SAGEMAKER, region,
+                List.of(Filter.term("productFamily", "ML Instance"), Filter.term("component", "Notebook"),
+                        Filter.term("instanceName", instanceType.trim())),
+                "Notebk:" + instanceType.trim(), HOURS));
+    }
+
+    /** GB-month of a SageMaker notebook instance's ML storage volume. */
+    public static PriceQuery sageMakerNotebookStorage(String region) {
+        return PriceQuery.of(SAGEMAKER, region,
+                List.of(Filter.term("productFamily", "Storage"), Filter.term("volumeType", "General Purpose-Notebook")),
+                "Notebk:VolumeUsage.gp2", GB_MONTH);
+    }
+
+    /**
+     * Hour of one Lightsail instance bundle, named by AWS's usage type: {@code BundleUsage:2GB},
+     * {@code BundleUsage:2GB_win}, {@code MemoryOptimizedBundleUsage:16GB_IPv6}, ...
+     *
+     * @param memory the bundle's memory as the usage type writes it, e.g. {@code 0.5GB}
+     */
+    public static Optional<PriceQuery> lightsailBundle(String region, String usageType, String memory,
+                                                       boolean windows) {
+        if (blank(usageType) || blank(memory)) {
+            return Optional.empty();
+        }
+        return Optional.of(PriceQuery.of(LIGHTSAIL, region,
+                List.of(Filter.term("productFamily", "Lightsail Instance"), Filter.term("memory", memory),
+                        Filter.term("operatingSystem", windows ? "Windows" : "Linux")),
+                usageType, HOURS));
+    }
+
+    /** GB-month of Lightsail block storage, attached or not. */
+    public static PriceQuery lightsailDisk(String region) {
+        return PriceQuery.of(LIGHTSAIL, region, List.of(Filter.term("productFamily", "Lightsail Storage"),
+                Filter.contains("usagetype", "DiskUsage")), "DiskUsage", GB_MONTH);
+    }
+
+    /** Hours of a Lightsail static IP attached to nothing; tiered, the first hour free. */
+    public static PriceQuery lightsailUnusedStaticIp(String region) {
+        return PriceQuery.of(LIGHTSAIL, region, List.of(Filter.term("productFamily", "Lightsail Networking"),
+                Filter.contains("usagetype", "UnusedStaticIP")), "UnusedStaticIP", HOURS);
+    }
+
+    /**
+     * Month of one WorkSpaces Personal WorkSpace's hardware: the whole fee when AlwaysOn, the monthly part
+     * when AutoStop (its hours are billed only while it runs). WorkSpaces usage codes ({@code AW-HW-1})
+     * carry no meaning, so the attributes name the product; two left at different prices are AMBIGUOUS.
+     *
+     * @param bundleGroup     the Price List bundle group, e.g. {@code Standard}
+     * @param operatingSystem the Price List operating system, e.g. {@code Windows}, {@code Ubuntu Linux}
+     * @param license         {@code Included}, {@code Bring Your Own License} or {@code None}
+     * @param runningMode     {@code AlwaysOn} or {@code AutoStop}
+     */
+    public static Optional<PriceQuery> workSpaceMonth(String region, String bundleGroup, String operatingSystem,
+                                                      String license, String runningMode, int rootVolumeGb,
+                                                      int userVolumeGb) {
+        if (blank(bundleGroup) || blank(operatingSystem) || blank(license)
+                || !("AlwaysOn".equals(runningMode) || "AutoStop".equals(runningMode))
+                || rootVolumeGb <= 0 || userVolumeGb < 0) {
+            return Optional.empty();
+        }
+        return Optional.of(PriceQuery.of(WORKSPACES, region,
+                List.of(Filter.term("productFamily", "Enterprise Applications"),
+                        Filter.term("resourceType", "Hardware"), Filter.term("group", "User"),
+                        Filter.term("bundleGroup", bundleGroup), Filter.term("operatingSystem", operatingSystem),
+                        Filter.term("license", license), Filter.term("runningMode", runningMode),
+                        Filter.term("rootvolume", rootVolumeGb + " GB"), Filter.term("uservolume", userVolumeGb + " GB")),
+                PriceQuery.ANY_USAGE_TYPE, "Month"));
+    }
+
     /** Every fixed price of a region (all but instance prices, which depend on the instance), for seeding. */
     public static List<PriceQuery> fixedPrices(String region) {
         List<PriceQuery> all = new ArrayList<>();
@@ -548,6 +910,14 @@ public final class AwsPriceQueries {
         all.add(networkFirewallAdvancedInspection(region));
         all.add(vpcInterfaceEndpoint(region));
         all.add(transitGatewayVpcAttachment(region));
+        all.add(dmsStorage(region, false));
+        all.add(dmsStorage(region, true));
+        all.add(clientVpnEndpointAssociation(region));
+        all.add(siteToSiteVpnConnection(region, false));
+        all.add(siteToSiteVpnConnection(region, true));
+        all.add(sageMakerNotebookStorage(region));
+        all.add(lightsailDisk(region));
+        all.add(lightsailUnusedStaticIp(region));
         all.sort(java.util.Comparator.comparing(PriceQuery::key));
         return all;
     }
@@ -587,5 +957,9 @@ public final class AwsPriceQueries {
 
     private static String lower(String s) {
         return s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static String upper(String s) {
+        return s == null ? "" : s.trim().toUpperCase(Locale.ROOT);
     }
 }

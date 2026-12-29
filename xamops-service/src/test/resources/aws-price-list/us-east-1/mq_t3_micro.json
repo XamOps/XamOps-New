@@ -1,0 +1,149 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "NA",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "t3.micro",
+    "licenseModel": "No license required",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "1 GiB",
+    "networkPerformance": "up to 5 Gigabit",
+    "normalizationSizeFactor": "0.5",
+    "operation": "CreateBroker:0001",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "USE1-Single-AZUsage:mq.t3.micro",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "7H7TFJRUGF97HEQF"
+  },
+  "terms": {
+   "OnDemand": {
+    "7H7TFJRUGF97HEQF.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7H7TFJRUGF97HEQF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "single-instance mq.t3.micro hour (or partial hour) running ActiveMQ in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0270400000"
+       },
+       "rateCode": "7H7TFJRUGF97HEQF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "7H7TFJRUGF97HEQF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "NA",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Multi-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "t3.micro",
+    "licenseModel": "No license required",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "1 GiB",
+    "networkPerformance": "up to 5 Gigabit",
+    "normalizationSizeFactor": "0.5",
+    "operation": "CreateBroker:0001",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "USE1-Multi-AZUsage:mq.t3.micro",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "S7DZRB9YQVHDFFPX"
+  },
+  "terms": {
+   "OnDemand": {
+    "S7DZRB9YQVHDFFPX.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "S7DZRB9YQVHDFFPX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "active-standby mq.t3.micro hour (or partial hour) running ActiveMQ in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0540800000"
+       },
+       "rateCode": "S7DZRB9YQVHDFFPX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "S7DZRB9YQVHDFFPX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "RabbitMQ",
+    "clockSpeed": "NA",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "t3.micro",
+    "licenseModel": "No license required",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "1 GiB",
+    "networkPerformance": "up to 5 Gigabit",
+    "normalizationSizeFactor": "0.5",
+    "operation": "CreateBroker:0001",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "USE1-RabbitMQ-Single-InstanceUsage:mq.t3.micro",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "UDSBRUZZZ8X6RRBW"
+  },
+  "terms": {
+   "OnDemand": {
+    "UDSBRUZZZ8X6RRBW.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UDSBRUZZZ8X6RRBW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "single-instance mq.t3.micro hour (or partial hour) running RabbitMQ in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0270400000"
+       },
+       "rateCode": "UDSBRUZZZ8X6RRBW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "UDSBRUZZZ8X6RRBW",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

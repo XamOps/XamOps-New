@@ -1,0 +1,198 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "RabbitMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Multi-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.2xlarge",
+    "licenseModel": "No license required",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "48",
+    "operation": "CreateBroker:0001",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "EUW1-RabbitMQ-3-InstanceUsage:mq.m5.2xl",
+    "vcpu": "8"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "HVESBZ5ANPKTQYKS"
+  },
+  "terms": {
+   "OnDemand": {
+    "HVESBZ5ANPKTQYKS.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HVESBZ5ANPKTQYKS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "3-node cluster mq.m5.2xlarge hour (or partial hour) running RabbitMQ in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.8520000000"
+       },
+       "rateCode": "HVESBZ5ANPKTQYKS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "HVESBZ5ANPKTQYKS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "RabbitMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.2xlarge",
+    "licenseModel": "No license required",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "16",
+    "operation": "CreateBroker:0001",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "EUW1-RabbitMQ-Single-InstanceUsage:mq.m5.2xl",
+    "vcpu": "8"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "K9G82WW9VNJ2YAW2"
+  },
+  "terms": {
+   "OnDemand": {
+    "K9G82WW9VNJ2YAW2.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "K9G82WW9VNJ2YAW2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "single-instance mq.m5.2xlarge hour (or partial hour) running RabbitMQ in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.2840000000"
+       },
+       "rateCode": "K9G82WW9VNJ2YAW2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "K9G82WW9VNJ2YAW2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.2xlarge",
+    "licenseModel": "No license required",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "16",
+    "operation": "CreateBroker:0001",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "EUW1-Single-AZUsage:mq.m5.2xl",
+    "vcpu": "8"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "NUNXNA5EY69YMDMY"
+  },
+  "terms": {
+   "OnDemand": {
+    "NUNXNA5EY69YMDMY.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NUNXNA5EY69YMDMY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "single-instance mq.m5.2xlarge hour (or partial hour) running ActiveMQ in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.2840000000"
+       },
+       "rateCode": "NUNXNA5EY69YMDMY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "NUNXNA5EY69YMDMY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Multi-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.2xlarge",
+    "licenseModel": "No license required",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "16",
+    "operation": "CreateBroker:0001",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "EUW1-Multi-AZUsage:mq.m5.2xl",
+    "vcpu": "8"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "YVBBX9FAG8GMM2U4"
+  },
+  "terms": {
+   "OnDemand": {
+    "YVBBX9FAG8GMM2U4.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YVBBX9FAG8GMM2U4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "active-standby mq.m5.2xlarge hour (or partial hour) running ActiveMQ in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.5680000000"
+       },
+       "rateCode": "YVBBX9FAG8GMM2U4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "YVBBX9FAG8GMM2U4",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

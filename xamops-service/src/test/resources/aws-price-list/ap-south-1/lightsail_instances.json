@@ -1,0 +1,5070 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Instance Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleUsage:Std_2XL_16GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "APS3-LfRBundleUsage:Std_2XL_16GB",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "27RSRWEKUJPSH7P6"
+  },
+  "terms": {
+   "OnDemand": {
+    "27RSRWEKUJPSH7P6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "27RSRWEKUJPSH7P6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.25 / hour of Standard 2XL Research Bundle - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.2500000000"
+       },
+       "rateCode": "27RSRWEKUJPSH7P6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "27RSRWEKUJPSH7P6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "2GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:2GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "60GB",
+    "usagetype": "APS3-BundleUsage:2GB_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "2CERYKPRY29F4TVT"
+  },
+  "terms": {
+   "OnDemand": {
+    "2CERYKPRY29F4TVT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2CERYKPRY29F4TVT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01344 / Hour of 2GB IPv6 bundle Instance ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0134400000"
+       },
+       "rateCode": "2CERYKPRY29F4TVT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "2CERYKPRY29F4TVT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:8GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:8GB",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "2K3VQ6TYA52PDDS9"
+  },
+  "terms": {
+   "OnDemand": {
+    "2K3VQ6TYA52PDDS9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2K3VQ6TYA52PDDS9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1129 per Hr for ComputeOptimizedBundleUsage:8GB in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1129000000"
+       },
+       "rateCode": "2K3VQ6TYA52PDDS9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "2K3VQ6TYA52PDDS9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "96GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:96GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:96GB_win",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "2RJXUVACJSUPQ9GV"
+  },
+  "terms": {
+   "OnDemand": {
+    "2RJXUVACJSUPQ9GV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2RJXUVACJSUPQ9GV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.38441 per Hr for ComputeOptimizedBundleUsage:96GB_win in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.3844100000"
+       },
+       "rateCode": "2RJXUVACJSUPQ9GV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "2RJXUVACJSUPQ9GV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:128GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:128GB_IPv6",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "37UY2ZK8JFT368NM"
+  },
+  "terms": {
+   "OnDemand": {
+    "37UY2ZK8JFT368NM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "37UY2ZK8JFT368NM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.77957 per hour of 128GB Memory optimized IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7795700000"
+       },
+       "rateCode": "37UY2ZK8JFT368NM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "37UY2ZK8JFT368NM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:64GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:64GB",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "3BT5R8GH4843BNGT"
+  },
+  "terms": {
+   "OnDemand": {
+    "3BT5R8GH4843BNGT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3BT5R8GH4843BNGT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.51612 / Hour of 64GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5161200000"
+       },
+       "rateCode": "3BT5R8GH4843BNGT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "3BT5R8GH4843BNGT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "1GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:1GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "40GB",
+    "usagetype": "APS3-BundleUsage:1GB_win_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "3U9XBZT5Z8W3TCC3"
+  },
+  "terms": {
+   "OnDemand": {
+    "3U9XBZT5Z8W3TCC3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3U9XBZT5Z8W3TCC3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01612 / Hour of 1GB IPv6 bundle Instance  (Windows) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0161200000"
+       },
+       "rateCode": "3U9XBZT5Z8W3TCC3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "3U9XBZT5Z8W3TCC3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:16GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:16GB_win",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "44T3T3UECVU8QN3S"
+  },
+  "terms": {
+   "OnDemand": {
+    "44T3T3UECVU8QN3S.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "44T3T3UECVU8QN3S.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.18011 per hour of 16GB Memory optimized bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1801100000"
+       },
+       "rateCode": "44T3T3UECVU8QN3S.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "44T3T3UECVU8QN3S",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:32GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "APS3-BundleUsage:32GB_win",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "46VSFPMBBCY9UMPP"
+  },
+  "terms": {
+   "OnDemand": {
+    "46VSFPMBBCY9UMPP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "46VSFPMBBCY9UMPP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.32795 / Hour of 32GB bundle Instance including public IPv4 address  (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3279500000"
+       },
+       "rateCode": "46VSFPMBBCY9UMPP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "46VSFPMBBCY9UMPP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Instance Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleUsage:GPU_XL_16GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "APS3-LfRBundleUsage:GPU_XL_16GB",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "4MQUYARF6MQ4YZ8G"
+  },
+  "terms": {
+   "OnDemand": {
+    "4MQUYARF6MQ4YZ8G.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4MQUYARF6MQ4YZ8G.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.80 / hour of GPU XL Research Bundle - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.8000000000"
+       },
+       "rateCode": "4MQUYARF6MQ4YZ8G.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "4MQUYARF6MQ4YZ8G",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:128GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:128GB_win",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "55U7S5XWWGB3GNBR"
+  },
+  "terms": {
+   "OnDemand": {
+    "55U7S5XWWGB3GNBR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "55U7S5XWWGB3GNBR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.40323 per hour of 128GB Memory optimized bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.4032300000"
+       },
+       "rateCode": "55U7S5XWWGB3GNBR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "55U7S5XWWGB3GNBR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:16GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "APS3-BundleUsage:16GB_win",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "5NCQSXXABYR3X3BB"
+  },
+  "terms": {
+   "OnDemand": {
+    "5NCQSXXABYR3X3BB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5NCQSXXABYR3X3BB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.16666 / Hour of 16GB bundle Instance including public IPv4 address  (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1666600000"
+       },
+       "rateCode": "5NCQSXXABYR3X3BB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "5NCQSXXABYR3X3BB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Stopped Instance Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleStop:Std_4XL_32GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "APS3-LfRBundleStoppedUsage:Std_4XL_32GB",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "5U3J59TH2HPSEDZZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "5U3J59TH2HPSEDZZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5U3J59TH2HPSEDZZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00685 / hour of Stopped Standard 4XL Research Bundle - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0068500000"
+       },
+       "rateCode": "5U3J59TH2HPSEDZZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "5U3J59TH2HPSEDZZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "384GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:384GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:384GB_win_IPv6",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "69FEYCUSPWJSS58Q"
+  },
+  "terms": {
+   "OnDemand": {
+    "69FEYCUSPWJSS58Q.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "69FEYCUSPWJSS58Q.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$4.24731 per hour of 384GB Memory optimized IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "4.2473100000"
+       },
+       "rateCode": "69FEYCUSPWJSS58Q.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "69FEYCUSPWJSS58Q",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:32GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "APS3-BundleUsage:32GB",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "6EQ9TMBPH5X8MKNV"
+  },
+  "terms": {
+   "OnDemand": {
+    "6EQ9TMBPH5X8MKNV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6EQ9TMBPH5X8MKNV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.22043 / Hour of 32GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2204300000"
+       },
+       "rateCode": "6EQ9TMBPH5X8MKNV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6EQ9TMBPH5X8MKNV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:32GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:32GB_IPv6",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "6F9EEN6EU3AG5W9S"
+  },
+  "terms": {
+   "OnDemand": {
+    "6F9EEN6EU3AG5W9S.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6F9EEN6EU3AG5W9S.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.18817 per hour of 32GB Memory optimized IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1881700000"
+       },
+       "rateCode": "6F9EEN6EU3AG5W9S.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6F9EEN6EU3AG5W9S",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:16GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "APS3-BundleUsage:16GB_win_IPv6",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "6KMVAY7WX32PP76A"
+  },
+  "terms": {
+   "OnDemand": {
+    "6KMVAY7WX32PP76A.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6KMVAY7WX32PP76A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.16129 / Hour of 16GB IPv6 bundle Instance  (Windows) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1612900000"
+       },
+       "rateCode": "6KMVAY7WX32PP76A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6KMVAY7WX32PP76A",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Instance Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleUsage:GPU_2XL_32GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "APS3-LfRBundleUsage:GPU_2XL_32GB",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "6MQV8JQJFQR3ZCMG"
+  },
+  "terms": {
+   "OnDemand": {
+    "6MQV8JQJFQR3ZCMG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6MQV8JQJFQR3ZCMG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.10 / hour of GPU 2XL Research Bundle - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.1000000000"
+       },
+       "rateCode": "6MQV8JQJFQR3ZCMG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6MQV8JQJFQR3ZCMG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:4GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:4GB_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "768KK3858KWP5V9H"
+  },
+  "terms": {
+   "OnDemand": {
+    "768KK3858KWP5V9H.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "768KK3858KWP5V9H.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05108 per Hr for ComputeOptimizedBundleUsage:4GB_IPv6 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0510800000"
+       },
+       "rateCode": "768KK3858KWP5V9H.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "768KK3858KWP5V9H",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "1GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:1GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "40GB",
+    "usagetype": "APS3-BundleUsage:1GB",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "77JUCBP5PYSWRQ9F"
+  },
+  "terms": {
+   "OnDemand": {
+    "77JUCBP5PYSWRQ9F.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "77JUCBP5PYSWRQ9F.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00940 / Hour of 1GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0094000000"
+       },
+       "rateCode": "77JUCBP5PYSWRQ9F.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "77JUCBP5PYSWRQ9F",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "512GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:512GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:512GB_IPv6",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "797BHTKJ746MYEK8"
+  },
+  "terms": {
+   "OnDemand": {
+    "797BHTKJ746MYEK8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "797BHTKJ746MYEK8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.14516 per hour of 512GB Memory optimized IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.1451600000"
+       },
+       "rateCode": "797BHTKJ746MYEK8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "797BHTKJ746MYEK8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "72GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:72GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:72GB_win",
+    "vcpu": "36"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "7DJ8KHDAPT5ZQYAS"
+  },
+  "terms": {
+   "OnDemand": {
+    "7DJ8KHDAPT5ZQYAS.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7DJ8KHDAPT5ZQYAS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.53763 per Hr for ComputeOptimizedBundleUsage:72GB_win in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.5376300000"
+       },
+       "rateCode": "7DJ8KHDAPT5ZQYAS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "7DJ8KHDAPT5ZQYAS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:8GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:8GB_IPv6",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "7S66NMVYBKDJ8RSH"
+  },
+  "terms": {
+   "OnDemand": {
+    "7S66NMVYBKDJ8RSH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7S66NMVYBKDJ8RSH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10753 per Hr for ComputeOptimizedBundleUsage:8GB_IPv6 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1075300000"
+       },
+       "rateCode": "7S66NMVYBKDJ8RSH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "7S66NMVYBKDJ8RSH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "192GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:192GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:192GB",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "7TXMUKKQF48U5UNM"
+  },
+  "terms": {
+   "OnDemand": {
+    "7TXMUKKQF48U5UNM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7TXMUKKQF48U5UNM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.77956 per hour of 192GB bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.7795600000"
+       },
+       "rateCode": "7TXMUKKQF48U5UNM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "7TXMUKKQF48U5UNM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:128GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:128GB_win",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "7VQ9UZU9VJQPQB7Z"
+  },
+  "terms": {
+   "OnDemand": {
+    "7VQ9UZU9VJQPQB7Z.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7VQ9UZU9VJQPQB7Z.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.68548 per hour of 128GB bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.6854800000"
+       },
+       "rateCode": "7VQ9UZU9VJQPQB7Z.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "7VQ9UZU9VJQPQB7Z",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "512GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:512GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:512GB_win_IPv6",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "7ZR82N644JMJT4U5"
+  },
+  "terms": {
+   "OnDemand": {
+    "7ZR82N644JMJT4U5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7ZR82N644JMJT4U5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$5.64516 per hour of 512GB Memory optimized IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "5.6451600000"
+       },
+       "rateCode": "7ZR82N644JMJT4U5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "7ZR82N644JMJT4U5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:64GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:64GB_win_IPv6",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "8BAN8T6CDRDWEPKB"
+  },
+  "terms": {
+   "OnDemand": {
+    "8BAN8T6CDRDWEPKB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8BAN8T6CDRDWEPKB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.69892 per hour of 64GB Memory optimized IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.6989200000"
+       },
+       "rateCode": "8BAN8T6CDRDWEPKB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "8BAN8T6CDRDWEPKB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "0.5GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:0.5GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "20GB",
+    "usagetype": "APS3-BundleUsage:0.5GB",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "8JNDDNARBV63SP48"
+  },
+  "terms": {
+   "OnDemand": {
+    "8JNDDNARBV63SP48.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8JNDDNARBV63SP48.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00672 / Hour of 0.5GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0067200000"
+       },
+       "rateCode": "8JNDDNARBV63SP48.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "8JNDDNARBV63SP48",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "72GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:72GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:72GB",
+    "vcpu": "36"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "8TVGHWB4YU4RS7RG"
+  },
+  "terms": {
+   "OnDemand": {
+    "8TVGHWB4YU4RS7RG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8TVGHWB4YU4RS7RG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.13441 per Hr for ComputeOptimizedBundleUsage:72GB in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.1344100000"
+       },
+       "rateCode": "8TVGHWB4YU4RS7RG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "8TVGHWB4YU4RS7RG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:128GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:128GB_IPv6",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "9CQ2S5JSQDY8EA2Y"
+  },
+  "terms": {
+   "OnDemand": {
+    "9CQ2S5JSQDY8EA2Y.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9CQ2S5JSQDY8EA2Y.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.18279 per hour of 128GB IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.1827900000"
+       },
+       "rateCode": "9CQ2S5JSQDY8EA2Y.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "9CQ2S5JSQDY8EA2Y",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "1GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:1GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "40GB",
+    "usagetype": "APS3-BundleUsage:1GB_win",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "9XVTGPWHX69VJ4KT"
+  },
+  "terms": {
+   "OnDemand": {
+    "9XVTGPWHX69VJ4KT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9XVTGPWHX69VJ4KT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01881 / Hour of 1GB bundle Instance including public IPv4 address  (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0188100000"
+       },
+       "rateCode": "9XVTGPWHX69VJ4KT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "9XVTGPWHX69VJ4KT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "96GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:96GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:96GB",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "AW58GQ9XZSK8EE75"
+  },
+  "terms": {
+   "OnDemand": {
+    "AW58GQ9XZSK8EE75.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "AW58GQ9XZSK8EE75.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.51344 per Hr for ComputeOptimizedBundleUsage:96GB in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.5134400000"
+       },
+       "rateCode": "AW58GQ9XZSK8EE75.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "AW58GQ9XZSK8EE75",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "72GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:72GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:72GB_win_IPv6",
+    "vcpu": "36"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "B7UGVJ77TY5CN6F2"
+  },
+  "terms": {
+   "OnDemand": {
+    "B7UGVJ77TY5CN6F2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "B7UGVJ77TY5CN6F2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.53226 per Hr for ComputeOptimizedBundleUsage:72GB_win_IPv6 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.5322600000"
+       },
+       "rateCode": "B7UGVJ77TY5CN6F2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "B7UGVJ77TY5CN6F2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:32GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:32GB",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "B9A8QNMSW6BV6BJV"
+  },
+  "terms": {
+   "OnDemand": {
+    "B9A8QNMSW6BV6BJV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "B9A8QNMSW6BV6BJV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.19355 per hour of 32GB Memory optimized bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1935500000"
+       },
+       "rateCode": "B9A8QNMSW6BV6BJV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "B9A8QNMSW6BV6BJV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:16GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:16GB_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "BE6VUFHJVFFWFDNB"
+  },
+  "terms": {
+   "OnDemand": {
+    "BE6VUFHJVFFWFDNB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BE6VUFHJVFFWFDNB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09409 per hour of 16GB Memory optimized IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0940900000"
+       },
+       "rateCode": "BE6VUFHJVFFWFDNB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "BE6VUFHJVFFWFDNB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:16GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:16GB_IPv6",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "BVTV6JCP7KT7YPZJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "BVTV6JCP7KT7YPZJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BVTV6JCP7KT7YPZJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.22043 per Hr for ComputeOptimizedBundleUsage:16GB_IPv6 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2204300000"
+       },
+       "rateCode": "BVTV6JCP7KT7YPZJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "BVTV6JCP7KT7YPZJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:64GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:64GB_IPv6",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "CD8SKZ9JT662T88Y"
+  },
+  "terms": {
+   "OnDemand": {
+    "CD8SKZ9JT662T88Y.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CD8SKZ9JT662T88Y.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.38978 per hour of 64GB Memory optimized IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3897800000"
+       },
+       "rateCode": "CD8SKZ9JT662T88Y.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CD8SKZ9JT662T88Y",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:8GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "APS3-BundleUsage:8GB_win_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "CNY5MXSJ8RAX8NQ7"
+  },
+  "terms": {
+   "OnDemand": {
+    "CNY5MXSJ8RAX8NQ7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CNY5MXSJ8RAX8NQ7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09408 / Hour of 8GB IPv6 bundle Instance  (Windows) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0940800000"
+       },
+       "rateCode": "CNY5MXSJ8RAX8NQ7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CNY5MXSJ8RAX8NQ7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:128GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:128GB_win_IPv6",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "CZB8EHWEADAWJ5VJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "CZB8EHWEADAWJ5VJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CZB8EHWEADAWJ5VJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.6801 per hour of 128GB IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.6801000000"
+       },
+       "rateCode": "CZB8EHWEADAWJ5VJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CZB8EHWEADAWJ5VJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:8GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:8GB_win",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "D8K2VM94K43RT9SX"
+  },
+  "terms": {
+   "OnDemand": {
+    "D8K2VM94K43RT9SX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "D8K2VM94K43RT9SX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.26882 per Hr for ComputeOptimizedBundleUsage:8GB_win in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2688200000"
+       },
+       "rateCode": "D8K2VM94K43RT9SX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "D8K2VM94K43RT9SX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "1GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:1GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "40GB",
+    "usagetype": "APS3-BundleUsage:1GB_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "DHQ834SV5DXU7FHR"
+  },
+  "terms": {
+   "OnDemand": {
+    "DHQ834SV5DXU7FHR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DHQ834SV5DXU7FHR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00672 / Hour of 1GB IPv6 bundle Instance ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0067200000"
+       },
+       "rateCode": "DHQ834SV5DXU7FHR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "DHQ834SV5DXU7FHR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:16GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:16GB_win_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "DJ7S72TNBBWKFE47"
+  },
+  "terms": {
+   "OnDemand": {
+    "DJ7S72TNBBWKFE47.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DJ7S72TNBBWKFE47.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.17473 per hour of 16GB Memory optimized IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1747300000"
+       },
+       "rateCode": "DJ7S72TNBBWKFE47.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "DJ7S72TNBBWKFE47",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "2GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:2GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "60GB",
+    "usagetype": "APS3-BundleUsage:2GB_win",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "DPDXBEPKGCCWS6M4"
+  },
+  "terms": {
+   "OnDemand": {
+    "DPDXBEPKGCCWS6M4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DPDXBEPKGCCWS6M4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.02956 / Hour of 2GB bundle Instance including public IPv4 address  (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0295600000"
+       },
+       "rateCode": "DPDXBEPKGCCWS6M4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "DPDXBEPKGCCWS6M4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "192GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:192GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:192GB_IPv6",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "E85YCMDHC5A2PZQY"
+  },
+  "terms": {
+   "OnDemand": {
+    "E85YCMDHC5A2PZQY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "E85YCMDHC5A2PZQY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.77419 per hour of 192GB IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.7741900000"
+       },
+       "rateCode": "E85YCMDHC5A2PZQY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "E85YCMDHC5A2PZQY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:256GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:256GB_win",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "ENE3QZ5WAU4Q8CMG"
+  },
+  "terms": {
+   "OnDemand": {
+    "ENE3QZ5WAU4Q8CMG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ENE3QZ5WAU4Q8CMG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.36559 per hour of 256GB bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.3655900000"
+       },
+       "rateCode": "ENE3QZ5WAU4Q8CMG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ENE3QZ5WAU4Q8CMG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:256GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:256GB_win",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "EVPBVXYFRWNYJXNY"
+  },
+  "terms": {
+   "OnDemand": {
+    "EVPBVXYFRWNYJXNY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EVPBVXYFRWNYJXNY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.82796 per hour of 256GB Memory optimized bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.8279600000"
+       },
+       "rateCode": "EVPBVXYFRWNYJXNY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "EVPBVXYFRWNYJXNY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "2GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:2GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "60GB",
+    "usagetype": "APS3-BundleUsage:2GB",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "EYPUSJKXX85YMZPE"
+  },
+  "terms": {
+   "OnDemand": {
+    "EYPUSJKXX85YMZPE.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EYPUSJKXX85YMZPE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01612 / Hour of 2GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0161200000"
+       },
+       "rateCode": "EYPUSJKXX85YMZPE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "EYPUSJKXX85YMZPE",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:4GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "80GB",
+    "usagetype": "APS3-BundleUsage:4GB_win_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "F4QJ9XBXSHZR9ASJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "F4QJ9XBXSHZR9ASJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "F4QJ9XBXSHZR9ASJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05376 / Hour of 4GB IPv6 bundle Instance  (Windows) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0537600000"
+       },
+       "rateCode": "F4QJ9XBXSHZR9ASJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "F4QJ9XBXSHZR9ASJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "144GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:144GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:144GB_win_IPv6",
+    "vcpu": "72"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "F4R9PZ7VXX6PD5UP"
+  },
+  "terms": {
+   "OnDemand": {
+    "F4R9PZ7VXX6PD5UP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "F4R9PZ7VXX6PD5UP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$5.06989 per Hr for ComputeOptimizedBundleUsage:144GB_win_IPv6 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "5.0698900000"
+       },
+       "rateCode": "F4R9PZ7VXX6PD5UP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "F4R9PZ7VXX6PD5UP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "192GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:192GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:192GB_win_IPv6",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "FBCATKBRS2NR5JSX"
+  },
+  "terms": {
+   "OnDemand": {
+    "FBCATKBRS2NR5JSX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FBCATKBRS2NR5JSX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.52688 per hour of 192GB IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.5268800000"
+       },
+       "rateCode": "FBCATKBRS2NR5JSX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "FBCATKBRS2NR5JSX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "144GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:144GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:144GB",
+    "vcpu": "72"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "FJ5TZY93SKHSSDQR"
+  },
+  "terms": {
+   "OnDemand": {
+    "FJ5TZY93SKHSSDQR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FJ5TZY93SKHSSDQR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.26882 per Hr for ComputeOptimizedBundleUsage:144GB in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.2688200000"
+       },
+       "rateCode": "FJ5TZY93SKHSSDQR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "FJ5TZY93SKHSSDQR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Instance Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleUsage:Std_4XL_32GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "APS3-LfRBundleUsage:Std_4XL_32GB",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "FNGA6PG2YGCTAAW5"
+  },
+  "terms": {
+   "OnDemand": {
+    "FNGA6PG2YGCTAAW5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FNGA6PG2YGCTAAW5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.68 / hour of Standard 4XL Research Bundle - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.6800000000"
+       },
+       "rateCode": "FNGA6PG2YGCTAAW5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "FNGA6PG2YGCTAAW5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:64GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:64GB_win_IPv6",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "FU9T2EYNWZPRJPS4"
+  },
+  "terms": {
+   "OnDemand": {
+    "FU9T2EYNWZPRJPS4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FU9T2EYNWZPRJPS4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.76612 / Hour of 64GB IPv6 bundle Instance  (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7661200000"
+       },
+       "rateCode": "FU9T2EYNWZPRJPS4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "FU9T2EYNWZPRJPS4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Stopped Instance Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleStop:GPU_XL_16GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "APS3-LfRBundleStoppedUsage:GPU_XL_16GB",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "FVFJQ5PAFEUVNVT4"
+  },
+  "terms": {
+   "OnDemand": {
+    "FVFJQ5PAFEUVNVT4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FVFJQ5PAFEUVNVT4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00685 / hour of Stopped GPU XL Research Bundle - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0068500000"
+       },
+       "rateCode": "FVFJQ5PAFEUVNVT4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "FVFJQ5PAFEUVNVT4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "96GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:96GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:96GB_win_IPv6",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "GCYEE2S5K9ESVX7T"
+  },
+  "terms": {
+   "OnDemand": {
+    "GCYEE2S5K9ESVX7T.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GCYEE2S5K9ESVX7T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.37903 per Hr for ComputeOptimizedBundleUsage:96GB_win_IPv6 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.3790300000"
+       },
+       "rateCode": "GCYEE2S5K9ESVX7T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "GCYEE2S5K9ESVX7T",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "2GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:2GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "60GB",
+    "usagetype": "APS3-BundleUsage:2GB_win_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "GK9A7X2APXSR2T3K"
+  },
+  "terms": {
+   "OnDemand": {
+    "GK9A7X2APXSR2T3K.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GK9A7X2APXSR2T3K.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.02688 / Hour of 2GB IPv6 bundle Instance  (Windows) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0268800000"
+       },
+       "rateCode": "GK9A7X2APXSR2T3K.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "GK9A7X2APXSR2T3K",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "144GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:144GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:144GB_IPv6",
+    "vcpu": "72"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "HBCB3EQ2Y9VWCEN6"
+  },
+  "terms": {
+   "OnDemand": {
+    "HBCB3EQ2Y9VWCEN6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HBCB3EQ2Y9VWCEN6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.26344 per Hr for ComputeOptimizedBundleUsage:144GB_IPv6 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.2634400000"
+       },
+       "rateCode": "HBCB3EQ2Y9VWCEN6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "HBCB3EQ2Y9VWCEN6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:16GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:16GB",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "HVQMZCW7MBPW83UA"
+  },
+  "terms": {
+   "OnDemand": {
+    "HVQMZCW7MBPW83UA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HVQMZCW7MBPW83UA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09946 per hour of 16GB Memory optimized bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0994600000"
+       },
+       "rateCode": "HVQMZCW7MBPW83UA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "HVQMZCW7MBPW83UA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "512GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:512GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:512GB_win",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "JKBC88J7TXS5RPRB"
+  },
+  "terms": {
+   "OnDemand": {
+    "JKBC88J7TXS5RPRB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JKBC88J7TXS5RPRB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$5.65054 per hour of 512GB Memory optimized bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "5.6505400000"
+       },
+       "rateCode": "JKBC88J7TXS5RPRB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JKBC88J7TXS5RPRB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:4GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "80GB",
+    "usagetype": "APS3-BundleUsage:4GB_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "JS3AGECWWWZ87873"
+  },
+  "terms": {
+   "OnDemand": {
+    "JS3AGECWWWZ87873.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JS3AGECWWWZ87873.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.02688 / Hour of 4GB IPv6 bundle Instance ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0268800000"
+       },
+       "rateCode": "JS3AGECWWWZ87873.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JS3AGECWWWZ87873",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Stopped Instance Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleStop:GPU_4XL_64GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "APS3-LfRBundleStoppedUsage:GPU_4XL_64GB",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "JTEK6S3Q5Z8EARMJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "JTEK6S3Q5Z8EARMJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JTEK6S3Q5Z8EARMJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00685 / hour of Stopped GPU 4XL Research Bundle - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0068500000"
+       },
+       "rateCode": "JTEK6S3Q5Z8EARMJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JTEK6S3Q5Z8EARMJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:256GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:256GB_win_IPv6",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "JVZKNRHE23PVKE5A"
+  },
+  "terms": {
+   "OnDemand": {
+    "JVZKNRHE23PVKE5A.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JVZKNRHE23PVKE5A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.36021 per hour of 256GB IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.3602100000"
+       },
+       "rateCode": "JVZKNRHE23PVKE5A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JVZKNRHE23PVKE5A",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Stopped Instance Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleStop:Std_XL_8GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "APS3-LfRBundleStoppedUsage:Std_XL_8GB",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "JY599WEZCQA7X7UA"
+  },
+  "terms": {
+   "OnDemand": {
+    "JY599WEZCQA7X7UA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JY599WEZCQA7X7UA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00685 / hour of Stopped Standard XL Research Bundle - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0068500000"
+       },
+       "rateCode": "JY599WEZCQA7X7UA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JY599WEZCQA7X7UA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:64GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:64GB_win",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "K46F5XHKRKECW2GZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "K46F5XHKRKECW2GZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "K46F5XHKRKECW2GZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.7043 per hour of 64GB Memory optimized bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7043000000"
+       },
+       "rateCode": "K46F5XHKRKECW2GZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "K46F5XHKRKECW2GZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:4GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "80GB",
+    "usagetype": "APS3-BundleUsage:4GB",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "M5DQWH9VSHR9E2C7"
+  },
+  "terms": {
+   "OnDemand": {
+    "M5DQWH9VSHR9E2C7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M5DQWH9VSHR9E2C7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03225 / Hour of 4GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0322500000"
+       },
+       "rateCode": "M5DQWH9VSHR9E2C7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "M5DQWH9VSHR9E2C7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Instance Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleUsage:Std_XL_8GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "APS3-LfRBundleUsage:Std_XL_8GB",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "M73UGMDDN7ZCSSRU"
+  },
+  "terms": {
+   "OnDemand": {
+    "M73UGMDDN7ZCSSRU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M73UGMDDN7ZCSSRU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.04 / hour of Standard XL Research Bundle - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.0400000000"
+       },
+       "rateCode": "M73UGMDDN7ZCSSRU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "M73UGMDDN7ZCSSRU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "0.5GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:0.5GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "30GB",
+    "usagetype": "APS3-BundleUsage:0.5GB_win",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "M977GAJT6CRD67CH"
+  },
+  "terms": {
+   "OnDemand": {
+    "M977GAJT6CRD67CH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M977GAJT6CRD67CH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01276 / Hour of 0.5GB bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0127600000"
+       },
+       "rateCode": "M977GAJT6CRD67CH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "M977GAJT6CRD67CH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:4GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:4GB_win_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "MAZT8V7V5WDDM8KW"
+  },
+  "terms": {
+   "OnDemand": {
+    "MAZT8V7V5WDDM8KW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MAZT8V7V5WDDM8KW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.12903 per Hr for ComputeOptimizedBundleUsage:4GB_win_IPv6 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1290300000"
+       },
+       "rateCode": "MAZT8V7V5WDDM8KW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "MAZT8V7V5WDDM8KW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:256GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:256GB",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "MJDKNH679BXPJDS8"
+  },
+  "terms": {
+   "OnDemand": {
+    "MJDKNH679BXPJDS8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MJDKNH679BXPJDS8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.37096 per hour of 256GB bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.3709600000"
+       },
+       "rateCode": "MJDKNH679BXPJDS8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "MJDKNH679BXPJDS8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:32GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "APS3-BundleUsage:32GB_IPv6",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "MJYD2BP9342XW466"
+  },
+  "terms": {
+   "OnDemand": {
+    "MJYD2BP9342XW466.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MJYD2BP9342XW466.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.21505 / Hour of 32GB IPv6 bundle Instance ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2150500000"
+       },
+       "rateCode": "MJYD2BP9342XW466.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "MJYD2BP9342XW466",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:16GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "APS3-BundleUsage:16GB",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "MM5G9A99PM22KNG3"
+  },
+  "terms": {
+   "OnDemand": {
+    "MM5G9A99PM22KNG3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MM5G9A99PM22KNG3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.11290 / Hour of 16GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1129000000"
+       },
+       "rateCode": "MM5G9A99PM22KNG3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "MM5G9A99PM22KNG3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:64GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:64GB",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "MMNTU3N6D52YVGD3"
+  },
+  "terms": {
+   "OnDemand": {
+    "MMNTU3N6D52YVGD3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MMNTU3N6D52YVGD3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.39516 per hour of 64GB Memory optimized bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3951600000"
+       },
+       "rateCode": "MMNTU3N6D52YVGD3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "MMNTU3N6D52YVGD3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:8GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "APS3-BundleUsage:8GB",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "MQZFVMDGSKN7KJ4X"
+  },
+  "terms": {
+   "OnDemand": {
+    "MQZFVMDGSKN7KJ4X.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MQZFVMDGSKN7KJ4X.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05913 / Hour of 8GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0591300000"
+       },
+       "rateCode": "MQZFVMDGSKN7KJ4X.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "MQZFVMDGSKN7KJ4X",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:4GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:4GB_win",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "MZKRT6YZB58XA3NU"
+  },
+  "terms": {
+   "OnDemand": {
+    "MZKRT6YZB58XA3NU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MZKRT6YZB58XA3NU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.13441 per Hr for ComputeOptimizedBundleUsage:4GB_win in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1344100000"
+       },
+       "rateCode": "MZKRT6YZB58XA3NU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "MZKRT6YZB58XA3NU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:16GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:16GB",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "NBVKE3GMSR22JNM7"
+  },
+  "terms": {
+   "OnDemand": {
+    "NBVKE3GMSR22JNM7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NBVKE3GMSR22JNM7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.22581 per Hr for ComputeOptimizedBundleUsage:16GB in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2258100000"
+       },
+       "rateCode": "NBVKE3GMSR22JNM7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "NBVKE3GMSR22JNM7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:32GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "APS3-BundleUsage:32GB_win_IPv6",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "NN3PUEHKXQQPUWUB"
+  },
+  "terms": {
+   "OnDemand": {
+    "NN3PUEHKXQQPUWUB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NN3PUEHKXQQPUWUB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.32258 / Hour of 32GB IPv6 bundle Instance  (Windows) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3225800000"
+       },
+       "rateCode": "NN3PUEHKXQQPUWUB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "NN3PUEHKXQQPUWUB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:8GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "APS3-BundleUsage:8GB_win",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "PAARSBRWGPMM3NBN"
+  },
+  "terms": {
+   "OnDemand": {
+    "PAARSBRWGPMM3NBN.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PAARSBRWGPMM3NBN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09946 / Hour of 8GB bundle Instance including public IPv4 address  (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0994600000"
+       },
+       "rateCode": "PAARSBRWGPMM3NBN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PAARSBRWGPMM3NBN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Instance Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleUsage:GPU_4XL_64GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "APS3-LfRBundleUsage:GPU_4XL_64GB",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "PB8AVFJTZ3VNK64Q"
+  },
+  "terms": {
+   "OnDemand": {
+    "PB8AVFJTZ3VNK64Q.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PB8AVFJTZ3VNK64Q.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.70 / hour of GPU 4XL Research Bundle - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.7000000000"
+       },
+       "rateCode": "PB8AVFJTZ3VNK64Q.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PB8AVFJTZ3VNK64Q",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:256GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:256GB",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "PCQQG5ZZSFTJEWJE"
+  },
+  "terms": {
+   "OnDemand": {
+    "PCQQG5ZZSFTJEWJE.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PCQQG5ZZSFTJEWJE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.57796 per hour of 256GB Memory optimized bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.5779600000"
+       },
+       "rateCode": "PCQQG5ZZSFTJEWJE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PCQQG5ZZSFTJEWJE",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:32GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:32GB_win",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "PMT3JXTWCBZVXQ8N"
+  },
+  "terms": {
+   "OnDemand": {
+    "PMT3JXTWCBZVXQ8N.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PMT3JXTWCBZVXQ8N.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.35484 per hour of 32GB Memory optimized bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3548400000"
+       },
+       "rateCode": "PMT3JXTWCBZVXQ8N.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PMT3JXTWCBZVXQ8N",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:4GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "80GB",
+    "usagetype": "APS3-BundleUsage:4GB_win",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "PYTKQP2VW4E5VAPZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "PYTKQP2VW4E5VAPZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PYTKQP2VW4E5VAPZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05913 / Hour of 4GB bundle Instance including public IPv4 address  (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0591300000"
+       },
+       "rateCode": "PYTKQP2VW4E5VAPZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PYTKQP2VW4E5VAPZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "144GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:144GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:144GB_win",
+    "vcpu": "72"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "Q99DBV5CGHG8R76J"
+  },
+  "terms": {
+   "OnDemand": {
+    "Q99DBV5CGHG8R76J.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Q99DBV5CGHG8R76J.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$5.07527 per Hr for ComputeOptimizedBundleUsage:144GB_win in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "5.0752700000"
+       },
+       "rateCode": "Q99DBV5CGHG8R76J.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "Q99DBV5CGHG8R76J",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:256GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:256GB_IPv6",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "QPTV7XJBMXW2HCN4"
+  },
+  "terms": {
+   "OnDemand": {
+    "QPTV7XJBMXW2HCN4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QPTV7XJBMXW2HCN4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.36559 per hour of 256GB IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.3655900000"
+       },
+       "rateCode": "QPTV7XJBMXW2HCN4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "QPTV7XJBMXW2HCN4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Stopped Instance Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleStop:GPU_2XL_32GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "APS3-LfRBundleStoppedUsage:GPU_2XL_32GB",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "QQMM25C3ZYFZB8UQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "QQMM25C3ZYFZB8UQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QQMM25C3ZYFZB8UQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00685 / hour of Stopped GPU 2XL Research Bundle - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0068500000"
+       },
+       "rateCode": "QQMM25C3ZYFZB8UQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "QQMM25C3ZYFZB8UQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:16GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:16GB_win",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "QVKTWAVWRDPKQTY6"
+  },
+  "terms": {
+   "OnDemand": {
+    "QVKTWAVWRDPKQTY6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QVKTWAVWRDPKQTY6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.53763 per Hr for ComputeOptimizedBundleUsage:16GB_win in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5376300000"
+       },
+       "rateCode": "QVKTWAVWRDPKQTY6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "QVKTWAVWRDPKQTY6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Stopped Instance Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleStop:Std_2XL_16GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "APS3-LfRBundleStoppedUsage:Std_2XL_16GB",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "RB8RP52U7BN3BTCM"
+  },
+  "terms": {
+   "OnDemand": {
+    "RB8RP52U7BN3BTCM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RB8RP52U7BN3BTCM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00685 / hour of Stopped Standard 2XL Research Bundle - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0068500000"
+       },
+       "rateCode": "RB8RP52U7BN3BTCM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "RB8RP52U7BN3BTCM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:8GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:8GB_win_IPv6",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "RK8YP6B82C6GBHFX"
+  },
+  "terms": {
+   "OnDemand": {
+    "RK8YP6B82C6GBHFX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RK8YP6B82C6GBHFX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.26344 per Hr for ComputeOptimizedBundleUsage:8GB_win_IPv6 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2634400000"
+       },
+       "rateCode": "RK8YP6B82C6GBHFX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "RK8YP6B82C6GBHFX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "96GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:96GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:96GB_IPv6",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "S6VG4B7S2WMGBQX2"
+  },
+  "terms": {
+   "OnDemand": {
+    "S6VG4B7S2WMGBQX2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "S6VG4B7S2WMGBQX2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.50806 per Hr for ComputeOptimizedBundleUsage:96GB_IPv6 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.5080600000"
+       },
+       "rateCode": "S6VG4B7S2WMGBQX2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "S6VG4B7S2WMGBQX2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "512GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:512GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:512GB",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "SPPQ5PTMTFN2K8SA"
+  },
+  "terms": {
+   "OnDemand": {
+    "SPPQ5PTMTFN2K8SA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SPPQ5PTMTFN2K8SA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.15054 per hour of 512GB Memory optimized bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.1505400000"
+       },
+       "rateCode": "SPPQ5PTMTFN2K8SA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "SPPQ5PTMTFN2K8SA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:32GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:32GB_win",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "T7UTB6YXAMX9JAN9"
+  },
+  "terms": {
+   "OnDemand": {
+    "T7UTB6YXAMX9JAN9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "T7UTB6YXAMX9JAN9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.07527 per Hr for ComputeOptimizedBundleUsage:32GB_win in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.0752700000"
+       },
+       "rateCode": "T7UTB6YXAMX9JAN9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "T7UTB6YXAMX9JAN9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:32GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:32GB_win_IPv6",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "TNWXJFBXFPG2W6CD"
+  },
+  "terms": {
+   "OnDemand": {
+    "TNWXJFBXFPG2W6CD.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TNWXJFBXFPG2W6CD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.34946 per hour of 32GB Memory optimized IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3494600000"
+       },
+       "rateCode": "TNWXJFBXFPG2W6CD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "TNWXJFBXFPG2W6CD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:64GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:64GB_win",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "U7GX5N8FQCW75RR3"
+  },
+  "terms": {
+   "OnDemand": {
+    "U7GX5N8FQCW75RR3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "U7GX5N8FQCW75RR3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.77150 / Hour of 64GB bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7715000000"
+       },
+       "rateCode": "U7GX5N8FQCW75RR3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "U7GX5N8FQCW75RR3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "0.5GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:0.5GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "20GB",
+    "usagetype": "APS3-BundleUsage:0.5GB_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "UHPE9X2UJUPSU9JX"
+  },
+  "terms": {
+   "OnDemand": {
+    "UHPE9X2UJUPSU9JX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UHPE9X2UJUPSU9JX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00470 / Hour of 0.5GB IPv6 bundle Instance ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0047000000"
+       },
+       "rateCode": "UHPE9X2UJUPSU9JX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "UHPE9X2UJUPSU9JX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "72GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:72GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:72GB_IPv6",
+    "vcpu": "36"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "UJK4HZJFXS46U6CT"
+  },
+  "terms": {
+   "OnDemand": {
+    "UJK4HZJFXS46U6CT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UJK4HZJFXS46U6CT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.12903 per Hr for ComputeOptimizedBundleUsage:72GB_IPv6 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.1290300000"
+       },
+       "rateCode": "UJK4HZJFXS46U6CT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "UJK4HZJFXS46U6CT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:16GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:16GB_win_IPv6",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "UKV7NESB54U9BV83"
+  },
+  "terms": {
+   "OnDemand": {
+    "UKV7NESB54U9BV83.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UKV7NESB54U9BV83.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.53226 per Hr for ComputeOptimizedBundleUsage:16GB_win_IPv6 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5322600000"
+       },
+       "rateCode": "UKV7NESB54U9BV83.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "UKV7NESB54U9BV83",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "384GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:384GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:384GB_IPv6",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "UV544DB5EDAQAV39"
+  },
+  "terms": {
+   "OnDemand": {
+    "UV544DB5EDAQAV39.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UV544DB5EDAQAV39.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.36559 per hour of 384GB Memory optimized IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.3655900000"
+       },
+       "rateCode": "UV544DB5EDAQAV39.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "UV544DB5EDAQAV39",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:128GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:128GB",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "VEGSRHW6VABRDSGG"
+  },
+  "terms": {
+   "OnDemand": {
+    "VEGSRHW6VABRDSGG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VEGSRHW6VABRDSGG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.18817 per hour of 128GB bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.1881700000"
+       },
+       "rateCode": "VEGSRHW6VABRDSGG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "VEGSRHW6VABRDSGG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:128GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:128GB",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "WEN5SA85EGFHSGD3"
+  },
+  "terms": {
+   "OnDemand": {
+    "WEN5SA85EGFHSGD3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WEN5SA85EGFHSGD3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.78495 per hour of 128GB Memory optimized bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7849500000"
+       },
+       "rateCode": "WEN5SA85EGFHSGD3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "WEN5SA85EGFHSGD3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:64GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:64GB_IPv6",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "WJWRZVQBPT2W2SHT"
+  },
+  "terms": {
+   "OnDemand": {
+    "WJWRZVQBPT2W2SHT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WJWRZVQBPT2W2SHT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.51075 / Hour of 64GB IPv6 bundle Instance",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5107500000"
+       },
+       "rateCode": "WJWRZVQBPT2W2SHT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "WJWRZVQBPT2W2SHT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:256GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:256GB_IPv6",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "WMHCY2BYQWJQGFXS"
+  },
+  "terms": {
+   "OnDemand": {
+    "WMHCY2BYQWJQGFXS.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WMHCY2BYQWJQGFXS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.57258 per hour of 256GB Memory optimized IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.5725800000"
+       },
+       "rateCode": "WMHCY2BYQWJQGFXS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "WMHCY2BYQWJQGFXS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:32GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:32GB_IPv6",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "WSCTQPDZJ5996SSG"
+  },
+  "terms": {
+   "OnDemand": {
+    "WSCTQPDZJ5996SSG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WSCTQPDZJ5996SSG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.44624 per Hr for ComputeOptimizedBundleUsage:32GB_IPv6 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.4462400000"
+       },
+       "rateCode": "WSCTQPDZJ5996SSG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "WSCTQPDZJ5996SSG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:32GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:32GB",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "WSQA2X9JMFC898W8"
+  },
+  "terms": {
+   "OnDemand": {
+    "WSQA2X9JMFC898W8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WSQA2X9JMFC898W8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.45161 per Hr for ComputeOptimizedBundleUsage:32GB in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.4516100000"
+       },
+       "rateCode": "WSQA2X9JMFC898W8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "WSQA2X9JMFC898W8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:256GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:256GB_win_IPv6",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "X7D35CDHEKQGVQWZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "X7D35CDHEKQGVQWZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "X7D35CDHEKQGVQWZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.82258 per hour of 256GB Memory optimized IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.8225800000"
+       },
+       "rateCode": "X7D35CDHEKQGVQWZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "X7D35CDHEKQGVQWZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:32GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:32GB_win_IPv6",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "XAKU3RAKRUQMHCV9"
+  },
+  "terms": {
+   "OnDemand": {
+    "XAKU3RAKRUQMHCV9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XAKU3RAKRUQMHCV9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.06989 per Hr for ComputeOptimizedBundleUsage:32GB_win_IPv6 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.0698900000"
+       },
+       "rateCode": "XAKU3RAKRUQMHCV9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "XAKU3RAKRUQMHCV9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:16GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "APS3-BundleUsage:16GB_IPv6",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "XEFTJSQ4ACKUJF98"
+  },
+  "terms": {
+   "OnDemand": {
+    "XEFTJSQ4ACKUJF98.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XEFTJSQ4ACKUJF98.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10752 / Hour of 16GB IPv6 bundle Instance ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1075200000"
+       },
+       "rateCode": "XEFTJSQ4ACKUJF98.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "XEFTJSQ4ACKUJF98",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:4GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "APS3-ComputeOptimizedBundleUsage:4GB",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "XJYPM4BGH6XB7KG5"
+  },
+  "terms": {
+   "OnDemand": {
+    "XJYPM4BGH6XB7KG5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XJYPM4BGH6XB7KG5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05645 per Hr for ComputeOptimizedBundleUsage:4GB in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0564500000"
+       },
+       "rateCode": "XJYPM4BGH6XB7KG5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "XJYPM4BGH6XB7KG5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:8GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "APS3-BundleUsage:8GB_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "XXUMNJ5E6MF7H69T"
+  },
+  "terms": {
+   "OnDemand": {
+    "XXUMNJ5E6MF7H69T.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XXUMNJ5E6MF7H69T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05376 / Hour of 8GB IPv6 bundle Instance ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0537600000"
+       },
+       "rateCode": "XXUMNJ5E6MF7H69T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "XXUMNJ5E6MF7H69T",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "384GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:384GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:384GB",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "Y3YQ94UZ9T4BRMJ4"
+  },
+  "terms": {
+   "OnDemand": {
+    "Y3YQ94UZ9T4BRMJ4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Y3YQ94UZ9T4BRMJ4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.37097 per hour of 384GB Memory optimized bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.3709700000"
+       },
+       "rateCode": "Y3YQ94UZ9T4BRMJ4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "Y3YQ94UZ9T4BRMJ4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "192GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:192GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-BundleUsage:192GB_win",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "YNFG3QDHVAHK2NKQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "YNFG3QDHVAHK2NKQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YNFG3QDHVAHK2NKQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.53225 per hour of 192GB bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.5322500000"
+       },
+       "rateCode": "YNFG3QDHVAHK2NKQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "YNFG3QDHVAHK2NKQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "0.5GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:0.5GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "30GB",
+    "usagetype": "APS3-BundleUsage:0.5GB_win_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "YRQETRRRR94ZBRG6"
+  },
+  "terms": {
+   "OnDemand": {
+    "YRQETRRRR94ZBRG6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YRQETRRRR94ZBRG6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01075 / Hour of 0.5GB IPv6 bundle Instance (Windows) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0107500000"
+       },
+       "rateCode": "YRQETRRRR94ZBRG6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "YRQETRRRR94ZBRG6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "384GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:384GB",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:384GB_win",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "YZ9MXJJB6CP4F7XB"
+  },
+  "terms": {
+   "OnDemand": {
+    "YZ9MXJJB6CP4F7XB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YZ9MXJJB6CP4F7XB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$4.25269 per hour of 384GB Memory optimized bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "4.2526900000"
+       },
+       "rateCode": "YZ9MXJJB6CP4F7XB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "YZ9MXJJB6CP4F7XB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:128GB_IPv6",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "APS3-MemoryOptimizedBundleUsage:128GB_win_IPv6",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "ZAYXB4UP68ZARU34"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZAYXB4UP68ZARU34.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZAYXB4UP68ZARU34.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.39785 per hour of 128GB Memory optimized IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.3978500000"
+       },
+       "rateCode": "ZAYXB4UP68ZARU34.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ZAYXB4UP68ZARU34",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

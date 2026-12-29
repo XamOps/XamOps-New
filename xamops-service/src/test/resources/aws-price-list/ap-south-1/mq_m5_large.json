@@ -1,0 +1,198 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "RabbitMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Multi-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.large",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "12",
+    "operation": "CreateBroker:0001",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "APS3-RabbitMQ-3-InstanceUsage:mq.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "8VXQNFQPRT49RJ5F"
+  },
+  "terms": {
+   "OnDemand": {
+    "8VXQNFQPRT49RJ5F.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8VXQNFQPRT49RJ5F.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "3-node cluster mq.m5.large hour (or partial hour) running RabbitMQ in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.9090000000"
+       },
+       "rateCode": "8VXQNFQPRT49RJ5F.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "8VXQNFQPRT49RJ5F",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.large",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateBroker:0001",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "APS3-Single-AZUsage:mq.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "A6P8ZA56XWKP3W65"
+  },
+  "terms": {
+   "OnDemand": {
+    "A6P8ZA56XWKP3W65.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "A6P8ZA56XWKP3W65.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "single-instance mq.m5.large hour (or partial hour) running ActiveMQ in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3030000000"
+       },
+       "rateCode": "A6P8ZA56XWKP3W65.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "A6P8ZA56XWKP3W65",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Multi-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.large",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateBroker:0001",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "APS3-Multi-AZUsage:mq.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "EGS4MUPQXMM45B4M"
+  },
+  "terms": {
+   "OnDemand": {
+    "EGS4MUPQXMM45B4M.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EGS4MUPQXMM45B4M.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "active-standby mq.m5.large hour (or partial hour) running ActiveMQ in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.6060000000"
+       },
+       "rateCode": "EGS4MUPQXMM45B4M.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "EGS4MUPQXMM45B4M",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "RabbitMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.large",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateBroker:0001",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "APS3-RabbitMQ-Single-InstanceUsage:mq.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "SXDYFJGW62CJWQE2"
+  },
+  "terms": {
+   "OnDemand": {
+    "SXDYFJGW62CJWQE2.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SXDYFJGW62CJWQE2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "single-instance mq.m5.large hour (or partial hour) running RabbitMQ in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3030000000"
+       },
+       "rateCode": "SXDYFJGW62CJWQE2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "SXDYFJGW62CJWQE2",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,43 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "Lightsail Block Storage",
+    "groupDescription": "Amount of Lightsail block storage disk usage in GB-Month",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1GB",
+    "usagetype": "EU-DiskUsage"
+   },
+   "productFamily": "Lightsail Storage",
+   "sku": "28GDY5X5NYE74E9Q"
+  },
+  "terms": {
+   "OnDemand": {
+    "28GDY5X5NYE74E9Q.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "28GDY5X5NYE74E9Q.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 / GB-Month of attached block storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "28GDY5X5NYE74E9Q.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "28GDY5X5NYE74E9Q",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

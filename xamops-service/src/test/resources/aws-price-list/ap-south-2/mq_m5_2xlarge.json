@@ -1,0 +1,198 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "RabbitMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.2xlarge",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "16",
+    "operation": "CreateBroker:0001",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "APS5-RabbitMQ-Single-InstanceUsage:mq.m5.2xl",
+    "vcpu": "8"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "7RAFXXEK7UA3M5ZN"
+  },
+  "terms": {
+   "OnDemand": {
+    "7RAFXXEK7UA3M5ZN.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7RAFXXEK7UA3M5ZN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Single-instance mq.m5.2xlarge hour (or partial hour) running RabbitMQ in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.2120000000"
+       },
+       "rateCode": "7RAFXXEK7UA3M5ZN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "7RAFXXEK7UA3M5ZN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "RabbitMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Multi-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.2xlarge",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "48",
+    "operation": "CreateBroker:0001",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "APS5-RabbitMQ-3-InstanceUsage:mq.m5.2xl",
+    "vcpu": "8"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "Q3QS4A3BAB7VJYPU"
+  },
+  "terms": {
+   "OnDemand": {
+    "Q3QS4A3BAB7VJYPU.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Q3QS4A3BAB7VJYPU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "3-node cluster mq.m5.2xlarge hour (or partial hour) running RabbitMQ in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.6360000000"
+       },
+       "rateCode": "Q3QS4A3BAB7VJYPU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "Q3QS4A3BAB7VJYPU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.2xlarge",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "16",
+    "operation": "CreateBroker:0001",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "APS5-Single-AZUsage:mq.m5.2xl",
+    "vcpu": "8"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "QWRP7DZWKX3GC62X"
+  },
+  "terms": {
+   "OnDemand": {
+    "QWRP7DZWKX3GC62X.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QWRP7DZWKX3GC62X.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Single-instance mq.m5.2xlarge hour (or partial hour) running ActiveMQ in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.2120000000"
+       },
+       "rateCode": "QWRP7DZWKX3GC62X.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "QWRP7DZWKX3GC62X",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "2.5 GHz",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Multi-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "m5.2xlarge",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "networkPerformance": "High",
+    "normalizationSizeFactor": "16",
+    "operation": "CreateBroker:0001",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "APS5-Multi-AZUsage:mq.m5.2xl",
+    "vcpu": "8"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "RGSJYFC6JUSHJ4KG"
+  },
+  "terms": {
+   "OnDemand": {
+    "RGSJYFC6JUSHJ4KG.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RGSJYFC6JUSHJ4KG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Active-standby mq.m5.2xl hour (or partial hour) running ActiveMQ in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.4240000000"
+       },
+       "rateCode": "RGSJYFC6JUSHJ4KG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "RGSJYFC6JUSHJ4KG",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

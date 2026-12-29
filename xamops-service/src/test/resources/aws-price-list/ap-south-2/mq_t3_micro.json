@@ -1,0 +1,149 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "NA",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Multi-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "t3.micro",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "1 GiB",
+    "networkPerformance": "up to 5 Gigabit",
+    "normalizationSizeFactor": "0.5",
+    "operation": "CreateBroker:0001",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "APS5-Multi-AZUsage:mq.t3.micro",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "DECEEJZH2BM2ZUWM"
+  },
+  "terms": {
+   "OnDemand": {
+    "DECEEJZH2BM2ZUWM.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DECEEJZH2BM2ZUWM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Active-standby mq.t3.micro hour (or partial hour) running ActiveMQ in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0582400000"
+       },
+       "rateCode": "DECEEJZH2BM2ZUWM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "DECEEJZH2BM2ZUWM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "RabbitMQ",
+    "clockSpeed": "NA",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "t3.micro",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "1 GiB",
+    "networkPerformance": "up to 5 Gigabit",
+    "normalizationSizeFactor": "0.5",
+    "operation": "CreateBroker:0001",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "APS5-RabbitMQ-Single-InstanceUsage:mq.t3.micro",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "NFEC3YAY395DH2HN"
+  },
+  "terms": {
+   "OnDemand": {
+    "NFEC3YAY395DH2HN.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NFEC3YAY395DH2HN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Single-instance mq.t3.micro hour (or partial hour) running RabbitMQ in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0291200000"
+       },
+       "rateCode": "NFEC3YAY395DH2HN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "NFEC3YAY395DH2HN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "NA",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "t3.micro",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "1 GiB",
+    "networkPerformance": "up to 5 Gigabit",
+    "normalizationSizeFactor": "0.5",
+    "operation": "CreateBroker:0001",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "APS5-Single-AZUsage:mq.t3.micro",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "YJBHYW9W3RTUW8QB"
+  },
+  "terms": {
+   "OnDemand": {
+    "YJBHYW9W3RTUW8QB.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YJBHYW9W3RTUW8QB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Single-instance mq.t3.micro hour (or partial hour) running ActiveMQ in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0291200000"
+       },
+       "rateCode": "YJBHYW9W3RTUW8QB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "YJBHYW9W3RTUW8QB",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

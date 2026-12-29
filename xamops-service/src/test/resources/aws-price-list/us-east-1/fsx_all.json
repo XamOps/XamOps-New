@@ -1,0 +1,3585 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Windows",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage"
+   },
+   "productFamily": "Storage",
+   "sku": "22C6NU45ED6TZA9T"
+  },
+  "terms": {
+   "OnDemand": {
+    "22C6NU45ED6TZA9T.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "22C6NU45ED6TZA9T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.130 per GB-Month of provisioned Windows File Server storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1300000000"
+       },
+       "rateCode": "22C6NU45ED6TZA9T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "22C6NU45ED6TZA9T",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "requestType": "Read",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-Requests.SAZ_2N:CPoolStdRd"
+   },
+   "productFamily": "Request",
+   "sku": "22QXZGRUC46HK9XV"
+  },
+  "terms": {
+   "OnDemand": {
+    "22QXZGRUC46HK9XV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "22QXZGRUC46HK9XV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00040 per 1,000 read requests to ONTAP standard capacity pool storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000004000"
+       },
+       "rateCode": "22QXZGRUC46HK9XV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "22QXZGRUC46HK9XV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "12",
+    "usagetype": "USE1-Storage.HDD.12"
+   },
+   "productFamily": "Storage",
+   "sku": "2JBXX2HUCR2N9CN2"
+  },
+  "terms": {
+   "OnDemand": {
+    "2JBXX2HUCR2N9CN2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2JBXX2HUCR2N9CN2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.025 per GB-Month of persistent HDD Lustre storage with 12 MB/s per TiB - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0250000000"
+       },
+       "rateCode": "2JBXX2HUCR2N9CN2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "2JBXX2HUCR2N9CN2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "500",
+    "usagetype": "USE1-Storage.SSD.500"
+   },
+   "productFamily": "Storage",
+   "sku": "2K2PVNVMAB6NC9UP"
+  },
+  "terms": {
+   "OnDemand": {
+    "2K2PVNVMAB6NC9UP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2K2PVNVMAB6NC9UP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.340 per GB-Month of persistent SSD Lustre storage with 500 MB/s per TiB - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3400000000"
+       },
+       "rateCode": "2K2PVNVMAB6NC9UP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "2K2PVNVMAB6NC9UP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "40",
+    "usagetype": "USE1-Storage.HDD.40"
+   },
+   "productFamily": "Storage",
+   "sku": "3ATMX2THG9YVHAJ6"
+  },
+  "terms": {
+   "OnDemand": {
+    "3ATMX2THG9YVHAJ6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3ATMX2THG9YVHAJ6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.083 per GB-Month of persistent HDD Lustre storage with 40 MB/s per TiB - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0830000000"
+       },
+       "rateCode": "3ATMX2THG9YVHAJ6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "3ATMX2THG9YVHAJ6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "requestType": "Read",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Requests.MAZ:INT_Read"
+   },
+   "productFamily": "Storage",
+   "sku": "3EWWMVR8KUSHQTSG"
+  },
+  "terms": {
+   "OnDemand": {
+    "3EWWMVR8KUSHQTSG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3EWWMVR8KUSHQTSG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0004 per 1,000 read requests to OpenZFS Intelligent-Tiering storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000004000"
+       },
+       "rateCode": "3EWWMVR8KUSHQTSG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "3EWWMVR8KUSHQTSG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Monitoring",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.P2:INT_Monitoring"
+   },
+   "productFamily": "Storage",
+   "sku": "3GA54ZYZWNDJSZ62"
+  },
+  "terms": {
+   "OnDemand": {
+    "3GA54ZYZWNDJSZ62.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3GA54ZYZWNDJSZ62.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0006 per GB-Month of Lustre Intelligent-Tiering storage for monitoring and automation - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0006000000"
+       },
+       "rateCode": "3GA54ZYZWNDJSZ62.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "3GA54ZYZWNDJSZ62",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-BackupUsage.MAZ"
+   },
+   "productFamily": "Storage",
+   "sku": "3RBQY994P2V2P7F4"
+  },
+  "terms": {
+   "OnDemand": {
+    "3RBQY994P2V2P7F4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3RBQY994P2V2P7F4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of OpenZFS Multi-AZ Backup storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "3RBQY994P2V2P7F4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "3RBQY994P2V2P7F4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "Windows",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ThroughputCapacity.MultiAZ"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "4J3942Y6B6JABX4Z"
+  },
+  "terms": {
+   "OnDemand": {
+    "4J3942Y6B6JABX4Z.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4J3942Y6B6JABX4Z.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$4.500 per MB-per-second-Month of provisioned Multi-AZ Windows File Server throughput capacity - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "4.5000000000"
+       },
+       "rateCode": "4J3942Y6B6JABX4Z.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "4J3942Y6B6JABX4Z",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ProvisionedSSDIOPS.SAZ2"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "4Z8DEN65X89AAWCM"
+  },
+  "terms": {
+   "OnDemand": {
+    "4Z8DEN65X89AAWCM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4Z8DEN65X89AAWCM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.006 per IOPS-Month for provisioned OpenZFS Single-AZ SSD IOPS - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0060000000"
+       },
+       "rateCode": "4Z8DEN65X89AAWCM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "4Z8DEN65X89AAWCM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ProvisionedSSDIOPS.MAZ"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "5B2VYQKCG82UNAKV"
+  },
+  "terms": {
+   "OnDemand": {
+    "5B2VYQKCG82UNAKV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5B2VYQKCG82UNAKV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0340 per IOPS-Month of provisioned ONTAP Multi-AZ SSD IOPS - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0340000000"
+       },
+       "rateCode": "5B2VYQKCG82UNAKV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "5B2VYQKCG82UNAKV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "requestType": "Write",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-Requests.P2:INT_Write"
+   },
+   "productFamily": "Storage",
+   "sku": "5HK7465JRQUAHVXC"
+  },
+  "terms": {
+   "OnDemand": {
+    "5HK7465JRQUAHVXC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5HK7465JRQUAHVXC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00500 per 1,000 write requests to Lustre Intelligent-Tiering storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000050000"
+       },
+       "rateCode": "5HK7465JRQUAHVXC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "5HK7465JRQUAHVXC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "Windows",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.MultiAZ:HDD"
+   },
+   "productFamily": "Storage",
+   "sku": "5YTYQR3YQVNXTEPK"
+  },
+  "terms": {
+   "OnDemand": {
+    "5YTYQR3YQVNXTEPK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5YTYQR3YQVNXTEPK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.025 per GB-Month of provisioned Windows File Server Multi-AZ HDD storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0250000000"
+       },
+       "rateCode": "5YTYQR3YQVNXTEPK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "5YTYQR3YQVNXTEPK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ProvisionedSSDIOPS.MAZ"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "62TQNJKM9Y5GSQJQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "62TQNJKM9Y5GSQJQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "62TQNJKM9Y5GSQJQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.024 per IOPS-Month of OpenZFS Multi-AZ Provisioned SSD IOPS - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0240000000"
+       },
+       "rateCode": "62TQNJKM9Y5GSQJQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "62TQNJKM9Y5GSQJQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Windows",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-BackupUsage"
+   },
+   "productFamily": "Storage",
+   "sku": "6QB6UXGS98T8AHHJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "6QB6UXGS98T8AHHJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6QB6UXGS98T8AHHJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of Windows File Server backup storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "6QB6UXGS98T8AHHJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "6QB6UXGS98T8AHHJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "fileCacheType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileCache:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "throughputCapacity": "1000",
+    "usagetype": "USE1-Storage.1000"
+   },
+   "productFamily": "Storage",
+   "sku": "76AFPUSTR667RJZ4"
+  },
+  "terms": {
+   "OnDemand": {
+    "76AFPUSTR667RJZ4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "76AFPUSTR667RJZ4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.33 per GB-Month of File Cache Lustre storage with 1000 MB/s/TiB - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.3300000000"
+       },
+       "rateCode": "76AFPUSTR667RJZ4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "76AFPUSTR667RJZ4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "250",
+    "usagetype": "USE1-Storage.SSD.250"
+   },
+   "productFamily": "Storage",
+   "sku": "79FV3VMXMRD7XX5M"
+  },
+  "terms": {
+   "OnDemand": {
+    "79FV3VMXMRD7XX5M.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "79FV3VMXMRD7XX5M.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.210 per GB-Month of persistent SSD Lustre storage with 250 MB/s per TiB - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2100000000"
+       },
+       "rateCode": "79FV3VMXMRD7XX5M.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "79FV3VMXMRD7XX5M",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "No",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "50",
+    "usagetype": "USE1-Storage.SSD.50"
+   },
+   "productFamily": "Storage",
+   "sku": "7BCUWZN7JRJAUQAC"
+  },
+  "terms": {
+   "OnDemand": {
+    "7BCUWZN7JRJAUQAC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7BCUWZN7JRJAUQAC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.140 per GB-Month of provisioned persistent Lustre storage with 50 MB/s per TB - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1400000000"
+       },
+       "rateCode": "7BCUWZN7JRJAUQAC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "7BCUWZN7JRJAUQAC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ThroughputCapacity.P2"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "7DCK2UXZCN3E48XP"
+  },
+  "terms": {
+   "OnDemand": {
+    "7DCK2UXZCN3E48XP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7DCK2UXZCN3E48XP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.520 per MBps-Month of persistent Intelligent-Tiering Lustre provisioned throughput - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5200000000"
+       },
+       "rateCode": "7DCK2UXZCN3E48XP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "7DCK2UXZCN3E48XP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ProvisionedSSDIOPS.SAZ"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "7MNKJJ33XGRY7JFB"
+  },
+  "terms": {
+   "OnDemand": {
+    "7MNKJJ33XGRY7JFB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7MNKJJ33XGRY7JFB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.006 per IOPS-Month for provisioned OpenZFS Single-AZ SSD IOPS - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0060000000"
+       },
+       "rateCode": "7MNKJJ33XGRY7JFB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "7MNKJJ33XGRY7JFB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_HA_2",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ProvisionedSSDIOPS.SAZ_HA2"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "7P443AXE7TV5TME7"
+  },
+  "terms": {
+   "OnDemand": {
+    "7P443AXE7TV5TME7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7P443AXE7TV5TME7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.012 per IOPS-Month for provisioned OpenZFS Single-AZ (HA) SSD IOPS - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0120000000"
+       },
+       "rateCode": "7P443AXE7TV5TME7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "7P443AXE7TV5TME7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "Windows",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.MultiAZ:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "7Z67S7SXJMS6RJGU"
+  },
+  "terms": {
+   "OnDemand": {
+    "7Z67S7SXJMS6RJGU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7Z67S7SXJMS6RJGU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.230 per GB-Month of provisioned Windows File Server Multi-AZ SSD storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2300000000"
+       },
+       "rateCode": "7Z67S7SXJMS6RJGU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "7Z67S7SXJMS6RJGU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_2N-3",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.SAZ_2N3:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "87B5SVHUPZDJHPVA"
+  },
+  "terms": {
+   "OnDemand": {
+    "87B5SVHUPZDJHPVA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "87B5SVHUPZDJHPVA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.125 per GB-Month of provisioned ONTAP Single-AZ-3 SSD storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1250000000"
+       },
+       "rateCode": "87B5SVHUPZDJHPVA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "87B5SVHUPZDJHPVA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "RC20",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "40",
+    "usagetype": "USE1-Storage.HDD.40.RC20"
+   },
+   "productFamily": "Storage",
+   "sku": "8TYDU8XPGGYA7FNZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "8TYDU8XPGGYA7FNZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8TYDU8XPGGYA7FNZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.099 per GB-Month of persistent HDD Lustre storage with 40 MB/s per TiB with SSD cache - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0990000000"
+       },
+       "rateCode": "8TYDU8XPGGYA7FNZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "8TYDU8XPGGYA7FNZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "requestType": "Write",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-Requests.SAZ_2N:CPoolStdWr"
+   },
+   "productFamily": "Request",
+   "sku": "934XZU4UVX66PPK5"
+  },
+  "terms": {
+   "OnDemand": {
+    "934XZU4UVX66PPK5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "934XZU4UVX66PPK5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0050 per 1,000 write requests to ONTAP standard capacity pool storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000050000"
+       },
+       "rateCode": "934XZU4UVX66PPK5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "934XZU4UVX66PPK5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Frequent Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.P2:INT_FA"
+   },
+   "productFamily": "Storage",
+   "sku": "9KB82E8FTPSGHQV2"
+  },
+  "terms": {
+   "OnDemand": {
+    "9KB82E8FTPSGHQV2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9KB82E8FTPSGHQV2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0230 per GB-Month of Lustre Intelligent-Tiering storage in the Frequent Access tier - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0230000000"
+       },
+       "rateCode": "9KB82E8FTPSGHQV2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "9KB82E8FTPSGHQV2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "Capacity pool - Standard",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.SAZ_2N:CPoolStd"
+   },
+   "productFamily": "Storage",
+   "sku": "9XZUN2N3RZKJVVYZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "9XZUN2N3RZKJVVYZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9XZUN2N3RZKJVVYZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0219 per GB-Month of ONTAP standard capacity pool storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0219000000"
+       },
+       "rateCode": "9XZUN2N3RZKJVVYZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "9XZUN2N3RZKJVVYZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ-3",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ProvisionedSSDIOPS.MAZ3"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "A2Z5765BMF4QPS9X"
+  },
+  "terms": {
+   "OnDemand": {
+    "A2Z5765BMF4QPS9X.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "A2Z5765BMF4QPS9X.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0340 per IOPS-Month of provisioned ONTAP Multi-AZ-3 SSD IOPS - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0340000000"
+       },
+       "rateCode": "A2Z5765BMF4QPS9X.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "A2Z5765BMF4QPS9X",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ThroughputCapacity.SAZ"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "AGG5QG9S3KC7D85E"
+  },
+  "terms": {
+   "OnDemand": {
+    "AGG5QG9S3KC7D85E.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "AGG5QG9S3KC7D85E.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.26 per MBps-Month for provisioned Single-AZ OpenZFS throughput capacity - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2600000000"
+       },
+       "rateCode": "AGG5QG9S3KC7D85E.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "AGG5QG9S3KC7D85E",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ThroughputCapacity.SAZ_2N"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "BA598296EGRVKPGU"
+  },
+  "terms": {
+   "OnDemand": {
+    "BA598296EGRVKPGU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BA598296EGRVKPGU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.720 per MBps-Month of provisioned ONTAP Single-AZ throughput capacity - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7200000000"
+       },
+       "rateCode": "BA598296EGRVKPGU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "BA598296EGRVKPGU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-MetadataIOPS"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "BQB5JCA6KYX2XFMW"
+  },
+  "terms": {
+   "OnDemand": {
+    "BQB5JCA6KYX2XFMW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BQB5JCA6KYX2XFMW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.055 per IOPS-Month of provisioned Lustre Metadata IOPS - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0550000000"
+       },
+       "rateCode": "BQB5JCA6KYX2XFMW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "BQB5JCA6KYX2XFMW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ProvisionedSSDIOPS.SAZ_2N"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "C2FMGQHTZJR3W7RG"
+  },
+  "terms": {
+   "OnDemand": {
+    "C2FMGQHTZJR3W7RG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "C2FMGQHTZJR3W7RG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0170 per IOPS-Month of provisioned ONTAP Single-AZ SSD IOPS - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0170000000"
+       },
+       "rateCode": "C2FMGQHTZJR3W7RG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "C2FMGQHTZJR3W7RG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "requestType": "Read",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-Requests.P2:INT_Read"
+   },
+   "productFamily": "Storage",
+   "sku": "CF2TQVKFQXZ5VSQ8"
+  },
+  "terms": {
+   "OnDemand": {
+    "CF2TQVKFQXZ5VSQ8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CF2TQVKFQXZ5VSQ8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00040 per 1,000 read requests to Lustre Intelligent-Tiering storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000004000"
+       },
+       "rateCode": "CF2TQVKFQXZ5VSQ8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "CF2TQVKFQXZ5VSQ8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "Capacity pool - Standard",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.MAZ:CPoolStd"
+   },
+   "productFamily": "Storage",
+   "sku": "CGQJXWWN56XTVZJC"
+  },
+  "terms": {
+   "OnDemand": {
+    "CGQJXWWN56XTVZJC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CGQJXWWN56XTVZJC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0438 per GB-Month of ONTAP standard capacity pool storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0438000000"
+       },
+       "rateCode": "CGQJXWWN56XTVZJC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "CGQJXWWN56XTVZJC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_HA_2",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.SAZ_HA2:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "CMU9RBYV27A8G66T"
+  },
+  "terms": {
+   "OnDemand": {
+    "CMU9RBYV27A8G66T.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CMU9RBYV27A8G66T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09 per GB-Month for provisioned OpenZFS Single-AZ (HA) SSD storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0900000000"
+       },
+       "rateCode": "CMU9RBYV27A8G66T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "CMU9RBYV27A8G66T",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Archive Instant Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.MAZ:INT_AIA"
+   },
+   "productFamily": "Storage",
+   "sku": "CVVTU6SNXDZG5B4B"
+  },
+  "terms": {
+   "OnDemand": {
+    "CVVTU6SNXDZG5B4B.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CVVTU6SNXDZG5B4B.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0040 per GB-Month of OpenZFS Intelligent-Tiering storage in the Archive Instant Access tier - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0040000000"
+       },
+       "rateCode": "CVVTU6SNXDZG5B4B.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "CVVTU6SNXDZG5B4B",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N-2",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ProvisionedSSDIOPS.SAZ_2N2"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "CWFT9WYREKCEDGZZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "CWFT9WYREKCEDGZZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CWFT9WYREKCEDGZZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0170 per IOPS-Month of provisioned ONTAP Single-AZ-2 SSD IOPS - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0170000000"
+       },
+       "rateCode": "CWFT9WYREKCEDGZZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "CWFT9WYREKCEDGZZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "SSD",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "SSD cache",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.P2:INT_SSDCache"
+   },
+   "productFamily": "Storage",
+   "sku": "DKKUUNFRABRXGASM"
+  },
+  "terms": {
+   "OnDemand": {
+    "DKKUUNFRABRXGASM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DKKUUNFRABRXGASM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.090 per GB-Month of Lustre Intelligent-Tiering provisioned SSD read cache - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0900000000"
+       },
+       "rateCode": "DKKUUNFRABRXGASM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "DKKUUNFRABRXGASM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.MAZ:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "DQKVH4U3NQYVNZ6E"
+  },
+  "terms": {
+   "OnDemand": {
+    "DQKVH4U3NQYVNZ6E.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DQKVH4U3NQYVNZ6E.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.18 per GB-Month of provisioned OpenZFS Multi-AZ SSD storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1800000000"
+       },
+       "rateCode": "DQKVH4U3NQYVNZ6E.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "DQKVH4U3NQYVNZ6E",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_2N-2",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.SAZ_2N2:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "E3JHA6X39S3E8C7V"
+  },
+  "terms": {
+   "OnDemand": {
+    "E3JHA6X39S3E8C7V.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "E3JHA6X39S3E8C7V.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.125 per GB-Month of provisioned ONTAP Single-AZ-2 SSD storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1250000000"
+       },
+       "rateCode": "E3JHA6X39S3E8C7V.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "E3JHA6X39S3E8C7V",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_HA",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ProvisionedSSDIOPS.SAZ_HA"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "E5FGFU8KYGKMRRVC"
+  },
+  "terms": {
+   "OnDemand": {
+    "E5FGFU8KYGKMRRVC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "E5FGFU8KYGKMRRVC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.012 per IOPS-Month for provisioned OpenZFS Single-AZ (HA) SSD IOPS - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0120000000"
+       },
+       "rateCode": "E5FGFU8KYGKMRRVC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "E5FGFU8KYGKMRRVC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Windows",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ThroughputCapacity"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "EXMCN9J9SCNMCF36"
+  },
+  "terms": {
+   "OnDemand": {
+    "EXMCN9J9SCNMCF36.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EXMCN9J9SCNMCF36.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.20 per MB-per-second-Month of provisioned Windows File Server throughput capacity - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.2000000000"
+       },
+       "rateCode": "EXMCN9J9SCNMCF36.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "EXMCN9J9SCNMCF36",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_2N-AA3",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.SAZ_AA3:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "G9B6DW4KXVNP6R5W"
+  },
+  "terms": {
+   "OnDemand": {
+    "G9B6DW4KXVNP6R5W.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "G9B6DW4KXVNP6R5W.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.125 per GB-Month of provisioned ONTAP Single-AZ-3 Active-Active SSD storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1250000000"
+       },
+       "rateCode": "G9B6DW4KXVNP6R5W.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "G9B6DW4KXVNP6R5W",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Windows",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ProvisionedSSDIOPS"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "GB9B5HC7TXVPTKWG"
+  },
+  "terms": {
+   "OnDemand": {
+    "GB9B5HC7TXVPTKWG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GB9B5HC7TXVPTKWG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.012 per IOPS-Month of Windows File Server Single-AZ provisioned SSD IOPS - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0120000000"
+       },
+       "rateCode": "GB9B5HC7TXVPTKWG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "GB9B5HC7TXVPTKWG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ-2",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ThroughputCapacity.MAZ2"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "GCPJXNZW9VC227MA"
+  },
+  "terms": {
+   "OnDemand": {
+    "GCPJXNZW9VC227MA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GCPJXNZW9VC227MA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.500 per MBps-Month of provisioned ONTAP Multi-AZ-2 throughput capacity - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.5000000000"
+       },
+       "rateCode": "GCPJXNZW9VC227MA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "GCPJXNZW9VC227MA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Frequent Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.MAZ:INT_FA"
+   },
+   "productFamily": "Storage",
+   "sku": "GD8NVJZKGMVRJA7Y"
+  },
+  "terms": {
+   "OnDemand": {
+    "GD8NVJZKGMVRJA7Y.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GD8NVJZKGMVRJA7Y.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0230 per GB-Month of OpenZFS Intelligent-Tiering storage in the Frequent Access tier - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0230000000"
+       },
+       "rateCode": "GD8NVJZKGMVRJA7Y.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "GD8NVJZKGMVRJA7Y",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_HA",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.SAZ_HA:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "H3YNRWQ2PK4XN4BV"
+  },
+  "terms": {
+   "OnDemand": {
+    "H3YNRWQ2PK4XN4BV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "H3YNRWQ2PK4XN4BV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09 per GB-Month for provisioned OpenZFS Single-AZ (HA) SSD storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0900000000"
+       },
+       "rateCode": "H3YNRWQ2PK4XN4BV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "H3YNRWQ2PK4XN4BV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "Windows",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-BackupUsage.MultiAZ"
+   },
+   "productFamily": "Storage",
+   "sku": "H93HK9S7EX88XPSG"
+  },
+  "terms": {
+   "OnDemand": {
+    "H93HK9S7EX88XPSG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "H93HK9S7EX88XPSG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of Multi-AZ Windows File Server backup storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "H93HK9S7EX88XPSG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "H93HK9S7EX88XPSG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N-AA3",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ProvisionedSSDIOPS.SAZ_AA3"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "HMZJCED32NBY9KEQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "HMZJCED32NBY9KEQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HMZJCED32NBY9KEQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0170 per IOPS-Month of provisioned ONTAP Single-AZ-3 Active-Active SSD IOPS - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0170000000"
+       },
+       "rateCode": "HMZJCED32NBY9KEQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "HMZJCED32NBY9KEQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ-3",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ThroughputCapacity.MAZ3"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "JG333P5RG7G75E7W"
+  },
+  "terms": {
+   "OnDemand": {
+    "JG333P5RG7G75E7W.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JG333P5RG7G75E7W.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.500 per MBps-Month of provisioned ONTAP Multi-AZ-3 throughput capacity - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.5000000000"
+       },
+       "rateCode": "JG333P5RG7G75E7W.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "JG333P5RG7G75E7W",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N-2",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ThroughputCapacity.SAZ_2N2"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "K73GPYK2STUVHART"
+  },
+  "terms": {
+   "OnDemand": {
+    "K73GPYK2STUVHART.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "K73GPYK2STUVHART.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.600 per MBps-Month of provisioned ONTAP Single-AZ-2 throughput capacity - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.6000000000"
+       },
+       "rateCode": "K73GPYK2STUVHART.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "K73GPYK2STUVHART",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "No",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "200",
+    "usagetype": "USE1-Storage.SSD.200"
+   },
+   "productFamily": "Storage",
+   "sku": "MS2APTU447246QGT"
+  },
+  "terms": {
+   "OnDemand": {
+    "MS2APTU447246QGT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MS2APTU447246QGT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.290 per GB-Month of provisioned persistent Lustre storage with 200 MB/s per TiB - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2900000000"
+       },
+       "rateCode": "MS2APTU447246QGT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "MS2APTU447246QGT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Infrequent Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.MAZ:INT_IA"
+   },
+   "productFamily": "Storage",
+   "sku": "N7NG4GCNBWDYRWR3"
+  },
+  "terms": {
+   "OnDemand": {
+    "N7NG4GCNBWDYRWR3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "N7NG4GCNBWDYRWR3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0125 per GB-Month of OpenZFS Intelligent-Tiering storage in the Infrequent Access tier - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0125000000"
+       },
+       "rateCode": "N7NG4GCNBWDYRWR3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "N7NG4GCNBWDYRWR3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "requestType": "Read",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-Requests.MAZ:CPoolStdRd"
+   },
+   "productFamily": "Request",
+   "sku": "NBVNX9DNZ5P2CX4F"
+  },
+  "terms": {
+   "OnDemand": {
+    "NBVNX9DNZ5P2CX4F.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NBVNX9DNZ5P2CX4F.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00040 per 1,000 read requests to ONTAP standard capacity pool storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000004000"
+       },
+       "rateCode": "NBVNX9DNZ5P2CX4F.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "NBVNX9DNZ5P2CX4F",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_HA_2",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ThroughputCapacity.SAZ_HA2"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "NEQFBB7RR8GSD2VB"
+  },
+  "terms": {
+   "OnDemand": {
+    "NEQFBB7RR8GSD2VB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NEQFBB7RR8GSD2VB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.52 per MBps-Month for provisioned Single-AZ (HA) OpenZFS throughput capacity - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5200000000"
+       },
+       "rateCode": "NEQFBB7RR8GSD2VB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "NEQFBB7RR8GSD2VB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ-3",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.MAZ3:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "NHF7B696UKY3AWKU"
+  },
+  "terms": {
+   "OnDemand": {
+    "NHF7B696UKY3AWKU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NHF7B696UKY3AWKU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.250 per GB-Month of provisioned ONTAP Multi-AZ-3 SSD storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2500000000"
+       },
+       "rateCode": "NHF7B696UKY3AWKU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "NHF7B696UKY3AWKU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.MAZ:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "NXJD8KBTG7YXFF7F"
+  },
+  "terms": {
+   "OnDemand": {
+    "NXJD8KBTG7YXFF7F.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NXJD8KBTG7YXFF7F.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.250 per GB-Month of provisioned ONTAP Multi-AZ SSD storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2500000000"
+       },
+       "rateCode": "NXJD8KBTG7YXFF7F.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "NXJD8KBTG7YXFF7F",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "No",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "100",
+    "usagetype": "USE1-Storage.SSD.100"
+   },
+   "productFamily": "Storage",
+   "sku": "PDUXG84BSR7J6HU9"
+  },
+  "terms": {
+   "OnDemand": {
+    "PDUXG84BSR7J6HU9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PDUXG84BSR7J6HU9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.190 per GB-Month of provisioned persistent Lustre storage with 100 MB/s per TiB - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1900000000"
+       },
+       "rateCode": "PDUXG84BSR7J6HU9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "PDUXG84BSR7J6HU9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Archive Instant Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.P2:INT_AIA"
+   },
+   "productFamily": "Storage",
+   "sku": "PFESFZMGUFUWKSVZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "PFESFZMGUFUWKSVZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PFESFZMGUFUWKSVZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0040 per GB-Month of Lustre Intelligent-Tiering storage in the Archive Instant Access tier - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0040000000"
+       },
+       "rateCode": "PFESFZMGUFUWKSVZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "PFESFZMGUFUWKSVZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "requestType": "Write",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Requests.MAZ:INT_Write"
+   },
+   "productFamily": "Storage",
+   "sku": "PHVZ44MVC6KSTAB3"
+  },
+  "terms": {
+   "OnDemand": {
+    "PHVZ44MVC6KSTAB3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PHVZ44MVC6KSTAB3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0050 per 1,000 write requests to OpenZFS Intelligent-Tiering storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000050000"
+       },
+       "rateCode": "PHVZ44MVC6KSTAB3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "PHVZ44MVC6KSTAB3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Infrequent Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.P2:INT_IA"
+   },
+   "productFamily": "Storage",
+   "sku": "PTT56NXYYTW3GUM5"
+  },
+  "terms": {
+   "OnDemand": {
+    "PTT56NXYYTW3GUM5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PTT56NXYYTW3GUM5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0125 per GB-Month of Lustre Intelligent-Tiering storage in the Infrequent Access tier - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0125000000"
+       },
+       "rateCode": "PTT56NXYYTW3GUM5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "PTT56NXYYTW3GUM5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ThroughputCapacity.MAZ"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "QCV7AHXZXX9UKQJ2"
+  },
+  "terms": {
+   "OnDemand": {
+    "QCV7AHXZXX9UKQJ2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QCV7AHXZXX9UKQJ2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.200 per MBps-Month of provisioned ONTAP Multi-AZ throughput capacity - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.2000000000"
+       },
+       "rateCode": "QCV7AHXZXX9UKQJ2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "QCV7AHXZXX9UKQJ2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "N/A",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-BackupUsage"
+   },
+   "productFamily": "Storage",
+   "sku": "QPFC9SWZVYSK25J4"
+  },
+  "terms": {
+   "OnDemand": {
+    "QPFC9SWZVYSK25J4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QPFC9SWZVYSK25J4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month for OpenZFS backup storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "QPFC9SWZVYSK25J4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "QPFC9SWZVYSK25J4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.SAZ_2N:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "R7VCKBN9NJXDZVS2"
+  },
+  "terms": {
+   "OnDemand": {
+    "R7VCKBN9NJXDZVS2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "R7VCKBN9NJXDZVS2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.125 per GB-Month of provisioned ONTAP Single-AZ SSD storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1250000000"
+       },
+       "rateCode": "R7VCKBN9NJXDZVS2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "R7VCKBN9NJXDZVS2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ThroughputCapacity.SAZ2"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "R8RSJK5X2HX72T26"
+  },
+  "terms": {
+   "OnDemand": {
+    "R8RSJK5X2HX72T26.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "R8RSJK5X2HX72T26.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.26 per MBps-Month for provisioned Single-AZ OpenZFS throughput capacity - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2600000000"
+       },
+       "rateCode": "R8RSJK5X2HX72T26.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "R8RSJK5X2HX72T26",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-BackupUsage"
+   },
+   "productFamily": "Storage",
+   "sku": "RG4Q72WKSZ9AK32M"
+  },
+  "terms": {
+   "OnDemand": {
+    "RG4Q72WKSZ9AK32M.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RG4Q72WKSZ9AK32M.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of FSx for Lustre backup storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "RG4Q72WKSZ9AK32M.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "RG4Q72WKSZ9AK32M",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "N/A",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-BackupUsage"
+   },
+   "productFamily": "Storage",
+   "sku": "RT9UV72JS82TBK8H"
+  },
+  "terms": {
+   "OnDemand": {
+    "RT9UV72JS82TBK8H.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RT9UV72JS82TBK8H.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.050 per GB-Month of ONTAP backup storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "RT9UV72JS82TBK8H.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "RT9UV72JS82TBK8H",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "requestType": "Write",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-Requests.MAZ:CPoolStdWr"
+   },
+   "productFamily": "Request",
+   "sku": "S4HKZZ4TUQK63DK8"
+  },
+  "terms": {
+   "OnDemand": {
+    "S4HKZZ4TUQK63DK8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "S4HKZZ4TUQK63DK8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0050 per 1,000 write requests to ONTAP standard capacity pool storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000050000"
+       },
+       "rateCode": "S4HKZZ4TUQK63DK8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "S4HKZZ4TUQK63DK8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Windows",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage:HDD"
+   },
+   "productFamily": "Storage",
+   "sku": "UG7C4K4TRM68R2UH"
+  },
+  "terms": {
+   "OnDemand": {
+    "UG7C4K4TRM68R2UH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UG7C4K4TRM68R2UH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.013 per GB-Month of provisioned Windows File Server Single-AZ HDD storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0130000000"
+       },
+       "rateCode": "UG7C4K4TRM68R2UH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "UG7C4K4TRM68R2UH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Monitoring",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.MAZ:INT_Monitoring"
+   },
+   "productFamily": "Storage",
+   "sku": "UKNG9T36WPKDA96X"
+  },
+  "terms": {
+   "OnDemand": {
+    "UKNG9T36WPKDA96X.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UKNG9T36WPKDA96X.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0006 per GB-Month of OpenZFS Intelligent-Tiering storage for monitoring and automation - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0006000000"
+       },
+       "rateCode": "UKNG9T36WPKDA96X.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "UKNG9T36WPKDA96X",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ-2",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.MAZ2:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "UMGNCB47PPE2Q49R"
+  },
+  "terms": {
+   "OnDemand": {
+    "UMGNCB47PPE2Q49R.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UMGNCB47PPE2Q49R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.250 per GB-Month of provisioned ONTAP Multi-AZ-2 SSD storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2500000000"
+       },
+       "rateCode": "UMGNCB47PPE2Q49R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "UMGNCB47PPE2Q49R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.SAZ:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "V3GGY5D9SSB2RNZD"
+  },
+  "terms": {
+   "OnDemand": {
+    "V3GGY5D9SSB2RNZD.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "V3GGY5D9SSB2RNZD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09 per GB-Month for provisioned OpenZFS Single-AZ SSD storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0900000000"
+       },
+       "rateCode": "V3GGY5D9SSB2RNZD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "V3GGY5D9SSB2RNZD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N-3",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ProvisionedSSDIOPS.SAZ_2N3"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "V3WBM9PHGSCFY638"
+  },
+  "terms": {
+   "OnDemand": {
+    "V3WBM9PHGSCFY638.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "V3WBM9PHGSCFY638.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0170 per IOPS-Month of provisioned ONTAP Single-AZ-3 SSD IOPS - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0170000000"
+       },
+       "rateCode": "V3WBM9PHGSCFY638.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "V3WBM9PHGSCFY638",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_HA",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ThroughputCapacity.SAZ_HA"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "VD8X9XDVSXVJG349"
+  },
+  "terms": {
+   "OnDemand": {
+    "VD8X9XDVSXVJG349.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VD8X9XDVSXVJG349.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.52 per MBps-Month for provisioned Single-AZ (HA) OpenZFS throughput capacity - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5200000000"
+       },
+       "rateCode": "VD8X9XDVSXVJG349.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "VD8X9XDVSXVJG349",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "SSD",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "SSD cache",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.MAZ:INT_SSDCache"
+   },
+   "productFamily": "Storage",
+   "sku": "VUP9T5TT7S4R7382"
+  },
+  "terms": {
+   "OnDemand": {
+    "VUP9T5TT7S4R7382.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VUP9T5TT7S4R7382.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1800 per GB-Month of OpenZFS Intelligent-Tiering Multi-AZ provisioned SSD read cache - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1800000000"
+       },
+       "rateCode": "VUP9T5TT7S4R7382.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "VUP9T5TT7S4R7382",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ThroughputCapacity.MAZ"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "W4FWDRTGMWYSZAJZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "W4FWDRTGMWYSZAJZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "W4FWDRTGMWYSZAJZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.87 per MBps-Month of OpenZFS Multi-AZ Provisioned throughput - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.8700000000"
+       },
+       "rateCode": "W4FWDRTGMWYSZAJZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "W4FWDRTGMWYSZAJZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ-2",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ProvisionedSSDIOPS.MAZ2"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "WFHJCNM7MYWA5KAB"
+  },
+  "terms": {
+   "OnDemand": {
+    "WFHJCNM7MYWA5KAB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WFHJCNM7MYWA5KAB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0340 per IOPS-Month of provisioned ONTAP Multi-AZ-2 SSD IOPS - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0340000000"
+       },
+       "rateCode": "WFHJCNM7MYWA5KAB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "WFHJCNM7MYWA5KAB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N-3",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ThroughputCapacity.SAZ_2N3"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "WXGFGXAPY4JJPE6D"
+  },
+  "terms": {
+   "OnDemand": {
+    "WXGFGXAPY4JJPE6D.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WXGFGXAPY4JJPE6D.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.600 per MBps-Month of provisioned ONTAP Single-AZ-3 throughput capacity - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.6000000000"
+       },
+       "rateCode": "WXGFGXAPY4JJPE6D.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "WXGFGXAPY4JJPE6D",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage"
+   },
+   "productFamily": "Storage",
+   "sku": "X5KT8JHPYQQEZNXD"
+  },
+  "terms": {
+   "OnDemand": {
+    "X5KT8JHPYQQEZNXD.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "X5KT8JHPYQQEZNXD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.140 per GB-Month of provisioned Lustre storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1400000000"
+       },
+       "rateCode": "X5KT8JHPYQQEZNXD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "X5KT8JHPYQQEZNXD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "RC20",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "12",
+    "usagetype": "USE1-Storage.HDD.12.RC20"
+   },
+   "productFamily": "Storage",
+   "sku": "XR3B3U5VPPZ6E6YW"
+  },
+  "terms": {
+   "OnDemand": {
+    "XR3B3U5VPPZ6E6YW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XR3B3U5VPPZ6E6YW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.041 per GB-Month of persistent HDD Lustre storage with 12 MB/s per TiB with SSD cache - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0410000000"
+       },
+       "rateCode": "XR3B3U5VPPZ6E6YW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "XR3B3U5VPPZ6E6YW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "1000",
+    "usagetype": "USE1-Storage.SSD.1000"
+   },
+   "productFamily": "Storage",
+   "sku": "Y58EC7UAHYBP4BBY"
+  },
+  "terms": {
+   "OnDemand": {
+    "Y58EC7UAHYBP4BBY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Y58EC7UAHYBP4BBY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.600 per GB-Month of persistent SSD Lustre storage with 1000 MB/s per TiB - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.6000000000"
+       },
+       "rateCode": "Y58EC7UAHYBP4BBY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "Y58EC7UAHYBP4BBY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N-AA3",
+    "fileSystemType": "ONTAP",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ThroughputCapacity.SAZ_AA3"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "YRTFNCUGU6GSPZK9"
+  },
+  "terms": {
+   "OnDemand": {
+    "YRTFNCUGU6GSPZK9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YRTFNCUGU6GSPZK9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.600 per MBps-Month of provisioned ONTAP Single-AZ-3 Active-Active throughput capacity - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.6000000000"
+       },
+       "rateCode": "YRTFNCUGU6GSPZK9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "YRTFNCUGU6GSPZK9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "125",
+    "usagetype": "USE1-Storage.SSD.125"
+   },
+   "productFamily": "Storage",
+   "sku": "ZFVNMK5HNC6PBZTM"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZFVNMK5HNC6PBZTM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZFVNMK5HNC6PBZTM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.145 per GB-Month of persistent SSD Lustre storage with 125 MB/s per TiB - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1450000000"
+       },
+       "rateCode": "ZFVNMK5HNC6PBZTM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "ZFVNMK5HNC6PBZTM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "Windows",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "USE1-ProvisionedSSDIOPS.MultiAZ"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "ZSDAAQSMDYNUKUS9"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZSDAAQSMDYNUKUS9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZSDAAQSMDYNUKUS9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.024 per IOPS-Month of Windows File Server Multi-AZ provisioned SSD IOPS - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0240000000"
+       },
+       "rateCode": "ZSDAAQSMDYNUKUS9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "ZSDAAQSMDYNUKUS9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_2",
+    "fileSystemType": "OpenZFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "USE1-Storage.SAZ2:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "ZXUFDJQU3RZG25WX"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZXUFDJQU3RZG25WX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZXUFDJQU3RZG25WX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09 per GB-Month for provisioned OpenZFS Single-AZ SSD storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0900000000"
+       },
+       "rateCode": "ZXUFDJQU3RZG25WX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "ZXUFDJQU3RZG25WX",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

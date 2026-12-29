@@ -1,6 +1,7 @@
 package com.xammer.cloud.service;
 
 import com.xammer.cloud.service.pricing.AwsPriceCatalog;
+import com.xammer.cloud.service.pricing.AwsPriceQueries;
 import com.xammer.cloud.service.pricing.FixturePriceListSource;
 import com.xammer.cloud.service.pricing.InMemoryPriceCatalogStore;
 import com.xammer.cloud.service.pricing.PriceListSource;
@@ -195,5 +196,18 @@ class PricingServiceTest {
     void unavailableIsNotFree() {
         assertThat(PricingService.isPriceAvailable(PricingService.PRICE_UNAVAILABLE)).isFalse();
         assertThat(PricingService.isPriceAvailable(0.01)).isTrue();
+    }
+
+    @Test
+    @DisplayName("a tiered price is costed through its tiers: an unattached Lightsail static IP's first hour is free")
+    void tieredCost() {
+        PricingService p = live();
+        var mumbai = AwsPriceQueries.lightsailUnusedStaticIp("ap-south-1");
+        assertThat(p.getListCost(mumbai, 730, "Lightsail static IP")).isCloseTo(729 * 0.005, within(1e-9));
+        assertThat(p.getListRate(mumbai, "Lightsail static IP")).as("a tiered price has no single rate")
+                .isEqualTo(PricingService.PRICE_UNAVAILABLE);
+        assertThat(p.getListCost(AwsPriceQueries.lightsailUnusedStaticIp("ap-south-2"), 730, "Lightsail static IP"))
+                .as("Hyderabad lists no Lightsail").isEqualTo(PricingService.PRICE_UNAVAILABLE);
+        assertThat(p.getListCost(null, 730, "nothing")).isEqualTo(PricingService.PRICE_UNAVAILABLE);
     }
 }

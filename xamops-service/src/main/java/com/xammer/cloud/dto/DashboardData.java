@@ -754,7 +754,12 @@ public class DashboardData {
         "Redshift Cluster", "OpenSearch Domain", "SageMaker Endpoint", "MSK Cluster", "DocumentDB Cluster",
         "Neptune Cluster", "MemoryDB Cluster", "EMR Cluster", "Capacity Reservation",
         "Route 53 Resolver Endpoint", "Network Firewall", "Classic Load Balancer", "VPC Endpoint",
-        "Transit Gateway Attachment");
+        "Transit Gateway Attachment",
+        // Provisioned capacity billed whether used or not: deleting it loses data, links or licences.
+        "Amazon MQ Broker", "DMS Replication Instance", "FSx File System", "WorkSpace", "Transfer Family Server",
+        "Client VPN Endpoint", "Site-to-Site VPN Connection", "Global Accelerator", "Dedicated Host",
+        "Bedrock Provisioned Throughput", "SageMaker Notebook Instance", "Elastic Beanstalk Environment",
+        "Lightsail Instance", "Lightsail Static IP", "Lightsail Disk");
 
     /** Marks this finding as a recommendation only; see {@link #advisoryOnly}. */
     public WastedResource advisory() {

@@ -1,0 +1,43 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "Lightsail Block Storage",
+    "groupDescription": "Amount of Lightsail block storage disk usage in GB-Month",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1GB",
+    "usagetype": "USE1-DiskUsage"
+   },
+   "productFamily": "Lightsail Storage",
+   "sku": "97SWRN2CVQK5JEY3"
+  },
+  "terms": {
+   "OnDemand": {
+    "97SWRN2CVQK5JEY3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "97SWRN2CVQK5JEY3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 / GB-Month of attached block storage - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "97SWRN2CVQK5JEY3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "97SWRN2CVQK5JEY3",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

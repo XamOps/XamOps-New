@@ -241,6 +241,20 @@ class AwsPriceCatalogRefreshJobTest {
     }
 
     @Test
+    @DisplayName("a stored global price is not a region: no fixed prices are seeded for \"global\"")
+    void globalIsNotARegion() {
+        fullCheckDoneThisMonth();
+        PriceQuery ga = AwsPriceQueries.globalAcceleratorFixedFee();
+        store.put(ga, PriceSelector.select(ga, source.getProducts(ga)), NIGHT.minus(Duration.ofDays(1)));
+        source.calls.set(0);
+
+        AwsPriceCatalogRefreshJob.Report report = job(false).run();
+
+        assertThat(report.seeded()).isZero();
+        assertThat(source.calls.get()).isZero();
+    }
+
+    @Test
     @DisplayName("the schedule does nothing when scheduling or the job is off")
     void scheduleGates() {
         storeEverything();

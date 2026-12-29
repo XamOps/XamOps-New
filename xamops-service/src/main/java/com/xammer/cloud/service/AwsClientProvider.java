@@ -94,6 +94,12 @@ import software.amazon.awssdk.services.guardduty.GuardDutyClient;
 import software.amazon.awssdk.services.inspector2.Inspector2Client;
 import software.amazon.awssdk.services.macie2.Macie2Client;
 import software.amazon.awssdk.services.networkfirewall.NetworkFirewallClient;
+import software.amazon.awssdk.services.mq.MqClient;
+import software.amazon.awssdk.services.databasemigration.DatabaseMigrationClient;
+import software.amazon.awssdk.services.fsx.FSxClient;
+import software.amazon.awssdk.services.workspaces.WorkSpacesClient;
+import software.amazon.awssdk.services.transfer.TransferClient;
+import software.amazon.awssdk.services.globalaccelerator.GlobalAcceleratorClient;
 import software.amazon.awssdk.services.emr.EmrClient;
 import software.amazon.awssdk.services.route53resolver.Route53ResolverClient;
 import software.amazon.awssdk.services.elasticloadbalancing.ElasticLoadBalancingClient;
@@ -829,6 +835,31 @@ public class AwsClientProvider {
     /** Classic Load Balancers; ELBv2 ({@link #getElbv2Client}) does not list them. */
     public ElasticLoadBalancingClient getElbClient(CloudAccount account, String region) {
         return getClient(ElasticLoadBalancingClient.class, ElasticLoadBalancingClient.builder(), account, region);
+    }
+
+    public MqClient getMqClient(CloudAccount account, String region) {
+        return getClient(MqClient.class, MqClient.builder(), account, region);
+    }
+
+    public DatabaseMigrationClient getDatabaseMigrationClient(CloudAccount account, String region) {
+        return getClient(DatabaseMigrationClient.class, DatabaseMigrationClient.builder(), account, region);
+    }
+
+    public FSxClient getFsxClient(CloudAccount account, String region) {
+        return getClient(FSxClient.class, FSxClient.builder(), account, region);
+    }
+
+    public WorkSpacesClient getWorkSpacesClient(CloudAccount account, String region) {
+        return getClient(WorkSpacesClient.class, WorkSpacesClient.builder(), account, region);
+    }
+
+    public TransferClient getTransferClient(CloudAccount account, String region) {
+        return getClient(TransferClient.class, TransferClient.builder(), account, region);
+    }
+
+    /** Global Accelerator's API lives only in us-west-2, whatever the accelerator's endpoints. */
+    public GlobalAcceleratorClient getGlobalAcceleratorClient(CloudAccount account) {
+        return getClient(GlobalAcceleratorClient.class, GlobalAcceleratorClient.builder(), account, "us-west-2");
     }
 
     // ================= WAR (Workload Attack-surface Review) clients =================

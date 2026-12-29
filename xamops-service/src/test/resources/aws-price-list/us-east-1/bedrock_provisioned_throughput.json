@@ -1,0 +1,1657 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 6 months",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Image Generator G1",
+    "usagetype": "USE1-TitanImageGeneratorG1-ProvisionedThroughput-6months-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "3NP8MFA6VDFKN236"
+  },
+  "terms": {
+   "OnDemand": {
+    "3NP8MFA6VDFKN236.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3NP8MFA6VDFKN236.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$13 per hour for TitanImageGeneratorG1-ProvisionedThroughput-6months-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "13.0000000000"
+       },
+       "rateCode": "3NP8MFA6VDFKN236.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "3NP8MFA6VDFKN236",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 6 months",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Text G1 Express",
+    "usagetype": "USE1-TitanTextG1-Express-ProvisionedThroughput-6months-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "3SFRGB3RMCPNKT94"
+  },
+  "terms": {
+   "OnDemand": {
+    "3SFRGB3RMCPNKT94.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3SFRGB3RMCPNKT94.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$14.8 per hour for TitanTextG1-Express-ProvisionedThroughput-6months-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "14.8000000000"
+       },
+       "rateCode": "3SFRGB3RMCPNKT94.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "3SFRGB3RMCPNKT94",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 1 month",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Embeddings G1 Text",
+    "usagetype": "USE1-TitanEmbeddingsG1-Text-ProvisionedThroughput-1month-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "44TRDQ7J9BB94NMQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "44TRDQ7J9BB94NMQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "44TRDQ7J9BB94NMQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$6.4 per hour for TitanEmbeddingsG1-Text-ProvisionedThroughput-1month-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "6.4000000000"
+       },
+       "rateCode": "44TRDQ7J9BB94NMQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "44TRDQ7J9BB94NMQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - Custom - no commit",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "titan text g1 premier",
+    "usagetype": "USE1-TitanText-Premier-ProvisionedThroughput-Custom-NoCommit-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "4ASTT45AZWG9YMNY"
+  },
+  "terms": {
+   "OnDemand": {
+    "4ASTT45AZWG9YMNY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4ASTT45AZWG9YMNY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$32.25 per hour for TitanTextG1-Premier-ProvisionedThroughput-custom-NoCommit-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "32.2500000000"
+       },
+       "rateCode": "4ASTT45AZWG9YMNY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "4ASTT45AZWG9YMNY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 6 months",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "model": "Nova Lite",
+    "modelUnit": "Nova Lite",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "usagetype": "USE1-NovaLite-ProvisionedThroughput-6months-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "4FARTY2XXRKKGU8C"
+  },
+  "terms": {
+   "OnDemand": {
+    "4FARTY2XXRKKGU8C.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4FARTY2XXRKKGU8C.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$30.25 per hour for USE1-NovaLite-ProvisionedThroughput-6months-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "30.2500000000"
+       },
+       "rateCode": "4FARTY2XXRKKGU8C.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "4FARTY2XXRKKGU8C",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 6 months",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Embeddings G1 Image",
+    "usagetype": "USE1-TitanEmbeddingsG1-Image-ProvisionedThroughput-6months-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "4M8KSACVHJP5MAYQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "4M8KSACVHJP5MAYQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4M8KSACVHJP5MAYQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$6.75 per hour for TitanEmbeddingsG1-Image-ProvisionedThroughput-6months-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "6.7500000000"
+       },
+       "rateCode": "4M8KSACVHJP5MAYQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "4M8KSACVHJP5MAYQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 1 month",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Image Generator G1",
+    "usagetype": "USE1-TitanImageGeneratorG1-ProvisionedThroughput-1month-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "4R7MWPY63QRE4D7N"
+  },
+  "terms": {
+   "OnDemand": {
+    "4R7MWPY63QRE4D7N.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4R7MWPY63QRE4D7N.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$16.2 per hour for TitanImageGeneratorG1-ProvisionedThroughput-1month-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "16.2000000000"
+       },
+       "rateCode": "4R7MWPY63QRE4D7N.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "4R7MWPY63QRE4D7N",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 1 month",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "model": "Nova Pro",
+    "modelUnit": "Nova Pro",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "usagetype": "USE1-NovaPro-ProvisionedThroughput-1month-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "6765QJ7J726SM42X"
+  },
+  "terms": {
+   "OnDemand": {
+    "6765QJ7J726SM42X.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6765QJ7J726SM42X.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$55.00 per hour for USE1-NovaPro-ProvisionedThroughput-1month-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "55.0000000000"
+       },
+       "rateCode": "6765QJ7J726SM42X.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "6765QJ7J726SM42X",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 1 month",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "model": "Nova Canvas",
+    "modelUnit": "Nova Canvas",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "usagetype": "USE1-NovaCanvas-ProvisionedThroughput-1month-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "7D5H69X2QZPUPJA9"
+  },
+  "terms": {
+   "OnDemand": {
+    "7D5H69X2QZPUPJA9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7D5H69X2QZPUPJA9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$55.00 per hour for USE1-NovaCanvas-ProvisionedThroughput-1month-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "55.0000000000"
+       },
+       "rateCode": "7D5H69X2QZPUPJA9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "7D5H69X2QZPUPJA9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 6 months",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Image Generator V2",
+    "usagetype": "USE1-TitanImageGeneratorV2-ProvisionedThroughput-6months-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "ADST6265RXJ68BFX"
+  },
+  "terms": {
+   "OnDemand": {
+    "ADST6265RXJ68BFX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ADST6265RXJ68BFX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$13 per hour for TitanImageGeneratorV2-ProvisionedThroughput-6months-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "13.0000000000"
+       },
+       "rateCode": "ADST6265RXJ68BFX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "ADST6265RXJ68BFX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 1 month",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Image Generator V2",
+    "usagetype": "USE1-TitanImageGeneratorV2-ProvisionedThroughput-1month-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "AXWZPPSRHKM2BG4Q"
+  },
+  "terms": {
+   "OnDemand": {
+    "AXWZPPSRHKM2BG4Q.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "AXWZPPSRHKM2BG4Q.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$16.2 per hour for TitanImageGeneratorV2-ProvisionedThroughput-1month-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "16.2000000000"
+       },
+       "rateCode": "AXWZPPSRHKM2BG4Q.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "AXWZPPSRHKM2BG4Q",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 6 months",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Text G1 Lite",
+    "usagetype": "USE1-TitanTextG1-Lite-ProvisionedThroughput-6months-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "B3XP64QTU6KA8Y2T"
+  },
+  "terms": {
+   "OnDemand": {
+    "B3XP64QTU6KA8Y2T.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "B3XP64QTU6KA8Y2T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$5.1 per hour for TitanTextG1-Lite-ProvisionedThroughput-6months-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "5.1000000000"
+       },
+       "rateCode": "B3XP64QTU6KA8Y2T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "B3XP64QTU6KA8Y2T",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - Custom - 6 months",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Image Generator G1",
+    "usagetype": "USE1-TitanImageGeneratorG1-ProvisionedThroughput-Custom-6months-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "BAW4JEEPBUKCJMK2"
+  },
+  "terms": {
+   "OnDemand": {
+    "BAW4JEEPBUKCJMK2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BAW4JEEPBUKCJMK2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$16.85 per hour for TitanImageGeneratorG1-ProvisionedThroughput-Custom-6months-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "16.8500000000"
+       },
+       "rateCode": "BAW4JEEPBUKCJMK2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "BAW4JEEPBUKCJMK2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 1 month",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Embeddings G1 Image",
+    "usagetype": "USE1-TitanEmbeddingsG1-Image-ProvisionedThroughput-1month-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "CF2AEBT52ZCZWBXH"
+  },
+  "terms": {
+   "OnDemand": {
+    "CF2AEBT52ZCZWBXH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CF2AEBT52ZCZWBXH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$8.45 per hour for TitanEmbeddingsG1-Image-ProvisionedThroughput-1month-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "8.4500000000"
+       },
+       "rateCode": "CF2AEBT52ZCZWBXH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "CF2AEBT52ZCZWBXH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 1 month",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "model": "Nova Lite",
+    "modelUnit": "Nova Lite",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "usagetype": "USE1-NovaLite-ProvisionedThroughput-1month-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "DU74ARUX9SF92JGY"
+  },
+  "terms": {
+   "OnDemand": {
+    "DU74ARUX9SF92JGY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DU74ARUX9SF92JGY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$55.00 per hour for USE1-NovaLite-ProvisionedThroughput-1month-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "55.0000000000"
+       },
+       "rateCode": "DU74ARUX9SF92JGY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "DU74ARUX9SF92JGY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 1 month",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Text G1 Express",
+    "usagetype": "USE1-TitanTextG1-Express-ProvisionedThroughput-1month-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "DU982BYNM853AV3D"
+  },
+  "terms": {
+   "OnDemand": {
+    "DU982BYNM853AV3D.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DU982BYNM853AV3D.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$18.4 per hour for TitanTextG1-Express-ProvisionedThroughput-1month-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "18.4000000000"
+       },
+       "rateCode": "DU982BYNM853AV3D.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "DU982BYNM853AV3D",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 6 months",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "model": "Nova Pro",
+    "modelUnit": "Nova Pro",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "usagetype": "USE1-NovaPro-ProvisionedThroughput-6months-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "DW2D34FDRHG3G2E6"
+  },
+  "terms": {
+   "OnDemand": {
+    "DW2D34FDRHG3G2E6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DW2D34FDRHG3G2E6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$30.25 per hour for USE1-NovaPro-ProvisionedThroughput-6months-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "30.2500000000"
+       },
+       "rateCode": "DW2D34FDRHG3G2E6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "DW2D34FDRHG3G2E6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 1 month",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "model": "Nova 2.0 Lite",
+    "modelUnit": "Nova 2.0 Lite",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "usagetype": "USE1-Nova2.0Lite-ProvisionedThroughput-1month-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "DXE97EST6E754B5V"
+  },
+  "terms": {
+   "OnDemand": {
+    "DXE97EST6E754B5V.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DXE97EST6E754B5V.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$55.00 per hour for USE1-Nova2.0Lite-ProvisionedThroughput-1month-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "55.0000000000"
+       },
+       "rateCode": "DXE97EST6E754B5V.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "DXE97EST6E754B5V",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - Custom - no commit",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Image Generator G1",
+    "usagetype": "USE1-TitanImageGeneratorG1-ProvisionedThroughput-Custom-NoCommit-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "J4KUUZ474YA7ZH4H"
+  },
+  "terms": {
+   "OnDemand": {
+    "J4KUUZ474YA7ZH4H.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "J4KUUZ474YA7ZH4H.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$23.4 per hour for TitanImageGeneratorG1-ProvisionedThroughput-Custom-NoCommit-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "23.4000000000"
+       },
+       "rateCode": "J4KUUZ474YA7ZH4H.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "J4KUUZ474YA7ZH4H",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 6 months",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Embeddings G1 Text",
+    "usagetype": "USE1-TitanEmbeddingsG1-Text-ProvisionedThroughput-6months-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "KA7UWC8ZEWXHVTVT"
+  },
+  "terms": {
+   "OnDemand": {
+    "KA7UWC8ZEWXHVTVT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KA7UWC8ZEWXHVTVT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$5.1 per hour for TitanEmbeddingsG1-Text-ProvisionedThroughput-6months-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "5.1000000000"
+       },
+       "rateCode": "KA7UWC8ZEWXHVTVT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "KA7UWC8ZEWXHVTVT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - no commit",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Text G1 Express",
+    "usagetype": "USE1-TitanTextG1-Express-ProvisionedThroughput-NoCommit-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "M5363ZG5AQYRRSYT"
+  },
+  "terms": {
+   "OnDemand": {
+    "M5363ZG5AQYRRSYT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M5363ZG5AQYRRSYT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$20.5 per hour for TitanTextG1-Express-ProvisionedThroughput-NoCommit-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "20.5000000000"
+       },
+       "rateCode": "M5363ZG5AQYRRSYT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "M5363ZG5AQYRRSYT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - no commit",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "model": "Nova Pro",
+    "modelUnit": "Nova Pro",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "usagetype": "USE1-NovaPro-ProvisionedThroughput-NoCommit-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "MGVARZJHHYND4Q3H"
+  },
+  "terms": {
+   "OnDemand": {
+    "MGVARZJHHYND4Q3H.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MGVARZJHHYND4Q3H.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$60.50 per hour for USE1-NovaPro-ProvisionedThroughput-NoCommit-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "60.5000000000"
+       },
+       "rateCode": "MGVARZJHHYND4Q3H.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "MGVARZJHHYND4Q3H",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - no commit",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "model": "Nova Canvas",
+    "modelUnit": "Nova Canvas",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "usagetype": "USE1-NovaCanvas-ProvisionedThroughput-NoCommit-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "MYKCGBVMK7V8ZYZ9"
+  },
+  "terms": {
+   "OnDemand": {
+    "MYKCGBVMK7V8ZYZ9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MYKCGBVMK7V8ZYZ9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$60.50 per hour for USE1-NovaCanvas-ProvisionedThroughput-NoCommit-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "60.5000000000"
+       },
+       "rateCode": "MYKCGBVMK7V8ZYZ9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "MYKCGBVMK7V8ZYZ9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - no commit",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Text G1 Lite",
+    "usagetype": "USE1-TitanTextG1-Lite-ProvisionedThroughput-NoCommit-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "N3BT55RC7S3JXCS7"
+  },
+  "terms": {
+   "OnDemand": {
+    "N3BT55RC7S3JXCS7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "N3BT55RC7S3JXCS7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$7.1 per hour for TitanTextG1-Lite-ProvisionedThroughput-NoCommit-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "7.1000000000"
+       },
+       "rateCode": "N3BT55RC7S3JXCS7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "N3BT55RC7S3JXCS7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 6 months",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "model": "Nova 2.0 Lite",
+    "modelUnit": "Nova 2.0 Lite",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "usagetype": "USE1-Nova2.0Lite-ProvisionedThroughput-6months-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "NNRACRDF4JAN7D8M"
+  },
+  "terms": {
+   "OnDemand": {
+    "NNRACRDF4JAN7D8M.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NNRACRDF4JAN7D8M.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$30.25 per hour for USE1-Nova2.0Lite-ProvisionedThroughput-6months-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "30.2500000000"
+       },
+       "rateCode": "NNRACRDF4JAN7D8M.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "NNRACRDF4JAN7D8M",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 6 months",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "model": "Nova Canvas",
+    "modelUnit": "Nova Canvas",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "usagetype": "USE1-NovaCanvas-ProvisionedThroughput-6months-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "P6WYR4WWG2T25GF9"
+  },
+  "terms": {
+   "OnDemand": {
+    "P6WYR4WWG2T25GF9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "P6WYR4WWG2T25GF9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$30.25 per hour for USE1-NovaCanvas-ProvisionedThroughput-6months-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "30.2500000000"
+       },
+       "rateCode": "P6WYR4WWG2T25GF9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "P6WYR4WWG2T25GF9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 1 month",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Text G1 Lite",
+    "usagetype": "USE1-TitanTextG1-Lite-ProvisionedThroughput-1month-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "PBTQ4UPASUN8NM6W"
+  },
+  "terms": {
+   "OnDemand": {
+    "PBTQ4UPASUN8NM6W.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PBTQ4UPASUN8NM6W.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$6.4 per hour for TitanTextG1-Lite-ProvisionedThroughput-1month-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "6.4000000000"
+       },
+       "rateCode": "PBTQ4UPASUN8NM6W.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "PBTQ4UPASUN8NM6W",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - no commit",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Image Generator V2",
+    "usagetype": "USE1-TitanImageGeneratorV2-ProvisionedThroughput-NoCommit-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "PK2HE2TKUUPC8WET"
+  },
+  "terms": {
+   "OnDemand": {
+    "PK2HE2TKUUPC8WET.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PK2HE2TKUUPC8WET.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$23.4 per hour for TitanImageGeneratorV2-ProvisionedThroughput-NoCommit-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "23.4000000000"
+       },
+       "rateCode": "PK2HE2TKUUPC8WET.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "PK2HE2TKUUPC8WET",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - no commit",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Image Generator G1",
+    "usagetype": "USE1-TitanImageGeneratorG1-ProvisionedThroughput-NoCommit-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "QUHUDYPM8YUFGKFQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "QUHUDYPM8YUFGKFQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QUHUDYPM8YUFGKFQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0 per hour for TitanImageGeneratorG1-ProvisionedThroughput-NoCommit-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "QUHUDYPM8YUFGKFQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "QUHUDYPM8YUFGKFQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - no commit",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "model": "Nova 2.0 Lite",
+    "modelUnit": "Nova 2.0 Lite",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "usagetype": "USE1-Nova2.0Lite-ProvisionedThroughput-NoCommit-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "RAXDRDKBA5JXTZUR"
+  },
+  "terms": {
+   "OnDemand": {
+    "RAXDRDKBA5JXTZUR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RAXDRDKBA5JXTZUR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$60.50 per hour for USE1-Nova2.0Lite-ProvisionedThroughput-NoCommit-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "60.5000000000"
+       },
+       "rateCode": "RAXDRDKBA5JXTZUR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "RAXDRDKBA5JXTZUR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - no commit",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "model": "Nova Micro",
+    "modelUnit": "Nova Micro",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "usagetype": "USE1-NovaMicro-ProvisionedThroughput-NoCommit-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "RY4EA2XYK2B6Z86R"
+  },
+  "terms": {
+   "OnDemand": {
+    "RY4EA2XYK2B6Z86R.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RY4EA2XYK2B6Z86R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$60.50 per hour for USE1-NovaMicro-ProvisionedThroughput-NoCommit-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "60.5000000000"
+       },
+       "rateCode": "RY4EA2XYK2B6Z86R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "RY4EA2XYK2B6Z86R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 1 month",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "model": "Nova Micro",
+    "modelUnit": "Nova Micro",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "usagetype": "USE1-NovaMicro-ProvisionedThroughput-1month-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "T658W62235ZFJB8S"
+  },
+  "terms": {
+   "OnDemand": {
+    "T658W62235ZFJB8S.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "T658W62235ZFJB8S.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$55.00 per hour for USE1-NovaMicro-ProvisionedThroughput-1month-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "55.0000000000"
+       },
+       "rateCode": "T658W62235ZFJB8S.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "T658W62235ZFJB8S",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - 6 months",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "model": "Nova Micro",
+    "modelUnit": "Nova Micro",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "usagetype": "USE1-NovaMicro-ProvisionedThroughput-6months-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "V2Z62Q44EA95VS8W"
+  },
+  "terms": {
+   "OnDemand": {
+    "V2Z62Q44EA95VS8W.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "V2Z62Q44EA95VS8W.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$30.25 per hour for USE1-NovaMicro-ProvisionedThroughput-6months-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "30.2500000000"
+       },
+       "rateCode": "V2Z62Q44EA95VS8W.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "V2Z62Q44EA95VS8W",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - Custom - 1 month",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "titan text g1 premier",
+    "usagetype": "USE1-TitanText-Premier-ProvisionedThroughput-Custom-1month-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "V597SNJVMF58RDYG"
+  },
+  "terms": {
+   "OnDemand": {
+    "V597SNJVMF58RDYG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "V597SNJVMF58RDYG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$27.95 per hour for TitanTextG1-Premier-ProvisionedThroughput-custom-1month-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "27.9500000000"
+       },
+       "rateCode": "V597SNJVMF58RDYG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "V597SNJVMF58RDYG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - no commit",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Embeddings G1 Image",
+    "usagetype": "USE1-TitanEmbeddingsG1-Image-ProvisionedThroughput-NoCommit-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "V7NQRPAHTNCNBSDW"
+  },
+  "terms": {
+   "OnDemand": {
+    "V7NQRPAHTNCNBSDW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "V7NQRPAHTNCNBSDW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$9.38 per hour for TitanEmbeddingsG1-Image-ProvisionedThroughput-NoCommit-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "9.3800000000"
+       },
+       "rateCode": "V7NQRPAHTNCNBSDW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "V7NQRPAHTNCNBSDW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - Custom - 6 months",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "titan text g1 premier",
+    "usagetype": "USE1-TitanText-Premier-ProvisionedThroughput-Custom-6months-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "VGE6G4DEE5F2Y5SU"
+  },
+  "terms": {
+   "OnDemand": {
+    "VGE6G4DEE5F2Y5SU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VGE6G4DEE5F2Y5SU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$16.38 per hour for TitanTextG1-Premier-ProvisionedThroughput-custom-6months-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "16.3800000000"
+       },
+       "rateCode": "VGE6G4DEE5F2Y5SU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "VGE6G4DEE5F2Y5SU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - Custom - 6 months",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Image Generator V2",
+    "usagetype": "USE1-TitanImageGeneratorV2-ProvisionedThroughput-Custom-6months-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "VPQ6T4FEF56X6U47"
+  },
+  "terms": {
+   "OnDemand": {
+    "VPQ6T4FEF56X6U47.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VPQ6T4FEF56X6U47.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$16.85 per hour for TitanImageGeneratorV2-ProvisionedThroughput-Custom-6months-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "16.8500000000"
+       },
+       "rateCode": "VPQ6T4FEF56X6U47.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "VPQ6T4FEF56X6U47",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - Custom - no commit",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Image Generator V2",
+    "usagetype": "USE1-TitanImageGeneratorV2-ProvisionedThroughput-Custom-NoCommit-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "WSBSQ52X5DD3NMZJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "WSBSQ52X5DD3NMZJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WSBSQ52X5DD3NMZJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$23.4 per hour for TitanImageGeneratorV2-ProvisionedThroughput-Custom-NoCommit-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "23.4000000000"
+       },
+       "rateCode": "WSBSQ52X5DD3NMZJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "WSBSQ52X5DD3NMZJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - Custom - 1 month",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Image Generator G1",
+    "usagetype": "USE1-TitanImageGeneratorG1-ProvisionedThroughput-Custom-1month-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "XA3S3N23SB87WD7Z"
+  },
+  "terms": {
+   "OnDemand": {
+    "XA3S3N23SB87WD7Z.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XA3S3N23SB87WD7Z.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$21 per hour for TitanImageGeneratorG1-ProvisionedThroughput-Custom-1month-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "21.0000000000"
+       },
+       "rateCode": "XA3S3N23SB87WD7Z.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "XA3S3N23SB87WD7Z",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - no commit",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "model": "Nova Lite",
+    "modelUnit": "Nova Lite",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "usagetype": "USE1-NovaLite-ProvisionedThroughput-NoCommit-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "Z9YXWS2UWJ5D8AHS"
+  },
+  "terms": {
+   "OnDemand": {
+    "Z9YXWS2UWJ5D8AHS.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Z9YXWS2UWJ5D8AHS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$60.50 per hour for USE1-NovaLite-ProvisionedThroughput-NoCommit-ModelUnits in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "60.5000000000"
+       },
+       "rateCode": "Z9YXWS2UWJ5D8AHS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "Z9YXWS2UWJ5D8AHS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "feature": "Provisioned Throughput Inference - Custom - 1 month",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonBedrock",
+    "servicename": "Amazon Bedrock",
+    "titanModelUnit": "Titan Image Generator V2",
+    "usagetype": "USE1-TitanImageGeneratorV2-ProvisionedThroughput-Custom-1month-ModelUnits"
+   },
+   "productFamily": "Amazon Bedrock",
+   "sku": "ZBMFU9YB3UXKCUE8"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZBMFU9YB3UXKCUE8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZBMFU9YB3UXKCUE8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$21 per hour for TitanImageGeneratorV2-ProvisionedThroughput-Custom-1month-ModelUnit in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "21.0000000000"
+       },
+       "rateCode": "ZBMFU9YB3UXKCUE8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "ZBMFU9YB3UXKCUE8",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

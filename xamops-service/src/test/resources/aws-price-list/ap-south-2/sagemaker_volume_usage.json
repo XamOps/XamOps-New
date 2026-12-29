@@ -1,0 +1,248 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Processing:VolumeUsage",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS5-Processing:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Processing"
+   },
+   "productFamily": "Storage",
+   "sku": "2VQY4XMWRA3Z7ZWU"
+  },
+  "terms": {
+   "OnDemand": {
+    "2VQY4XMWRA3Z7ZWU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2VQY4XMWRA3Z7ZWU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.120 per GB-Mo for Processing:VolumeUsage.gp2:CreateVolume-Gp2 in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1200000000"
+       },
+       "rateCode": "2VQY4XMWRA3Z7ZWU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "2VQY4XMWRA3Z7ZWU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "125 mb/sec",
+    "operation": "CreateVolume-Gp3",
+    "platoclassificationtype": "studio:volumeusage",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS5-Studio:VolumeUsage.gp3",
+    "volumeType": "general purpose-studio"
+   },
+   "productFamily": "Storage",
+   "sku": "8WYUXXC45FJHM2ZA"
+  },
+  "terms": {
+   "OnDemand": {
+    "8WYUXXC45FJHM2ZA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8WYUXXC45FJHM2ZA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.14112 per GB per Month for Studio:VolumeUsage.gp3 in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1411200000"
+       },
+       "rateCode": "8WYUXXC45FJHM2ZA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "8WYUXXC45FJHM2ZA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Train:VolumeUsage",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS5-Train:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Training"
+   },
+   "productFamily": "Storage",
+   "sku": "B44M8VSQN5MM2ZQS"
+  },
+  "terms": {
+   "OnDemand": {
+    "B44M8VSQN5MM2ZQS.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "B44M8VSQN5MM2ZQS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.1680 per GB-Mo for Train:VolumeUsage.gp2:CreateVolume-Gp2 in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1680000000"
+       },
+       "rateCode": "B44M8VSQN5MM2ZQS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "B44M8VSQN5MM2ZQS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Host:VolumeUsage",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS5-Host:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Hosting"
+   },
+   "productFamily": "Storage",
+   "sku": "BBZK36UKUKUUDF66"
+  },
+  "terms": {
+   "OnDemand": {
+    "BBZK36UKUKUUDF66.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BBZK36UKUKUUDF66.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.1680 per GB-Mo for Host:VolumeUsage.gp2:CreateVolume-Gp2 in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1680000000"
+       },
+       "rateCode": "BBZK36UKUKUUDF66.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "BBZK36UKUKUUDF66",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Train:VolumeUsage",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS5-Cluster:VolumeUsage.gp2",
+    "volumeType": "General Purpose"
+   },
+   "productFamily": "Storage",
+   "sku": "EM9QK7GNGVUZAR6U"
+  },
+  "terms": {
+   "OnDemand": {
+    "EM9QK7GNGVUZAR6U.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EM9QK7GNGVUZAR6U.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.168 per GB per Month for Cluster:VolumeUsage.gp2 in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1680000000"
+       },
+       "rateCode": "EM9QK7GNGVUZAR6U.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "EM9QK7GNGVUZAR6U",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Notebk:VolumeUsage",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS5-Notebk:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Notebook"
+   },
+   "productFamily": "Storage",
+   "sku": "SSCD3DET5SG688MP"
+  },
+  "terms": {
+   "OnDemand": {
+    "SSCD3DET5SG688MP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SSCD3DET5SG688MP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.1680 per GB-Mo for Notebk:VolumeUsage.gp2:CreateVolume-Gp2 in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1680000000"
+       },
+       "rateCode": "SSCD3DET5SG688MP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "SSCD3DET5SG688MP",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

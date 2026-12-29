@@ -1,0 +1,372 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "UnifiedStudio",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "125 mb/sec",
+    "operation": "CreateVolume-Gp3",
+    "platoclassificationtype": "studio:volumeusage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "EU-UnifiedStudio:VolumeUsage.gp3",
+    "volumeType": "UnifiedStudio:VolumeUsage"
+   },
+   "productFamily": "Storage",
+   "sku": "26JU6P6Z7CQZT32P"
+  },
+  "terms": {
+   "OnDemand": {
+    "26JU6P6Z7CQZT32P.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "26JU6P6Z7CQZT32P.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1232 per GB per Month for UnifiedStudio:VolumeUsage.gp3 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1232000000"
+       },
+       "rateCode": "26JU6P6Z7CQZT32P.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "26JU6P6Z7CQZT32P",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Host:VolumeUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "EU-Host:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Hosting"
+   },
+   "productFamily": "Storage",
+   "sku": "2J77FJV7VCEVAZN4"
+  },
+  "terms": {
+   "OnDemand": {
+    "2J77FJV7VCEVAZN4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2J77FJV7VCEVAZN4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.154 per GB-Mo of Endpoint ML storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1540000000"
+       },
+       "rateCode": "2J77FJV7VCEVAZN4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "2J77FJV7VCEVAZN4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Processing:VolumeUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "EU-Processing:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Processing"
+   },
+   "productFamily": "Storage",
+   "sku": "2SEMH6E22VQUTSUP"
+  },
+  "terms": {
+   "OnDemand": {
+    "2SEMH6E22VQUTSUP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2SEMH6E22VQUTSUP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.110 per GB-Mo of Processing ML storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1100000000"
+       },
+       "rateCode": "2SEMH6E22VQUTSUP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "2SEMH6E22VQUTSUP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "125 mb/sec",
+    "operation": "CreateVolume-Gp3",
+    "platoclassificationtype": "studio:volumeusage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "EU-Studio:VolumeUsage.gp3",
+    "volumeType": "general purpose-studio"
+   },
+   "productFamily": "Storage",
+   "sku": "7R9H7XCYEA5FE88M"
+  },
+  "terms": {
+   "OnDemand": {
+    "7R9H7XCYEA5FE88M.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7R9H7XCYEA5FE88M.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1232 per GB-Mo of provisioned ML storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1232000000"
+       },
+       "rateCode": "7R9H7XCYEA5FE88M.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "7R9H7XCYEA5FE88M",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Train:VolumeUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "EU-Train:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Training"
+   },
+   "productFamily": "Storage",
+   "sku": "GNQXTB7MU85XQ64U"
+  },
+  "terms": {
+   "OnDemand": {
+    "GNQXTB7MU85XQ64U.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GNQXTB7MU85XQ64U.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.154 per GB-Mo of Training Job ML storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1540000000"
+       },
+       "rateCode": "GNQXTB7MU85XQ64U.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "GNQXTB7MU85XQ64U",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Notebk:VolumeUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "EU-Notebk:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Notebook"
+   },
+   "productFamily": "Storage",
+   "sku": "R8SQ56NHW8MMZXCR"
+  },
+  "terms": {
+   "OnDemand": {
+    "R8SQ56NHW8MMZXCR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "R8SQ56NHW8MMZXCR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.154 per GB-Mo of Notebook Instance ML storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1540000000"
+       },
+       "rateCode": "R8SQ56NHW8MMZXCR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "R8SQ56NHW8MMZXCR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "TrainDebugFreeTier:VolumeUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "EU-TrainDebugFreeTier:VolumeUsage.gp2",
+    "volumeType": "General Purpose-TrainDebugFreeTier"
+   },
+   "productFamily": "Storage",
+   "sku": "T3BEK2NRDYADHABF"
+  },
+  "terms": {
+   "OnDemand": {
+    "T3BEK2NRDYADHABF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "T3BEK2NRDYADHABF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 for SageMaker Debugger Built-in Rule Volume",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "T3BEK2NRDYADHABF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "T3BEK2NRDYADHABF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Processing_DW:VolumeUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "EU-Processing_DW:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Processing_DW"
+   },
+   "productFamily": "Storage",
+   "sku": "W2TD957RC43KDXXB"
+  },
+  "terms": {
+   "OnDemand": {
+    "W2TD957RC43KDXXB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "W2TD957RC43KDXXB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.138 per GB-Mo of Data Wrangler ML storage in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1380000000"
+       },
+       "rateCode": "W2TD957RC43KDXXB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "W2TD957RC43KDXXB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Train:VolumeUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "EU-Cluster:VolumeUsage.gp2",
+    "volumeType": "General Purpose"
+   },
+   "productFamily": "Storage",
+   "sku": "Z7D6KYTHQHDSRTQS"
+  },
+  "terms": {
+   "OnDemand": {
+    "Z7D6KYTHQHDSRTQS.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Z7D6KYTHQHDSRTQS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.154 per GB-Mo of Cluster storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1540000000"
+       },
+       "rateCode": "Z7D6KYTHQHDSRTQS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "Z7D6KYTHQHDSRTQS",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

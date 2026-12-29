@@ -1,0 +1,282 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "data": "FTP-None-EFS",
+    "endpoint": "FTP-Hours-EFS",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "FTP:EFS",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "APS3-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "8FQBW9KMMQJUCDWR"
+  },
+  "terms": {
+   "OnDemand": {
+    "8FQBW9KMMQJUCDWR.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8FQBW9KMMQJUCDWR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTP in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "8FQBW9KMMQJUCDWR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "8FQBW9KMMQJUCDWR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "FTP-None",
+    "endpoint": "FTP-Protocol-Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "FTP:S3",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "APS3-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "93H5TTUAFF4GZR6R"
+  },
+  "terms": {
+   "OnDemand": {
+    "93H5TTUAFF4GZR6R.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "93H5TTUAFF4GZR6R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTP in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "93H5TTUAFF4GZR6R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "93H5TTUAFF4GZR6R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "FTPS-None",
+    "endpoint": "FTPS-Protocol-Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "FTPS:S3",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "APS3-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "CUJ7PPYJ98JPMNMK"
+  },
+  "terms": {
+   "OnDemand": {
+    "CUJ7PPYJ98JPMNMK.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CUJ7PPYJ98JPMNMK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTPS in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "CUJ7PPYJ98JPMNMK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "CUJ7PPYJ98JPMNMK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "SFTP-None-EFS",
+    "endpoint": "SFTP-Hours-EFS",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "SFTP:EFS",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "APS3-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "EQQ9RUABVM8CENUD"
+  },
+  "terms": {
+   "OnDemand": {
+    "EQQ9RUABVM8CENUD.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EQQ9RUABVM8CENUD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for SFTP in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "EQQ9RUABVM8CENUD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "EQQ9RUABVM8CENUD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "SFTP-NONE",
+    "endpoint": "SFTP-Protocol-Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "SFTP:S3",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "APS3-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "GAEKUNYNQN3ASGH6"
+  },
+  "terms": {
+   "OnDemand": {
+    "GAEKUNYNQN3ASGH6.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GAEKUNYNQN3ASGH6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for SFTP in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "GAEKUNYNQN3ASGH6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "GAEKUNYNQN3ASGH6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "AS2-None",
+    "endpoint": "AS2-Hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "AS2-HTTP:S3",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "APS3-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "VCQXMBMFUP9VZ4AR"
+  },
+  "terms": {
+   "OnDemand": {
+    "VCQXMBMFUP9VZ4AR.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VCQXMBMFUP9VZ4AR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3/hour for AS2:HTTP in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "VCQXMBMFUP9VZ4AR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "VCQXMBMFUP9VZ4AR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "FTPS-None-EFS",
+    "endpoint": "FTPS-Hours-EFS",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "FTPS:EFS",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "APS3-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "VVHQ6PFBZVJRK6Q7"
+  },
+  "terms": {
+   "OnDemand": {
+    "VVHQ6PFBZVJRK6Q7.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VVHQ6PFBZVJRK6Q7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTPS in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "VVHQ6PFBZVJRK6Q7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "VVHQ6PFBZVJRK6Q7",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

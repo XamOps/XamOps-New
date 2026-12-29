@@ -43,13 +43,15 @@ class PriceSelectorTest {
     }
 
     @Test
-    @DisplayName("us-east-1 accepts no prefix and USE1-, but not another qualifier such as TS-")
+    @DisplayName("us-east-1 accepts no prefix and USE1-, eu-west-1 EU- and EUW1-, but not another qualifier such as TS-")
     void usEast1Prefixes() {
         assertThat(PriceSelector.usageTypePattern("us-east-1", "LoadBalancerUsage").matcher("LoadBalancerUsage").matches()).isTrue();
         assertThat(PriceSelector.usageTypePattern("us-east-1", "LoadBalancerUsage").matcher("USE1-LoadBalancerUsage").matches()).isTrue();
         assertThat(PriceSelector.usageTypePattern("us-east-1", "LoadBalancerUsage").matcher("TS-LoadBalancerUsage").matches()).isFalse();
         assertThat(PriceSelector.usageTypePattern("eu-west-1", "NatGateway-Hours").matcher("EU-RegionalNatGateway-Hours").matches()).isFalse();
         assertThat(PriceSelector.usageTypePattern("eu-west-1", "NatGateway-Hours").matcher("EU-NatGateway-Hours").matches()).isTrue();
+        assertThat(PriceSelector.usageTypePattern("eu-west-1", "Single-AZUsage:mq.m5.large")
+                .matcher("EUW1-Single-AZUsage:mq.m5.large").matches()).as("Amazon MQ in Ireland").isTrue();
     }
 
     @Test
@@ -135,5 +137,43 @@ class PriceSelectorTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(new PriceTier(BigDecimal.ZERO, null, new BigDecimal("0.10"))
                 .sameAs(new PriceTier(new BigDecimal("0.0"), null, new BigDecimal("0.1000")))).isTrue();
+    }
+
+    @Test
+    @DisplayName("a global query takes only the products with no region; a regional one never takes them")
+    void globalProducts() {
+        PriceQuery global = PriceQuery.of("AWSGlobalAccelerator", PriceQuery.GLOBAL, List.of(),
+                "Global-Accelerator-fixed-fee", "Accelerator-Hours");
+        PriceSelector.Selection s = PriceSelector.select(global, List.of(
+                product("R", "us-east-1", "Global-Accelerator-fixed-fee", "Accelerator-Hours", "0.5"),
+                product("P", "us-east-1", "USE1-Global-Accelerator-fixed-fee", "Accelerator-Hours", "0.6"),
+                product("G", "", "Global-Accelerator-fixed-fee", "Accelerator-Hours", "0.025")));
+        assertThat(s.status()).isEqualTo(CatalogPrice.Status.FOUND);
+        assertThat(s.sku()).isEqualTo("G");
+        assertThat(s.tiers().get(0).usd()).isEqualByComparingTo("0.025");
+
+        assertThat(PriceSelector.select(query("us-east-1", "Global-Accelerator-fixed-fee", "Accelerator-Hours"),
+                List.of(product("G", "", "Global-Accelerator-fixed-fee", "Accelerator-Hours", "0.025"))).status())
+                .isEqualTo(CatalogPrice.Status.NOT_FOUND);
+        assertThat(global.global()).isTrue();
+        assertThat(query("us-east-1", "X", "Hrs").global()).isFalse();
+    }
+
+    @Test
+    @DisplayName("any usage type still needs the region's own prefix: the filters alone name the product")
+    void anyUsageType() {
+        var mumbai = PriceSelector.usageTypePattern("ap-south-1", PriceQuery.ANY_USAGE_TYPE);
+        assertThat(mumbai.matcher("APS3-AW-HW-2").matches()).isTrue();
+        assertThat(mumbai.matcher("APS2-AW-HW-2").matches()).isFalse();
+        assertThat(mumbai.matcher("APS3-").matches()).as("a prefix alone is no usage type").isFalse();
+        assertThat(PriceSelector.usageTypePattern("ap-south-1", "*").matcher("APS3-*").matches())
+                .as("the wildcard is not quoted").isTrue();
+
+        PriceSelector.Selection s = PriceSelector.select(PriceQuery.of("AmazonWorkSpaces", "ap-south-1", List.of(),
+                PriceQuery.ANY_USAGE_TYPE, "Month"), List.of(
+                product("A", "ap-south-1", "APS3-AW-HW-2", "Month", "35"),
+                product("B", "ap-south-1", "APS3-AW-HW-2-H", "Hourly", "0.3")));
+        assertThat(s.status()).isEqualTo(CatalogPrice.Status.FOUND);
+        assertThat(s.sku()).isEqualTo("A");
     }
 }

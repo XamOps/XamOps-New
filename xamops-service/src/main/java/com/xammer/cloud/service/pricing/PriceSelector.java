@@ -33,7 +33,9 @@ public final class PriceSelector {
     /**
      * The prefix AWS puts on usage types in each region, read from the live Price List on 2026-12-29
      * (EBS gp3 storage in every region and local zone). us-east-1 uses no prefix for most services and
-     * {@code USE1-} for some (EKS, CloudWatch, EFS), so both are accepted there.
+     * {@code USE1-} for some (EKS, CloudWatch, EFS), so both are accepted there; eu-west-1 likewise
+     * {@code EU-} for most and {@code EUW1-} for Amazon MQ. The product's own regionCode is checked as
+     * well, so a second prefix cannot bring in another region's product.
      */
     static final Map<String, Set<String>> REGION_USAGE_PREFIXES = Map.ofEntries(
             Map.entry("us-east-1", Set.of("", "USE1-")),
@@ -62,7 +64,7 @@ public final class PriceSelector {
             Map.entry("eu-north-1", Set.of("EUN1-")),
             Map.entry("eu-south-1", Set.of("EUS1-")),
             Map.entry("eu-south-2", Set.of("EUS2-")),
-            Map.entry("eu-west-1", Set.of("EU-")),
+            Map.entry("eu-west-1", Set.of("EU-", "EUW1-")),
             Map.entry("eu-west-2", Set.of("EUW2-")),
             Map.entry("eu-west-3", Set.of("EUW3-")),
             Map.entry("il-central-1", Set.of("ILC1-")),
@@ -72,7 +74,9 @@ public final class PriceSelector {
             Map.entry("sa-east-1", Set.of("SAE1-")),
             Map.entry("sa-west-1", Set.of("SAW1-")),
             Map.entry("us-gov-east-1", Set.of("UGE1-")),
-            Map.entry("us-gov-west-1", Set.of("UGW1-")));
+            Map.entry("us-gov-west-1", Set.of("UGW1-")),
+            // Listed for no region at all: Global Accelerator's fixed fee is "Global-Accelerator-fixed-fee".
+            Map.entry(PriceQuery.GLOBAL, Set.of("")));
 
     /**
      * A region launched after the table above: one prefix shaped like every known one (letters, then
@@ -134,7 +138,7 @@ public final class PriceSelector {
                 publishedAt = published;
             }
             JsonNode attributes = product.path("product").path("attributes");
-            if (!query.regionCode().equals(attributes.path("regionCode").asText(query.regionCode()))) {
+            if (!inRegion(query, attributes)) {
                 continue;
             }
             if (!usageType.matcher(attributes.path("usagetype").asText("")).matches()) {
@@ -205,7 +209,21 @@ public final class PriceSelector {
             alternatives.sort(Comparator.naturalOrder());
             prefix = "(?:" + String.join("|", alternatives) + ")";
         }
-        return Pattern.compile("^" + prefix + Pattern.quote(suffix) + "$");
+        String rest = PriceQuery.ANY_USAGE_TYPE.equals(suffix) ? ".+" : Pattern.quote(suffix);
+        return Pattern.compile("^" + prefix + rest + "$");
+    }
+
+    /**
+     * Whether a product belongs to the query's region. A product with no {@code regionCode} attribute is
+     * taken to be the region's (the API filtered on it); one that names a region must name this one. A
+     * {@link PriceQuery#GLOBAL} query takes only products whose {@code regionCode} is empty or absent.
+     */
+    private static boolean inRegion(PriceQuery query, JsonNode attributes) {
+        JsonNode region = attributes.path("regionCode");
+        if (query.global()) {
+            return region.asText("").isBlank();
+        }
+        return region.isMissingNode() || query.regionCode().equals(region.asText());
     }
 
     static String normaliseUnit(String unit) {
