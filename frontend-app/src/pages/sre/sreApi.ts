@@ -124,6 +124,8 @@ export interface SreIncidentChanges {
   to: string;
   considered: number;
   changes: SreRankedChange[];
+  /** What could not be read, e.g. "AWS changes could not be read: ..." (absent or empty when nothing is missing). */
+  notes?: string[];
 }
 
 /** The top changes before an incident, ranked by time, scope and kind (the incident's own account only). */

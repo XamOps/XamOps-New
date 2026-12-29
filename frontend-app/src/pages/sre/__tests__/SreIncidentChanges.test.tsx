@@ -69,6 +69,31 @@ describe('SreIncidentChanges', () => {
     expect(screen.getByText('Configuration changed 3 min after the incident started')).toBeTruthy();
   });
 
+  it('shows why AWS changes could not be read, next to the stored changes', async () => {
+    apiFetchJson.mockResolvedValue({
+      ...reply([change(1, { source: 'CLOUDTRAIL', title: 'Security group sg-1 ingress changed', url: null })]),
+      notes: ['AWS changes could not be read: CloudTrail is rate-limiting lookups for this account right now', 7, ''],
+    });
+    render(<SreIncidentChanges incidentId={7} />);
+    await waitFor(() => expect(screen.getAllByTestId('sre-change-row')).toHaveLength(1));
+    const notes = screen.getAllByTestId('sre-changes-note');
+    expect(notes).toHaveLength(1);
+    expect(notes[0].textContent).toBe('AWS changes could not be read: CloudTrail is rate-limiting lookups for this account right now');
+    expect(screen.getByText('Security group sg-1 ingress changed')).toBeTruthy();
+    expect(screen.queryByTestId('sre-changes-error')).toBeNull();
+  });
+  it('shows the note with the empty state when nothing could be read', async () => {
+    apiFetchJson.mockResolvedValue({ ...reply([]), notes: ['AWS changes could not be read: the lookup failed'] });
+    render(<SreIncidentChanges incidentId={7} />);
+    await waitFor(() => expect(screen.getByText(EMPTY)).toBeTruthy());
+    expect(screen.getByTestId('sre-changes-note').textContent).toBe('AWS changes could not be read: the lookup failed');
+  });
+  it('shows no note when the reply has none', async () => {
+    apiFetchJson.mockResolvedValue(reply([change(1)]));
+    render(<SreIncidentChanges incidentId={7} />);
+    await waitFor(() => expect(screen.getAllByTestId('sre-change-row')).toHaveLength(1));
+    expect(screen.queryByTestId('sre-changes-note')).toBeNull();
+  });
   it('shows the empty state with the CI hint when nothing was recorded', async () => {
     apiFetchJson.mockResolvedValue(reply([]));
     render(<SreIncidentChanges incidentId={7} />);

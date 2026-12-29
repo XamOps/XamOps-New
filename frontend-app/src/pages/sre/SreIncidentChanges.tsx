@@ -27,13 +27,17 @@ export const lookbackText = (from?: string | null, firstAlertAt?: string | null)
   return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
 };
 
-type Loaded = { rows: SreRankedChange[]; window: string | null };
+const MAX_NOTES = 3;
+type Loaded = { rows: SreRankedChange[]; window: string | null; notes: string[] };
 
 /** The rows and window of a reply, or null when the reply is not the expected shape (shown as a failed load). */
 const loadedOf = (reply: unknown): Loaded | null => {
   const r = reply as Partial<SreIncidentChangesReply> | null;
   if (!r || !Array.isArray(r.changes)) return null;
-  return { rows: (r.changes as SreRankedChange[]).slice(0, MAX_ROWS), window: lookbackText(r.from, r.firstAlertAt) };
+  const notes = Array.isArray(r.notes)
+    ? r.notes.filter((n): n is string => typeof n === 'string' && n.trim() !== '').slice(0, MAX_NOTES)
+    : [];
+  return { rows: (r.changes as SreRankedChange[]).slice(0, MAX_ROWS), window: lookbackText(r.from, r.firstAlertAt), notes };
 };
 
 const ChangeRow: React.FC<{ change: SreRankedChange }> = ({ change }) => {
@@ -95,17 +99,24 @@ export const SreIncidentChanges: React.FC<{ incidentId: number | string }> = ({ 
           <div className="xp-banner xp-banner--crit" role="status" data-testid="sre-changes-error">
             Changes could not be loaded. Try again in a moment.
           </div>
-        ) : loaded.rows.length > 0 ? (
-          <ul className="divide-y divide-[var(--xp-line)]" aria-label="Ranked changes">
-            {loaded.rows.map((c) => <ChangeRow key={c.changeId} change={c} />)}
-          </ul>
         ) : (
-          <EmptyState
-            title={loaded.window
-              ? `No deploys or changes were recorded in the ${loaded.window} before this incident.`
-              : 'No deploys or changes were recorded before this incident.'}
-            body="Send deploy events from your CI pipeline to see them here (Setup > Sources)."
-          />
+          <>
+            {loaded.notes.map((n) => (
+              <div key={n} className="xp-banner xp-banner--warn mb-2" role="status" data-testid="sre-changes-note">{n}</div>
+            ))}
+            {loaded.rows.length > 0 ? (
+              <ul className="divide-y divide-[var(--xp-line)]" aria-label="Ranked changes">
+                {loaded.rows.map((c) => <ChangeRow key={c.changeId} change={c} />)}
+              </ul>
+            ) : (
+              <EmptyState
+                title={loaded.window
+                  ? `No deploys or changes were recorded in the ${loaded.window} before this incident.`
+                  : 'No deploys or changes were recorded before this incident.'}
+                body="Send deploy events from your CI pipeline to see them here (Setup > Sources)."
+              />
+            )}
+          </>
         )}
       </div>
     </section>
