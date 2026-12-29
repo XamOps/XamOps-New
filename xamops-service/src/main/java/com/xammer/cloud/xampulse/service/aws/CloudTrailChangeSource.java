@@ -41,6 +41,13 @@ public class CloudTrailChangeSource implements ChangeSource {
     static final int MAX_RESOURCES = 20;
     static final int MAX_TITLE = 200;
     static final String CACHE_SCOPE = "changes";
+    /** The region CloudTrail logs global-service events in. */
+    static final String GLOBAL_REGION = "us-east-1";
+    /**
+     * Services whose events CloudTrail logs in us-east-1 whatever the resource's region (event source without
+     * ".amazonaws.com"). Their changes carry no region, as they apply to every region of the account.
+     */
+    static final Set<String> GLOBAL_SERVICES = Set.of("route53", "iam", "cloudfront");
     /** An API version suffix CloudTrail adds to some event names (Lambda: 20150331, 20150331v2, 20171031). */
     private static final Pattern VERSION_SUFFIX = Pattern.compile("\\d{8}(v\\d+)?$");
     /** Request parameter keys whose values name the resources a change touched. */
@@ -128,15 +135,28 @@ public class CloudTrailChangeSource implements ChangeSource {
         if (accountId == null || from == null || to == null || !to.isAfter(from)) {
             return new Read(List.of(), null);
         }
-        List<String> asked = regions == null ? List.of()
-                : regions.stream().filter(r -> r != null && !r.isBlank()).distinct().limit(MAX_REGIONS).toList();
-        ActivityPage page = lookup.lookup(new ActivityQuery(accountId, asked, from, to,
+        List<String> asked = new ArrayList<>(regions == null ? List.of()
+                : regions.stream().filter(r -> r != null && !r.isBlank()).distinct().limit(MAX_REGIONS).toList());
+        // Global services (Route 53 DNS changes) are logged in us-east-1 only. When the hosts are elsewhere, us-east-1
+        // takes the last region slot (still at most MAX_REGIONS regions, so at most 9 calls) and only global-service
+        // events are kept from it. With no region asked the lookup reads us-east-1 anyway.
+        boolean globalOnlySlot = !asked.isEmpty() && !asked.contains(GLOBAL_REGION);
+        if (globalOnlySlot) {
+            if (asked.size() >= MAX_REGIONS) {
+                asked.remove(asked.size() - 1);
+            }
+            asked.add(GLOBAL_REGION);
+        }
+        ActivityPage page = lookup.lookup(new ActivityQuery(accountId, List.copyOf(asked), from, to,
                 new Filter(FilterKind.READ_ONLY, "false"), true, CloudActivityLookup.HARD_CAP, CACHE_SCOPE));
         if (page == null) {
             return new Read(List.of(), MISSING_ERROR);
         }
         List<ChangeEvent> out = new ArrayList<>();
         for (ActivityEvent e : page.events() == null ? List.<ActivityEvent>of() : page.events()) {
+            if (globalOnlySlot && e != null && GLOBAL_REGION.equals(e.region()) && !GLOBAL_SERVICES.contains(service(e.eventSource()))) {
+                continue;
+            }
             ChangeEvent c = toChange(accountId, e);
             if (c != null) {
                 out.add(c);
@@ -201,7 +221,8 @@ public class CloudTrailChangeSource implements ChangeSource {
         String title = subject == null || subject.isBlank() ? spec.bare() : String.format(spec.title(), shortName(subject));
         return new ChangeEvent(e.eventId(), accountId, e.time(), "CLOUDTRAIL", spec.category(), spec.status(),
                 clip(ChangeSanitizer.scrub(title), MAX_TITLE), null, null, version(base, params), null, null,
-                ChangeSanitizer.scrub(e.principal()), e.region(), List.copyOf(resources), null, detail(e, params));
+                ChangeSanitizer.scrub(e.principal()), GLOBAL_SERVICES.contains(service(e.eventSource())) ? null : e.region(),
+                List.copyOf(resources), null, detail(e, params));
     }
     /** An ECS task definition (family:revision) is the version an UpdateService deployed. */
     private static String version(String base, Map<String, String> params) {

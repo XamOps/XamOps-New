@@ -223,6 +223,42 @@ class CloudTrailChangeSourceTest {
         assertThat(q.getValue().maxEvents()).isEqualTo(CloudActivityLookup.HARD_CAP);
         assertThat(q.getValue().cacheScope()).isNotNull();
     }
+    private static ActivityEvent in(String region, String id, String source, String name, Map<String, String> params) {
+        return new ActivityEvent(AT, region, id, name, source + ".amazonaws.com", ALICE, "IAMUser", "203.0.113.9",
+                "aws-cli", null, false, List.of(), params);
+    }
+    @Test
+    void usEast1TakesARegionSlotForRoute53WhenTheHostsAreElsewhere() {
+        when(lookup.lookup(any())).thenReturn(new ActivityPage(Status.OK, List.of(
+                in("us-east-1", "dns", "route53", "ChangeResourceRecordSets", Map.of("hostedZoneId", "Z123")),
+                in("us-east-1", "sg-use1", "ec2", "AuthorizeSecurityGroupIngress", Map.of("groupId", "sg-1")),
+                in("eu-west-1", "sg-euw1", "ec2", "AuthorizeSecurityGroupIngress", Map.of("groupId", "sg-2"))), false, null));
+        ChangeSource.Read r = source.changes(42L, List.of("eu-west-1", "ap-south-1", "sa-east-1"), FROM, TO);
+        ArgumentCaptor<ActivityQuery> q = ArgumentCaptor.forClass(ActivityQuery.class);
+        verify(lookup).lookup(q.capture());
+        // Still 3 regions (at most 9 calls): us-east-1 takes the last slot.
+        assertThat(q.getValue().regions()).containsExactly("eu-west-1", "ap-south-1", "us-east-1");
+        // From that slot only global-service events are kept; a DNS change carries no region.
+        assertThat(r.changes()).extracting(ChangeEvent::changeId).containsExactly("dns", "sg-euw1");
+        assertThat(r.changes().getFirst().title()).isEqualTo("DNS records changed in hosted zone Z123");
+        assertThat(r.changes().getFirst().region()).isNull();
+    }
+    @Test
+    void withUsEast1AmongTheHostRegionsEveryEventOfItIsKept() {
+        when(lookup.lookup(any())).thenReturn(new ActivityPage(Status.OK, List.of(
+                in("us-east-1", "dns", "route53", "ChangeResourceRecordSets", Map.of("hostedZoneId", "Z123")),
+                in("us-east-1", "sg-use1", "ec2", "AuthorizeSecurityGroupIngress", Map.of("groupId", "sg-1"))), false, null));
+        ChangeSource.Read r = source.changes(42L, List.of("eu-west-1", "us-east-1"), FROM, TO);
+        ArgumentCaptor<ActivityQuery> q = ArgumentCaptor.forClass(ActivityQuery.class);
+        verify(lookup).lookup(q.capture());
+        assertThat(q.getValue().regions()).containsExactly("eu-west-1", "us-east-1");
+        assertThat(r.changes()).extracting(ChangeEvent::changeId).containsExactly("dns", "sg-use1");
+        // A host region with fewer than 3 regions gains us-east-1 without losing one.
+        source.changes(42L, List.of("eu-west-1"), FROM, TO.plusSeconds(60));
+        ArgumentCaptor<ActivityQuery> q2 = ArgumentCaptor.forClass(ActivityQuery.class);
+        verify(lookup, org.mockito.Mockito.times(2)).lookup(q2.capture());
+        assertThat(q2.getAllValues().get(1).regions()).containsExactly("eu-west-1", "us-east-1");
+    }
     @Test
     void cloudTrailFailuresComeBackAsMissingData() {
         assertThat(answer(Status.THROTTLED, false).missing()).isEqualTo(CloudTrailChangeSource.MISSING_THROTTLED);
