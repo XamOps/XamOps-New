@@ -52,7 +52,7 @@ class Bridge:
             self.state = 'connecting'
             try:
                 from aigie import Aigie  # imported late: the service still starts if the SDK misbehaves
-                client = Aigie(kytte_url=config.KYTTE_URL, kytte_token=token)
+                client = Aigie(kytte_url=config.KYTTE_URL, kytte_token=token, agent_name=config.AGENT_NAME)
                 await client.initialize()
                 self.client = client
                 self.state = 'connected'

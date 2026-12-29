@@ -1580,6 +1580,7 @@ jobs:
               -e PORT=5003 \
               -e KYTTE_URL=https://xammer-prod.kytte.ai/api \
               -e KYTTE_ENVIRONMENT=uat \
+              -e KYTTE_AGENT_NAME=xamai-uat \
               -e KYTTE_SECRET_ID=uat/xamops_app \
               -e KYTTE_SECRET_KEY=KYTTE_INGEST_KEY \
               -e AWS_REGION=ap-south-1 \

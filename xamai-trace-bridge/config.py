@@ -2,7 +2,7 @@
 import os
 
 # The CI deploy gate reads this line (sed on "VERSION = '...'"), so keep its exact shape.
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 
 PORT = int(os.getenv('PORT', '5003'))
 LOG_LEVEL = os.getenv('LOG_LEVEL', 'INFO')
@@ -15,6 +15,10 @@ KYTTE_TOKEN = os.getenv('KYTTE_TOKEN', '')
 KYTTE_SECRET_ID = os.getenv('KYTTE_SECRET_ID', '')
 KYTTE_SECRET_KEY = os.getenv('KYTTE_SECRET_KEY', 'KYTTE_INGEST_KEY')
 AWS_REGION = os.getenv('AWS_REGION', 'ap-south-1')
+
+# The agent Kytte lists under Agents. Kytte registers an agent (identity and heartbeat) only when the client is
+# created with a name, so without this traces arrive but no agent shows up.
+AGENT_NAME = os.getenv('KYTTE_AGENT_NAME', 'xamai')
 
 # Shown in Kytte on every trace so UAT and prod traffic never mix.
 ENVIRONMENT = os.getenv('KYTTE_ENVIRONMENT', 'uat')

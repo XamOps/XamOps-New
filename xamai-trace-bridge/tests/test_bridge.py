@@ -109,6 +109,27 @@ async def test_blocked_and_failed_are_flagged():
     assert client.spans[0].calls['set_level'][0] == 'ERROR'
 
 
+async def test_the_client_is_created_with_an_agent_name(monkeypatch):
+    made = {}
+
+    class FakeAigie:
+        def __init__(self, **kw):
+            made.update(kw)
+
+        async def initialize(self):
+            made['initialized'] = True
+
+    monkeypatch.setitem(sys.modules, 'aigie', type('M', (), {'Aigie': FakeAigie}))
+    monkeypatch.setattr(config, 'KYTTE_URL', 'https://kytte.example/api')
+    monkeypatch.setattr(config, 'KYTTE_TOKEN', 'tok')
+    monkeypatch.setattr(config, 'AGENT_NAME', 'xamai-uat')
+    bridge = app_module.Bridge()
+
+    assert await bridge.ensure_client()
+    assert made['agent_name'] == 'xamai-uat' and made['kytte_url'] == 'https://kytte.example/api'
+    assert made['initialized'] and bridge.state == 'connected'
+
+
 def test_model_label():
     assert tracing.model_label('Azure OpenAI (xamai-chat), Foundry unavailable') == 'Azure OpenAI'
     assert tracing.model_label(None) == 'xamai-model'
