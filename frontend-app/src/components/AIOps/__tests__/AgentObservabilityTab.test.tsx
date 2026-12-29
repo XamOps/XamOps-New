@@ -115,8 +115,9 @@ describe('Agent Observability console', () => {
       { agent: 'strands|sre_agent_useast', label: 'sre_agent_useast', framework: 'strands', runs: 35, successful_count: 35, failed_count: 0, success_rate: 100, routes: 1, top_workflow: 'Strands Agents', last_seen_at: iso(36e5), avg_duration_seconds: 12.7 },
     ] } });
     renderAt();
-    const r = (await screen.findByText('sre_agent_useast')).closest('tr')!;
-    expect(within(r).getByText('100%')).toBeInTheDocument();
+    // The local figures show first; Kytte's own replace them once the proxy answers.
+    const r = (await screen.findByText('100%')).closest('tr')!;
+    expect(within(r).getByText('sre_agent_useast')).toBeInTheDocument();
     expect(within(r).getByText('35')).toBeInTheDocument();
     expect(vi.mocked(apiFetch).mock.calls.map(c => String(c[0]))).toContainEqual(expect.stringMatching(/\/upstream\/v2\/workflows\/agents\?hours=720&limit=200&offset=0/));
   });
