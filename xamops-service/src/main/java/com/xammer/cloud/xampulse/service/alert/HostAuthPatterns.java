@@ -76,8 +76,13 @@ public final class HostAuthPatterns {
     private static final Pattern P_CRON_REPLACE = Pattern.compile(CRON_REPLACE);
     private static final Pattern P_PAM_FAILURE = Pattern.compile(PAM_FAILURE);
     private static final Pattern SAFE_USER = Pattern.compile("^[A-Za-z0-9_][A-Za-z0-9_.@-]{0,63}$");
-    /** Addresses a custom redaction rule is tried on: one public IPv4, one private IPv4, one IPv6. */
-    static final List<String> IP_SAMPLES = List.of("203.0.113.7", "10.0.0.5", "2001:db8::1");
+    /**
+     * Addresses a custom redaction rule is tried on: a public IPv4, one from each private IPv4 range (10/8, 172.16/12
+     * including the AWS default VPC 172.31/16, 192.168/16) and an IPv6. Any sample masked means the IP rules cannot
+     * judge the account.
+     */
+    static final List<String> IP_SAMPLES = List.of("203.0.113.7", "10.0.0.5", "172.16.0.5", "172.31.40.20", "192.168.1.10",
+            "2001:db8::1");
     /** One failed SSH login. {@code port} is null when the line has none. */
     public record Failure(String ip, String port) {}
     public enum Kind { ACCEPTED, NEW_USER, GROUP_ADD, CRON_REPLACE, PAM_FAILURE }

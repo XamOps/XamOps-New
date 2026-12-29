@@ -364,6 +364,11 @@ class HostAuthPatternsTest {
         assertTrue(HostAuthPatterns.maskIps(List.of("\\b\\d{1,3}(\\.\\d{1,3}){3}\\b")));
         assertTrue(HostAuthPatterns.maskIps(List.of("order-[0-9]+", "10\\.0\\.[0-9.]+")));
         assertTrue(HostAuthPatterns.maskIps(List.of("[0-9a-f]+:[0-9a-f:]+")));
+        // A rule for one private range only is still masking: 192.168/16, 172.16/12 (incl. the AWS default VPC 172.31/16).
+        assertTrue(HostAuthPatterns.maskIps(List.of("192\\.168\\.[0-9.]+")));
+        assertTrue(HostAuthPatterns.maskIps(List.of("172\\.(1[6-9]|2[0-9]|3[01])\\.[0-9.]+")));
+        assertTrue(HostAuthPatterns.maskIps(List.of("172\\.16\\.")));
+        assertTrue(HostAuthPatterns.maskIps(List.of("172\\.31\\.[0-9]+\\.[0-9]+")));
         List<String> defaults = new ArrayList<>();
         RedactionDefaults.RULES.forEach(r -> defaults.add(r.pattern()));
         assertFalse(HostAuthPatterns.maskIps(defaults));
