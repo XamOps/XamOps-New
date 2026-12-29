@@ -338,6 +338,70 @@ class AsConnectionServiceTest {
         service.createQuickCreate(account, user);
     }
 
+    // ---- live-test defects (AutoSpotting-only connection) ----
+    @Test
+    void d1AStackStillCreatingWithoutOutputsIsFoundByItsName() {
+        pending();
+        stubStack(Stack.builder().stackId(STACK_ID).stackName("XamOps-AutoSpotting-AcmeProd")
+                .stackStatus("CREATE_IN_PROGRESS").build());
+        clock.advance(Duration.ofSeconds(20));
+        AsConnectionDto dto = service.verify(account, user);
+        assertThat(dto.state()).isEqualTo("PENDING");
+        assertThat(dto.failureCode()).isEqualTo("STACK_CREATING");
+    }
+    @Test
+    void d9ARecreatedStackIsFoundByNameWhenTheStoredStackIsDeleted() {
+        FeatureConnection c = connected();
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(clock.now);
+        Stack deleted = Stack.builder().stackId(STACK_ID).stackName("XamOps-AutoSpotting-AcmeProd")
+                .stackStatus("DELETE_COMPLETE").build();
+        Stack recreated = stack("CREATE_COMPLETE", "as-2026.12.1").toBuilder()
+                .stackId(STACK_ID.replace("/abc", "/def")).build();
+        when(cfn.describeStacks(any(DescribeStacksRequest.class))).thenAnswer(inv -> {
+            DescribeStacksRequest r = inv.getArgument(0);
+            Stack hit = STACK_ID.equals(r.stackName()) ? deleted : recreated;
+            return DescribeStacksResponse.builder().stacks(hit).build();
+        });
+        clock.advance(Duration.ofMinutes(15));
+        assertThat(service.verify(account, user).state()).isEqualTo("CONNECTED");
+        assertThat(rows.get(5L).getStackId()).endsWith("/def");
+    }
+    @Test
+    void d4XamOpsOwnExpiredCredentialsAreNotTheCustomersRoleFailing() {
+        connected();
+        when(sts.assumeRole(any(AssumeRoleRequest.class))).thenThrow(AwsServiceException.builder().statusCode(403)
+                .awsErrorDetails(software.amazon.awssdk.awscore.exception.AwsErrorDetails.builder()
+                        .errorCode("ExpiredToken").build()).message("expired").build());
+        clock.advance(Duration.ofMinutes(1));
+        AsConnectionDto dto = service.verify(account, user);
+        assertThat(dto.failureCode()).isEqualTo("PROBE_UNAVAILABLE");
+        assertThat(dto.state()).isEqualTo("CONNECTED");
+        assertThat(rows.get(5L).getConsecutiveFailures()).isZero();
+    }
+    @Test
+    void d7ARotationExternalIdStopsWorkingWhenItsWindowEnds() {
+        FeatureConnection c = connected();
+        String old = c.getExternalId();
+        String next = service.rotate(account, user).newExternalId();
+        when(sts.assumeRole(any(AssumeRoleRequest.class))).thenAnswer(inv -> {
+            AssumeRoleRequest r = inv.getArgument(0);
+            if (next.equals(r.externalId())) {
+                throw AwsServiceException.builder().statusCode(403).message("not authorized").build();
+            }
+            return AssumeRoleResponse.builder().assumedRoleUser(AssumedRoleUser.builder().arn(ASSUMED)
+                    .assumedRoleId("x:xamops-autospotting").build()).build();
+        });
+        clock.advance(Duration.ofHours(1));
+        service.verify(account, user);
+        // a healthy probe inside the window keeps the window
+        assertThat(rows.get(5L).getNextExternalId()).isEqualTo(next);
+        assertThat(rows.get(5L).getPendingExpiresAt()).isNotNull();
+        clock.advance(Duration.ofHours(25));
+        service.verify(account, user);
+        assertThat(rows.get(5L).getNextExternalId()).isNull();
+        assertThat(rows.get(5L).getExternalId()).isEqualTo(old);
+    }
     // ---- probe ----
 
     @Test

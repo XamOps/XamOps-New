@@ -70,6 +70,12 @@ class AwsSessionPoliciesTest {
     }
 
     @Test
+    void readModeLetsThePreflightSimulateTheAutoSpottingRoleOfTheSameAccountOnly() {
+        String read = policies.serialize(AwsSessionPolicies.Mode.READ);
+        assertThat(read).contains("arn:aws:iam::111122223333:role/XamOpsAutoSpottingRole*");
+        assertThat(read).doesNotContain("iam::*:role/XamOpsAutoSpottingRole");
+    }
+    @Test
     void writeModeAddsTheWriteActionsAndTheThreeDenyStatements() throws Exception {
         String write = policies.serialize(AwsSessionPolicies.Mode.WRITE);
         List<String> actions = allowedActions(write);

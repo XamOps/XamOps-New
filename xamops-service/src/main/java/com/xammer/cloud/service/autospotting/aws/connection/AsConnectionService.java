@@ -15,6 +15,7 @@ import com.xammer.cloud.service.autospotting.aws.AwsCoverageJob;
 import com.xammer.cloud.service.autospotting.aws.AwsPlanReader;
 import com.xammer.cloud.service.autospotting.aws.AwsPlanReader.PermissionCheck;
 import com.xammer.cloud.service.autospotting.aws.AwsPlanReader.SimulationScope;
+import com.xammer.cloud.service.autospotting.aws.AwsErrors;
 import com.xammer.cloud.service.autospotting.aws.AwsReadException;
 import com.xammer.cloud.service.autospotting.aws.AwsSessionPolicies;
 import com.xammer.cloud.service.autospotting.aws.AwsViewSource;
@@ -377,7 +378,9 @@ public class AsConnectionService {
         if (c.getConnectedAt() == null) {
             c.setConnectedAt(clock.instant());
         }
-        c.setPendingExpiresAt(null);
+        if (c.getNextExternalId() == null) {
+            c.setPendingExpiresAt(null);
+        }
         FeatureConnection saved = before == AsConnectionState.STACK_UNREADABLE ? repository.save(c)
                 : saveWithAudit(c, actor, "AS_CONNECTION_STACK_UNREADABLE", account, "{\"from\":\"" + before + "\"}");
         if (before != AsConnectionState.STACK_UNREADABLE) {
@@ -405,7 +408,9 @@ public class AsConnectionService {
         }
         c.setState(AsConnectionState.CONNECTED.name());
         c.setConsecutiveFailures(0);
-        c.setPendingExpiresAt(null);
+        if (c.getNextExternalId() == null) {
+            c.setPendingExpiresAt(null);
+        }
         c.setRoleMissingSince(null);
         c.setLastVerifiedAt(now);
         if (c.getConnectedAt() == null) {
@@ -466,6 +471,12 @@ public class AsConnectionService {
 
     private Assumed assume(CloudAccount account, FeatureConnection c, String roleArn) {
         List<String> ids = new ArrayList<>();
+        if (c.getNextExternalId() != null && c.getPendingExpiresAt() != null
+                && !c.getPendingExpiresAt().isAfter(clock.instant())) {
+            // The rotation window is over: the issued ExternalId is no longer accepted.
+            c.setNextExternalId(null);
+            c.setPendingExpiresAt(null);
+        }
         if (c.getNextExternalId() != null) {
             ids.add(c.getNextExternalId());
         }
@@ -491,7 +502,7 @@ public class AsConnectionService {
                 return Assumed.OK;
             } catch (AwsServiceException e) {
                 int status = e.statusCode();
-                if (status != 403 && status != 404) {
+                if (AwsErrors.isOwnCredentialError(e) || (status != 403 && status != 404)) {
                     log.warn("AutoSpotting-only probe could not reach STS ({})", e.getClass().getSimpleName());
                     return Assumed.UNAVAILABLE;
                 }

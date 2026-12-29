@@ -336,6 +336,9 @@ public final class AwsSessionPolicies {
 
         // Simulate self only (the connection role's own ARN).
         statements.add(allowStatement(List.of("iam:SimulatePrincipalPolicy"), roleArn));
+        // The pre-flight also simulates the AutoSpotting role (XamOpsAutoSpottingRole*) of the same account, and only it.
+        statements.add(allowStatement(List.of("iam:SimulatePrincipalPolicy"),
+                "arn:" + partition() + ":iam::" + account() + ":role/XamOpsAutoSpottingRole*"));
         // Forwarder-role id fallback (§8.2 "Read other"): GetRole only on the XamOps forwarder roles.
         statements.add(allowStatement(List.of("iam:GetRole"), "arn:aws:iam::*:role/xamops-as-events-fwd-role*"));
 

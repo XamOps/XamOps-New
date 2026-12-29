@@ -18,6 +18,15 @@ public final class AwsErrors {
     private AwsErrors() {
     }
 
+    /**
+     * True when AWS refused the call because XamOps' own (or its assumed session's) credentials are expired or
+     * invalid. That is an outage on our side, never a customer permission problem.
+     */
+    public static boolean isOwnCredentialError(AwsServiceException e) {
+        String code = e.awsErrorDetails() == null ? null : e.awsErrorDetails().errorCode();
+        return "ExpiredToken".equals(code) || "ExpiredTokenException".equals(code)
+                || "InvalidClientTokenId".equals(code);
+    }
     /** The {@link ErrorKind} for a thrown failure. */
     public static ErrorKind classify(Throwable t) {
         if (t instanceof AwsReadException r) {
@@ -28,6 +37,9 @@ public final class AwsErrors {
                 return ErrorKind.THROTTLED;
             }
             int status = e.statusCode();
+            if (isOwnCredentialError(e)) {
+                return ErrorKind.TRANSIENT;
+            }
             if (status == 401 || status == 403) {
                 return ErrorKind.PERMISSION;
             }

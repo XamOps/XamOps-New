@@ -77,10 +77,13 @@ public class AsStackLookup {
         try {
             if (c.getStackId() != null && !c.getStackId().isBlank()) {
                 Optional<StackInfo> byId = describe(account, region, c.getStackId());
-                return byId.map(Lookup::found).orElseGet(Lookup::absent);
+                // A deleted stack is not the connection's stack any more: a recreated one is found by name.
+                if (byId.isEmpty() || !"DELETE_COMPLETE".equals(byId.get().status())) {
+                    return byId.map(Lookup::found).orElseGet(Lookup::absent);
+                }
             }
             Optional<StackInfo> byName = describe(account, region, c.getStackName());
-            if (byName.isPresent() && matches(byName.get(), expectedRoleArn)) {
+            if (byName.isPresent() && (matches(byName.get(), expectedRoleArn) || settingUp(byName.get()))) {
                 return Lookup.found(byName.get());
             }
         } catch (AwsReadException e) {
@@ -141,6 +144,10 @@ public class AsStackLookup {
         return Optional.empty();
     }
 
+    /** A stack that is still being created has no outputs yet; by its name it is the one being set up. */
+    private static boolean settingUp(StackInfo info) {
+        return info.inProgress() && info.roleArnOutput() == null;
+    }
     private static boolean matches(StackInfo info, String expectedRoleArn) {
         return expectedRoleArn != null && expectedRoleArn.equals(info.roleArnOutput());
     }
