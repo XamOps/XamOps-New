@@ -3,7 +3,6 @@ import { Icon } from '@iconify/react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { KYTTE_TRACE_LIMIT, useKytte } from '../../../../hooks/useKytte';
 import { KytteDataContext } from './data';
-import { fmtAgo } from '../shared';
 import { BASE, C } from './ui';
 import HomePage from './HomePage';
 import { WorkflowDetail, WorkflowsPage } from './WorkflowsPage';
@@ -23,21 +22,10 @@ const Notice: React.FC<{ icon: string; title: string; body: string; onRetry?: ()
   </div>
 );
 
-/** The figures' freshness and a refresh, above every page (the page list itself is in the XamOps sidebar). */
-const StatusStrip: React.FC<{ loadedAt: Date | null; loading: boolean; reload: () => void; capped: string | null }> = ({ loadedAt, loading, reload, capped }) => (
-  <div className={`flex items-center justify-end gap-3 px-6 h-8 border-b ${C.border} text-[11px] ${C.muted}`}>
-    {capped && <span className="mr-auto text-[#B45309]">{capped}</span>}
-    <span title={loadedAt?.toLocaleString()}>Updated {loadedAt ? fmtAgo(loadedAt.getTime()) : '-'}</span>
-    <button onClick={reload} disabled={loading} className="inline-flex items-center gap-1 hover:text-[#23211F] disabled:opacity-50">
-      <Icon icon="lucide:refresh-cw" width={12} className={loading ? 'animate-spin' : ''} /> Refresh
-    </button>
-  </div>
-);
-
 /**
  * AIOps > Agent Observability: Xammer's agent traffic from Kytte, laid out like the Kytte console
  * (Home, Workflows, Executions, Analytics, Issues, Detectors, Clustering, Remediation) so the two feel
- * the same. The page list is in the XamOps sidebar, under Agent Observability (AgentObservabilityNav). Read only: Kytte's write actions and its Alerting and Settings pages stay in Kytte. Every
+ * the same. The page list is in the XamOps sidebar (AgentObservabilityNav) and each page's header is in the XamOps top bar (PageHeader). Read only: Kytte's write actions and its Alerting and Settings pages stay in Kytte. Every
  * call goes through the xamops-service proxy, which keeps the Kytte key on the server.
  */
 const KytteConsole: React.FC = () => {
@@ -55,8 +43,9 @@ const KytteConsole: React.FC = () => {
 
   return (
     <KytteDataContext.Provider value={{ traces, totalTraces, issues, loadedAt, loading: state === 'loading', reload }}>
-      <div className={`min-h-[calc(100vh-64px)] ${C.paper} ${C.text} rounded-lg border ${C.border} overflow-hidden`}>
-        <StatusStrip loadedAt={loadedAt} loading={state === 'loading'} reload={reload} capped={capped} />
+      {/* No frame of its own: each page's title, controls and "Updated" sit in the XamOps top bar (PageHeader). */}
+      <div className={`min-h-[calc(100vh-64px)] ${C.paper} ${C.text}`}>
+        {capped && <p className="px-6 pt-3 text-[11px] text-[#B45309]">{capped}</p>}
         <div className="min-w-0">
           <Routes>
             <Route index element={<HomePage />} />

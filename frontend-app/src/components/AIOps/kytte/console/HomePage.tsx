@@ -3,7 +3,7 @@ import { Icon } from '@iconify/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { agentOf, groupByAgent, inWindow, isCompleted, issueSummary, parseTs } from '../kytteMetrics';
 import { useKytteData } from './data';
-import { BASE, C, Pill } from './ui';
+import { BASE, C, PageHeader, Pill } from './ui';
 
 const SHORTCUTS: { label: string; icon: string; to: string }[] = [
   { label: 'Uncover', icon: 'lucide:scan-search', to: `${BASE}/issues` },
@@ -49,6 +49,7 @@ const HomePage: React.FC = () => {
 
   return (
     <div className="min-h-full flex flex-col">
+      <PageHeader crumbs={[]} title="Agent Observability" subtitle="Xammer's AI agents: runs, issues and fixes from Kytte" />
       <div className="flex-1 flex flex-col items-center justify-center px-6 py-20 bg-[radial-gradient(circle,#ECEAE5_1px,transparent_1px)] [background-size:18px_18px]">
         <p className={`flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] ${C.brand}`}>
           <span className={`w-3.5 h-3.5 rounded-full ${C.brandBg}`} /> Ask XamOps
