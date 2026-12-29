@@ -126,8 +126,8 @@ public class SecurityIncidentFindings {
     }
 
     /**
-     * Display names of the finding sources (GuardDuty, Security Hub, AWS Config, XamOps detector) that ever produced a
-     * row for this account, in that order. A source missing here has never reported: it may be off.
+     * Display names of the finding sources (GuardDuty, Security Hub, AWS Config, XamOps detector, XamOps host
+     * rules) that ever produced a row for this account, in that order. A source missing here has never reported: it may be off.
      */
     public List<String> sourcesSeen(Long cloudAccountId) {
         List<String> out = new ArrayList<>();
@@ -135,7 +135,8 @@ public class SecurityIncidentFindings {
             return out;
         }
         for (String source : List.of(CloudSecurityFinding.SOURCE_GUARDDUTY, CloudSecurityFinding.SOURCE_SECURITY_HUB,
-                CloudSecurityFinding.SOURCE_CONFIG, CloudSecurityFinding.SOURCE_XAMOPS_DETECTOR)) {
+                CloudSecurityFinding.SOURCE_CONFIG, CloudSecurityFinding.SOURCE_XAMOPS_DETECTOR,
+                CloudSecurityFinding.SOURCE_XAMOPS_HOST)) {
             if (findings.existsByCloudAccountIdAndSource(cloudAccountId, source)) {
                 out.add(sourceLabel(source));
             }
@@ -153,6 +154,7 @@ public class SecurityIncidentFindings {
             case CloudSecurityFinding.SOURCE_SECURITY_HUB -> "Security Hub";
             case CloudSecurityFinding.SOURCE_CONFIG -> "AWS Config";
             case CloudSecurityFinding.SOURCE_XAMOPS_DETECTOR -> "XamOps detector";
+            case CloudSecurityFinding.SOURCE_XAMOPS_HOST -> "XamOps host rules";
             default -> source;
         };
     }

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -590,5 +591,126 @@ class SecurityFindingIngestServiceTest {
         assertNull(row.getPrincipal());
         assertNull(row.getSourceIp());
         assertNull(row.getXpIncidentId());
+    }
+
+    // ── XamPulse host security rules (ingestHostFinding) ────────────────────
+
+    private static final Instant T0 = Instant.parse("2026-09-01T10:00:00Z");
+
+    private static HostFinding hostHit(Instant evidenceAt) {
+        return new HostFinding("ssh-brute-force", "203.0.113.7", SecuritySeverity.HIGH,
+                "SSH brute force from 203.0.113.7 on i-0123456789abcdef0", "40 failed SSH logins in 10 minutes.",
+                "Block the address.", "i-0123456789abcdef0", "us-east-1", null, "203.0.113.7", evidenceAt);
+    }
+
+    private static final String HOST_ID = "xamops-host:ssh-brute-force:"
+            + SecurityFindingIngestService.sha256Short("i-0123456789abcdef0|203.0.113.7");
+
+    @Test
+    void aHostFindingIsCreatedWithAStableIdAndPublished() {
+        org.springframework.context.ApplicationEventPublisher publisher = publisher();
+        SecurityFindingIngestService.Result r = service.ingestHostFinding(account(), hostHit(T0), false);
+        assertEquals(1, r.created);
+        CloudSecurityFinding row = stored.get(HOST_ID);
+        assertNotNull(row);
+        assertEquals(CloudSecurityFinding.SOURCE_XAMOPS_HOST, row.getSource());
+        assertEquals("i-0123456789abcdef0", row.getResourceArn());
+        assertEquals("AwsEc2Instance", row.getResourceType());
+        assertEquals("XamOps host rules", row.getComplianceFramework());
+        assertEquals("ssh-brute-force", row.getControlId());
+        assertEquals(T0, row.getEventTime());
+        assertEquals("i-0123456789abcdef0", row.getInstanceId());
+        assertEquals("203.0.113.7", row.getSourceIp());
+        assertNull(row.getRawDetail());
+        assertNull(row.getNotifiedAt(), "not quiet: the Security Center sweep notifies as usual");
+        assertEquals(java.util.List.of(new SecurityFindingChangedEvent(CLOUD_ACCOUNT_ID, row.getId(),
+                SecurityFindingChangedEvent.CREATED)), published(publisher));
+    }
+
+    @Test
+    void theSameHostEvidenceAgainWritesNothing() {
+        service.ingestHostFinding(account(), hostHit(T0), false);
+        Mockito.clearInvocations(repository);
+        SecurityFindingIngestService.Result r = service.ingestHostFinding(account(), hostHit(T0), false);
+        assertTrue(!r.changed());
+        r = service.ingestHostFinding(account(), hostHit(T0.minusSeconds(60)), false);
+        assertTrue(!r.changed());
+        Mockito.verify(repository, Mockito.never()).save(any(CloudSecurityFinding.class));
+    }
+
+    @Test
+    void newerHostEvidenceUpdatesTheOneRow() {
+        org.springframework.context.ApplicationEventPublisher publisher = publisher();
+        service.ingestHostFinding(account(), hostHit(T0), false);
+        SecurityFindingIngestService.Result r = service.ingestHostFinding(account(), hostHit(T0.plusSeconds(60)), false);
+        assertEquals(1, r.updated);
+        assertEquals(1, stored.size());
+        assertEquals(T0.plusSeconds(60), stored.get(HOST_ID).getEventTime());
+        assertEquals(1, published(publisher).size(), "an update is not news");
+    }
+
+    @Test
+    void aResolvedHostFindingIgnoresOlderEvidenceAndReopensOnNewer() {
+        org.springframework.context.ApplicationEventPublisher publisher = publisher();
+        service.ingestHostFinding(account(), hostHit(T0), false);
+        CloudSecurityFinding row = stored.get(HOST_ID);
+        row.setStatus(CloudSecurityFinding.STATUS_RESOLVED);
+        row.setResolvedAt(T0.plusSeconds(300));
+        row.setNotifiedAt(T0);
+        Mockito.clearInvocations(repository);
+
+        assertTrue(!service.ingestHostFinding(account(), hostHit(T0.plusSeconds(120)), false).changed());
+        assertTrue(!service.ingestHostFinding(account(), hostHit(T0.plusSeconds(300)), false).changed());
+        Mockito.verify(repository, Mockito.never()).save(any(CloudSecurityFinding.class));
+        assertEquals(CloudSecurityFinding.STATUS_RESOLVED, row.getStatus());
+
+        SecurityFindingIngestService.Result r = service.ingestHostFinding(account(), hostHit(T0.plusSeconds(600)), false);
+        assertEquals(1, r.created);
+        assertEquals(CloudSecurityFinding.STATUS_ACTIVE, row.getStatus());
+        assertNull(row.getResolvedAt());
+        assertNull(row.getNotifiedAt(), "a reopen is news again");
+        assertEquals(1, stored.size());
+        assertEquals(2, published(publisher).stream()
+                .filter(e -> SecurityFindingChangedEvent.CREATED.equals(e.outcome())).count());
+    }
+
+    @Test
+    void quietMarksTheHostFindingNotifiedOnCreateAndOnReopen() {
+        service.ingestHostFinding(account(), hostHit(T0), true);
+        CloudSecurityFinding row = stored.get(HOST_ID);
+        assertNotNull(row.getNotifiedAt());
+
+        Instant firstNotified = row.getNotifiedAt();
+        service.ingestHostFinding(account(), hostHit(T0.plusSeconds(60)), true);
+        assertEquals(firstNotified, row.getNotifiedAt(), "an update keeps the earlier mark");
+
+        row.setStatus(CloudSecurityFinding.STATUS_RESOLVED);
+        row.setResolvedAt(T0.plusSeconds(120));
+        service.ingestHostFinding(account(), hostHit(T0.plusSeconds(600)), true);
+        assertEquals(CloudSecurityFinding.STATUS_ACTIVE, row.getStatus());
+        assertNotNull(row.getNotifiedAt(), "reopened in the observe period: still no Security Center notification");
+    }
+
+    @Test
+    void aSuppressedHostFindingStaysSuppressed() {
+        service.ingestHostFinding(account(), hostHit(T0), false);
+        CloudSecurityFinding row = stored.get(HOST_ID);
+        row.setStatus(CloudSecurityFinding.STATUS_SUPPRESSED);
+        SecurityFindingIngestService.Result r = service.ingestHostFinding(account(), hostHit(T0.plusSeconds(60)), false);
+        assertEquals(1, r.updated);
+        assertEquals(CloudSecurityFinding.STATUS_SUPPRESSED, row.getStatus());
+    }
+
+    @Test
+    void hostFindingsOfDifferentSubjectsOrHostsAreSeparateRows() {
+        service.ingestHostFinding(account(), hostHit(T0), false);
+        HostFinding otherIp = new HostFinding("ssh-brute-force", "198.51.100.9", SecuritySeverity.HIGH, "t", "d", "r",
+                "i-0123456789abcdef0", "us-east-1", null, "198.51.100.9", T0);
+        HostFinding otherHost = new HostFinding("ssh-brute-force", "203.0.113.7", SecuritySeverity.HIGH, "t", "d", "r",
+                "i-0fedcba9876543210", "us-east-1", null, "203.0.113.7", T0);
+        service.ingestHostFinding(account(), otherIp, false);
+        service.ingestHostFinding(account(), otherHost, false);
+        assertEquals(3, stored.size());
+        assertTrue(stored.keySet().stream().allMatch(k -> k.startsWith("xamops-host:ssh-brute-force:")));
     }
 }

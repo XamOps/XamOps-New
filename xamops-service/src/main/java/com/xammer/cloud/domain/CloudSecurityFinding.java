@@ -44,6 +44,8 @@ public class CloudSecurityFinding {
     public static final String SOURCE_CONFIG = "CONFIG";
     /** Derived by XamOps from a CloudTrail lifecycle event rather than by AWS. */
     public static final String SOURCE_XAMOPS_DETECTOR = "XAMOPS_DETECTOR";
+    /** Raised by XamOps from a host's auth and system logs (XamPulse host security rules). */
+    public static final String SOURCE_XAMOPS_HOST = "XAMOPS_HOST";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

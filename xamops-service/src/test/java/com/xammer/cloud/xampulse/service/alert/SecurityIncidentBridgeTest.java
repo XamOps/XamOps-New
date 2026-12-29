@@ -266,4 +266,51 @@ class SecurityIncidentBridgeTest {
         assertDoesNotThrow(() -> bridge.onFindingChanged(new SecurityFindingChangedEvent(7L, 501L, SecurityFindingChangedEvent.RESOLVED)));
         assertDoesNotThrow(() -> bridge.onFindingChanged(null));
     }
+
+    // ── Host security rules: the observe period ────────────────────────────
+
+    private CloudSecurityFinding hostRow(Long id) {
+        CloudSecurityFinding f = row(id, 7L, "HIGH", "i-0123456789abcdef0");
+        f.setSource(CloudSecurityFinding.SOURCE_XAMOPS_HOST);
+        f.setFindingId("xamops-host:ssh-brute-force:" + id);
+        return f;
+    }
+
+    @Test
+    void aHostFindingInTheObservePeriodOpensAndLinksTheIncidentButSendsNoEmail() {
+        when(router.primaryAddresses(7L)).thenReturn(List.of("ops@example.com"));
+        when(channels.firstEmailChannelId(7L)).thenReturn(Optional.of(33L));
+        CloudSecurityFinding f = hostRow(701L);
+        created(7L, 701L);
+        assertEquals(1, security().size());
+        XpIncident i = security().get(0);
+        assertEquals(i.getId(), f.getXpIncidentId());
+        verify(findings).linkIncident(7L, 701L, i.getId());
+        assertEquals("XamOps host rules HIGH: Bitcoin tool 701 on i-0123456789abcdef0 by deploy-bot from 198.51.100.7",
+                mem.eventsOf(i.getId()).get(0).getPayloadJson());
+        verify(mem.repo, never()).claimSecurityEmail(anyLong(), anyLong(), any());
+        verify(router, never()).routePredefinedTo(anyList(), any());
+        verify(router, never()).routePredefined(anyLong(), anyLong(), any());
+        assertNull(i.getPredefinedEmailSentAt());
+    }
+
+    @Test
+    void aHostFindingIsEmailedOnceHostNotificationsAreOn() {
+        bridge.setHostRuleNotifications(true);
+        when(router.primaryAddresses(7L)).thenReturn(List.of("ops@example.com"));
+        hostRow(701L);
+        created(7L, 701L);
+        verify(router, times(1)).routePredefinedTo(eq(List.of("ops@example.com")), any(Notification.class));
+        assertNotNull(security().get(0).getPredefinedEmailSentAt());
+    }
+
+    @Test
+    void aGuardDutyFindingIsEmailedAsBeforeWhileHostNotificationsAreOff() {
+        bridge.setHostRuleNotifications(false);
+        when(router.primaryAddresses(7L)).thenReturn(List.of("ops@example.com"));
+        row(501L, 7L, "HIGH", "i-0123456789abcdef0");
+        created(7L, 501L);
+        verify(router, times(1)).routePredefinedTo(eq(List.of("ops@example.com")), any(Notification.class));
+        assertNotNull(security().get(0).getPredefinedEmailSentAt());
+    }
 }

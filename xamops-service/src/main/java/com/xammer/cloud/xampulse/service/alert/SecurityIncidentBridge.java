@@ -49,6 +49,8 @@ public class SecurityIncidentBridge {
 
     private boolean enabled;
     private String minSeverity = SecuritySeverity.HIGH;
+    /** {@code xampulse.security.host-rules.notifications.enabled}: off (the observe period) means no email for host findings. */
+    private boolean hostRuleNotifications;
 
     public SecurityIncidentBridge(IncidentService incidents, CloudSecurityFindingRepository findings,
                                   XpAccountConfigRepository configs, NotificationRouter router, ChannelService channels,
@@ -72,6 +74,10 @@ public class SecurityIncidentBridge {
         this.minSeverity = minSeverity(minSeverity);
     }
 
+    @Value("${xampulse.security.host-rules.notifications.enabled:false}")
+    void setHostRuleNotifications(boolean hostRuleNotifications) {
+        this.hostRuleNotifications = hostRuleNotifications;
+    }
     public boolean enabled() {
         return enabled;
     }
@@ -120,7 +126,9 @@ public class SecurityIncidentBridge {
         // Where the email would go, decided before the claim so that no destination never uses up the claim.
         List<String> to = router.primaryAddresses(accountId);
         Optional<Long> channelId = to.isEmpty() ? channels.firstEmailChannelId(accountId) : Optional.empty();
-        boolean canEmail = !to.isEmpty() || channelId.isPresent();
+        // Observe period: a host finding still opens or joins the incident and is linked, but sends no email.
+        boolean canEmail = (!to.isEmpty() || channelId.isPresent())
+                && (hostRuleNotifications || !CloudSecurityFinding.SOURCE_XAMOPS_HOST.equals(row.getSource()));
         Instant now = Instant.now();
         Opened opened = tx.execute(status -> {
             IncidentService.SecurityJoin join = incidents.openOrJoinSecurity(accountId,

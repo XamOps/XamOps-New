@@ -51,6 +51,8 @@ public class SecurityFindingIngestService {
     public static final String SRC_SECURITY_HUB = "aws.securityhub";
     public static final String SRC_GUARDDUTY = "aws.guardduty";
     public static final String SRC_CONFIG = "aws.config";
+    /** Envelope-style name of the XamPulse host security rules; stored as {@link CloudSecurityFinding#SOURCE_XAMOPS_HOST}. */
+    public static final String SRC_XAMOPS_HOST = "xamops.host";
 
     /** What one envelope did, so the caller can decide whether to notify. */
     public static final class Result {
@@ -216,6 +218,56 @@ public class SecurityFindingIngestService {
                 finding.severity, finding.title, description, resource, finding.resourceType,
                 region, actorOf(detail), eventName, finding.remediation,
                 eventTime(envelope), null, SecurityFindingContext.fromDetector(detail)));
+        return result;
+    }
+
+    /**
+     * Applies one hit of a XamPulse host security rule.
+     *
+     * <p>
+     * One row per account, rule, host and subject (IP or user). The rules re-read the same log window every minute,
+     * so a hit whose newest evidence is not newer than what the row already holds writes nothing: an ACTIVE row whose
+     * {@code event_time} is not before {@code evidenceAt}, or a RESOLVED row whose {@code resolved_at} is not before
+     * it (resolving a finding is not undone by lines already seen). Newer evidence updates the row, or reopens a
+     * RESOLVED one; SUPPRESSED stays suppressed (both as {@link #upsert} does).
+     *
+     * <p>
+     * {@code quiet} (the observe period, {@code xampulse.security.host-rules.notifications.enabled=false}) marks a
+     * created or reopened row as already notified, so the Security Center sweep does not email or push it.
+     */
+    @Transactional
+    public Result ingestHostFinding(CloudAccount account, HostFinding f, boolean quiet) {
+        Result result = new Result();
+        if (account == null || f == null || f.ruleKey() == null || f.instanceId() == null || f.evidenceAt() == null) {
+            return result;
+        }
+        String findingId = "xamops-host:" + f.ruleKey() + ":"
+                + sha256Short(f.instanceId() + "|" + (f.subjectKey() == null ? "" : f.subjectKey()));
+        Optional<CloudSecurityFinding> existing = repository.findByCloudAccountIdAndFindingId(account.getId(), findingId);
+        if (existing.isPresent()) {
+            CloudSecurityFinding row = existing.get();
+            if (CloudSecurityFinding.STATUS_ACTIVE.equals(row.getStatus()) && row.getEventTime() != null
+                    && !row.getEventTime().isBefore(f.evidenceAt())) {
+                return result;
+            }
+            if (CloudSecurityFinding.STATUS_RESOLVED.equals(row.getStatus()) && row.getResolvedAt() != null
+                    && !row.getResolvedAt().isBefore(f.evidenceAt())) {
+                return result;
+            }
+        }
+        Outcome outcome = upsert(account, findingId, CloudSecurityFinding.SOURCE_XAMOPS_HOST, f.severity(), f.title(),
+                f.description(), f.instanceId(), "AwsEc2Instance", f.region(), "XamOps host rules", f.ruleKey(),
+                f.remediation(), f.evidenceAt(), CloudSecurityFinding.STATUS_ACTIVE,
+                new SecurityFindingContext.Context(f.instanceId(), f.principal(), f.sourceIp()));
+        result.merge(outcome);
+        if (quiet) {
+            repository.findByCloudAccountIdAndFindingId(account.getId(), findingId).ifPresent(row -> {
+                if (row.getNotifiedAt() == null) {
+                    row.setNotifiedAt(Instant.now());
+                    repository.save(row);
+                }
+            });
+        }
         return result;
     }
 

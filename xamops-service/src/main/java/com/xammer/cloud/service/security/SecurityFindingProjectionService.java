@@ -329,6 +329,8 @@ public class SecurityFindingProjectionService {
                 return "AWS Config";
             case CloudSecurityFinding.SOURCE_XAMOPS_DETECTOR:
                 return "XamOps";
+            case CloudSecurityFinding.SOURCE_XAMOPS_HOST:
+                return "XamOps host rules";
             default:
                 return "Security";
         }
