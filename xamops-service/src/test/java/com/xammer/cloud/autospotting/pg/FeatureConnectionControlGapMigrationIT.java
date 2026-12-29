@@ -6,7 +6,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
- * {@code V20261231_11__feature_connection_control_gap.sql} on real PostgreSQL: one open gap per account and feature,
+ * {@code V20261231_12__feature_connection_control_gap.sql} on real PostgreSQL: one open gap per account and feature,
  * closed gaps may repeat, the gap survives the connection row (no foreign key), and an idempotent re-run.
  */
 @Tag("containers")
