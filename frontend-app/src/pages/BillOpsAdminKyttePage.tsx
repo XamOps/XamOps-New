@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { Icon } from '@iconify/react';
-import AIOpsTenantsAdmin from '../components/BillOps/AIOpsTenantsAdmin';
+import KytteCustomersAdmin from '../components/BillOps/KytteCustomersAdmin';
 
 /**
  * BillOps admin: Kytte agent-observability management.
  *
- * MOCK. Nothing here is persisted or sent anywhere; every control only changes local state so
- * the layout and flows can be reviewed. The real data (traces, issues) lives in the AIOps
- * "Agent Observability" tab and comes from /api/xamops/kytte. Replace the constants below with a
- * backend resource when management endpoints exist.
+ * The Customers section is real: it onboards Kytte customers through /api/xamops/kytte-admin
+ * (customers, agent keys, Kytte group, SDK setup). The sections under "Preview" are still MOCK:
+ * every control there only changes local state, because Kytte has no API for detectors, settings
+ * or members yet. Replace them with backend resources when those endpoints exist.
  */
 
 interface Detector { id: string; name: string; category: string; enabled: boolean; severity: 'low' | 'medium' | 'high' }
@@ -80,18 +80,20 @@ const BillOpsAdminKyttePage: React.FC = () => {
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-lg font-semibold text-[rgba(0,0,0,0.88)]">AIOps Admin</h1>
-          <p className="text-sm text-[rgba(0,0,0,0.5)]">Manage AIOps Agent Observability tenants, and the Kytte connection, detectors and monitored agents.</p>
+          <p className="text-sm text-[rgba(0,0,0,0.5)]">Onboard Agent Observability customers without leaving XamOps, and manage the Kytte connection.</p>
         </div>
-        <span className="px-2 py-1 rounded-md bg-amber-100 text-amber-800 text-xs font-medium">Mock data. Changes are not saved.</span>
       </div>
 
       {toast && (
         <div className="fixed top-20 right-6 z-50 px-4 py-2 bg-[rgba(0,0,0,0.88)] text-white rounded-lg shadow-xl text-sm">{toast}</div>
       )}
 
-      <AIOpsTenantsAdmin onNotice={flash} />
+      <KytteCustomersAdmin onNotice={flash} />
 
-      <h2 className="pt-2 text-sm font-semibold text-[rgba(0,0,0,0.7)]">Kytte connection</h2>
+      <div className="pt-2 flex items-center gap-3">
+        <h2 className="text-sm font-semibold text-[rgba(0,0,0,0.7)]">Preview</h2>
+        <span className="px-2 py-1 rounded-md bg-amber-100 text-amber-800 text-xs font-medium">Mock data. Changes are not saved.</span>
+      </div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card title="Connection">
           <dl className="space-y-3 text-sm">
