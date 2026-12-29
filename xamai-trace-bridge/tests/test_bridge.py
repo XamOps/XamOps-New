@@ -130,6 +130,29 @@ async def test_the_client_is_created_with_an_agent_name(monkeypatch):
     assert made['initialized'] and bridge.state == 'connected'
 
 
+def test_health_reports_what_the_sdk_found_out():
+    class Sdk:
+        _init_errors = ['platform: unreachable [AIGIE-N002]']
+
+        def __init__(self, **status):
+            self.status = status
+
+        def sdk_status(self):
+            return {'initialized': True, 'init_id': 'x', **self.status}
+
+    refused = app_module.sdk_report(Sdk(init_status='ok', auth_refused=True, buffer_pending=3))
+    assert 'init_id' not in refused and refused['buffer_pending'] == 3
+    assert app_module.kytte_state('connected', refused) == 'key_refused'
+    assert app_module.kytte_state('connected', app_module.sdk_report(Sdk(init_status='partial'))) == 'degraded'
+
+    class Fine(Sdk):
+        _init_errors = []
+
+    assert app_module.kytte_state('connected', app_module.sdk_report(Fine(init_status='ok', auth_refused=False))) == 'connected'
+    assert app_module.kytte_state('not_configured', {}) == 'not_configured'
+    assert app_module.sdk_report(None) == {}
+
+
 def test_model_label():
     assert tracing.model_label('Azure OpenAI (xamai-chat), Foundry unavailable') == 'Azure OpenAI'
     assert tracing.model_label(None) == 'xamai-model'

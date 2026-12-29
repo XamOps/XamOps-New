@@ -1612,6 +1612,10 @@ jobs:
             if [ "$ready" = "1" ]; then
               echo "✅ xamai-kytte-bridge-uat is up"
               cat /tmp/kytte-bridge-health.json; echo
+              # The SDK learns in the background whether Kytte accepted the key; show that too.
+              sleep 10
+              echo "─── Kytte connection after 10s ───"
+              docker exec xamai-kytte-bridge-uat curl -s -m 5 http://localhost:5003/health || true; echo
               docker ps --filter "name=xamai-kytte-bridge-uat"
             else
               echo "❌ xamai-kytte-bridge-uat failed to become ready (expected version ${expected})"

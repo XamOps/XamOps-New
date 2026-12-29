@@ -109,14 +109,44 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title='XamAI trace bridge', version=config.VERSION, lifespan=lifespan, docs_url=None, redoc_url=None)
 
 
+def sdk_report(client) -> dict:
+    """What the Kytte SDK itself says about its connection. "connected" from this service only means start-up did not
+    crash; the SDK finds out in the background whether Kytte accepted the key and can be reached."""
+    if client is None:
+        return {}
+    try:
+        report = dict(client.sdk_status())
+        report.pop('init_id', None)
+        errors = [str(e)[:200] for e in getattr(client, '_init_errors', [])][:5]
+        if errors:
+            report['init_errors'] = errors
+        return report
+    except Exception as e:
+        return {'status_error': type(e).__name__}
+
+
+def kytte_state(state: str, sdk: dict) -> str:
+    """The bridge's own state, corrected by what the SDK found out afterwards."""
+    if state != 'connected':
+        return state
+    if sdk.get('auth_refused'):
+        return 'key_refused'
+    if sdk.get('init_status') in ('failed', 'partial') or sdk.get('init_errors'):
+        return 'degraded'
+    return state
+
+
 @app.get('/health')
 async def health():
     # "healthy" means this service is up; whether Kytte is reachable is reported separately, so a missing key never
     # fails a deploy.
+    sdk = sdk_report(bridge.client)
     return {
         'status': 'healthy',
         'version': config.VERSION,
-        'kytte': bridge.state,
+        'kytte': kytte_state(bridge.state, sdk),
+        'agent': config.AGENT_NAME,
+        'sdk': sdk,
         'sent': bridge.sent,
         'dropped': bridge.dropped,
         'errors': bridge.errors,

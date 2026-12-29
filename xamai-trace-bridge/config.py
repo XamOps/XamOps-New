@@ -2,7 +2,7 @@
 import os
 
 # The CI deploy gate reads this line (sed on "VERSION = '...'"), so keep its exact shape.
-VERSION = '1.0.1'
+VERSION = '1.0.2'
 
 PORT = int(os.getenv('PORT', '5003'))
 LOG_LEVEL = os.getenv('LOG_LEVEL', 'INFO')
