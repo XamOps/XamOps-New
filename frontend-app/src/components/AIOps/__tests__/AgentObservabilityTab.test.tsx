@@ -91,16 +91,13 @@ const renderAt = (path = `${BASE}/workflows`) => render(
 );
 // The row of a table cell by its text.
 const row = (name: string) => screen.getByText(name, { selector: 'p' }).closest('tr')!;
-const openPage = async (name: string) => userEvent.click(await screen.findByRole('link', { name }));
 
 describe('Agent Observability console', () => {
-  it('lists the console pages in Kytte order, and no Alerting or Settings', async () => {
+  it('opens on Home, with the ask box and the Worth knowing cards, and no menu of its own', async () => {
     renderAt(BASE);
-    const nav = await screen.findByRole('complementary', { name: 'Agent Observability' });
-    const names = within(nav).getAllByRole('link').map(a => a.textContent);
-    expect(names).toEqual(['Home', 'Workflows', 'Executions', 'Analytics', 'Issues', 'Detectors', 'Clustering', 'Remediation']);
-    expect(screen.getByText(/improve your/)).toBeInTheDocument();
+    expect(await screen.findByText(/improve your/)).toBeInTheDocument();
     expect(screen.getByText('Worth knowing')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Clustering' })).not.toBeInTheDocument();
   });
 
   it('shows agents for the default 30-day window, excluding older runs', async () => {
@@ -132,9 +129,7 @@ describe('Agent Observability console', () => {
   });
 
   it('lists executions with completion and runtime errors, and opens one on the timeline', async () => {
-    renderAt();
-    await screen.findByText('sre_agent_useast');
-    await openPage('Executions');
+    renderAt(`${BASE}/executions`);
     const r = (await screen.findByText('Check EC2 health')).closest('tr')!;
     expect(within(r).getByText('Failed')).toBeInTheDocument();
     expect(within(r).getByText('2 errors')).toBeInTheDocument();
