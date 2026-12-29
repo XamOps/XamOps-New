@@ -116,6 +116,29 @@ class NotificationRouterDispatchTest {
     }
 
     @Test
+    void aRefusedOrFailedUpdateDoesNotSuppressTheNextOne() throws Exception {
+        NotificationRouter r = router(true);
+        Notification acked = n("ACKED", "i-1");
+        when(dispatcher.submit(any(), any(), any(), any(), any())).thenReturn(false);
+        assertEquals(NotificationRouter.Status.FAILED,
+                r.routeIncidentUpdate(7L, 5L, 42L, window, List.of(1L), acked, false, now).status());
+        when(dispatcher.submit(any(), any(), any(), any(), any())).thenReturn(true);
+        assertEquals(NotificationRouter.Status.SENT,
+                r.routeIncidentUpdate(7L, 5L, 42L, window, List.of(1L), acked, false, now.plusSeconds(60)).status(),
+                "the refused ACK was never delivered, so the repeat goes out");
+        assertEquals(NotificationRouter.Status.SUPPRESSED_DEDUPE,
+                r.routeIncidentUpdate(7L, 5L, 42L, window, List.of(1L), acked, false, now.plusSeconds(120)).status());
+
+        NotificationRouter inline = router(false);
+        doThrow(new java.io.IOException("refused")).doNothing().when(slack).send(any(), any());
+        assertEquals(NotificationRouter.Status.FAILED,
+                inline.routeIncidentUpdate(7L, 5L, 43L, window, List.of(1L), acked, false, now).status());
+        assertEquals(NotificationRouter.Status.SENT,
+                inline.routeIncidentUpdate(7L, 5L, 43L, window, List.of(1L), acked, false, now.plusSeconds(60)).status(),
+                "a failed inline send does not suppress the repeat either");
+    }
+
+    @Test
     void incidentUpdatesRespectSilenceDemoAndMissingChannels() {
         NotificationRouter r = router(true);
         assertEquals(NotificationRouter.Status.SUPPRESSED_SILENCED,

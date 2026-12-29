@@ -156,7 +156,6 @@ public class NotificationRouter {
         if (prev != null && Duration.between(prev, now).compareTo(dedupe) < 0) {
             return new Result(Status.SUPPRESSED_DEDUPE, 0, 0);
         }
-        lastSent.put(key, now);
         int ok = 0;
         int bad = 0;
         for (Long id : channelIds) {
@@ -182,6 +181,10 @@ public class NotificationRouter {
         }
         if (ok == 0 && bad == 0) {
             return new Result(Status.NO_CHANNELS, 0, 0);
+        }
+        if (ok > 0) {
+            // Only once a send went out or was queued: a failed or refused update must not hide a repeat.
+            lastSent.put(key, now);
         }
         return new Result(ok > 0 ? Status.SENT : Status.FAILED, ok, bad);
     }
