@@ -88,6 +88,22 @@ describe('HostSecurityCard', () => {
     expect(await screen.findByText(MASKED)).toBeInTheDocument();
   });
 
+  it('shows that the rules could not run instead of covered', async () => {
+    const v = view();
+    const NOT_RUN = 'The host rules could not run: the SSH failure read failed (brute force, login after failures) (ClickHouseException).';
+    api.get.mockResolvedValue({
+      ...v,
+      coverage: {
+        ...v.coverage!, status: 'RULES_NOT_RUN', coveredCount: 0, notCoveredCount: 2, rulesRun: 'FAILED', rulesRunMessage: NOT_RUN,
+        hosts: [{ instanceId: 'i-covered', status: 'RULES_NOT_RUN' }, v.coverage!.hosts[1]],
+      },
+    });
+    draw();
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_RUN);
+    const hosts = screen.getByRole('list', { name: 'Host coverage' });
+    expect(within(hosts).getByText('Rules could not run')).toBeInTheDocument();
+    expect(within(hosts).queryByText('Covered')).not.toBeInTheDocument();
+  });
   it('lets an admin edit and save both lists', async () => {
     api.saveAllowList.mockResolvedValue({ cidrs: [], users: [] });
     draw();

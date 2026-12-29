@@ -3,9 +3,11 @@ package com.xammer.cloud.xampulse.service.security;
 import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.repository.CloudAccountRepository;
 import com.xammer.cloud.xampulse.domain.XpAgent;
+import com.xammer.cloud.xampulse.domain.XpHostSecurityRun;
 import com.xammer.cloud.xampulse.domain.XpLogSource;
 import com.xammer.cloud.xampulse.dto.XpHostSecurity;
 import com.xammer.cloud.xampulse.repository.XpAgentRepository;
+import com.xammer.cloud.xampulse.repository.XpHostSecurityRunRepository;
 import com.xammer.cloud.xampulse.repository.XpLogSourceRepository;
 import com.xammer.cloud.xampulse.service.query.ClickHouseExecutor;
 import com.xammer.cloud.xampulse.service.query.ScopedSql;
@@ -251,5 +253,95 @@ class HostSecurityCoverageTest {
             assertThat(ctx).hasNotFailed().doesNotHaveBean(HostSecurityCoverage.class);
             assertTrue(!ctx.getBean(DetectorCoverageService.class).coverageFor(7L).containsKey("hostRules"));
         });
+    }
+    // ---- the latest rule run ----
+    private XpHostSecurityRunRepository runs(XpHostSecurityRun row) {
+        XpHostSecurityRunRepository runs = mock(XpHostSecurityRunRepository.class);
+        when(runs.findById(7L)).thenReturn(Optional.ofNullable(row));
+        coverage.setRuns(runs);
+        return runs;
+    }
+    private static XpHostSecurityRun run(Instant at, String failedReads, String reason) {
+        XpHostSecurityRun r = new XpHostSecurityRun();
+        r.setCloudAccountId(7L);
+        r.setLastRunAt(at);
+        r.setFailedReads(failedReads);
+        r.setReason(reason);
+        return r;
+    }
+    @Test
+    void aRecentCleanRunKeepsCoveredAndSaysTheRulesRan() {
+        when(agents.findByCloudAccountId(7L)).thenReturn(List.of(agent("i-covered", "ACTIVE", "T1", null)));
+        presence.put("i-covered", 3L);
+        runs(run(NOW.minusSeconds(60), null, null));
+        XpHostSecurity.Coverage c = coverage.coverageFor(7L);
+        assertEquals(HostSecurityCoverage.COVERED, c.status());
+        assertEquals(HostSecurityCoverage.COVERED, statuses(c).get("i-covered"));
+        assertEquals(HostSecurityCoverage.RUN_OK, c.rulesRun());
+        assertEquals(NOW.minusSeconds(60), c.lastRunAt());
+        assertEquals(HostSecurityCoverage.RUN_OK, coverage.summaryFor(7L).get("rulesRun"));
+    }
+    @Test
+    void aFailedLatestRunIsRulesCouldNotRunAndNeverCovered() {
+        when(agents.findByCloudAccountId(7L)).thenReturn(List.of(agent("i-covered", "ACTIVE", "T1", null),
+                agent("i-t0", "ACTIVE", "T0", null)));
+        presence.put("i-covered", 3L);
+        runs(run(NOW.minusSeconds(60), "failures", "ClickHouseException"));
+        XpHostSecurity.Coverage c = coverage.coverageFor(7L);
+        assertEquals(HostSecurityCoverage.RULES_NOT_RUN, c.status());
+        assertEquals(HostSecurityCoverage.RUN_FAILED, c.rulesRun());
+        assertEquals(HostSecurityCoverage.RULES_NOT_RUN, statuses(c).get("i-covered"));
+        assertEquals(HostSecurityCoverage.NOT_COVERED_T0, statuses(c).get("i-t0"));
+        assertEquals(0, c.coveredCount());
+        assertEquals(2, c.notCoveredCount());
+        assertTrue(c.rulesRunMessage().contains("SSH failure read failed") && c.rulesRunMessage().contains("ClickHouseException"),
+                c.rulesRunMessage());
+        assertTrue(c.message().startsWith("The host rules could not run"), c.message());
+        assertEquals(HostSecurityCoverage.RULES_NOT_RUN, coverage.summaryFor(7L).get("status"));
+        assertEquals(HostSecurityCoverage.RUN_FAILED, coverage.summaryFor(7L).get("rulesRun"));
+    }
+    @Test
+    void noRunInTheLast10MinutesOrNoneAtAllIsRulesCouldNotRun() {
+        when(agents.findByCloudAccountId(7L)).thenReturn(List.of(agent("i-covered", "ACTIVE", "T1", null)));
+        presence.put("i-covered", 3L);
+        XpHostSecurityRunRepository runs = runs(run(NOW.minus(Duration.ofMinutes(11)), null, null));
+        XpHostSecurity.Coverage stale = coverage.coverageFor(7L);
+        assertEquals(HostSecurityCoverage.RULES_NOT_RUN, stale.status());
+        assertEquals(HostSecurityCoverage.RUN_NOT_RUN, stale.rulesRun());
+        assertEquals(HostSecurityCoverage.RULES_NOT_RUN, statuses(stale).get("i-covered"));
+        when(runs.findById(7L)).thenReturn(Optional.empty());
+        assertEquals(HostSecurityCoverage.RUN_NOT_RUN, coverage.coverageFor(7L).rulesRun(), "never ran (read fresh, not cached)");
+        when(runs.findById(7L)).thenThrow(new IllegalStateException("db"));
+        XpHostSecurity.Coverage unreadable = coverage.coverageFor(7L);
+        assertEquals(HostSecurityCoverage.UNKNOWN, unreadable.rulesRun());
+        assertEquals(HostSecurityCoverage.RULES_NOT_RUN, unreadable.status());
+    }
+    @Test
+    void theRunOutcomeIsReadOnEveryCallWhileThePresenceIsCached() {
+        when(agents.findByCloudAccountId(7L)).thenReturn(List.of(agent("i-covered", "ACTIVE", "T1", null)));
+        presence.put("i-covered", 3L);
+        XpHostSecurityRunRepository runs = runs(run(NOW.minusSeconds(60), null, null));
+        assertEquals(HostSecurityCoverage.COVERED, coverage.coverageFor(7L).status());
+        when(runs.findById(7L)).thenReturn(Optional.of(run(NOW, "events", "IllegalStateException")));
+        assertEquals(HostSecurityCoverage.RULES_NOT_RUN, coverage.coverageFor(7L).status());
+        assertEquals(1, executed.size(), "presence read once");
+    }
+    @Test
+    void aRedactionRuleForOnePrivateRangeMakesTheIpRulesCannotJudge() {
+        when(agents.findByCloudAccountId(7L)).thenReturn(List.of(agent("i-covered", "ACTIVE", "T1", null)));
+        presence.put("i-covered", 3L);
+        for (String pattern : List.of("192\\\\.168\\\\.[0-9.]+", "172\\\\.(1[6-9]|2[0-9]|3[01])\\\\.[0-9.]+")) {
+            XpLogSource src = new XpLogSource();
+            src.setCloudAccountId(7L);
+            src.setEnabled(true);
+            src.setRedactionJson("[{\"rule\":\"internal\",\"pattern\":\"" + pattern + "\"}]");
+            when(logSources.findByCloudAccountId(7L)).thenReturn(List.of(src));
+            HostSecurityCoverage fresh = new HostSecurityCoverage(agents, accounts, logSources, executor, Clock.fixed(NOW, ZoneOffset.UTC));
+            fresh.setRulesEnabled(true);
+            XpHostSecurity.Coverage c = fresh.coverageFor(7L);
+            assertEquals(HostSecurityCoverage.CANNOT_JUDGE, c.ipRules(), pattern);
+            assertEquals(HostSecurityCoverage.IP_RULES_MASKED, c.ipRulesMessage());
+            assertNotEquals(HostSecurityCoverage.COVERED, c.status());
+        }
     }
 }

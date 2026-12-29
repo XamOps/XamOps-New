@@ -4,8 +4,10 @@ import com.xammer.cloud.domain.CloudAccount;
 import com.xammer.cloud.repository.CloudAccountRepository;
 import com.xammer.cloud.service.security.HostRuleCoverageProvider;
 import com.xammer.cloud.xampulse.domain.XpAgent;
+import com.xammer.cloud.xampulse.domain.XpHostSecurityRun;
 import com.xammer.cloud.xampulse.dto.XpHostSecurity;
 import com.xammer.cloud.xampulse.repository.XpAgentRepository;
+import com.xammer.cloud.xampulse.repository.XpHostSecurityRunRepository;
 import com.xammer.cloud.xampulse.repository.XpLogSourceRepository;
 import com.xammer.cloud.xampulse.service.alert.HostSecuritySignals;
 import com.xammer.cloud.xampulse.service.query.ClickHouseExecutor;
@@ -28,6 +30,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
@@ -36,10 +39,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * Which hosts of an account the built-in host security rules can actually judge, so an account the rules cannot see is
  * never shown as all clear. Per host: NOT_AWS (Azure account), NOT_COVERED_T0 (collection level T0 sends no logs),
  * AGENT_NOT_REPORTING (agent not ACTIVE or gone), NO_AUTH_LOGS (no SSH, sudo, cron or user-change line in 24 hours),
- * COVERED, or UNKNOWN (the read failed). For the account: whether the IP rules can be judged (an enabled custom
- * redaction rule that masks IP addresses makes them CANNOT_JUDGE).
+ * COVERED, RULES_NOT_RUN (auth logs arrive but the latest rule run had a failed read, or no run finished in the last
+ * 10 minutes), or UNKNOWN (the read failed). For the account: whether the IP rules can be judged (an enabled custom
+ * redaction rule that masks IP addresses makes them CANNOT_JUDGE) and whether the rules ran ({@code rulesRun}).
  *
- * <p>Cached 15 minutes per account; a result with a failed read is not cached.
+ * <p>The auth-log presence part is cached 15 minutes per account (a result with a failed read is not cached); the
+ * latest run outcome is read on every call, so a failing run shows within a minute.
  */
 @Service("xpHostSecurityCoverage")
 @ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
@@ -51,6 +56,12 @@ public class HostSecurityCoverage implements HostRuleCoverageProvider {
     public static final String AGENT_NOT_REPORTING = "AGENT_NOT_REPORTING";
     public static final String NOT_AWS = "NOT_AWS";
     public static final String UNKNOWN = "UNKNOWN";
+    public static final String RULES_NOT_RUN = "RULES_NOT_RUN";
+    public static final String RUN_OK = "OK";
+    public static final String RUN_FAILED = "FAILED";
+    public static final String RUN_NOT_RUN = "NOT_RUN";
+    /** A run older than this does not count: the job runs every minute, so ten minutes without one means it is not running. */
+    static final Duration RUN_STALE_AFTER = Duration.ofMinutes(10);
     public static final String JUDGED = "JUDGED";
     public static final String CANNOT_JUDGE = "CANNOT_JUDGE";
     public static final String IP_RULES_MASKED = "An account redaction rule masks IP addresses in logs, so SSH brute force, login after "
@@ -68,6 +79,7 @@ public class HostSecurityCoverage implements HostRuleCoverageProvider {
     private final Clock clock;
     private final TenantScopedQueryBuilder builder = new TenantScopedQueryBuilder();
     private final Map<Long, Cached> cache = new ConcurrentHashMap<>();
+    private XpHostSecurityRunRepository runs;
     private boolean rulesEnabled;
 
     private record Cached(XpHostSecurity.Coverage coverage, Instant at) {}
@@ -92,6 +104,11 @@ public class HostSecurityCoverage implements HostRuleCoverageProvider {
         this.rulesEnabled = rulesEnabled;
     }
 
+    @Autowired(required = false)
+    void setRuns(XpHostSecurityRunRepository runs) {
+        this.runs = runs;
+    }
+
     public boolean rulesEnabled() {
         return rulesEnabled;
     }
@@ -111,12 +128,23 @@ public class HostSecurityCoverage implements HostRuleCoverageProvider {
         out.put("notCoveredCount", c.notCoveredCount());
         out.put("unknownCount", c.unknownCount());
         out.put("message", c.message());
+        if (c.rulesRun() != null) {
+            out.put("rulesRun", c.rulesRun());
+        }
+        if (c.lastRunAt() != null) {
+            out.put("lastRunAt", c.lastRunAt().toString());
+        }
         return out;
     }
 
     /** Coverage of the host rules for one account. The caller checks access. */
     public XpHostSecurity.Coverage coverageFor(Long accountId) {
         Instant now = clock.instant();
+        return withRun(presence(accountId, now), accountId, now);
+    }
+
+    /** The auth-log presence part of the coverage, cached. */
+    private XpHostSecurity.Coverage presence(Long accountId, Instant now) {
         Cached hit = cache.get(accountId);
         if (hit != null && hit.at().plus(CACHE_FOR).isAfter(now)) {
             return hit.coverage();
@@ -232,6 +260,71 @@ public class HostSecurityCoverage implements HostRuleCoverageProvider {
         }
         return new XpHostSecurity.Coverage(status, ipRules, CANNOT_JUDGE.equals(ipRules) ? IP_RULES_MASKED : null, total, covered,
                 notCovered, unknown, message(aws, total, covered, notCovered, unknown, ipRules), now, List.copyOf(hosts));
+    }
+
+    /**
+     * Applies the latest run outcome: while it is not OK, no host reads as COVERED. Hosts that send auth logs become
+     * RULES_NOT_RUN (counted as not covered) and the account status RULES_NOT_RUN. Without a host that sends auth logs
+     * there is nothing the rules could have judged, and the presence result is returned as it is.
+     */
+    XpHostSecurity.Coverage withRun(XpHostSecurity.Coverage c, Long accountId, Instant now) {
+        if (runs == null || c.coveredCount() == 0) {
+            return c;
+        }
+        String run;
+        String runMessage;
+        Instant lastRunAt = null;
+        try {
+            Optional<XpHostSecurityRun> row = runs.findById(accountId);
+            lastRunAt = row.map(XpHostSecurityRun::getLastRunAt).orElse(null);
+            if (lastRunAt == null || lastRunAt.plus(RUN_STALE_AFTER).isBefore(now)) {
+                run = RUN_NOT_RUN;
+                runMessage = "The host rules could not run: no rule run finished in the last 10 minutes.";
+            } else if (row.get().getFailedReads() != null && !row.get().getFailedReads().isBlank()) {
+                run = RUN_FAILED;
+                runMessage = "The host rules could not run: " + failedText(row.get().getFailedReads())
+                        + (row.get().getReason() == null ? "." : " (" + row.get().getReason() + ").");
+            } else {
+                run = RUN_OK;
+                runMessage = null;
+            }
+        } catch (RuntimeException e) {
+            log.warn("XamPulse host security coverage: run outcome unreadable for account {}: {}", accountId, e.getClass().getSimpleName());
+            run = UNKNOWN;
+            runMessage = "The host rules could not run or could not be checked: their latest run is unreadable.";
+        }
+        if (RUN_OK.equals(run)) {
+            return new XpHostSecurity.Coverage(c.status(), c.ipRules(), c.ipRulesMessage(), c.hostCount(), c.coveredCount(),
+                    c.notCoveredCount(), c.unknownCount(), c.message(), c.checkedAt(), c.hosts(), run, null, lastRunAt);
+        }
+        List<XpHostSecurity.Host> hosts = new ArrayList<>();
+        for (XpHostSecurity.Host h : c.hosts()) {
+            hosts.add(COVERED.equals(h.status())
+                    ? new XpHostSecurity.Host(h.instanceId(), h.region(), RULES_NOT_RUN, "Auth logs arrive, but " + lowerFirst(runMessage))
+                    : h);
+        }
+        int notRun = c.coveredCount();
+        String message = runMessage + " " + notRun + (notRun == 1 ? " host that sends auth logs is" : " hosts that send auth logs are")
+                + " not judged.";
+        return new XpHostSecurity.Coverage(RULES_NOT_RUN, c.ipRules(), c.ipRulesMessage(), c.hostCount(), 0,
+                c.notCoveredCount() + notRun, c.unknownCount(), message, c.checkedAt(), List.copyOf(hosts), run, runMessage, lastRunAt);
+    }
+
+    private static String failedText(String failedReads) {
+        List<String> parts = new ArrayList<>();
+        for (String r : failedReads.split(",")) {
+            switch (r.trim()) {
+                case HostSecuritySignals.READ_FAILURES -> parts.add("the SSH failure read failed (brute force, login after failures)");
+                case HostSecuritySignals.READ_EVENTS -> parts.add("the auth event read failed (root and password login, new user, admin group, crontab)");
+                case HostSecuritySignals.READ_RUN -> parts.add("the latest rule run failed");
+                default -> { }
+            }
+        }
+        return parts.isEmpty() ? "the latest rule run failed" : String.join(" and ", parts);
+    }
+
+    private static String lowerFirst(String s) {
+        return s.isEmpty() ? s : Character.toLowerCase(s.charAt(0)) + s.substring(1);
     }
 
     private static boolean reporting(XpAgent a) {

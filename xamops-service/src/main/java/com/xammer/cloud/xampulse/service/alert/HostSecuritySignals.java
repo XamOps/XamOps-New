@@ -5,11 +5,13 @@ import com.xammer.cloud.service.security.HostFinding;
 import com.xammer.cloud.service.security.SecurityFindingIngestService;
 import com.xammer.cloud.xampulse.domain.XpAccountConfig;
 import com.xammer.cloud.xampulse.domain.XpAgent;
+import com.xammer.cloud.xampulse.domain.XpHostSecurityRun;
 import com.xammer.cloud.xampulse.domain.XpLogSource;
 import com.xammer.cloud.xampulse.dto.XpAccountState;
 import com.xammer.cloud.xampulse.dto.XpLogSourceView;
 import com.xammer.cloud.xampulse.repository.XpAccountConfigRepository;
 import com.xammer.cloud.xampulse.repository.XpAgentRepository;
+import com.xammer.cloud.xampulse.repository.XpHostSecurityRunRepository;
 import com.xammer.cloud.xampulse.repository.XpLogSourceRepository;
 import com.xammer.cloud.xampulse.service.query.ClickHouseExecutor;
 import com.xammer.cloud.xampulse.service.query.QueryScope;
@@ -21,6 +23,7 @@ import com.xammer.cloud.xampulse.service.setup.LogSourceService;
 import com.xammer.cloud.xampulse.service.setup.SetupStateMachine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -30,10 +33,12 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 /**
  * Built-in host security rules over the auth logs the agent already collects (T1 and T2: auth.log, secure, syslog,
@@ -81,6 +86,11 @@ public class HostSecuritySignals {
     static final int DISTRIBUTED_IPS = 10;
     static final long FAILURES_BEFORE_LOGIN = 5;
     static final String SSM_USER = "ssm-user";
+    /** The reads a run can fail on, as stored in {@code xp_host_security_run.failed_reads}. */
+    public static final String READ_FAILURES = "failures";
+    public static final String READ_EVENTS = "events";
+    /** The run itself failed (outside the two reads, e.g. writing the findings). */
+    public static final String READ_RUN = "run";
     private static final String UNSAFE_USER = "a user whose name has unexpected characters";
     private final ClickHouseExecutor executor;
     private final XpAccountConfigRepository configs;
@@ -90,6 +100,8 @@ public class HostSecuritySignals {
     private final HostSecurityAllowListService allowLists;
     private final SecurityFindingIngestService ingest;
     private final TenantScopedQueryBuilder builder = new TenantScopedQueryBuilder();
+    /** Where each account's latest run outcome is kept for coverage; optional so a slice without JPA still runs the rules. */
+    private XpHostSecurityRunRepository runs;
     private boolean rulesEnabled;
     private boolean notificationsEnabled;
     public HostSecuritySignals(ClickHouseExecutor executor, XpAccountConfigRepository configs, XpAgentRepository agents,
@@ -112,6 +124,10 @@ public class HostSecuritySignals {
     void setNotificationsEnabled(boolean notificationsEnabled) {
         this.notificationsEnabled = notificationsEnabled;
     }
+    @Autowired(required = false)
+    void setRuns(XpHostSecurityRunRepository runs) {
+        this.runs = runs;
+    }
     public boolean rulesEnabled() {
         return rulesEnabled;
     }
@@ -128,6 +144,7 @@ public class HostSecuritySignals {
                 evaluateAccount(config.getCloudAccountId(), now);
             } catch (RuntimeException e) {
                 log.warn("XamPulse host security rules failed for account {}: {}", config.getCloudAccountId(), e.getClass().getSimpleName());
+                recordRun(config.getCloudAccountId(), now, Set.of(READ_RUN), e);
             }
         }
     }
@@ -148,13 +165,32 @@ public class HostSecuritySignals {
         boolean masked = ipsMasked(logSources.findByCloudAccountId(accountId));
         List<String> ids = new ArrayList<>(hosts.keySet());
         List<HostFinding> found = new ArrayList<>();
+        Set<String> failedReads = new LinkedHashSet<>();
+        RuntimeException firstError = null;
         for (int i = 0; i < ids.size(); i += BATCH) {
             List<String> batchIds = ids.subList(i, Math.min(ids.size(), i + BATCH));
             Map<String, String> batch = new LinkedHashMap<>();
             batchIds.forEach(id -> batch.put(id, hosts.get(id)));
-            List<Map<String, Object>> failures = masked ? List.of()
-                    : executor.query(builder.hostSshFailures(scope(accountId, now.minus(FAILURE_READ), now, batchIds), FAILURE_LIMIT));
-            List<Map<String, Object>> events = executor.query(builder.hostAuthEvents(scope(accountId, now.minus(EVENT_READ), now, batchIds), EVENT_LIMIT));
+            // Each read on its own: a failing failures read must not stop the user, group and crontab rules, and the
+            // other way round. A failed read judges nothing from it and is recorded for coverage.
+            List<Map<String, Object>> failures = List.of();
+            if (!masked) {
+                try {
+                    failures = executor.query(builder.hostSshFailures(scope(accountId, now.minus(FAILURE_READ), now, batchIds), FAILURE_LIMIT));
+                } catch (RuntimeException e) {
+                    log.warn("XamPulse host security rules failed for account {} (SSH failures read): {}", accountId, e.getClass().getSimpleName());
+                    failedReads.add(READ_FAILURES);
+                    firstError = firstError == null ? e : firstError;
+                }
+            }
+            List<Map<String, Object>> events = List.of();
+            try {
+                events = executor.query(builder.hostAuthEvents(scope(accountId, now.minus(EVENT_READ), now, batchIds), EVENT_LIMIT));
+            } catch (RuntimeException e) {
+                log.warn("XamPulse host security rules failed for account {} (auth events read): {}", accountId, e.getClass().getSimpleName());
+                failedReads.add(READ_EVENTS);
+                firstError = firstError == null ? e : firstError;
+            }
             found.addAll(judge(batch, failures, events, allow, masked, now));
         }
         found.sort(Comparator.comparingInt(f -> severityRank(f.severity())));
@@ -165,6 +201,35 @@ public class HostSecuritySignals {
         for (HostFinding f : found) {
             ingest.ingestHostFinding(account, f, !notificationsEnabled);
         }
+        recordRun(accountId, now, failedReads, firstError);
+    }
+    /**
+     * Keeps the account's latest run outcome for coverage: the time, which reads failed and the short exception class.
+     * Never throws: a failed write only means coverage shows the run as not finished recently.
+     */
+    void recordRun(Long accountId, Instant now, Set<String> failedReads, RuntimeException error) {
+        if (runs == null || accountId == null) {
+            return;
+        }
+        try {
+            XpHostSecurityRun run = runs.findById(accountId).orElseGet(XpHostSecurityRun::new);
+            run.setCloudAccountId(accountId);
+            run.setLastRunAt(now);
+            if (failedReads == null || failedReads.isEmpty()) {
+                run.setLastOkAt(now);
+                run.setFailedReads(null);
+                run.setReason(null);
+            } else {
+                run.setFailedReads(clip(String.join(",", failedReads), 64));
+                run.setReason(error == null ? null : clip(error.getClass().getSimpleName(), 64));
+            }
+            runs.save(run);
+        } catch (RuntimeException e) {
+            log.warn("XamPulse host security rules: run outcome not saved for account {}: {}", accountId, e.getClass().getSimpleName());
+        }
+    }
+    private static String clip(String v, int max) {
+        return v == null || v.length() <= max ? v : v.substring(0, max);
     }
     private static QueryScope scope(Long accountId, Instant from, Instant to, List<String> instanceIds) {
         return new QueryScope(List.of(accountId), from, to, List.of(), List.copyOf(instanceIds), List.of(), List.of());

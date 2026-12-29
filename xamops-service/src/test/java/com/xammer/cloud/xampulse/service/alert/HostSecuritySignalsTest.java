@@ -6,10 +6,12 @@ import com.xammer.cloud.service.security.SecurityFindingIngestService;
 import com.xammer.cloud.xampulse.domain.XpAccountConfig;
 import com.xammer.cloud.xampulse.domain.XpAgent;
 import com.xammer.cloud.xampulse.domain.XpHostSecurityAllow;
+import com.xammer.cloud.xampulse.domain.XpHostSecurityRun;
 import com.xammer.cloud.xampulse.domain.XpLogSource;
 import com.xammer.cloud.xampulse.repository.XpAccountConfigRepository;
 import com.xammer.cloud.xampulse.repository.XpAgentRepository;
 import com.xammer.cloud.xampulse.repository.XpHostSecurityAllowRepository;
+import com.xammer.cloud.xampulse.repository.XpHostSecurityRunRepository;
 import com.xammer.cloud.xampulse.repository.XpLogSourceRepository;
 import com.xammer.cloud.xampulse.service.alert.HostAuthPatternsTest.Distro;
 import com.xammer.cloud.xampulse.service.alert.HostAuthPatternsTest.Line;
@@ -533,5 +535,94 @@ class HostSecuritySignalsTest {
         assertEquals(HostSecuritySignals.MAX_FINDINGS, written.size());
         assertEquals(25, of(written, HostSecuritySignals.LOCAL_USER_CREATED).size(), "the HIGH ones are kept");
         verify(ingest, times(200)).ingestHostFinding(any(), any(HostFinding.class), anyBoolean());
+    }
+    // ---- one read failing, and the run outcome kept for coverage ----
+    private XpHostSecurityRunRepository runsRecorded(Map<Long, XpHostSecurityRun> saved) {
+        XpHostSecurityRunRepository runs = mock(XpHostSecurityRunRepository.class);
+        when(runs.findById(anyLong())).thenAnswer(inv -> Optional.ofNullable(saved.get((Long) inv.getArgument(0))));
+        when(runs.save(any(XpHostSecurityRun.class))).thenAnswer(inv -> {
+            XpHostSecurityRun r = inv.getArgument(0);
+            saved.put(r.getCloudAccountId(), r);
+            return r;
+        });
+        signals.setRuns(runs);
+        return runs;
+    }
+    private static Map<String, Object> bruteForceRow(String host, Instant minute, long c) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("instance_id", host);
+        m.put("source", "journald");
+        m.put("ip", ATTACKER);
+        m.put("minute_ms", minute.truncatedTo(ChronoUnit.MINUTES).toEpochMilli());
+        m.put("c", c);
+        return m;
+    }
+    @Test
+    void aFailingFailuresReadStillRunsTheUserRulesAndIsRecordedAsFailed() {
+        Map<Long, XpHostSecurityRun> saved = new HashMap<>();
+        runsRecorded(saved);
+        when(agents.findByCloudAccountId(7L)).thenReturn(List.of(agent("i-mine", "ACTIVE", "T1", null)));
+        storedEvents.addAll(eventRows("i-mine", NOW.minusSeconds(60), HostAuthPatternsTest.UBUNTU_22.newUser()));
+        when(executor.query(any(ScopedSql.class))).thenAnswer(inv -> {
+            ScopedSql q = inv.getArgument(0);
+            if (q.sql().contains("extractGroups")) {
+                throw new IllegalStateException("Code: 47. Unknown identifier arr");
+            }
+            return storedEvents;
+        });
+        signals.evaluateAll(NOW);
+        assertEquals(List.of(HostSecuritySignals.LOCAL_USER_CREATED), ingested(true).stream().map(HostFinding::ruleKey).toList());
+        XpHostSecurityRun run = saved.get(7L);
+        assertEquals(NOW, run.getLastRunAt());
+        assertNull(run.getLastOkAt());
+        assertEquals(HostSecuritySignals.READ_FAILURES, run.getFailedReads());
+        assertEquals("IllegalStateException", run.getReason(), "only the exception class, never its message");
+    }
+    @Test
+    void aFailingEventsReadStillRunsTheBruteForceRuleAndIsRecordedAsFailed() {
+        Map<Long, XpHostSecurityRun> saved = new HashMap<>();
+        runsRecorded(saved);
+        when(agents.findByCloudAccountId(7L)).thenReturn(List.of(agent("i-mine", "ACTIVE", "T1", null)));
+        storedFailures.add(bruteForceRow("i-mine", NOW.minusSeconds(60), 25));
+        when(executor.query(any(ScopedSql.class))).thenAnswer(inv -> {
+            ScopedSql q = inv.getArgument(0);
+            if (!q.sql().contains("extractGroups")) {
+                throw new IllegalArgumentException("timeout");
+            }
+            return storedFailures;
+        });
+        signals.evaluateAll(NOW);
+        assertEquals(List.of(HostSecuritySignals.SSH_BRUTE_FORCE), ingested(true).stream().map(HostFinding::ruleKey).toList());
+        assertEquals(HostSecuritySignals.READ_EVENTS, saved.get(7L).getFailedReads());
+    }
+    @Test
+    void aCleanRunAfterAFailedOneIsRecordedAsOk() {
+        Map<Long, XpHostSecurityRun> saved = new HashMap<>();
+        runsRecorded(saved);
+        XpHostSecurityRun before = new XpHostSecurityRun();
+        before.setCloudAccountId(7L);
+        before.setLastRunAt(NOW.minusSeconds(60));
+        before.setFailedReads("failures,events");
+        before.setReason("IllegalStateException");
+        saved.put(7L, before);
+        when(agents.findByCloudAccountId(7L)).thenReturn(List.of(agent("i-mine", "ACTIVE", "T1", null)));
+        signals.evaluateAll(NOW);
+        XpHostSecurityRun run = saved.get(7L);
+        assertEquals(NOW, run.getLastRunAt());
+        assertEquals(NOW, run.getLastOkAt());
+        assertNull(run.getFailedReads());
+        assertNull(run.getReason());
+    }
+    @Test
+    void aRunThatFailsOutsideTheReadsIsRecordedAndAFailingRecordNeverThrows() {
+        Map<Long, XpHostSecurityRun> saved = new HashMap<>();
+        XpHostSecurityRunRepository runs = runsRecorded(saved);
+        when(agents.findByCloudAccountId(7L)).thenReturn(List.of(agent("i-mine", "ACTIVE", "T1", null)));
+        storedEvents.addAll(eventRows("i-mine", NOW.minusSeconds(60), HostAuthPatternsTest.UBUNTU_22.newUser()));
+        when(ingest.ingestHostFinding(any(), any(HostFinding.class), anyBoolean())).thenThrow(new IllegalStateException("db"));
+        signals.evaluateAll(NOW);
+        assertEquals(HostSecuritySignals.READ_RUN, saved.get(7L).getFailedReads());
+        when(runs.save(any(XpHostSecurityRun.class))).thenThrow(new IllegalStateException("db"));
+        assertDoesNotThrow(() -> signals.evaluateAll(NOW.plusSeconds(60)));
     }
 }

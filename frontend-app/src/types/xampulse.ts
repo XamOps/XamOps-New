@@ -587,13 +587,15 @@ export interface XpChangeToken { id: number; accountId: number; name: string; pr
 // ---- host security rules (Setup > Sources) ----
 export interface XpHostSecurityAllowEntry { value: string; note?: string | null }
 export interface XpHostSecurityAllowList { cidrs: XpHostSecurityAllowEntry[]; users: XpHostSecurityAllowEntry[] }
-export type XpHostSecurityHostStatus = 'COVERED' | 'NO_AUTH_LOGS' | 'NOT_COVERED_T0' | 'AGENT_NOT_REPORTING' | 'NOT_AWS' | 'UNKNOWN';
+export type XpHostSecurityHostStatus = 'COVERED' | 'NO_AUTH_LOGS' | 'NOT_COVERED_T0' | 'AGENT_NOT_REPORTING' | 'NOT_AWS' | 'RULES_NOT_RUN' | 'UNKNOWN';
 export interface XpHostSecurityHost { instanceId: string; region?: string; status: XpHostSecurityHostStatus; message?: string }
 export interface XpHostSecurityCoverage {
-  status: 'COVERED' | 'PARTIAL' | 'NOT_COVERED' | 'NO_HOSTS' | 'UNKNOWN';
+  status: 'COVERED' | 'PARTIAL' | 'NOT_COVERED' | 'RULES_NOT_RUN' | 'NO_HOSTS' | 'UNKNOWN';
   ipRules: 'JUDGED' | 'CANNOT_JUDGE' | 'UNKNOWN'; ipRulesMessage?: string;
   hostCount: number; coveredCount: number; notCoveredCount: number; unknownCount: number;
   message: string; checkedAt: string; hosts: XpHostSecurityHost[];
+  /** Latest rule run: OK, FAILED (a read failed), NOT_RUN (none in the last 10 minutes) or UNKNOWN; absent when no host sends auth logs. */
+  rulesRun?: 'OK' | 'FAILED' | 'NOT_RUN' | 'UNKNOWN'; rulesRunMessage?: string; lastRunAt?: string;
 }
 /** Only `enabled` is sent while the host rules are off. */
 export interface XpHostSecurity {

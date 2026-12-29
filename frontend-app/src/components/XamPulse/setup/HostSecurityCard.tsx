@@ -11,6 +11,7 @@ const STATUS_WORDS: Record<XpHostSecurityHostStatus, string> = {
   NOT_COVERED_T0: 'Not covered (collection level T0)',
   AGENT_NOT_REPORTING: 'Agent not reporting',
   NOT_AWS: 'Not covered (AWS accounts only)',
+  RULES_NOT_RUN: 'Rules could not run',
   UNKNOWN: 'Unknown',
 };
 
@@ -105,6 +106,7 @@ export const HostSecurityCard: React.FC<{ accountId: number; admin: boolean }> =
         <>
           <h3 className="xp-label" style={{ margin: '16px 0 6px' }}>Coverage</h3>
           <p style={{ margin: '0 0 6px' }}>{cov.message}</p>
+          {cov.rulesRun && cov.rulesRun !== 'OK' && cov.rulesRunMessage && <p className="xp-err" role="alert">{cov.rulesRunMessage}</p>}
           {cov.ipRules === 'CANNOT_JUDGE' && cov.ipRulesMessage && <p className="xp-err" role="note">{cov.ipRulesMessage}</p>}
           {cov.hosts.length > 0 && (
             <ul aria-label="Host coverage" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
