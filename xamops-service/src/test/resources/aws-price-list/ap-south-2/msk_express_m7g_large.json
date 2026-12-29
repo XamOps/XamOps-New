@@ -1,0 +1,45 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "computeFamily": "express.m7g.large",
+    "description": "Broker-hours",
+    "group": "ExpressBroker",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memoryGib": "8",
+    "operation": "RunBroker",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonMSK",
+    "servicename": "Amazon Managed Streaming for Apache Kafka",
+    "usagetype": "APS5-Express.m7g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Managed Streaming for Apache Kafka (MSK)",
+   "sku": "452QFUE4N7H5EARH"
+  },
+  "terms": {
+   "OnDemand": {
+    "452QFUE4N7H5EARH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "452QFUE4N7H5EARH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.2916 per broker hour for Express.m7g.large in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2916000000"
+       },
+       "rateCode": "452QFUE4N7H5EARH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hours"
+      }
+     },
+     "sku": "452QFUE4N7H5EARH",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,107 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "databaseEngine": "Amazon Neptune",
+    "deploymentOption": "Multi-AZ",
+    "engineCode": "22",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "db.r5.large",
+    "licenseModel": "License included",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "16 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "5.2",
+    "operation": "CreateDBInstance:0022",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonNeptune",
+    "servicename": "Amazon Neptune",
+    "storage": "EBS Only",
+    "usagetype": "APS5-InstanceUsageIOOptimized:db.r5.large",
+    "vcpu": "2",
+    "volumeType": "I/O Optimized"
+   },
+   "productFamily": "Database Instance",
+   "sku": "6QWZ8E2RZXFRU57K"
+  },
+  "terms": {
+   "OnDemand": {
+    "6QWZ8E2RZXFRU57K.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6QWZ8E2RZXFRU57K.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.5159 per Hrs for APS5-InstanceUsageIOOptimized:db.r5.large:CreateDBInstance:0022 in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5159000000"
+       },
+       "rateCode": "6QWZ8E2RZXFRU57K.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6QWZ8E2RZXFRU57K",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "Up to 3.1 GHz",
+    "currentGeneration": "Yes",
+    "databaseEngine": "Amazon Neptune",
+    "dedicatedEbsThroughput": "Up to 3500 Mbps",
+    "deploymentOption": "Multi-AZ",
+    "engineCode": "22",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "db.r5.large",
+    "licenseModel": "License included",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "16 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateDBInstance:0022",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonNeptune",
+    "servicename": "Amazon Neptune",
+    "usagetype": "APS5-InstanceUsage:db.r5.large",
+    "vcpu": "2",
+    "volumeType": "Standard"
+   },
+   "productFamily": "Database Instance",
+   "sku": "G98B78TJUA8XSDGD"
+  },
+  "terms": {
+   "OnDemand": {
+    "G98B78TJUA8XSDGD.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "G98B78TJUA8XSDGD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3828 per Hrs for APS5-InstanceUsage:db.r5.large:CreateDBInstance:0022 in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3828000000"
+       },
+       "rateCode": "G98B78TJUA8XSDGD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "G98B78TJUA8XSDGD",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

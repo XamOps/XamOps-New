@@ -1,0 +1,48 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "ecu": "7",
+    "instanceType": "dc2.large",
+    "io": "0.60 GB/s",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "15 GiB",
+    "operation": "RunComputeNode:0001",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "storage": "0.16TB SSD",
+    "usageFamily": "Dense Compute",
+    "usagetype": "APS5-Node:dc2.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Compute Instance",
+   "sku": "FHTKPMB8FKU7KJYH"
+  },
+  "terms": {
+   "OnDemand": {
+    "FHTKPMB8FKU7KJYH.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FHTKPMB8FKU7KJYH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.315 per Redshift Dense Compute dc2.large Compute Node-hour (or partial hour) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3150000000"
+       },
+       "rateCode": "FHTKPMB8FKU7KJYH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "FHTKPMB8FKU7KJYH",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,84 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "description": "Throughput-hours",
+    "group": "Storage",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "RunVolume",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonMSK",
+    "servicename": "Amazon Managed Streaming for Apache Kafka",
+    "storageFamily": "General",
+    "usagetype": "EU-Kafka.Throughput"
+   },
+   "productFamily": "Managed Streaming for Apache Kafka (MSK)",
+   "sku": "S94PTMHNM675HZMD"
+  },
+  "terms": {
+   "OnDemand": {
+    "S94PTMHNM675HZMD.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "S94PTMHNM675HZMD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.088 per MiBps-Mo for provisioned storage throughput in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0880000000"
+       },
+       "rateCode": "S94PTMHNM675HZMD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "S94PTMHNM675HZMD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "description": "Storage-hours",
+    "group": "Storage",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "RunVolume",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonMSK",
+    "servicename": "Amazon Managed Streaming for Apache Kafka",
+    "storageFamily": "GP2",
+    "usagetype": "EU-Kafka.Storage.GP2"
+   },
+   "productFamily": "Managed Streaming for Apache Kafka (MSK)",
+   "sku": "XD5CKQJUWSR8GDWJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "XD5CKQJUWSR8GDWJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XD5CKQJUWSR8GDWJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.11 per GB-Mo for storage in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1100000000"
+       },
+       "rateCode": "XD5CKQJUWSR8GDWJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "XD5CKQJUWSR8GDWJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

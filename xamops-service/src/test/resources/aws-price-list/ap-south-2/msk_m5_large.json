@@ -1,0 +1,45 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "computeFamily": "m5.large",
+    "description": "Broker-hours",
+    "group": "Broker",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memoryGib": "8",
+    "operation": "RunBroker",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonMSK",
+    "servicename": "Amazon Managed Streaming for Apache Kafka",
+    "usagetype": "APS5-Kafka.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Managed Streaming for Apache Kafka (MSK)",
+   "sku": "7WTWWS6ZVPPUPPY9"
+  },
+  "terms": {
+   "OnDemand": {
+    "7WTWWS6ZVPPUPPY9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7WTWWS6ZVPPUPPY9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.221 per broker hour for Kafka.m5.large in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2210000000"
+       },
+       "rateCode": "7WTWWS6ZVPPUPPY9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hours"
+      }
+     },
+     "sku": "7WTWWS6ZVPPUPPY9",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

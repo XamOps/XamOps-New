@@ -1,0 +1,626 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "GP3-PIOPS-Storage",
+    "usagetype": "ES:GP3-PIOPS"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "49TD7DPAWFXQWN6A"
+  },
+  "terms": {
+   "OnDemand": {
+    "49TD7DPAWFXQWN6A.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "49TD7DPAWFXQWN6A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.008/provisioned IOPS-month for gp3",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0080000000"
+       },
+       "rateCode": "49TD7DPAWFXQWN6A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "PIOPS-Mo"
+      }
+     },
+     "sku": "49TD7DPAWFXQWN6A",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "VectorsStorage",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "OpenSearch-Vectors-TimedStorage-ByteHrs",
+    "usagetype": "OpenSearch-Vectors-TimedStorage-ByteHrs"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "6JQNGSN8E9CJ5DFK"
+  },
+  "terms": {
+   "OnDemand": {
+    "6JQNGSN8E9CJ5DFK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6JQNGSN8E9CJ5DFK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.06 per GB-Mo for OpenSearch-Vectors-TimedStorage-ByteHrs storage in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0600000000"
+       },
+       "rateCode": "6JQNGSN8E9CJ5DFK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "6JQNGSN8E9CJ5DFK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "requests": "OpenSearch-Vectors-Request-Tier1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "usagetype": "OpenSearch-Vectors-Request-Tier1"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "6KYX6AVQ6PYEQZJF"
+  },
+  "terms": {
+   "OnDemand": {
+    "6KYX6AVQ6PYEQZJF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6KYX6AVQ6PYEQZJF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.055 per 1,000 Requests for OpenSearch-Vectors-Request-Tier1 in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000550000"
+       },
+       "rateCode": "6KYX6AVQ6PYEQZJF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "6KYX6AVQ6PYEQZJF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "QueryVectors",
+    "regionCode": "us-east-1",
+    "requests": "OpenSearch-Vectors-Request-Tier3",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "usagetype": "OpenSearch-Vectors-Request-Tier3"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "8H4HNWUSGDN8V53F"
+  },
+  "terms": {
+   "OnDemand": {
+    "8H4HNWUSGDN8V53F.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8H4HNWUSGDN8V53F.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0025 per 1,000 Requests for OpenSearch-Vectors-Request-Tier3 in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000025000"
+       },
+       "rateCode": "8H4HNWUSGDN8V53F.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "8H4HNWUSGDN8V53F",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "GP3-ThroughPut-Storage",
+    "usagetype": "ES:GP3-Provisioned-ThroughPut"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "A4RS5A5W2BPZXRRJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "A4RS5A5W2BPZXRRJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "A4RS5A5W2BPZXRRJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.064/provisioned MB/s-month for gp3",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0640000000"
+       },
+       "rateCode": "A4RS5A5W2BPZXRRJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "A4RS5A5W2BPZXRRJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "GP3",
+    "usagetype": "ES:GP3-Storage"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "AN2E76YS3ZUMQAES"
+  },
+  "terms": {
+   "OnDemand": {
+    "AN2E76YS3ZUMQAES.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "AN2E76YS3ZUMQAES.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.122/GB-month provisioned gp3 storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1220000000"
+       },
+       "rateCode": "AN2E76YS3ZUMQAES.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "AN2E76YS3ZUMQAES",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "PIOPS-Storage",
+    "usagetype": "ES:PIOPS-Storage"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "BSX8EB4HNURT5GNA"
+  },
+  "terms": {
+   "OnDemand": {
+    "BSX8EB4HNURT5GNA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BSX8EB4HNURT5GNA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.169 per GB-month of PIOPS provisioned storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1690000000"
+       },
+       "rateCode": "BSX8EB4HNURT5GNA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "BSX8EB4HNURT5GNA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "Magnetic",
+    "usagetype": "ES:Magnetic-Storage"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "CNSB5FXQ783BQJGH"
+  },
+  "terms": {
+   "OnDemand": {
+    "CNSB5FXQ783BQJGH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CNSB5FXQ783BQJGH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.067 per GB-month of magnetic storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0670000000"
+       },
+       "rateCode": "CNSB5FXQ783BQJGH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "CNSB5FXQ783BQJGH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "PutVectors",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "OpenSearch-Vectors-Put-Bytes",
+    "usagetype": "OpenSearch-Vectors-Put-Bytes"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "MNUAMZMBGJMT4HGS"
+  },
+  "terms": {
+   "OnDemand": {
+    "MNUAMZMBGJMT4HGS.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MNUAMZMBGJMT4HGS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.20 per GB for OpenSearch-Vectors-Put-Bytes storage in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2000000000"
+       },
+       "rateCode": "MNUAMZMBGJMT4HGS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "MNUAMZMBGJMT4HGS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "QueryVectors",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "OpenSearch-Vectors-Query-ProcessedBytes-Tier2",
+    "usagetype": "OpenSearch-Vectors-Query-ProcessedBytes-Tier2"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "NF8QUUAAKXX5Y93A"
+  },
+  "terms": {
+   "OnDemand": {
+    "NF8QUUAAKXX5Y93A.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NF8QUUAAKXX5Y93A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.000001953 per GB for OpenSearch-Vectors-Query-ProcessedBytes-Tier2 storage in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000019530"
+       },
+       "rateCode": "NF8QUUAAKXX5Y93A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "NF8QUUAAKXX5Y93A",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "QueryVectors",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "OpenSearch-Vectors-Query-ProcessedBytes-Tier3",
+    "usagetype": "OpenSearch-Vectors-Query-ProcessedBytes-Tier3"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "PP25YQ3GFY732PVZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "PP25YQ3GFY732PVZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PP25YQ3GFY732PVZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.000000391 per GB for OpenSearch-Vectors-Query-ProcessedBytes-Tier3 storage in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000003910"
+       },
+       "rateCode": "PP25YQ3GFY732PVZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "PP25YQ3GFY732PVZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "requests": "OpenSearch-Vectors-Request-Tier2",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "usagetype": "OpenSearch-Vectors-Request-Tier2"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "SSAJGJ4WZDRNQEFX"
+  },
+  "terms": {
+   "OnDemand": {
+    "SSAJGJ4WZDRNQEFX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SSAJGJ4WZDRNQEFX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.055 per 1,000 Requests for OpenSearch-Vectors-Request-Tier2 in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000550000"
+       },
+       "rateCode": "SSAJGJ4WZDRNQEFX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "SSAJGJ4WZDRNQEFX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "Managed-Storage",
+    "usagetype": "ES:Managed-Storage"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "TJMDY7Y9HX2HW2QP"
+  },
+  "terms": {
+   "OnDemand": {
+    "TJMDY7Y9HX2HW2QP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TJMDY7Y9HX2HW2QP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.024 per GB-month of Amazon OpenSearch Service Managed Storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0240000000"
+       },
+       "rateCode": "TJMDY7Y9HX2HW2QP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GigaBytes"
+      }
+     },
+     "sku": "TJMDY7Y9HX2HW2QP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "GP2",
+    "usagetype": "ES:GP2-Storage"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "UAZSFM97W8SMMPDW"
+  },
+  "terms": {
+   "OnDemand": {
+    "UAZSFM97W8SMMPDW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UAZSFM97W8SMMPDW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.135 per GB-month of general purpose provisioned storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1350000000"
+       },
+       "rateCode": "UAZSFM97W8SMMPDW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "UAZSFM97W8SMMPDW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "QueryVectors",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "OpenSearch-Vectors-Query-ProcessedBytes-Tier1",
+    "usagetype": "OpenSearch-Vectors-Query-ProcessedBytes-Tier1"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "V6UNSAH9N9BKQ78K"
+  },
+  "terms": {
+   "OnDemand": {
+    "V6UNSAH9N9BKQ78K.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "V6UNSAH9N9BKQ78K.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.000003906 per GB for OpenSearch-Vectors-Query-ProcessedBytes-Tier1 storage in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000039060"
+       },
+       "rateCode": "V6UNSAH9N9BKQ78K.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "V6UNSAH9N9BKQ78K",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "PIOPS",
+    "usagetype": "ES:PIOPS"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "XNCYJ34EBUE4UC8A"
+  },
+  "terms": {
+   "OnDemand": {
+    "XNCYJ34EBUE4UC8A.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XNCYJ34EBUE4UC8A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.088 per IOPS-month provisioned",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0880000000"
+       },
+       "rateCode": "XNCYJ34EBUE4UC8A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "XNCYJ34EBUE4UC8A",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

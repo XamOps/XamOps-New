@@ -1,0 +1,174 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "description": "Storage charges with Redshift managed storage",
+    "instanceType": "ra3.xlplus",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "usageFamily": "RA3",
+    "usagetype": "APS3-RMS:ra3.xlplus"
+   },
+   "productFamily": "Redshift Managed Storage",
+   "sku": "25AYB6FNQSKD9A5X"
+  },
+  "terms": {
+   "OnDemand": {
+    "25AYB6FNQSKD9A5X.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "25AYB6FNQSKD9A5X.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0261 per GB-Mo for ra3.xlplus Redshift Managed Storage in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0261000000"
+       },
+       "rateCode": "25AYB6FNQSKD9A5X.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "25AYB6FNQSKD9A5X",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "ecu": "12.375",
+    "instanceType": "ra3.xlplus",
+    "io": "0.65 GB/s",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "operation": "RunComputeNode:0001",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "storage": "32TB RMS",
+    "usageFamily": "RA3",
+    "usagetype": "APS3-Node:ra3.xlplus",
+    "vcpu": "4"
+   },
+   "productFamily": "Compute Instance",
+   "sku": "29MD8JAJMYPDTQMM"
+  },
+  "terms": {
+   "OnDemand": {
+    "29MD8JAJMYPDTQMM.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "29MD8JAJMYPDTQMM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.235 per Redshift RA3 ra3.xlplus Compute Node-hour (or partial hour) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.2350000000"
+       },
+       "rateCode": "29MD8JAJMYPDTQMM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "29MD8JAJMYPDTQMM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "concurrencyscalingfreeusage": "Yes",
+    "currentGeneration": "Yes",
+    "instanceType": "ra3.xlplus",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "usageFamily": "RA3",
+    "usagetype": "APS3-CSFreeUsage:ra3.xlplus"
+   },
+   "productFamily": "Redshift Concurrency Scaling",
+   "sku": "ANYUZ8AHJUP23HD9"
+  },
+  "terms": {
+   "OnDemand": {
+    "ANYUZ8AHJUP23HD9.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ANYUZ8AHJUP23HD9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 per Redshift Concurrency Scaling ra3.xlplus Node-second - Free Usage ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "ANYUZ8AHJUP23HD9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "seconds"
+      }
+     },
+     "sku": "ANYUZ8AHJUP23HD9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "concurrencyscalingfreeusage": "No",
+    "currentGeneration": "Yes",
+    "instanceType": "ra3.xlplus",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "usageFamily": "RA3",
+    "usagetype": "APS3-CS:ra3.xlplus"
+   },
+   "productFamily": "Redshift Concurrency Scaling",
+   "sku": "SHXXRMMPA5XBB6SA"
+  },
+  "terms": {
+   "OnDemand": {
+    "SHXXRMMPA5XBB6SA.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SHXXRMMPA5XBB6SA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00034 per Redshift Concurrency Scaling ra3.xlplus Node-second ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0003400000"
+       },
+       "rateCode": "SHXXRMMPA5XBB6SA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "seconds"
+      }
+     },
+     "sku": "SHXXRMMPA5XBB6SA",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

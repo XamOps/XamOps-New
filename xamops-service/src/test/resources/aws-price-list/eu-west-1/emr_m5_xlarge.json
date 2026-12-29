@@ -1,0 +1,43 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "instanceFamily": "General purpose",
+    "instanceType": "m5.xlarge",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "ElasticMapReduce",
+    "servicename": "Amazon Elastic MapReduce",
+    "softwareType": "EMR",
+    "usagetype": "EU-BoxUsage:m5.xlarge"
+   },
+   "productFamily": "Elastic Map Reduce Instance",
+   "sku": "HFU4SFHEKEFC48PQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "HFU4SFHEKEFC48PQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HFU4SFHEKEFC48PQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.048 per hour for EMR m5.xlarge",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0480000000"
+       },
+       "rateCode": "HFU4SFHEKEFC48PQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "HFU4SFHEKEFC48PQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

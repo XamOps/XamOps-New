@@ -558,6 +558,22 @@
             <artifactId>networkfirewall</artifactId>
         </dependency>
 
+        <!-- Waste checks for idle EMR clusters, Route 53 Resolver endpoints and Classic Load
+             Balancers (the ELBv2 module above does not cover Classic). Versions come from the
+             software.amazon.awssdk:bom import above. -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>emr</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>route53resolver</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>elasticloadbalancing</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>com.google.cloud</groupId>
             <artifactId>google-cloud-storage</artifactId>

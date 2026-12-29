@@ -1,0 +1,84 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "description": "Storage-hours",
+    "group": "Storage",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "RunVolume",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonMSK",
+    "servicename": "Amazon Managed Streaming for Apache Kafka",
+    "storageFamily": "GP2",
+    "usagetype": "USE1-Kafka.Storage.GP2"
+   },
+   "productFamily": "Managed Streaming for Apache Kafka (MSK)",
+   "sku": "65XV7TSGW9ZJSRYZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "65XV7TSGW9ZJSRYZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "65XV7TSGW9ZJSRYZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per GB-Mo for storage in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "65XV7TSGW9ZJSRYZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "65XV7TSGW9ZJSRYZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "description": "Throughput-hours",
+    "group": "Storage",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "RunVolume",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonMSK",
+    "servicename": "Amazon Managed Streaming for Apache Kafka",
+    "storageFamily": "General",
+    "usagetype": "USE1-Kafka.Throughput"
+   },
+   "productFamily": "Managed Streaming for Apache Kafka (MSK)",
+   "sku": "MZ6MRJ4P4ZCRNDFA"
+  },
+  "terms": {
+   "OnDemand": {
+    "MZ6MRJ4P4ZCRNDFA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MZ6MRJ4P4ZCRNDFA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.08 per MiBps-Mo for provisioned storage throughput in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0800000000"
+       },
+       "rateCode": "MZ6MRJ4P4ZCRNDFA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "MZ6MRJ4P4ZCRNDFA",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

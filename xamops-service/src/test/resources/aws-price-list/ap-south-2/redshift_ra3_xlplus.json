@@ -1,0 +1,174 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "concurrencyscalingfreeusage": "No",
+    "currentGeneration": "Yes",
+    "instanceType": "ra3.xlplus",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "usageFamily": "RA3",
+    "usagetype": "APS5-CS:ra3.xlplus"
+   },
+   "productFamily": "Redshift Concurrency Scaling",
+   "sku": "BHA6SE5C2YVCBFBT"
+  },
+  "terms": {
+   "OnDemand": {
+    "BHA6SE5C2YVCBFBT.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BHA6SE5C2YVCBFBT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0003425 per Redshift Concurrency Scaling ra3.xlplus Node-second ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0003425000"
+       },
+       "rateCode": "BHA6SE5C2YVCBFBT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "seconds"
+      }
+     },
+     "sku": "BHA6SE5C2YVCBFBT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "description": "Storage charges with Redshift managed storage",
+    "instanceType": "ra3.xlplus",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "usageFamily": "RA3",
+    "usagetype": "APS5-RMS:ra3.xlplus"
+   },
+   "productFamily": "Redshift Managed Storage",
+   "sku": "DVHWN8TCN2FUKVFB"
+  },
+  "terms": {
+   "OnDemand": {
+    "DVHWN8TCN2FUKVFB.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DVHWN8TCN2FUKVFB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0261 per GB-Mo for ra3.xlplus Redshift Managed Storage in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0261000000"
+       },
+       "rateCode": "DVHWN8TCN2FUKVFB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "DVHWN8TCN2FUKVFB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "concurrencyscalingfreeusage": "Yes",
+    "currentGeneration": "Yes",
+    "instanceType": "ra3.xlplus",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "usageFamily": "RA3",
+    "usagetype": "APS5-CSFreeUsage:ra3.xlplus"
+   },
+   "productFamily": "Redshift Concurrency Scaling",
+   "sku": "ED8EMU8YNM3VDYAR"
+  },
+  "terms": {
+   "OnDemand": {
+    "ED8EMU8YNM3VDYAR.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ED8EMU8YNM3VDYAR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 per Redshift Concurrency Scaling ra3.xlplus Node-second - Free Usage ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "ED8EMU8YNM3VDYAR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "seconds"
+      }
+     },
+     "sku": "ED8EMU8YNM3VDYAR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "ecu": "12.375",
+    "instanceType": "ra3.xlplus",
+    "io": "0.65 GB/s",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "operation": "RunComputeNode:0001",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "storage": "32TB RMS",
+    "usageFamily": "RA3",
+    "usagetype": "APS5-Node:ra3.xlplus",
+    "vcpu": "4"
+   },
+   "productFamily": "Compute Instance",
+   "sku": "P3UU5QGZR9778BE4"
+  },
+  "terms": {
+   "OnDemand": {
+    "P3UU5QGZR9778BE4.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "P3UU5QGZR9778BE4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.235 per Redshift RA3 ra3.xlplus Compute Node-hour (or partial hour) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.2350000000"
+       },
+       "rateCode": "P3UU5QGZR9778BE4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "P3UU5QGZR9778BE4",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

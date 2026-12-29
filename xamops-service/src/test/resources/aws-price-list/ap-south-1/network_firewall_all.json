@@ -1,0 +1,472 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "Operation:NormalUsage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Throughput-TGW attached NFW",
+    "usagetype": "APS3-Traffic-Bytes-Processed-Transit-Gateway"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "257RPRHYTFQ3GNAD"
+  },
+  "terms": {
+   "OnDemand": {
+    "257RPRHYTFQ3GNAD.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "257RPRHYTFQ3GNAD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.065 per GB traffic processed by AWS Network Firewall via Transit Gateway attachment in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0650000000"
+       },
+       "rateCode": "257RPRHYTFQ3GNAD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "257RPRHYTFQ3GNAD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "Operation:Metering",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Endpoint",
+    "usagetype": "APS3-Endpoint-Hour"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "3SH8H74BPZWHW5D7"
+  },
+  "terms": {
+   "OnDemand": {
+    "3SH8H74BPZWHW5D7.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3SH8H74BPZWHW5D7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.395 per endpoint hour for AWS Network Firewall in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3950000000"
+       },
+       "rateCode": "3SH8H74BPZWHW5D7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "3SH8H74BPZWHW5D7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "Operation:NormalUsage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Throughput",
+    "usagetype": "APS3-Traffic-GB-Processed"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "6UZ9EWR5Q34MTVFV"
+  },
+  "terms": {
+   "OnDemand": {
+    "6UZ9EWR5Q34MTVFV.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6UZ9EWR5Q34MTVFV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.065 per GB processed by AWS Network Firewall in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0650000000"
+       },
+       "rateCode": "6UZ9EWR5Q34MTVFV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "6UZ9EWR5Q34MTVFV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "billedquantity": "Traffic-GB-Processed",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "meteringoperation": "Operation:NormalUsage",
+    "operation": "Operation:NormalUsage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "usagetype": "APS3-NFWProxyNAT-Secondary-Endpoint-Traffic-GB-Processed"
+   },
+   "productFamily": null,
+   "sku": "A6FPM2GBBRKTSZJN"
+  },
+  "terms": {
+   "OnDemand": {
+    "A6FPM2GBBRKTSZJN.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "A6FPM2GBBRKTSZJN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per GB for NFWProxyNAT-Secondary-Endpoint-Traffic-GB-Processed in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "A6FPM2GBBRKTSZJN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "A6FPM2GBBRKTSZJN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "Operation:Metering",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Endpoint-Advanced",
+    "usagetype": "APS3-Advanced-Inspection-Endpoint-Hour"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "H24FZBG8VRNFR2QS"
+  },
+  "terms": {
+   "OnDemand": {
+    "H24FZBG8VRNFR2QS.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "H24FZBG8VRNFR2QS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.380 per endpoint hour for Advanced Inspection Endpoint Hour in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3800000000"
+       },
+       "rateCode": "H24FZBG8VRNFR2QS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "H24FZBG8VRNFR2QS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "billedquantity": "Endpoint-Hour",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "InternetGatewayFirewall",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "usagetype": "APS3-IgwFirewall-Endpoint-Hour"
+   },
+   "productFamily": null,
+   "sku": "HMGQ52BY5GMBYVUA"
+  },
+  "terms": {
+   "OnDemand": {
+    "HMGQ52BY5GMBYVUA.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HMGQ52BY5GMBYVUA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.124 per Hourly for IgwFirewall-Endpoint-Hour in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1240000000"
+       },
+       "rateCode": "HMGQ52BY5GMBYVUA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "HMGQ52BY5GMBYVUA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "Operation:NormalUsage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Throughput-Advanced",
+    "usagetype": "APS3-Advanced-Inspection-Traffic-GB-Processed"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "QJ96RVJHFQ9A6GXF"
+  },
+  "terms": {
+   "OnDemand": {
+    "QJ96RVJHFQ9A6GXF.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QJ96RVJHFQ9A6GXF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 per GB processed for Advanced Inspection Traffic GB Processed in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "QJ96RVJHFQ9A6GXF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "QJ96RVJHFQ9A6GXF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "billedquantity": "Processed-Bytes",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "InternetGatewayFirewall",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "usagetype": "APS3-IgwFirewall-Processed-Bytes"
+   },
+   "productFamily": null,
+   "sku": "QS8CXTUA8NJXYGPX"
+  },
+  "terms": {
+   "OnDemand": {
+    "QS8CXTUA8NJXYGPX.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QS8CXTUA8NJXYGPX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.065 per GB for IgwFirewall-Processed-Bytes in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0650000000"
+       },
+       "rateCode": "QS8CXTUA8NJXYGPX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "QS8CXTUA8NJXYGPX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Throughput-Discounted",
+    "usagetype": "APS3-NFW-Discount-Processed-Bytes"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "RUB6692P6QWWC4Z4"
+  },
+  "terms": {
+   "OnDemand": {
+    "RUB6692P6QWWC4Z4.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RUB6692P6QWWC4Z4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "**Eligible discount bytes processed. Discount applied on NAT Gateway charges when used with Network Firewall",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "RUB6692P6QWWC4Z4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "RUB6692P6QWWC4Z4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "billedquantity": "Hour",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "meteringoperation": "Operation:Metering",
+    "operation": "Operation:Metering",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "usagetype": "APS3-NFWProxyNAT-Secondary-Endpoint-Hour"
+   },
+   "productFamily": null,
+   "sku": "T5GTGXXXN7QVCBSP"
+  },
+  "terms": {
+   "OnDemand": {
+    "T5GTGXXXN7QVCBSP.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "T5GTGXXXN7QVCBSP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per Hour for NFWProxyNAT-Secondary-Endpoint-Hour in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "T5GTGXXXN7QVCBSP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hours"
+      }
+     },
+     "sku": "T5GTGXXXN7QVCBSP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "Operation:NormalUsage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Throughput-Advanced",
+    "usagetype": "APS3-Advanced-Threat-Protection-Traffic-GB-Processed"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "U2YSAY4SJX5ZEM9G"
+  },
+  "terms": {
+   "OnDemand": {
+    "U2YSAY4SJX5ZEM9G.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "U2YSAY4SJX5ZEM9G.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.005 per GB for APS3-Advanced-Threat-Protection-Traffic-GB-Processed in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0050000000"
+       },
+       "rateCode": "U2YSAY4SJX5ZEM9G.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "U2YSAY4SJX5ZEM9G",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "Operation:Metering",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Endpoint-Secondary",
+    "usagetype": "APS3-Secondary-Endpoint-Hour"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "WBUQXUZFRHWC67BY"
+  },
+  "terms": {
+   "OnDemand": {
+    "WBUQXUZFRHWC67BY.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WBUQXUZFRHWC67BY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.158 per secondary endpoint hour for AWS Network Firewall in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1580000000"
+       },
+       "rateCode": "WBUQXUZFRHWC67BY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "WBUQXUZFRHWC67BY",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

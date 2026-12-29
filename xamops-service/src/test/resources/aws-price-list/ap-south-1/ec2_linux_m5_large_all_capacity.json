@@ -1,0 +1,208 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "availabilityzone": "NA",
+    "capacitystatus": "AllocatedCapacityReservation",
+    "classicnetworkingsupport": "false",
+    "clockSpeed": "3.1 GHz",
+    "currentGeneration": "Yes",
+    "dedicatedEbsThroughput": "Up to 2120 Mbps",
+    "dedicatedEbsThroughputDescription": "480 Mbps",
+    "ecu": "10",
+    "enhancedNetworkingSupported": "Yes",
+    "gpuMemory": "NA",
+    "instanceFamily": "General purpose",
+    "instanceFamilyCategory": "General Purpose",
+    "instanceType": "m5.large",
+    "instancesku": "ZHUPGV53EVQF5VC7",
+    "intelAvx2Available": "Yes",
+    "intelAvxAvailable": "Yes",
+    "intelTurboAvailable": "Yes",
+    "licenseModel": "No License required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "marketoption": "OnDemand",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "4",
+    "operatingSystem": "Linux",
+    "operation": "RunInstances",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "preInstalledSw": "NA",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "Intel AVX; Intel AVX2; Intel AVX512; Intel Turbo",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storage": "EBS only",
+    "tenancy": "Shared",
+    "usagetype": "APS3-Reservation:m5.large",
+    "vcpu": "2",
+    "vpcnetworkingsupport": "true"
+   },
+   "productFamily": "Compute Instance",
+   "sku": "6B4BHMHY98JA2R79"
+  },
+  "terms": {
+   "OnDemand": {
+    "6B4BHMHY98JA2R79.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6B4BHMHY98JA2R79.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 per Reservation Linux m5.large Instance Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "6B4BHMHY98JA2R79.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6B4BHMHY98JA2R79",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "availabilityzone": "NA",
+    "capacitystatus": "UnusedCapacityReservation",
+    "classicnetworkingsupport": "false",
+    "clockSpeed": "3.1 GHz",
+    "currentGeneration": "Yes",
+    "dedicatedEbsThroughput": "Up to 2120 Mbps",
+    "dedicatedEbsThroughputDescription": "480 Mbps",
+    "ecu": "10",
+    "enhancedNetworkingSupported": "Yes",
+    "gpuMemory": "NA",
+    "instanceFamily": "General purpose",
+    "instanceFamilyCategory": "General Purpose",
+    "instanceType": "m5.large",
+    "instancesku": "ZHUPGV53EVQF5VC7",
+    "intelAvx2Available": "Yes",
+    "intelAvxAvailable": "Yes",
+    "intelTurboAvailable": "Yes",
+    "licenseModel": "No License required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "marketoption": "OnDemand",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "4",
+    "operatingSystem": "Linux",
+    "operation": "RunInstances",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "preInstalledSw": "NA",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "Intel AVX; Intel AVX2; Intel AVX512; Intel Turbo",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storage": "EBS only",
+    "tenancy": "Shared",
+    "usagetype": "APS3-UnusedBox:m5.large",
+    "vcpu": "2",
+    "vpcnetworkingsupport": "true"
+   },
+   "productFamily": "Compute Instance",
+   "sku": "ZC2WJCMQWGQQJ5S9"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZC2WJCMQWGQQJ5S9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZC2WJCMQWGQQJ5S9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.101 per Unused Reservation Linux m5.large Instance Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1010000000"
+       },
+       "rateCode": "ZC2WJCMQWGQQJ5S9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ZC2WJCMQWGQQJ5S9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "availabilityzone": "NA",
+    "capacitystatus": "Used",
+    "classicnetworkingsupport": "false",
+    "clockSpeed": "3.1 GHz",
+    "currentGeneration": "Yes",
+    "dedicatedEbsThroughput": "Up to 2120 Mbps",
+    "dedicatedEbsThroughputDescription": "480 Mbps",
+    "ecu": "10",
+    "enhancedNetworkingSupported": "Yes",
+    "gpuMemory": "NA",
+    "instanceFamily": "General purpose",
+    "instanceFamilyCategory": "General Purpose",
+    "instanceType": "m5.large",
+    "intelAvx2Available": "Yes",
+    "intelAvxAvailable": "Yes",
+    "intelTurboAvailable": "Yes",
+    "licenseModel": "No License required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "marketoption": "OnDemand",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "4",
+    "operatingSystem": "Linux",
+    "operation": "RunInstances",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "preInstalledSw": "NA",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "Intel AVX; Intel AVX2; Intel AVX512; Intel Turbo",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storage": "EBS only",
+    "tenancy": "Shared",
+    "usagetype": "APS3-BoxUsage:m5.large",
+    "vcpu": "2",
+    "vpcnetworkingsupport": "true"
+   },
+   "productFamily": "Compute Instance",
+   "sku": "ZHUPGV53EVQF5VC7"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZHUPGV53EVQF5VC7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZHUPGV53EVQF5VC7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.101 per On Demand Linux m5.large Instance Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1010000000"
+       },
+       "rateCode": "ZHUPGV53EVQF5VC7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ZHUPGV53EVQF5VC7",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

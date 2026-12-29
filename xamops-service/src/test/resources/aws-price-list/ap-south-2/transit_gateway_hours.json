@@ -1,0 +1,289 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "attachmentType": "SSE connect",
+    "group": "AWSTransitGateway",
+    "groupDescription": "Hourly charge for Transit Gateway SSE connect attachments",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewaySSEConnect",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS5-TransitGateway-Hours"
+   },
+   "productFamily": null,
+   "sku": "497P4YVWNCZEP4CF"
+  },
+  "terms": {
+   "OnDemand": {
+    "497P4YVWNCZEP4CF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "497P4YVWNCZEP4CF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.07 per hour - Hourly charge for Transit Gateway SSE connect attachments",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0700000000"
+       },
+       "rateCode": "497P4YVWNCZEP4CF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "497P4YVWNCZEP4CF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "attachmentType": "AWS Site-to-Site VPN",
+    "group": "AWSTransitGateway",
+    "groupDescription": "Hourly charge for Transit Gateway Site-to-Site VPN attachments",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayVPN",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS5-TransitGateway-Hours"
+   },
+   "productFamily": null,
+   "sku": "5EQQHS4N48V6JAZ5"
+  },
+  "terms": {
+   "OnDemand": {
+    "5EQQHS4N48V6JAZ5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5EQQHS4N48V6JAZ5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.07 per hour for Transit Gateway Site-to-Site VPN attachments in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0700000000"
+       },
+       "rateCode": "5EQQHS4N48V6JAZ5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "5EQQHS4N48V6JAZ5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "attachmentType": "Transit Gateway",
+    "group": "AWSTransitGateway",
+    "groupDescription": "Hourly charge for Transit Gateway Peering Attachments",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayPeering",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS5-TransitGateway-Hours"
+   },
+   "productFamily": null,
+   "sku": "B3R9JFB5THQT2CH6"
+  },
+  "terms": {
+   "OnDemand": {
+    "B3R9JFB5THQT2CH6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "B3R9JFB5THQT2CH6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.07 per hour for Transit Gateway Peering Attachments in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0700000000"
+       },
+       "rateCode": "B3R9JFB5THQT2CH6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "B3R9JFB5THQT2CH6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "attachmentType": "AWS DirectConnect",
+    "group": "AWSTransitGateway",
+    "groupDescription": "Hourly charge for Transit Gateway AWS Direct Connect Gateway attachments",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayDirectConnect",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS5-TransitGateway-Hours"
+   },
+   "productFamily": null,
+   "sku": "DUAWQB68V9TTVEA7"
+  },
+  "terms": {
+   "OnDemand": {
+    "DUAWQB68V9TTVEA7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DUAWQB68V9TTVEA7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.07 per hour for Transit Gateway AWS Direct Connect Gateway attachments in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0700000000"
+       },
+       "rateCode": "DUAWQB68V9TTVEA7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "DUAWQB68V9TTVEA7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "attachmentType": "Transit Gateway Connect",
+    "group": "AWSTransitGateway",
+    "groupDescription": "Hourly charge for Transit Gateway Connect attachments",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayConnect",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS5-TransitGateway-Hours"
+   },
+   "productFamily": null,
+   "sku": "FACC3SR6VM2ZFEHV"
+  },
+  "terms": {
+   "OnDemand": {
+    "FACC3SR6VM2ZFEHV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FACC3SR6VM2ZFEHV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.07 per hour for Transit Gateway Connect attachments in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0700000000"
+       },
+       "rateCode": "FACC3SR6VM2ZFEHV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "FACC3SR6VM2ZFEHV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "attachmentType": "VPC",
+    "group": "AWSTransitGateway",
+    "groupDescription": "Hourly charge for Transit Gateway VPC Attachments",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayVPC",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS5-TransitGateway-Hours"
+   },
+   "productFamily": null,
+   "sku": "T2DCD4RSEX8EMM67"
+  },
+  "terms": {
+   "OnDemand": {
+    "T2DCD4RSEX8EMM67.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "T2DCD4RSEX8EMM67.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.07 per hour for Transit Gateway VPC Attachments in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0700000000"
+       },
+       "rateCode": "T2DCD4RSEX8EMM67.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "T2DCD4RSEX8EMM67",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "attachmentType": "Site-to-Site VPN Concentrator",
+    "group": "AWSTransitGateway",
+    "groupDescription": "Hourly charge for Transit Gateway Site-to-Site VPN Concentrator attachments",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayConcentratorVPN",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS5-TransitGateway-Hours"
+   },
+   "productFamily": null,
+   "sku": "VNE64ZB4YVJZ38GP"
+  },
+  "terms": {
+   "OnDemand": {
+    "VNE64ZB4YVJZ38GP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VNE64ZB4YVJZ38GP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.07 per hour - Hourly charge for Transit Gateway Site-to-Site VPN Concentrator attachments",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0700000000"
+       },
+       "rateCode": "VNE64ZB4YVJZ38GP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "VNE64ZB4YVJZ38GP",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,45 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "computeFamily": "m5.large",
+    "description": "Broker-hours",
+    "group": "Broker",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memoryGib": "8",
+    "operation": "RunBroker",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonMSK",
+    "servicename": "Amazon Managed Streaming for Apache Kafka",
+    "usagetype": "USE1-Kafka.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Managed Streaming for Apache Kafka (MSK)",
+   "sku": "CBMW8TY4JC6XHKHM"
+  },
+  "terms": {
+   "OnDemand": {
+    "CBMW8TY4JC6XHKHM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CBMW8TY4JC6XHKHM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.21 per broker hour for Kafka.m5.large in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2100000000"
+       },
+       "rateCode": "CBMW8TY4JC6XHKHM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hours"
+      }
+     },
+     "sku": "CBMW8TY4JC6XHKHM",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

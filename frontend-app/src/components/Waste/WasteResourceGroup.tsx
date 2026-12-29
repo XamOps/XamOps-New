@@ -38,6 +38,20 @@ const SERVICE_ICONS: Record<string, string> = {
   'DB Snapshot':         '/icons/ebs-snapshot.svg',
   'Log Group':           '/icons/aws-cloudwatch-logs.svg',
   'EFS File System':     '/icons/aws-efs.svg',
+  'Redshift Cluster':    'mdi:warehouse',
+  'OpenSearch Domain':   'mdi:text-search',
+  'SageMaker Endpoint':  'mdi:brain',
+  'MSK Cluster':         'mdi:apache-kafka',
+  'DocumentDB Cluster':  'mdi:file-document-multiple',
+  'Neptune Cluster':     'mdi:graph',
+  'MemoryDB Cluster':    'mdi:memory',
+  'EMR Cluster':         'mdi:cogs',
+  'Capacity Reservation':'mdi:calendar-lock',
+  'Route 53 Resolver Endpoint': 'mdi:dns',
+  'Network Firewall':    'mdi:wall-fire',
+  'Classic Load Balancer': 'mdi:scale-balance',
+  'VPC Endpoint':        'mdi:connection',
+  'Transit Gateway Attachment': 'mdi:transit-connection-variant',
 };
 
 const WasteResourceGroup: React.FC<WasteResourceGroupProps> = ({

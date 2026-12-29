@@ -1,0 +1,43 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "instanceFamily": "General purpose",
+    "instanceType": "m5.xlarge",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "ElasticMapReduce",
+    "servicename": "Amazon Elastic MapReduce",
+    "softwareType": "EMR",
+    "usagetype": "APS5-BoxUsage:m5.xlarge"
+   },
+   "productFamily": "Elastic Map Reduce Instance",
+   "sku": "2QQARXNGMSVTQ5MZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "2QQARXNGMSVTQ5MZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2QQARXNGMSVTQ5MZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.048 per hour for EMR m5.xlarge",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0480000000"
+       },
+       "rateCode": "2QQARXNGMSVTQ5MZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "2QQARXNGMSVTQ5MZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

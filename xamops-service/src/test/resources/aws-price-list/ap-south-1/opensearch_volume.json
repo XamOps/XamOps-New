@@ -1,0 +1,626 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "GP3-ThroughPut-Storage",
+    "usagetype": "APS3-ES:GP3-Provisioned-ThroughPut"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "2Z6GUT8CSTF4XFKZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "2Z6GUT8CSTF4XFKZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2Z6GUT8CSTF4XFKZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.073/provisioned MB/s-month for gp3  - APS3",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0730000000"
+       },
+       "rateCode": "2Z6GUT8CSTF4XFKZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "2Z6GUT8CSTF4XFKZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "requests": "OpenSearch-Vectors-Request-Tier1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "usagetype": "APS3-OpenSearch-Vectors-Request-Tier1"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "EAJ72EB72P6WPGGQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "EAJ72EB72P6WPGGQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EAJ72EB72P6WPGGQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.06 per 1,000 Requests for OpenSearch-Vectors-Request-Tier1 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000600000"
+       },
+       "rateCode": "EAJ72EB72P6WPGGQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "EAJ72EB72P6WPGGQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "QueryVectors",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "OpenSearch-Vectors-Query-ProcessedBytes-Tier2",
+    "usagetype": "APS3-OpenSearch-Vectors-Query-ProcessedBytes-Tier2"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "H6JFX3MQX9DWEXYM"
+  },
+  "terms": {
+   "OnDemand": {
+    "H6JFX3MQX9DWEXYM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "H6JFX3MQX9DWEXYM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.000002139 per GB for OpenSearch-Vectors-Query-ProcessedBytes-Tier2 storage in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000021390"
+       },
+       "rateCode": "H6JFX3MQX9DWEXYM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "H6JFX3MQX9DWEXYM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "PIOPS",
+    "usagetype": "APS3-ES:PIOPS"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "HXTH4PXRGU5V5KHB"
+  },
+  "terms": {
+   "OnDemand": {
+    "HXTH4PXRGU5V5KHB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HXTH4PXRGU5V5KHB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.092 per IOPS-month provisioned - APS3",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0920000000"
+       },
+       "rateCode": "HXTH4PXRGU5V5KHB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "HXTH4PXRGU5V5KHB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "GP2",
+    "usagetype": "APS3-ES:GP2-Storage"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "J5NHX48NHUC5UCEZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "J5NHX48NHUC5UCEZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "J5NHX48NHUC5UCEZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.154 per GB-month of general purpose provisioned storage - APS3",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1540000000"
+       },
+       "rateCode": "J5NHX48NHUC5UCEZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "J5NHX48NHUC5UCEZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "VectorsStorage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "OpenSearch-Vectors-TimedStorage-ByteHrs",
+    "usagetype": "APS3-OpenSearch-Vectors-TimedStorage-ByteHrs"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "JS8X3GNK8353B5G3"
+  },
+  "terms": {
+   "OnDemand": {
+    "JS8X3GNK8353B5G3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JS8X3GNK8353B5G3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.066 per GB-Mo for OpenSearch-Vectors-TimedStorage-ByteHrs storage in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0660000000"
+       },
+       "rateCode": "JS8X3GNK8353B5G3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "JS8X3GNK8353B5G3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "requests": "OpenSearch-Vectors-Request-Tier2",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "usagetype": "APS3-OpenSearch-Vectors-Request-Tier2"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "NSTBHRB6WE9U25AC"
+  },
+  "terms": {
+   "OnDemand": {
+    "NSTBHRB6WE9U25AC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NSTBHRB6WE9U25AC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.06 per 1,000 Requests for OpenSearch-Vectors-Request-Tier2 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000600000"
+       },
+       "rateCode": "NSTBHRB6WE9U25AC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "NSTBHRB6WE9U25AC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "GP3",
+    "usagetype": "APS3-ES:GP3-Storage"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "R5U7WPP5UBADVB4Y"
+  },
+  "terms": {
+   "OnDemand": {
+    "R5U7WPP5UBADVB4Y.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "R5U7WPP5UBADVB4Y.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.1391/GB-month provisioned gp3 storage - APS3",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1391000000"
+       },
+       "rateCode": "R5U7WPP5UBADVB4Y.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "R5U7WPP5UBADVB4Y",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "PutVectors",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "OpenSearch-Vectors-Put-Bytes",
+    "usagetype": "APS3-OpenSearch-Vectors-Put-Bytes"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "RADHVPDTRND6PA64"
+  },
+  "terms": {
+   "OnDemand": {
+    "RADHVPDTRND6PA64.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RADHVPDTRND6PA64.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.219 per GB for OpenSearch-Vectors-Put-Bytes storage in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2190000000"
+       },
+       "rateCode": "RADHVPDTRND6PA64.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "RADHVPDTRND6PA64",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "GP3-PIOPS-Storage",
+    "usagetype": "APS3-ES:GP3-PIOPS"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "RNMFT8VA9GJUJXP3"
+  },
+  "terms": {
+   "OnDemand": {
+    "RNMFT8VA9GJUJXP3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RNMFT8VA9GJUJXP3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.0091/provisioned IOPS-month for gp3  - APS3",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0091000000"
+       },
+       "rateCode": "RNMFT8VA9GJUJXP3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "PIOPS-Mo"
+      }
+     },
+     "sku": "RNMFT8VA9GJUJXP3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "QueryVectors",
+    "regionCode": "ap-south-1",
+    "requests": "OpenSearch-Vectors-Request-Tier3",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "usagetype": "APS3-OpenSearch-Vectors-Request-Tier3"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "RPE86BHU2N5HR3GR"
+  },
+  "terms": {
+   "OnDemand": {
+    "RPE86BHU2N5HR3GR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RPE86BHU2N5HR3GR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0027 per 1,000 Requests for OpenSearch-Vectors-Request-Tier3 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000027000"
+       },
+       "rateCode": "RPE86BHU2N5HR3GR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "RPE86BHU2N5HR3GR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "QueryVectors",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "OpenSearch-Vectors-Query-ProcessedBytes-Tier3",
+    "usagetype": "APS3-OpenSearch-Vectors-Query-ProcessedBytes-Tier3"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "SXKJJCT3CB2UED4R"
+  },
+  "terms": {
+   "OnDemand": {
+    "SXKJJCT3CB2UED4R.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SXKJJCT3CB2UED4R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.000000428 per GB for OpenSearch-Vectors-Query-ProcessedBytes-Tier3 storage in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000004280"
+       },
+       "rateCode": "SXKJJCT3CB2UED4R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "SXKJJCT3CB2UED4R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "Magnetic",
+    "usagetype": "APS3-ES:Magnetic-Storage"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "TCX32ZCQJWPUENQE"
+  },
+  "terms": {
+   "OnDemand": {
+    "TCX32ZCQJWPUENQE.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TCX32ZCQJWPUENQE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.108 per GB-month of magnetic storage - APS3",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1080000000"
+       },
+       "rateCode": "TCX32ZCQJWPUENQE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "TCX32ZCQJWPUENQE",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "PIOPS-Storage",
+    "usagetype": "APS3-ES:PIOPS-Storage"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "VJF67DV6J8S2QJNX"
+  },
+  "terms": {
+   "OnDemand": {
+    "VJF67DV6J8S2QJNX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VJF67DV6J8S2QJNX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.177 per GB-month of PIOPS provisioned storage - APS3",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1770000000"
+       },
+       "rateCode": "VJF67DV6J8S2QJNX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "VJF67DV6J8S2QJNX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "QueryVectors",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "OpenSearch-Vectors-Query-ProcessedBytes-Tier1",
+    "usagetype": "APS3-OpenSearch-Vectors-Query-ProcessedBytes-Tier1"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "YB9JMW2RTJQXY5RQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "YB9JMW2RTJQXY5RQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YB9JMW2RTJQXY5RQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.000004278 per GB for OpenSearch-Vectors-Query-ProcessedBytes-Tier1 storage in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000042780"
+       },
+       "rateCode": "YB9JMW2RTJQXY5RQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "YB9JMW2RTJQXY5RQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "Managed-Storage",
+    "usagetype": "APS3-ES:Managed-Storage"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "ZXYTHKEXX62JPNSY"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZXYTHKEXX62JPNSY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZXYTHKEXX62JPNSY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.026 per GB-month of Amazon OpenSearch Service Managed Storage - APS3",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0260000000"
+       },
+       "rateCode": "ZXYTHKEXX62JPNSY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GigaBytes"
+      }
+     },
+     "sku": "ZXYTHKEXX62JPNSY",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,45 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "computeFamily": "m5.large",
+    "description": "Broker-hours",
+    "group": "Broker",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memoryGib": "8",
+    "operation": "RunBroker",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonMSK",
+    "servicename": "Amazon Managed Streaming for Apache Kafka",
+    "usagetype": "EU-Kafka.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Managed Streaming for Apache Kafka (MSK)",
+   "sku": "89K6M3Q8CNUUMRTV"
+  },
+  "terms": {
+   "OnDemand": {
+    "89K6M3Q8CNUUMRTV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "89K6M3Q8CNUUMRTV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.234 per broker hour for Kafka.m5.large in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2340000000"
+       },
+       "rateCode": "89K6M3Q8CNUUMRTV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hours"
+      }
+     },
+     "sku": "89K6M3Q8CNUUMRTV",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,174 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "description": "Storage charges with Redshift managed storage",
+    "instanceType": "ra3.xlplus",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "usageFamily": "RA3",
+    "usagetype": "RMS:ra3.xlplus"
+   },
+   "productFamily": "Redshift Managed Storage",
+   "sku": "2XP6TDB4ZYZUSN2D"
+  },
+  "terms": {
+   "OnDemand": {
+    "2XP6TDB4ZYZUSN2D.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2XP6TDB4ZYZUSN2D.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.024 per GB-Mo for ra3.xlplus Redshift Managed Storage in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0240000000"
+       },
+       "rateCode": "2XP6TDB4ZYZUSN2D.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "2XP6TDB4ZYZUSN2D",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "concurrencyscalingfreeusage": "Yes",
+    "currentGeneration": "Yes",
+    "instanceType": "ra3.xlplus",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "usageFamily": "RA3",
+    "usagetype": "CSFreeUsage:ra3.xlplus"
+   },
+   "productFamily": "Redshift Concurrency Scaling",
+   "sku": "BRQXPJF4RZXD4TK5"
+  },
+  "terms": {
+   "OnDemand": {
+    "BRQXPJF4RZXD4TK5.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BRQXPJF4RZXD4TK5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 per Redshift Concurrency Scaling ra3.xlplus Node-second - Free Usage ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "BRQXPJF4RZXD4TK5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "seconds"
+      }
+     },
+     "sku": "BRQXPJF4RZXD4TK5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "concurrencyscalingfreeusage": "No",
+    "currentGeneration": "Yes",
+    "instanceType": "ra3.xlplus",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "usageFamily": "RA3",
+    "usagetype": "CS:ra3.xlplus"
+   },
+   "productFamily": "Redshift Concurrency Scaling",
+   "sku": "WMJBZZW5JG7U6TPH"
+  },
+  "terms": {
+   "OnDemand": {
+    "WMJBZZW5JG7U6TPH.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WMJBZZW5JG7U6TPH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0003 per Redshift Concurrency Scaling ra3.xlplus Node-second ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0003000000"
+       },
+       "rateCode": "WMJBZZW5JG7U6TPH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "seconds"
+      }
+     },
+     "sku": "WMJBZZW5JG7U6TPH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "ecu": "12.375",
+    "instanceType": "ra3.xlplus",
+    "io": "0.65 GB/s",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "32 GiB",
+    "operation": "RunComputeNode:0001",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "storage": "32TB RMS",
+    "usageFamily": "RA3",
+    "usagetype": "Node:ra3.xlplus",
+    "vcpu": "4"
+   },
+   "productFamily": "Compute Instance",
+   "sku": "YVF6CSKM7D9MR6YP"
+  },
+  "terms": {
+   "OnDemand": {
+    "YVF6CSKM7D9MR6YP.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YVF6CSKM7D9MR6YP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.086 per Redshift RA3 ra3.xlplus Compute Node-hour (or partial hour) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.0860000000"
+       },
+       "rateCode": "YVF6CSKM7D9MR6YP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "YVF6CSKM7D9MR6YP",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

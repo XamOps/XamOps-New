@@ -31,6 +31,16 @@ public final class AwsPriceQueries {
     static final String KINESIS = "AmazonKinesis";
     static final String CLOUDWATCH = "AmazonCloudWatch";
     static final String S3 = "AmazonS3";
+    static final String REDSHIFT = "AmazonRedshift";
+    static final String OPENSEARCH = "AmazonES";
+    static final String SAGEMAKER = "AmazonSageMaker";
+    static final String MSK = "AmazonMSK";
+    static final String DOCDB = "AmazonDocDB";
+    static final String NEPTUNE = "AmazonNeptune";
+    static final String MEMORYDB = "AmazonMemoryDB";
+    static final String EMR = "ElasticMapReduce";
+    static final String ROUTE53 = "AmazonRoute53";
+    static final String NETWORK_FIREWALL = "AWSNetworkFirewall";
 
     private static final String GB_MONTH = "GB-Mo";
     private static final String HOURS = "Hrs";
@@ -57,6 +67,13 @@ public final class AwsPriceQueries {
             "redis", "Redis",
             "valkey", "Valkey",
             "memcached", "Memcached");
+
+    /** OpenSearch EBS volume type to its storage usage type and storageMedia (io1 is "PIOPS-Storage"). */
+    private static final Map<String, String[]> OPENSEARCH_STORAGE = Map.of(
+            "gp2", new String[]{"ES:GP2-Storage", "GP2"},
+            "gp3", new String[]{"ES:GP3-Storage", "GP3"},
+            "io1", new String[]{"ES:PIOPS-Storage", "PIOPS-Storage"},
+            "standard", new String[]{"ES:Magnetic-Storage", "Magnetic"});
 
     /** The three io2 IOPS price tiers, as separate products, with where each starts. */
     public enum Io2IopsTier {
@@ -138,17 +155,34 @@ public final class AwsPriceQueries {
      */
     public static PriceQuery ec2Instance(String region, String instanceType, String operatingSystem,
                                          String preInstalledSw, String licenseModel) {
+        return ec2Hour(region, instanceType, operatingSystem, preInstalledSw, licenseModel, "Used", "BoxUsage:");
+    }
+
+    /**
+     * Hour of one unused instance in an On-Demand Capacity Reservation, shared tenancy. AWS bills unused
+     * reserved capacity at the On-Demand rate as its own product ({@code UnusedBox}), which this names.
+     * The arguments are as for {@link #ec2Instance}.
+     */
+    public static PriceQuery ec2UnusedReservation(String region, String instanceType, String operatingSystem,
+                                                  String preInstalledSw, String licenseModel) {
+        return ec2Hour(region, instanceType, operatingSystem, preInstalledSw, licenseModel,
+                "UnusedCapacityReservation", "UnusedBox:");
+    }
+
+    private static PriceQuery ec2Hour(String region, String instanceType, String operatingSystem,
+                                      String preInstalledSw, String licenseModel, String capacityStatus,
+                                      String usagePrefix) {
         List<Filter> filters = new ArrayList<>(List.of(
                 Filter.term("instanceType", instanceType),
                 Filter.term("tenancy", "Shared"),
                 Filter.term("operatingSystem", operatingSystem),
-                Filter.term("capacitystatus", "Used"),
+                Filter.term("capacitystatus", capacityStatus),
                 Filter.term("preInstalledSw", preInstalledSw),
-                Filter.contains("usagetype", "BoxUsage:" + instanceType)));
+                Filter.contains("usagetype", usagePrefix + instanceType)));
         if (licenseModel != null) {
             filters.add(Filter.term("licenseModel", licenseModel));
         }
-        return PriceQuery.of(EC2, region, filters, "BoxUsage:" + instanceType, HOURS);
+        return PriceQuery.of(EC2, region, filters, usagePrefix + instanceType, HOURS);
     }
 
     /**
@@ -295,6 +329,185 @@ public final class AwsPriceQueries {
                 infrequentAccess ? "TimedStorage-SIA-ByteHrs" : "TimedStorage-ByteHrs", GB_MONTH);
     }
 
+    /** Hour of one Redshift provisioned node, e.g. {@code dc2.large}, {@code ra3.xlplus}. */
+    public static Optional<PriceQuery> redshiftNode(String region, String nodeType) {
+        if (blank(nodeType)) {
+            return Optional.empty();
+        }
+        return Optional.of(PriceQuery.of(REDSHIFT, region,
+                List.of(Filter.term("productFamily", "Compute Instance"), Filter.term("instanceType", nodeType)),
+                "Node:" + nodeType, HOURS));
+    }
+
+    /**
+     * Hour of one OpenSearch Service node (data, cluster manager, coordinator or UltraWarm), e.g.
+     * {@code r6g.large.search}. Not the extended-support product that shares the instance type.
+     */
+    public static Optional<PriceQuery> openSearchInstance(String region, String instanceType) {
+        String type = instanceType == null ? "" : instanceType.trim();
+        String base = type.endsWith(".search") ? type.substring(0, type.length() - ".search".length())
+                : type.endsWith(".elasticsearch") ? type.substring(0, type.length() - ".elasticsearch".length())
+                : null;
+        if (base == null || base.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(PriceQuery.of(OPENSEARCH, region,
+                List.of(Filter.term("productFamily", "Amazon OpenSearch Service Instance"),
+                        Filter.term("instanceType", base + ".search")),
+                "ESInstance:" + base, HOURS));
+    }
+
+    /** GB-month of an OpenSearch data node's EBS volume, or empty for a type with no known product. */
+    public static Optional<PriceQuery> openSearchStorage(String region, String volumeType) {
+        String[] product = OPENSEARCH_STORAGE.get(lower(volumeType));
+        if (product == null) {
+            return Optional.empty();
+        }
+        return Optional.of(PriceQuery.of(OPENSEARCH, region,
+                List.of(Filter.term("productFamily", "Amazon OpenSearch Service Volume"),
+                        Filter.term("storageMedia", product[1])),
+                product[0], GB_MONTH));
+    }
+
+    /** Provisioned IOPS-month of an OpenSearch io1 volume. */
+    public static PriceQuery openSearchIo1Iops(String region) {
+        return PriceQuery.of(OPENSEARCH, region,
+                List.of(Filter.term("productFamily", "Amazon OpenSearch Service Volume"),
+                        Filter.term("storageMedia", "PIOPS")),
+                "ES:PIOPS", "IOPS-Mo");
+    }
+
+    /** Hour of one SageMaker real-time hosting instance, e.g. {@code ml.m5.large}. */
+    public static Optional<PriceQuery> sageMakerHosting(String region, String instanceType) {
+        if (blank(instanceType)) {
+            return Optional.empty();
+        }
+        return Optional.of(PriceQuery.of(SAGEMAKER, region,
+                List.of(Filter.term("productFamily", "ML Instance"), Filter.term("component", "Hosting"),
+                        Filter.term("instanceName", instanceType)),
+                "Host:" + instanceType, HOURS));
+    }
+
+    /**
+     * Hour of one MSK Provisioned broker: a Standard broker ({@code kafka.m5.large}) or an Express one
+     * ({@code express.m7g.large}). Empty for any other form.
+     */
+    public static Optional<PriceQuery> mskBroker(String region, String instanceType) {
+        String type = instanceType == null ? "" : instanceType.trim();
+        if (type.startsWith("kafka.") && type.length() > "kafka.".length()) {
+            String family = type.substring("kafka.".length());
+            return Optional.of(PriceQuery.of(MSK, region,
+                    List.of(Filter.term("group", "Broker"), Filter.term("computeFamily", family)),
+                    "Kafka." + family, HOURS));
+        }
+        if (type.startsWith("express.") && type.length() > "express.".length()) {
+            return Optional.of(PriceQuery.of(MSK, region,
+                    List.of(Filter.term("group", "ExpressBroker"), Filter.term("computeFamily", type)),
+                    "Express." + type.substring("express.".length()), HOURS));
+        }
+        return Optional.empty();
+    }
+
+    /** GB-month of an MSK Standard broker's EBS storage. */
+    public static PriceQuery mskStorage(String region) {
+        return PriceQuery.of(MSK, region,
+                List.of(Filter.term("group", "Storage"), Filter.term("storageFamily", "GP2")),
+                "Kafka.Storage.GP2", GB_MONTH);
+    }
+
+    /** MiB/s-month of MSK provisioned storage throughput; AWS bills all of it, with no free baseline. */
+    public static PriceQuery mskProvisionedThroughput(String region) {
+        return PriceQuery.of(MSK, region,
+                List.of(Filter.term("group", "Storage"), Filter.contains("usagetype", "Kafka.Throughput")),
+                "Kafka.Throughput", "MiBps-Mo");
+    }
+
+    /** Hour of one DocumentDB instance, Standard or I/O-Optimized cluster storage. */
+    public static Optional<PriceQuery> docDbInstance(String region, String instanceClass, boolean ioOptimized) {
+        return clusterDbInstance(DOCDB, "Amazon DocumentDB", region, instanceClass, ioOptimized);
+    }
+
+    /** Hour of one Neptune instance, Standard or I/O-Optimized cluster storage. */
+    public static Optional<PriceQuery> neptuneInstance(String region, String instanceClass, boolean ioOptimized) {
+        return clusterDbInstance(NEPTUNE, "Amazon Neptune", region, instanceClass, ioOptimized);
+    }
+
+    private static Optional<PriceQuery> clusterDbInstance(String service, String engine, String region,
+                                                          String instanceClass, boolean ioOptimized) {
+        if (blank(instanceClass) || "db.serverless".equalsIgnoreCase(instanceClass.trim())) {
+            return Optional.empty(); // serverless capacity is billed per capacity-unit hour, not per instance
+        }
+        return Optional.of(PriceQuery.of(service, region,
+                List.of(Filter.term("productFamily", "Database Instance"), Filter.term("instanceType", instanceClass),
+                        Filter.term("databaseEngine", engine)),
+                (ioOptimized ? "InstanceUsageIOOptimized:" : "InstanceUsage:") + instanceClass, HOURS));
+    }
+
+    /**
+     * Hour of one MemoryDB node. Valkey and Redis OSS nodes are separate products at different prices.
+     *
+     * @param engine the MemoryDB API's engine: {@code redis} or {@code valkey}
+     */
+    public static Optional<PriceQuery> memoryDbNode(String region, String nodeType, String engine) {
+        String e = lower(engine);
+        if (blank(nodeType) || !(e.equals("redis") || e.equals("valkey"))) {
+            return Optional.empty();
+        }
+        boolean valkey = e.equals("valkey");
+        return Optional.of(PriceQuery.of(MEMORYDB, region,
+                List.of(Filter.term("instanceType", nodeType), Filter.term("engine", valkey ? "Valkey" : "Redis")),
+                "NodeUsage:" + nodeType + (valkey ? ":Valkey" : ""), HOURS));
+    }
+
+    /** Hour of the EMR fee for one instance (the instance's EC2 hour is priced separately). */
+    public static Optional<PriceQuery> emrFee(String region, String instanceType) {
+        if (blank(instanceType)) {
+            return Optional.empty();
+        }
+        return Optional.of(PriceQuery.of(EMR, region,
+                List.of(Filter.term("productFamily", "Elastic Map Reduce Instance"), Filter.term("softwareType", "EMR"),
+                        Filter.term("instanceType", instanceType)),
+                "BoxUsage:" + instanceType, HOURS));
+    }
+
+    /**
+     * Hour of one Route 53 Resolver endpoint network interface (IP address). An endpoint that serves DNS
+     * over HTTPS runs on its own product.
+     */
+    public static PriceQuery route53ResolverEni(String region, boolean dnsOverHttps) {
+        return PriceQuery.of(ROUTE53, region,
+                List.of(Filter.term("productFamily", "DNS Query"), Filter.contains("usagetype", "ResolverNetworkInterface")),
+                dnsOverHttps ? "ResolverNetworkInterface-SecurityEnabled" : "ResolverNetworkInterface", HOURS);
+    }
+
+    /** Hour of one Network Firewall endpoint (not a secondary endpoint or an internet gateway firewall). */
+    public static PriceQuery networkFirewallEndpoint(String region) {
+        return PriceQuery.of(NETWORK_FIREWALL, region,
+                List.of(Filter.term("productFamily", "AWS Firewall"), Filter.term("subcategory", "Endpoint")),
+                "Endpoint-Hour", "Hourly");
+    }
+
+    /** Hour of Advanced Inspection (TLS inspection) on one firewall endpoint, billed on top of the endpoint. */
+    public static PriceQuery networkFirewallAdvancedInspection(String region) {
+        return PriceQuery.of(NETWORK_FIREWALL, region,
+                List.of(Filter.term("productFamily", "AWS Firewall"), Filter.term("subcategory", "Endpoint-Advanced")),
+                "Advanced-Inspection-Endpoint-Hour", "Hourly");
+    }
+
+    /** Hour of an interface VPC endpoint in one Availability Zone (one network interface). */
+    public static PriceQuery vpcInterfaceEndpoint(String region) {
+        return PriceQuery.of(VPC, region,
+                List.of(Filter.term("productFamily", "VpcEndpoint"), Filter.term("endpointType", "PrivateLink")),
+                "VpcEndpoint-Hours", HOURS);
+    }
+
+    /** Hour of a Transit Gateway VPC attachment (billed to the VPC's owner). */
+    public static PriceQuery transitGatewayVpcAttachment(String region) {
+        return PriceQuery.of(VPC, region,
+                List.of(Filter.term("operation", "TransitGatewayVPC"), Filter.contains("usagetype", "TransitGateway-Hours")),
+                "TransitGateway-Hours", HOURS);
+    }
+
     /** Every fixed price of a region (all but instance prices, which depend on the instance), for seeding. */
     public static List<PriceQuery> fixedPrices(String region) {
         List<PriceQuery> all = new ArrayList<>();
@@ -323,6 +536,18 @@ public final class AwsPriceQueries {
         all.add(cloudWatchLogsStorage(region));
         all.add(s3Storage(region, false));
         all.add(s3Storage(region, true));
+        for (String type : OPENSEARCH_STORAGE.keySet()) {
+            openSearchStorage(region, type).ifPresent(all::add);
+        }
+        all.add(openSearchIo1Iops(region));
+        all.add(mskStorage(region));
+        all.add(mskProvisionedThroughput(region));
+        all.add(route53ResolverEni(region, false));
+        all.add(route53ResolverEni(region, true));
+        all.add(networkFirewallEndpoint(region));
+        all.add(networkFirewallAdvancedInspection(region));
+        all.add(vpcInterfaceEndpoint(region));
+        all.add(transitGatewayVpcAttachment(region));
         all.sort(java.util.Comparator.comparing(PriceQuery::key));
         return all;
     }
@@ -354,6 +579,10 @@ public final class AwsPriceQueries {
                 default -> null;
             };
         }
+    }
+
+    private static boolean blank(String s) {
+        return s == null || s.isBlank();
     }
 
     private static String lower(String s) {

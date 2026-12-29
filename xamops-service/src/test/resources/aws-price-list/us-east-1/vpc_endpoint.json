@@ -1,0 +1,352 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Resource",
+    "group": "VpcResources",
+    "groupDescription": "Hourly charge to access VPC Resource through Resource-endpoint",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "VpcResourceConsumer",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "USE1-VpcEndpoint-Resource-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "2Z8EJNMUG8MRUAQM"
+  },
+  "terms": {
+   "OnDemand": {
+    "2Z8EJNMUG8MRUAQM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2Z8EJNMUG8MRUAQM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.02 per hour per VPC resource for VPC endpoint of type 'resource' in  US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0200000000"
+       },
+       "rateCode": "2Z8EJNMUG8MRUAQM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "2Z8EJNMUG8MRUAQM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Tunnel",
+    "group": "VpcResources",
+    "groupDescription": "Hourly charge to access CIDR resources through Tunnel endpoint",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "VpcResourceConsumer",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "USE1-VpcEndpoint-Tunnel-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "3FT78HVTVQYVKRD2"
+  },
+  "terms": {
+   "OnDemand": {
+    "3FT78HVTVQYVKRD2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3FT78HVTVQYVKRD2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.02 - Hourly charge to access CIDR resources through Tunnel endpoint",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0200000000"
+       },
+       "rateCode": "3FT78HVTVQYVKRD2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "3FT78HVTVQYVKRD2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Gateway Load Balancer Endpoint",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Hourly charge for AWS Gateway Load Balancer VPC Endpoint",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "USE1-VpcEndpoint-GWLBE-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "CGTM7UBZH2TVW4HH"
+  },
+  "terms": {
+   "OnDemand": {
+    "CGTM7UBZH2TVW4HH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CGTM7UBZH2TVW4HH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per Hrs for VpcEndpoint-GWLBE-Hours:VpcEndpoint in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "CGTM7UBZH2TVW4HH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CGTM7UBZH2TVW4HH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "PrivateLink",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Charge for per GB data processed by VPC Endpoints",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "USE1-VpcEndpoint-Bytes"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "DQYYEZBCWSW5XS2R"
+  },
+  "terms": {
+   "OnDemand": {
+    "DQYYEZBCWSW5XS2R.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DQYYEZBCWSW5XS2R.JRTCKXETXF.D7RZ6WCPVW": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per GB for upto 1 PB monthly data processed by VPC Endpoints",
+       "endRange": "1048576",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "DQYYEZBCWSW5XS2R.JRTCKXETXF.D7RZ6WCPVW",
+       "unit": "GB"
+      },
+      "DQYYEZBCWSW5XS2R.JRTCKXETXF.RBMR72YW69": {
+       "appliesTo": [],
+       "beginRange": "1048576",
+       "description": "$0.006 per GB for more than 1 PB and less than 5 PB monthly data processed by VPC Endpoints",
+       "endRange": "5242880",
+       "pricePerUnit": {
+        "USD": "0.0060000000"
+       },
+       "rateCode": "DQYYEZBCWSW5XS2R.JRTCKXETXF.RBMR72YW69",
+       "unit": "GB"
+      },
+      "DQYYEZBCWSW5XS2R.JRTCKXETXF.SW9U2ZKBYX": {
+       "appliesTo": [],
+       "beginRange": "5242880",
+       "description": "$0.004 per GB for more than 5 PB monthly data processed by VPC Endpoints",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0040000000"
+       },
+       "rateCode": "DQYYEZBCWSW5XS2R.JRTCKXETXF.SW9U2ZKBYX",
+       "unit": "GB"
+      }
+     },
+     "sku": "DQYYEZBCWSW5XS2R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "PrivateLink",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Hourly charge for VPC Endpoints",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "USE1-VpcEndpoint-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "EN2N5TATXE673A3B"
+  },
+  "terms": {
+   "OnDemand": {
+    "EN2N5TATXE673A3B.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EN2N5TATXE673A3B.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per VPC Endpoint Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "EN2N5TATXE673A3B.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "EN2N5TATXE673A3B",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Gateway Load Balancer Endpoint",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Charge for per GB data processed by AWS Gateway Load Balancer VPC Endpoint",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "USE1-VpcEndpoint-GWLBE-Bytes"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "WJVJ7M2CHEBD98JZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "WJVJ7M2CHEBD98JZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WJVJ7M2CHEBD98JZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Charge for per GB data processed by AWS Gateway Load Balancer VPC Endpoint",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0035000000"
+       },
+       "rateCode": "WJVJ7M2CHEBD98JZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "WJVJ7M2CHEBD98JZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Resource",
+    "group": "VpcResources",
+    "groupDescription": "Hourly charge to access ODB Network Resource through Resource-endpoint",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "VpcResourceConsumer",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "USE1-VpcEndpoint-ODB-Resource-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "Y4W94TAU7UQ2G5QV"
+  },
+  "terms": {
+   "OnDemand": {
+    "Y4W94TAU7UQ2G5QV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Y4W94TAU7UQ2G5QV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 - Hourly charge to access ODB Network Resource through Resource-endpoint",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "Y4W94TAU7UQ2G5QV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "Y4W94TAU7UQ2G5QV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Endpoint Service",
+    "group": "VPCE:VPCEnpoint",
+    "groupDescription": "Charge per hour per active remote region for a VPCE service",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "USE1-VpcEndpoint-Service-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "ZG7JTGZ4S7E5N26T"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZG7JTGZ4S7E5N26T.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZG7JTGZ4S7E5N26T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per hour per active remote region for a VPCE service",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "ZG7JTGZ4S7E5N26T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ZG7JTGZ4S7E5N26T",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

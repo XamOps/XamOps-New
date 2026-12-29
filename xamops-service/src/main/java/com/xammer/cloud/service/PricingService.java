@@ -533,6 +533,42 @@ public class PricingService {
         return rate(AwsPriceQueries.ecrStorage(region), CatalogPrice::singleRate);
     }
 
+    // ── managed services (the Tier 1 waste checks) ──────────────────────────────────
+
+    /**
+     * The single on-demand rate AWS lists for one product of {@link AwsPriceQueries} (Redshift node,
+     * OpenSearch instance or volume, SageMaker hosting, MSK, DocumentDB, Neptune, MemoryDB, EMR fee,
+     * unused Capacity Reservation, Resolver interface, Network Firewall endpoint, VPC endpoint, Transit
+     * Gateway attachment), per the query's own unit. {@link #PRICE_UNAVAILABLE} when the resource maps to
+     * no known product ({@code query} empty), when AWS lists no single price, and in mock mode, which has
+     * no rates for these.
+     *
+     * @param what the resource, for the log line when it maps to no product
+     */
+    public double getListRate(Optional<PriceQuery> query, String what) {
+        if (useMockData) {
+            return PRICE_UNAVAILABLE;
+        }
+        if (query == null || query.isEmpty()) {
+            logger.warn("No Price List product known for {}; reported unpriced", what);
+            return PRICE_UNAVAILABLE;
+        }
+        if (!hasRegion(query.get().regionCode(), what)) {
+            return PRICE_UNAVAILABLE;
+        }
+        return rate(query.get(), CatalogPrice::singleRate);
+    }
+
+    /** {@link #getListRate(Optional, String)} for a product every region names the same way. */
+    public double getListRate(PriceQuery query, String what) {
+        return getListRate(Optional.ofNullable(query), what);
+    }
+
+    /** Hours AWS bills in a month, for turning an hourly rate into a monthly figure. */
+    public static double hoursPerMonth() {
+        return HOURS_PER_MONTH;
+    }
+
     // ── internals ───────────────────────────────────────────────────────────────────
 
     /**

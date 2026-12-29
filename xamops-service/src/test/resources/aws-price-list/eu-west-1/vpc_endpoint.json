@@ -1,0 +1,352 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Resource",
+    "group": "VpcResources",
+    "groupDescription": "Hourly charge to access ODB Network Resource through Resource-endpoint",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "VpcResourceConsumer",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "EU-VpcEndpoint-ODB-Resource-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "4TPMJEKNB47BTVUC"
+  },
+  "terms": {
+   "OnDemand": {
+    "4TPMJEKNB47BTVUC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4TPMJEKNB47BTVUC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.022 - Hourly charge to access ODB Network Resource through Resource-endpoint",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0220000000"
+       },
+       "rateCode": "4TPMJEKNB47BTVUC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "4TPMJEKNB47BTVUC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Endpoint Service",
+    "group": "VPCE:VPCEnpoint",
+    "groupDescription": "Charge per hour per active remote region for a VPCE service",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "EU-VpcEndpoint-Service-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "6M5XYT4GPYZY3DHR"
+  },
+  "terms": {
+   "OnDemand": {
+    "6M5XYT4GPYZY3DHR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6M5XYT4GPYZY3DHR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per hour per active remote region for a VPCE service",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "6M5XYT4GPYZY3DHR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6M5XYT4GPYZY3DHR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Gateway Load Balancer Endpoint",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Charge for per GB data processed by AWS Gateway Load Balancer VPC Endpoint",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "EU-VpcEndpoint-GWLBE-Bytes"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "GDN42ETTRTUXC83S"
+  },
+  "terms": {
+   "OnDemand": {
+    "GDN42ETTRTUXC83S.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GDN42ETTRTUXC83S.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Charge for per GB data processed by AWS Gateway Load Balancer VPC Endpoint",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0035000000"
+       },
+       "rateCode": "GDN42ETTRTUXC83S.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "GDN42ETTRTUXC83S",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "PrivateLink",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Hourly charge for VPC Endpoints",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "EU-VpcEndpoint-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "H37WJ97MHYGDXG2A"
+  },
+  "terms": {
+   "OnDemand": {
+    "H37WJ97MHYGDXG2A.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "H37WJ97MHYGDXG2A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.011 per VPC Endpoint Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0110000000"
+       },
+       "rateCode": "H37WJ97MHYGDXG2A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "H37WJ97MHYGDXG2A",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Gateway Load Balancer Endpoint",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Hourly charge for AWS Gateway Load Balancer VPC Endpoint",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "EU-VpcEndpoint-GWLBE-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "MXEEDZWUKP5J8NBB"
+  },
+  "terms": {
+   "OnDemand": {
+    "MXEEDZWUKP5J8NBB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MXEEDZWUKP5J8NBB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0112 per Hrs for VpcEndpoint-GWLBE-Hours:VpcEndpoint in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0112000000"
+       },
+       "rateCode": "MXEEDZWUKP5J8NBB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "MXEEDZWUKP5J8NBB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Resource",
+    "group": "VpcResources",
+    "groupDescription": "Hourly charge to access VPC Resource through Resource-endpoint",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "VpcResourceConsumer",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "EU-VpcEndpoint-Resource-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "RB2YFY5A93HP2D48"
+  },
+  "terms": {
+   "OnDemand": {
+    "RB2YFY5A93HP2D48.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RB2YFY5A93HP2D48.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.022 per hour per VPC resource for VPC endpoint of type 'resource' in  EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0220000000"
+       },
+       "rateCode": "RB2YFY5A93HP2D48.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "RB2YFY5A93HP2D48",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "PrivateLink",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Charge for per GB data processed by VPC Endpoints",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "EU-VpcEndpoint-Bytes"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "S8CASMMQB4XR7YWZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "S8CASMMQB4XR7YWZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "S8CASMMQB4XR7YWZ.JRTCKXETXF.D7RZ6WCPVW": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per GB for upto 1 PB monthly data processed by VPC Endpoints",
+       "endRange": "1048576",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "S8CASMMQB4XR7YWZ.JRTCKXETXF.D7RZ6WCPVW",
+       "unit": "GB"
+      },
+      "S8CASMMQB4XR7YWZ.JRTCKXETXF.RBMR72YW69": {
+       "appliesTo": [],
+       "beginRange": "1048576",
+       "description": "$0.006 per GB for more than 1 PB and less than 5 PB monthly data processed by VPC Endpoints",
+       "endRange": "5242880",
+       "pricePerUnit": {
+        "USD": "0.0060000000"
+       },
+       "rateCode": "S8CASMMQB4XR7YWZ.JRTCKXETXF.RBMR72YW69",
+       "unit": "GB"
+      },
+      "S8CASMMQB4XR7YWZ.JRTCKXETXF.SW9U2ZKBYX": {
+       "appliesTo": [],
+       "beginRange": "5242880",
+       "description": "$0.004 per GB for more than 5 PB monthly data processed by VPC Endpoints",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0040000000"
+       },
+       "rateCode": "S8CASMMQB4XR7YWZ.JRTCKXETXF.SW9U2ZKBYX",
+       "unit": "GB"
+      }
+     },
+     "sku": "S8CASMMQB4XR7YWZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Tunnel",
+    "group": "VpcResources",
+    "groupDescription": "Hourly charge to access CIDR resources through Tunnel endpoint",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "VpcResourceConsumer",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "EU-VpcEndpoint-Tunnel-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "ZE72RP2WCCSF9RXW"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZE72RP2WCCSF9RXW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZE72RP2WCCSF9RXW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.022 - Hourly charge to access CIDR resources through Tunnel endpoint",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0220000000"
+       },
+       "rateCode": "ZE72RP2WCCSF9RXW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ZE72RP2WCCSF9RXW",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

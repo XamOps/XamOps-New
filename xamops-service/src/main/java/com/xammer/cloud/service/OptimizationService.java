@@ -31,6 +31,17 @@ import software.amazon.awssdk.services.cloudwatchlogs.model.LogGroup;
 import software.amazon.awssdk.services.computeoptimizer.ComputeOptimizerClient;
 import software.amazon.awssdk.services.computeoptimizer.model.*;
 import software.amazon.awssdk.services.ec2.Ec2Client;
+import software.amazon.awssdk.services.docdb.DocDbClient;
+import software.amazon.awssdk.services.elasticloadbalancing.ElasticLoadBalancingClient;
+import software.amazon.awssdk.services.emr.EmrClient;
+import software.amazon.awssdk.services.kafka.KafkaClient;
+import software.amazon.awssdk.services.memorydb.MemoryDbClient;
+import software.amazon.awssdk.services.neptune.NeptuneClient;
+import software.amazon.awssdk.services.networkfirewall.NetworkFirewallClient;
+import software.amazon.awssdk.services.opensearch.OpenSearchClient;
+import software.amazon.awssdk.services.redshift.RedshiftClient;
+import software.amazon.awssdk.services.route53resolver.Route53ResolverClient;
+import software.amazon.awssdk.services.sagemaker.SageMakerClient;
 import software.amazon.awssdk.services.ec2.model.ImageState;
 import software.amazon.awssdk.services.ec2.model.Instance;
 import software.amazon.awssdk.services.ec2.model.DescribeImagesRequest;
@@ -95,6 +106,8 @@ public class OptimizationService {
     private final CloudAccountRepository cloudAccountRepository;
     private final AwsClientProvider awsClientProvider;
     private final PricingService pricingService;
+    /** Idle managed services (Redshift, OpenSearch, MSK, ...), priced from the same catalog. */
+    private final ManagedServiceWasteChecks managedServiceChecks;
     private final CloudListService cloudListService;
     private final RedisCacheService redisCache;
     private final CachedDataRepository cachedDataRepository;
@@ -219,6 +232,7 @@ public class OptimizationService {
         this.cloudAccountRepository = cloudAccountRepository;
         this.awsClientProvider = awsClientProvider;
         this.pricingService = pricingService;
+        this.managedServiceChecks = new ManagedServiceWasteChecks(awsClientProvider, pricingService);
         this.cloudListService = cloudListService;
         this.redisCache = redisCache;
         this.cachedDataRepository = cachedDataRepository;
@@ -1005,7 +1019,35 @@ public class OptimizationService {
                 findIdleStepFunctionsMachines(account, activeRegions),
                 findApiGatewayApisWithNoTraffic(account, activeRegions),
                 findCodeBuildProjectsWithNoBuilds(account, activeRegions),
-                findIdleKinesisStreams(account, activeRegions));
+                findIdleKinesisStreams(account, activeRegions),
+                managedServiceCheck(account, activeRegions, managedServiceChecks::idleRedshiftClusters,
+                        RedshiftClient.SERVICE_METADATA_ID, "Idle Redshift Clusters"),
+                managedServiceCheck(account, activeRegions, managedServiceChecks::idleOpenSearchDomains,
+                        OpenSearchClient.SERVICE_METADATA_ID, "Idle OpenSearch Domains"),
+                managedServiceCheck(account, activeRegions, managedServiceChecks::idleSageMakerEndpoints,
+                        SageMakerClient.SERVICE_METADATA_ID, "Idle SageMaker Endpoints"),
+                managedServiceCheck(account, activeRegions, managedServiceChecks::idleMskClusters,
+                        KafkaClient.SERVICE_METADATA_ID, "Idle MSK Clusters"),
+                managedServiceCheck(account, activeRegions, managedServiceChecks::idleDocumentDbClusters,
+                        DocDbClient.SERVICE_METADATA_ID, "Idle DocumentDB Clusters"),
+                managedServiceCheck(account, activeRegions, managedServiceChecks::idleNeptuneClusters,
+                        NeptuneClient.SERVICE_METADATA_ID, "Idle Neptune Clusters"),
+                managedServiceCheck(account, activeRegions, managedServiceChecks::idleMemoryDbClusters,
+                        MemoryDbClient.SERVICE_METADATA_ID, "Idle MemoryDB Clusters"),
+                managedServiceCheck(account, activeRegions, managedServiceChecks::idleEmrClusters,
+                        EmrClient.SERVICE_METADATA_ID, "Idle EMR Clusters"),
+                managedServiceCheck(account, activeRegions, managedServiceChecks::unusedCapacityReservations,
+                        Ec2Client.SERVICE_METADATA_ID, "Unused Capacity Reservations"),
+                managedServiceCheck(account, activeRegions, managedServiceChecks::idleResolverEndpoints,
+                        Route53ResolverClient.SERVICE_METADATA_ID, "Idle Route 53 Resolver Endpoints"),
+                managedServiceCheck(account, activeRegions, managedServiceChecks::idleNetworkFirewalls,
+                        NetworkFirewallClient.SERVICE_METADATA_ID, "Idle Network Firewalls"),
+                managedServiceCheck(account, activeRegions, managedServiceChecks::idleClassicLoadBalancers,
+                        ElasticLoadBalancingClient.SERVICE_METADATA_ID, "Idle Classic Load Balancers"),
+                managedServiceCheck(account, activeRegions, managedServiceChecks::idleInterfaceVpcEndpoints,
+                        Ec2Client.SERVICE_METADATA_ID, "Idle Interface VPC Endpoints"),
+                managedServiceCheck(account, activeRegions, managedServiceChecks::idleTransitGatewayAttachments,
+                        Ec2Client.SERVICE_METADATA_ID, "Idle Transit Gateway Attachments"));
         } finally {
             CURRENT_WASTE_SCAN.remove();
         }
@@ -1042,6 +1084,26 @@ public class OptimizationService {
                             account.getAwsAccountId());
                     return allWasted;
                 }, wasteScanExecutor);
+    }
+
+    /** One {@link ManagedServiceWasteChecks} check, run in every active region like the others. */
+    private CompletableFuture<List<DashboardData.WastedResource>> managedServiceCheck(CloudAccount account,
+            List<DashboardData.RegionStatus> activeRegions,
+            java.util.function.BiFunction<CloudAccount, String, List<DashboardData.WastedResource>> check,
+            String sdkServiceId, String serviceName) {
+        return fetchAllRegionalResources(account, activeRegions, regionId -> {
+            try {
+                return check.apply(account, regionId);
+            } catch (software.amazon.awssdk.core.exception.SdkClientException e) {
+                if (ManagedServiceWasteChecks.notOfferedInRegion(e, sdkServiceId, regionId)) {
+                    // MemoryDB, for one, has no endpoint in Hyderabad, the UAE and other newer regions:
+                    // nothing can run there, which is not a failed check.
+                    logger.debug("{}: service not offered in {}", serviceName, regionId);
+                    return List.<DashboardData.WastedResource>of();
+                }
+                throw e;
+            }
+        }, serviceName);
     }
 
     /**
@@ -1197,6 +1259,9 @@ public class OptimizationService {
             List<software.amazon.awssdk.services.rds.model.DBInstance> instances = rds.describeDBInstancesPaginator()
                     .dbInstances().stream()
                     .filter(db -> "available".equalsIgnoreCase(db.dbInstanceStatus()))
+                    // The RDS API also lists DocumentDB and Neptune instances. They publish no
+                    // AWS/RDS metrics and have no RDS price, and their own checks report them by cluster.
+                    .filter(db -> !ManagedServiceWasteChecks.isDocDbOrNeptuneEngine(db.engine()))
                     // A database younger than the window has not had the chance to take
                     // connections. One created two days ago read as idle for the whole month
                     // and was reported at its full instance price.
@@ -1721,7 +1786,10 @@ public class OptimizationService {
             CloudWatchClient cw = awsClientProvider.getCloudWatchClient(account, regionId);
             List<Instance> instances = ec2
                     .describeInstancesPaginator(r -> r.filters(f -> f.name("instance-state-name").values("running")))
-                    .reservations().stream().flatMap(r -> r.instances().stream()).collect(Collectors.toList());
+                    .reservations().stream().flatMap(r -> r.instances().stream())
+                    // An EMR node is the EMR cluster's cost, which the idle EMR check reports.
+                    .filter(i -> !isEmrNode(i))
+                    .collect(Collectors.toList());
             if (instances.isEmpty())
                 return List.of();
 
@@ -1957,7 +2025,7 @@ public class OptimizationService {
         return noDatapoints(first) && noDatapoints(second);
     }
 
-    private Map<String, List<Double>> batchGetMetrics(CloudWatchClient cw, List<MetricDataQuery> queries,
+    static Map<String, List<Double>> batchGetMetrics(CloudWatchClient cw, List<MetricDataQuery> queries,
             Instant start, Instant end) {
         Map<String, List<Double>> results = new HashMap<>();
         for (int i = 0; i < queries.size(); i += METRIC_QUERY_BATCH_SIZE) {
@@ -2006,6 +2074,14 @@ public class OptimizationService {
      * {@link PricingService#PRICE_UNAVAILABLE} when any part of it has no price.
      */
     /** A Spot instance is billed at the Spot price, so its list price is not what it costs. */
+    /** Tag EMR puts on every instance of a cluster, valued with the cluster's id. */
+    static final String EMR_CLUSTER_TAG = "aws:elasticmapreduce:job-flow-id";
+
+    /** Whether this instance is a node of an EMR cluster (see {@link #EMR_CLUSTER_TAG}). */
+    static boolean isEmrNode(Instance instance) {
+        return instance.hasTags() && instance.tags().stream().anyMatch(t -> EMR_CLUSTER_TAG.equals(t.key()));
+    }
+
     private static boolean isSpot(Instance instance) {
         return instance.instanceLifecycle() == software.amazon.awssdk.services.ec2.model.InstanceLifecycleType.SPOT;
     }
@@ -2073,7 +2149,7 @@ public class OptimizationService {
     }
 
     /** Standard explanation appended to a finding whose cost could not be priced. */
-    private static final String UNPRICED_SUFFIX =
+    static final String UNPRICED_SUFFIX =
             " — monthly cost could not be priced from the AWS Price List, so this resource is "
             + "excluded from savings totals";
 
@@ -2090,7 +2166,7 @@ public class OptimizationService {
      * spend. It now arrives as {@link PricingService#PRICE_UNAVAILABLE}, and this is where that
      * becomes an honest "unknown" rather than a confident "$0".
      */
-    private static DashboardData.WastedResource wasteWithRate(String resourceId, String resourceName,
+    static DashboardData.WastedResource wasteWithRate(String resourceId, String resourceName,
             String resourceType, String region, double rate, double monthlyCost, String reason) {
         return PricingService.isPriceAvailable(rate)
                 ? new DashboardData.WastedResource(resourceId, resourceName, resourceType, region,
@@ -2570,6 +2646,9 @@ public class OptimizationService {
                             .name("instance-state-name").values("running").build()))
                     .reservations().stream()
                     .flatMap(res -> res.instances().stream())
+                    // EMR sizes its own nodes from the cluster's configuration; resizing one by hand
+                    // is not how an EMR cluster is changed, and its cost is the EMR check's.
+                    .filter(i -> !isEmrNode(i))
                     .filter(i -> {
                         String t = i.instanceTypeAsString();
                         return t.contains("xlarge") || t.endsWith("2xlarge") || t.endsWith("4xlarge")

@@ -1,0 +1,658 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "component": "Cluster-Reserved",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Cluster",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "up to 10 gbps",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "N/A",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Cluster-Reserved",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Cluster:ml.m5.large-Reserved",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "2VDXVMM23S8DKGQ7"
+  },
+  "terms": {
+   "OnDemand": {
+    "2VDXVMM23S8DKGQ7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2VDXVMM23S8DKGQ7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.128 per Hrs for uster:ml.m5.large-Reserved in Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1280000000"
+       },
+       "rateCode": "2VDXVMM23S8DKGQ7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "2VDXVMM23S8DKGQ7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "studio-codeeditor",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "None",
+    "platoinstancename": "m5",
+    "platoinstancetype": "studio-codeeditor",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Studio:CodeEditor-ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "3WMATKTHK2ECFFPH"
+  },
+  "terms": {
+   "OnDemand": {
+    "3WMATKTHK2ECFFPH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3WMATKTHK2ECFFPH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.128 per CodeEditor ml.m5.large hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1280000000"
+       },
+       "rateCode": "3WMATKTHK2ECFFPH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "3WMATKTHK2ECFFPH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "component": "Cluster",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Cluster",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "up to 10 gbps",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "N/A",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Cluster",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Cluster:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "48NV4UEPMZ595PBM"
+  },
+  "terms": {
+   "OnDemand": {
+    "48NV4UEPMZ595PBM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "48NV4UEPMZ595PBM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.128 per Hrs for uster:ml.m5.large in Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1280000000"
+       },
+       "rateCode": "48NV4UEPMZ595PBM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "48NV4UEPMZ595PBM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "Hosting",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Hosting",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "None",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Hosting",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Host:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "4XAQWAD32MNKGFWZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "4XAQWAD32MNKGFWZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4XAQWAD32MNKGFWZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.128 per Hosting ml.m5.large hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1280000000"
+       },
+       "rateCode": "4XAQWAD32MNKGFWZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "4XAQWAD32MNKGFWZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "Processing",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Processing",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "None",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Processing",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Processing:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "8AXR66ZFFN2VRNCZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "8AXR66ZFFN2VRNCZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8AXR66ZFFN2VRNCZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.128 per Processing ml.m5.large hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1280000000"
+       },
+       "rateCode": "8AXR66ZFFN2VRNCZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "8AXR66ZFFN2VRNCZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "RStudio:RSessionGateway",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-RSessionGateway",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "N/A",
+    "platoinstancename": "m5",
+    "platoinstancetype": "RStudio:RSessionGateway",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-RStudio:RSessionGateway-ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "933KAYBF82HTT6UX"
+  },
+  "terms": {
+   "OnDemand": {
+    "933KAYBF82HTT6UX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "933KAYBF82HTT6UX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.128 per RStudio:RSessionGateway ml.m5.large hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1280000000"
+       },
+       "rateCode": "933KAYBF82HTT6UX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "933KAYBF82HTT6UX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "Studio-Notebook",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Notebook",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "N/A",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "None",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Notebook",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Studio:KernelGateway-ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "BBSH62YT2QPZSUKY"
+  },
+  "terms": {
+   "OnDemand": {
+    "BBSH62YT2QPZSUKY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BBSH62YT2QPZSUKY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.128 per Studio-Notebook ml.m5.large hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1280000000"
+       },
+       "rateCode": "BBSH62YT2QPZSUKY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "BBSH62YT2QPZSUKY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "RStudio:RSession",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-RSession",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "N/A",
+    "platoinstancename": "m5",
+    "platoinstancetype": "RStudio:RSession",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-RStudio:RSession-ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "D9M5ECF2PDVA7NMP"
+  },
+  "terms": {
+   "OnDemand": {
+    "D9M5ECF2PDVA7NMP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "D9M5ECF2PDVA7NMP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.128 per RStudio:RSession ml.m5.large hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1280000000"
+       },
+       "rateCode": "D9M5ECF2PDVA7NMP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "D9M5ECF2PDVA7NMP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "AsyncInf",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-AsyncInf",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "N/A",
+    "platoinstancename": "m5",
+    "platoinstancetype": "AsyncInf",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-AsyncInf:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "E9UENCQXDMCPY258"
+  },
+  "terms": {
+   "OnDemand": {
+    "E9UENCQXDMCPY258.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "E9UENCQXDMCPY258.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.128 per AsyncInf ml.m5.large hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1280000000"
+       },
+       "rateCode": "E9UENCQXDMCPY258.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "E9UENCQXDMCPY258",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "studio-jupyterlab",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "None",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Studio-JupyterLab",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Studio:JupyterLab-ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "FVRQY6F8D9NKKV9Z"
+  },
+  "terms": {
+   "OnDemand": {
+    "FVRQY6F8D9NKKV9Z.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FVRQY6F8D9NKKV9Z.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.128 per JupyterLab ml.m5.large hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1280000000"
+       },
+       "rateCode": "FVRQY6F8D9NKKV9Z.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "FVRQY6F8D9NKKV9Z",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "BatchTransform",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-BatchTransform",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "None",
+    "platoinstancename": "m5",
+    "platoinstancetype": "BatchTransform",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Tsform:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "GZ2UR7ZVYRY395V4"
+  },
+  "terms": {
+   "OnDemand": {
+    "GZ2UR7ZVYRY395V4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GZ2UR7ZVYRY395V4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.128 per BatchTransform Job ml.m5.large hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1280000000"
+       },
+       "rateCode": "GZ2UR7ZVYRY395V4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "GZ2UR7ZVYRY395V4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "Training",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Training",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "None",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Training",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Train:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "X3PM3ZW6GJHGZNM6"
+  },
+  "terms": {
+   "OnDemand": {
+    "X3PM3ZW6GJHGZNM6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "X3PM3ZW6GJHGZNM6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.128 per Training ml.m5.large hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1280000000"
+       },
+       "rateCode": "X3PM3ZW6GJHGZNM6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "X3PM3ZW6GJHGZNM6",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

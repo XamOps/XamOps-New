@@ -1,0 +1,111 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "Up to 3.1 GHz",
+    "currentGeneration": "Yes",
+    "databaseEngine": "Amazon Neptune",
+    "dedicatedEbsThroughput": "Up to 3500 Mbps",
+    "deploymentOption": "Multi-AZ",
+    "engineCode": "22",
+    "enhancedNetworkingSupported": "Yes",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "db.r5.large",
+    "licenseModel": "License included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "16 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateDBInstance:0022",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonNeptune",
+    "servicename": "Amazon Neptune",
+    "storage": "EBS Only",
+    "usagetype": "InstanceUsage:db.r5.large",
+    "vcpu": "2",
+    "volumeType": "Standard"
+   },
+   "productFamily": "Database Instance",
+   "sku": "77XZSBWY6ZNKFUCD"
+  },
+  "terms": {
+   "OnDemand": {
+    "77XZSBWY6ZNKFUCD.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "77XZSBWY6ZNKFUCD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.348 per instance hour (or partial hour) running Amazon Neptune",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3480000000"
+       },
+       "rateCode": "77XZSBWY6ZNKFUCD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "77XZSBWY6ZNKFUCD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "databaseEngine": "Amazon Neptune",
+    "deploymentOption": "Multi-AZ",
+    "engineCode": "22",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "db.r5.large",
+    "licenseModel": "License included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "16 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "5.2",
+    "operation": "CreateDBInstance:0022",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonNeptune",
+    "servicename": "Amazon Neptune",
+    "storage": "EBS Only",
+    "usagetype": "InstanceUsageIOOptimized:db.r5.large",
+    "vcpu": "2",
+    "volumeType": "I/O Optimized"
+   },
+   "productFamily": "Database Instance",
+   "sku": "PRDQGVFF9M7ADGZU"
+  },
+  "terms": {
+   "OnDemand": {
+    "PRDQGVFF9M7ADGZU.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PRDQGVFF9M7ADGZU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.469 per instance hours (or partial hour) for InstanceUsageIOOptimized in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.4690000000"
+       },
+       "rateCode": "PRDQGVFF9M7ADGZU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PRDQGVFF9M7ADGZU",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

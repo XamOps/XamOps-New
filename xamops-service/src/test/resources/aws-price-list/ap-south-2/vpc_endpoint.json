@@ -1,0 +1,352 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Tunnel",
+    "group": "VpcResources",
+    "groupDescription": "Hourly charge to access CIDR resources through Tunnel endpoint",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "VpcResourceConsumer",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS5-VpcEndpoint-Tunnel-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "5B7X9DK5H9Z7JP6N"
+  },
+  "terms": {
+   "OnDemand": {
+    "5B7X9DK5H9Z7JP6N.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5B7X9DK5H9Z7JP6N.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.026 - Hourly charge to access CIDR resources through Tunnel endpoint",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0260000000"
+       },
+       "rateCode": "5B7X9DK5H9Z7JP6N.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "5B7X9DK5H9Z7JP6N",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Gateway Load Balancer Endpoint",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Charge for per GB data processed by AWS Gateway Load Balancer VPC Endpoint",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS5-VpcEndpoint-GWLBE-Bytes"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "6Y5EJETTCSVE84HF"
+  },
+  "terms": {
+   "OnDemand": {
+    "6Y5EJETTCSVE84HF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6Y5EJETTCSVE84HF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD0.0035 per GB for VpcEndpoint-GWLBE-Bytes:VpcEndpoint in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0035000000"
+       },
+       "rateCode": "6Y5EJETTCSVE84HF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "6Y5EJETTCSVE84HF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "PrivateLink",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Hourly charge for VPC Endpoints",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS5-VpcEndpoint-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "96FH5KPV4A3UZ8MP"
+  },
+  "terms": {
+   "OnDemand": {
+    "96FH5KPV4A3UZ8MP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "96FH5KPV4A3UZ8MP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.013 per VPC Endpoint Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0130000000"
+       },
+       "rateCode": "96FH5KPV4A3UZ8MP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "96FH5KPV4A3UZ8MP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Resource",
+    "group": "VpcResources",
+    "groupDescription": "Hourly charge to access ODB Network Resource through Resource-endpoint",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "VpcResourceConsumer",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS5-VpcEndpoint-ODB-Resource-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "A8T23WY5TYM49MQF"
+  },
+  "terms": {
+   "OnDemand": {
+    "A8T23WY5TYM49MQF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "A8T23WY5TYM49MQF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.026 - Hourly charge to access ODB Network Resource through Resource-endpoint",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0260000000"
+       },
+       "rateCode": "A8T23WY5TYM49MQF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "A8T23WY5TYM49MQF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Gateway Load Balancer Endpoint",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Hourly charge for AWS Gateway Load Balancer VPC Endpoint",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS5-VpcEndpoint-GWLBE-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "E82GXVM76SC2YYK5"
+  },
+  "terms": {
+   "OnDemand": {
+    "E82GXVM76SC2YYK5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "E82GXVM76SC2YYK5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD0.013 per Hrs for VpcEndpoint-GWLBE-Hours:VpcEndpoint in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0130000000"
+       },
+       "rateCode": "E82GXVM76SC2YYK5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "E82GXVM76SC2YYK5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Endpoint Service",
+    "group": "VPCE:VPCEnpoint",
+    "groupDescription": "Charge per hour per active remote region for a VPCE service",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS5-VpcEndpoint-Service-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "GYZ473C92HA6J477"
+  },
+  "terms": {
+   "OnDemand": {
+    "GYZ473C92HA6J477.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GYZ473C92HA6J477.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per hour per active remote region for a VPCE service",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "GYZ473C92HA6J477.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "GYZ473C92HA6J477",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Resource",
+    "group": "VpcResources",
+    "groupDescription": "Hourly charge to access VPC Resource through Resource-endpoint",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "VpcResourceConsumer",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS5-VpcEndpoint-Resource-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "QU8ZC675G9PFDMAY"
+  },
+  "terms": {
+   "OnDemand": {
+    "QU8ZC675G9PFDMAY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QU8ZC675G9PFDMAY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.026 per hour per VPC resource for VPC endpoint of type 'resource' in  Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0260000000"
+       },
+       "rateCode": "QU8ZC675G9PFDMAY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "QU8ZC675G9PFDMAY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "PrivateLink",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Charge for per GB data processed by VPC Endpoints",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS5-VpcEndpoint-Bytes"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "XNGS3HEUKQGJAVTB"
+  },
+  "terms": {
+   "OnDemand": {
+    "XNGS3HEUKQGJAVTB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XNGS3HEUKQGJAVTB.JRTCKXETXF.D7RZ6WCPVW": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per GB for upto 1 PB monthly data processed by VPC Endpoints",
+       "endRange": "1048576",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "XNGS3HEUKQGJAVTB.JRTCKXETXF.D7RZ6WCPVW",
+       "unit": "GB"
+      },
+      "XNGS3HEUKQGJAVTB.JRTCKXETXF.RBMR72YW69": {
+       "appliesTo": [],
+       "beginRange": "1048576",
+       "description": "$0.006 per GB for more than 1 PB and less than 5 PB monthly data processed by VPC Endpoints",
+       "endRange": "5242880",
+       "pricePerUnit": {
+        "USD": "0.0060000000"
+       },
+       "rateCode": "XNGS3HEUKQGJAVTB.JRTCKXETXF.RBMR72YW69",
+       "unit": "GB"
+      },
+      "XNGS3HEUKQGJAVTB.JRTCKXETXF.SW9U2ZKBYX": {
+       "appliesTo": [],
+       "beginRange": "5242880",
+       "description": "$0.004 per GB for more than 5 PB monthly data processed by VPC Endpoints",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0040000000"
+       },
+       "rateCode": "XNGS3HEUKQGJAVTB.JRTCKXETXF.SW9U2ZKBYX",
+       "unit": "GB"
+      }
+     },
+     "sku": "XNGS3HEUKQGJAVTB",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,94 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "engine": "Redis",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "db.r6g.large",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "13.07",
+    "networkPerformance": "Up to 10",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateCluster",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonMemoryDB",
+    "servicename": "Amazon MemoryDB",
+    "usagetype": "USE1-NodeUsage:db.r6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Amazon MemoryDB",
+   "sku": "3TWAJHFHDN6G93TV"
+  },
+  "terms": {
+   "OnDemand": {
+    "3TWAJHFHDN6G93TV.JRTCKXETXF": {
+     "effectiveDate": "2026-07-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3TWAJHFHDN6G93TV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.309 per Memory optimized r6g.large node hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3090000000"
+       },
+       "rateCode": "3TWAJHFHDN6G93TV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "3TWAJHFHDN6G93TV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "engine": "Valkey",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "db.r6g.large",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "13.07",
+    "networkPerformance": "Up to 10",
+    "normalizationSizeFactor": "2.8",
+    "operation": "CreateCluster",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonMemoryDB",
+    "servicename": "Amazon MemoryDB",
+    "usagetype": "USE1-NodeUsage:db.r6g.large:Valkey",
+    "vcpu": "2"
+   },
+   "productFamily": "Amazon MemoryDB",
+   "sku": "5WM34A7VQWD4G2NK"
+  },
+  "terms": {
+   "OnDemand": {
+    "5WM34A7VQWD4G2NK.JRTCKXETXF": {
+     "effectiveDate": "2026-07-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5WM34A7VQWD4G2NK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.2163 per Memory optimized r6g.large node hour in US East (N. Virginia) running Valkey",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2163000000"
+       },
+       "rateCode": "5WM34A7VQWD4G2NK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "5WM34A7VQWD4G2NK",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

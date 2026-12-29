@@ -1,0 +1,94 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "engine": "Valkey",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "db.r6g.large",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "13.07",
+    "networkPerformance": "Up to 10",
+    "normalizationSizeFactor": "2.8",
+    "operation": "CreateCluster",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonMemoryDB",
+    "servicename": "Amazon MemoryDB",
+    "usagetype": "EU-NodeUsage:db.r6g.large:Valkey",
+    "vcpu": "2"
+   },
+   "productFamily": "Amazon MemoryDB",
+   "sku": "CG6UUEZPKHEMPM39"
+  },
+  "terms": {
+   "OnDemand": {
+    "CG6UUEZPKHEMPM39.JRTCKXETXF": {
+     "effectiveDate": "2026-07-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CG6UUEZPKHEMPM39.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.2408 per Memory optimized r6g.large node hour in EU (Ireland) running Valkey",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2408000000"
+       },
+       "rateCode": "CG6UUEZPKHEMPM39.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CG6UUEZPKHEMPM39",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "engine": "Redis",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "db.r6g.large",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "13.07",
+    "networkPerformance": "Up to 10",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateCluster",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonMemoryDB",
+    "servicename": "Amazon MemoryDB",
+    "usagetype": "EU-NodeUsage:db.r6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Amazon MemoryDB",
+   "sku": "KJPUAJM4MSWUB7WW"
+  },
+  "terms": {
+   "OnDemand": {
+    "KJPUAJM4MSWUB7WW.JRTCKXETXF": {
+     "effectiveDate": "2026-07-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KJPUAJM4MSWUB7WW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.344 per Memory optimized r6g.large node hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3440000000"
+       },
+       "rateCode": "KJPUAJM4MSWUB7WW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "KJPUAJM4MSWUB7WW",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

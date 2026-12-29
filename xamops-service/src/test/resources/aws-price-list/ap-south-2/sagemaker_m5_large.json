@@ -1,0 +1,221 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "Hosting",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Hosting",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "N/A",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Hosting",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS5-Host:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "D596KA9CJYNNFDZA"
+  },
+  "terms": {
+   "OnDemand": {
+    "D596KA9CJYNNFDZA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "D596KA9CJYNNFDZA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.1210 per Hrs for Host:ml.m5.large:RunInstance in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1210000000"
+       },
+       "rateCode": "D596KA9CJYNNFDZA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "D596KA9CJYNNFDZA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "Training",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Training",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "N/A",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Training",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS5-Train:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "D8XFQMWUFCCG5XTH"
+  },
+  "terms": {
+   "OnDemand": {
+    "D8XFQMWUFCCG5XTH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "D8XFQMWUFCCG5XTH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.1210 per Hrs for Train:ml.m5.large:RunInstance in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1210000000"
+       },
+       "rateCode": "D8XFQMWUFCCG5XTH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "D8XFQMWUFCCG5XTH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "Cluster",
+    "computeType": "Standard Instances",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Cluster",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "None",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Cluster",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS5-Cluster:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "R9N4EK6VFQN58Z99"
+  },
+  "terms": {
+   "OnDemand": {
+    "R9N4EK6VFQN58Z99.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "R9N4EK6VFQN58Z99.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.121 per hour for Cluster ml.m5.large in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1210000000"
+       },
+       "rateCode": "R9N4EK6VFQN58Z99.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "R9N4EK6VFQN58Z99",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "Processing",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Processing",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "N/A",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Processing",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS5-Processing:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "SNGFCKHNWF57U5EC"
+  },
+  "terms": {
+   "OnDemand": {
+    "SNGFCKHNWF57U5EC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SNGFCKHNWF57U5EC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.1210 per Hrs for Processing:ml.m5.large:RunInstance in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1210000000"
+       },
+       "rateCode": "SNGFCKHNWF57U5EC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "SNGFCKHNWF57U5EC",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

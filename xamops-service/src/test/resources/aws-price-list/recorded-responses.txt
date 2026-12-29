@@ -4,3 +4,11 @@ fields the price selector reads (product sku, productFamily, attributes and the 
 
 The calls used broader filters than the catalog's own queries, so a test applies each query's filters to
 these products the way GetProducts does (see FixturePriceListSource).
+
+The Tier 1 waste checks' prices (Redshift, OpenSearch, SageMaker hosting, MSK, DocumentDB, Neptune, MemoryDB,
+the EMR fee, unused Capacity Reservations, Route 53 Resolver endpoints, Network Firewall, interface VPC
+endpoints and Transit Gateway VPC attachments) were recorded the same way, on the same day, in the files
+named after those services. Their filters keep the look-alike products a query must not select: OpenSearch
+extended support, SageMaker training and notebook hours, the EC2 capacity-reservation rows, Network Firewall
+secondary and internet-gateway endpoints, and the other VPC endpoint and Transit Gateway attachment types.
+MemoryDB has no products in Hyderabad.
