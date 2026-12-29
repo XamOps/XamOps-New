@@ -38,6 +38,8 @@ public class NotificationRouter {
     private AlertRecipientService recipients;
     /** Sends chat and webhook messages off the caller's thread; absent in unit tests, which then send inline. */
     private NotificationDispatcher dispatcher;
+    /** Adds the "Recent change" line to FIRED chat alerts; absent when XamPulse is off and in most unit tests. */
+    private RecentChangeLookup recentChanges;
 
     public NotificationRouter(ChannelService channels) {
         this.channels = channels;
@@ -51,6 +53,11 @@ public class NotificationRouter {
     @Autowired(required = false)
     public void setDispatcher(NotificationDispatcher dispatcher) {
         this.dispatcher = dispatcher;
+    }
+
+    @Autowired(required = false)
+    public void setRecentChanges(RecentChangeLookup recentChanges) {
+        this.recentChanges = recentChanges;
     }
 
     /** Sends to channelIds as they are, email channels included (the archive alerts, which nobody picks recipients for). */
@@ -91,6 +98,7 @@ public class NotificationRouter {
             }
             lastSent.put(key, now);
         }
+        n = withChange(accountId, n, now);
         int ok = 0;
         int bad = 0;
         // Looked up once, at the first email channel: who a rule without recipients of its own emails instead.
@@ -215,12 +223,29 @@ public class NotificationRouter {
             if (kind == null || cfg == null) {
                 return new Result(Status.FAILED, 0, 1);
             }
-            channels.sender(kind).send(cfg, n);
+            channels.sender(kind).send(cfg, withChange(accountId, n, Instant.now()));
             return new Result(Status.SENT, 1, 0);
         } catch (Exception e) {
             log.warn("XamPulse predefined notification failed incident={} channel={} reason={}",
                     n.incidentId(), channelId, e.getClass().getSimpleName());
             return new Result(Status.FAILED, 0, 1);
+        }
+    }
+
+    /**
+     * A FIRED alert of the routed account with its "Recent change" line, when the lookup has one. Any other kind, a
+     * notification of another account, or a failed lookup is sent as it is.
+     */
+    private Notification withChange(Long accountId, Notification n, Instant now) {
+        if (recentChanges == null || !"FIRED".equals(n.kind()) || accountId == null || !accountId.equals(n.accountId())) {
+            return n;
+        }
+        try {
+            return recentChanges.lineFor(accountId, n.instanceId(), n.at() != null ? n.at() : now)
+                    .map(n::withRecentChange).orElse(n);
+        } catch (RuntimeException e) {
+            log.warn("XamPulse recent change line skipped reason={}", e.getClass().getSimpleName());
+            return n;
         }
     }
 

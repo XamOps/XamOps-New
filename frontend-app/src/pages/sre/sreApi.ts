@@ -68,6 +68,46 @@ export const investigateAgain = (id: string) =>
     body: '{}',
   });
 
+/** One stored deploy or change ranked against an incident (XamPulse GET /alerts/incidents/{id}/changes). */
+export interface SreRankedChange {
+  changeId: string;
+  ts: string;
+  source: string;
+  category: string;
+  status: string;
+  title: string;
+  service?: string | null;
+  environment?: string | null;
+  version?: string | null;
+  commitSha?: string | null;
+  repo?: string | null;
+  actor?: string | null;
+  region?: string | null;
+  url?: string | null;
+  /** Negative for a change after the first alert. */
+  minutesBefore: number;
+  afterIncidentStarted: boolean;
+  /** Another change landed within 10 minutes, so the two cannot be told apart. */
+  overlapping: boolean;
+  scope: string;
+  score: number;
+  reason: string;
+}
+
+export interface SreIncidentChanges {
+  incidentId: number;
+  accountId: number;
+  firstAlertAt: string;
+  from: string;
+  to: string;
+  considered: number;
+  changes: SreRankedChange[];
+}
+
+/** The top changes before an incident, ranked by time, scope and kind (the incident's own account only). */
+export const fetchIncidentChanges = (id: number | string) =>
+  apiFetchJson<SreIncidentChanges>(`/api/xamops/xampulse/alerts/incidents/${encodeURIComponent(String(id))}/changes`);
+
 /** What a person can do to an incident: XamPulse's incident actions (IncidentService.act), not XamAI's. */
 export type SreIncidentVerb = 'ack' | 'unack' | 'snooze' | 'resolve' | 'comment';
 

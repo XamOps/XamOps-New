@@ -1,6 +1,7 @@
 package com.xammer.cloud.xampulse.service.change;
 
 import com.xammer.cloud.xampulse.controller.XamPulseChangeTokensController;
+import com.xammer.cloud.xampulse.controller.XamPulseIncidentChangesController;
 import com.xammer.cloud.xampulse.controller.agent.XamPulseChangeIngestController;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -21,7 +22,9 @@ class ChangeBeansContextTest {
             "xpChangeIngestController", XamPulseChangeIngestController.class,
             "xpChangeTokensController", XamPulseChangeTokensController.class,
             "xpChangeQueryService", ChangeQueryService.class,
-            "xpChangeRankingService", ChangeRankingService.class);
+            "xpChangeRankingService", ChangeRankingService.class,
+            "xpIncidentChangesController", XamPulseIncidentChangesController.class,
+            "xpRecentChangeLineService", RecentChangeLineService.class);
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(BEANS.values().toArray(Class<?>[]::new));
 

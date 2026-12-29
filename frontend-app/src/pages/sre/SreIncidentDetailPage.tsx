@@ -15,6 +15,7 @@ import { ageText, ec2StatusLines, investigationStatus, nextStep, parseEvidence, 
 import { FoldedTimeline } from './SreTimeline';
 import { SreRemediation } from './SreRemediation';
 import { SreIncidentKnowledge, useIncidentKnowledge } from './SreIncidentKnowledge';
+import { SreIncidentChanges } from './SreIncidentChanges';
 import { RESPOND_INCIDENTS_TITLE } from '../../constants/xampulseNav';
 
 const POLL_MS = 5_000;
@@ -162,6 +163,7 @@ const SreIncidentDetailPage: React.FC = () => {
           ))}
         </ol>
         <SreIncidentKnowledge knowledge={knowledge} resolved={resolved} />
+        <SreIncidentChanges incidentId={incident.id} />
 
         {/* Signals span the full width above; the investigation and the timeline sit side by side below it. */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
