@@ -68,7 +68,7 @@ public class RecentChangeLineService implements RecentChangeLookup {
         }
         try {
             List<String> hosts = instanceId != null && Notification.isInstanceId(instanceId) ? List.of(instanceId) : List.of();
-            List<RankedChange> ranked = ranking.rankForAccount(accountId, hosts, firstAlertAt, Instant.now(), null, CANDIDATES).changes();
+            List<RankedChange> ranked = ranking.rankForAccount(accountId, hosts, firstAlertAt, Instant.now(), null, CANDIDATES, true).changes();
             Optional<String> line = ranked.stream()
                     .filter(r -> !r.afterIncidentStarted() && r.score() >= minScore)
                     .findFirst()

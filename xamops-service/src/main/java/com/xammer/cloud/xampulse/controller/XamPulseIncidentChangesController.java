@@ -46,7 +46,8 @@ public class XamPulseIncidentChangesController {
         ChangeRankingService.IncidentChanges ranked = ranking.rankForAccount(incident.accountId(), hosts,
                 incident.openedAt(), Instant.now(), incident.id(), LIMIT);
         return new XpIncidentChanges(incident.id(), incident.accountId(), ranked.firstAlertAt(), ranked.from(), ranked.to(),
-                ranked.considered(), ranked.changes().stream().map(XamPulseIncidentChangesController::dto).toList());
+                ranked.considered(), ranked.changes().stream().map(XamPulseIncidentChangesController::dto).toList(),
+                ranked.notes());
     }
 
     private static XpRankedChange dto(RankedChange r) {

@@ -43,6 +43,10 @@ import java.util.Set;
  * <p>The account is only ever the argument, taken by the caller from a stored incident or a routed alert; every
  * ClickHouse read is scoped to it through {@link QueryScopeFactory#forStoredIncident}. A lookup that fails only lowers
  * the placement or the history factor: it never fails the ranking.
+ *
+ * <p>When on-demand change sources are wired ({@link ChangeSourceReader}: AWS CloudTrail), their changes for the same
+ * account, window and the hosts' regions are merged with the stored ones (one per change id) before ranking, with the
+ * same weights. What they could not read comes back as {@link IncidentChanges#notes()}, never as a failure.
  */
 @Service("xpChangeRankingService")
 @ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
@@ -55,6 +59,8 @@ public class ChangeRankingService {
     static final Duration HISTORY = Duration.ofDays(30);
     static final int HISTORY_INCIDENTS = 200;
     private static final String ASG_ARN_PART = "autoScalingGroupName/";
+    /** Most regions an on-demand lookup reads (the hosts' regions first). */
+    static final int MAX_LOOKUP_REGIONS = 3;
 
     /**
      * The ranked changes for one incident.
@@ -62,8 +68,17 @@ public class ChangeRankingService {
      * @param from       start of the window read (first alert minus the lookback)
      * @param to         end of the window read (first alert plus 5 min, at most now)
      * @param considered changes read in the window before ranking
+     * @param notes      changes that could not be read, e.g. "AWS changes could not be read: ..." (empty when none)
      */
-    public record IncidentChanges(Instant firstAlertAt, Instant from, Instant to, int considered, List<RankedChange> changes) {}
+    public record IncidentChanges(Instant firstAlertAt, Instant from, Instant to, int considered, List<RankedChange> changes,
+                                  List<String> notes) {
+        public IncidentChanges {
+            notes = notes == null ? List.of() : List.copyOf(notes);
+        }
+        public IncidentChanges(Instant firstAlertAt, Instant from, Instant to, int considered, List<RankedChange> changes) {
+            this(firstAlertAt, from, to, considered, changes, List.of());
+        }
+    }
 
     private final ChangeQueryService changes;
     private final WhatChangedService ranker;
@@ -74,6 +89,7 @@ public class ChangeRankingService {
     private final Duration lookback;
     private final TenantScopedQueryBuilder builder = new TenantScopedQueryBuilder();
     private TopologyService topology;
+    private ChangeSourceReader live;
 
     public ChangeRankingService(ChangeQueryService changes, WhatChangedService ranker, QueryScopeFactory scopes,
                                 ClickHouseExecutor executor, XpAgentRepository agents, XpIncidentRepository incidents,
@@ -92,6 +108,10 @@ public class ChangeRankingService {
         this.topology = topology;
     }
 
+    @Autowired(required = false)
+    public void setLiveChanges(ChangeSourceReader live) {
+        this.live = live;
+    }
     public Duration lookback() {
         return lookback;
     }
@@ -105,6 +125,15 @@ public class ChangeRankingService {
      */
     public IncidentChanges rankForAccount(Long accountId, List<String> hosts, Instant firstAlertAt, Instant now,
                                           Long excludeIncidentId, int limit) {
+        return rankForAccount(accountId, hosts, firstAlertAt, now, excludeIncidentId, limit, false);
+    }
+    /**
+     * As {@link #rankForAccount(Long, List, Instant, Instant, Long, int)}; {@code forAlert} waits only briefly for the
+     * on-demand sources (a chat alert must not be held back), and a lookup still running then fills the cache for the
+     * next caller.
+     */
+    public IncidentChanges rankForAccount(Long accountId, List<String> hosts, Instant firstAlertAt, Instant now,
+                                          Long excludeIncidentId, int limit, boolean forAlert) {
         Instant from = firstAlertAt.minus(lookback);
         Instant to = firstAlertAt.plus(WhatChangedService.AFTER_FIRST_ALERT);
         if (now != null && now.isBefore(to)) {
@@ -119,10 +148,77 @@ public class ChangeRankingService {
         if (hosts != null) {
             hosts.stream().filter(h -> h != null && !h.isBlank()).forEach(hostSet::add);
         }
+        List<String> notes = List.of();
+        if (live != null) {
+            try {
+                ChangeSourceReader.Outcome o = live.read(accountId, lookupRegions(accountId, hostSet), from,
+                        lookupEnd(firstAlertAt, to), forAlert);
+                candidates = merge(candidates, o.changes(), accountId, from, to);
+                notes = o.notes();
+            } catch (RuntimeException e) {
+                log.warn("XamPulse on-demand changes skipped: {}", e.getClass().getSimpleName());
+            }
+        }
         Mapper mapper = new Mapper(accountId, hostSet, scope);
         History history = new History(accountId, firstAlertAt, excludeIncidentId, candidates);
         List<RankedChange> ranked = ranker.rankChanges(firstAlertAt, lookback, candidates, mapper::place, history::factor, limit);
-        return new IncidentChanges(firstAlertAt, from, to, candidates.size(), ranked);
+        return new IncidentChanges(firstAlertAt, from, to, candidates.size(), ranked, notes);
+    }
+    /**
+     * The end of the on-demand lookup: the ranking window's end rounded up to the minute, so the same incident asks
+     * the same window (and hits the cache) within a minute; once 5 minutes after the first alert have passed it is
+     * fixed.
+     */
+    static Instant lookupEnd(Instant firstAlertAt, Instant to) {
+        Instant cap = firstAlertAt.plus(WhatChangedService.AFTER_FIRST_ALERT);
+        long s = to.getEpochSecond();
+        Instant up = Instant.ofEpochSecond(s % 60 == 0 && to.getNano() == 0 ? s : (s / 60 + 1) * 60);
+        return up.isAfter(cap) ? cap : up;
+    }
+    /** Stored changes plus on-demand ones of the same account in the window, one per change id, newest first. */
+    static List<ChangeEvent> merge(List<ChangeEvent> stored, List<ChangeEvent> found, Long accountId, Instant from, Instant to) {
+        if (found == null || found.isEmpty()) {
+            return stored;
+        }
+        Map<String, ChangeEvent> byId = new java.util.LinkedHashMap<>();
+        for (ChangeEvent c : stored) {
+            byId.putIfAbsent(c.changeId(), c);
+        }
+        for (ChangeEvent c : found) {
+            if (accountId.equals(c.accountId()) && c.ts() != null && !c.ts().isBefore(from) && !c.ts().isAfter(to)) {
+                byId.putIfAbsent(c.changeId(), c);
+            }
+        }
+        List<ChangeEvent> out = new ArrayList<>(byId.values());
+        out.sort(java.util.Comparator.comparing(ChangeEvent::ts).reversed());
+        return out.size() > ChangeQueryService.MAX_CHANGES ? List.copyOf(out.subList(0, ChangeQueryService.MAX_CHANGES)) : out;
+    }
+    /**
+     * The regions to look changes up in: the incident hosts' regions, else the regions the account's agents report
+     * (most hosts first), at most {@link #MAX_LOOKUP_REGIONS}. Empty when none is known (the source then uses its
+     * default region). A failed lookup gives none.
+     */
+    private List<String> lookupRegions(Long accountId, Set<String> hosts) {
+        try {
+            Map<String, Integer> hostRegions = new java.util.LinkedHashMap<>();
+            Map<String, Integer> all = new java.util.LinkedHashMap<>();
+            for (XpAgent a : agents.findByCloudAccountId(accountId)) {
+                if (!accountId.equals(a.getCloudAccountId()) || a.getRegion() == null || a.getRegion().isBlank()) {
+                    continue;
+                }
+                all.merge(a.getRegion(), 1, Integer::sum);
+                if (hosts.contains(a.getInstanceId())) {
+                    hostRegions.merge(a.getRegion(), 1, Integer::sum);
+                }
+            }
+            Map<String, Integer> pick = hostRegions.isEmpty() ? all : hostRegions;
+            return pick.entrySet().stream()
+                    .sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                    .limit(MAX_LOOKUP_REGIONS).map(Map.Entry::getKey).toList();
+        } catch (RuntimeException e) {
+            log.warn("XamPulse change lookup regions failed: {}", e.getClass().getSimpleName());
+            return List.of();
+        }
     }
 
     /** Places changes for one ranking; each lookup runs at most once and a failed one counts as no match. */

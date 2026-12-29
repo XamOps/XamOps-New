@@ -421,6 +421,26 @@ class SreToolsTest {
         assertEquals("Deployed 10 min before the first alert, on the same service", first.path("reason").asText());
     }
     @Test
+    void recentChangesPassesOnWhatCouldNotBeRead() throws Exception {
+        var svc = mock(com.xammer.cloud.xampulse.service.change.ChangeRankingService.class);
+        when(svc.lookback()).thenReturn(Duration.ofMinutes(120));
+        when(svc.rankForAccount(any(), anyList(), any(), any(), any(), org.mockito.ArgumentMatchers.anyInt()))
+                .thenReturn(new com.xammer.cloud.xampulse.service.change.ChangeRankingService.IncidentChanges(
+                        OPENED, OPENED.minusSeconds(7200), OPENED.plusSeconds(300), 0, List.of(),
+                        List.of("AWS changes could not be read: CloudTrail is rate-limiting lookups for this account right now")));
+        tools.setChanges(svc);
+        var node = mapper.readTree(run(tools.forIncident(incident, NOW), "get_recent_changes", Map.of()));
+        assertEquals("AWS changes could not be read: CloudTrail is rate-limiting lookups for this account right now",
+                node.path("missingData").get(0).asText());
+        assertThat(node.path("note").asText()).contains("no recorded changes in this window");
+    }
+    @Test
+    void recentChangesHasNoMissingDataWhenEverythingWasRead() throws Exception {
+        tools.setChanges(changesReturning(1, "t"));
+        var node = mapper.readTree(run(tools.forIncident(incident, NOW), "get_recent_changes", Map.of()));
+        assertFalse(node.has("missingData"));
+    }
+    @Test
     void recentChangesExplainsAnEmptyWindow() throws Exception {
         tools.setChanges(changesReturning(0, "t"));
         String out = run(tools.forIncident(incident, NOW), "get_recent_changes", Map.of());

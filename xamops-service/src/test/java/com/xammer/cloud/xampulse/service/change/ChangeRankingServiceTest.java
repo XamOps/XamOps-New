@@ -312,4 +312,126 @@ class ChangeRankingServiceTest {
         assertThat(out.changes()).extracting(r -> r.change().changeId()).containsExactly("c0", "c1", "c2", "c3", "c4");
         assertThat(out.changes()).allSatisfy(r -> assertThat(r.change().accountId()).isEqualTo(ACCOUNT));
     }
+    // ------------------------------------------------- on-demand changes (CloudTrail through ChangeSourceReader)
+    private static com.xammer.cloud.xampulse.dto.ChangeEvent trail(String id, long account, Instant ts, String category,
+                                                                   String region, String... resources) {
+        return new com.xammer.cloud.xampulse.dto.ChangeEvent(id, account, ts, "CLOUDTRAIL", category, "SUCCEEDED", "trail " + id,
+                null, null, null, null, null, "arn:aws:iam::123456789012:user/alice", region, List.of(resources), null, "");
+    }
+    private ChangeSourceReader reader(ChangeSourceReader.Outcome outcome) {
+        ChangeSourceReader r = mock(ChangeSourceReader.class);
+        when(r.read(any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(outcome);
+        svc.setLiveChanges(r);
+        return r;
+    }
+    @Test
+    void cloudTrailChangesAreMergedWithStoredOnesAndRankedWithTheSameWeights() {
+        change("deploy-1", minutesBefore(30), "DEPLOY", "checkout", "us-east-1");
+        reader(new ChangeSourceReader.Outcome(List.of(
+                trail("ev-sg", ACCOUNT, minutesBefore(10), "NETWORK", "us-east-1", "sg-1", "i-1"),
+                trail("deploy-1", ACCOUNT, minutesBefore(30), "DEPLOY", "us-east-1")), List.of()));
+        ChangeRankingService.IncidentChanges out = svc.rankForAccount(ACCOUNT, List.of("i-1"), T, NOW, 99L, 5);
+        assertThat(out.considered()).isEqualTo(2);
+        assertThat(out.notes()).isEmpty();
+        RankedChange sg = out.changes().stream().filter(r -> r.change().changeId().equals("ev-sg")).findFirst().orElseThrow();
+        assertThat(sg.scope()).isEqualTo("HOST");
+        assertThat(sg.change().source()).isEqualTo("CLOUDTRAIL");
+        assertThat(out.changes().getFirst().change().changeId()).isEqualTo("ev-sg");
+        // The same change stored in xp_changes scores the same: CloudTrail changes take part with the same weights.
+        svc.setLiveChanges(null);
+        changeRows.clear();
+        change("ev-sg", minutesBefore(10), "NETWORK", "", "us-east-1", "sg-1", "i-1");
+        RankedChange stored = svc.rankForAccount(ACCOUNT, List.of("i-1"), T, NOW, 99L, 5).changes().getFirst();
+        assertThat(sg.score()).isCloseTo(stored.score(), within(1e-9));
+        assertThat(stored.scope()).isEqualTo("HOST");
+    }
+    @Test
+    void theStoredCopyOfALookedUpChangeWins() {
+        change("deploy-1", minutesBefore(30), "DEPLOY", "checkout", "us-east-1");
+        reader(new ChangeSourceReader.Outcome(List.of(trail("deploy-1", ACCOUNT, minutesBefore(30), "DEPLOY", "us-east-1")), List.of()));
+        ChangeRankingService.IncidentChanges out = svc.rankForAccount(ACCOUNT, List.of("i-1"), T, NOW, 99L, 5);
+        assertThat(out.considered()).isEqualTo(1);
+        // The stored copy wins over the looked-up one with the same id.
+        assertThat(out.changes()).filteredOn(r -> r.change().changeId().equals("deploy-1")).singleElement()
+                .satisfies(r -> assertThat(r.change().source()).isEqualTo("DEPLOY_API"));
+    }
+    @Test
+    void theLookupAsksForTheIncidentsAccountHostRegionsAndWindow() {
+        ChangeSourceReader r = reader(ChangeSourceReader.Outcome.NONE);
+        svc.rankForAccount(ACCOUNT, List.of("i-1"), T, NOW, 99L, 5);
+        verify(r).read(eq(ACCOUNT), eq(List.of("us-east-1")), eq(T.minus(Duration.ofMinutes(120))),
+                eq(T.plus(Duration.ofMinutes(5))), eq(false));
+        svc.rankForAccount(ACCOUNT, List.of("i-1"), T, NOW, null, 5, true);
+        verify(r).read(eq(ACCOUNT), eq(List.of("us-east-1")), any(), any(), eq(true));
+        verify(r, org.mockito.Mockito.never()).read(org.mockito.ArgumentMatchers.longThat(a -> a != ACCOUNT), any(), any(), any(),
+                org.mockito.ArgumentMatchers.anyBoolean());
+    }
+    @Test
+    void withoutHostsTheAccountsAgentRegionsAreLookedUpMostHostsFirst() {
+        List<XpAgent> list = new ArrayList<>();
+        String[][] rows = {{"i-1", "us-east-1"}, {"i-2", "eu-west-1"}, {"i-3", "eu-west-1"}, {"i-4", "ap-south-1"},
+                {"i-5", "ap-south-1"}, {"i-6", "ap-south-1"}, {"i-7", "sa-east-1"}};
+        for (String[] row : rows) {
+            XpAgent a = new XpAgent();
+            a.setCloudAccountId(ACCOUNT);
+            a.setInstanceId(row[0]);
+            a.setRegion(row[1]);
+            list.add(a);
+        }
+        XpAgent foreign = new XpAgent();
+        foreign.setCloudAccountId(8L);
+        foreign.setInstanceId("i-9");
+        foreign.setRegion("me-south-1");
+        list.add(foreign);
+        when(agents.findByCloudAccountId(ACCOUNT)).thenReturn(list);
+        ChangeSourceReader r = reader(ChangeSourceReader.Outcome.NONE);
+        svc.rankForAccount(ACCOUNT, List.of(), T, NOW, null, 5);
+        verify(r).read(eq(ACCOUNT), eq(List.of("ap-south-1", "eu-west-1", "sa-east-1")), any(), any(), eq(false));
+    }
+    @Test
+    void anotherAccountsLookedUpChangeNeverAppears() {
+        reader(new ChangeSourceReader.Outcome(List.of(trail("foreign", 8L, minutesBefore(5), "NETWORK", "us-east-1", "i-1")), List.of()));
+        ChangeRankingService.IncidentChanges out = svc.rankForAccount(ACCOUNT, List.of("i-1"), T, NOW, 99L, 5);
+        assertThat(out.considered()).isZero();
+        assertThat(out.changes()).isEmpty();
+    }
+    @Test
+    void whatCouldNotBeReadComesBackAsNotesAndStoredChangesStillRank() {
+        change("deploy-1", minutesBefore(30), "DEPLOY", "checkout", "us-east-1");
+        reader(new ChangeSourceReader.Outcome(List.of(),
+                List.of("AWS changes could not be read: CloudTrail is rate-limiting lookups for this account right now")));
+        ChangeRankingService.IncidentChanges out = svc.rankForAccount(ACCOUNT, List.of("i-1"), T, NOW, 99L, 5);
+        assertThat(out.changes()).extracting(x -> x.change().changeId()).containsExactly("deploy-1");
+        assertThat(out.notes()).containsExactly("AWS changes could not be read: CloudTrail is rate-limiting lookups for this account right now");
+    }
+    @Test
+    void aFailingLookupFallsBackToStoredChanges() {
+        change("deploy-1", minutesBefore(30), "DEPLOY", "checkout", "us-east-1");
+        ChangeSourceReader r = mock(ChangeSourceReader.class);
+        when(r.read(any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean())).thenThrow(new IllegalStateException("boom"));
+        svc.setLiveChanges(r);
+        ChangeRankingService.IncidentChanges out = svc.rankForAccount(ACCOUNT, List.of("i-1"), T, NOW, 99L, 5);
+        assertThat(out.changes()).extracting(x -> x.change().changeId()).containsExactly("deploy-1");
+        assertThat(out.notes()).isEmpty();
+    }
+    @Test
+    void lookedUpChangesOutsideTheWindowAreDropped() {
+        reader(new ChangeSourceReader.Outcome(List.of(trail("old", ACCOUNT, T.minus(Duration.ofMinutes(121)), "NETWORK", "us-east-1"),
+                trail("late", ACCOUNT, T.plus(Duration.ofMinutes(6)), "NETWORK", "us-east-1")), List.of()));
+        assertThat(svc.rankForAccount(ACCOUNT, List.of("i-1"), T, NOW, 99L, 5).considered()).isZero();
+    }
+    @Test
+    void theLookupEndIsRoundedUpToTheMinuteAndFixedFiveMinutesAfterTheFirstAlert() {
+        assertThat(ChangeRankingService.lookupEnd(T, T.plusSeconds(30))).isEqualTo(T.plusSeconds(60));
+        assertThat(ChangeRankingService.lookupEnd(T, T.plusSeconds(60))).isEqualTo(T.plusSeconds(60));
+        assertThat(ChangeRankingService.lookupEnd(T, T.plusSeconds(290))).isEqualTo(T.plusSeconds(300));
+        assertThat(ChangeRankingService.lookupEnd(T, T.plusSeconds(300))).isEqualTo(T.plusSeconds(300));
+    }
+    @Test
+    void withoutAReaderNothingChanges() {
+        change("deploy-1", minutesBefore(30), "DEPLOY", "checkout", "us-east-1");
+        ChangeRankingService.IncidentChanges out = svc.rankForAccount(ACCOUNT, List.of("i-1"), T, NOW, 99L, 5);
+        assertThat(out.notes()).isEmpty();
+        assertThat(out.considered()).isEqualTo(1);
+    }
 }

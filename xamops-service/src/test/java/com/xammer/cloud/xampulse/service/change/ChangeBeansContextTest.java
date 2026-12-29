@@ -27,7 +27,9 @@ class ChangeBeansContextTest {
             Map.entry("xpIncidentChangesController", XamPulseIncidentChangesController.class),
             Map.entry("xpRecentChangeLineService", RecentChangeLineService.class),
             Map.entry("xpChangeFeedService", ChangeFeedService.class),
-            Map.entry("xpChangeFeedController", XamPulseChangeFeedController.class));
+            Map.entry("xpChangeFeedController", XamPulseChangeFeedController.class),
+            Map.entry("xpChangeSourceReader", ChangeSourceReader.class),
+            Map.entry("xpCloudTrailChangeSource", com.xammer.cloud.xampulse.service.aws.CloudTrailChangeSource.class));
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(BEANS.values().toArray(Class<?>[]::new));
 
@@ -49,5 +51,23 @@ class ChangeBeansContextTest {
         BEANS.forEach((name, type) -> assertThat(org.springframework.context.annotation.AnnotationBeanNameGenerator.INSTANCE
                 .generateBeanName(new org.springframework.beans.factory.annotation.AnnotatedGenericBeanDefinition(type), registry))
                 .as(type.getSimpleName()).isEqualTo(name));
+    }
+    @Test
+    void withXamPulseOnTheCloudTrailSourceIsWiredIntoTheReaderAndTheRanking() {
+        new ApplicationContextRunner()
+                .withPropertyValues("xampulse.enabled=true")
+                .withBean("xpCloudTrailLookupService", com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.class,
+                        () -> org.mockito.Mockito.mock(com.xammer.cloud.xampulse.service.activity.CloudActivityLookup.class))
+                .withBean(ChangeWriter.class, () -> org.mockito.Mockito.mock(ChangeWriter.class))
+                .withUserConfiguration(ChangeSourceReader.class, com.xammer.cloud.xampulse.service.aws.CloudTrailChangeSource.class)
+                .run(ctx -> {
+                    assertThat(ctx).hasNotFailed();
+                    assertThat(ctx).hasSingleBean(ChangeSourceReader.class).hasBean("xpChangeSourceReader")
+                            .hasBean("xpCloudTrailChangeSource");
+                    assertThat(ctx.getBeansOfType(ChangeSource.class)).containsOnlyKeys("xpCloudTrailChangeSource");
+                    var field = ChangeSourceReader.class.getDeclaredField("sources");
+                    field.setAccessible(true);
+                    assertThat((List<?>) field.get(ctx.getBean(ChangeSourceReader.class))).hasSize(1);
+                });
     }
 }

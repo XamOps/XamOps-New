@@ -197,8 +197,10 @@ class ChangeIsolationTest {
     }
     @Test
     void theChatLineReadsOnlyTheAlertsAccount() {
+        when(ranking.rankForAccount(any(), anyList(), any(), any(), any(), anyInt(), eq(true)))
+                .thenReturn(new ChangeRankingService.IncidentChanges(OPENED, FROM, OPENED.plusSeconds(300), 0, List.of()));
         new RecentChangeLineService(ranking, 0.6).lineFor(A, HOST, OPENED);
-        verify(ranking).rankForAccount(eq(A), eq(List.of(HOST)), eq(OPENED), any(), isNull(), anyInt());
-        verify(ranking, never()).rankForAccount(eq(HIDDEN), anyList(), any(), any(), any(), anyInt());
+        verify(ranking).rankForAccount(eq(A), eq(List.of(HOST)), eq(OPENED), any(), isNull(), anyInt(), eq(true));
+        verify(ranking, never()).rankForAccount(eq(HIDDEN), anyList(), any(), any(), any(), anyInt(), eq(true));
     }
 }

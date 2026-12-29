@@ -67,7 +67,12 @@ public class CloudTrailLookupService implements CloudActivityLookup {
     /** The only request parameter keys that survive, at any depth. Everything else (user data, passwords, policies) is dropped. */
     static final Set<String> ALLOWED_PARAMS = Set.of("groupId", "groupName", "instanceId", "instancesSet", "bucketName",
             "userName", "roleName", "policyArn", "functionName", "dBInstanceIdentifier", "trailName", "detectorId",
-            "keyId", "cidrIp", "cidrIpv6", "fromPort", "toPort", "ipProtocol");
+            "keyId", "cidrIp", "cidrIpv6", "fromPort", "toPort", "ipProtocol",
+            // Resource identifiers of the change events (CloudTrailChangeSource); names and ids only, never values.
+            "autoScalingGroupName", "launchTemplateId", "launchTemplateName", "volumeId", "routeTableId",
+            "listenerArn", "ruleArn", "targetGroupArn", "hostedZoneId", "cluster", "service", "taskDefinition",
+            "deploymentGroupName", "applicationName", "environmentName", "stackName", "clusterName", "nodegroupName",
+            "dBParameterGroupName", "cacheClusterId", "instanceIds", "documentName", "secretId");
 
     static final String NOTE_THROTTLED = "CloudTrail is rate-limiting lookups for this account right now; the activity could not be read.";
     static final String NOTE_ACCESS_DENIED = "The XamOps role is not allowed to call cloudtrail:LookupEvents in this account.";
@@ -271,6 +276,10 @@ public class CloudTrailLookupService implements CloudActivityLookup {
             case RESOURCE_NAME -> "ResourceName";
             case EVENT_NAME -> "EventName";
             case EVENT_SOURCE -> "EventSource";
+            case READ_ONLY -> {
+                v = v.toLowerCase(Locale.ROOT);
+                yield "ReadOnly";
+            }
         };
         return LookupAttribute.builder().attributeKey(key).attributeValue(v).build();
     }

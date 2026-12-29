@@ -39,7 +39,7 @@ class RecentChangeLineServiceTest {
     }
 
     private void ranks(RankedChange... changes) {
-        when(ranking.rankForAccount(any(), any(), any(), any(), any(), anyInt()))
+        when(ranking.rankForAccount(any(), any(), any(), any(), any(), anyInt(), eq(true)))
                 .thenReturn(new ChangeRankingService.IncidentChanges(AT, AT.minusSeconds(7200), AT.plusSeconds(300), changes.length, List.of(changes)));
     }
 
@@ -79,10 +79,10 @@ class RecentChangeLineServiceTest {
     void onlyTheGivenAccountIsRankedAndOnlyAHostIdCountsAsAHost() {
         ranks();
         service.lineFor(7L, HOST, AT);
-        verify(ranking).rankForAccount(eq(7L), eq(List.of(HOST)), eq(AT), any(), isNull(), anyInt());
+        verify(ranking).rankForAccount(eq(7L), eq(List.of(HOST)), eq(AT), any(), isNull(), anyInt(), eq(true));
         service.lineFor(7L, "checkout-api", AT);
-        verify(ranking).rankForAccount(eq(7L), eq(List.of()), eq(AT), any(), isNull(), anyInt());
-        verify(ranking, never()).rankForAccount(eq(8L), any(), any(), any(), any(), anyInt());
+        verify(ranking).rankForAccount(eq(7L), eq(List.of()), eq(AT), any(), isNull(), anyInt(), eq(true));
+        verify(ranking, never()).rankForAccount(eq(8L), any(), any(), any(), any(), anyInt(), eq(true));
     }
 
     @Test
@@ -90,14 +90,14 @@ class RecentChangeLineServiceTest {
         ranks(change("Deploy checkout-api v1.42", 0.82, false, 12));
         service.lineFor(7L, HOST, AT);
         service.lineFor(7L, HOST, AT.plusSeconds(30));
-        verify(ranking, times(1)).rankForAccount(any(), any(), any(), any(), any(), anyInt());
+        verify(ranking, times(1)).rankForAccount(any(), any(), any(), any(), any(), anyInt(), eq(true));
         service.lineFor(8L, HOST, AT);
-        verify(ranking, times(1)).rankForAccount(eq(8L), any(), any(), any(), any(), anyInt());
+        verify(ranking, times(1)).rankForAccount(eq(8L), any(), any(), any(), any(), anyInt(), eq(true));
     }
 
     @Test
     void aFailedRankingGivesNoLine() {
-        when(ranking.rankForAccount(any(), any(), any(), any(), any(), anyInt())).thenThrow(XamPulseException.storeUnavailable());
+        when(ranking.rankForAccount(any(), any(), any(), any(), any(), anyInt(), eq(true))).thenThrow(XamPulseException.storeUnavailable());
         assertThat(service.lineFor(7L, HOST, AT)).isEqualTo(Optional.empty());
         assertThat(service.lineFor(null, HOST, AT)).isEmpty();
     }
@@ -107,14 +107,14 @@ class RecentChangeLineServiceTest {
         AtomicLong nanos = new AtomicLong();
         Ticker ticker = nanos::get;
         RecentChangeLineService s = new RecentChangeLineService(ranking, 0.6, ticker);
-        when(ranking.rankForAccount(eq(7L), any(), any(), any(), any(), anyInt())).thenThrow(XamPulseException.storeUnavailable());
+        when(ranking.rankForAccount(eq(7L), any(), any(), any(), any(), anyInt(), eq(true))).thenThrow(XamPulseException.storeUnavailable());
         assertThat(s.lineFor(7L, HOST, AT)).isEmpty();
         assertThat(s.lineFor(7L, "i-0other00000000000", AT.plusSeconds(120))).as("another host of the same account").isEmpty();
-        verify(ranking, times(1)).rankForAccount(eq(7L), any(), any(), any(), any(), anyInt());
+        verify(ranking, times(1)).rankForAccount(eq(7L), any(), any(), any(), any(), anyInt(), eq(true));
         ranks(change("Deploy checkout-api v1.42", 0.82, false, 12));
         assertThat(s.lineFor(8L, HOST, AT)).as("other accounts are not held back").isPresent();
         nanos.addAndGet(RecentChangeLineService.FAILURE_BACKOFF.toNanos() + 1);
         assertThat(s.lineFor(7L, HOST, AT.plusSeconds(240))).contains("Recent change: Deploy checkout-api v1.42 (12 min before)");
-        verify(ranking, times(2)).rankForAccount(eq(7L), any(), any(), any(), any(), anyInt());
+        verify(ranking, times(2)).rankForAccount(eq(7L), any(), any(), any(), any(), anyInt(), eq(true));
     }
 }

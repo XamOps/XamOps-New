@@ -38,7 +38,8 @@ public interface CloudActivityLookup {
     /** Management events for one stored account in [from, to], newest first, at most query.maxEvents() (hard cap 200). Never throws for provider errors. */
     ActivityPage lookup(ActivityQuery query);
 
-    enum FilterKind { PRINCIPAL, ACCESS_KEY_ID, RESOURCE_NAME, EVENT_NAME, EVENT_SOURCE }
+    /** READ_ONLY takes "true" or "false": {@code READ_ONLY=false} asks the provider for write (mutating) events only. */
+    enum FilterKind { PRINCIPAL, ACCESS_KEY_ID, RESOURCE_NAME, EVENT_NAME, EVENT_SOURCE, READ_ONLY }
 
     record Filter(FilterKind kind, String value) {}
 

@@ -145,6 +145,18 @@ class XamPulseIncidentChangesTest {
     }
 
     @Test
+    void awsChangesThatCouldNotBeReadAreANoteAndTheCardStillLoads() throws Exception {
+        when(ranking.rankForAccount(eq(7L), any(), eq(OPENED), any(), eq(42L), eq(5))).thenReturn(new ChangeRankingService.IncidentChanges(
+                OPENED, OPENED.minusSeconds(7200), OPENED.plusSeconds(300), 1, List.of(ranked("c1", "Deploy checkout-api v1.42", 0.8, false)),
+                List.of("AWS changes could not be read: the XamOps role is not allowed to call cloudtrail:LookupEvents in this account")));
+        mvc.perform(get("/api/xamops/xampulse/alerts/incidents/42/changes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.changes.length()").value(1))
+                .andExpect(jsonPath("$.notes.length()").value(1))
+                .andExpect(jsonPath("$.notes[0]").value(
+                        "AWS changes could not be read: the XamOps role is not allowed to call cloudtrail:LookupEvents in this account"));
+    }
+    @Test
     void anotherClientsIncidentIs404AndNothingIsRanked() throws Exception {
         mvc.perform(get("/api/xamops/xampulse/alerts/incidents/43/changes"))
                 .andExpect(status().isNotFound())

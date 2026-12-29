@@ -879,9 +879,12 @@ public class SreTools {
         result.put("window", Map.of("from", String.valueOf(ranked.from()), "to", String.valueOf(ranked.to())));
         result.put("considered", ranked.considered());
         result.put("changes", rows);
+        if (ranked.notes() != null && !ranked.notes().isEmpty()) {
+            result.put("missingData", ranked.notes());
+        }
         if (rows.isEmpty()) {
-            result.put("note", "no recorded changes in this window; deploy events arrive only from pipelines that call "
-                    + "the XamOps change API");
+            result.put("note", "no recorded changes in this window; deploy events arrive from pipelines that call "
+                    + "the XamOps change API, and AWS account changes from CloudTrail when it can be read");
         }
         return result;
     }
