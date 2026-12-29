@@ -34,7 +34,7 @@ final class AnalyticsEventRows {
     static final String SHOWN_IN = "('INTERRUPTION_WARNING','PREEMPTION','REBALANCE_RECOMMENDATION','LAUNCH',"
             + "'TERMINATE','LAUNCH_FAILED','FALLBACK_ENTER','FALLBACK_EXIT')";
     static final String COLUMNS = "SELECT id, group_id, event_type, instance_id, instance_type, zone, lifecycle,"
-            + " failure_class, occurred_at, source FROM spot_group_event";
+            + " failure_class, failure_code, occurred_at, source FROM spot_group_event";
 
     private AnalyticsEventRows() {
     }

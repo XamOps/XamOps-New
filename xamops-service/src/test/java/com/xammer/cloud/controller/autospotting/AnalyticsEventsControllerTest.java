@@ -30,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -88,6 +89,37 @@ class AnalyticsEventsControllerTest {
         assertThat(controller.events(7L, null, null, 9, 25, user).getBody().items()).isEmpty();
     }
 
+    @Test
+    void theEventsQuerySelectsEveryColumnTheRowMapperReads() throws Exception {
+        account(0, Instant.parse("2026-12-01T00:00:00Z"));
+        org.mockito.ArgumentCaptor<String> sqlCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.ArgumentCaptor<RowMapper> mapperCaptor = org.mockito.ArgumentCaptor.forClass(RowMapper.class);
+        controller.events(7L, null, null, 0, 25, user);
+        verify(jdbc, org.mockito.Mockito.atLeastOnce()).query(sqlCaptor.capture(), mapperCaptor.capture(),
+                any(Object[].class));
+        int idx = -1;
+        for (int i = 0; i < sqlCaptor.getAllValues().size(); i++) {
+            if (sqlCaptor.getAllValues().get(i).startsWith("SELECT id, group_id, event_type")) {
+                idx = i;
+            }
+        }
+        assertThat(idx).as("the events query ran").isNotNegative();
+        String sql = sqlCaptor.getAllValues().get(idx);
+        String select = sql.substring("SELECT".length(), sql.indexOf(" FROM "));
+        java.util.Set<String> selected = new java.util.HashSet<>(
+                java.util.Arrays.asList(select.replace(" ", "").split(",")));
+        ResultSet rs = mock(ResultSet.class, inv -> {
+            if (inv.getMethod().getName().startsWith("get") && inv.getArguments().length > 0
+                    && inv.getArgument(0) instanceof String col && !selected.contains(col)) {
+                throw new java.sql.SQLException("The column " + col + " was not found in this ResultSet.");
+            }
+            return org.mockito.Mockito.RETURNS_DEFAULTS.answer(inv);
+        });
+        doReturn(G).when(rs).getObject("group_id", UUID.class);
+        doReturn("LAUNCH_FAILED").when(rs).getString("event_type");
+        doReturn(Timestamp.from(NOW)).when(rs).getTimestamp("occurred_at");
+        assertThat(mapperCaptor.getAllValues().get(idx).mapRow(rs, 0)).isNotNull();
+    }
     @Test
     void sizeIsClampedToOneToOneHundredAndAPageBelowZeroIsZero() throws Exception {
         account(150, Instant.parse("2026-12-01T00:00:00Z"));
