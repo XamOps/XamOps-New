@@ -577,6 +577,11 @@ export interface XpSilence { id?: number; accountId: number; matcher: { instance
 export interface XpChannelInput { id?: number; accountId: number; kind: 'EMAIL' | 'SLACK' | 'TEAMS' | 'GOOGLE_CHAT' | 'WEBHOOK'; name: string; config: { to?: string[]; url?: string } }
 export interface XpChannel { id: number; accountId: number; kind: XpChannelInput['kind']; name: string; configured: true; summary: string; warning?: string; signingSecret?: string }
 /** A change ingest token (Setup > Sources). `token` is present only in the response that creates it. */
+/** One row of the Overview "What changed" feed: a stored deploy/config change (EXTERNAL) or a change seen on a host (HOST). */
+export interface XpChangeFeedItem {
+  ts: string; accountId: number; origin: 'EXTERNAL' | 'HOST'; kind: string; title: string; instanceId?: string;
+  service?: string; version?: string; status?: string; source?: string; actor?: string; url?: string; changeId?: string;
+}
 export interface XpChangeToken { id: number; accountId: number; name: string; prefix: string; createdAt: string; createdBy?: string; lastUsedAt?: string; token?: string }
 
 // ---- insights, health, trust ----

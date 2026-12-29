@@ -9,7 +9,7 @@ import { isDemoMode } from '../demo/demoConfig';
 import { XpApiError } from './xampulseErrors';
 
 export { XpApiError };
-import type {
+import type { XpChangeFeedItem,
   XpAccountRef, XpChange, XpConnections, XpContainerCosts, XpContainerDisk, XpContainerMemory, XpContainerProcesses, XpContainerRequests, XpDiskFleet, XpCloudWatchView, XpContainerSummary, XpEc2Facts, XpErrorEnvelope, XpEvent, XpForecast, XpHealthScore, XpHostDisk, XpHostDiskPerf, XpHostJvms, XpHostLimits, XpHostMemory, XpHostNetHealth, XpHostRow, XpHostSummary,
   XpInsight, XpLogContextResponse, XpLogFacetsRequest, XpLogFacetsResponse, XpLogHistogramRequest,
   XpLogHistogramResponse, XpLogNoise, XpScope, XpExplain, XpApmOverview, XpApmServiceDetail, XpApmOperationDetail, XpApmOperationKey, XpApmTraceRow, XpApmTrace, XpApmTraceQuery, XpApmPeerCalls, XpApmServiceCalls, XpApmTracedHost, XpLogPatternsRequest, XpLogPatternsResponse, XpLogSearchRequest, XpLogSearchResponse,
@@ -242,6 +242,7 @@ export const xampulseApi = {
   metricQuery: (req: XpMetricQueryRequest, signal?: AbortSignal) => xpPost<XpMetricQueryResponse>('/metrics/query', req, signal),
   metricCatalog: (accountId: number, q?: string) => xpGet<XpMetricCatalogEntry[]>('/metrics/catalog', { accountId, q }),
   events: (accountIds: number[], from: string, to: string, types?: string[]) => xpGet<XpEvent[]>('/events', { accountIds, from, to, types }),
+  changeFeed: (accountIds: number[], from: string, to: string) => xpGet<XpChangeFeedItem[]>('/changes/feed', { accountIds, from, to }),
   usage: (accountId: number, range = '7d') => xpGet<XpUsage>('/usage', { accountId, range }),
   insights: (accountIds: number[], from: string, to: string) => xpGet<XpInsight[]>('/insights/feed', { accountIds, from, to }),
   forecasts: (accountId: number) => xpGet<XpForecast[]>('/insights/forecasts', { accountId }),

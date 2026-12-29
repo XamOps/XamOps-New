@@ -1,5 +1,6 @@
 package com.xammer.cloud.xampulse.service.change;
 
+import com.xammer.cloud.xampulse.controller.XamPulseChangeFeedController;
 import com.xammer.cloud.xampulse.controller.XamPulseChangeTokensController;
 import com.xammer.cloud.xampulse.controller.XamPulseIncidentChangesController;
 import com.xammer.cloud.xampulse.controller.agent.XamPulseChangeIngestController;
@@ -14,17 +15,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Change awareness beans exist only with xampulse.enabled=true, each under its explicit xp-prefixed name. */
 class ChangeBeansContextTest {
 
-    static final Map<String, Class<?>> BEANS = Map.of(
-            "xpChangeWriter", ChangeWriter.class,
-            "xpChangeIngestTokenService", ChangeIngestTokenService.class,
-            "xpChangeIngestRateLimiter", ChangeIngestRateLimiter.class,
-            "xpChangeIngestService", ChangeIngestService.class,
-            "xpChangeIngestController", XamPulseChangeIngestController.class,
-            "xpChangeTokensController", XamPulseChangeTokensController.class,
-            "xpChangeQueryService", ChangeQueryService.class,
-            "xpChangeRankingService", ChangeRankingService.class,
-            "xpIncidentChangesController", XamPulseIncidentChangesController.class,
-            "xpRecentChangeLineService", RecentChangeLineService.class);
+    static final Map<String, Class<?>> BEANS = Map.ofEntries(
+            Map.entry("xpChangeWriter", ChangeWriter.class),
+            Map.entry("xpChangeIngestTokenService", ChangeIngestTokenService.class),
+            Map.entry("xpChangeIngestRateLimiter", ChangeIngestRateLimiter.class),
+            Map.entry("xpChangeIngestService", ChangeIngestService.class),
+            Map.entry("xpChangeIngestController", XamPulseChangeIngestController.class),
+            Map.entry("xpChangeTokensController", XamPulseChangeTokensController.class),
+            Map.entry("xpChangeQueryService", ChangeQueryService.class),
+            Map.entry("xpChangeRankingService", ChangeRankingService.class),
+            Map.entry("xpIncidentChangesController", XamPulseIncidentChangesController.class),
+            Map.entry("xpRecentChangeLineService", RecentChangeLineService.class),
+            Map.entry("xpChangeFeedService", ChangeFeedService.class),
+            Map.entry("xpChangeFeedController", XamPulseChangeFeedController.class));
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(BEANS.values().toArray(Class<?>[]::new));
 
