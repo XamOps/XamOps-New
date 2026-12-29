@@ -128,6 +128,7 @@ export const ChannelsView: React.FC<{ admin: boolean }> = ({ admin }) => {
             <ol>{steps.map((s) => <li key={s}>{s}</li>)}</ol>
           </div>
         )}
+        {form.kind === 'WEBHOOK' && <p className="xp-muted xp-t-sm">Webhook channels created before request signing are unsigned until you delete and recreate them.</p>}
         <div className="xp-row">
           <div className="xp-field"><label htmlFor="c-name">Name</label><input id="c-name" className="xp-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
           <div className="xp-field" style={{ flex: 1 }}><label htmlFor="c-val">{form.kind === 'EMAIL' ? 'Email addresses' : 'Webhook URL (https)'}</label>
