@@ -328,7 +328,23 @@ public class CloudTrailLookupService implements CloudActivityLookup {
         return new ActivityEvent(e.eventTime(), eventRegion == null ? region : eventRegion, e.eventId(), e.eventName(),
                 e.eventSource(), principal, text(identity.path("type")), text(detail.path("sourceIPAddress")),
                 clip(text(detail.path("userAgent")), USER_AGENT_MAX), text(detail.path("errorCode")), readOnly,
-                List.copyOf(resources), requestParameters(detail.path("requestParameters")));
+                List.copyOf(resources), requestParameters(e.eventSource(), detail.path("requestParameters")));
+    }
+    /**
+     * As {@link #requestParameters(JsonNode)}, plus the EKS cluster: the EKS API names the cluster {@code name} (the
+     * {@code /clusters/{name}/...} URI parameter of UpdateClusterConfig, UpdateNodegroupConfig and
+     * UpdateNodegroupVersion, EKS API Reference), while the CloudTrail example in the EKS User Guide logs
+     * {@code clusterName}. Which one these update events carry is not confirmed against a real record, so a top-level
+     * {@code name} of an EKS event (only top level: a launch template's {@code name} is nested) is kept as
+     * {@code clusterName} when that key is absent. {@code name} stays off the allowlist for every other service.
+     */
+    static Map<String, String> requestParameters(String eventSource, JsonNode params) {
+        Map<String, String> out = requestParameters(params);
+        if ("eks.amazonaws.com".equals(eventSource) && !out.containsKey("clusterName") && params != null
+                && params.path("name").isTextual() && !params.path("name").asText().isBlank()) {
+            out.put("clusterName", clip(params.path("name").asText(), PARAM_MAX));
+        }
+        return out;
     }
 
     /** Allowlisted keys only, at any depth, each flattened to one string (values joined by ","), clipped. */

@@ -356,6 +356,32 @@ class CloudTrailChangeSourceTest {
         });
     }
     @Test
+    void theEksClusterIsReadFromTheLoggedNameOrTheResourceArn() {
+        // EKS API Reference: the cluster is the {name} URI parameter of these actions; the EKS User Guide CloudTrail
+        // example logs clusterName. Both are read, then the CloudTrail resource ARN.
+        Wired w = wired();
+        when(w.client().lookupEvents(any(LookupEventsRequest.class))).thenReturn(LookupEventsResponse.builder().events(
+                cloudTrail("k1", "eks", "UpdateClusterConfig",
+                        "{\"name\":\"prod\",\"logging\":{\"clusterLogging\":[{\"types\":[\"api\"],\"enabled\":true}]}}"),
+                cloudTrail("k2", "eks", "UpdateNodegroupVersion",
+                        "{\"name\":\"prod\",\"nodegroupName\":\"ng-1\",\"launchTemplate\":{\"name\":\"lt-web\",\"version\":\"3\"}}"),
+                cloudTrail("k3", "eks", "UpdateNodegroupConfig", "{\"name\":\"prod\",\"nodegroupName\":\"ng-2\"}"),
+                cloudTrail("k4", "eks", "UpdateClusterConfig", "{\"clusterName\":\"stage\"}"),
+                cloudTrail("k5", "eks", "UpdateClusterConfig", "{}", "arn:aws:eks:us-east-1:123456789012:cluster/dev"),
+                cloudTrail("k6", "ssm", "PutParameter", "{\"name\":\"/app/db-url\",\"type\":\"String\"}"))
+                .build());
+        ChangeSource.Read r = w.source().changes(42L, List.of("us-east-1"), FROM, TO);
+        assertThat(r.changes()).extracting(ChangeEvent::changeId).containsExactly("k1", "k2", "k3", "k4", "k5", "k6");
+        assertThat(r.changes()).extracting(ChangeEvent::title).containsExactly(
+                "EKS cluster prod configuration updated", "EKS node group ng-1 version update started",
+                "EKS node group ng-2 configuration updated", "EKS cluster stage configuration updated",
+                "EKS cluster dev configuration updated", "SSM parameter changed (value not shown)");
+        assertThat(r.changes().get(1).resources()).containsExactly("prod", "ng-1");
+        assertThat(r.changes().get(2).resources()).containsExactly("prod", "ng-2");
+        // name stays off the allowlist outside EKS.
+        assertThat(r.changes().get(5).detail()).doesNotContain("clusterName").doesNotContain("db-url");
+    }
+    @Test
     void throttlingAccessDeniedAndNoEventHistoryAreMissingDataNeverErrors() {
         Wired w = wired();
         when(w.client().lookupEvents(any(LookupEventsRequest.class)))
