@@ -662,6 +662,16 @@ public class AsConnectionService {
                 ? DeletionRule.NO_CONVERTED_GROUPS : DeletionRule.STANDARD;
     }
 
+    /**
+     * The account is being deleted while its role is gone (the {@link DeletionRule#ROLE_GONE} rule): its converted
+     * groups become UNMANAGED from the day the role went missing, as Disconnect does, so no group stays ACTIVE under a
+     * deleted connection (OQ-49). Needs the caller's transaction. A group that cannot be released fails the call
+     * ({@code AS_ONLY_RELEASE_INCOMPLETE}) and the deletion is not done.
+     */
+    public void releaseGroupsForDeletion(CloudAccount account) {
+        find(account.getId()).ifPresent(c -> releaseGroups(account, c, clock.instant()));
+    }
+
     /** Called after an account is deleted: the row, the cached identity and the cached clients go. */
     public void onAccountDeleted(Long accountId, String awsAccountId) {
         gapRecorder.closeOnDeletion(accountId, FEATURE, clock.instant());

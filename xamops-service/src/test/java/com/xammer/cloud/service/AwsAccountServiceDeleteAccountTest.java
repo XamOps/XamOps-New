@@ -248,4 +248,30 @@ class AwsAccountServiceDeleteAccountTest {
         verify(guard, org.mockito.Mockito.never()).assertNoConvertedGroups(7L);
         verify(cloudAccountRepository).deleteById(7L);
     }
+    @Test
+    void deleteAccountById_aRoleGoneAccountReleasesItsGroupsBeforeTheConnectionAndAccountGo() {
+        wireGuards(com.xammer.cloud.service.autospotting.aws.connection.AsConnectionService.DeletionRule.ROLE_GONE);
+        com.xammer.cloud.domain.CloudAccount account = new com.xammer.cloud.domain.CloudAccount();
+        account.setId(7L);
+        when(cloudAccountRepository.findById(7L)).thenReturn(java.util.Optional.of(account));
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(asConnection, cloudAccountRepository);
+        service.deleteAccountById(7L);
+        order.verify(asConnection).releaseGroupsForDeletion(account);
+        order.verify(asConnection).onAccountDeleted(org.mockito.ArgumentMatchers.eq(7L), any());
+        order.verify(cloudAccountRepository).deleteById(7L);
+    }
+    @Test
+    void deleteAccountById_aGroupThatCannotBeReleasedStopsTheDeletion() {
+        wireGuards(com.xammer.cloud.service.autospotting.aws.connection.AsConnectionService.DeletionRule.ROLE_GONE);
+        com.xammer.cloud.domain.CloudAccount account = new com.xammer.cloud.domain.CloudAccount();
+        account.setId(7L);
+        when(cloudAccountRepository.findById(7L)).thenReturn(java.util.Optional.of(account));
+        org.mockito.Mockito.doThrow(new com.xammer.cloud.service.autospotting.core.AutoSpottingApiException(
+                org.springframework.http.HttpStatus.CONFLICT, "AS_ONLY_RELEASE_INCOMPLETE", "x"))
+                .when(asConnection).releaseGroupsForDeletion(account);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.deleteAccountById(7L))
+                .isInstanceOf(com.xammer.cloud.service.autospotting.core.AutoSpottingApiException.class);
+        verify(asConnection, org.mockito.Mockito.never()).onAccountDeleted(any(), any());
+        verify(cloudAccountRepository, org.mockito.Mockito.never()).deleteById(7L);
+    }
 }

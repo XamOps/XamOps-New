@@ -483,6 +483,27 @@ class AsConnectionServiceTest {
         order.verify(repo).deleteByCloudAccountId(5L);
     }
     @Test
+    void releaseForDeletionMarksTheGroupsFromTheDayTheRoleWentMissing() {
+        connected();
+        FeatureConnection c = rows.get(5L);
+        Instant since = clock.now.minus(Duration.ofDays(40));
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(since);
+        when(roleExit.releaseGroups(any(), any(), any())).thenReturn(3);
+        service.releaseGroupsForDeletion(account);
+        verify(roleExit).releaseGroups(any(), org.mockito.ArgumentMatchers.eq(since), any());
+        verify(roleExit).noticeExit(any(), org.mockito.ArgumentMatchers.eq(since), org.mockito.ArgumentMatchers.eq(3));
+    }
+    @Test
+    void releaseForDeletionFailureIsNotSwallowed() {
+        connected();
+        rows.get(5L).setState("ROLE_MISSING");
+        when(roleExit.releaseGroups(any(), any(), any())).thenThrow(new AutoSpottingApiException(
+                org.springframework.http.HttpStatus.CONFLICT, "AS_ONLY_RELEASE_INCOMPLETE", "x"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.releaseGroupsForDeletion(account))
+                .isInstanceOf(AutoSpottingApiException.class);
+    }
+    @Test
     void d9QuickCreateOnRoleMissingKeepsTheStoredStackName() {
         FeatureConnection c = connected();
         c.setState("ROLE_MISSING");
