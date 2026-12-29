@@ -30,6 +30,7 @@ import software.amazon.awssdk.services.databasemigration.model.ReplicationTask;
 import software.amazon.awssdk.services.databasemigration.model.ReplicationTaskStats;
 import software.amazon.awssdk.services.ec2.Ec2Client;
 import software.amazon.awssdk.services.ec2.model.AssociationStatus;
+import software.amazon.awssdk.services.ec2.model.AvailableCapacity;
 import software.amazon.awssdk.services.ec2.model.ClientVpnEndpoint;
 import software.amazon.awssdk.services.ec2.model.ClientVpnEndpointStatus;
 import software.amazon.awssdk.services.ec2.model.DescribeClientVpnEndpointsRequest;
@@ -43,6 +44,7 @@ import software.amazon.awssdk.services.ec2.model.DescribeVpnConnectionsResponse;
 import software.amazon.awssdk.services.ec2.model.Host;
 import software.amazon.awssdk.services.ec2.model.HostInstance;
 import software.amazon.awssdk.services.ec2.model.HostProperties;
+import software.amazon.awssdk.services.ec2.model.InstanceCapacity;
 import software.amazon.awssdk.services.ec2.model.Placement;
 import software.amazon.awssdk.services.ec2.model.Reservation;
 import software.amazon.awssdk.services.ec2.model.TargetNetwork;
@@ -982,8 +984,19 @@ class ProvisionedServiceWasteChecksTest {
         }
 
         private Host.Builder host(String id) {
-            return Host.builder().hostId(id).state("available").allocationTime(OLD)
+            return Host.builder().hostId(id).ownerId(ACCOUNT_ID).state("available").allocationTime(OLD)
                     .hostProperties(HostProperties.builder().instanceFamily("m5").build());
+        }
+
+        /** A c5 host as AWS describes it: 72 vCPUs, and {@code usedVcpus} of them taken (in c5.9xlarge pairs). */
+        private Host.Builder c5Host(String id, int usedVcpus) {
+            int free = 72 - usedVcpus;
+            return host(id).hostProperties(HostProperties.builder().instanceFamily("c5").totalVCpus(72).cores(36).sockets(2).build())
+                    .availableCapacity(AvailableCapacity.builder().availableVCpus(free).availableInstanceCapacity(
+                            InstanceCapacity.builder().instanceType("c5.18xlarge").totalCapacity(1).availableCapacity(free / 72).build(),
+                            InstanceCapacity.builder().instanceType("c5.9xlarge").totalCapacity(2).availableCapacity(free / 36).build(),
+                            InstanceCapacity.builder().instanceType("c5.large").totalCapacity(36).availableCapacity(free / 2).build())
+                            .build());
         }
 
         private void hosts(Host... hs) {
@@ -1007,6 +1020,38 @@ class ProvisionedServiceWasteChecksTest {
 
             assertPriced(r, "Dedicated Host", 5.333 * HOURS);
             assertThat(r.getReason()).contains("allocated 2026-06-12").contains("m5 host");
+        }
+
+        @Test
+        @DisplayName("an owned host whose free capacity equals its total is empty and reported")
+        void emptyWithFullCapacity() {
+            hosts(c5Host("h-free", 0).build());
+
+            assertThat(checks.emptyDedicatedHosts(account, REGION)).extracting(WastedResource::getResourceId)
+                    .containsExactly("h-free");
+        }
+
+        @Test
+        @DisplayName("a host shared from another account (AWS RAM) is not reported: its owner pays, and others' instances are hidden")
+        void sharedFromAnotherAccount() {
+            hosts(c5Host("h-shared-used", 36).ownerId("444455556666").build(),
+                    c5Host("h-shared-free", 0).ownerId("444455556666").build(),
+                    host("h-no-owner").ownerId(null).build());
+
+            assertThat(checks.emptyDedicatedHosts(account, REGION)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("an owned host listing no instances but with capacity taken is in use: per instance type or in vCPUs")
+        void capacityTaken() {
+            hosts(c5Host("h-half", 36).build(),
+                    host("h-vcpus").hostProperties(HostProperties.builder().instanceFamily("m5").totalVCpus(96).build())
+                            .availableCapacity(AvailableCapacity.builder().availableVCpus(94).build()).build());
+
+            assertThat(checks.emptyDedicatedHosts(account, REGION)).isEmpty();
+            assertThat(ProvisionedServiceWasteChecks.capacityInUse(c5Host("h", 2).build())).isTrue();
+            assertThat(ProvisionedServiceWasteChecks.capacityInUse(c5Host("h", 0).build())).isFalse();
+            assertThat(ProvisionedServiceWasteChecks.capacityInUse(host("h").build())).isFalse();
         }
 
         @Test

@@ -1020,17 +1020,23 @@ final class ProvisionedServiceWasteChecks {
     // ── Dedicated Hosts ─────────────────────────────────────────────────────────────
 
     /**
-     * On-Demand Dedicated Hosts allocated before the window with no instance on them, running or stopped.
-     * A host bills by the hour while allocated, whatever runs on it. Reserved hosts (paid anyway), hosts
-     * in a host resource group (License Manager places instances on them) and Outposts hosts are left out.
+     * On-Demand Dedicated Hosts this account owns, allocated before the window, with no instance on them,
+     * running or stopped. A host bills its owner by the hour while allocated, whatever runs on it. Hosts
+     * shared to this account from another (AWS RAM) are left out: the owner pays for them, and AWS lists
+     * only this account's instances on them, so they look empty while others use them. Any host whose
+     * free capacity is below its total counts as in use for the same reason. Reserved hosts (paid
+     * anyway), hosts in a host resource group (License Manager places instances on them) and Outposts
+     * hosts are left out too.
      */
     List<WastedResource> emptyDedicatedHosts(CloudAccount account, String region) {
         Ec2Client ec2 = aws.getEc2Client(account, region);
         Instant end = clock.get();
         Instant start = end.minus(WINDOW_DAYS, ChronoUnit.DAYS);
+        String self = account.getAwsAccountId();
         List<Host> hosts = new ArrayList<>();
         ec2.describeHostsPaginator(r -> r.filter(f -> f.name("state").values("available"))).hosts().forEach(h -> {
-            if ("available".equalsIgnoreCase(h.stateAsString()) && h.instances().isEmpty()
+            if ("available".equalsIgnoreCase(h.stateAsString()) && notBlank(self) && self.equals(h.ownerId())
+                    && h.instances().isEmpty() && !capacityInUse(h)
                     && olderThan(h.allocationTime(), start) && !notBlank(h.hostReservationId())
                     && !notBlank(h.outpostArn()) && !Boolean.TRUE.equals(h.memberOfServiceLinkedResourceGroup())) {
                 hosts.add(h);
@@ -1064,6 +1070,24 @@ final class ProvisionedServiceWasteChecks {
                             ZoneOffset.UTC) + " and billed by the hour while allocated (" + family + " host)"));
         }
         return findings;
+    }
+
+    /**
+     * True when the host reports less free capacity than it has, for any instance type or in vCPUs:
+     * something is placed on it, perhaps an instance of another account that AWS does not list here.
+     */
+    static boolean capacityInUse(Host h) {
+        var capacity = h.availableCapacity();
+        if (capacity == null) {
+            return false;
+        }
+        for (var c : capacity.availableInstanceCapacity()) {
+            if (c.availableCapacity() != null && c.totalCapacity() != null && c.availableCapacity() < c.totalCapacity()) {
+                return true;
+            }
+        }
+        Integer total = h.hostProperties() == null ? null : h.hostProperties().totalVCpus();
+        return capacity.availableVCpus() != null && total != null && capacity.availableVCpus() < total;
     }
 
     /** A host's instance family: its own, or the family of the one instance type it supports. */
