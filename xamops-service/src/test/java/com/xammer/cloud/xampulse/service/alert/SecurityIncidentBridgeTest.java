@@ -32,6 +32,8 @@ class SecurityIncidentBridgeTest {
     private ChannelService channels;
     private PlatformTransactionManager txManager;
     private SecurityIncidentBridge bridge;
+    private static final NotificationRouter.Result SENT = new NotificationRouter.Result(NotificationRouter.Status.SENT, 1, 0);
+    private static final NotificationRouter.Result FAILED = new NotificationRouter.Result(NotificationRouter.Status.FAILED, 0, 1);
     private final List<CloudSecurityFinding> rows = new ArrayList<>();
 
     @BeforeEach
@@ -61,6 +63,8 @@ class SecurityIncidentBridgeTest {
         when(configs.findByCloudAccountId(anyLong())).thenReturn(Optional.empty());
         when(configs.findByCloudAccountId(7L)).thenReturn(Optional.of(seven));
         router = mock(NotificationRouter.class);
+        when(router.routePredefinedTo(anyList(), any())).thenReturn(SENT);
+        when(router.routePredefined(anyLong(), anyLong(), any())).thenReturn(SENT);
         channels = mock(ChannelService.class);
         txManager = mock(PlatformTransactionManager.class);
         when(txManager.getTransaction(any())).thenReturn(mock(TransactionStatus.class));
@@ -215,6 +219,32 @@ class SecurityIncidentBridgeTest {
         assertNull(security().get(0).getPredefinedEmailSentAt());
         verify(router, never()).routePredefined(anyLong(), anyLong(), any());
         verify(router, never()).routePredefinedTo(anyList(), any());
+    }
+
+    @Test
+    void aFailedEmailGivesTheClaimBackSoSecurityCenterEmailsTheFinding() {
+        when(router.primaryAddresses(7L)).thenReturn(List.of("ops@example.com"));
+        when(router.routePredefinedTo(anyList(), any())).thenReturn(FAILED);
+        row(501L, 7L, "HIGH", "i-0123456789abcdef0");
+        created(7L, 501L);
+        assertNull(security().get(0).getPredefinedEmailSentAt(), "a failed send releases the claim");
+        verify(mem.repo).releaseSecurityEmail(eq(7L), eq(security().get(0).getId()), any());
+    }
+
+    @Test
+    void aFailedChannelSendGivesTheClaimBackAndASentOneKeepsIt() {
+        when(channels.firstEmailChannelId(7L)).thenReturn(Optional.of(33L));
+        when(router.routePredefined(anyLong(), anyLong(), any())).thenReturn(FAILED);
+        row(501L, 7L, "HIGH", "i-0123456789abcdef0");
+        created(7L, 501L);
+        assertNull(security().get(0).getPredefinedEmailSentAt());
+
+        when(router.routePredefined(anyLong(), anyLong(), any())).thenReturn(SENT);
+        row(502L, 7L, "HIGH", "i-0123456789abcdef0");
+        created(7L, 502L); // joins the same incident, whose claim is free again
+        assertEquals(1, security().size());
+        assertNotNull(security().get(0).getPredefinedEmailSentAt(), "a sent email keeps its claim");
+        verify(router, times(2)).routePredefined(eq(7L), eq(33L), any(Notification.class));
     }
 
     @Test

@@ -30,7 +30,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>Runs after the ingest transaction commits, on the inventory SQS poller thread. Its writes run in a new
  * transaction; the one email of the incident's open phase (primary user, else the account's first email channel, as
- * predefined alerts do) goes out after that commits. Nothing escapes: a failure never fails the SQS message.
+ * predefined alerts do) goes out after that commits; when it is not sent the claim is released, so the Security
+ * Center email covers the finding. Nothing escapes: a failure never fails the SQS message.
  */
 @Service("xpSecurityIncidentBridge")
 @ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
@@ -137,10 +138,14 @@ public class SecurityIncidentBridge {
         var incident = opened.join().incident();
         Notification n = new Notification("FIRED", incident.getTitle(), opened.text(), incident.getSeverity(), accountId,
                 opened.instanceId(), incident.getId(), "/sre/incidents/" + incident.getId(), now);
-        if (!to.isEmpty()) {
-            router.routePredefinedTo(to, n);
-        } else {
-            router.routePredefined(accountId, channelId.get(), n);
+        NotificationRouter.Result result = !to.isEmpty()
+                ? router.routePredefinedTo(to, n)
+                : router.routePredefined(accountId, channelId.get(), n);
+        if (result == null || result.status() != NotificationRouter.Status.SENT) {
+            // Not sent: give the claim back so the Security Center email still covers this finding.
+            tx.executeWithoutResult(status -> incidents.releaseSecurityEmail(accountId, incident.getId(), now));
+            log.warn("XamPulse security incident {} email not sent ({}); Security Center will email the finding",
+                    incident.getId(), result == null ? "no result" : result.status());
         }
     }
 

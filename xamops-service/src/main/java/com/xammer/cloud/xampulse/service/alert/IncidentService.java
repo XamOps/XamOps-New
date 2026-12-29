@@ -485,6 +485,12 @@ public class IncidentService {
         return incidents.claimSecurityEmail(accountId, incidentId, now) == 1;
     }
 
+    /** Gives back the claim made at {@code claimedAt} when its email was not sent; a later claim is left alone. */
+    @Transactional
+    public boolean releaseSecurityEmail(Long accountId, Long incidentId, Instant claimedAt) {
+        return incidents.releaseSecurityEmail(accountId, incidentId, claimedAt) == 1;
+    }
+
     private static void addSecurity(Summary s, Long findingRowId, String host, String resource, String who) {
         if (findingRowId != null) {
             s.findingIds.add(findingRowId);

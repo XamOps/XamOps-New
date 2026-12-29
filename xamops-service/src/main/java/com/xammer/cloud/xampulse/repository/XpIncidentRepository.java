@@ -43,6 +43,13 @@ public interface XpIncidentRepository extends JpaRepository<XpIncident, Long> {
             + "and i.state = 'OPEN' and i.predefinedEmailSentAt is null")
     int claimSecurityEmail(@Param("cloudAccountId") Long cloudAccountId, @Param("id") Long id,
                            @Param("sentAt") java.time.Instant sentAt);
+    /** Undoes this claim (same account, incident and claim time) after its send failed, so Security Center emails the finding. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update XpIncident i set i.predefinedEmailSentAt = null "
+            + "where i.id = :id and i.cloudAccountId = :cloudAccountId and i.origin = 'SECURITY' "
+            + "and i.predefinedEmailSentAt = :sentAt")
+    int releaseSecurityEmail(@Param("cloudAccountId") Long cloudAccountId, @Param("id") Long id,
+                             @Param("sentAt") java.time.Instant sentAt);
     /** Of one account's incidents with these ids, those whose one email was claimed (Security Center leaves their findings out). */
     List<XpIncident> findByCloudAccountIdAndIdInAndPredefinedEmailSentAtIsNotNull(Long cloudAccountId, Collection<Long> ids);
     Page<XpIncident> findByCloudAccountIdInAndOrigin(Collection<Long> cloudAccountIds, String origin, Pageable pageable);

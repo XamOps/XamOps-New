@@ -72,6 +72,15 @@ final class InMemoryIncidents {
             found.ifPresent(i -> i.setPredefinedEmailSentAt(sentAt));
             return found.isPresent() ? 1 : 0;
         });
+        when(repo.releaseSecurityEmail(anyLong(), anyLong(), any())).thenAnswer(inv -> {
+            Long account = inv.getArgument(0);
+            Long id = inv.getArgument(1);
+            Instant sentAt = inv.getArgument(2);
+            var found = stored.stream().filter(i -> i.getId().equals(id) && account.equals(i.getCloudAccountId())
+                    && "SECURITY".equals(i.getOrigin()) && sentAt.equals(i.getPredefinedEmailSentAt())).findFirst();
+            found.ifPresent(i -> i.setPredefinedEmailSentAt(null));
+            return found.isPresent() ? 1 : 0;
+        });
         service = new IncidentService(repo, events, mock(XamPulseAccessGuard.class), mapper);
         service.setEventPublisher(publisher);
     }

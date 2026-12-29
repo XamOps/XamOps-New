@@ -64,6 +64,17 @@ class SecurityIncidentQueriesJpaTest {
     }
 
     @Test
+    void releaseSecurityEmailClearsOnlyThatClaimOfThatAccount() {
+        XpIncident security = incidents.saveAndFlush(incident(7L, "SECURITY", "OPEN"));
+        assertEquals(1, incidents.claimSecurityEmail(7L, security.getId(), now));
+        assertEquals(0, incidents.releaseSecurityEmail(8L, security.getId(), now), "another account cannot release it");
+        assertEquals(0, incidents.releaseSecurityEmail(7L, security.getId(), now.plusSeconds(60)), "a later claim is left alone");
+        assertEquals(1, incidents.releaseSecurityEmail(7L, security.getId(), now));
+        assertNull(incidents.findById(security.getId()).orElseThrow().getPredefinedEmailSentAt());
+        assertEquals(1, incidents.claimSecurityEmail(7L, security.getId(), now.plusSeconds(60)), "claimable again");
+    }
+
+    @Test
     void emailedIncidentsAreReadForOneAccountOnly() {
         XpIncident emailed = incident(7L, "SECURITY", "OPEN");
         emailed.setPredefinedEmailSentAt(now);

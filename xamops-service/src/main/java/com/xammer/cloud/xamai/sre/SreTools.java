@@ -369,7 +369,8 @@ public class SreTools {
 
         tools.add(new AgentTool("search_security_logs",
                 "Authentication and account-change log lines (sshd, sudo, su, cron, user and group changes, logins) of "
-                        + "any severity from the incident's hosts, " + SECURITY_WINDOW.toMinutes() + " minutes either "
+                        + "any severity from the incident's hosts (every host of this account when the incident names "
+                        + "none), " + SECURITY_WINDOW.toMinutes() + " minutes either "
                         + "side of the opening, newest first, up to " + MAX_SECURITY_LOG_ROWS + ". Optional 'filter' "
                         + "narrows it with the XamPulse log filter syntax.",
                 schema(Map.of("filter", Map.of("type", "string", "description", "Optional extra log filter"))),
