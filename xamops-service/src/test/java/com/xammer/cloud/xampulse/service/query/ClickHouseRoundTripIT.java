@@ -84,7 +84,7 @@ class ClickHouseRoundTripIT {
         if (connections != null) {
             try {
                 mutations.execute("ALTER TABLE xp_events DELETE WHERE tenant_id IN (?, ?, ?, ?)", List.of(T1, T2, T3, T4));
-                for (String t : List.of("xp_metric_points", "xp_metrics_1m", "xp_metrics_5m", "xp_metrics_1h", "xp_spans", "xp_span_stats_1m", "xp_span_callers_1m", "xp_logs", "xp_dns_names")) {
+                for (String t : List.of("xp_metric_points", "xp_metrics_1m", "xp_metrics_5m", "xp_metrics_1h", "xp_spans", "xp_span_stats_1m", "xp_span_callers_1m", "xp_logs", "xp_dns_names", "xp_changes")) {
                     mutations.execute("ALTER TABLE " + t + " DELETE WHERE tenant_id IN (?, ?, ?, ?)", List.of(T1, T2, T3, T4));
                 }
                 for (String t : List.of("xp_land_metrics_sum", "xp_land_metrics_gauge", "xp_land_traces", "xp_land_logs")) {
@@ -1264,6 +1264,37 @@ class ClickHouseRoundTripIT {
 
     private static com.xammer.cloud.xampulse.dto.agent.HeartbeatRequest.DnsName dns(String ip, String name, long at) {
         return new com.xammer.cloud.xampulse.dto.agent.HeartbeatRequest.DnsName(ip, name, at);
+    }
+
+    @Test
+    void changesAreReadBackForTheirOwnTenantOnceEach() throws Exception {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        com.xammer.cloud.xampulse.service.change.ChangeWriter writer =
+                new com.xammer.cloud.xampulse.service.change.ChangeWriter(new JdbcClickHouseWrites(connections));
+        java.util.function.BiFunction<Long, String, com.xammer.cloud.xampulse.dto.ChangeEvent> change = (tenant, title) ->
+                new com.xammer.cloud.xampulse.dto.ChangeEvent("it-change-1", tenant, now.minusSeconds(60), "DEPLOY_API", "DEPLOY", "SUCCEEDED",
+                        title, "checkout-api", "prod", "v1.42", "3f9c2ab", "acme/shop", "ci", "us-east-1", List.of("i-it-1", "asg-web"),
+                        "https://ci.example.com/1", "{\"stage\":\"prod\"}");
+        writer.write(change.apply(T1, "first post"), now.minusSeconds(5));
+        writer.write(change.apply(T1, "retried post"), now); // same change id: FINAL keeps the newest received_at
+        writer.write(change.apply(T2, "other tenant"), now);
+        java.util.function.Function<Long, ScopedSql> read = tenant -> new ScopedSql(
+                "SELECT change_id, title, service, arrayStringConcat(resources, '\\n') AS resources, detail FROM xp_changes FINAL"
+                        + " WHERE tenant_id IN (?) AND ts >= fromUnixTimestamp64Milli(?) ORDER BY ts DESC LIMIT 1 BY change_id",
+                List.of(tenant, now.minusSeconds(600).toEpochMilli()), List.of(tenant));
+        List<Map<String, Object>> mine = List.of();
+        for (int i = 0; i < 20 && mine.isEmpty(); i++) {
+            mine = executor.query(read.apply(T1));
+            if (mine.isEmpty()) {
+                Thread.sleep(250);
+            }
+        }
+        assertEquals(1, mine.size(), "one row per change id: " + mine);
+        assertEquals("retried post", String.valueOf(mine.get(0).get("title")));
+        assertEquals("i-it-1\nasg-web", String.valueOf(mine.get(0).get("resources")));
+        assertEquals("{\"stage\":\"prod\"}", String.valueOf(mine.get(0).get("detail")));
+        List<Map<String, Object>> theirs = executor.query(read.apply(T2));
+        assertEquals(List.of("other tenant"), theirs.stream().map(r -> String.valueOf(r.get("title"))).toList());
     }
 
     @Test

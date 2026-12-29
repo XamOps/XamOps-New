@@ -576,6 +576,8 @@ export interface XpIncidentAction { comment?: string; snoozeUntil?: string }
 export interface XpSilence { id?: number; accountId: number; matcher: { instanceIds?: string[]; ruleIds?: number[]; severity?: string[] }; startsAt: string; endsAt: string; reason: string }
 export interface XpChannelInput { id?: number; accountId: number; kind: 'EMAIL' | 'SLACK' | 'TEAMS' | 'GOOGLE_CHAT' | 'WEBHOOK'; name: string; config: { to?: string[]; url?: string } }
 export interface XpChannel { id: number; accountId: number; kind: XpChannelInput['kind']; name: string; configured: true; summary: string; warning?: string; signingSecret?: string }
+/** A change ingest token (Setup > Sources). `token` is present only in the response that creates it. */
+export interface XpChangeToken { id: number; accountId: number; name: string; prefix: string; createdAt: string; createdBy?: string; lastUsedAt?: string; token?: string }
 
 // ---- insights, health, trust ----
 export interface XpHealthScore { score: number | null; lanes: XpLane[]; asOf: string; explanation: string[] }

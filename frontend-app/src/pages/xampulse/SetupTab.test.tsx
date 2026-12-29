@@ -44,6 +44,9 @@ vi.mock('../../components/XamPulse/setup/ManageExistingEc2', () => ({
 vi.mock('../../components/XamPulse/setup/AzureSetup', () => ({
   AzureSetup: ({ account }: { account: { cloudAccountId: number } }) => <section aria-label="Azure setup">{account.cloudAccountId}</section>,
 }));
+vi.mock('../../components/XamPulse/changes/ChangeEventsCard', () => ({
+  ChangeEventsCard: ({ accountId, admin }: { accountId: number; admin: boolean }) => <section aria-label="Deploy and change events">{accountId}:{String(admin)}</section>,
+}));
 vi.mock('../../components/XamPulse/setup/OnboardingWizard', () => ({
   OnboardingWizard: ({ preselect }: { preselect: string[] }) => <section aria-label="First-time onboarding"><span data-testid="wizard-preselect">{preselect.join(',')}</span></section>,
   SnippetBlock: () => null,
@@ -266,5 +269,13 @@ describe('SetupTab log sources', () => {
 
     expect(await screen.findByRole('checkbox', { name: 'Enable CUSTOM source /var/log/app/*.log' })).toBeChecked();
     expect(screen.getByText('/var/log/app/*.log')).toBeInTheDocument();
+  });
+  it('shows the deploy and change events card for the selected account after the APM card', async () => {
+    saved([SYSTEM]);
+    draw('/xampulse/setup?view=sources');
+    const card = await screen.findByRole('region', { name: 'Deploy and change events' });
+    expect(card).toHaveTextContent('42:true');
+    const apm = screen.getByText('Application traces (APM)');
+    expect(apm.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

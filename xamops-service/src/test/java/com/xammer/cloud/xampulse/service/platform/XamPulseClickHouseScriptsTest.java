@@ -168,6 +168,23 @@ class XamPulseClickHouseScriptsTest {
     }
 
     @Test
+    void v016StoresChangesTenantScopedAndDeduplicated() throws Exception {
+        String v016 = script("V016");
+        assertTrue(v016.startsWith("--"), "the header comment comes first");
+        assertTrue(v016.contains("CREATE TABLE IF NOT EXISTS xp_changes"));
+        assertTrue(v016.contains("tenant_id UInt64"));
+        assertTrue(v016.contains("ReplacingMergeTree(received_at)"), "a retried post of the same change must replace, not pile up");
+        assertTrue(v016.contains("ORDER BY (tenant_id, ts, change_id)"));
+        assertTrue(v016.contains("TTL toDateTime(ts) + toIntervalDay(90)"));
+        assertTrue(v016.contains("resources Array(String)"));
+        assertTrue(v016.contains("GRANT SELECT ON xp_changes TO xp_reader_role"));
+        assertTrue(v016.contains("GRANT INSERT, SELECT ON xp_changes TO xp_writer_role"));
+        assertTrue(Pattern.compile("ROW POLICY IF NOT EXISTS xp_tenant_changes ON xp_changes\\s+USING tenant_id = toUInt64OrZero\\(getSetting\\('SQL_xp_tenant'\\)\\) AS permissive TO xp_reader_role")
+                .matcher(v016).find());
+        assertEquals(4, ClickHouseMigrationRunner.splitStatements(v016).size(), "table, two grants and the row policy");
+    }
+
+    @Test
     void v015CountsUntracedCallersTenantScopedFillsTheLastDayOnceAndSplitsIntoItsStatements() throws Exception {
         String v015 = script("V015");
         List<String> statements = ClickHouseMigrationRunner.splitStatements(v015);
