@@ -10,6 +10,7 @@ import com.xammer.cloud.service.autospotting.notify.AutoSpottingNotificationServ
 import com.xammer.cloud.service.autospotting.notify.NotificationEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.util.EnumSet;
@@ -40,13 +41,16 @@ public class AsRoleMissingExit {
     }
     /**
      * Marks the account's converted groups UNMANAGED, effective from {@code roleMissingSince}. One group failing does
-     * not stop the others; a retry on the next pass picks up what is left.
+     * not stop the others, but after all were tried the exit fails if any was left, so the caller keeps the connection
+     * (ROLE_MISSING) and retries; groups already released are skipped on the retry.
      *
      * @return the number of groups released
+     * @throws AutoSpottingApiException when at least one group could not be released
      */
     public int releaseGroups(CloudAccount account, Instant roleMissingSince, Instant now) {
         Instant effective = roleMissingSince == null ? now : roleMissingSince;
         int released = 0;
+        int failed = 0;
         for (SpotGroup g : groups.findByCloudAccountId(account.getId())) {
             if (!RELEASED.contains(g.getState())) {
                 continue;
@@ -56,8 +60,13 @@ public class AsRoleMissingExit {
                         null, effective));
                 released++;
             } catch (RuntimeException e) {
+                failed++;
                 log.warn("role-missing exit: group {} not released ({})", g.getId(), e.getClass().getSimpleName());
             }
+        }
+        if (failed > 0) {
+            throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_ONLY_RELEASE_INCOMPLETE",
+                    failed + " group(s) could not be released yet. Try again shortly.");
         }
         return released;
     }

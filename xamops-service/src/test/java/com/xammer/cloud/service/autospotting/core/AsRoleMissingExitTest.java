@@ -56,11 +56,14 @@ class AsRoleMissingExitTest {
         });
     }
     @Test
-    void oneGroupFailingDoesNotStopTheOthers() {
+    void oneGroupFailingDoesNotStopTheOthersButFailsTheExit() {
         SpotGroup bad = group(GroupState.ACTIVE);
-        when(groups.findByCloudAccountId(5L)).thenReturn(List.of(bad, group(GroupState.DEGRADED)));
+        SpotGroup good = group(GroupState.DEGRADED);
+        when(groups.findByCloudAccountId(5L)).thenReturn(List.of(bad, good));
         when(lifecycle.transitionUnderRowLock(eq(bad), any())).thenThrow(new IllegalStateException("x"));
-        assertThat(exit.releaseGroups(account, Instant.now(), Instant.now())).isEqualTo(1);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> exit.releaseGroups(account, Instant.now(), Instant.now()))
+                .isInstanceOf(AutoSpottingApiException.class).hasMessageContaining("1 group");
+        verify(lifecycle).transitionUnderRowLock(eq(good), any());
     }
     @Test
     void theNoticesAreMandatoryEventsDedupedPerEpisode() {

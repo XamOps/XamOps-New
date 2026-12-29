@@ -136,6 +136,8 @@ public final class AwsSessionPolicies {
         a.add("ecs:DescribeCapacityProviders");
         a.add("events:DescribeRule");
         a.add("cloudformation:DescribeStacks");
+        // DescribeStacks without a stack name (the stack-lookup listing fallback) is authorised as ListStacks.
+        a.add("cloudformation:ListStacks");
         a.add("iam:GetInstanceProfile");
         // Quota reads
         a.add("servicequotas:GetServiceQuota");
@@ -165,6 +167,8 @@ public final class AwsSessionPolicies {
         a.add("ecs:DescribeCapacityProviders");
         a.add("events:DescribeRule");
         a.add("cloudformation:DescribeStacks");
+        // DescribeStacks without a stack name (the stack-lookup listing fallback) is authorised as ListStacks.
+        a.add("cloudformation:ListStacks");
         a.add("iam:GetInstanceProfile");
         a.add("servicequotas:GetServiceQuota");
         a.add("cloudwatch:GetMetricData");

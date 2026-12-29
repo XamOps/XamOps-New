@@ -442,6 +442,46 @@ class AsConnectionServiceTest {
         assertThat(rows.get(5L).getState()).isEqualTo("DISCONNECTED");
     }
     @Test
+    void d8AFailedGroupReleaseKeepsTheConnectionRoleMissingForARetry() {
+        connected();
+        FeatureConnection c = rows.get(5L);
+        Instant since = clock.now.minus(Duration.ofDays(31));
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(since);
+        when(roleExit.releaseGroups(any(), any(), any())).thenThrow(new AutoSpottingApiException(
+                org.springframework.http.HttpStatus.CONFLICT, "AS_ONLY_RELEASE_INCOMPLETE", "x"));
+        service.runHealthPass(ids -> List.of(account), 10);
+        assertThat(rows.get(5L).getState()).isEqualTo("ROLE_MISSING");
+        assertThat(rows.get(5L).getRoleMissingSince()).isEqualTo(since);
+        verify(roleExit, never()).noticeExit(any(), any(), org.mockito.ArgumentMatchers.anyInt());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.disconnect(account, user, "gone", true))
+                .isInstanceOf(AutoSpottingApiException.class);
+        assertThat(rows.get(5L).getState()).isEqualTo("ROLE_MISSING");
+    }
+    @Test
+    void d9QuickCreateOnRoleMissingKeepsTheStoredStackName() {
+        FeatureConnection c = connected();
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(clock.now);
+        c.setStackName("my-renamed-stack");
+        service.createQuickCreate(account, user);
+        assertThat(rows.get(5L).getStackName()).isEqualTo("my-renamed-stack");
+    }
+    @Test
+    void d9ARecoveryAfterRoleMissingIsAuditedAsRestoredEvenViaStackUnreadable() {
+        FeatureConnection c = connected();
+        c.setState("STACK_UNREADABLE");
+        c.setRoleMissingSince(clock.now);
+        clock.advance(Duration.ofMinutes(15));
+        service.verify(account, user);
+        assertThat(rows.get(5L).getState()).isEqualTo("CONNECTED");
+        org.mockito.ArgumentCaptor<com.xammer.cloud.service.autospotting.core.audit.AutoSpottingAuditWriter.AuditRecord> e =
+                org.mockito.ArgumentCaptor.forClass(
+                        com.xammer.cloud.service.autospotting.core.audit.AutoSpottingAuditWriter.AuditRecord.class);
+        verify(audit, org.mockito.Mockito.atLeastOnce()).write(e.capture());
+        assertThat(e.getAllValues()).anyMatch(x -> "AS_CONNECTION_RESTORED".equals(x.action()));
+    }
+    @Test
     void d8AnOrdinaryDisconnectDoesNotReleaseGroups() {
         connected();
         service.disconnect(account, user, "bye", false);

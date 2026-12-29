@@ -76,6 +76,11 @@ class AwsSessionPoliciesTest {
         assertThat(read).doesNotContain("iam::*:role/XamOpsAutoSpottingRole");
     }
     @Test
+    void readModeAllowsListStacksForTheStackLookupListing() throws Exception {
+        assertThat(allowedActions(policies.serialize(AwsSessionPolicies.Mode.READ)))
+                .contains("cloudformation:ListStacks");
+    }
+    @Test
     void writeModeAddsTheWriteActionsAndTheThreeDenyStatements() throws Exception {
         String write = policies.serialize(AwsSessionPolicies.Mode.WRITE);
         List<String> actions = allowedActions(write);

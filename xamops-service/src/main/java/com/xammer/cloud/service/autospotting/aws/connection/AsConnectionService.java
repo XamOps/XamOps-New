@@ -223,8 +223,10 @@ public class AsConnectionService {
             c.setState(AsConnectionState.PENDING.name());
             c.setPendingExpiresAt(now.plus(properties.pendingTtl()));
         }
-        // ROLE_MISSING: the same link is returned so the recreated stack reconnects (OQ-46).
-        c.setStackName(stackName);
+        // ROLE_MISSING: the same link is returned so the recreated stack reconnects (OQ-46); its stored name stays.
+        if (state != AsConnectionState.ROLE_MISSING) {
+            c.setStackName(stackName);
+        }
         c.setUpdatedAt(now);
         FeatureConnection saved = saveWithAudit(c, decision.actor(), "AS_QUICK_CREATE", account, "{\"state\":\""
                 + c.getState() + "\"}");
@@ -415,13 +417,14 @@ public class AsConnectionService {
         if (c.getNextExternalId() == null) {
             c.setPendingExpiresAt(null);
         }
+        // A connection that came back after its role went missing is RESTORED, also when it passed STACK_UNREADABLE.
+        String action = before == AsConnectionState.ROLE_MISSING || c.getRoleMissingSince() != null
+                ? "AS_CONNECTION_RESTORED" : "AS_CONNECTION_CONNECTED";
         c.setRoleMissingSince(null);
         c.setLastVerifiedAt(now);
         if (c.getConnectedAt() == null) {
             c.setConnectedAt(now);
         }
-        String action = before == AsConnectionState.ROLE_MISSING ? "AS_CONNECTION_RESTORED"
-                : "AS_CONNECTION_CONNECTED";
         boolean changed = before != AsConnectionState.CONNECTED;
         FeatureConnection saved = changed
                 ? saveWithAudit(c, actor, action, account, "{\"from\":\"" + before + "\"}")
