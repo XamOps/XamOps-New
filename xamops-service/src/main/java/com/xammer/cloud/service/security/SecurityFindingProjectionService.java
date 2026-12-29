@@ -195,7 +195,8 @@ public class SecurityFindingProjectionService {
                         SecuritySeverity.toTitleCase(f.getSeverity()),
                         descriptionFor(f),
                         f.getComplianceFramework() != null ? f.getComplianceFramework() : sourceLabel(f),
-                        f.getControlId()))
+                        f.getControlId(),
+                        f.getXpIncidentId()))
                 .collect(Collectors.toList());
     }
 

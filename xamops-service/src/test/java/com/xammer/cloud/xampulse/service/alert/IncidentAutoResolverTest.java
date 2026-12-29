@@ -390,4 +390,106 @@ class IncidentAutoResolverTest {
         assertEquals("Auto-resolved: all alerts recovered and stayed clear for 20 min", mem.eventsOf(i.getId()).get(0).getPayloadJson());
         assertEquals(1, resolves(i));
     }
+
+    // ---- SECURITY incidents: clear when every linked finding is resolved or suppressed ----
+
+    private final List<com.xammer.cloud.domain.CloudSecurityFinding> findingRows = new ArrayList<>();
+
+    /** Deliberately unscoped by account, so the resolver's own account filter is what is tested. */
+    private IncidentAutoResolver securityResolver() {
+        com.xammer.cloud.repository.CloudSecurityFindingRepository findings = mock(com.xammer.cloud.repository.CloudSecurityFindingRepository.class);
+        when(findings.findByCloudAccountIdAndIdIn(anyLong(), anyCollection())).thenAnswer(inv -> {
+            java.util.Collection<Long> ids = inv.getArgument(1);
+            return findingRows.stream().filter(r -> ids.contains(r.getId())).toList();
+        });
+        IncidentAutoResolver r = resolver();
+        r.setFindings(findings);
+        return r;
+    }
+
+    private XpIncident securityIncident(Long account, String state, Long... findingIds) {
+        IncidentService.Summary s = new IncidentService.Summary();
+        s.findingIds.addAll(List.of(findingIds));
+        s.instanceIds.add("i-1");
+        XpIncident i = new XpIncident();
+        i.setId(incidentIds.incrementAndGet());
+        i.setCloudAccountId(account);
+        i.setOrigin("SECURITY");
+        i.setState(state);
+        i.setTitle("Security: t");
+        i.setSeverity("HIGH");
+        i.setOpenedAt(now.minus(Duration.ofHours(3)));
+        try {
+            i.setSummaryJson(mem.mapper.writeValueAsString(s));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        mem.stored.add(i);
+        return i;
+    }
+
+    private void findingRow(Long id, Long account, String source, String status) {
+        com.xammer.cloud.domain.CloudSecurityFinding f = new com.xammer.cloud.domain.CloudSecurityFinding();
+        f.setId(id);
+        f.setCloudAccountId(account);
+        f.setSource(source);
+        f.setStatus(status);
+        findingRows.add(f);
+    }
+
+    @Test
+    void aSecurityIncidentResolvesWhenEveryLinkedFindingIsResolvedOrSuppressed() {
+        XpIncident i = securityIncident(7L, "OPEN", 1L, 2L, 3L);
+        findingRow(1L, 7L, com.xammer.cloud.domain.CloudSecurityFinding.SOURCE_GUARDDUTY, "RESOLVED");
+        findingRow(2L, 7L, com.xammer.cloud.domain.CloudSecurityFinding.SOURCE_SECURITY_HUB, "SUPPRESSED");
+        // 3 was purged (only RESOLVED rows are): it counts as resolved
+        XpIncident acked = securityIncident(7L, "ACKED", 1L);
+        assertEquals(2, securityResolver().resolveAll(now));
+        assertEquals("RESOLVED", i.getState());
+        assertEquals(IncidentAutoResolver.SECURITY_TEXT, mem.eventsOf(i.getId()).get(0).getPayloadJson());
+        assertTrue(mem.eventsOf(acked.getId()).get(0).getPayloadJson().startsWith(IncidentAutoResolver.SECURITY_TEXT + " (it had been acknowledged"));
+        verifyNoInteractions(mem.publisher);
+    }
+
+    @Test
+    void aSecurityIncidentWithAnActiveFindingStaysOpen() {
+        XpIncident i = securityIncident(7L, "OPEN", 1L, 2L);
+        findingRow(1L, 7L, com.xammer.cloud.domain.CloudSecurityFinding.SOURCE_GUARDDUTY, "RESOLVED");
+        findingRow(2L, 7L, com.xammer.cloud.domain.CloudSecurityFinding.SOURCE_GUARDDUTY, "ACTIVE");
+        assertEquals(0, securityResolver().resolveAll(now));
+        assertEquals("OPEN", i.getState());
+    }
+
+    @Test
+    void aDetectorOnlySecurityIncidentStaysOpen() {
+        XpIncident i = securityIncident(7L, "OPEN", 1L);
+        findingRow(1L, 7L, com.xammer.cloud.domain.CloudSecurityFinding.SOURCE_XAMOPS_DETECTOR, "ACTIVE");
+        assertEquals(0, securityResolver().resolveAll(now));
+        assertEquals("OPEN", i.getState());
+    }
+
+    @Test
+    void aSecurityIncidentWithNoStoredFindingOrNoLinksStaysOpen() {
+        XpIncident noRows = securityIncident(7L, "OPEN", 9L);
+        XpIncident noLinks = securityIncident(7L, "OPEN");
+        assertEquals(0, securityResolver().resolveAll(now));
+        assertEquals("OPEN", noRows.getState());
+        assertEquals("OPEN", noLinks.getState());
+    }
+
+    @Test
+    void anotherAccountsFindingRowsAreIgnored() {
+        XpIncident i = securityIncident(7L, "OPEN", 1L);
+        findingRow(1L, 8L, com.xammer.cloud.domain.CloudSecurityFinding.SOURCE_GUARDDUTY, "RESOLVED");
+        assertEquals(0, securityResolver().resolveAll(now));
+        assertEquals("OPEN", i.getState());
+    }
+
+    @Test
+    void withoutTheFindingsRepositorySecurityIncidentsStayOpen() {
+        XpIncident i = securityIncident(7L, "OPEN", 1L);
+        findingRow(1L, 7L, com.xammer.cloud.domain.CloudSecurityFinding.SOURCE_GUARDDUTY, "RESOLVED");
+        assertEquals(0, resolver().resolveAll(now));
+        assertEquals("OPEN", i.getState());
+    }
 }

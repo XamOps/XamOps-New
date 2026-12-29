@@ -36,4 +36,14 @@ public interface XpIncidentRepository extends JpaRepository<XpIncident, Long> {
             + "and i.state = 'OPEN' and i.predefinedEmailSentAt is null")
     int claimPredefinedEmail(@Param("cloudAccountId") Long cloudAccountId, @Param("id") Long id,
                              @Param("sentAt") java.time.Instant sentAt);
+    /** As {@link #claimPredefinedEmail} for SECURITY incidents: one email per OPEN phase (unack clears the column). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update XpIncident i set i.predefinedEmailSentAt = :sentAt "
+            + "where i.id = :id and i.cloudAccountId = :cloudAccountId and i.origin = 'SECURITY' "
+            + "and i.state = 'OPEN' and i.predefinedEmailSentAt is null")
+    int claimSecurityEmail(@Param("cloudAccountId") Long cloudAccountId, @Param("id") Long id,
+                           @Param("sentAt") java.time.Instant sentAt);
+    Page<XpIncident> findByCloudAccountIdInAndOrigin(Collection<Long> cloudAccountIds, String origin, Pageable pageable);
+    Page<XpIncident> findByCloudAccountIdInAndOriginAndStateIn(Collection<Long> cloudAccountIds, String origin,
+                                                               Collection<String> states, Pageable pageable);
 }

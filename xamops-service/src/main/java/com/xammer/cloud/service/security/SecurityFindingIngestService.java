@@ -8,6 +8,9 @@ import com.xammer.cloud.repository.CloudSecurityFindingRepository;
 import com.xammer.cloud.repository.SecurityFindingResolutionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -87,6 +90,28 @@ public class SecurityFindingIngestService {
             SecurityFindingResolutionRepository resolutionRepository) {
         this.repository = repository;
         this.resolutionRepository = resolutionRepository;
+    }
+
+    /** Optional: tells listeners (XamPulse security incidents) that a finding was created or resolved. */
+    private ApplicationEventPublisher eventPublisher;
+
+    /** {@code xampulse.security.incidents.enabled}: off means no event and no context column written. */
+    private boolean securityIncidentsEnabled;
+
+    @Autowired(required = false)
+    public void setEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
+
+    @Value("${xampulse.security.incidents.enabled:false}")
+    void setSecurityIncidentsEnabled(boolean securityIncidentsEnabled) {
+        this.securityIncidentsEnabled = securityIncidentsEnabled;
+    }
+
+    private void publish(CloudAccount account, CloudSecurityFinding row, String outcome) {
+        if (securityIncidentsEnabled && eventPublisher != null && row != null && row.getId() != null) {
+            eventPublisher.publishEvent(new SecurityFindingChangedEvent(account.getId(), row.getId(), outcome));
+        }
     }
 
     /** Whether this envelope is one of the AWS-native security sources. */
@@ -190,7 +215,7 @@ public class SecurityFindingIngestService {
         result.merge(upsert(account, findingId, CloudSecurityFinding.SOURCE_XAMOPS_DETECTOR,
                 finding.severity, finding.title, description, resource, finding.resourceType,
                 region, actorOf(detail), eventName, finding.remediation,
-                eventTime(envelope), null));
+                eventTime(envelope), null, SecurityFindingContext.fromDetector(detail)));
         return result;
     }
 
@@ -292,7 +317,7 @@ public class SecurityFindingIngestService {
                 finding.path("ProductName").asText(null),
                 controlId,
                 finding.path("Remediation").path("Recommendation").path("Text").asText(null),
-                eventTime(envelope), status);
+                eventTime(envelope), status, SecurityFindingContext.fromSecurityHub(finding));
     }
 
     /**
@@ -327,7 +352,8 @@ public class SecurityFindingIngestService {
                 detail.path("type").asText(null),
                 null,
                 eventTime(envelope),
-                archived ? CloudSecurityFinding.STATUS_RESOLVED : CloudSecurityFinding.STATUS_ACTIVE);
+                archived ? CloudSecurityFinding.STATUS_RESOLVED : CloudSecurityFinding.STATUS_ACTIVE,
+                SecurityFindingContext.fromGuardDuty(detail));
     }
 
     /**
@@ -374,7 +400,8 @@ public class SecurityFindingIngestService {
                 ruleName,
                 null,
                 eventTime(envelope),
-                compliant ? CloudSecurityFinding.STATUS_RESOLVED : CloudSecurityFinding.STATUS_ACTIVE);
+                compliant ? CloudSecurityFinding.STATUS_RESOLVED : CloudSecurityFinding.STATUS_ACTIVE,
+                SecurityFindingContext.Context.EMPTY);
     }
 
     // ── Upsert ──────────────────────────────────────────────────────────────
@@ -382,7 +409,7 @@ public class SecurityFindingIngestService {
     private Outcome upsert(CloudAccount account, String findingId, String source, String severity,
             String title, String description, String resourceArn, String resourceType,
             String region, String framework, String controlId, String remediation,
-            Instant eventTime, String status) {
+            Instant eventTime, String status, SecurityFindingContext.Context context) {
 
         Instant now = Instant.now();
         String effectiveStatus = status == null ? CloudSecurityFinding.STATUS_ACTIVE : status;
@@ -405,11 +432,12 @@ public class SecurityFindingIngestService {
             row.setFirstSeenAt(now);
             row.setCreatedAt(now);
             copyMutable(row, severity, title, description, resourceArn, resourceType, region,
-                    framework, controlId, remediation, eventTime, effectiveStatus, now);
-            repository.save(row);
+                    framework, controlId, remediation, eventTime, effectiveStatus, now, context);
+            CloudSecurityFinding saved = repository.save(row);
             contradictResolution(account, resourceArn, controlId);
             log.info("[SecFinding] {} {} finding for account {} — {}",
                     severity, source, account.getAwsAccountId(), title);
+            publish(account, saved != null ? saved : row, SecurityFindingChangedEvent.CREATED);
             return Outcome.CREATED;
         }
 
@@ -428,12 +456,12 @@ public class SecurityFindingIngestService {
         }
 
         copyMutable(row, severity, title, description, resourceArn, resourceType, region,
-                framework, controlId, remediation, eventTime, effectiveStatus, now);
+                framework, controlId, remediation, eventTime, effectiveStatus, now, context);
         repository.save(row);
-
         if (wasActive && !nowActive) {
             log.info("[SecFinding] Resolved {} finding for account {} — {}",
                     source, account.getAwsAccountId(), title);
+            publish(account, row, SecurityFindingChangedEvent.RESOLVED);
             return Outcome.RESOLVED;
         }
         if (!wasActive && nowActive) {
@@ -445,6 +473,7 @@ public class SecurityFindingIngestService {
             contradictResolution(account, resourceArn, controlId);
             log.info("[SecFinding] Reopened {} finding for account {} — {}",
                     source, account.getAwsAccountId(), title);
+            publish(account, row, SecurityFindingChangedEvent.CREATED);
             return Outcome.CREATED;
         }
         return Outcome.UPDATED;
@@ -453,7 +482,7 @@ public class SecurityFindingIngestService {
     private void copyMutable(CloudSecurityFinding row, String severity, String title,
             String description, String resourceArn, String resourceType, String region,
             String framework, String controlId, String remediation, Instant eventTime,
-            String status, Instant now) {
+            String status, Instant now, SecurityFindingContext.Context context) {
         row.setSeverity(severity);
         row.setTitle(truncate(title, 1024));
         row.setDescription(description);
@@ -470,6 +499,21 @@ public class SecurityFindingIngestService {
             row.setResolvedAt(now);
         } else {
             row.setResolvedAt(null);
+        }
+        if (securityIncidentsEnabled) {
+            // A later delivery without a value keeps what an earlier one reported.
+            SecurityFindingContext.Context c = context == null ? SecurityFindingContext.Context.EMPTY : context;
+            String instance = c.instanceId() != null ? c.instanceId()
+                    : SecurityFindingContext.instanceFromResource(row.getResourceArn());
+            if (instance != null) {
+                row.setInstanceId(instance);
+            }
+            if (c.principal() != null) {
+                row.setPrincipal(c.principal());
+            }
+            if (c.sourceIp() != null) {
+                row.setSourceIp(c.sourceIp());
+            }
         }
     }
 

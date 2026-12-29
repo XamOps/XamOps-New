@@ -105,6 +105,30 @@ public class SecurityFindingNotifier {
     @Value("${xamops.security.notify.max-batch:100}")
     private int maxBatch;
 
+    /**
+     * XamPulse security incidents ({@code xampulse.enabled} and {@code xampulse.security.incidents.enabled}): a finding
+     * linked to an incident is emailed by the incident, so this email leaves it out. Either flag off: unchanged.
+     */
+    @Value("${xampulse.enabled:false}")
+    private boolean xampulseEnabled;
+
+    @Value("${xampulse.security.incidents.enabled:false}")
+    private boolean securityIncidentsEnabled;
+
+    @Value("${xampulse.security.incident-min-severity:HIGH}")
+    private String incidentMinSeverity = SecuritySeverity.HIGH;
+
+    /** How long an unlinked finding that will get an incident waits for the link before it is emailed here anyway. */
+    static final java.time.Duration LINK_GRACE = java.time.Duration.ofMinutes(2);
+
+    /** Optional: which accounts have XamPulse (an xp_account_config row). */
+    private com.xammer.cloud.xampulse.repository.XpAccountConfigRepository xpAccountConfigs;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setXpAccountConfigs(com.xammer.cloud.xampulse.repository.XpAccountConfigRepository xpAccountConfigs) {
+        this.xpAccountConfigs = xpAccountConfigs;
+    }
+
     /** Same reasoning as the inventory scheduler: a slow pass skips a beat, never queues. */
     private final AtomicBoolean running = new AtomicBoolean(false);
 
@@ -205,6 +229,24 @@ public class SecurityFindingNotifier {
             pending = pending.subList(0, maxBatch);
         }
 
+        // With XamPulse security incidents on, the incident sends the email for a linked finding. A young unlinked
+        // finding that will get an incident waits (not marked) for up to LINK_GRACE so the link lands first.
+        List<CloudSecurityFinding> toEmail = pending;
+        if (xampulseEnabled && securityIncidentsEnabled) {
+            if (hasXamPulse(account)) {
+                String min = incidentMinSeverity(incidentMinSeverity);
+                Instant graceStart = Instant.now().minus(LINK_GRACE);
+                pending = pending.stream()
+                        .filter(f -> !(f.getXpIncidentId() == null
+                                && SecuritySeverity.atLeast(f.getSeverity(), min)
+                                && f.getFirstSeenAt() != null && f.getFirstSeenAt().isAfter(graceStart)))
+                        .collect(Collectors.toList());
+                if (pending.isEmpty()) {
+                    return;
+                }
+            }
+            toEmail = pending.stream().filter(f -> f.getXpIncidentId() == null).collect(Collectors.toList());
+        }
         // Two independent gates, and the order matters for cost rather than correctness. The
         // per-client switch is a field already in hand; the recipient list is a query, so it is
         // only run once the client wants email at all.
@@ -219,7 +261,7 @@ public class SecurityFindingNotifier {
         List<String> recipients = prefs.isEmailEnabled()
                 ? recipientResolver.emailsForClient(clientId)
                 : List.<String>of();
-        boolean wantsEmail = !recipients.isEmpty();
+        boolean wantsEmail = !recipients.isEmpty() && !toEmail.isEmpty();
 
         // Cap checked before anything is written. Returning early rather than writing the inbox
         // row and skipping only the email is deliberate: if the row were written now and the
@@ -239,7 +281,7 @@ public class SecurityFindingNotifier {
 
         boolean emailSent = false;
         if (wantsEmail) {
-            emailSent = sendEmail(recipients, pending, accountName, account.getAwsAccountId());
+            emailSent = sendEmail(recipients, toEmail, accountName, account.getAwsAccountId());
             if (emailSent) {
                 recordEmailSent(account.getAwsAccountId());
             }
@@ -259,6 +301,28 @@ public class SecurityFindingNotifier {
         log.info("[SecNotify] Account {} — notified {} finding(s) at or above {} (email={}, worst={})",
                 account.getAwsAccountId(), pending.size(), prefs.getSeverityThreshold(),
                 emailSent, worst);
+    }
+
+    private boolean hasXamPulse(CloudAccount account) {
+        if (xpAccountConfigs == null) {
+            return false;
+        }
+        try {
+            return xpAccountConfigs.findByCloudAccountId(account.getId()).isPresent();
+        } catch (Exception e) {
+            // Unknown means no deferral: the finding is emailed here as before.
+            log.debug("[SecNotify] Could not read XamPulse config for {}: {}", account.getAwsAccountId(), e.getMessage());
+            return false;
+        }
+    }
+
+    /** Blank or unknown means HIGH, as in the XamPulse security incident bridge. */
+    static String incidentMinSeverity(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return SecuritySeverity.HIGH;
+        }
+        String v = raw.trim().toUpperCase(java.util.Locale.ROOT);
+        return SecuritySeverity.RANKED.contains(v) ? v : SecuritySeverity.HIGH;
     }
 
     // ── Preferences ─────────────────────────────────────────────────────────

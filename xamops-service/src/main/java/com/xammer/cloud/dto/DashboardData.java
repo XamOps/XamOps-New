@@ -793,6 +793,20 @@ public class DashboardData {
     private String description;
     private String complianceFramework;
     private String controlId;
+    /** The XamPulse incident a live finding opened or joined; omitted when none. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Long xpIncidentId;
+
+    public SecurityFinding(
+        String resourceId,
+        String region,
+        String category,
+        String severity,
+        String description,
+        String complianceFramework,
+        String controlId) {
+      this(resourceId, region, category, severity, description, complianceFramework, controlId, null);
+    }
   }
 
   @Data

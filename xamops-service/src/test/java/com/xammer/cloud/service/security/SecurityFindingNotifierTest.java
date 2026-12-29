@@ -39,6 +39,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -531,5 +532,114 @@ class SecurityFindingNotifierTest {
         verify(findingRepository).markNotified(captor.capture(), any());
         assertEquals(List.of(1L, 2L), captor.getValue(),
                 "the third finding must remain pending, not be marked without being sent");
+    }
+
+    // ── XamPulse security incidents: the incident emails a linked finding ────
+
+    private com.xammer.cloud.xampulse.repository.XpAccountConfigRepository xpConfigs;
+
+    private void securityIncidents(boolean xampulse, boolean incidents, boolean accountHasXamPulse) {
+        ReflectionTestUtils.setField(notifier, "xampulseEnabled", xampulse);
+        ReflectionTestUtils.setField(notifier, "securityIncidentsEnabled", incidents);
+        ReflectionTestUtils.setField(notifier, "incidentMinSeverity", "HIGH");
+        xpConfigs = Mockito.mock(com.xammer.cloud.xampulse.repository.XpAccountConfigRepository.class);
+        when(xpConfigs.findByCloudAccountId(CLOUD_ACCOUNT_ID)).thenReturn(accountHasXamPulse
+                ? Optional.of(new com.xammer.cloud.xampulse.domain.XpAccountConfig()) : Optional.empty());
+        notifier.setXpAccountConfigs(xpConfigs);
+    }
+
+    private CloudSecurityFinding linked(Long id, Long incidentId) {
+        CloudSecurityFinding f = finding(id, "CRITICAL", "Linked " + id);
+        f.setXpIncidentId(incidentId);
+        return f;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Long> marked() {
+        ArgumentCaptor<List<Long>> ids = ArgumentCaptor.forClass(List.class);
+        verify(findingRepository).markNotified(ids.capture(), any());
+        return ids.getValue();
+    }
+
+    @Test
+    void aLinkedFindingIsNotEmailedButStillNotified() {
+        securityIncidents(true, true, true);
+        pending(linked(1L, 900L));
+        notifier.notifyForAccount(account());
+        verify(emailService, never()).sendHtmlEmail(anyString(), anyString(), anyString());
+        ArgumentCaptor<SecurityNotification> row = ArgumentCaptor.forClass(SecurityNotification.class);
+        verify(notificationRepository).save(row.capture());
+        assertEquals(1, row.getValue().getFindingCount());
+        assertFalse(row.getValue().isEmailSent());
+        verify(messagingTemplate).convertAndSendToUser(eq("11"), eq(SecurityFindingNotifier.USER_QUEUE), any());
+        assertEquals(List.of(1L), marked());
+    }
+
+    @Test
+    void onlyUnlinkedFindingsAreEmailedAndEveryFindingIsMarked() {
+        securityIncidents(true, true, true);
+        CloudSecurityFinding old = finding(2L, "CRITICAL", "Old unlinked");
+        old.setFirstSeenAt(Instant.now().minus(java.time.Duration.ofMinutes(10)));
+        pending(linked(1L, 900L), old);
+        notifier.notifyForAccount(account());
+        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
+        verify(emailService, Mockito.times(1)).sendHtmlEmail(eq("ops@example.com"), anyString(), html.capture());
+        assertTrue(html.getValue().contains("Old unlinked"));
+        assertFalse(html.getValue().contains("Linked 1"));
+        assertEquals(List.of(1L, 2L), marked());
+    }
+
+    @Test
+    void anUnlinkedEligibleFindingIsDeferredForTheGraceThenEmailed() {
+        securityIncidents(true, true, true);
+        CloudSecurityFinding young = finding(1L, "CRITICAL", "Young");
+        pending(young);
+        notifier.notifyForAccount(account());
+        verify(emailService, never()).sendHtmlEmail(anyString(), anyString(), anyString());
+        verify(notificationRepository, never()).save(any(SecurityNotification.class));
+        verify(findingRepository, never()).markNotified(anyList(), any());
+
+        young.setFirstSeenAt(Instant.now().minus(SecurityFindingNotifier.LINK_GRACE).minusSeconds(5));
+        pending(young);
+        notifier.notifyForAccount(account());
+        verify(emailService).sendHtmlEmail(eq("ops@example.com"), anyString(), anyString());
+        assertEquals(List.of(1L), marked());
+    }
+
+    @Test
+    void anUnlinkedFindingOnANonXamPulseAccountIsEmailedAtOnce() {
+        securityIncidents(true, true, false);
+        pending(finding(1L, "CRITICAL", "Young"));
+        notifier.notifyForAccount(account());
+        verify(emailService).sendHtmlEmail(eq("ops@example.com"), anyString(), anyString());
+        assertEquals(List.of(1L), marked());
+    }
+
+    @Test
+    void aYoungFindingBelowTheIncidentSeverityIsEmailedAtOnce() {
+        securityIncidents(true, true, true);
+        when(preferenceRepository.findById(CLIENT_ID)).thenReturn(Optional.of(lowThreshold()));
+        pending(finding(1L, "MEDIUM", "Young medium"));
+        notifier.notifyForAccount(account());
+        verify(emailService).sendHtmlEmail(eq("ops@example.com"), anyString(), anyString());
+    }
+
+    @Test
+    void withTheFlagOffEmailIsUnchanged() {
+        for (boolean[] flags : new boolean[][] { { true, false }, { false, true }, { false, false } }) {
+            setUp();
+            securityIncidents(flags[0], flags[1], true);
+            pending(linked(1L, 900L), finding(2L, "CRITICAL", "Young"));
+            notifier.notifyForAccount(account());
+            verify(emailService, Mockito.times(1)).sendHtmlEmail(eq("ops@example.com"), anyString(), anyString());
+            assertEquals(List.of(1L, 2L), marked());
+            verifyNoInteractions(xpConfigs);
+        }
+    }
+
+    private SecurityNotificationPreference lowThreshold() {
+        SecurityNotificationPreference p = SecurityNotificationPreference.defaults(CLIENT_ID);
+        p.setSeverityThreshold("LOW");
+        return p;
     }
 }

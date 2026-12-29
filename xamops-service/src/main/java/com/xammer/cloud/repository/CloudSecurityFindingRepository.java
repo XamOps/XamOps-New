@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -112,6 +113,29 @@ public interface CloudSecurityFindingRepository extends JpaRepository<CloudSecur
     @Query("UPDATE CloudSecurityFinding f SET f.notifiedAt = :now WHERE f.id IN :ids")
     int markNotified(@Param("ids") List<Long> ids, @Param("now") Instant now);
 
+    // ── XamPulse security incidents ─────────────────────────────────────────
+    /** One connection's findings by row id; ids of another connection are never returned. */
+    List<CloudSecurityFinding> findByCloudAccountIdAndIdIn(Long cloudAccountId, Collection<Long> ids);
+    /** Links a finding to the XamPulse incident it opened or joined; scoped by id and connection. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE CloudSecurityFinding f SET f.xpIncidentId = :incidentId "
+            + "WHERE f.id = :id AND f.cloudAccountId = :cloudAccountId")
+    int linkIncident(@Param("cloudAccountId") Long cloudAccountId, @Param("id") Long id,
+            @Param("incidentId") Long incidentId);
+    /**
+     * Active findings of one connection seen since a time on any of these resources, hosts or
+     * principals, newest first. Callers pass a sentinel list such as {@code List.of("")} for an
+     * empty collection, since {@code IN ()} is not valid SQL.
+     */
+    @Query("SELECT f FROM CloudSecurityFinding f "
+            + "WHERE f.cloudAccountId = :cloudAccountId AND f.status = 'ACTIVE' "
+            + "AND f.lastSeenAt >= :since "
+            + "AND (f.resourceArn IN :resources OR f.instanceId IN :hosts OR f.principal IN :principals) "
+            + "ORDER BY f.lastSeenAt DESC")
+    List<CloudSecurityFinding> findRelatedActive(@Param("cloudAccountId") Long cloudAccountId,
+            @Param("since") Instant since, @Param("resources") Collection<String> resources,
+            @Param("hosts") Collection<String> hosts, @Param("principals") Collection<String> principals,
+            Pageable pageable);
     // ── Retention ───────────────────────────────────────────────────────────
 
     /**

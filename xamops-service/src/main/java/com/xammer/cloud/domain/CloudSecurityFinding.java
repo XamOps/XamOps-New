@@ -133,4 +133,16 @@ public class CloudSecurityFinding {
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
+    /** The XamPulse SECURITY incident this finding opened or joined; null when none. */
+    @Column(name = "xp_incident_id")
+    private Long xpIncidentId;
+    /** EC2 instance the finding is about, when known (written only with xampulse.security.incidents.enabled). */
+    @Column(name = "instance_id", length = 128)
+    private String instanceId;
+    /** Acting IAM principal (user name, role or ARN), when the source reports one. */
+    @Column(name = "principal", length = 1024)
+    private String principal;
+    /** Remote IPv4 address the source reports, when any. */
+    @Column(name = "source_ip", length = 64)
+    private String sourceIp;
 }

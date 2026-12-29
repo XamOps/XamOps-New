@@ -44,6 +44,7 @@ class SecurityFindingIngestServiceTest {
     private Map<String, CloudSecurityFinding> stored;
 
     private static final Long CLOUD_ACCOUNT_ID = 42L;
+    private final java.util.concurrent.atomic.AtomicLong rowIds = new java.util.concurrent.atomic.AtomicLong(500);
     private static final String AWS_ACCOUNT = "123456789012";
 
     @BeforeEach
@@ -55,6 +56,9 @@ class SecurityFindingIngestServiceTest {
                 .thenAnswer(inv -> Optional.ofNullable(stored.get((String) inv.getArgument(1))));
         when(repository.save(any(CloudSecurityFinding.class))).thenAnswer(inv -> {
             CloudSecurityFinding row = inv.getArgument(0);
+            if (row.getId() == null) {
+                row.setId(rowIds.incrementAndGet());
+            }
             stored.put(row.getFindingId(), row);
             return row;
         });
@@ -499,5 +503,92 @@ class SecurityFindingIngestServiceTest {
                 + "\"id\":\"gd-long\",\"severity\":5.0,\"title\":\"" + longTitle + "\","
                 + "\"resource\":{}}}"));
         assertEquals(1024, stored.get("gd-long").getTitle().length());
+    }
+
+    // ── XamPulse security incidents (xampulse.security.incidents.enabled) ───
+
+    private static final String GD_EC2 = "{\"source\":\"aws.guardduty\",\"region\":\"us-east-1\","
+            + "\"detail\":{\"id\":\"gd-ec2\",\"severity\":8.0,\"title\":\"Bitcoin tool\","
+            + "\"resource\":{\"resourceType\":\"Instance\",\"instanceDetails\":{\"instanceId\":\"i-0123456789abcdef0\"},"
+            + "\"accessKeyDetails\":{\"userName\":\"deploy-bot\"}},"
+            + "\"service\":{\"archived\":%s,\"action\":{\"networkConnectionAction\":"
+            + "{\"remoteIpDetails\":{\"ipAddressV4\":\"198.51.100.7\"}}}}}}";
+
+    private org.springframework.context.ApplicationEventPublisher publisher() {
+        org.springframework.context.ApplicationEventPublisher publisher =
+                Mockito.mock(org.springframework.context.ApplicationEventPublisher.class);
+        service.setEventPublisher(publisher);
+        service.setSecurityIncidentsEnabled(true);
+        return publisher;
+    }
+
+    private java.util.List<SecurityFindingChangedEvent> published(org.springframework.context.ApplicationEventPublisher publisher) {
+        org.mockito.ArgumentCaptor<Object> events = org.mockito.ArgumentCaptor.forClass(Object.class);
+        Mockito.verify(publisher, Mockito.atLeast(0)).publishEvent(events.capture());
+        return events.getAllValues().stream().map(e -> (SecurityFindingChangedEvent) e).toList();
+    }
+
+    @Test
+    void aCreatedFindingPublishesCreatedAndStoresItsContext() {
+        org.springframework.context.ApplicationEventPublisher publisher = publisher();
+        service.ingest(account(), envelope(String.format(GD_EC2, "false")));
+        CloudSecurityFinding row = stored.get("gd-ec2");
+        assertEquals(java.util.List.of(new SecurityFindingChangedEvent(CLOUD_ACCOUNT_ID, row.getId(),
+                SecurityFindingChangedEvent.CREATED)), published(publisher));
+        assertEquals("i-0123456789abcdef0", row.getInstanceId());
+        assertEquals("deploy-bot", row.getPrincipal());
+        assertEquals("198.51.100.7", row.getSourceIp());
+        assertNull(row.getRawDetail());
+    }
+
+    @Test
+    void aResolvedFindingPublishesResolvedAndAReopenPublishesCreated() {
+        org.springframework.context.ApplicationEventPublisher publisher = publisher();
+        service.ingest(account(), envelope(String.format(GD_EC2, "false")));
+        service.ingest(account(), envelope(String.format(GD_EC2, "true")));
+        service.ingest(account(), envelope(String.format(GD_EC2, "false")));
+        Long id = stored.get("gd-ec2").getId();
+        assertEquals(java.util.List.of(
+                new SecurityFindingChangedEvent(CLOUD_ACCOUNT_ID, id, SecurityFindingChangedEvent.CREATED),
+                new SecurityFindingChangedEvent(CLOUD_ACCOUNT_ID, id, SecurityFindingChangedEvent.RESOLVED),
+                new SecurityFindingChangedEvent(CLOUD_ACCOUNT_ID, id, SecurityFindingChangedEvent.CREATED)), published(publisher));
+    }
+
+    @Test
+    void aGuardDutyRedeliveryPublishesNoEvent() {
+        org.springframework.context.ApplicationEventPublisher publisher = publisher();
+        service.ingest(account(), envelope(String.format(GD_EC2, "false")));
+        service.ingest(account(), envelope(String.format(GD_EC2, "false")));
+        service.ingest(account(), envelope(String.format(GD_EC2, "false")));
+        assertEquals(1, published(publisher).size(), "only the first delivery is news");
+    }
+
+    @Test
+    void aDetectorFindingStoresTheActorAsPrincipal() {
+        org.springframework.context.ApplicationEventPublisher publisher = publisher();
+        service.ingestDetected(account(), envelope("{"
+                + "\"eventName\":\"ModifyDBInstance\",\"region\":\"us-east-1\",\"arns\":[],"
+                + "\"detail\":{\"actor\":{\"userName\":\"arjun\"},\"sourceIPAddress\":\"192.0.2.44\","
+                + "\"requestParameters\":{\"dBInstanceIdentifier\":\"prod-db\","
+                + "\"publiclyAccessible\":true}}}"));
+        CloudSecurityFinding row = stored.values().iterator().next();
+        assertEquals("arjun", row.getPrincipal());
+        assertEquals("192.0.2.44", row.getSourceIp());
+        assertEquals(1, published(publisher).size());
+    }
+
+    @Test
+    void withTheFlagOffNoEventIsPublishedAndNoContextIsWritten() {
+        org.springframework.context.ApplicationEventPublisher publisher =
+                Mockito.mock(org.springframework.context.ApplicationEventPublisher.class);
+        service.setEventPublisher(publisher);
+        service.ingest(account(), envelope(String.format(GD_EC2, "false")));
+        service.ingest(account(), envelope(String.format(GD_EC2, "true")));
+        Mockito.verifyNoInteractions(publisher);
+        CloudSecurityFinding row = stored.get("gd-ec2");
+        assertNull(row.getInstanceId());
+        assertNull(row.getPrincipal());
+        assertNull(row.getSourceIp());
+        assertNull(row.getXpIncidentId());
     }
 }

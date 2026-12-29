@@ -32,7 +32,12 @@ public class IncidentService {
     static final Set<String> OPEN_STATES = Set.of("OPEN", "ACKED", "SNOOZED");
     static final Duration MAX_SNOOZE = Duration.ofDays(7);
     static final int PAGE_SIZE = 10;
-
+    static final String ORIGIN_SECURITY = "SECURITY";
+    /** Incident origins a list can filter on. */
+    static final Set<String> ORIGINS = Set.of("RULE", "PREDEFINED", ORIGIN_SECURITY);
+    /** A security finding joins an open SECURITY incident only if that incident had activity this recently. */
+    static final Duration SECURITY_JOIN_WINDOW = Duration.ofMinutes(60);
+    static final int TITLE_MAX = 300;
     private final XpIncidentRepository incidents;
     private final XpIncidentEventRepository events;
     private final XamPulseAccessGuard guard;
@@ -126,6 +131,41 @@ public class IncidentService {
             res = incidents.findByCloudAccountIdInAndStateInAndOpenedAtGreaterThanEqualAndOpenedAtLessThan(
                     ids, states, from, to, pr);
         }
+        return new XpPage<>(res.getContent().stream().map(i -> toDto(i, false)).toList(), res.getNumber(), res.getSize(), res.getTotalElements());
+    }
+
+    /**
+     * As {@link #list(ClientUserDetails, List, String, int, int)}, only incidents of one origin (RULE, PREDEFINED or
+     * SECURITY, any case). A null or blank origin is the unfiltered list.
+     */
+    @Transactional(readOnly = true)
+    public XpPage<com.xammer.cloud.xampulse.dto.XpIncident> list(ClientUserDetails user, List<Long> accountIds,
+                                                                  String state, String origin, int page, int size) {
+        if (origin == null || origin.isBlank()) {
+            return list(user, accountIds, state, page, size);
+        }
+        List<Long> ids = guard.requireAll(user, accountIds);
+        String wantedOrigin = origin.trim().toUpperCase(Locale.ROOT);
+        if (!ORIGINS.contains(wantedOrigin)) {
+            throw XamPulseException.invalid("Unknown incident type.");
+        }
+        LinkedHashSet<String> wanted = new LinkedHashSet<>();
+        if (state != null) {
+            for (String part : state.split(",")) {
+                String st = part.trim().toUpperCase(Locale.ROOT);
+                if (st.isEmpty()) continue;
+                if (!Set.of("OPEN", "ACKED", "SNOOZED", "RESOLVED").contains(st)) {
+                    throw XamPulseException.invalid("Unknown state.");
+                }
+                wanted.add(st);
+            }
+        }
+        List<String> states = List.copyOf(wanted);
+        PageRequest pr = PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size <= 0 ? PAGE_SIZE : size, PAGE_SIZE)),
+                Sort.by(Sort.Direction.DESC, "openedAt").and(Sort.by(Sort.Direction.DESC, "id")));
+        org.springframework.data.domain.Page<XpIncident> res = states.isEmpty()
+                ? incidents.findByCloudAccountIdInAndOrigin(ids, wantedOrigin, pr)
+                : incidents.findByCloudAccountIdInAndOriginAndStateIn(ids, wantedOrigin, states, pr);
         return new XpPage<>(res.getContent().stream().map(i -> toDto(i, false)).toList(), res.getNumber(), res.getSize(), res.getTotalElements());
     }
 
@@ -354,6 +394,125 @@ public class IncidentService {
         return i;
     }
 
+    /** What {@link #openOrJoinSecurity} did with a finding. */
+    public record SecurityJoin(XpIncident incident, String outcome) {
+        public static final String OPENED = "OPENED";
+        public static final String JOINED = "JOINED";
+        /** The finding is already in an open SECURITY incident of the account (a replayed or reopened finding). */
+        public static final String ALREADY_LINKED = "ALREADY_LINKED";
+    }
+
+    /**
+     * A security finding opens or joins a SECURITY incident of this account. ALREADY_LINKED when an open SECURITY
+     * incident already holds the finding row (whatever its age). Otherwise it joins the lowest-id open SECURITY
+     * incident with the same host, resource or principal and activity within {@link #SECURITY_JOIN_WINDOW}, else opens
+     * one titled "Security: &lt;finding title&gt;" (clipped to the column).
+     */
+    @Transactional
+    public SecurityJoin openOrJoinSecurity(Long accountId, String severity, String findingTitle, Long findingRowId,
+                                           String instanceId, String resourceKey, String principal, String text,
+                                           Instant now) {
+        List<XpIncident> open = incidents.findByCloudAccountIdAndOriginAndStateIn(accountId, ORIGIN_SECURITY, OPEN_STATES)
+                .stream().filter(i -> accountId.equals(i.getCloudAccountId())).toList();
+        String host = blankToNull(instanceId);
+        String resource = blankToNull(resourceKey);
+        String who = blankToNull(principal);
+        if (findingRowId != null) {
+            XpIncident linked = open.stream()
+                    .filter(i -> summary(i).findingIds.contains(findingRowId))
+                    .min(java.util.Comparator.comparing(XpIncident::getId))
+                    .orElse(null);
+            if (linked != null) {
+                return new SecurityJoin(linked, SecurityJoin.ALREADY_LINKED);
+            }
+        }
+        XpIncident joined = open.stream()
+                .filter(i -> {
+                    Summary s = summary(i);
+                    return (host != null && s.instanceIds.contains(host))
+                            || (resource != null && s.resourceKeys.contains(resource))
+                            || (who != null && s.principals.contains(who));
+                })
+                .filter(i -> securityRecentlyActive(i, now))
+                .min(java.util.Comparator.comparing(XpIncident::getId))
+                .orElse(null);
+        if (joined != null) {
+            Summary s = summary(joined);
+            addSecurity(s, findingRowId, host, resource, who);
+            joined.setSummaryJson(write(s));
+            if (rank(severity) > rank(joined.getSeverity())) {
+                joined.setSeverity(severity);
+            }
+            addEvent(joined.getId(), "FIRING", text);
+            return new SecurityJoin(incidents.save(joined), SecurityJoin.JOINED);
+        }
+        XpIncident i = new XpIncident();
+        i.setCloudAccountId(accountId);
+        i.setOrigin(ORIGIN_SECURITY);
+        i.setTitle(clip("Security: " + (findingTitle == null ? "finding" : findingTitle), TITLE_MAX));
+        i.setSeverity(severity);
+        i.setState("OPEN");
+        i.setOpenedAt(now);
+        Summary s = new Summary();
+        addSecurity(s, findingRowId, host, resource, who);
+        s.text = text;
+        i.setSummaryJson(write(s));
+        i = incidents.save(i);
+        addEvent(i.getId(), "OPENED", text);
+        publishOpened(i);
+        return new SecurityJoin(i, SecurityJoin.OPENED);
+    }
+
+    /** A linked finding was resolved at the source: a RECOVERED note on each open SECURITY incident of the account that holds it. */
+    @Transactional
+    public int recordSecurityFindingResolved(Long accountId, Long findingRowId, String text) {
+        if (accountId == null || findingRowId == null) {
+            return 0;
+        }
+        int noted = 0;
+        for (XpIncident i : incidents.findByCloudAccountIdAndOriginAndStateIn(accountId, ORIGIN_SECURITY, OPEN_STATES)) {
+            if (accountId.equals(i.getCloudAccountId()) && summary(i).findingIds.contains(findingRowId)) {
+                addEvent(i.getId(), "RECOVERED", text);
+                noted++;
+            }
+        }
+        return noted;
+    }
+
+    /** Claims the one email allowed in this OPEN phase of a SECURITY incident. */
+    @Transactional
+    public boolean claimSecurityEmail(Long accountId, Long incidentId, Instant now) {
+        return incidents.claimSecurityEmail(accountId, incidentId, now) == 1;
+    }
+
+    private static void addSecurity(Summary s, Long findingRowId, String host, String resource, String who) {
+        if (findingRowId != null) {
+            s.findingIds.add(findingRowId);
+        }
+        if (host != null) {
+            s.instanceIds.add(host);
+        }
+        if (resource != null) {
+            s.resourceKeys.add(resource);
+        }
+        if (who != null) {
+            s.principals.add(who);
+        }
+    }
+
+    private boolean securityRecentlyActive(XpIncident i, Instant now) {
+        Instant last = events.findTopByIncidentIdOrderByTsDesc(i.getId()).map(XpIncidentEvent::getTs).orElse(i.getOpenedAt());
+        return last == null || Duration.between(last, now).compareTo(SECURITY_JOIN_WINDOW) <= 0;
+    }
+
+    private static String blankToNull(String v) {
+        return v == null || v.isBlank() ? null : v;
+    }
+
+    private static String clip(String v, int max) {
+        return v == null || v.length() <= max ? v : v.substring(0, max);
+    }
+
     /** Last timeline activity (else opened) within the same-host join window; unknown counts as recent. */
     private boolean recentlyActive(XpIncident i, Instant now) {
         Instant last = events.findTopByIncidentIdOrderByTsDesc(i.getId()).map(XpIncidentEvent::getTs).orElse(i.getOpenedAt());
@@ -427,6 +586,9 @@ public class IncidentService {
         }
         int resolved = 0;
         for (XpIncident i : incidents.findByCloudAccountIdAndStateIn(accountId, OPEN_STATES)) {
+            if (ORIGIN_SECURITY.equals(i.getOrigin())) {
+                continue; // closes only when every linked finding is resolved (IncidentAutoResolver) or a person resolves it
+            }
             Set<String> hosts = summary(i).instanceIds;
             if (hosts.isEmpty() || !goneHosts.containsAll(hosts)) {
                 continue;
@@ -502,6 +664,12 @@ public class IncidentService {
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
         public Set<String> resourceKeys = new LinkedHashSet<>();
         public String text = "";
+        /** SECURITY incidents: the cloud_security_finding row ids linked to it. */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public Set<Long> findingIds = new LinkedHashSet<>();
+        /** SECURITY incidents: the acting principals its findings named. */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public Set<String> principals = new LinkedHashSet<>();
     }
 
     private Summary summary(XpIncident i) {
@@ -512,6 +680,8 @@ public class IncidentService {
             if (s.conditionKeys == null) s.conditionKeys = new LinkedHashSet<>();
             if (s.resourceKeys == null) s.resourceKeys = new LinkedHashSet<>();
             if (s.text == null) s.text = "";
+            if (s.findingIds == null) s.findingIds = new LinkedHashSet<>();
+            if (s.principals == null) s.principals = new LinkedHashSet<>();
             return s;
         } catch (JsonProcessingException e) {
             return new Summary();
@@ -533,6 +703,6 @@ public class IncidentService {
                 : List.of();
         return new com.xammer.cloud.xampulse.dto.XpIncident(i.getId(), i.getCloudAccountId(), i.getTitle(), i.getSeverity(),
                 i.getState(), i.getOpenedAt(), i.getResolvedAt(), i.getAckBy(), new ArrayList<>(s.ruleIds),
-                new ArrayList<>(s.instanceIds), s.text, timeline);
+                new ArrayList<>(s.instanceIds), s.text, timeline, i.getOrigin());
     }
 }

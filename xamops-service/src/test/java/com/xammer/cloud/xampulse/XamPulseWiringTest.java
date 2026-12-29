@@ -137,6 +137,9 @@ class XamPulseWiringTest {
         // Alert email recipients: who has been granted each account.
         @Bean com.xammer.cloud.repository.UserCloudAccountAccessRepository grants() { return mock(com.xammer.cloud.repository.UserCloudAccountAccessRepository.class); }
         @Bean software.amazon.awssdk.services.sts.StsClient stsClient() { return mock(software.amazon.awssdk.services.sts.StsClient.class); }
+        // Security incidents: the live findings table, and the IAM scorer the SRE identity tool reuses.
+        @Bean com.xammer.cloud.repository.CloudSecurityFindingRepository securityFindings() { return mock(com.xammer.cloud.repository.CloudSecurityFindingRepository.class); }
+        @Bean com.xammer.cloud.service.security.IamPrivilegeAnalyzer iamPrivilegeAnalyzer() { return mock(com.xammer.cloud.service.security.IamPrivilegeAnalyzer.class); }
     }
 
     private ApplicationContextRunner runner() {

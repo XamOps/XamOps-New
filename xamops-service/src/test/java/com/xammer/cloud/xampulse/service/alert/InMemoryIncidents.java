@@ -63,6 +63,15 @@ final class InMemoryIncidents {
                 .filter(e -> e.getIncidentId().equals(inv.getArgument(0))).sorted(Comparator.comparing(XpIncidentEvent::getTs)).toList());
         when(events.findTopByIncidentIdOrderByTsDesc(anyLong())).thenAnswer(inv -> timeline.stream()
                 .filter(e -> e.getIncidentId().equals(inv.getArgument(0))).max(Comparator.comparing(XpIncidentEvent::getTs)));
+        when(repo.claimSecurityEmail(anyLong(), anyLong(), any())).thenAnswer(inv -> {
+            Long account = inv.getArgument(0);
+            Long id = inv.getArgument(1);
+            Instant sentAt = inv.getArgument(2);
+            var found = stored.stream().filter(i -> i.getId().equals(id) && account.equals(i.getCloudAccountId())
+                    && "SECURITY".equals(i.getOrigin()) && "OPEN".equals(i.getState()) && i.getPredefinedEmailSentAt() == null).findFirst();
+            found.ifPresent(i -> i.setPredefinedEmailSentAt(sentAt));
+            return found.isPresent() ? 1 : 0;
+        });
         service = new IncidentService(repo, events, mock(XamPulseAccessGuard.class), mapper);
         service.setEventPublisher(publisher);
     }

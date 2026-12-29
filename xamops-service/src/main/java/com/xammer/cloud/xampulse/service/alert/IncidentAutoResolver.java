@@ -64,7 +64,9 @@ public class IncidentAutoResolver {
     private final IncidentService incidents;
     private final boolean enabled;
     private final Duration hold;
-
+    /** Optional: the live security findings a SECURITY incident links to. Without it SECURITY incidents stay open. */
+    private com.xammer.cloud.repository.CloudSecurityFindingRepository findings;
+    static final String SECURITY_TEXT = "Auto-resolved: every linked security finding was resolved or suppressed at the source";
     public IncidentAutoResolver(XpAccountConfigRepository configs, XpIncidentRepository incidentRepo,
                                 XpAlertRuleRepository rules, XpAlertStateRepository alertStates,
                                 XpPredefinedAlertStateRepository predefinedStates, IncidentService incidents,
@@ -87,6 +89,11 @@ public class IncidentAutoResolver {
                 .map(PredefinedAlertCatalog.Definition::key)
                 .filter(k -> !PredefinedAlertCatalog.CONTAINER_DOWN.equals(k) && !PredefinedAlertCatalog.CONTAINER_RESTARTING.equals(k))
                 .collect(Collectors.toUnmodifiableSet());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setFindings(com.xammer.cloud.repository.CloudSecurityFindingRepository findings) {
+        this.findings = findings;
     }
 
     /** What one predefined evaluation of an account saw healthy, and what it could read. */
@@ -197,10 +204,13 @@ public class IncidentAutoResolver {
                             .filter(r -> accountId.equals(r.getCloudAccountId())).toList();
                 }
                 clear = predefinedClear(s, clearBy, predefined);
+            } else if (IncidentService.ORIGIN_SECURITY.equals(incident.getOrigin())) {
+                clear = securityClear(accountId, s);
             } else {
                 clear = false; // no condition that can recover
             }
-            if (clear && incidents.autoResolveRecovered(accountId, incident.getId(), text(incident), now)) {
+            String resolveText = IncidentService.ORIGIN_SECURITY.equals(incident.getOrigin()) ? securityText(incident) : text(incident);
+            if (clear && incidents.autoResolveRecovered(accountId, incident.getId(), resolveText, now)) {
                 resolved++;
             }
         }
@@ -261,6 +271,40 @@ public class IncidentAutoResolver {
             }
         }
         return true;
+    }
+
+    /**
+     * A SECURITY incident is clear when it links findings, at least one of them is still stored for this account, and
+     * every stored one is RESOLVED or SUPPRESSED (a row gone from the table was purged, which happens only to RESOLVED
+     * rows). XamOps detector findings never resolve on their own, so an incident of only those waits for a person.
+     */
+    private boolean securityClear(Long accountId, IncidentService.Summary s) {
+        if (findings == null || s.findingIds.isEmpty()) {
+            return false;
+        }
+        List<com.xammer.cloud.domain.CloudSecurityFinding> rows = findings.findByCloudAccountIdAndIdIn(accountId, s.findingIds);
+        List<com.xammer.cloud.domain.CloudSecurityFinding> mine = rows == null ? List.of()
+                : rows.stream().filter(r -> accountId.equals(r.getCloudAccountId())).toList();
+        if (mine.isEmpty()) {
+            return false;
+        }
+        for (com.xammer.cloud.domain.CloudSecurityFinding r : mine) {
+            if (!com.xammer.cloud.domain.CloudSecurityFinding.STATUS_RESOLVED.equals(r.getStatus())
+                    && !com.xammer.cloud.domain.CloudSecurityFinding.STATUS_SUPPRESSED.equals(r.getStatus())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static String securityText(XpIncident incident) {
+        if ("ACKED".equals(incident.getState())) {
+            return SECURITY_TEXT + (incident.getAckBy() == null ? " (it had been acknowledged)" : " (it had been acknowledged by " + incident.getAckBy() + ")");
+        }
+        if ("SNOOZED".equals(incident.getState())) {
+            return SECURITY_TEXT + " (it had been snoozed)";
+        }
+        return SECURITY_TEXT;
     }
 
     private String text(XpIncident incident) {
