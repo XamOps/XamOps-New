@@ -1,6 +1,7 @@
 package com.xammer.cloud.service.autospotting.ledger.calc;
 
 import com.xammer.cloud.domain.autospotting.GroupState;
+import com.xammer.cloud.service.autospotting.ledger.calc.CalcInputs.ControlGap;
 import com.xammer.cloud.service.autospotting.ledger.calc.CalcInputs.RevertOp;
 import com.xammer.cloud.service.autospotting.ledger.calc.CalcInputs.Transition;
 
@@ -27,6 +28,9 @@ import java.util.TreeSet;
  *       REVERTING to prior-state transition, or after a revert op that ended with
  *       {@code first_mutation_seq} null, is measured again. An op that is still open excludes until
  *       the end of the day.</li>
+ *   <li>Control gap: ACTIVE time inside {@code [from, to)} of a control gap (role missing, stack unreadable,
+ *       permissions denied) is excluded as {@link Reasons#CONNECTION_NOT_CONTROLLED}; an open gap runs to the end of
+ *       the day. Revert exclusion wins where both apply, so a second is never counted twice.</li>
  * </ul>
  */
 final class StateWindows {
@@ -50,11 +54,16 @@ final class StateWindows {
     private final List<Transition> byId;
     private final Long goLiveAt;
     private final List<long[]> revertWindows = new ArrayList<>();
+    private final List<long[]> gapWindows = new ArrayList<>();
     private final boolean orderViolation;
     private final TreeSet<Long> breakpoints = new TreeSet<>();
 
     StateWindows(List<Transition> transitions, List<RevertOp> revertOps, Long goLiveAt, long windowStart,
                  long windowEnd) {
+        this(transitions, revertOps, null, goLiveAt, windowStart, windowEnd);
+    }
+    StateWindows(List<Transition> transitions, List<RevertOp> revertOps, List<ControlGap> controlGaps, Long goLiveAt,
+                 long windowStart, long windowEnd) {
         this.byId = transitions.stream().sorted(Comparator.comparingLong(Transition::id)).toList();
         this.goLiveAt = goLiveAt;
         this.orderViolation = detectViolation(windowStart, windowEnd);
@@ -83,8 +92,26 @@ final class StateWindows {
                 breakpoints.add(end);
             }
         }
+        addGaps(controlGaps);
     }
 
+    private void addGaps(List<ControlGap> controlGaps) {
+        if (controlGaps == null) {
+            return;
+        }
+        for (ControlGap g : controlGaps) {
+            if (g.from() == null) {
+                continue;
+            }
+            long start = Instants.sec(g.from());
+            long end = g.to() == null ? Long.MAX_VALUE : Instants.sec(g.to());
+            gapWindows.add(new long[] {start, end});
+            breakpoints.add(start);
+            if (end != Long.MAX_VALUE) {
+                breakpoints.add(end);
+            }
+        }
+    }
     boolean orderViolation() {
         return orderViolation;
     }
@@ -121,6 +148,11 @@ final class StateWindows {
         for (long[] w : revertWindows) {
             if (t >= w[0] && t < w[1]) {
                 return new Cls(Kind.EXCLUDED, Reasons.STATE_REVERTING, state);
+            }
+        }
+        for (long[] w : gapWindows) {
+            if (t >= w[0] && t < w[1]) {
+                return new Cls(Kind.EXCLUDED, Reasons.CONNECTION_NOT_CONTROLLED, state);
             }
         }
         return MEASURED;

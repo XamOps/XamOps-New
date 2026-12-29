@@ -265,7 +265,14 @@ public class AutoSpottingAuthorization {
 
     /** What a caller wants to do to an AutoSpotting-only connection (design section 17, OQ-05 and OQ-42). */
     public enum ConnectionAction {
-        ENABLE, ROTATE, VERIFY, DISCONNECT
+        ENABLE, ROTATE, VERIFY, DISCONNECT,
+        /**
+         * Read the stack update link and parameters (OQ-05: the owner and an {@code autospottingWrite} sub-user). A
+         * platform admin and an impersonated session keep the access they had before this check existed (open
+         * question OPEN-3: OQ-05 does not decide them); a sub-user without write access, and a caller with no
+         * relation to the account, are refused.
+         */
+        UPDATE_GUIDE
     }
 
     /**
@@ -284,7 +291,7 @@ public class AutoSpottingAuthorization {
                     : Decision.deny(role, "AS_FORBIDDEN_ROLE", HttpStatus.FORBIDDEN,
                             "You do not have AutoSpotting write access to this account.");
             case PLATFORM_ADMIN -> {
-                if (action == ConnectionAction.VERIFY) {
+                if (action == ConnectionAction.VERIFY || action == ConnectionAction.UPDATE_GUIDE) {
                     yield Decision.allow(role, adminActor(userDetails), false);
                 }
                 if (action == ConnectionAction.DISCONNECT) {
@@ -297,7 +304,11 @@ public class AutoSpottingAuthorization {
                 yield Decision.deny(role, "AS_FORBIDDEN_ROLE", HttpStatus.FORBIDDEN,
                         "Only the account owner can set up or rotate the AutoSpotting connection.");
             }
-            case IMPERSONATED, NONE -> Decision.deny(role, "AS_FORBIDDEN_ROLE", HttpStatus.FORBIDDEN,
+            case IMPERSONATED -> action == ConnectionAction.UPDATE_GUIDE
+                    ? Decision.allow(role, impersonatedActor(userDetails), false)
+                    : Decision.deny(role, "AS_FORBIDDEN_ROLE", HttpStatus.FORBIDDEN,
+                            "You are not allowed to manage the AutoSpotting connection.");
+            case NONE -> Decision.deny(role, "AS_FORBIDDEN_ROLE", HttpStatus.FORBIDDEN,
                     "You are not allowed to manage the AutoSpotting connection.");
         };
         if (!decision.allowed()) {

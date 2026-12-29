@@ -67,7 +67,7 @@ public final class SavingsCalculator {
         long ws = Instants.sec(in.windowStart());
         long we = Instants.sec(in.windowEnd());
         Long goLive = in.goLiveAt() == null ? null : Instants.sec(in.goLiveAt());
-        StateWindows windows = new StateWindows(in.transitions(), in.revertOps(), goLive, ws, we);
+        StateWindows windows = new StateWindows(in.transitions(), in.revertOps(), in.controlGaps(), goLive, ws, we);
         if (windows.orderViolation()) {
             return Optional.of(orderViolationEntry(in));
         }

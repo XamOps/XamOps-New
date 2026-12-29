@@ -747,7 +747,8 @@ public class AwsAccountService {
                     ? AsConnectionService.DeletionRule.STANDARD : asConnectionService.deletionRule(accountId);
             switch (rule) {
                 case NO_CONVERTED_GROUPS -> accountDeletionGuard.assertNoConvertedGroups(accountId);
-                case ROLE_GONE -> { }
+                case ROLE_GONE -> cloudAccountRepository.findById(accountId)
+                        .ifPresent(asConnectionService::releaseGroupsForDeletion);
                 default -> accountDeletionGuard.assertDeletable(accountId);
             }
         }

@@ -83,6 +83,8 @@ public class AsConnectionService {
     public static final String STACK_NOT_FOUND = "STACK_NOT_FOUND";
     public static final String STACK_READ_FAILED = "STACK_READ_FAILED";
     public static final String ROLE_EXPIRED = "ROLE_EXPIRED";
+    /** The {@code reason} of an {@code AS_ROLE_UNUSABLE} notice for an unreadable stack. */
+    static final String STACK_UNREADABLE_REASON = "STACK_UNREADABLE";
     static final String CAPABILITIES_NOTE = "The stack creates named IAM roles (CAPABILITY_NAMED_IAM), a small Lambda, "
             + "event rules and queues in your account; typically under USD 1/month. Spot needs the EC2 Spot "
             + "service-linked role (created automatically if missing). To keep XamOps away from a group, tag it "
@@ -118,6 +120,7 @@ public class AsConnectionService {
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
     private final AsRoleMissingExit roleExit;
+    private final AsControlGapRecorder gapRecorder;
     private final Clock clock;
     private volatile String derivedPrincipal;
 
@@ -129,10 +132,11 @@ public class AsConnectionService {
                                AwsEventProperties eventProperties, AutoSpottingAuthorization authorization,
                                AccountDeletionGuard deletionGuard, AutoSpottingAuditWriter auditWriter,
                                AuditRedactor redactor, ApplicationEventPublisher events,
-                               PlatformTransactionManager txManager, AsRoleMissingExit roleExit) {
+                               PlatformTransactionManager txManager, AsRoleMissingExit roleExit,
+                               AsControlGapRecorder gapRecorder) {
         this(repository, properties, sts, stacks, views, reader, resolver, clientFactory, clientProvider,
                 coverageJob, eventProperties, authorization, deletionGuard, auditWriter, redactor, events,
-                txManager, roleExit, Clock.systemUTC());
+                txManager, roleExit, gapRecorder, Clock.systemUTC());
     }
 
     AsConnectionService(FeatureConnectionRepository repository, AsConnectionProperties properties, StsClient sts,
@@ -142,7 +146,8 @@ public class AsConnectionService {
                         AwsEventProperties eventProperties, AutoSpottingAuthorization authorization,
                         AccountDeletionGuard deletionGuard, AutoSpottingAuditWriter auditWriter,
                         AuditRedactor redactor, ApplicationEventPublisher events,
-                        PlatformTransactionManager txManager, AsRoleMissingExit roleExit, Clock clock) {
+                        PlatformTransactionManager txManager, AsRoleMissingExit roleExit,
+                        AsControlGapRecorder gapRecorder, Clock clock) {
         this.repository = repository;
         this.properties = properties;
         this.sts = sts;
@@ -161,6 +166,7 @@ public class AsConnectionService {
         this.events = events;
         this.tx = new TransactionTemplate(txManager);
         this.roleExit = roleExit;
+        this.gapRecorder = gapRecorder;
         this.clock = clock;
     }
 
@@ -278,7 +284,7 @@ public class AsConnectionService {
         if (state == AsConnectionState.PENDING && expired(c, now)) {
             c.setFailureCode(LINK_EXPIRED);
             c.setUpdatedAt(now);
-            repository.save(c);
+            persist(c);
             return toDto(account, c, true, false);
         }
         if (c.getLastProbeAt() != null && c.getLastProbeAt().plus(properties.probeMinInterval()).isAfter(now)) {
@@ -302,7 +308,7 @@ public class AsConnectionService {
         Assumed assumed = assume(account, c, roleArn);
         if (assumed == Assumed.UNAVAILABLE) {
             c.setFailureCode(PROBE_UNAVAILABLE);
-            repository.save(c);
+            persist(c);
             return c;
         }
         Lookup lookup = stacks.find(account, c, roleArn, properties.stackRegion());
@@ -314,18 +320,18 @@ public class AsConnectionService {
         if (stack.isPresent() && stack.get().inProgress() && before == AsConnectionState.PENDING) {
             recordStack(c, stack.get());
             c.setFailureCode(STACK_CREATING);
-            repository.save(c);
+            persist(c);
             return c;
         }
         if (lookup.readFailed() && stack.isEmpty()) {
             c.setFailureCode(before == AsConnectionState.PENDING ? PROBE_UNAVAILABLE : c.getFailureCode());
-            repository.save(c);
+            persist(c);
             return c;
         }
         if (stack.isPresent() && stack.get().inProgress()) {
             // An update of a connected stack: leave the state alone until it settles.
             recordStack(c, stack.get());
-            repository.save(c);
+            persist(c);
             return c;
         }
         if (stack.isEmpty() || !stack.get().healthy()) {
@@ -342,17 +348,17 @@ public class AsConnectionService {
                 recordStack(c, stack.get());
                 if (stack.get().inProgress()) {
                     c.setFailureCode(STACK_CREATING);
-                    repository.save(c);
+                    persist(c);
                     return c;
                 }
                 if (!stack.get().healthy()) {
                     c.setFailureCode(STACK_FAILED);
-                    repository.save(c);
+                    persist(c);
                     return c;
                 }
             }
             c.setFailureCode(ROLE_NOT_ASSUMABLE);
-            repository.save(c);
+            persist(c);
             return c;
         }
         c.setConsecutiveFailures(c.getConsecutiveFailures() + 1);
@@ -366,7 +372,7 @@ public class AsConnectionService {
         }
         FeatureConnection saved = target != before
                 ? saveWithAudit(c, actor, "AS_CONNECTION_ROLE_MISSING", account, "{\"from\":\"" + before + "\"}")
-                : repository.save(c);
+                : persist(c);
         if (target != before) {
             log.warn("AutoSpotting-only role is no longer assumable for account {}", account.getId());
             tx.executeWithoutResult(status -> roleExit.noticeRoleMissing(account, now));
@@ -387,10 +393,14 @@ public class AsConnectionService {
         if (c.getNextExternalId() == null) {
             c.setPendingExpiresAt(null);
         }
-        FeatureConnection saved = before == AsConnectionState.STACK_UNREADABLE ? repository.save(c)
+        FeatureConnection saved = before == AsConnectionState.STACK_UNREADABLE ? persist(c)
                 : saveWithAudit(c, actor, "AS_CONNECTION_STACK_UNREADABLE", account, "{\"from\":\"" + before + "\"}");
         if (before != AsConnectionState.STACK_UNREADABLE) {
             afterStateChange(account);
+            if (before != AsConnectionState.PENDING) {
+                Instant at = clock.instant();
+                notice(account, () -> roleExit.noticeRoleUnusable(account, at, STACK_UNREADABLE_REASON));
+            }
         }
         return saved;
     }
@@ -398,6 +408,7 @@ public class AsConnectionService {
     private FeatureConnection connect(CloudAccount account, FeatureConnection c, AsConnectionState before,
                                       StackInfo stack, Actor actor, Instant now) {
         recordStack(c, stack);
+        boolean wasDenied = Boolean.FALSE.equals(c.getPermissionsVerified());
         PermissionCheck check = simulate(account, c, stack, roleScopeProbeGroup(c, stack));
         if (check.unavailable()) {
             c.setPermissionsVerified(null);
@@ -426,10 +437,17 @@ public class AsConnectionService {
             c.setConnectedAt(now);
         }
         boolean changed = before != AsConnectionState.CONNECTED;
+        boolean restored = "AS_CONNECTION_RESTORED".equals(action);
         FeatureConnection saved = changed
                 ? saveWithAudit(c, actor, action, account, "{\"from\":\"" + before + "\"}")
-                : repository.save(c);
+                : persist(c);
         afterStateChange(account);
+        boolean denied = Boolean.FALSE.equals(c.getPermissionsVerified());
+        if (denied && !wasDenied) {
+            notice(account, () -> roleExit.noticeRoleUnusable(account, now, PERMISSIONS_MISSING));
+        } else if (changed && !denied) {
+            notice(account, () -> roleExit.noticeConnected(account, now, restored));
+        }
         if (stack.forwarderRoleId() != null) {
             mirrorForwarder(account, stack.forwarderRoleId());
         }
@@ -545,7 +563,7 @@ public class AsConnectionService {
             if (lookup.stack().isPresent()) {
                 recordStack(c, lookup.stack().get());
                 c.setLastProbeAt(clock.instant());
-                repository.save(c);
+                persist(c);
             }
         } catch (RuntimeException e) {
             log.debug("stack refresh failed for account {}: {}", account.getId(), e.getClass().getSimpleName());
@@ -590,6 +608,9 @@ public class AsConnectionService {
         String details = "{\"from\":\"" + before + "\",\"reason\":" + jsonString(cleanReason) + "}";
         FeatureConnection saved = saveWithAudit(c, decision.actor(), "AS_CONNECTION_DISCONNECTED", account, details);
         afterStateChange(account);
+        if (state != AsConnectionState.PENDING && !roleGone) {
+            notice(account, () -> roleExit.noticeDisconnected(account, now));
+        }
         AsConnectionDto dto = toDto(account, saved, true, false);
         return withDeleteUrl(dto, saved);
     }
@@ -613,6 +634,7 @@ public class AsConnectionService {
 
     public AsUpdateGuideDto updateGuide(CloudAccount account, ClientUserDetails user) {
         requireEnabledOrLive(account);
+        authorization.authorizeConnectionManagement(user, account, ConnectionAction.UPDATE_GUIDE, null);
         FeatureConnection c = find(account.getId()).orElseThrow(AsConnectionService::notConnected);
         String region = c.getStackRegion() == null ? properties.stackRegion() : c.getStackRegion();
         return new AsUpdateGuideDto(AsQuickCreateLinkBuilder.updateStackUrl(region, c.getStackId()),
@@ -658,8 +680,19 @@ public class AsConnectionService {
                 ? DeletionRule.NO_CONVERTED_GROUPS : DeletionRule.STANDARD;
     }
 
+    /**
+     * The account is being deleted while its role is gone (the {@link DeletionRule#ROLE_GONE} rule): its converted
+     * groups become UNMANAGED from the day the role went missing, as Disconnect does, so no group stays ACTIVE under a
+     * deleted connection (OQ-49). Needs the caller's transaction. A group that cannot be released fails the call
+     * ({@code AS_ONLY_RELEASE_INCOMPLETE}) and the deletion is not done.
+     */
+    public void releaseGroupsForDeletion(CloudAccount account) {
+        find(account.getId()).ifPresent(c -> releaseGroups(account, c, clock.instant()));
+    }
+
     /** Called after an account is deleted: the row, the cached identity and the cached clients go. */
     public void onAccountDeleted(Long accountId, String awsAccountId) {
+        gapRecorder.closeOnDeletion(accountId, FEATURE, clock.instant());
         repository.deleteByCloudAccountId(accountId);
         resolver.invalidate(accountId);
         if (awsAccountId != null) {
@@ -720,7 +753,7 @@ public class AsConnectionService {
                     c.setFailureCode(LINK_EXPIRED);
                     c.setDisconnectedAt(now);
                     c.setUpdatedAt(now);
-                    repository.save(c);
+                    persist(c);
                     resolver.invalidate(c.getCloudAccountId());
                 }
             } catch (RuntimeException e) {
@@ -802,7 +835,7 @@ public class AsConnectionService {
 
     private FeatureConnection saveWithAudit(FeatureConnection c, Actor actor, String action, CloudAccount account,
                                             String details) {
-        return tx.execute(status -> {
+        FeatureConnection result = tx.execute(status -> {
             FeatureConnection saved = repository.save(c);
             auditWriter.write(AuditRecord.builder("AS_CONNECTION", actor == null ? Actor.system() : actor, action,
                             "SUCCESS")
@@ -813,6 +846,25 @@ public class AsConnectionService {
                     .build());
             return saved;
         });
+        gapRecorder.sync(c, clock.instant());
+        return result;
+    }
+
+    /** Every plain save goes through here so the control-gap record follows the state (billing). */
+    private FeatureConnection persist(FeatureConnection c) {
+        FeatureConnection saved = repository.save(c);
+        gapRecorder.sync(c, clock.instant());
+        return saved;
+    }
+
+    /** A notice never fails the state change it describes: it runs in its own transaction and a failure is only logged. */
+    private void notice(CloudAccount account, Runnable record) {
+        try {
+            tx.executeWithoutResult(status -> record.run());
+        } catch (RuntimeException e) {
+            log.warn("AutoSpotting-only notice not recorded for account {} ({})", account.getId(),
+                    e.getClass().getSimpleName());
+        }
     }
 
     /** Caches that hold the old identity or an old ExternalId-built client go on every state change. */

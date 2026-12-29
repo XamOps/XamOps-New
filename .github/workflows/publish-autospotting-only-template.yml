@@ -1,0 +1,54 @@
+name: Publish AutoSpotting-only template
+
+# Uploads cloudformation/xamops-autospotting-only-role.yml and xamops-autospotting-events-nested.yaml to
+# s3://<bucket>/autospotting-only/<version>/ (ap-south-1) with scripts/publish-autospotting-only-template.sh.
+# Manual only. The default run is a DRY RUN that makes no AWS call; set `apply` to upload. A published key is never
+# overwritten (OQ-18). Publishing does not turn the feature on: autospotting.only.enabled stays false until the
+# flag-on blockers close and an environment variable is set.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment whose properties file the template URLs are checked against'
+        type: choice
+        options: [uat, preprod, prod]
+        default: uat
+      apply:
+        description: 'Upload to S3 (leave off for a dry run)'
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    name: Publish (${{ inputs.apply && 'upload' || 'dry run' }}) to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    # The GitHub environment of the same name holds the approval rule and the role variable for it.
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install cfn-lint
+        run: pip install cfn-lint==1.57.2
+      - name: Lint the templates
+        run: cfn-lint cloudformation/xamops-autospotting-events-nested.yaml cloudformation/xamops-autospotting-only-role.yml
+      - name: Plan (dry run, no AWS call)
+        run: ./scripts/publish-autospotting-only-template.sh "${{ inputs.environment }}"
+      - name: Configure AWS credentials
+        if: ${{ inputs.apply }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AUTOSPOTTING_TEMPLATE_PUBLISH_ROLE_ARN }}
+          aws-region: ap-south-1
+      - name: Upload (refuses to overwrite an existing version)
+        if: ${{ inputs.apply }}
+        env:
+          TEMPLATE_BUCKET: ${{ vars.AUTOSPOTTING_TEMPLATE_BUCKET || 'xamops-cloudformation-templates' }}
+        run: ./scripts/publish-autospotting-only-template.sh "${{ inputs.environment }}" --apply

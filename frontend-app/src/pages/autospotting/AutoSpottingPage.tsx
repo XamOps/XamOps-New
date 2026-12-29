@@ -20,6 +20,7 @@ import { useAsConnection, useAsUpdateGuide } from '../../hooks/autospotting/useA
 import EnableAutoSpottingOnlyPanel, { needsAsPanel } from './components/EnableAutoSpottingOnlyPanel';
 import AsConnectionStatus from './components/AsConnectionStatus';
 import DisconnectAsDialog from './components/DisconnectAsDialog';
+import RotateAsDialog from './components/RotateAsDialog';
 import RevertAllBatch from './components/RevertAllBatch';
 import StackUpdateModal from '../../components/AccountManager/StackUpdateModal';
 import UpdateStackBanner from './components/UpdateStackBanner';
@@ -98,8 +99,10 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
   const asData = asConnection.data;
   const asPreview = !!asData && asData.available && asData.access === 'READ_ONLY';
   const asOnly = !!asData && asData.available && asData.access === 'AUTOSPOTTING_ONLY';
-  const asUpdateGuide = useAsUpdateGuide(accountId, asOnly && !!stackCapabilities.data?.updateRequired);
+  // Only a user who can manage the connection reads the guide (the server refuses it otherwise, OQ-05).
+  const asUpdateGuide = useAsUpdateGuide(accountId, asOnly && !!asData?.canManage && !!stackCapabilities.data?.updateRequired);
   const [disconnecting, setDisconnecting] = useState(false);
+  const [rotating, setRotating] = useState(false);
   const [revertingAll, setRevertingAll] = useState(false);
   const [updatingStack, setUpdatingStack] = useState(false);
   const isAws = account?.provider === 'AWS';
@@ -408,11 +411,17 @@ const AutoSpottingPage: React.FC<{ preselect?: 'AWS' | 'GCP' }> = ({ preselect }
         onToggleGlossary={toggleGlossary}
       />
       {glossaryOpen && <Glossary />}
-      {asOnly && asData && asData.state !== null && asData.state !== 'DISCONNECTED' && (
+      {asData && asData.available && asData.access !== 'FULL' && asData.state !== null && asData.state !== 'DISCONNECTED' && asData.state !== 'PENDING' && (
         <div className="mb-5 flex justify-end">
-          <AsConnectionStatus connection={asData} updateGuide={asUpdateGuide.data} onDisconnect={() => setDisconnecting(true)} />
+          <AsConnectionStatus
+            connection={asData}
+            updateGuide={asUpdateGuide.data}
+            onDisconnect={() => setDisconnecting(true)}
+            onRotate={() => setRotating(true)}
+          />
         </div>
       )}
+      {rotating && accountId !== null && <RotateAsDialog accountId={accountId} onClose={() => setRotating(false)} />}
       {disconnecting && asData && accountId !== null && (
         <DisconnectAsDialog
           accountId={accountId}

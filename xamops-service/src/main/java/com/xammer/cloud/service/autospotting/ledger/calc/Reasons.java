@@ -20,6 +20,8 @@ public final class Reasons {
     /** {@code STATE_<STATE>} for a window whose state is not billable. */
     public static final String STATE_PREFIX = "STATE_";
     public static final String STATE_REVERTING = "STATE_REVERTING";
+    /** ACTIVE time while the role was missing, the stack unreadable or the permission check failed (OQ-17, OQ-49). */
+    public static final String CONNECTION_NOT_CONTROLLED = "CONNECTION_NOT_CONTROLLED";
 
     // Commercial reasons (3.1)
     public static final String NO_CONTRACT = "NO_CONTRACT";

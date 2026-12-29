@@ -101,6 +101,7 @@ class AsConnectionServiceTest {
     final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     final MovableClock clock = new MovableClock();
     final AsRoleMissingExit roleExit = mock(AsRoleMissingExit.class);
+    final AsControlGapRecorder gapRecorder = mock(AsControlGapRecorder.class);
     final ClientUserDetails user = mock(ClientUserDetails.class);
     AwsEventProperties eventProps = new AwsEventProperties(false, true,
             "https://sqs.ap-south-1.amazonaws.com/982534352845/xamops-autospotting-events-uat.fifo", false);
@@ -173,7 +174,7 @@ class AsConnectionServiceTest {
     private void build(AsConnectionProperties properties) {
         service = new AsConnectionService(repo, properties, sts, new AsStackLookup(views), views, reader, resolver,
                 factory, provider, coverage, eventProps, authorization, guard, audit,
-                new AuditRedactor(new com.fasterxml.jackson.databind.ObjectMapper()), events, tm(), roleExit, clock);
+                new AuditRedactor(new com.fasterxml.jackson.databind.ObjectMapper()), events, tm(), roleExit, gapRecorder, clock);
     }
 
     private static PlatformTransactionManager tm() {
@@ -457,6 +458,131 @@ class AsConnectionServiceTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.disconnect(account, user, "gone", true))
                 .isInstanceOf(AutoSpottingApiException.class);
         assertThat(rows.get(5L).getState()).isEqualTo("ROLE_MISSING");
+    }
+    @Test
+    void theControlGapFollowsEveryStateChangeOfTheConnection() {
+        connected();
+        org.mockito.Mockito.clearInvocations(gapRecorder);
+        assumeDenied();
+        for (int i = 0; i < 3; i++) {
+            clock.advance(Duration.ofMinutes(15));
+            service.verify(account, user);
+        }
+        org.mockito.ArgumentCaptor<FeatureConnection> seen = org.mockito.ArgumentCaptor.forClass(FeatureConnection.class);
+        verify(gapRecorder, org.mockito.Mockito.atLeast(3)).sync(seen.capture(), any());
+        assertThat(seen.getValue().getState()).isEqualTo("ROLE_MISSING");
+        service.disconnect(account, user, "gone", true);
+        verify(gapRecorder, org.mockito.Mockito.atLeast(4)).sync(any(), any());
+    }
+    @Test
+    void deletingTheAccountClosesTheOpenGapBeforeTheRowGoes() {
+        connected();
+        service.onAccountDeleted(5L, AWS_ID);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(gapRecorder, repo);
+        order.verify(gapRecorder).closeOnDeletion(org.mockito.ArgumentMatchers.eq(5L), anyString(), any());
+        order.verify(repo).deleteByCloudAccountId(5L);
+    }
+    @Test
+    void releaseForDeletionMarksTheGroupsFromTheDayTheRoleWentMissing() {
+        connected();
+        FeatureConnection c = rows.get(5L);
+        Instant since = clock.now.minus(Duration.ofDays(40));
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(since);
+        when(roleExit.releaseGroups(any(), any(), any())).thenReturn(3);
+        service.releaseGroupsForDeletion(account);
+        verify(roleExit).releaseGroups(any(), org.mockito.ArgumentMatchers.eq(since), any());
+        verify(roleExit).noticeExit(any(), org.mockito.ArgumentMatchers.eq(since), org.mockito.ArgumentMatchers.eq(3));
+    }
+    @Test
+    void releaseForDeletionFailureIsNotSwallowed() {
+        connected();
+        rows.get(5L).setState("ROLE_MISSING");
+        when(roleExit.releaseGroups(any(), any(), any())).thenThrow(new AutoSpottingApiException(
+                org.springframework.http.HttpStatus.CONFLICT, "AS_ONLY_RELEASE_INCOMPLETE", "x"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.releaseGroupsForDeletion(account))
+                .isInstanceOf(AutoSpottingApiException.class);
+    }
+    // ---- OQ-32 notices: connected, unusable, disconnected ----
+    @Test
+    void oq32FirstConnectTellsTheOwnerOnceAndAReProbeDoesNot() {
+        connected();
+        verify(roleExit).noticeConnected(any(), any(), org.mockito.ArgumentMatchers.eq(false));
+        clock.advance(Duration.ofMinutes(15));
+        service.verify(account, user);
+        verify(roleExit, org.mockito.Mockito.times(1)).noticeConnected(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+        verify(roleExit, never()).noticeRoleUnusable(any(), any(), any());
+    }
+    @Test
+    void oq32ARestoreAfterTheRoleWentMissingIsNoticedAsRestored() {
+        FeatureConnection c = connected();
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(clock.now);
+        org.mockito.Mockito.clearInvocations(roleExit);
+        clock.advance(Duration.ofMinutes(15));
+        service.verify(account, user);
+        verify(roleExit).noticeConnected(any(), any(), org.mockito.ArgumentMatchers.eq(true));
+    }
+    @Test
+    void oq32DeniedPermissionsAreNoticedOnceNotOnEveryProbe() {
+        connected();
+        org.mockito.Mockito.clearInvocations(roleExit);
+        when(reader.checkPermissions(any(), anyString(), any(), any())).thenReturn(
+                new PermissionCheck(List.of("autoscaling:DeleteTags"), false));
+        for (int i = 0; i < 3; i++) {
+            clock.advance(Duration.ofMinutes(15));
+            service.verify(account, user);
+        }
+        verify(roleExit, org.mockito.Mockito.times(1)).noticeRoleUnusable(any(), any(),
+                org.mockito.ArgumentMatchers.eq("PERMISSIONS_MISSING"));
+        verify(roleExit, never()).noticeConnected(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+    @Test
+    void oq32AnUnreadableStackIsNoticedOnce() {
+        connected();
+        org.mockito.Mockito.clearInvocations(roleExit);
+        stubNoStack();
+        for (int i = 0; i < 3; i++) {
+            clock.advance(Duration.ofMinutes(15));
+            service.verify(account, user);
+        }
+        assertThat(rows.get(5L).getState()).isEqualTo("STACK_UNREADABLE");
+        verify(roleExit, org.mockito.Mockito.times(1)).noticeRoleUnusable(any(), any(),
+                org.mockito.ArgumentMatchers.eq("STACK_UNREADABLE"));
+    }
+    @Test
+    void oq32ADisconnectIsNoticedButAPendingCancelAndTheRoleGoneExitAreNot() {
+        connected();
+        service.disconnect(account, user, "bye", false);
+        verify(roleExit).noticeDisconnected(any(), any());
+        org.mockito.Mockito.clearInvocations(roleExit);
+        pending();
+        service.disconnect(account, user, "never mind", false);
+        FeatureConnection c = rows.get(5L);
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(clock.now.minus(Duration.ofDays(2)));
+        service.disconnect(account, user, "gone", true);
+        verify(roleExit, never()).noticeDisconnected(any(), any());
+    }
+    @Test
+    void oq32ANoticeThatFailsToRecordDoesNotFailTheStateChange() {
+        pending();
+        org.mockito.Mockito.doThrow(new IllegalStateException("outbox down")).when(roleExit)
+                .noticeConnected(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+        clock.advance(Duration.ofSeconds(30));
+        assertThat(service.verify(account, user).state()).isEqualTo("CONNECTED");
+    }
+    @Test
+    void theUpdateGuideIsAuthorizedAndAnAuthorizationFailureReturnsNothing() {
+        connected();
+        org.assertj.core.api.Assertions.assertThat(service.updateGuide(account, user).templateUrl()).isNotBlank();
+        verify(authorization).authorizeConnectionManagement(user, account,
+                AutoSpottingAuthorization.ConnectionAction.UPDATE_GUIDE, null);
+        when(authorization.authorizeConnectionManagement(any(), any(), org.mockito.ArgumentMatchers.eq(
+                AutoSpottingAuthorization.ConnectionAction.UPDATE_GUIDE), any())).thenThrow(new AutoSpottingApiException(
+                org.springframework.http.HttpStatus.FORBIDDEN, "AS_FORBIDDEN_ROLE", "no"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.updateGuide(account, user))
+                .isInstanceOf(AutoSpottingApiException.class);
     }
     @Test
     void d9QuickCreateOnRoleMissingKeepsTheStoredStackName() {

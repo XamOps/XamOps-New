@@ -37,6 +37,7 @@ final class LedgerTestInputs {
     Original original = new Original(bd("0"), bd("100"), List.of(pre("m5.xlarge", "Linux", "1", "8")));
     CommitmentsStatus commitmentsStatus = CommitmentsStatus.NONE_PROVEN;
     List<Commitment> commitments = new ArrayList<>();
+    List<ControlGap> controlGaps = new ArrayList<>();
 
     private LedgerTestInputs() {}
 
@@ -56,7 +57,7 @@ final class LedgerTestInputs {
         Instant end = start.plusSeconds(86_400L);
         return new CalcInputs("aws-1", "AWS", "USD", start, end, new Group(GROUP, 1001L, 501L, "us-east-1"), goLive,
                 contract, feeBasis, tier, transitions, revertOps, intervals, samples, spotPrices, odPrices, original,
-                commitmentsStatus, commitments);
+                commitmentsStatus, commitments, null, controlGaps);
     }
 
     LedgerTestInputs date(String d) {

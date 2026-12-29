@@ -219,6 +219,7 @@ class AutoSpottingNotificationServiceTest {
                         NotificationEvent.DEGRADED_LONG, NotificationEvent.REVERT_FAILED, NotificationEvent.DRIFT_PAUSED,
                         NotificationEvent.ADMIN_ENABLED, NotificationEvent.STATEFUL_HANDOFF_FAILED,
                         NotificationEvent.STATEFUL_SLOT_STRANDED, NotificationEvent.STATEFUL_SLOTLESS_SERVING,
-                        NotificationEvent.AS_ROLE_MISSING, NotificationEvent.AS_ROLE_MISSING_EXIT);
+                        NotificationEvent.AS_ROLE_MISSING, NotificationEvent.AS_ROLE_MISSING_EXIT,
+                        NotificationEvent.AS_ROLE_UNUSABLE);
     }
 }

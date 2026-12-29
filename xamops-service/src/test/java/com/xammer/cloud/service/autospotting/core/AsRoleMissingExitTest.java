@@ -76,4 +76,20 @@ class AsRoleMissingExitTest {
                 eq("as_role_missing_exit:5:" + since.getEpochSecond()), any());
         assertThat(NotificationEvent.AS_ROLE_MISSING_EXIT.mandatory()).isTrue();
     }
+    @Test
+    void theConnectionNoticesCarryTheirReasonAndAreNotAllMandatory() {
+        Instant at = Instant.parse("2027-01-05T10:00:00Z");
+        exit.noticeConnected(account, at, true);
+        exit.noticeRoleUnusable(account, at, "PERMISSIONS_MISSING");
+        exit.noticeDisconnected(account, at);
+        verify(notifications).record(eq(NotificationEvent.AS_CONNECTED), eq(77L), eq(5L), eq(null), eq(null),
+                eq("as_connected:5:" + at.getEpochSecond()), any());
+        verify(notifications).record(eq(NotificationEvent.AS_ROLE_UNUSABLE), eq(77L), eq(5L), eq(null), eq(null),
+                eq("as_role_unusable:5:" + at.getEpochSecond()), any());
+        verify(notifications).record(eq(NotificationEvent.AS_DISCONNECTED), eq(77L), eq(5L), eq(null), eq(null),
+                eq("as_disconnected:5:" + at.getEpochSecond()), any());
+        assertThat(NotificationEvent.AS_ROLE_UNUSABLE.mandatory()).isTrue();
+        assertThat(NotificationEvent.AS_CONNECTED.mandatory()).isFalse();
+        assertThat(NotificationEvent.AS_DISCONNECTED.mandatory()).isFalse();
+    }
 }
