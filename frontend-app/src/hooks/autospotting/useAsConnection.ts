@@ -44,6 +44,8 @@ export function useEnableAsOnly(accountId: number | null) {
   const client = useQueryClient();
   return useMutation<AsQuickCreate, Error, { rotate?: boolean } | void>({
     mutationFn: v => createAsQuickCreate(accountId as number, !!(v && v.rotate)),
+    // The result carries a secret (the link, or a new ExternalId): drop it from the mutation cache as soon as it is unobserved.
+    gcTime: 0,
     onSuccess: () => void client.invalidateQueries({ queryKey: autoSpottingKeys.asConnection(accountId) }),
   });
 }

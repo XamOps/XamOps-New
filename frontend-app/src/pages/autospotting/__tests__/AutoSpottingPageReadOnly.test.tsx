@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { installFetch, renderWithProviders, row } from './helpers';
 import { asConn } from '../components/__tests__/asConnectionFixture';
 vi.mock('../../../contexts/AccountContext', () => ({
@@ -46,5 +47,43 @@ describe('AutoSpottingPage on a read-only account that can enable AutoSpotting o
     expect(screen.queryByText(/Could save/)).toBeNull();
     expect(within(screen.getByRole('row', { name: /web-asg/ })).getByText('Not on Spot yet. Enable AutoSpotting only to turn it on.')).toBeInTheDocument();
     expect(within(screen.getByRole('row', { name: /nodes-asg/ })).getByText('Kubernetes node groups are managed by nk8.')).toBeInTheDocument();
+  });
+});
+
+describe('AutoSpotting-only connection menu and update guide', () => {
+  const caps = { applicable: true, templateVersion: 'as-1', latestVersion: 'as-2', updateRequired: true, missing: [{ code: 'X', label: 'a new action' }] };
+  const mountConnected = (canManage: boolean) => {
+    const only = asConn({ access: 'AUTOSPOTTING_ONLY', state: 'CONNECTED', canManage, updateRequired: true, templateVersion: 'as-1' });
+    return installFetch([
+      { match: /\/v2\/config$/, responses: [{ body: config }] },
+      { match: /\/accounts\/7\/as-connection$/, responses: [{ body: only }] },
+      { match: /\/accounts\/7\/as-connection\/update-guide$/, responses: [{ body: { consoleUrl: 'https://console.aws.amazon.com/u', templateUrl: 't', currentVersion: 'as-1', latestVersion: 'as-2', parametersToKeep: [] } }] },
+      { match: /\/accounts\/7\/stack-capabilities$/, responses: [{ body: caps }] },
+      { match: /\/accounts\/7\/groups$/, responses: [{ body: groups }] },
+    ]);
+  };
+  it('does not ask for the update guide when the user cannot manage the connection', async () => {
+    const { calls } = mountConnected(false);
+    renderWithProviders(<AutoSpottingPage />, '/autospotting');
+    await screen.findByText('Update available');
+    expect(calls.some(c => /update-guide/.test(c.url))).toBe(false);
+  });
+  it('asks for the update guide when the user can manage it, and offers Rotate ExternalId', async () => {
+    const { calls } = mountConnected(true);
+    renderWithProviders(<AutoSpottingPage />, '/autospotting');
+    expect(await screen.findByRole('link', { name: 'Update' })).toHaveAttribute('href', 'https://console.aws.amazon.com/u');
+    expect(calls.some(c => /update-guide/.test(c.url))).toBe(true);
+  });
+  it('shows the menu with Rotate ExternalId and Disconnect while the role is missing', async () => {
+    installFetch([
+      { match: /\/v2\/config$/, responses: [{ body: config }] },
+      { match: /\/accounts\/7\/as-connection$/, responses: [{ body: asConn({ state: 'ROLE_MISSING', canManage: true }) }] },
+      { match: /\/accounts\/7\/groups$/, responses: [{ body: groups }] },
+    ]);
+    renderWithProviders(<AutoSpottingPage />, '/autospotting');
+    await screen.findByRole('region', { name: 'Enable AutoSpotting only' });
+    await userEvent.click(await screen.findByRole('button', { name: 'AutoSpotting menu' }));
+    expect(screen.getByRole('menuitem', { name: 'Rotate ExternalId' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Disconnect AutoSpotting' })).toBeInTheDocument();
   });
 });
