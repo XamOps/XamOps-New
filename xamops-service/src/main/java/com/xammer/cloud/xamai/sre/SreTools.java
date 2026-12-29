@@ -639,6 +639,11 @@ public class SreTools {
     }
 
     Map<String, Object> searchSecurityLogs(Long accountId, List<String> hosts, Instant from, Instant to, String extra) {
+        if (extra != null && !extra.isBlank()) {
+            // The extra filter must be a complete filter on its own, so input such as "x) OR (y" is refused here and
+            // cannot close the parentheses below and widen the search past the security filter.
+            com.xammer.cloud.xampulse.service.query.FilterDslParser.parse(extra.trim());
+        }
         QueryScope scope = scopes.forStoredIncident(accountId, from, to, hosts);
         String filter = extra == null || extra.isBlank() ? SECURITY_LOG_FILTER
                 : "(" + SECURITY_LOG_FILTER + ") AND (" + extra.trim() + ")";

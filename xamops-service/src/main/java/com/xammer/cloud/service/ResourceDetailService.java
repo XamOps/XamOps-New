@@ -68,6 +68,17 @@ public class ResourceDetailService {
         this.cloudTrailLookup = cloudTrailLookup;
     }
 
+    /**
+     * {@code xamai.sre.security.enabled}: only then does the SRE read CloudTrail through the shared budget, so only then
+     * does this page wait for a permit. Off: the page's CloudTrail read is timed exactly as before.
+     */
+    private boolean shareCloudTrailBudget;
+
+    @org.springframework.beans.factory.annotation.Value("${xamai.sre.security.enabled:false}")
+    public void setShareCloudTrailBudget(boolean shareCloudTrailBudget) {
+        this.shareCloudTrailBudget = shareCloudTrailBudget;
+    }
+
     private CloudAccount getAccount(String accountId) {
         return cloudAccountRepository.findByProviderAccountId(accountId)
                 .orElseThrow(() -> new RuntimeException("Account not found in database: " + accountId));
@@ -293,7 +304,7 @@ public class ResourceDetailService {
             try {
                 LookupAttribute lookupAttribute = LookupAttribute.builder().attributeKey("ResourceName").attributeValue(resourceId).build();
                 LookupEventsRequest request = LookupEventsRequest.builder().lookupAttributes(lookupAttribute).maxResults(10).build();
-                if (cloudTrailLookup != null) {
+                if (cloudTrailLookup != null && shareCloudTrailBudget) {
                     // Share the per-account LookupEvents budget; the page still loads when no permit comes free.
                     cloudTrailLookup.acquire(account.getAwsAccountId(), region, java.time.Duration.ofSeconds(2));
                 }

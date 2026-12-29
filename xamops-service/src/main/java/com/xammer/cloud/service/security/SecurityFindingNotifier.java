@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
@@ -127,6 +128,14 @@ public class SecurityFindingNotifier {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setXpAccountConfigs(com.xammer.cloud.xampulse.repository.XpAccountConfigRepository xpAccountConfigs) {
         this.xpAccountConfigs = xpAccountConfigs;
+    }
+
+    /** Optional: whether a linked finding's XamPulse incident claimed its email. */
+    private com.xammer.cloud.xampulse.repository.XpIncidentRepository xpIncidents;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setXpIncidents(com.xammer.cloud.xampulse.repository.XpIncidentRepository xpIncidents) {
+        this.xpIncidents = xpIncidents;
     }
 
     /** Same reasoning as the inventory scheduler: a slow pass skips a beat, never queues. */
@@ -245,7 +254,12 @@ public class SecurityFindingNotifier {
                     return;
                 }
             }
-            toEmail = pending.stream().filter(f -> f.getXpIncidentId() == null).collect(Collectors.toList());
+            // Left out only when its incident actually claimed its email; an incident with nowhere to send (no
+            // primary user, no email channel) never claims, so the finding is emailed here as before.
+            Set<Long> emailed = incidentsThatEmailed(account, pending);
+            toEmail = pending.stream()
+                    .filter(f -> f.getXpIncidentId() == null || !emailed.contains(f.getXpIncidentId()))
+                    .collect(Collectors.toList());
         }
         // Two independent gates, and the order matters for cost rather than correctness. The
         // per-client switch is a field already in hand; the recipient list is a query, so it is
@@ -313,6 +327,23 @@ public class SecurityFindingNotifier {
             // Unknown means no deferral: the finding is emailed here as before.
             log.debug("[SecNotify] Could not read XamPulse config for {}: {}", account.getAwsAccountId(), e.getMessage());
             return false;
+        }
+    }
+
+    /** Of the incidents these findings are linked to, the ids (this account's only) whose email was claimed. */
+    private Set<Long> incidentsThatEmailed(CloudAccount account, List<CloudSecurityFinding> findings) {
+        Set<Long> linked = findings.stream().map(CloudSecurityFinding::getXpIncidentId)
+                .filter(java.util.Objects::nonNull).collect(Collectors.toSet());
+        if (linked.isEmpty() || xpIncidents == null) {
+            return Set.of();
+        }
+        try {
+            return xpIncidents.findByCloudAccountIdAndIdInAndPredefinedEmailSentAtIsNotNull(account.getId(), linked)
+                    .stream().map(com.xammer.cloud.xampulse.domain.XpIncident::getId).collect(Collectors.toSet());
+        } catch (Exception e) {
+            // Unknown means the finding is emailed here: a possible second email rather than none.
+            log.debug("[SecNotify] Could not read XamPulse incidents for {}: {}", account.getAwsAccountId(), e.getMessage());
+            return Set.of();
         }
     }
 

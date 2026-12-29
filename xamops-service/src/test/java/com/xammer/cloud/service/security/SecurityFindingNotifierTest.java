@@ -537,6 +537,7 @@ class SecurityFindingNotifierTest {
     // ── XamPulse security incidents: the incident emails a linked finding ────
 
     private com.xammer.cloud.xampulse.repository.XpAccountConfigRepository xpConfigs;
+    private com.xammer.cloud.xampulse.repository.XpIncidentRepository xpIncidents;
 
     private void securityIncidents(boolean xampulse, boolean incidents, boolean accountHasXamPulse) {
         ReflectionTestUtils.setField(notifier, "xampulseEnabled", xampulse);
@@ -546,6 +547,22 @@ class SecurityFindingNotifierTest {
         when(xpConfigs.findByCloudAccountId(CLOUD_ACCOUNT_ID)).thenReturn(accountHasXamPulse
                 ? Optional.of(new com.xammer.cloud.xampulse.domain.XpAccountConfig()) : Optional.empty());
         notifier.setXpAccountConfigs(xpConfigs);
+        // Incident 900 claimed its email; any other incident (e.g. 901) had nowhere to send and did not.
+        xpIncidents = Mockito.mock(com.xammer.cloud.xampulse.repository.XpIncidentRepository.class);
+        when(xpIncidents.findByCloudAccountIdAndIdInAndPredefinedEmailSentAtIsNotNull(eq(CLOUD_ACCOUNT_ID), any()))
+                .thenAnswer(a -> {
+                    java.util.Collection<Long> ids = a.getArgument(1);
+                    List<com.xammer.cloud.xampulse.domain.XpIncident> out = new ArrayList<>();
+                    if (ids.contains(900L)) {
+                        com.xammer.cloud.xampulse.domain.XpIncident i = new com.xammer.cloud.xampulse.domain.XpIncident();
+                        i.setId(900L);
+                        i.setCloudAccountId(CLOUD_ACCOUNT_ID);
+                        i.setPredefinedEmailSentAt(Instant.now());
+                        out.add(i);
+                    }
+                    return out;
+                });
+        notifier.setXpIncidents(xpIncidents);
     }
 
     private CloudSecurityFinding linked(Long id, Long incidentId) {
@@ -573,6 +590,28 @@ class SecurityFindingNotifierTest {
         assertFalse(row.getValue().isEmailSent());
         verify(messagingTemplate).convertAndSendToUser(eq("11"), eq(SecurityFindingNotifier.USER_QUEUE), any());
         assertEquals(List.of(1L), marked());
+    }
+
+    @Test
+    void aLinkedFindingWhoseIncidentHadNowhereToEmailIsEmailedHere() {
+        securityIncidents(true, true, true);
+        pending(linked(1L, 901L), linked(2L, 900L));
+        notifier.notifyForAccount(account());
+        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
+        verify(emailService, Mockito.times(1)).sendHtmlEmail(eq("ops@example.com"), anyString(), html.capture());
+        assertTrue(html.getValue().contains("Linked 1"), "incident 901 claimed no email, so someone is still told");
+        assertFalse(html.getValue().contains("Linked 2"), "incident 900 already emailed it");
+        assertEquals(List.of(1L, 2L), marked());
+    }
+
+    @Test
+    void anUnreadableIncidentEmailClaimMeansTheFindingIsEmailedHere() {
+        securityIncidents(true, true, true);
+        when(xpIncidents.findByCloudAccountIdAndIdInAndPredefinedEmailSentAtIsNotNull(eq(CLOUD_ACCOUNT_ID), any()))
+                .thenThrow(new RuntimeException("db down"));
+        pending(linked(1L, 900L));
+        notifier.notifyForAccount(account());
+        verify(emailService).sendHtmlEmail(eq("ops@example.com"), anyString(), anyString());
     }
 
     @Test
@@ -634,6 +673,7 @@ class SecurityFindingNotifierTest {
             verify(emailService, Mockito.times(1)).sendHtmlEmail(eq("ops@example.com"), anyString(), anyString());
             assertEquals(List.of(1L, 2L), marked());
             verifyNoInteractions(xpConfigs);
+            verifyNoInteractions(xpIncidents);
         }
     }
 

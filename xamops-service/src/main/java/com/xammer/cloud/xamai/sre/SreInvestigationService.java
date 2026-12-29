@@ -129,6 +129,7 @@ public class SreInvestigationService {
     /** Most investigations waiting in the pool's queue; the priority queue itself is unbounded. */
     private final int queueCapacity;
     private final AtomicLong submitted = new AtomicLong();
+    private final Object submitLock = new Object();
     /** {@code xamai.sre.security.enabled}: SECURITY incidents get the security prompt, go first and keep reserved slots. */
     private boolean securityEnabled;
     /** Of the hourly cap, how many only SECURITY incidents may use (flag on only). */
@@ -342,10 +343,14 @@ public class SreInvestigationService {
         Long id = inv.getId();
         int priority = securityEnabled && incidents.findById(inv.getIncidentId()).map(this::isSecurity).orElse(false) ? 0 : 1;
         try {
-            if (executor == pool && pool.getQueue().size() >= queueCapacity) {
-                throw new RejectedExecutionException("queue full");
+            // Check and enqueue under one lock so concurrent submits cannot overshoot the queue bound (workers only
+            // ever shrink the queue).
+            synchronized (submitLock) {
+                if (executor == pool && pool.getQueue().size() >= queueCapacity) {
+                    throw new RejectedExecutionException("queue full");
+                }
+                executor.execute(new QueuedRun(id, priority, submitted.incrementAndGet(), () -> run(id)));
             }
-            executor.execute(new QueuedRun(id, priority, submitted.incrementAndGet(), () -> run(id)));
         } catch (RejectedExecutionException busy) {
             investigations.findById(id).ifPresent(i -> {
                 i.setStatus(Status.SKIPPED.name());
@@ -390,7 +395,8 @@ public class SreInvestigationService {
             List<ChatMessage> instructions = List.of(
                     ChatMessage.system(security ? SECURITY_PROMPT : SYSTEM_PROMPT),
                     ChatMessage.system("Now is " + now + "."),
-                    ChatMessage.user((security ? "Investigate XamPulse security incident " : "Investigate XamPulse incident ")
+                    security ? securityUserMessage(incident)
+                            : ChatMessage.user("Investigate XamPulse incident "
                             + incident.getId() + ": \"" + incident.getTitle()
                             + "\" (severity " + incident.getSeverity() + ", opened " + incident.getOpenedAt() + ")."));
             XamAiService.AgentAnswer answer = agent.runTask(instructions, tools.forIncident(incident, now), "sre",
@@ -417,6 +423,17 @@ public class SreInvestigationService {
             log.warn("XamAI SRE investigation {} for incident {} failed: {}", inv.getId(), inv.getIncidentId(), e.getMessage());
             fail(inv, "The investigation could not finish. Use Investigate again.");
         }
+    }
+
+    /**
+     * The opening instruction of a SECURITY investigation. Instructions are trusted and not screened, and a SECURITY
+     * title is finding text (Security Hub and detector titles can carry attacker-chosen names), so it is left out here:
+     * the model reads it through get_incident and get_security_findings, whose results are screened.
+     */
+    static ChatMessage securityUserMessage(XpIncident incident) {
+        return ChatMessage.user("Investigate XamPulse security incident " + incident.getId()
+                + " (severity " + incident.getSeverity() + ", opened " + incident.getOpenedAt()
+                + "). Read its title and findings with get_incident and get_security_findings.");
     }
 
     /** True when a security tool reported missing data (its result starts with {"missingData":true}). */

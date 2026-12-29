@@ -43,6 +43,8 @@ public interface XpIncidentRepository extends JpaRepository<XpIncident, Long> {
             + "and i.state = 'OPEN' and i.predefinedEmailSentAt is null")
     int claimSecurityEmail(@Param("cloudAccountId") Long cloudAccountId, @Param("id") Long id,
                            @Param("sentAt") java.time.Instant sentAt);
+    /** Of one account's incidents with these ids, those whose one email was claimed (Security Center leaves their findings out). */
+    List<XpIncident> findByCloudAccountIdAndIdInAndPredefinedEmailSentAtIsNotNull(Long cloudAccountId, Collection<Long> ids);
     Page<XpIncident> findByCloudAccountIdInAndOrigin(Collection<Long> cloudAccountIds, String origin, Pageable pageable);
     Page<XpIncident> findByCloudAccountIdInAndOriginAndStateIn(Collection<Long> cloudAccountIds, String origin,
                                                                Collection<String> states, Pageable pageable);

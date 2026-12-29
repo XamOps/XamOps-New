@@ -36,12 +36,14 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -701,6 +703,17 @@ class SreToolsTest {
         com.xammer.cloud.xampulse.service.query.FilterDslParser.parse(req.getValue().query());
         verify(scopes).forStoredIncident(eq(ACCOUNT), eq(OPENED.minus(SreTools.SECURITY_WINDOW)),
                 eq(OPENED.plus(SreTools.SECURITY_WINDOW)), eq(List.of("i-web-1")));
+    }
+
+    @Test
+    void anExtraSecurityLogFilterCannotEscapeItsParentheses() {
+        securityIncident();
+        ToolBox box = tools.forIncident(incident, NOW);
+        for (String escape : List.of("x) OR (y", "x)", "(x", "\"a) OR (b")) {
+            assertThrows(com.xammer.cloud.xampulse.exception.XamPulseException.class,
+                    () -> run(box, "search_security_logs", Map.of("filter", escape)), escape);
+        }
+        verify(logs, never()).searchInScope(any(), any());
     }
 
     @Test

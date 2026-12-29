@@ -61,10 +61,20 @@ class ResourceDetailServiceCloudTrailPermitTest {
         CloudTrailLookupService lookup = mock(CloudTrailLookupService.class);
         when(lookup.acquire(anyString(), anyString(), any())).thenReturn(false);
         service.setCloudTrailLookup(lookup);
+        service.setShareCloudTrailBudget(true);
 
         assertThat(events()).hasSize(1);
 
         verify(lookup).acquire("123456789012", "eu-west-1", Duration.ofSeconds(2));
+        verify(client).lookupEvents(any(LookupEventsRequest.class));
+    }
+
+    @Test
+    void withTheSecurityFlagOffTakesNoPermit() throws Exception {
+        CloudTrailLookupService lookup = mock(CloudTrailLookupService.class);
+        service.setCloudTrailLookup(lookup);
+        assertThat(events()).hasSize(1);
+        org.mockito.Mockito.verifyNoInteractions(lookup);
         verify(client).lookupEvents(any(LookupEventsRequest.class));
     }
 
