@@ -1,6 +1,7 @@
 package com.xammer.cloud.xampulse.controller.agent;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xammer.cloud.config.GzipRequestFilter;
 import com.xammer.cloud.xampulse.exception.XamPulseException;
 import com.xammer.cloud.xampulse.service.change.ChangeIngestRateLimiter;
 import com.xammer.cloud.xampulse.service.change.ChangeIngestService;
@@ -8,10 +9,14 @@ import com.xammer.cloud.xampulse.service.change.ChangeIngestTokenService;
 import com.xammer.cloud.xampulse.service.change.ChangeWriter;
 import com.xammer.cloud.xampulse.service.platform.ClickHouseWrites;
 import com.xammer.cloud.xampulse.service.stream.TicketStore;
+import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -20,6 +25,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.zip.GZIPOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -135,6 +142,35 @@ class ChangeIngestControllerTest {
         assertThat(rows).isEmpty();
     }
 
+    private static byte[] gzip(String s) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (GZIPOutputStream z = new GZIPOutputStream(out)) {
+            z.write(s.getBytes(StandardCharsets.UTF_8));
+        }
+        return out.toByteArray();
+    }
+    /** Posts through the real GzipRequestFilter, as the servlet container does for /api/v1/agent/**. */
+    private ResponseEntity<?> postGzip(String body) throws Exception {
+        MockHttpServletRequest r = new MockHttpServletRequest("POST", "/api/v1/agent/xampulse/changes");
+        r.setRemoteAddr("203.0.113.5");
+        r.addHeader("Authorization", "Bearer " + TOKEN_A);
+        r.addHeader("Content-Encoding", "gzip");
+        r.setContentType("application/json");
+        r.setContent(gzip(body));
+        AtomicReference<ResponseEntity<?>> res = new AtomicReference<>();
+        new GzipRequestFilter().doFilter(r, new MockHttpServletResponse(),
+                (req, resp) -> res.set(controller.post((HttpServletRequest) req)));
+        return res.get();
+    }
+    @Test
+    void aGzipBodyThatInflatesPast64KbIs413() throws Exception {
+        String big = "{\"title\":\"t\",\"pad\":\"" + "x".repeat(70 * 1024) + "\"}";
+        assertThat(gzip(big).length).as("compressed, it is well under the cap").isLessThan(XamPulseChangeIngestController.MAX_BODY);
+        assertThat(postGzip(big).getStatusCode().value()).isEqualTo(413);
+        assertThat(rows).isEmpty();
+        assertThat(postGzip("{\"id\":\"run-gz\",\"title\":\"Deploy api\"}").getStatusCode().value()).isEqualTo(202);
+        assertThat(rows).hasSize(1);
+    }
     @Test
     void aDeclaredContentLengthOver64KbIs413() {
         MockHttpServletRequest r = new MockHttpServletRequest("POST", "/api/v1/agent/xampulse/changes") {

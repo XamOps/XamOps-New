@@ -30,6 +30,11 @@ import java.util.Map;
  * a change token whose account is the tenant written, whatever the body says. Failed authentication answers 401 with
  * no body; repeated failures from one address and calls over a token's per-minute budget answer 429 with Retry-After.
  * The body is at most 64 KB, also after GzipRequestFilter inflates it.
+ *
+ * <p>The per-address failed-authentication limit (30 a minute) is checked before the token, so it bounds the token
+ * lookups a guesser can cause. While an address is over it, every post from that address answers 429 for up to a
+ * minute, valid tokens included: pipelines that share one egress address (self-hosted runners behind a NAT) share
+ * this limit, and one pipeline with a stale or revoked token can hold the others back until it is fixed.
  */
 @RestController("xpChangeIngestController")
 @RequestMapping("/api/v1/agent/xampulse")
@@ -55,6 +60,7 @@ public class XamPulseChangeIngestController {
     @PostMapping("/changes")
     public ResponseEntity<?> post(HttpServletRequest request) {
         String address = request.getRemoteAddr();
+        // Before authentication on purpose: see the class comment for what this means for shared addresses.
         ChangeIngestRateLimiter.Result blocked = limiter.checkFailedAuth(address);
         if (!blocked.allowed()) {
             return tooMany(blocked);

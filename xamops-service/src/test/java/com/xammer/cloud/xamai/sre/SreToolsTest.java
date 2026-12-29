@@ -27,6 +27,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.data.domain.PageImpl;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -349,6 +350,7 @@ class SreToolsTest {
     }
     private com.xammer.cloud.xampulse.service.change.ChangeRankingService changesReturning(int n, String title) {
         var svc = mock(com.xammer.cloud.xampulse.service.change.ChangeRankingService.class);
+        when(svc.lookback()).thenReturn(Duration.ofMinutes(120));
         List<com.xammer.cloud.xampulse.service.insight.WhatChangedService.RankedChange> rows = new ArrayList<>();
         for (int i = 0; i < n; i++) rows.add(ranked(i, title));
         when(svc.rankForAccount(any(), anyList(), any(), any(), any(), org.mockito.ArgumentMatchers.anyInt()))
@@ -361,6 +363,20 @@ class SreToolsTest {
         assertFalse(tools.forIncident(incident, NOW).find("get_recent_changes").isPresent());
         tools.setChanges(changesReturning(0, "t"));
         assertTrue(tools.forIncident(incident, NOW).find("get_recent_changes").isPresent());
+    }
+    @Test
+    void recentChangesDescriptionStatesTheConfiguredLookback() {
+        var svc = changesReturning(0, "t");
+        tools.setChanges(svc);
+        assertTrue(description("get_recent_changes").contains("in the 2 hours before it opened"));
+        when(svc.lookback()).thenReturn(Duration.ofMinutes(90));
+        assertTrue(description("get_recent_changes").contains("in the 90 minutes before it opened"));
+        when(svc.lookback()).thenReturn(Duration.ofMinutes(60));
+        assertTrue(description("get_recent_changes").contains("in the 1 hour before it opened"));
+    }
+    private String description(String tool) {
+        return tools.forIncident(incident, NOW).specs().stream().filter(s -> s.name().equals(tool)).findFirst().orElseThrow()
+                .description();
     }
     @Test
     @SuppressWarnings("unchecked")

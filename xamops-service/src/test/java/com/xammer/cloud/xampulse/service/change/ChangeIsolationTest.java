@@ -187,6 +187,7 @@ class ChangeIsolationTest {
         SreTools tools = new SreTools(mock(QueryScopeFactory.class), mock(MetricQueryService.class), mock(LogQueryService.class),
                 mock(LogPatternService.class), mock(XpIncidentRepository.class), mock(XpIncidentEventRepository.class), op,
                 new ObjectMapper());
+        when(ranking.lookback()).thenReturn(Duration.ofMinutes(120));
         tools.setChanges(ranking);
         Instant now = OPENED.plusSeconds(3600);
         tools.forIncident(incident(42L, A), now).find("get_recent_changes").orElseThrow().handler()
