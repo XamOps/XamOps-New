@@ -10,7 +10,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Google Chat space webhook: a cardsV2 card plus a text fallback. Updates about one incident share the thread key
+ * Google Chat space webhook: a cardsV2 card with no {@code text}. Chat shows {@code text} as the message body above the
+ * cards, so sending both would show every alert twice; {@code fallbackText} is only "used when the actual cards can't be
+ * displayed, for example, mobile notifications"
+ * (https://developers.google.com/workspace/chat/api/reference/rest/v1/spaces.messages#Message). Updates about one incident share the thread key
  * {@code xamops-incident-<id>}, so an ACK or RESOLVE lands as a reply under the original alert.
  */
 @Component("xpGoogleChatChannel")
@@ -88,20 +91,12 @@ public class GoogleChatChannel implements NotificationChannel {
         cardV2.put("card", card);
 
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("text", ChatCard.truncate(fallback(n, status, abs), 3500));
+        payload.put("fallbackText", ChatCard.truncate("[" + status + "] " + ChatCard.headline(n) + " (" + n.severity() + ")", 300));
         if (id != null) {
             payload.put("thread", Map.of("threadKey", id));
         }
         payload.put("cardsV2", List.of(cardV2));
         return payload;
-    }
-
-    /** Chat's own text format: *bold* and &lt;url|label&gt; links; user text has &amp; &lt; &gt; escaped. */
-    private static String fallback(Notification n, String status, String abs) {
-        String prefix = "FIRED".equals(n.kind()) ? "" : "[" + status + "] ";
-        String host = n.hostLabel() == null ? "" : "Host: " + ChatCard.slackEscape(n.hostLabel()) + "\n";
-        String link = abs != null ? "\n<" + abs + "|Open in XamOps>" : (n.deepLink() == null ? "" : "\n" + n.deepLink());
-        return prefix + "*" + ChatCard.slackEscape(n.title()) + "* (" + n.severity() + ")\n" + host + ChatCard.slackEscape(n.body()) + link;
     }
 
     private static Map<String, Object> decorated(String label, String value) {

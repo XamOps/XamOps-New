@@ -8,13 +8,13 @@
         "type": "AdaptiveCard",
         "version": "1.4",
         "body": [
-          {"type": "TextBlock", "text": "web-prod-1 \\(i-0abc1234def567890\\) — High CPU", "weight": "Bolder", "size": "Medium", "wrap": true, "color": "attention"},
+          {"type": "TextBlock", "text": "web-prod-1 (i-0abc1234def567890) — High CPU", "weight": "Bolder", "size": "Medium", "wrap": true, "color": "attention"},
           {"type": "TextBlock", "text": "FIRED", "weight": "Bolder", "color": "attention", "spacing": "None"},
-          {"type": "TextBlock", "text": "CPU averaged 92% for 5 minutes \\(threshold 85%\\).", "wrap": true},
+          {"type": "TextBlock", "text": "CPU averaged 92% for 5 minutes (threshold 85%).", "wrap": true},
           {"type": "FactSet", "facts": [
             {"title": "Severity", "value": "HIGH"},
             {"title": "Account", "value": "7"},
-            {"title": "Host", "value": "web-prod-1 \\(i-0abc1234def567890\\)"},
+            {"title": "Host", "value": "web-prod-1 (i-0abc1234def567890)"},
             {"title": "Opened", "value": "2026-12-29 10:05 UTC"}
           ]},
           {"type": "TextBlock", "text": "XamPulse · incident #42", "isSubtle": true, "size": "Small", "wrap": true}

@@ -1,5 +1,5 @@
 {
-  "text": "*High CPU* (HIGH)\nHost: web-prod-1 (i-0abc1234def567890)\nCPU averaged 92% for 5 minutes (threshold 85%).\n<https://live.xamops.com/xampulse/alerts?incident=42|Open in XamOps>",
+  "fallbackText": "[FIRED] web-prod-1 (i-0abc1234def567890) — High CPU (HIGH)",
   "thread": {"threadKey": "xamops-incident-42"},
   "cardsV2": [
     {

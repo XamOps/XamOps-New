@@ -1,5 +1,5 @@
 {
-  "text": "[RECOVERED] *High CPU* (HIGH)\nHost: web-prod-1 (i-0abc1234def567890)\nCPU is back under 85%.\nhttps://live.xamops.com/xampulse/alerts",
+  "text": "[RECOVERED] web-prod-1 (i-0abc1234def567890) — High CPU (HIGH)",
   "attachments": [
     {
       "color": "#12B76A",

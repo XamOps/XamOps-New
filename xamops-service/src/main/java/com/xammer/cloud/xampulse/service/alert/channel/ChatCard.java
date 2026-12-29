@@ -121,22 +121,42 @@ final class ChatCard {
         return s == null ? "" : slackEscape(s).replace("\"", "&quot;");
     }
 
-    /** Teams Adaptive Card markdown: a backslash before every character that could start formatting or a link. */
+    /**
+     * Teams Adaptive Card markdown. TextBlock reads only a CommonMark subset: **bold**, _italic_, "- " bullets,
+     * "1. " numbered lists and [title](url) links
+     * (https://learn.microsoft.com/en-us/adaptive-cards/authoring-cards/text-features). Only what starts one of those gets
+     * a backslash: [ ] * _ and the backslash itself anywhere, and a list marker at the start of a line. Everything else
+     * (parentheses in "web-prod-1 (i-0abc)", #, >, ~, backticks) is plain text there and stays as it is.
+     */
     static String markdownEscape(String s) {
         if (s == null) {
             return "";
         }
         StringBuilder b = new StringBuilder(s.length() + 16);
+        boolean lineStart = true;
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
-            if ("\\*_[]()#`~>".indexOf(c) >= 0) {
+            if ("\\*_[]".indexOf(c) >= 0) {
                 b.append('\\');
+            } else if (lineStart && c == '-' && i + 1 < s.length() && s.charAt(i + 1) == ' ') {
+                b.append('\\');
+            } else if (lineStart && Character.isDigit(c)) {
+                int j = i;
+                while (j < s.length() && Character.isDigit(s.charAt(j))) {
+                    j++;
+                }
+                if (j + 1 < s.length() && s.charAt(j) == '.' && s.charAt(j + 1) == ' ') {
+                    b.append(s, i, j).append("\\.");
+                    i = j;
+                    lineStart = false;
+                    continue;
+                }
             }
             b.append(c);
+            lineStart = c == '\n' || c == '\r' || (lineStart && c == ' ');
         }
         return b.toString();
     }
-
     /** Change awareness (separate task) supplies this line; null = none. */
     static String recentChangeLine(Notification n) {
         return null;

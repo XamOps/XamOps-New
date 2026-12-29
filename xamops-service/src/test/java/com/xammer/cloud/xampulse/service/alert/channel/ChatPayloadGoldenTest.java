@@ -138,7 +138,7 @@ class ChatPayloadGoldenTest {
         String json = mapper.writeValueAsString(sent(SLACK_URL));
         Map<?, ?> payload = mapper.readValue(json, Map.class);
         String text = (String) payload.get("text");
-        assertThat(text).startsWith("*&lt;!channel&gt; &amp; &lt;https://evil|x&gt;* (HIGH)\n");
+        assertThat(text).startsWith("[FIRED] &lt;!channel&gt; &amp; &lt;https://evil|x&gt; (").doesNotContain("\n");
         assertThat(text).doesNotContain("<!channel>").doesNotContain("<https://evil");
         Map<?, ?> attachment = (Map<?, ?>) ((List<?>) payload.get("attachments")).get(0);
         List<?> blocks = (List<?>) attachment.get("blocks");
@@ -154,14 +154,14 @@ class ChatPayloadGoldenTest {
         teams().send(new ChannelConfig(null, TEAMS_URL), hostile("[x](https://evil)"));
         String json = mapper.writeValueAsString(sent(TEAMS_URL));
         assertThat(json).doesNotContain("[x](https://evil)");
-        assertThat(json).contains("\\\\[x\\\\]\\\\(https://evil\\\\)");
+        assertThat(json).contains("\\\\[x\\\\](https://evil)");
     }
 
     @Test
     void googleEscapesHtml() throws Exception {
         google().send(new ChannelConfig(null, GOOGLE_URL), hostile("<b>bold</b>"));
         Map<?, ?> payload = mapper.readValue(mapper.writeValueAsString(sent(GOOGLE_URL + "&" + GoogleChatChannel.REPLY_OPTION)), Map.class);
-        assertThat((String) payload.get("text")).contains("&lt;b&gt;bold&lt;/b&gt;").doesNotContain("<b>");
+        assertThat(payload.containsKey("text")).as("Chat would show text above the card").isFalse();
         Map<?, ?> card = (Map<?, ?>) ((Map<?, ?>) ((List<?>) payload.get("cardsV2")).get(0)).get("card");
         String widgets = mapper.writeValueAsString(card.get("sections"));
         assertThat(widgets).contains("&lt;b&gt;bold&lt;/b&gt;").doesNotContain("<b>");

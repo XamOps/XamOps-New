@@ -8,7 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Slack incoming webhook: a Block Kit card in a coloured attachment, with a plain-text fallback for notifications. */
+/** Slack incoming webhook: a Block Kit card in a coloured attachment, with a one-line headline as the notification text. */
 @Component("xpSlackChannel")
 public class SlackChannel implements NotificationChannel {
 
@@ -76,19 +76,20 @@ public class SlackChannel implements NotificationChannel {
         attachment.put("color", ChatCard.colorHex(n));
         attachment.put("blocks", blocks);
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("text", fallback(n, status, abs));
+        payload.put("text", fallback(n, status));
         payload.put("attachments", List.of(attachment));
         return payload;
     }
 
-    /** The notification text: today's message with every user value escaped, prefixed with the state after FIRED. */
-    private static String fallback(Notification n, String status, String abs) {
-        String link = abs != null ? abs : n.deepLink();
-        String host = n.hostLabel() == null ? "" : "Host: " + esc(n.hostLabel()) + "\n";
-        String prefix = "FIRED".equals(n.kind()) ? "" : "[" + status + "] ";
-        return prefix + "*" + esc(n.title()) + "* (" + n.severity() + ")\n" + host + esc(n.body()) + (link == null ? "" : "\n" + link);
+    /**
+     * The notification text: one headline line, never the body. Top-level text is only a notification fallback when the
+     * message has top-level blocks, otherwise "this is the main body text of the message"
+     * (https://docs.slack.dev/reference/methods/chat.postMessage#text-blocks-attachments). Our blocks sit in an
+     * attachment for the colour bar, so Slack shows this line above the card.
+     */
+    private static String fallback(Notification n, String status) {
+        return ChatCard.truncate("[" + status + "] " + esc(ChatCard.headline(n)) + " (" + esc(n.severity()) + ")", 300);
     }
-
     /** Slack reads &lt; &gt; &amp; as markup; names, titles and bodies are user text and must not become links or mentions. */
     private static String esc(String s) {
         return ChatCard.slackEscape(s);

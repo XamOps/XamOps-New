@@ -75,8 +75,11 @@ class ChatCardTest {
     void escapesAndTruncation() {
         assertEquals("&lt;!channel&gt; &amp; co", ChatCard.slackEscape("<!channel> & co"));
         assertEquals("&lt;b&gt;&quot;x&quot;&lt;/b&gt;", ChatCard.htmlEscape("<b>\"x\"</b>"));
-        assertEquals("\\[x\\]\\(https://evil\\)", ChatCard.markdownEscape("[x](https://evil)"));
-        assertEquals("\\*\\_\\#\\`\\~\\>\\\\", ChatCard.markdownEscape("*_#`~>\\"));
+        assertEquals("\\[x\\](https://evil)", ChatCard.markdownEscape("[x](https://evil)"));
+        assertEquals("\\*\\_#`~>\\\\", ChatCard.markdownEscape("*_#`~>\\"));
+        assertEquals("web-prod-1 (i-0abc)", ChatCard.markdownEscape("web-prod-1 (i-0abc)"), "plain text in Adaptive Cards");
+        assertEquals("\\- a\n 12\\. b\nc - d 3. e", ChatCard.markdownEscape("- a\n 12. b\nc - d 3. e"),
+                "list markers only at the start of a line");
         assertEquals("abc", ChatCard.truncate("abc", 3));
         assertEquals("ab\u2026", ChatCard.truncate("abcd", 3));
         assertEquals("", ChatCard.truncate(null, 3));

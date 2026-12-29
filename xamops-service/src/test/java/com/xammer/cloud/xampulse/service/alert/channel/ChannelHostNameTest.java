@@ -39,20 +39,19 @@ class ChannelHostNameTest {
     void slack_addsHostLineWithNameAndId() throws Exception {
         new SlackChannel(http).send(config, EmailChannelTest.alert(ID, "web-prod-1", "High CPU on web-prod-1 (" + ID + ")"));
 
-        assertThat(text(posted())).isEqualTo("*High CPU* (HIGH)\nHost: web-prod-1 (" + ID + ")\nHigh CPU on web-prod-1 ("
-                + ID + ")\n/xampulse/alerts?incident=42");
+        assertThat(text(posted())).isEqualTo("[FIRED] web-prod-1 (" + ID + ") \u2014 High CPU (HIGH)");
     }
 
     @Test
     void slack_withoutName_showsInstanceId_andNonHostHasNoHostLine() throws Exception {
         new SlackChannel(http).send(config, EmailChannelTest.alert(ID, null, "High CPU on " + ID));
-        assertThat(text(posted())).contains("\nHost: " + ID + "\n");
+        assertThat(text(posted())).isEqualTo("[FIRED] " + ID + " \u2014 High CPU (HIGH)");
 
         OutboundHttp other = okHttp();
         new SlackChannel(other).send(config, EmailChannelTest.alert("checkout-service", null, "Error rate"));
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
         verify(other).send(eq(URL), payload.capture(), any());
-        assertThat(text(payload.getValue())).doesNotContain("Host:");
+        assertThat(text(payload.getValue())).isEqualTo("[FIRED] High CPU (HIGH)");
     }
 
     @Test
@@ -60,7 +59,7 @@ class ChannelHostNameTest {
         new SlackChannel(http).send(config, EmailChannelTest.alert(ID, "<!channel> & co", "High CPU"));
 
         Object payload = posted();
-        assertThat(text(payload)).contains("Host: &lt;!channel&gt; &amp; co (" + ID + ")");
+        assertThat(text(payload)).isEqualTo("[FIRED] &lt;!channel&gt; &amp; co (" + ID + ") \u2014 High CPU (HIGH)");
         Map<?, ?> attachment = (Map<?, ?>) ((List<?>) ((Map<?, ?>) payload).get("attachments")).get(0);
         List<?> blocks = (List<?>) attachment.get("blocks");
         // The header is plain_text, which Slack never reads as markup; the mrkdwn fields are escaped.
@@ -81,8 +80,8 @@ class ChannelHostNameTest {
         List<?> body = (List<?>) ((Map<?, ?>) attachment.get("content")).get("body");
         assertThat(((Map<?, ?>) body.get(2)).get("text")).isEqualTo("Load averaged 9.2.");
         List<Object> facts = new java.util.ArrayList<>((List<?>) ((Map<?, ?>) body.get(3)).get("facts"));
-        // Teams markdown: parentheses are escaped so user text can never form a link.
-        assertThat(facts).contains(Map.of("title", "Host", "value", "web-prod-1 \\(" + ID + "\\)"));
+        // Parentheses are plain text in Adaptive Card markdown; only [ ] * _ are escaped, so the host reads cleanly.
+        assertThat(facts).contains(Map.of("title", "Host", "value", "web-prod-1 (" + ID + ")"));
     }
 
     @Test

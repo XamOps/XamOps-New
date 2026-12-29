@@ -1,5 +1,5 @@
 {
-  "text": "*High CPU* (HIGH)\nHost: web-prod-1 (i-0abc1234def567890)\nCPU averaged 92% for 5 minutes (threshold 85%).\nhttps://live.xamops.com/xampulse/alerts?incident=42",
+  "text": "[FIRED] web-prod-1 (i-0abc1234def567890) — High CPU (HIGH)",
   "attachments": [
     {
       "color": "#D92D20",
