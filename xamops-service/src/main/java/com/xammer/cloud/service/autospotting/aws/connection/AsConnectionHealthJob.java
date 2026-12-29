@@ -52,9 +52,8 @@ public class AsConnectionHealthJob {
 
     /** One pass; public for the tests. Returns how many connections were handled. */
     public int runOnce() {
-        if (!properties.enabled()) {
-            return 0;
-        }
+        // Hide-only flag: existing connections are still probed with the flag off (the pass has nothing to do
+        // when there are none).
         TenantContext.setCurrentTenant(environment.getCurrentTenantId());
         try {
             return service.runHealthPass(accounts::findAllById, BATCH);

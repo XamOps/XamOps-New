@@ -155,6 +155,8 @@ public class AutoSpottingEmailBuilder {
             case STATEFUL_HANDOFF_FAILED -> "A data volume handoff failed";
             case STATEFUL_SLOT_STRANDED -> "A data volume is waiting for an instance";
             case STATEFUL_SLOTLESS_SERVING -> "An instance is running without its data volume";
+            case AS_ROLE_MISSING -> "The AutoSpotting connection role is missing";
+            case AS_ROLE_MISSING_EXIT -> "AutoSpotting released the groups of this account";
         };
     }
 
@@ -239,6 +241,10 @@ public class AutoSpottingEmailBuilder {
             case STATEFUL_SLOT_STRANDED -> "A data volume has had no instance to attach to for a while. XamOps never deletes it; "
                     + "open the group to review it.";
             case STATEFUL_SLOTLESS_SERVING -> "A new instance started without a data volume because none was free.";
+            case AS_ROLE_MISSING -> "XamOps can no longer assume the AutoSpotting role in your account. Fees pause from "
+                    + "the time it went missing. Recreate the stack to restore the connection.";
+            case AS_ROLE_MISSING_EXIT -> "The groups of this account are no longer managed by XamOps and no fee applies "
+                    + "from the time the role went missing. Your Auto Scaling groups keep their current settings.";
         };
     }
 

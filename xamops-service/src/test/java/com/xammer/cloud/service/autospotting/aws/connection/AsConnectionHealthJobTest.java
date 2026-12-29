@@ -25,9 +25,11 @@ class AsConnectionHealthJobTest {
     }
 
     @Test
-    void doesNothingWhileTheFlagIsOff() {
-        assertThat(job(false).runOnce()).isZero();
-        verify(service, never()).runHealthPass(any(), anyInt());
+    void stillProbesExistingConnectionsWhileTheFlagIsOff() {
+        when(environment.getCurrentTenantId()).thenReturn("public");
+        when(service.runHealthPass(any(), anyInt())).thenReturn(2);
+        assertThat(job(false).runOnce()).isEqualTo(2);
+        verify(service).runHealthPass(any(), anyInt());
     }
 
     @Test

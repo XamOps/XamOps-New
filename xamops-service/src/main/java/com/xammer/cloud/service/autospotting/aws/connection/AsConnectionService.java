@@ -24,6 +24,7 @@ import com.xammer.cloud.service.autospotting.aws.connection.AsStackLookup.StackI
 import com.xammer.cloud.service.autospotting.aws.events.AwsEventProperties;
 import com.xammer.cloud.service.autospotting.core.AccountDeletionGuard;
 import com.xammer.cloud.service.autospotting.core.AccountHasManagedGroupsException;
+import com.xammer.cloud.service.autospotting.core.AsRoleMissingExit;
 import com.xammer.cloud.service.autospotting.core.AutoSpottingApiException;
 import com.xammer.cloud.service.autospotting.core.AutoSpottingAuthorization;
 import com.xammer.cloud.service.autospotting.core.AutoSpottingAuthorization.ConnectionAction;
@@ -116,6 +117,7 @@ public class AsConnectionService {
     private final AuditRedactor redactor;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
+    private final AsRoleMissingExit roleExit;
     private final Clock clock;
     private volatile String derivedPrincipal;
 
@@ -127,10 +129,10 @@ public class AsConnectionService {
                                AwsEventProperties eventProperties, AutoSpottingAuthorization authorization,
                                AccountDeletionGuard deletionGuard, AutoSpottingAuditWriter auditWriter,
                                AuditRedactor redactor, ApplicationEventPublisher events,
-                               PlatformTransactionManager txManager) {
+                               PlatformTransactionManager txManager, AsRoleMissingExit roleExit) {
         this(repository, properties, sts, stacks, views, reader, resolver, clientFactory, clientProvider,
                 coverageJob, eventProperties, authorization, deletionGuard, auditWriter, redactor, events,
-                txManager, Clock.systemUTC());
+                txManager, roleExit, Clock.systemUTC());
     }
 
     AsConnectionService(FeatureConnectionRepository repository, AsConnectionProperties properties, StsClient sts,
@@ -140,7 +142,7 @@ public class AsConnectionService {
                         AwsEventProperties eventProperties, AutoSpottingAuthorization authorization,
                         AccountDeletionGuard deletionGuard, AutoSpottingAuditWriter auditWriter,
                         AuditRedactor redactor, ApplicationEventPublisher events,
-                        PlatformTransactionManager txManager, Clock clock) {
+                        PlatformTransactionManager txManager, AsRoleMissingExit roleExit, Clock clock) {
         this.repository = repository;
         this.properties = properties;
         this.sts = sts;
@@ -158,6 +160,7 @@ public class AsConnectionService {
         this.redactor = redactor;
         this.events = events;
         this.tx = new TransactionTemplate(txManager);
+        this.roleExit = roleExit;
         this.clock = clock;
     }
 
@@ -165,7 +168,7 @@ public class AsConnectionService {
 
     /** The connection as the panel shows it. Needs only account access (already checked by the caller). */
     public AsConnectionDto describe(CloudAccount account, ClientUserDetails user) {
-        requireEnabled();
+        requireEnabledOrLive(account);
         Optional<FeatureConnection> row = find(account.getId());
         boolean canManage = canManage(user, account);
         if (row.isPresent() && AsConnectionState.CONNECTED.name().equals(row.get().getState())
@@ -236,7 +239,7 @@ public class AsConnectionService {
 
     /** Owner rotation (OQ-47): a new ExternalId that works once the customer updates the stack with it. */
     public AsQuickCreateDto rotate(CloudAccount account, ClientUserDetails user) {
-        requireEnabled();
+        requireEnabledOrLive(account);
         Decision decision = authorization.authorizeConnectionManagement(user, account, ConnectionAction.ROTATE, null);
         FeatureConnection c = find(account.getId()).orElseThrow(AsConnectionService::notConnected);
         AsConnectionState state = AsConnectionState.valueOf(c.getState());
@@ -262,7 +265,7 @@ public class AsConnectionService {
 
     /** The owner's (or a platform admin's, audited) "Check now". */
     public AsConnectionDto verify(CloudAccount account, ClientUserDetails user) {
-        requireEnabled();
+        requireEnabledOrLive(account);
         Decision decision = authorization.authorizeConnectionManagement(user, account, ConnectionAction.VERIFY, null);
         FeatureConnection c = find(account.getId()).orElseThrow(AsConnectionService::notConnected);
         AsConnectionState state = AsConnectionState.valueOf(c.getState());
@@ -364,6 +367,7 @@ public class AsConnectionService {
                 : repository.save(c);
         if (target != before) {
             log.warn("AutoSpotting-only role is no longer assumable for account {}", account.getId());
+            tx.executeWithoutResult(status -> roleExit.noticeRoleMissing(account, now));
             afterStateChange(account);
         }
         return saved;
@@ -549,7 +553,7 @@ public class AsConnectionService {
 
     public AsConnectionDto disconnect(CloudAccount account, ClientUserDetails user, String reason,
                                       boolean confirmRoleMissing) {
-        requireEnabled();
+        requireEnabledOrLive(account);
         String cleanReason = cleanReason(reason);
         Decision decision = authorization.authorizeConnectionManagement(user, account, ConnectionAction.DISCONNECT,
                 cleanReason);
@@ -566,6 +570,9 @@ public class AsConnectionService {
             if (!check.blocking().isEmpty() || !check.stillConverted().isEmpty()) {
                 throw new GroupsManagedException(check);
             }
+        }
+        if (roleGone) {
+            releaseGroups(account, c, now);
         }
         String before = state.name();
         c.setState(AsConnectionState.DISCONNECTED.name());
@@ -602,7 +609,7 @@ public class AsConnectionService {
     // ---- update guide ----
 
     public AsUpdateGuideDto updateGuide(CloudAccount account, ClientUserDetails user) {
-        requireEnabled();
+        requireEnabledOrLive(account);
         FeatureConnection c = find(account.getId()).orElseThrow(AsConnectionService::notConnected);
         String region = c.getStackRegion() == null ? properties.stackRegion() : c.getStackRegion();
         return new AsUpdateGuideDto(AsQuickCreateLinkBuilder.updateStackUrl(region, c.getStackId()),
@@ -721,6 +728,7 @@ public class AsConnectionService {
     }
 
     private void expireRoleMissing(CloudAccount account, FeatureConnection c, Instant now) {
+        releaseGroups(account, c, now);
         c.setExternalId(null);
         c.setNextExternalId(null);
         c.setState(AsConnectionState.DISCONNECTED.name());
@@ -731,6 +739,12 @@ public class AsConnectionService {
         afterStateChange(account);
     }
 
+    /** The role stayed missing: the account's groups become UNMANAGED from the day it went missing, and the owner is told. */
+    private void releaseGroups(CloudAccount account, FeatureConnection c, Instant now) {
+        Instant since = c.getRoleMissingSince();
+        int released = roleExit.releaseGroups(account, since, now);
+        tx.executeWithoutResult(status -> roleExit.noticeExit(account, since, released));
+    }
     // ---- helpers ----
 
     private Optional<FeatureConnection> find(Long accountId) {
@@ -807,6 +821,23 @@ public class AsConnectionService {
         }
     }
 
+    /**
+     * With the flag off only new setup is closed (hide-only, not a kill switch): an existing connection can still be
+     * viewed, checked, rotated and disconnected, and keeps working.
+     */
+    private void requireEnabledOrLive(CloudAccount account) {
+        if (properties.enabled()) {
+            return;
+        }
+        boolean live = find(account.getId()).map(c -> {
+            AsConnectionState st = AsConnectionState.valueOf(c.getState());
+            return st == AsConnectionState.CONNECTED || st == AsConnectionState.STACK_UNREADABLE
+                    || st == AsConnectionState.ROLE_MISSING;
+        }).orElse(false);
+        if (!live) {
+            requireEnabled();
+        }
+    }
     private void requireEnabled() {
         if (!properties.enabled()) {
             throw new AutoSpottingApiException(HttpStatus.CONFLICT, "AS_ONLY_NOT_AVAILABLE",
@@ -951,7 +982,10 @@ public class AsConnectionService {
     }
 
     AsConnectionDto toDto(CloudAccount account, FeatureConnection c, boolean canManage, boolean throttled) {
-        boolean available = properties.enabled() && !account.isCspManaged()
+        boolean live = c != null && (AsConnectionState.CONNECTED.name().equals(c.getState())
+                || AsConnectionState.STACK_UNREADABLE.name().equals(c.getState())
+                || AsConnectionState.ROLE_MISSING.name().equals(c.getState()));
+        boolean available = (properties.enabled() || live) && !account.isCspManaged()
                 && !AutoSpottingIdentityResolver.isReadWrite(account)
                 && properties.clientAllowed(account.getClient() == null ? null : account.getClient().getId());
         AutoSpottingAccess access = AutoSpottingIdentityResolver.isReadWrite(account) ? AutoSpottingAccess.FULL

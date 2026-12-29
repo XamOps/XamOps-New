@@ -26,7 +26,11 @@ public enum NotificationEvent {
     /** A slot volume nobody claimed for the stranded window, or a launch with no slot: MEDIUM (PD-14, PD-26). */
     STATEFUL_SLOT_STRANDED(true, "Stateful slot unclaimed"),
     /** An instance is serving with no slot volume (PD-22). */
-    STATEFUL_SLOTLESS_SERVING(true, "Instance serving without a data volume");
+    STATEFUL_SLOTLESS_SERVING(true, "Instance serving without a data volume"),
+    /** The AutoSpotting-only role went missing: groups cannot be managed and fees pause until it returns. */
+    AS_ROLE_MISSING(true, "AutoSpotting connection role is missing"),
+    /** The role stayed missing 30 days (or the owner confirmed the exit): the account's groups are released. */
+    AS_ROLE_MISSING_EXIT(true, "AutoSpotting released this account's groups");
 
     private final boolean mandatory;
     private final String title;

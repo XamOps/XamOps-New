@@ -16,6 +16,7 @@ import com.xammer.cloud.service.autospotting.aws.AwsReadOnlyView;
 import com.xammer.cloud.service.autospotting.aws.AwsViewSource;
 import com.xammer.cloud.service.autospotting.aws.events.AwsEventProperties;
 import com.xammer.cloud.service.autospotting.core.AccountDeletionGuard;
+import com.xammer.cloud.service.autospotting.core.AsRoleMissingExit;
 import com.xammer.cloud.service.autospotting.core.AutoSpottingApiException;
 import com.xammer.cloud.service.autospotting.core.AutoSpottingAuthorization;
 import com.xammer.cloud.service.autospotting.core.AutoSpottingAuthorization.ConnectionAction;
@@ -99,6 +100,7 @@ class AsConnectionServiceTest {
     final AutoSpottingAuditWriter audit = mock(AutoSpottingAuditWriter.class);
     final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     final MovableClock clock = new MovableClock();
+    final AsRoleMissingExit roleExit = mock(AsRoleMissingExit.class);
     final ClientUserDetails user = mock(ClientUserDetails.class);
     AwsEventProperties eventProps = new AwsEventProperties(false, true,
             "https://sqs.ap-south-1.amazonaws.com/982534352845/xamops-autospotting-events-uat.fifo", false);
@@ -171,7 +173,7 @@ class AsConnectionServiceTest {
     private void build(AsConnectionProperties properties) {
         service = new AsConnectionService(repo, properties, sts, new AsStackLookup(views), views, reader, resolver,
                 factory, provider, coverage, eventProps, authorization, guard, audit,
-                new AuditRedactor(new com.fasterxml.jackson.databind.ObjectMapper()), events, tm(), clock);
+                new AuditRedactor(new com.fasterxml.jackson.databind.ObjectMapper()), events, tm(), roleExit, clock);
     }
 
     private static PlatformTransactionManager tm() {
@@ -401,6 +403,60 @@ class AsConnectionServiceTest {
         service.verify(account, user);
         assertThat(rows.get(5L).getNextExternalId()).isNull();
         assertThat(rows.get(5L).getExternalId()).isEqualTo(old);
+    }
+    // ---- D-8 role-missing exit and D-10 hide-only flag ----
+    @Test
+    void d8EnteringRoleMissingTellsTheOwner() {
+        connected();
+        assumeDenied();
+        for (int i = 0; i < 3; i++) {
+            clock.advance(Duration.ofMinutes(15));
+            service.verify(account, user);
+        }
+        verify(roleExit).noticeRoleMissing(any(), any());
+        verify(roleExit, never()).releaseGroups(any(), any(), any());
+    }
+    @Test
+    void d8AConfirmedExitReleasesTheGroupsFromTheDayTheRoleWentMissing() {
+        connected();
+        FeatureConnection c = rows.get(5L);
+        Instant since = clock.now.minus(Duration.ofDays(3));
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(since);
+        when(roleExit.releaseGroups(any(), any(), any())).thenReturn(2);
+        service.disconnect(account, user, "gone", true);
+        verify(roleExit).releaseGroups(any(), org.mockito.ArgumentMatchers.eq(since), any());
+        verify(roleExit).noticeExit(any(), org.mockito.ArgumentMatchers.eq(since), org.mockito.ArgumentMatchers.eq(2));
+        assertThat(rows.get(5L).getState()).isEqualTo("DISCONNECTED");
+    }
+    @Test
+    void d8TheThirtyDayExpiryReleasesTheGroups() {
+        connected();
+        FeatureConnection c = rows.get(5L);
+        Instant since = clock.now.minus(Duration.ofDays(31));
+        c.setState("ROLE_MISSING");
+        c.setRoleMissingSince(since);
+        service.runHealthPass(ids -> List.of(account), 10);
+        verify(roleExit).releaseGroups(any(), org.mockito.ArgumentMatchers.eq(since), any());
+        verify(roleExit).noticeExit(any(), org.mockito.ArgumentMatchers.eq(since), org.mockito.ArgumentMatchers.anyInt());
+        assertThat(rows.get(5L).getState()).isEqualTo("DISCONNECTED");
+    }
+    @Test
+    void d8AnOrdinaryDisconnectDoesNotReleaseGroups() {
+        connected();
+        service.disconnect(account, user, "bye", false);
+        verify(roleExit, never()).releaseGroups(any(), any(), any());
+    }
+    @Test
+    void d10FlagOffOnlyClosesNewSetupAnExistingConnectionStaysViewableAndDisconnectable() {
+        connected();
+        build(props(false, "*"));
+        assertThat(service.describe(account, user).state()).isEqualTo("CONNECTED");
+        assertThat(service.describe(account, user).available()).isTrue();
+        assertThat(service.verify(account, user).state()).isEqualTo("CONNECTED");
+        assertCode(() -> service.createQuickCreate(account, user), "AS_ONLY_NOT_AVAILABLE");
+        assertThat(service.disconnect(account, user, "bye", false).state()).isEqualTo("DISCONNECTED");
+        assertCode(() -> service.describe(account, user), "AS_ONLY_NOT_AVAILABLE");
     }
     // ---- probe ----
 

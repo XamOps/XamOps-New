@@ -81,7 +81,13 @@ class GroupTransitionsTest {
             edge(GroupState.REVERTING, GroupState.LEGACY_UNCONFIRMED),
             edge(GroupState.REVERTING, GroupState.GONE),
             edge(GroupState.FAILED, GroupState.REVERTING),
-            edge(GroupState.FAILED, GroupState.GONE));
+            edge(GroupState.FAILED, GroupState.GONE),
+            // ROLE_MISSING_EXIT: an AutoSpotting-only connection whose role stayed missing releases its groups.
+            edge(GroupState.ACTIVE, GroupState.UNMANAGED),
+            edge(GroupState.DEGRADED, GroupState.UNMANAGED),
+            edge(GroupState.FALLBACK, GroupState.UNMANAGED),
+            edge(GroupState.PAUSED, GroupState.UNMANAGED),
+            edge(GroupState.FAILED, GroupState.UNMANAGED));
 
     private static GroupState[] edge(GroupState from, GroupState to) {
         return new GroupState[]{from, to};

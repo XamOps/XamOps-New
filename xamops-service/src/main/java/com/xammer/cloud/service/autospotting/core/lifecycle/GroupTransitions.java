@@ -87,20 +87,20 @@ public final class GroupTransitions {
         //        --> REVERTING (revert op); --> GONE.
         put(m, GroupState.ACTIVE,
                 GroupState.APPLYING, GroupState.FALLBACK, GroupState.DEGRADED, GroupState.PAUSED,
-                GroupState.REVERTING, GroupState.GONE);
+                GroupState.REVERTING, GroupState.UNMANAGED, GroupState.GONE);
 
         // DEGRADED --> ACTIVE (healthy again, MANAGED);
         //          --> FALLBACK (fallback mutation verified MANAGED, or healthy again FALLBACK, DC-05);
         //          --> PAUSED (switch d/e, operator, drift); --> REVERTING (revert op); --> GONE.
         put(m, GroupState.DEGRADED,
                 GroupState.ACTIVE, GroupState.FALLBACK, GroupState.PAUSED, GroupState.REVERTING,
-                GroupState.GONE);
+                GroupState.UNMANAGED, GroupState.GONE);
 
         // FALLBACK --> APPLYING (fallback exit op); --> DEGRADED (On-Demand short 20 min after entry, DC-05);
         //          --> PAUSED (switch d/e, operator, drift); --> REVERTING (revert op); --> GONE.
         put(m, GroupState.FALLBACK,
                 GroupState.APPLYING, GroupState.DEGRADED, GroupState.PAUSED, GroupState.REVERTING,
-                GroupState.GONE);
+                GroupState.UNMANAGED, GroupState.GONE);
 
         // PAUSED --> APPLYING (drift re-apply op starts);
         //        --> PAUSED (SAFETY fallback mutation verified under d or operator, paused_from=FALLBACK);
@@ -108,8 +108,11 @@ public final class GroupTransitions {
         //        --> REVERTING (revert op); --> GONE.
         put(m, GroupState.PAUSED,
                 GroupState.APPLYING, GroupState.PAUSED, GroupState.ACTIVE, GroupState.FALLBACK,
-                GroupState.DEGRADED, GroupState.REVERTING, GroupState.GONE);
+                GroupState.DEGRADED, GroupState.REVERTING, GroupState.UNMANAGED, GroupState.GONE);
 
+        // ACTIVE, DEGRADED, FALLBACK, PAUSED and FAILED --> UNMANAGED also when an AutoSpotting-only connection's role
+        // stays missing 30 days or the owner confirms the exit (reason ROLE_MISSING_EXIT, effective from the day the
+        // role went missing, so the fee stops there).
         // REVERTING --> REVERTED (snapshot restored, verified); --> FAILED (revert step failed terminally);
         //           --> ACTIVE / DEGRADED / FALLBACK / PAUSED / LEGACY_UNCONFIRMED (revert ended before any mutation, prior_state, DR-04);
         //           --> GONE.
@@ -118,7 +121,7 @@ public final class GroupTransitions {
                 GroupState.FALLBACK, GroupState.PAUSED, GroupState.LEGACY_UNCONFIRMED, GroupState.GONE);
 
         // FAILED --> REVERTING (revert op, acknowledged REVERT_FROM_FAILED, 7.4); --> GONE.
-        put(m, GroupState.FAILED, GroupState.REVERTING, GroupState.GONE);
+        put(m, GroupState.FAILED, GroupState.REVERTING, GroupState.UNMANAGED, GroupState.GONE);
 
         // GONE and REVERTED are terminal for automation (REVERTED's only edges are above: PLANNED, REVERTING for GR-02, GONE).
         put(m, GroupState.GONE); // no outgoing edge

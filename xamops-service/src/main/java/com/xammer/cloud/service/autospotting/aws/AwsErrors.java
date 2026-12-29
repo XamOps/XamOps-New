@@ -23,7 +23,9 @@ public final class AwsErrors {
      * invalid. That is an outage on our side, never a customer permission problem.
      */
     public static boolean isOwnCredentialError(AwsServiceException e) {
-        String code = e.awsErrorDetails() == null ? null : e.awsErrorDetails().errorCode();
+        // Reads only the error code (never the message or body), through the builder view.
+        software.amazon.awssdk.awscore.exception.AwsErrorDetails details = e.toBuilder().awsErrorDetails();
+        String code = details == null ? null : details.errorCode();
         return "ExpiredToken".equals(code) || "ExpiredTokenException".equals(code)
                 || "InvalidClientTokenId".equals(code);
     }
