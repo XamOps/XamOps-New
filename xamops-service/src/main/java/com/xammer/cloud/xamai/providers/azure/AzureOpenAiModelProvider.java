@@ -118,6 +118,9 @@ public class AzureOpenAiModelProvider implements ModelProvider {
             body.put("tools", toWireTools(tools));
         }
         body.put("temperature", 0.1);
+        if (maxOutputTokens > 0) {
+            body.put("max_tokens", maxOutputTokens);
+        }
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -130,8 +133,7 @@ public class AzureOpenAiModelProvider implements ModelProvider {
         String url = endpoint + "/openai/deployments/" + deployment
                 + "/chat/completions?api-version=" + apiVersion;
         try {
-            ResponseEntity<String> response = restTemplate.exchange(
-                    url, HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
+            ResponseEntity<String> response = exchangeWithRetry(url, new HttpEntity<>(body, headers));
             JsonNode root = objectMapper.readTree(response.getBody());
             JsonNode message = root.path("choices").path(0).path("message");
             if (message.isMissingNode()) {
@@ -145,6 +147,66 @@ public class AzureOpenAiModelProvider implements ModelProvider {
         } catch (RestClientException | JsonProcessingException e) {
             throw new ModelProviderException("Model call failed: " + e.getMessage(), e);
         }
+    }
+
+    /** Retries a throttled (429) or briefly failing (500, 502, 503, 504) call, honouring Retry-After up to 8 s. */
+    private ResponseEntity<String> exchangeWithRetry(String url, HttpEntity<?> entity) {
+        for (int attempt = 0; ; attempt++) {
+            try {
+                return restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
+            } catch (org.springframework.web.client.HttpStatusCodeException e) {
+                int code = e.getStatusCode().value();
+                boolean retryable = code == 429 || code == 500 || code == 502 || code == 503 || code == 504;
+                if (!retryable || attempt >= MAX_RETRIES) {
+                    throw e;
+                }
+                long waitMs = retryAfterMs(e.getResponseHeaders(), attempt);
+                log.warn("XamAI model call got HTTP {}; retrying in {} ms ({} of {})", code, waitMs, attempt + 1, MAX_RETRIES);
+                sleeper.sleep(waitMs);
+            }
+        }
+    }
+
+    static long retryAfterMs(HttpHeaders headers, int attempt) {
+        String raw = headers == null ? null : headers.getFirst("retry-after-ms");
+        if (raw == null && headers != null) {
+            String secs = headers.getFirst(HttpHeaders.RETRY_AFTER);
+            if (secs != null) raw = secs.trim().matches("\\d+") ? String.valueOf(Long.parseLong(secs.trim()) * 1000) : null;
+        }
+        long ms;
+        try {
+            ms = raw == null ? (1000L << attempt) : Long.parseLong(raw.trim());
+        } catch (NumberFormatException e) {
+            ms = 1000L << attempt;
+        }
+        return Math.max(200, Math.min(MAX_RETRY_WAIT_MS, ms));
+    }
+
+    /** Test seam for the wait between retries. */
+    interface Sleeper {
+        void sleep(long ms);
+    }
+
+    static final int MAX_RETRIES = 2;
+    static final long MAX_RETRY_WAIT_MS = 8_000;
+    private Sleeper sleeper = ms -> {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ModelProviderException("Interrupted while waiting to retry the model call", e);
+        }
+    };
+    /** Upper bound on one reply's length; 0 leaves it to the model. */
+    private int maxOutputTokens = 2_000;
+
+    void setSleeper(Sleeper sleeper) {
+        this.sleeper = sleeper;
+    }
+
+    @Autowired(required = false)
+    void setMaxOutputTokens(@Value("${xamai.azure.max-output-tokens:2000}") int maxOutputTokens) {
+        this.maxOutputTokens = Math.max(0, maxOutputTokens);
     }
 
     // ─── Neutral <-> Azure OpenAI wire format ─────────────────────

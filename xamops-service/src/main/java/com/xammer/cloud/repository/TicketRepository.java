@@ -13,6 +13,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
+    /** One client's tickets (XamAI reads only the signed-in user's client). */
+    List<Ticket> findByClient_Id(Long clientId);
+
+
     // --- START: ADDED METHOD TO FIX 500 ERROR ---
     /**
      * Finds a ticket by its ID, and eagerly fetches its replies and the author of each reply.
