@@ -44,4 +44,21 @@ class KytteUpstreamTest {
         assertThat(KytteUpstream.query(Map.of())).isEmpty();
         assertThat(KytteUpstream.query(Map.of("limit", new String[]{"1&x=2"}))).isNull();
     }
+
+    @Test
+    void capsTheParametersThatSizeAResponse() {
+        assertThat(KytteUpstream.query(Map.of("limit", new String[]{"999999999"}))).isEqualTo("?limit=1000");
+        assertThat(KytteUpstream.query(Map.of("page_size", new String[]{"5000"}))).isEqualTo("?page_size=1000");
+        assertThat(KytteUpstream.query(Map.of("hours", new String[]{"100000"}))).isEqualTo("?hours=2160");
+        assertThat(KytteUpstream.query(Map.of("days", new String[]{"365"}))).isEqualTo("?days=90");
+        // Values within the bounds, as the console sends them, pass unchanged.
+        assertThat(KytteUpstream.query(Map.of("limit", new String[]{"200"}))).isEqualTo("?limit=200");
+        assertThat(KytteUpstream.query(Map.of("window_hours", new String[]{"720"}))).isEqualTo("?window_hours=720");
+        // A sizing parameter must be a whole number.
+        assertThat(KytteUpstream.query(Map.of("limit", new String[]{"-5"}))).isNull();
+        assertThat(KytteUpstream.query(Map.of("limit", new String[]{"1.5"}))).isNull();
+        assertThat(KytteUpstream.query(Map.of("hours", new String[]{"1234567890"}))).isNull();
+        // Other parameters are not numbers and keep their value.
+        assertThat(KytteUpstream.query(Map.of("view", new String[]{"approach"}))).isEqualTo("?view=approach");
+    }
 }

@@ -56,6 +56,16 @@ final class KytteUpstream {
 
     private static final Pattern VALUE = Pattern.compile("^[A-Za-z0-9_.:|,-]{1,100}$");
 
+    /**
+     * Upper bounds for the parameters that size a response. A larger value is lowered to the bound, so
+     * no caller can make the proxy pull an unbounded page from Kytte into memory; a value that is not a
+     * whole number is refused. 2160 hours is the console's longest window (90 days).
+     */
+    private static final Map<String, Long> CAPS = Map.of(
+            "limit", 1000L, "page_size", 1000L, "page", 100_000L, "offset", 1_000_000L,
+            "hours", 2160L, "window_hours", 2160L, "bucket_hours", 168L, "days", 90L);
+    private static final Pattern WHOLE = Pattern.compile("^\\d{1,9}$");
+
     static boolean allowed(String path) {
         if (path == null || path.contains("..") || path.contains("//")) {
             return false;
@@ -77,6 +87,13 @@ final class KytteUpstream {
             for (String v : e.getValue()) {
                 if (v == null || !VALUE.matcher(v).matches()) {
                     return null;
+                }
+                Long cap = CAPS.get(e.getKey());
+                if (cap != null) {
+                    if (!WHOLE.matcher(v).matches()) {
+                        return null;
+                    }
+                    v = String.valueOf(Math.min(Long.parseLong(v), cap));
                 }
                 // Values are plain (see VALUE), and RestTemplate encodes the URL once on its way out.
                 out.add(e.getKey() + "=" + v);

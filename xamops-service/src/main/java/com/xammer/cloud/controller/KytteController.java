@@ -18,8 +18,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponents;
+import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.URI;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -44,13 +48,25 @@ public class KytteController {
     private static final Set<String> CLUSTER_VIEWS = Set.of("approach", "results", "answer");
     private static final Set<String> CLUSTER_WINDOWS = Set.of("1h", "24h", "7d", "30d", "60d");
 
-    private final String baseUrl;
+    /**
+     * The shape of every Kytte call this proxy makes: an API path under /v1 or /v2, then an optional
+     * query of plain parameters. Checked on the exact string that becomes the URL, just before the call,
+     * on top of the route-level checks (the KytteUpstream allowlist, the id patterns).
+     */
+    private static final Pattern SAFE_TARGET =
+            Pattern.compile("^/v[12]/[A-Za-z0-9_/-]{1,200}(\\?[A-Za-z0-9_.:|,=&-]{0,2000})?$");
+
+    /** The configured Kytte API base (scheme, host, port, optional path), or null when it is not a valid http(s) URL. */
+    private final URI base;
     private final String apiKey;
     private final RestTemplate http;
 
     public KytteController(@Value("${kytte.api.base-url:https://api-xammer.kytte.ai}") String baseUrl,
                            @Value("${kytte.api.key:}") String apiKey) {
-        this.baseUrl = baseUrl.replaceAll("/+$", "");
+        this.base = parseBase(baseUrl.replaceAll("/+$", ""));
+        if (this.base == null) {
+            log.error("kytte.api.base-url is not an absolute http(s) URL; the Kytte proxy will answer 503");
+        }
         this.apiKey = apiKey;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(5));
@@ -133,8 +149,50 @@ public class KytteController {
         return forward(path + query);
     }
 
+    /** An absolute http(s) URL with a host and no user info, query or fragment; null otherwise. */
+    static URI parseBase(String url) {
+        try {
+            URI u = URI.create(url);
+            String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(Locale.ROOT);
+            if (!(scheme.equals("https") || scheme.equals("http")) || u.getHost() == null
+                    || u.getRawUserInfo() != null || u.getRawQuery() != null || u.getRawFragment() != null) {
+                return null;
+            }
+            return u;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /**
+     * The URL for one Kytte call, or null when {@code target} is not a plain Kytte API path or the URL
+     * it builds would leave the configured Kytte host. {@code target} is a path such as
+     * /v2/issues/abc, optionally followed by a query.
+     */
+    static URI kytteUrl(URI base, String target) {
+        if (base == null || target == null || target.contains("//") || target.contains("..")
+                || !SAFE_TARGET.matcher(target).matches()) {
+            return null;
+        }
+        int q = target.indexOf('?');
+        String path = q < 0 ? target : target.substring(0, q);
+        String query = q < 0 ? null : target.substring(q + 1);
+        String basePath = base.getRawPath() == null ? "" : base.getRawPath().replaceAll("/+$", "");
+        UriComponents url = UriComponentsBuilder.newInstance()
+                .scheme(base.getScheme()).host(base.getHost()).port(base.getPort())
+                .path(basePath + path).query(query == null || query.isEmpty() ? null : query)
+                .encode().build();
+        // The scheme, host and port are the configured ones by construction; checked anyway so a change to
+        // how the URL is built can never send the API key somewhere else.
+        if (!base.getScheme().equalsIgnoreCase(url.getScheme()) || !base.getHost().equalsIgnoreCase(url.getHost())
+                || base.getPort() != url.getPort()) {
+            return null;
+        }
+        return url.toUri();
+    }
+
     private ResponseEntity<String> forward(String path) {
-        if (apiKey.isBlank()) {
+        if (apiKey.isBlank() || base == null) {
             return ResponseEntity.status(503).contentType(MediaType.APPLICATION_JSON)
                     .body("{\"error\":\"kytte_not_configured\"}");
         }
@@ -143,8 +201,13 @@ public class KytteController {
         // Kytte's API reference names X-API-Key; the console's earlier calls used the bearer header.
         headers.set("X-API-Key", apiKey);
         headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON));
+        URI url = kytteUrl(base, path);
+        if (url == null) {
+            log.warn("Kytte proxy refused a target that is not a plain Kytte API path");
+            return ResponseEntity.badRequest().contentType(MediaType.APPLICATION_JSON).body("{\"error\":\"bad_request\"}");
+        }
         try {
-            ResponseEntity<String> upstream = http.exchange(baseUrl + path, HttpMethod.GET,
+            ResponseEntity<String> upstream = http.exchange(url, HttpMethod.GET,
                     new HttpEntity<>(headers), String.class);
             return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(upstream.getBody());
         } catch (RestClientResponseException e) {
