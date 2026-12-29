@@ -1775,6 +1775,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     if (sub === '/instances') return { items: CANDIDATES, page: 0, size: 50, total: CANDIDATES.length } as T;
     if (sub === '/buckets') return BUCKETS as T;
     if (sub === '/sources') return SOURCES as T;
+    if (sub === '/host-security') return { enabled: false } as T;
     if (sub === '/setup/trace-headers') {
       if (method === 'PUT' && typeof b.enabled === 'boolean') demoTraceHeaders = b.enabled;
       return { enabled: demoTraceHeaders } as T;

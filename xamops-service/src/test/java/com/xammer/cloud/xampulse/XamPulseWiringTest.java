@@ -128,6 +128,7 @@ class XamPulseWiringTest {
         @Bean XpPredefinedAlertStateRepository r17() { return mock(XpPredefinedAlertStateRepository.class); }
         @Bean com.xammer.cloud.xampulse.repository.XpPredefinedAlertSettingRepository r18() { return mock(com.xammer.cloud.xampulse.repository.XpPredefinedAlertSettingRepository.class); }
         @Bean XpChangeIngestTokenRepository r19() { return mock(XpChangeIngestTokenRepository.class); }
+        @Bean com.xammer.cloud.xampulse.repository.XpHostSecurityAllowRepository r20() { return mock(com.xammer.cloud.xampulse.repository.XpHostSecurityAllowRepository.class); }
         // The application's JPA transaction manager (the stack watcher runs its target updates in a transaction).
         @Bean org.springframework.transaction.PlatformTransactionManager transactionManager() { return mock(org.springframework.transaction.PlatformTransactionManager.class); }
         // slice B (onboarding / agent enrolment) collaborators from the rest of the application
@@ -139,6 +140,8 @@ class XamPulseWiringTest {
         @Bean software.amazon.awssdk.services.sts.StsClient stsClient() { return mock(software.amazon.awssdk.services.sts.StsClient.class); }
         // Security incidents: the live findings table, and the IAM scorer the SRE identity tool reuses.
         @Bean com.xammer.cloud.repository.CloudSecurityFindingRepository securityFindings() { return mock(com.xammer.cloud.repository.CloudSecurityFindingRepository.class); }
+        // The host security rules write their findings through the (always-on) Security Center ingest.
+        @Bean com.xammer.cloud.service.security.SecurityFindingIngestService securityFindingIngest() { return mock(com.xammer.cloud.service.security.SecurityFindingIngestService.class); }
         @Bean com.xammer.cloud.service.security.IamPrivilegeAnalyzer iamPrivilegeAnalyzer() { return mock(com.xammer.cloud.service.security.IamPrivilegeAnalyzer.class); }
     }
 

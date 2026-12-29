@@ -2,6 +2,9 @@ package com.xammer.cloud.service.security;
 
 import com.xammer.cloud.domain.AwsInventorySyncState;
 import com.xammer.cloud.repository.AwsInventorySyncStateRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -37,10 +40,20 @@ public class DetectorCoverageService {
      */
     public static final int SCHEMA_WITH_EXPOSURE_DETAIL = 2;
 
+    private static final Logger log = LoggerFactory.getLogger(DetectorCoverageService.class);
+
     private final AwsInventorySyncStateRepository syncStateRepository;
+
+    private HostRuleCoverageProvider hostRuleCoverage;
 
     public DetectorCoverageService(AwsInventorySyncStateRepository syncStateRepository) {
         this.syncStateRepository = syncStateRepository;
+    }
+
+    /** XamPulse host rules coverage; absent while XamPulse is off. */
+    @Autowired(required = false)
+    public void setHostRuleCoverage(HostRuleCoverageProvider hostRuleCoverage) {
+        this.hostRuleCoverage = hostRuleCoverage;
     }
 
     /** What the UI needs to decide whether to show the update-your-stack nudge. */
@@ -89,6 +102,18 @@ public class DetectorCoverageService {
                 : SecurityFindingDetector.detectedEventNames().size());
 
         body.put("message", messageFor(status, missing.size()));
+
+        // Additive: only when the host rules are on, and never able to fail the coverage call.
+        if (hostRuleCoverage != null && cloudAccountId != null) {
+            try {
+                Map<String, Object> hostRules = hostRuleCoverage.summaryFor(cloudAccountId);
+                if (hostRules != null && !hostRules.isEmpty()) {
+                    body.put("hostRules", hostRules);
+                }
+            } catch (RuntimeException e) {
+                log.warn("Host rule coverage unavailable for account {}: {}", cloudAccountId, e.getClass().getSimpleName());
+            }
+        }
         return body;
     }
 

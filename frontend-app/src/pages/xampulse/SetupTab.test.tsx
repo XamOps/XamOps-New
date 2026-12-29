@@ -47,6 +47,9 @@ vi.mock('../../components/XamPulse/setup/AzureSetup', () => ({
 vi.mock('../../components/XamPulse/changes/ChangeEventsCard', () => ({
   ChangeEventsCard: ({ accountId, admin }: { accountId: number; admin: boolean }) => <section aria-label="Deploy and change events">{accountId}:{String(admin)}</section>,
 }));
+vi.mock('../../components/XamPulse/setup/HostSecurityCard', () => ({
+  HostSecurityCard: ({ accountId, admin }: { accountId: number; admin: boolean }) => <section aria-label="Host security rules">{accountId}:{String(admin)}</section>,
+}));
 vi.mock('../../components/XamPulse/setup/OnboardingWizard', () => ({
   OnboardingWizard: ({ preselect }: { preselect: string[] }) => <section aria-label="First-time onboarding"><span data-testid="wizard-preselect">{preselect.join(',')}</span></section>,
   SnippetBlock: () => null,

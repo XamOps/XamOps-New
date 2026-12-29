@@ -584,6 +584,23 @@ export interface XpChangeFeedItem {
 }
 export interface XpChangeToken { id: number; accountId: number; name: string; prefix: string; createdAt: string; createdBy?: string; lastUsedAt?: string; token?: string }
 
+// ---- host security rules (Setup > Sources) ----
+export interface XpHostSecurityAllowEntry { value: string; note?: string | null }
+export interface XpHostSecurityAllowList { cidrs: XpHostSecurityAllowEntry[]; users: XpHostSecurityAllowEntry[] }
+export type XpHostSecurityHostStatus = 'COVERED' | 'NO_AUTH_LOGS' | 'NOT_COVERED_T0' | 'AGENT_NOT_REPORTING' | 'NOT_AWS' | 'UNKNOWN';
+export interface XpHostSecurityHost { instanceId: string; region?: string; status: XpHostSecurityHostStatus; message?: string }
+export interface XpHostSecurityCoverage {
+  status: 'COVERED' | 'PARTIAL' | 'NOT_COVERED' | 'NO_HOSTS' | 'UNKNOWN';
+  ipRules: 'JUDGED' | 'CANNOT_JUDGE' | 'UNKNOWN'; ipRulesMessage?: string;
+  hostCount: number; coveredCount: number; notCoveredCount: number; unknownCount: number;
+  message: string; checkedAt: string; hosts: XpHostSecurityHost[];
+}
+/** Only `enabled` is sent while the host rules are off. */
+export interface XpHostSecurity {
+  enabled: boolean; notificationsEnabled?: boolean; rules?: { key: string; title: string; severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' }[];
+  allowList?: XpHostSecurityAllowList; coverage?: XpHostSecurityCoverage;
+}
+
 // ---- insights, health, trust ----
 export interface XpHealthScore { score: number | null; lanes: XpLane[]; asOf: string; explanation: string[] }
 export interface XpInsight {

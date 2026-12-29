@@ -139,4 +139,44 @@ class DetectorCoverageServiceTest {
                 catalogue.get("nameOnlyDetectors"));
         assertEquals(ExposureDetector.handledEventNames(), catalogue.get("detailAwareDetectors"));
     }
+
+    @Test
+    void noHostRulesKeyWithoutAProvider() {
+        state(Instant.now(), 2);
+        assertFalse(service.coverageFor(CLOUD_ACCOUNT_ID).containsKey("hostRules"));
+    }
+
+    @Test
+    void noHostRulesKeyWhenTheProviderReturnsNothingAsWithTheRulesFlagOff() {
+        state(Instant.now(), 2);
+        HostRuleCoverageProvider provider = Mockito.mock(HostRuleCoverageProvider.class);
+        when(provider.summaryFor(CLOUD_ACCOUNT_ID)).thenReturn(Map.of());
+        service.setHostRuleCoverage(provider);
+        Map<String, Object> coverage = service.coverageFor(CLOUD_ACCOUNT_ID);
+        assertFalse(coverage.containsKey("hostRules"));
+        assertEquals("CURRENT", coverage.get("status"));
+    }
+
+    @Test
+    void hostRulesSummaryIsAddedNextToTheExistingKeys() {
+        state(Instant.now(), 2);
+        HostRuleCoverageProvider provider = Mockito.mock(HostRuleCoverageProvider.class);
+        Map<String, Object> summary = Map.of("status", "PARTIAL", "ipRules", "CANNOT_JUDGE", "hostCount", 2);
+        when(provider.summaryFor(CLOUD_ACCOUNT_ID)).thenReturn(summary);
+        service.setHostRuleCoverage(provider);
+        Map<String, Object> coverage = service.coverageFor(CLOUD_ACCOUNT_ID);
+        assertEquals(summary, coverage.get("hostRules"));
+        assertEquals("CURRENT", coverage.get("status"));
+    }
+
+    @Test
+    void aFailingProviderNeverFailsTheCoverageCall() {
+        state(Instant.now(), 2);
+        HostRuleCoverageProvider provider = Mockito.mock(HostRuleCoverageProvider.class);
+        when(provider.summaryFor(CLOUD_ACCOUNT_ID)).thenThrow(new IllegalStateException("down"));
+        service.setHostRuleCoverage(provider);
+        Map<String, Object> coverage = service.coverageFor(CLOUD_ACCOUNT_ID);
+        assertFalse(coverage.containsKey("hostRules"));
+        assertEquals("CURRENT", coverage.get("status"));
+    }
 }

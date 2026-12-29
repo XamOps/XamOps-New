@@ -173,7 +173,7 @@ public class HostSecuritySignals {
      * The hosts that send auth logs and can be judged, instance id to region: agent ACTIVE, not gone, instance id set,
      * collection level not T0 (none means T1). Sorted, at most 500.
      */
-    static Map<String, String> judgeableHosts(List<XpAgent> agentRows) {
+    public static Map<String, String> judgeableHosts(List<XpAgent> agentRows) {
         TreeMap<String, String> out = new TreeMap<>();
         for (XpAgent a : agentRows) {
             if ("ACTIVE".equals(a.getState()) && a.getGoneAt() == null && a.getInstanceId() != null && !a.getInstanceId().isBlank()
@@ -191,7 +191,7 @@ public class HostSecuritySignals {
         return capped;
     }
     /** Whether an enabled log source of the account has a custom redaction rule that masks IP addresses. */
-    static boolean ipsMasked(List<XpLogSource> sources) {
+    public static boolean ipsMasked(List<XpLogSource> sources) {
         List<String> patterns = new ArrayList<>();
         for (XpLogSource s : sources) {
             if (!s.isEnabled()) {
