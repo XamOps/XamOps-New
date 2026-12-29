@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Cloud, GitCommit, Rocket, type LucideIcon } from 'lucide-react';
 import { EmptyState, SkeletonBlock, TonePill } from '../../components/XamPulse/ui/ui';
-import { fetchIncidentChanges, SreRankedChange } from './sreApi';
+import { fetchIncidentChanges, SreRankedChange, type SreIncidentChanges as SreIncidentChangesReply } from './sreApi';
 import { formatTime } from './SreBits';
 
 const MAX_ROWS = 5;
@@ -15,10 +15,25 @@ const SOURCE_LABEL: Record<string, string> = {
 /** Only an https link is shown; anything else (http, javascript:, a bare path) is dropped. */
 const safeUrl = (url?: string | null): string | null => (typeof url === 'string' && url.startsWith('https://') ? url : null);
 
-/** The rows of a reply, or null when the reply is not the expected shape. */
-const rowsOf = (reply: unknown): SreRankedChange[] | null => {
-  const changes = (reply as { changes?: unknown } | null)?.changes;
-  return Array.isArray(changes) ? (changes as SreRankedChange[]).slice(0, MAX_ROWS) : null;
+/** The window a reply covered, as people say it ("2 hours", "90 minutes"), or null when the reply has no usable window. */
+export const lookbackText = (from?: string | null, firstAlertAt?: string | null): string | null => {
+  const ms = Date.parse(firstAlertAt ?? '') - Date.parse(from ?? '');
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  if (minutes % 60 === 0) {
+    const hours = minutes / 60;
+    return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+  }
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+};
+
+type Loaded = { rows: SreRankedChange[]; window: string | null };
+
+/** The rows and window of a reply, or null when the reply is not the expected shape (shown as a failed load). */
+const loadedOf = (reply: unknown): Loaded | null => {
+  const r = reply as Partial<SreIncidentChangesReply> | null;
+  if (!r || !Array.isArray(r.changes)) return null;
+  return { rows: (r.changes as SreRankedChange[]).slice(0, MAX_ROWS), window: lookbackText(r.from, r.firstAlertAt) };
 };
 
 const ChangeRow: React.FC<{ change: SreRankedChange }> = ({ change }) => {
@@ -53,17 +68,19 @@ const ChangeRow: React.FC<{ change: SreRankedChange }> = ({ change }) => {
 
 /**
  * "Changes before this incident": up to five deploys and changes of the incident's account, ranked by the server.
- * They are candidates, not conclusions. A failed or unexpected reply shows the empty state.
+ * They are candidates, not conclusions. A failed or unexpected reply shows an error, never "no changes": the empty
+ * state (with the hint to send deploys from CI) is only for a reply that really has none, over the window it names.
  */
 export const SreIncidentChanges: React.FC<{ incidentId: number | string }> = ({ incidentId }) => {
-  const [rows, setRows] = useState<SreRankedChange[] | null | undefined>(undefined);
+  // undefined while loading, null after a failed or unexpected reply.
+  const [loaded, setLoaded] = useState<Loaded | null | undefined>(undefined);
 
   useEffect(() => {
     let live = true;
-    setRows(undefined);
+    setLoaded(undefined);
     fetchIncidentChanges(incidentId)
-      .then((reply) => { if (live) setRows(rowsOf(reply)); })
-      .catch(() => { if (live) setRows(null); });
+      .then((reply) => { if (live) setLoaded(loadedOf(reply)); })
+      .catch(() => { if (live) setLoaded(null); });
     return () => { live = false; };
   }, [incidentId]);
 
@@ -72,15 +89,21 @@ export const SreIncidentChanges: React.FC<{ incidentId: number | string }> = ({ 
       <h2>Changes before this incident</h2>
       <p className="xp-muted xp-t-sm">Ranked by time, scope and kind. These are candidates, not conclusions.</p>
       <div className="mt-2">
-        {rows === undefined ? (
+        {loaded === undefined ? (
           <SkeletonBlock height={64} label="Loading changes" />
-        ) : rows && rows.length > 0 ? (
+        ) : loaded === null ? (
+          <div className="xp-banner xp-banner--crit" role="status" data-testid="sre-changes-error">
+            Changes could not be loaded. Try again in a moment.
+          </div>
+        ) : loaded.rows.length > 0 ? (
           <ul className="divide-y divide-[var(--xp-line)]" aria-label="Ranked changes">
-            {rows.map((c) => <ChangeRow key={c.changeId} change={c} />)}
+            {loaded.rows.map((c) => <ChangeRow key={c.changeId} change={c} />)}
           </ul>
         ) : (
           <EmptyState
-            title="No deploys or changes were recorded in the 2 hours before this incident."
+            title={loaded.window
+              ? `No deploys or changes were recorded in the ${loaded.window} before this incident.`
+              : 'No deploys or changes were recorded before this incident.'}
             body="Send deploy events from your CI pipeline to see them here (Setup > Sources)."
           />
         )}

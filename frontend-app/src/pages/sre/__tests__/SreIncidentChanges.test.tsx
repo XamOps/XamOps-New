@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const apiFetchJson = vi.fn();
 vi.mock('../../../utils/apiClient', () => ({ apiFetchJson: (...a: unknown[]) => apiFetchJson(...a) }));
 
-import { SreIncidentChanges } from '../SreIncidentChanges';
+import { SreIncidentChanges, lookbackText } from '../SreIncidentChanges';
 
 const change = (i: number, extra: Record<string, unknown> = {}) => ({
   changeId: `c${i}`, ts: '2026-12-24T09:48:00Z', source: 'DEPLOY_API', category: 'DEPLOY', status: 'SUCCEEDED',
@@ -20,6 +20,7 @@ const reply = (changes: unknown) => ({
 });
 
 const EMPTY = 'No deploys or changes were recorded in the 2 hours before this incident.';
+const ERROR = 'Changes could not be loaded. Try again in a moment.';
 
 describe('SreIncidentChanges', () => {
   beforeEach(() => { apiFetchJson.mockReset(); });
@@ -75,16 +76,35 @@ describe('SreIncidentChanges', () => {
     expect(screen.getByText(/Setup > Sources/)).toBeTruthy();
   });
 
-  it('shows the empty state for a malformed reply', async () => {
-    apiFetchJson.mockResolvedValue({ items: [], page: 0 });
+  it('names the window the reply covered in the empty state', async () => {
+    apiFetchJson.mockResolvedValue({ ...reply([]), from: '2026-12-24T08:30:00Z' });
     render(<SreIncidentChanges incidentId={7} />);
-    await waitFor(() => expect(screen.getByText(EMPTY)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('No deploys or changes were recorded in the 90 minutes before this incident.')).toBeTruthy());
+    expect(screen.queryByText(EMPTY)).toBeNull();
   });
 
-  it('shows a skeleton while loading and the empty state after an error', async () => {
+  it('shows the error state, not the empty state, for a malformed reply', async () => {
+    apiFetchJson.mockResolvedValue({ items: [], page: 0 });
+    render(<SreIncidentChanges incidentId={7} />);
+    await waitFor(() => expect(screen.getByText(ERROR)).toBeTruthy());
+    expect(screen.queryByText(/No deploys or changes/)).toBeNull();
+    expect(screen.queryByText(/Setup > Sources/)).toBeNull();
+  });
+
+  it('shows a skeleton while loading and the error state after a failed request', async () => {
     apiFetchJson.mockImplementation(() => Promise.reject(new Error('HTTP 503')));
     render(<SreIncidentChanges incidentId={8} />);
     expect(screen.getByRole('status', { name: 'Loading changes' })).toBeTruthy();
-    await waitFor(() => expect(screen.getByText(EMPTY)).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('sre-changes-error').textContent?.trim()).toBe(ERROR));
+    expect(screen.queryByText(/No deploys or changes/)).toBeNull();
+    expect(screen.queryByText(/Setup > Sources/)).toBeNull();
+  });
+
+  it('words the lookback in hours or minutes', () => {
+    expect(lookbackText('2026-12-24T08:00:00Z', '2026-12-24T10:00:00Z')).toBe('2 hours');
+    expect(lookbackText('2026-12-24T09:00:00Z', '2026-12-24T10:00:00Z')).toBe('1 hour');
+    expect(lookbackText('2026-12-24T08:30:00Z', '2026-12-24T10:00:00Z')).toBe('90 minutes');
+    expect(lookbackText(undefined, '2026-12-24T10:00:00Z')).toBeNull();
+    expect(lookbackText('2026-12-24T10:00:00Z', '2026-12-24T10:00:00Z')).toBeNull();
   });
 });
