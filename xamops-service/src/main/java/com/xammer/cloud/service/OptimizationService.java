@@ -679,9 +679,13 @@ public class OptimizationService {
                                 currentCost = saving.currentMonthlyCost().get();
                                 recommendedCost = saving.recommendedMonthlyCost().orElse(0.0);
                             } else {
-                                recommendedCost = pricingService.getEbsGbMonthPrice(regionId,
-                                        bestOption.configuration().volumeType())
-                                        * bestOption.configuration().volumeSize();
+                                // Storage plus billed IOPS and throughput; 0 (unpriced) when any part has
+                                // no list price, rather than the flat $0.10/GB this used to assume.
+                                var target = bestOption.configuration();
+                                double targetCost = pricingService.getEbsVolumeMonthlyCost(regionId,
+                                        target.volumeType(), target.volumeSize(), target.volumeBaselineIOPS(),
+                                        target.volumeBaselineThroughput());
+                                recommendedCost = PricingService.isPriceAvailable(targetCost) ? targetCost : 0.0;
                                 currentCost = savings + recommendedCost;
                             }
 
@@ -1094,8 +1098,8 @@ public class OptimizationService {
                     // CloudFormation/Terraform, is not waste: releasing it loses the address, and
                     // the stack recreates it on the next apply with a different one.
                     .filter(address -> !isManagedOrRetained(address.tags()))
-                    .map(address -> new DashboardData.WastedResource(address.allocationId(), address.publicIp(),
-                            "Elastic IP", regionId, monthlyCost, "Unassociated EIP"))
+                    .map(address -> wasteWithRate(address.allocationId(), address.publicIp(),
+                            "Elastic IP", regionId, monthlyCost, monthlyCost, "Unassociated EIP"))
                     .collect(Collectors.toList());
         }, "Unused Elastic IPs");
     }
@@ -1109,7 +1113,8 @@ public class OptimizationService {
             // Snapshots that back a registered AMI cannot be deleted — DeleteSnapshot returns
             // InvalidSnapshot.InUse — so recommending it produced advice that always fails.
             java.util.Set<String> amiBackedSnapshotIds = snapshotIdsBackingImages(ec2, regionId);
-            double snapshotRate = pricingService.getEbsSnapshotGbMonthPrice(regionId);
+            double snapshotRate = pricingService.getEbsSnapshotGbMonthPrice(regionId, false);
+            double archiveRate = pricingService.getEbsSnapshotGbMonthPrice(regionId, true);
 
             List<Snapshot> snapshots = ec2.describeSnapshotsPaginator(r -> r.ownerIds("self")).snapshots()
                     .stream().collect(Collectors.toList());
@@ -1129,6 +1134,13 @@ public class OptimizationService {
                     .filter(s -> !amiBackedSnapshotIds.contains(s.snapshotId()))
                     .map(snapshot -> {
                         String name = getTagName(snapshot.tags(), snapshot.snapshotId());
+                        // An archived snapshot is a full copy of the volume's data, billed at the
+                        // archive rate, so deleting it frees all of it whatever other snapshots exist.
+                        if (snapshot.storageTier() == software.amazon.awssdk.services.ec2.model.StorageTier.ARCHIVE) {
+                            return wasteWithRate(snapshot.snapshotId(), name, "Snapshot", regionId,
+                                    archiveRate, snapshotStoredGb(snapshot) * archiveRate,
+                                    "Older than 90 days (archive tier)");
+                        }
                         // EBS snapshots are incremental. When other snapshots of the same volume
                         // exist, deleting this one frees only the blocks no other snapshot still
                         // references, and EC2 does not report that figure. Pricing it at the
@@ -1761,8 +1773,17 @@ public class OptimizationService {
                 if (maxCpu < maxCpuThreshold && networkIn < networkThreshold && networkOut < networkThreshold) {
                     Instance inst = instances.get(i);
                     String name = getTagName(inst.tags(), inst.instanceId());
-                    double monthlyPrice = pricingService
-                            .getEc2InstanceMonthlyPrice(inst.instanceTypeAsString(), regionId);
+                    if (isSpot(inst)) {
+                        findings.add(DashboardData.WastedResource.withUnknownSavings(inst.instanceId(), name,
+                                "EC2 Instance", regionId, "Idle EC2 Instance (low CPU) — a Spot instance, billed "
+                                        + "at the Spot price rather than the list price, so not priced")
+                                .advisory());
+                        continue;
+                    }
+                    // Priced for the instance's platform: Windows, RHEL or SQL Server at the Linux
+                    // rate understated the waste.
+                    double monthlyPrice = pricingService.getEc2InstanceMonthlyPrice(
+                            inst.instanceTypeAsString(), regionId, inst.platformDetails());
                     // A pricing lookup failure returns 0.0. Reporting that as the cost of an
                     // idle instance understates waste, so flag it as unpriced instead.
                     findings.add((PricingService.isPriceAvailable(monthlyPrice)
@@ -1824,15 +1845,28 @@ public class OptimizationService {
 
             return stoppedInstances.stream()
                     .map(instance -> {
-                        double monthlyCost = instance.blockDeviceMappings().stream()
-                                .filter(bdm -> bdm.ebs() != null)
-                                .map(bdm -> volumesById.get(bdm.ebs().volumeId()))
-                                .filter(java.util.Objects::nonNull)
-                                .mapToDouble(v -> calculateEbsMonthlyCost(v, regionId))
-                                .sum();
-                        return new DashboardData.WastedResource(instance.instanceId(),
-                                getTagName(instance.tags(), instance.instanceId()), "EC2 Instance", regionId,
-                                monthlyCost, "Stopped for >30 days").advisory();
+                        String name = getTagName(instance.tags(), instance.instanceId());
+                        double monthlyCost = 0.0;
+                        boolean priced = true;
+                        for (var bdm : instance.blockDeviceMappings()) {
+                            Volume v = bdm.ebs() == null ? null : volumesById.get(bdm.ebs().volumeId());
+                            if (v == null) {
+                                continue;
+                            }
+                            double cost = calculateEbsMonthlyCost(v, regionId);
+                            if (!PricingService.isPriceAvailable(cost)) {
+                                priced = false;
+                                break;
+                            }
+                            monthlyCost += cost;
+                        }
+                        // One unpriced volume makes the sum a guess, so the whole figure is unknown.
+                        return (priced
+                                ? new DashboardData.WastedResource(instance.instanceId(), name, "EC2 Instance",
+                                        regionId, monthlyCost, "Stopped for >30 days")
+                                : DashboardData.WastedResource.withUnknownSavings(instance.instanceId(), name,
+                                        "EC2 Instance", regionId, "Stopped for >30 days" + UNPRICED_SUFFIX))
+                                .advisory();
                     })
                     .collect(Collectors.toList());
         }, "Stopped EC2 Instances");
@@ -1966,9 +2000,19 @@ public class OptimizationService {
                 .orElse(defaultName);
     }
 
+    /**
+     * What the volume costs a month at its region's list price: storage plus the IOPS and throughput it
+     * is billed for (gp3 above 3,000 IOPS and 125 MiB/s, io1 and io2 per IOPS), or
+     * {@link PricingService#PRICE_UNAVAILABLE} when any part of it has no price.
+     */
+    /** A Spot instance is billed at the Spot price, so its list price is not what it costs. */
+    private static boolean isSpot(Instance instance) {
+        return instance.instanceLifecycle() == software.amazon.awssdk.services.ec2.model.InstanceLifecycleType.SPOT;
+    }
+
     private double calculateEbsMonthlyCost(Volume volume, String region) {
-        double gbMonthPrice = pricingService.getEbsGbMonthPrice(region, volume.volumeTypeAsString());
-        return volume.size() * gbMonthPrice;
+        return pricingService.getEbsVolumeMonthlyCost(region, volume.volumeTypeAsString(), volume.size(),
+                volume.iops(), volume.throughput());
     }
 
     /**
@@ -2269,7 +2313,8 @@ public class OptimizationService {
                 if (maxConnections == 0.0) {
                     var cluster = clusters.get(i);
                     int nodes = cluster.numCacheNodes() != null ? cluster.numCacheNodes() : 1;
-                    double hourlyPrice = pricingService.getElastiCacheNodeHourlyPrice(regionId, cluster.cacheNodeType());
+                    double hourlyPrice = pricingService.getElastiCacheNodeHourlyPrice(regionId,
+                            cluster.cacheNodeType(), cluster.engine());
                     findings.add(wasteWithRate(cluster.cacheClusterId(),
                             cluster.cacheClusterId(), "ElastiCache Cluster", regionId,
                             hourlyPrice, nodes * hourlyPrice * 730,
@@ -2558,8 +2603,12 @@ public class OptimizationService {
                 if (!values.isEmpty() && values.stream().allMatch(v -> v < 10.0) && avgCpu > 3.0) {
                     var inst = instances.get(i);
                     String name = getTagName(inst.tags(), inst.instanceId());
-                    double fullCost = pricingService.getEc2InstanceMonthlyPrice(
-                            inst.instanceTypeAsString(), regionId);
+                    double fullCost = isSpot(inst) ? PricingService.PRICE_UNAVAILABLE
+                            : pricingService.getEc2InstanceMonthlyPrice(inst.instanceTypeAsString(), regionId,
+                                    inst.platformDetails());
+                    String costNote = PricingService.isPriceAvailable(fullCost)
+                            ? String.format(" Full compute cost is about $%.2f/month at the list price;", fullCost)
+                            : "";
                     // The action here is a downsize, not a deletion, so the saving is the
                     // difference between the current and target instance price — not the whole
                     // bill. This detector does not choose a target size, so the figure is reported
@@ -2569,9 +2618,10 @@ public class OptimizationService {
                     findings.add(DashboardData.WastedResource.withUnknownSavings(
                             inst.instanceId(), name, "EC2 Instance", regionId,
                             String.format("Oversized: CPU averaged %.1f%% and never exceeded 10%% over "
-                                    + "90 days (%s). Full compute cost is about $%.2f/month; the saving "
-                                    + "depends on the target size.",
-                                    avgCpu, inst.instanceTypeAsString(), fullCost)).advisory());
+                                    + "90 days (%s).%s depends on the target size.",
+                                    avgCpu, inst.instanceTypeAsString(),
+                                    costNote.isEmpty() ? " The saving" : costNote + " the saving"))
+                            .advisory());
                 }
             }
             return findings;
@@ -2924,9 +2974,8 @@ public class OptimizationService {
                 if (reads == 0.0 && writes == 0.0) {
                     Volume v = volumes.get(i);
                     double cost = calculateEbsMonthlyCost(v, regionId);
-                    findings.add(new DashboardData.WastedResource(v.volumeId(),
-                            getTagName(v.tags(), v.volumeId()), "EBS Volume", regionId, cost,
-                            "Attached but 0 read/write ops in 30 days"));
+                    findings.add(wasteWithRate(v.volumeId(), getTagName(v.tags(), v.volumeId()), "EBS Volume",
+                            regionId, cost, cost, "Attached but 0 read/write ops in 30 days"));
                 }
             }
             return findings;

@@ -1,0 +1,48 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Storage",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "maxIopsvolume": "64000",
+    "maxThroughputvolume": "1000 MiB/s",
+    "maxVolumeSize": "16 TiB",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "SSD-backed",
+    "usagetype": "APS3-EBS:VolumeUsage.piops",
+    "volumeApiName": "io1",
+    "volumeType": "Provisioned IOPS"
+   },
+   "productFamily": "Storage",
+   "sku": "CJMEY6PZ9HKD9VAG"
+  },
+  "terms": {
+   "OnDemand": {
+    "CJMEY6PZ9HKD9VAG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CJMEY6PZ9HKD9VAG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.131 per GB-month of Provisioned IOPS SSD (io1)  provisioned storage - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1310000000"
+       },
+       "rateCode": "CJMEY6PZ9HKD9VAG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "CJMEY6PZ9HKD9VAG",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

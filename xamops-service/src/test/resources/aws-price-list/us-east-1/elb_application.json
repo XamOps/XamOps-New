@@ -1,0 +1,122 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "LoadBalancer hourly usage by Application Load Balancer",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing:Application",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Application",
+   "sku": "37CUWUT8GSNQEPUV"
+  },
+  "terms": {
+   "OnDemand": {
+    "37CUWUT8GSNQEPUV.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "37CUWUT8GSNQEPUV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0225 per Application LoadBalancer-hour (or partial hour)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0225000000"
+       },
+       "rateCode": "37CUWUT8GSNQEPUV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "37CUWUT8GSNQEPUV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "TS hourly usage by Application Load Balancer",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing:Application",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "TS-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Application",
+   "sku": "T953TK5KT4BSUVBU"
+  },
+  "terms": {
+   "OnDemand": {
+    "T953TK5KT4BSUVBU.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "T953TK5KT4BSUVBU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.005 per associated Application load balancer Trust Store unit-hour ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0050000000"
+       },
+       "rateCode": "T953TK5KT4BSUVBU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "T953TK5KT4BSUVBU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "LoadBalancer hourly usage by Application Load Balancer on Outposts",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Outposts",
+    "operation": "LoadBalancing:Application",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "Outposts-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Application",
+   "sku": "Y57U68FTH7H6FZ2H"
+  },
+  "terms": {
+   "OnDemand": {
+    "Y57U68FTH7H6FZ2H.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Y57U68FTH7H6FZ2H.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0225 per Hrs for Outposts-LoadBalancerUsage:LoadBalancing:Application in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0225000000"
+       },
+       "rateCode": "Y57U68FTH7H6FZ2H.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "Y57U68FTH7H6FZ2H",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

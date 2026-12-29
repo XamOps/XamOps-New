@@ -1,0 +1,94 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "multi-az-1",
+    "group": "EBS Storage",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "maxIopsvolume": "256000",
+    "maxThroughputvolume": "4000 MiB/s",
+    "maxVolumeSize": "64 TiB",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "SSD-backed",
+    "usagetype": "APS5-EBS:VolumeUsage.MULTI_AZ_1.io2",
+    "volumeApiName": "io2",
+    "volumeType": "Provisioned IOPS"
+   },
+   "productFamily": "Storage",
+   "sku": "GGHXUVAZCAWWRFBK"
+  },
+  "terms": {
+   "OnDemand": {
+    "GGHXUVAZCAWWRFBK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GGHXUVAZCAWWRFBK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.2620 per GB-month of Provisioned IOPS SSD (io2) with multi-az-1 configuration provisioned storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2620000000"
+       },
+       "rateCode": "GGHXUVAZCAWWRFBK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-month"
+      }
+     },
+     "sku": "GGHXUVAZCAWWRFBK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Storage",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "maxIopsvolume": "256000",
+    "maxThroughputvolume": "4000 MiB/s",
+    "maxVolumeSize": "64 TiB",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "SSD-backed",
+    "usagetype": "APS5-EBS:VolumeUsage.io2",
+    "volumeApiName": "io2",
+    "volumeType": "Provisioned IOPS"
+   },
+   "productFamily": "Storage",
+   "sku": "H9SPJJE9QHWXP9SJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "H9SPJJE9QHWXP9SJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "H9SPJJE9QHWXP9SJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.131 per GB-month of Provisioned IOPS SSD (io2)  provisioned storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1310000000"
+       },
+       "rateCode": "H9SPJJE9QHWXP9SJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-month"
+      }
+     },
+     "sku": "H9SPJJE9QHWXP9SJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -29,3 +29,37 @@ describe('WasteResourceGroup', () => {
     },
   );
 });
+
+describe('WasteResourceGroup unpriced finding', () => {
+  it('explains that an unpriced resource still costs money and is left out of the totals', () => {
+    render(
+      <WasteResourceGroup
+        serviceType="RDS Instance"
+        resources={[{ ...row('RDS Instance'), monthlySavings: 0, savingsUnknown: true }]}
+        isOpen
+        onToggle={vi.fn()}
+      />,
+    );
+    const badge = screen.getByTitle(/AWS lists no single price for it in this region/);
+    expect(badge).toHaveTextContent('Unpriced');
+    expect(badge.getAttribute('title')).toContain('left out of the totals');
+  });
+});
+
+describe('WasteResourceGroup header total', () => {
+  const unpriced = { ...row('RDS Instance'), resourceId: 'db-2', monthlySavings: 0, savingsUnknown: true };
+
+  it('says Unpriced, not $0.00/mo, when every finding in the group is unpriced', () => {
+    render(<WasteResourceGroup serviceType="RDS Instance" resources={[unpriced]} isOpen={false} onToggle={vi.fn()} />);
+    expect(screen.queryByText('$0.00/mo')).toBeNull();
+    expect(screen.getAllByText('Unpriced').length).toBeGreaterThan(0);
+  });
+
+  it('shows the priced total and how many findings it leaves out', () => {
+    render(
+      <WasteResourceGroup serviceType="RDS Instance" resources={[row('RDS Instance'), unpriced]} isOpen={false} onToggle={vi.fn()} />,
+    );
+    expect(screen.getByText('$10.00/mo')).toBeInTheDocument();
+    expect(screen.getByText('+ 1 unpriced')).toBeInTheDocument();
+  });
+});

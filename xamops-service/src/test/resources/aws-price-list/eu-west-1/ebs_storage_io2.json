@@ -1,0 +1,94 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "multi-az-1",
+    "group": "EBS Storage",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxIopsvolume": "256000",
+    "maxThroughputvolume": "4000 MiB/s",
+    "maxVolumeSize": "64 TiB",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "SSD-backed",
+    "usagetype": "EU-EBS:VolumeUsage.MULTI_AZ_1.io2",
+    "volumeApiName": "io2",
+    "volumeType": "Provisioned IOPS"
+   },
+   "productFamily": "Storage",
+   "sku": "3FX77DYEHM5YGJK2"
+  },
+  "terms": {
+   "OnDemand": {
+    "3FX77DYEHM5YGJK2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3FX77DYEHM5YGJK2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.2760 per GB-month of Provisioned IOPS SSD (io2) with multi-az-1 configuration provisioned storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2760000000"
+       },
+       "rateCode": "3FX77DYEHM5YGJK2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-month"
+      }
+     },
+     "sku": "3FX77DYEHM5YGJK2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Storage",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxIopsvolume": "256000",
+    "maxThroughputvolume": "4000 MiB/s",
+    "maxVolumeSize": "64 TiB",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "SSD-backed",
+    "usagetype": "EU-EBS:VolumeUsage.io2",
+    "volumeApiName": "io2",
+    "volumeType": "Provisioned IOPS"
+   },
+   "productFamily": "Storage",
+   "sku": "TN2XFMNDXRZZ5CGK"
+  },
+  "terms": {
+   "OnDemand": {
+    "TN2XFMNDXRZZ5CGK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TN2XFMNDXRZZ5CGK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.138 per GB-month of Provisioned IOPS SSD (io2)  provisioned storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1380000000"
+       },
+       "rateCode": "TN2XFMNDXRZZ5CGK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-month"
+      }
+     },
+     "sku": "TN2XFMNDXRZZ5CGK",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

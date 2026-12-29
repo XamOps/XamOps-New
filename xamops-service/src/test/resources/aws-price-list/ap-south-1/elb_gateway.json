@@ -1,0 +1,42 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "LoadBalancer hourly usage by Gateway Load Balancer",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing:Gateway",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "APS3-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Gateway",
+   "sku": "VTN6JTDRTJ347GSS"
+  },
+  "terms": {
+   "OnDemand": {
+    "VTN6JTDRTJ347GSS.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VTN6JTDRTJ347GSS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0133 per Gateway LoadBalancer-hour (or partial hour) in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0133000000"
+       },
+       "rateCode": "VTN6JTDRTJ347GSS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "VTN6JTDRTJ347GSS",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

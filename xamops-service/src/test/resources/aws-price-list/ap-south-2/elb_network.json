@@ -1,0 +1,82 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "LoadBalancer hourly usage by Network Load Balancer",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing:Network",
+    "regionCode": "ap-south-2",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "APS5-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Network",
+   "sku": "56FXASBKKJD3XZMG"
+  },
+  "terms": {
+   "OnDemand": {
+    "56FXASBKKJD3XZMG.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "56FXASBKKJD3XZMG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD0.0239 per Hrs for LoadBalancerUsage:LoadBalancing:Network in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0239000000"
+       },
+       "rateCode": "56FXASBKKJD3XZMG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "56FXASBKKJD3XZMG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "TSM hourly usage by Network Load Balancer",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing:Network",
+    "regionCode": "ap-south-2",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "APS5-TS-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Network",
+   "sku": "7PRZKNFEQ2C23GQN"
+  },
+  "terms": {
+   "OnDemand": {
+    "7PRZKNFEQ2C23GQN.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7PRZKNFEQ2C23GQN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0053 per associated Network load balancer Trust Store unit-hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0053000000"
+       },
+       "rateCode": "7PRZKNFEQ2C23GQN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "7PRZKNFEQ2C23GQN",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

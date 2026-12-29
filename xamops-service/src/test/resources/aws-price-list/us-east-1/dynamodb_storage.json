@@ -1,0 +1,130 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonDynamoDB",
+    "servicename": "Amazon DynamoDB",
+    "usagetype": "IA-TimedStorage-ByteHrs",
+    "volumeType": "Amazon DynamoDB - Indexed DataStore - IA"
+   },
+   "productFamily": "Database Storage",
+   "sku": "DUA7FNC8NKEMZ7AA"
+  },
+  "terms": {
+   "OnDemand": {
+    "DUA7FNC8NKEMZ7AA.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DUA7FNC8NKEMZ7AA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10000 per GB-Month of IA storage in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "DUA7FNC8NKEMZ7AA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "DUA7FNC8NKEMZ7AA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonDynamoDB",
+    "servicename": "Amazon DynamoDB",
+    "usagetype": "TimedStorage-ByteHrs",
+    "volumeType": "Amazon DynamoDB - Indexed DataStore"
+   },
+   "productFamily": "Database Storage",
+   "sku": "F3E2EDSYC6ZNW7XP"
+  },
+  "terms": {
+   "OnDemand": {
+    "F3E2EDSYC6ZNW7XP.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "F3E2EDSYC6ZNW7XP.JRTCKXETXF.G2A93NZ7DT": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 per GB-Month of storage for first 25 free GB-Months",
+       "endRange": "25",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "F3E2EDSYC6ZNW7XP.JRTCKXETXF.G2A93NZ7DT",
+       "unit": "GB-Mo"
+      },
+      "F3E2EDSYC6ZNW7XP.JRTCKXETXF.VYAP54KATQ": {
+       "appliesTo": [],
+       "beginRange": "25",
+       "description": "$0.25 per GB-Month of storage used beyond first 25 free GB-Months",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2500000000"
+       },
+       "rateCode": "F3E2EDSYC6ZNW7XP.JRTCKXETXF.VYAP54KATQ",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "F3E2EDSYC6ZNW7XP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonDynamoDB",
+    "servicename": "Amazon DynamoDB",
+    "usagetype": "USE1-TimedPITRStorage-ByteHrs",
+    "volumeType": "Amazon DynamoDB - Point-In-Time-Restore (PITR) Backup Storage"
+   },
+   "productFamily": "Database Storage",
+   "sku": "TFXQN9PEG62G7A67"
+  },
+  "terms": {
+   "OnDemand": {
+    "TFXQN9PEG62G7A67.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TFXQN9PEG62G7A67.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.20 per GB-Month of storage used for DynamoDB PITR backup",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2000000000"
+       },
+       "rateCode": "TFXQN9PEG62G7A67.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "TFXQN9PEG62G7A67",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

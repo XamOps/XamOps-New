@@ -1,0 +1,49 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Storage",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "maxIopsBurstPerformance": "3000 for volumes <= 1 TiB",
+    "maxIopsvolume": "16000",
+    "maxThroughputvolume": "250 MiB/s",
+    "maxVolumeSize": "16 TiB",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "SSD-backed",
+    "usagetype": "APS3-EBS:VolumeUsage.gp2",
+    "volumeApiName": "gp2",
+    "volumeType": "General Purpose"
+   },
+   "productFamily": "Storage",
+   "sku": "4MB6SVGV7JKWFBUJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "4MB6SVGV7JKWFBUJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4MB6SVGV7JKWFBUJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.114 per GB-month of General Purpose SSD (gp2) provisioned storage - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1140000000"
+       },
+       "rateCode": "4MB6SVGV7JKWFBUJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "4MB6SVGV7JKWFBUJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

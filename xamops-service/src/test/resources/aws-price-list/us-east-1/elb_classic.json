@@ -1,0 +1,42 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "LoadBalancer hourly usage by Classic Load Balancer",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer",
+   "sku": "6XT9C7FFNQ3T39YK"
+  },
+  "terms": {
+   "OnDemand": {
+    "6XT9C7FFNQ3T39YK.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6XT9C7FFNQ3T39YK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.025 per LoadBalancer-hour (or partial hour)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0250000000"
+       },
+       "rateCode": "6XT9C7FFNQ3T39YK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6XT9C7FFNQ3T39YK",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

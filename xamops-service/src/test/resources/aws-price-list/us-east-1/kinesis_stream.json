@@ -1,0 +1,42 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "description": "per stream hour",
+    "group": "OnDemand",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "OnDemandStreamHr",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonKinesis",
+    "servicename": "Amazon Kinesis",
+    "usagetype": "OnDemand-StreamHour"
+   },
+   "productFamily": "Kinesis Streams",
+   "sku": "S69RFKAH58MYJ6TF"
+  },
+  "terms": {
+   "OnDemand": {
+    "S69RFKAH58MYJ6TF.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "S69RFKAH58MYJ6TF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.04 per Stream Hour Used",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0400000000"
+       },
+       "rateCode": "S69RFKAH58MYJ6TF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "StreamHr"
+      }
+     },
+     "sku": "S69RFKAH58MYJ6TF",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

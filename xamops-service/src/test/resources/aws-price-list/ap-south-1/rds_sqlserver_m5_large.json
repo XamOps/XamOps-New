@@ -1,0 +1,764 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "databaseEdition": "Standard",
+    "databaseEngine": "SQL Server",
+    "deploymentModel": "Custom",
+    "deploymentOption": "Multi-AZ",
+    "engineCode": "402",
+    "engineMediaType": "AWS-provided",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "NA",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "normalizationSizeFactor": "NA",
+    "operation": "CreateDBInstance:0402",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "usagetype": "APS3-Multi-AZUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "25VD9PKP5EVEYPTK"
+  },
+  "terms": {
+   "OnDemand": {
+    "25VD9PKP5EVEYPTK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "25VD9PKP5EVEYPTK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 2.626 per db.m5.large Multi-AZ instance hour (or partial hour) running SQL Server SE (LI)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.6260000000"
+       },
+       "rateCode": "25VD9PKP5EVEYPTK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "25VD9PKP5EVEYPTK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "databaseEdition": "Web",
+    "databaseEngine": "SQL Server",
+    "deploymentModel": "Custom",
+    "deploymentOption": "Single-AZ",
+    "engineCode": "401",
+    "engineMediaType": "AWS-provided",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "NA",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "normalizationSizeFactor": "NA",
+    "operation": "CreateDBInstance:0401",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "usagetype": "APS3-InstanceUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "63JKFU5KTG4UZZXQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "63JKFU5KTG4UZZXQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "63JKFU5KTG4UZZXQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.601 per RDS db.m5.large Single-AZ instance hour (or partial hour) running SQL Server Web (AWS-provided)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.6010000000"
+       },
+       "rateCode": "63JKFU5KTG4UZZXQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "63JKFU5KTG4UZZXQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "databaseEdition": "Enterprise",
+    "databaseEngine": "SQL Server",
+    "deploymentModel": "Custom",
+    "deploymentOption": "Multi-AZ",
+    "engineCode": "406",
+    "engineMediaType": "Customer-provided",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "NA",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "normalizationSizeFactor": "NA",
+    "operation": "CreateDBInstance:0406",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "usagetype": "APS3-Multi-AZUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "6RK854RC668E2VSQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "6RK854RC668E2VSQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6RK854RC668E2VSQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.75 per RDS db.m5.large Multi-AZ instance hour (or partial hour) running SQL Server EE (customer-provided media)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7500000000"
+       },
+       "rateCode": "6RK854RC668E2VSQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6RK854RC668E2VSQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "databaseEdition": "Standard",
+    "databaseEngine": "SQL Server",
+    "deploymentModel": "Custom",
+    "deploymentOption": "Single-AZ",
+    "engineCode": "402",
+    "engineMediaType": "AWS-provided",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "NA",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "normalizationSizeFactor": "NA",
+    "operation": "CreateDBInstance:0402",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "usagetype": "APS3-InstanceUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "84XF6ET64W82EVMK"
+  },
+  "terms": {
+   "OnDemand": {
+    "84XF6ET64W82EVMK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "84XF6ET64W82EVMK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 1.313 per RDS db.m5.large Single-AZ instance hour (or partial hour) running SQL Server SE (AWS-provided)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.3130000000"
+       },
+       "rateCode": "84XF6ET64W82EVMK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "84XF6ET64W82EVMK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "databaseEdition": "Standard",
+    "databaseEngine": "SQL Server",
+    "deploymentModel": "Custom",
+    "deploymentOption": "Multi-AZ",
+    "engineCode": "405",
+    "engineMediaType": "Customer-provided",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "NA",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "normalizationSizeFactor": "NA",
+    "operation": "CreateDBInstance:0405",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "usagetype": "APS3-Multi-AZUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "86GA72JAJ6P8FDDX"
+  },
+  "terms": {
+   "OnDemand": {
+    "86GA72JAJ6P8FDDX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "86GA72JAJ6P8FDDX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.75 per db.m5.large Multi-AZ instance hour (or partial hour) running SQL Server SE (customer-provided media)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7500000000"
+       },
+       "rateCode": "86GA72JAJ6P8FDDX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "86GA72JAJ6P8FDDX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "databaseEdition": "Enterprise",
+    "databaseEngine": "SQL Server",
+    "deploymentModel": "Custom",
+    "deploymentOption": "Single-AZ",
+    "engineCode": "406",
+    "engineMediaType": "Customer-provided",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "NA",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "normalizationSizeFactor": "NA",
+    "operation": "CreateDBInstance:0406",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "usagetype": "APS3-InstanceUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "BXT4F6VB2JXUXMQE"
+  },
+  "terms": {
+   "OnDemand": {
+    "BXT4F6VB2JXUXMQE.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BXT4F6VB2JXUXMQE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.375 per RDS db.m5.large Single-AZ instance hour (or partial hour) running SQL Server EE (customer-provided media)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3750000000"
+       },
+       "rateCode": "BXT4F6VB2JXUXMQE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "BXT4F6VB2JXUXMQE",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "databaseEdition": "Web",
+    "databaseEngine": "SQL Server",
+    "deploymentModel": "Custom",
+    "deploymentOption": "Multi-AZ",
+    "engineCode": "401",
+    "engineMediaType": "AWS-provided",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "NA",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "normalizationSizeFactor": "NA",
+    "operation": "CreateDBInstance:0401",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "usagetype": "APS3-Multi-AZUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "CB7STPSHTFMDJFEB"
+  },
+  "terms": {
+   "OnDemand": {
+    "CB7STPSHTFMDJFEB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CB7STPSHTFMDJFEB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 1.202 per db.m5.large Multi-AZ Instance hour (or partial hour) running SQL Server Web (LI)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.2020000000"
+       },
+       "rateCode": "CB7STPSHTFMDJFEB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CB7STPSHTFMDJFEB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "currentGeneration": "Yes",
+    "databaseEdition": "Standard",
+    "databaseEngine": "SQL Server",
+    "dedicatedEbsThroughput": "Up to 2120 Mbps",
+    "deploymentOption": "Multi-AZ",
+    "engineCode": "12",
+    "enhancedNetworkingSupported": "Yes",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "License included",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "NA",
+    "operation": "CreateDBInstance:0012",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "Intel AVX, Intel AVX2, Intel AVX512, Intel Turbo",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "unbundledLicensing": "FALSE",
+    "usagetype": "APS3-MirrorUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "F8QNSAJFB9A4TX3T"
+  },
+  "terms": {
+   "OnDemand": {
+    "F8QNSAJFB9A4TX3T.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "F8QNSAJFB9A4TX3T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 2.156 per db.m5.large Multi-AZ instance hour (or partial hour) running SQL Server SE (LI)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.1560000000"
+       },
+       "rateCode": "F8QNSAJFB9A4TX3T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "F8QNSAJFB9A4TX3T",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "databaseEdition": "Web",
+    "databaseEngine": "SQL Server",
+    "dedicatedEbsThroughput": "Up to 2120 Mbps",
+    "deploymentOption": "Single-AZ",
+    "engineCode": "11",
+    "enhancedNetworkingSupported": "Yes",
+    "group": "On-demand capacity reservation",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "License included",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "normalizationSizeFactor": "NA",
+    "operation": "CreateDBInstance:0011",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "usagetype": "APS3-UnusedBox:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "JZVEQR2D28XJV78U"
+  },
+  "terms": {
+   "OnDemand": {
+    "JZVEQR2D28XJV78U.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JZVEQR2D28XJV78U.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.432 per db.m5.large Single-AZ unused capacity reservation hour (or partial hour) for SQL Server Web (LI)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.4320000000"
+       },
+       "rateCode": "JZVEQR2D28XJV78U.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JZVEQR2D28XJV78U",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "currentGeneration": "Yes",
+    "databaseEdition": "Web",
+    "databaseEngine": "SQL Server",
+    "dedicatedEbsThroughput": "Up to 2120 Mbps",
+    "deploymentOption": "Single-AZ",
+    "engineCode": "11",
+    "enhancedNetworkingSupported": "Yes",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "License included",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "NA",
+    "operation": "CreateDBInstance:0011",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "Intel AVX, Intel AVX2, Intel AVX512, Intel Turbo",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "unbundledLicensing": "FALSE",
+    "usagetype": "APS3-InstanceUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "PSWHDSRRMHGT2H5C"
+  },
+  "terms": {
+   "OnDemand": {
+    "PSWHDSRRMHGT2H5C.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PSWHDSRRMHGT2H5C.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.432 per db.m5.large Single-AZ instance hour (or partial hour) running SQL Server Web (LI)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.4320000000"
+       },
+       "rateCode": "PSWHDSRRMHGT2H5C.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PSWHDSRRMHGT2H5C",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "databaseEdition": "Standard",
+    "databaseEngine": "SQL Server",
+    "dedicatedEbsThroughput": "Up to 2120 Mbps",
+    "deploymentOption": "Single-AZ",
+    "engineCode": "12",
+    "enhancedNetworkingSupported": "Yes",
+    "group": "On-demand capacity reservation",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "License included",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "normalizationSizeFactor": "NA",
+    "operation": "CreateDBInstance:0012",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "usagetype": "APS3-UnusedBox:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "R9BQK9ZTAGZSAZNQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "R9BQK9ZTAGZSAZNQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "R9BQK9ZTAGZSAZNQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 1.078 per db.m5.large Single-AZ unused capacity reservation hour (or partial hour) for SQL Server SE (LI)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.0780000000"
+       },
+       "rateCode": "R9BQK9ZTAGZSAZNQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "R9BQK9ZTAGZSAZNQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "currentGeneration": "Yes",
+    "databaseEdition": "Standard",
+    "databaseEngine": "SQL Server",
+    "dedicatedEbsThroughput": "Up to 2120 Mbps",
+    "deploymentOption": "Single-AZ",
+    "engineCode": "12",
+    "enhancedNetworkingSupported": "Yes",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "License included",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "NA",
+    "operation": "CreateDBInstance:0012",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "Intel AVX, Intel AVX2, Intel AVX512, Intel Turbo",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "unbundledLicensing": "FALSE",
+    "usagetype": "APS3-InstanceUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "SEZ7JAQSAXU2WPQ5"
+  },
+  "terms": {
+   "OnDemand": {
+    "SEZ7JAQSAXU2WPQ5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SEZ7JAQSAXU2WPQ5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 1.078 per db.m5.large Single-AZ instance hour (or partial hour) running SQL Server SE (LI)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.0780000000"
+       },
+       "rateCode": "SEZ7JAQSAXU2WPQ5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "SEZ7JAQSAXU2WPQ5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "currentGeneration": "Yes",
+    "databaseEdition": "Web",
+    "databaseEngine": "SQL Server",
+    "dedicatedEbsThroughput": "Up to 2120 Mbps",
+    "deploymentOption": "Multi-AZ",
+    "engineCode": "11",
+    "enhancedNetworkingSupported": "Yes",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "License included",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "NA",
+    "operation": "CreateDBInstance:0011",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "Intel AVX, Intel AVX2, Intel AVX512, Intel Turbo",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "unbundledLicensing": "FALSE",
+    "usagetype": "APS3-MirrorUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "T6BW8R5G995S9P3C"
+  },
+  "terms": {
+   "OnDemand": {
+    "T6BW8R5G995S9P3C.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "T6BW8R5G995S9P3C.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.7964 per RDS db.m5.large Multi-AZ instance hour (or partial hour) running SQL Server Web (LI)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7964000000"
+       },
+       "rateCode": "T6BW8R5G995S9P3C.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "T6BW8R5G995S9P3C",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "databaseEdition": "Standard",
+    "databaseEngine": "SQL Server",
+    "deploymentModel": "Custom",
+    "deploymentOption": "Single-AZ",
+    "engineCode": "405",
+    "engineMediaType": "Customer-provided",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "NA",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "normalizationSizeFactor": "NA",
+    "operation": "CreateDBInstance:0405",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "usagetype": "APS3-InstanceUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "VMRGWX32GEFUDZAP"
+  },
+  "terms": {
+   "OnDemand": {
+    "VMRGWX32GEFUDZAP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VMRGWX32GEFUDZAP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.375 per RDS db.m5.large Single-AZ instance hour (or partial hour) running SQL Server SE (customer-provided media)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3750000000"
+       },
+       "rateCode": "VMRGWX32GEFUDZAP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "VMRGWX32GEFUDZAP",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,44 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "availability": "99.9%",
+    "durability": "99.999999999%",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonS3",
+    "servicename": "Amazon Simple Storage Service",
+    "storageClass": "Infrequent Access",
+    "usagetype": "APS3-TimedStorage-SIA-ByteHrs",
+    "volumeType": "Standard - Infrequent Access"
+   },
+   "productFamily": "Storage",
+   "sku": "K8ASTGRMTN3CG2A8"
+  },
+  "terms": {
+   "OnDemand": {
+    "K8ASTGRMTN3CG2A8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "K8ASTGRMTN3CG2A8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0138 per GB-Month of storage used in Standard-Infrequent Access",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0138000000"
+       },
+       "rateCode": "K8ASTGRMTN3CG2A8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "K8ASTGRMTN3CG2A8",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

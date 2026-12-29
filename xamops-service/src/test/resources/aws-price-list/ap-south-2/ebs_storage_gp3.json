@@ -1,0 +1,94 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "multi-az-1",
+    "group": "EBS Storage",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "maxIopsvolume": "80000",
+    "maxThroughputvolume": "2000 MiB/s",
+    "maxVolumeSize": "64 TiB",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "SSD-backed",
+    "usagetype": "APS5-EBS:VolumeUsage.MULTI_AZ_1.gp3",
+    "volumeApiName": "gp3",
+    "volumeType": "General Purpose"
+   },
+   "productFamily": "Storage",
+   "sku": "95RNC5TW5PTG3V9P"
+  },
+  "terms": {
+   "OnDemand": {
+    "95RNC5TW5PTG3V9P.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "95RNC5TW5PTG3V9P.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1824 per GB-month of General Purpose (gp3) with multi-az-1 configuration provisioned storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1824000000"
+       },
+       "rateCode": "95RNC5TW5PTG3V9P.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "95RNC5TW5PTG3V9P",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Storage",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "maxIopsvolume": "80000",
+    "maxThroughputvolume": "2000 MiB/s",
+    "maxVolumeSize": "64 TiB",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "SSD-backed",
+    "usagetype": "APS5-EBS:VolumeUsage.gp3",
+    "volumeApiName": "gp3",
+    "volumeType": "General Purpose"
+   },
+   "productFamily": "Storage",
+   "sku": "DN7R2S9XT3D6VVE2"
+  },
+  "terms": {
+   "OnDemand": {
+    "DN7R2S9XT3D6VVE2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DN7R2S9XT3D6VVE2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0912 per GB-month of General Purpose (gp3) provisioned storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0912000000"
+       },
+       "rateCode": "DN7R2S9XT3D6VVE2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "DN7R2S9XT3D6VVE2",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

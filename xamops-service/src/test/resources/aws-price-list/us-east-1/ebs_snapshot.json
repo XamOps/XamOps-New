@@ -1,0 +1,239 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "Amazon S3",
+    "usagetype": "EBS:SnapshotUsage"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "7U7TWP44UP36AT3R"
+  },
+  "terms": {
+   "OnDemand": {
+    "7U7TWP44UP36AT3R.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7U7TWP44UP36AT3R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of snapshot data stored - US East (Northern Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "7U7TWP44UP36AT3R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "7U7TWP44UP36AT3R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "snapshotarchivefeetype": "SnapshotArchiveRetrieval",
+    "storageMedia": "Amazon S3",
+    "usagetype": "EBS:SnapshotArchiveRetrieval"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "DDSCQ4YGF66NWWRJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "DDSCQ4YGF66NWWRJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DDSCQ4YGF66NWWRJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per GB of snapshot archive data retrieved - US East (Northern Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0300000000"
+       },
+       "rateCode": "DDSCQ4YGF66NWWRJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "DDSCQ4YGF66NWWRJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "snapshotarchivefeetype": "SnapshotArchiveEarlyDelete",
+    "storageMedia": "Amazon S3",
+    "usagetype": "EBS:SnapshotArchiveEarlyDelete"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "GHTDRQFFXQZVJNXF"
+  },
+  "terms": {
+   "OnDemand": {
+    "GHTDRQFFXQZVJNXF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GHTDRQFFXQZVJNXF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0125 per GB-Month of snapshot archive data deleted earlier than 90 days - US East (Northern Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0125000000"
+       },
+       "rateCode": "GHTDRQFFXQZVJNXF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "GHTDRQFFXQZVJNXF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Outposts",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "Amazon S3 Outpost",
+    "usagetype": "USE1-EBS:SnapshotUsage.outposts"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "PXAF4HC3TVCEH5XQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "PXAF4HC3TVCEH5XQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PXAF4HC3TVCEH5XQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.027 per GB-Mo for EBS local snapshots on Outposts in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0270000000"
+       },
+       "rateCode": "PXAF4HC3TVCEH5XQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "PXAF4HC3TVCEH5XQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "snapshotarchivefeetype": "SnapshotArchiveStorage",
+    "storageMedia": "Amazon S3",
+    "usagetype": "EBS:SnapshotArchiveStorage"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "TQQM6CHBJQ7MKT24"
+  },
+  "terms": {
+   "OnDemand": {
+    "TQQM6CHBJQ7MKT24.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TQQM6CHBJQ7MKT24.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0125 per GB-Month of snapshot archive data stored - US East (Northern Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0125000000"
+       },
+       "rateCode": "TQQM6CHBJQ7MKT24.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "TQQM6CHBJQ7MKT24",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "Amazon S3",
+    "usagetype": "EBS:SnapshotUsageUnderBilling"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "W339DBEHBVGTYPXR"
+  },
+  "terms": {
+   "OnDemand": {
+    "W339DBEHBVGTYPXR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "W339DBEHBVGTYPXR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of snapshot underbilling for April 30th",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "W339DBEHBVGTYPXR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "W339DBEHBVGTYPXR",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

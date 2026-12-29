@@ -1,0 +1,475 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-EBS:VolumeP-IOPS.gp3a",
+    "volumeApiName": "gp3a"
+   },
+   "productFamily": "System Operation",
+   "sku": "25P43QC6QKCEAZ2V"
+  },
+  "terms": {
+   "OnDemand": {
+    "25P43QC6QKCEAZ2V.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "25P43QC6QKCEAZ2V.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0055 per provisioned IOPS-month of gp3a - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0055000000"
+       },
+       "rateCode": "25P43QC6QKCEAZ2V.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "25P43QC6QKCEAZ2V",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-EBS:VolumeP-IOPS.io2a",
+    "volumeApiName": "io2a"
+   },
+   "productFamily": "System Operation",
+   "sku": "44EH8WGU93ZB5GUT"
+  },
+  "terms": {
+   "OnDemand": {
+    "44EH8WGU93ZB5GUT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "44EH8WGU93ZB5GUT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.072 per IOPS-month provisioned (io2a) - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0720000000"
+       },
+       "rateCode": "44EH8WGU93ZB5GUT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "44EH8WGU93ZB5GUT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-EBS:VolumeP-IOPS.io2",
+    "volumeApiName": "io2"
+   },
+   "productFamily": "System Operation",
+   "sku": "85KRDVUN28TUQW7Y"
+  },
+  "terms": {
+   "OnDemand": {
+    "85KRDVUN28TUQW7Y.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "85KRDVUN28TUQW7Y.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.072 per IOPS-month provisioned (io2) - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0720000000"
+       },
+       "rateCode": "85KRDVUN28TUQW7Y.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "85KRDVUN28TUQW7Y",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS Tier 2",
+    "groupDescription": "IOPS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-EBS:VolumeP-IOPS.io2.tier2",
+    "volumeApiName": "io2"
+   },
+   "productFamily": "System Operation",
+   "sku": "FVSCZFYXY7RHFESB"
+  },
+  "terms": {
+   "OnDemand": {
+    "FVSCZFYXY7RHFESB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FVSCZFYXY7RHFESB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0504 per IOPS-month provisioned (io2) for 32001-64000 IOPS for a volume that has provisioned greater an 32000 IOPS",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0504000000"
+       },
+       "rateCode": "FVSCZFYXY7RHFESB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "FVSCZFYXY7RHFESB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS Tier 2",
+    "groupDescription": "IOPS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-EBS:VolumeP-IOPS.io2a.tier2",
+    "volumeApiName": "io2a"
+   },
+   "productFamily": "System Operation",
+   "sku": "G2QNVV7U8GC38SZC"
+  },
+  "terms": {
+   "OnDemand": {
+    "G2QNVV7U8GC38SZC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "G2QNVV7U8GC38SZC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0504 per IOPS-month provisioned (io2a) for 32001-64000 IOPS for a volume that has provisioned greater than 32000 IOPS - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0504000000"
+       },
+       "rateCode": "G2QNVV7U8GC38SZC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "G2QNVV7U8GC38SZC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS Tier 3",
+    "groupDescription": "IOPS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-EBS:VolumeP-IOPS.io2a.tier3",
+    "volumeApiName": "io2a"
+   },
+   "productFamily": "System Operation",
+   "sku": "GBA8FEU76FGT8WR3"
+  },
+  "terms": {
+   "OnDemand": {
+    "GBA8FEU76FGT8WR3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GBA8FEU76FGT8WR3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0353 per IOPS-month provisioned (io2a) for over 64000 IOPS for a volume that has provisioned greater than 64000 IOPS - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0352800000"
+       },
+       "rateCode": "GBA8FEU76FGT8WR3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "GBA8FEU76FGT8WR3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS Tier 3",
+    "groupDescription": "IOPS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-EBS:VolumeP-IOPS.io2.tier3",
+    "volumeApiName": "io2"
+   },
+   "productFamily": "System Operation",
+   "sku": "HRFNKS5RPSVR55PM"
+  },
+  "terms": {
+   "OnDemand": {
+    "HRFNKS5RPSVR55PM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HRFNKS5RPSVR55PM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0353 per IOPS-month provisioned (io2) for over 64000 IOPS for a volume that has provisioned greater an 64000 IOPS",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0352800000"
+       },
+       "rateCode": "HRFNKS5RPSVR55PM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "HRFNKS5RPSVR55PM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-EBS:VolumeP-IOPS.piops",
+    "volumeApiName": "io1"
+   },
+   "productFamily": "System Operation",
+   "sku": "M4WP2RF278FEGVQY"
+  },
+  "terms": {
+   "OnDemand": {
+    "M4WP2RF278FEGVQY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M4WP2RF278FEGVQY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.072 per IOPS-month provisioned - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0720000000"
+       },
+       "rateCode": "M4WP2RF278FEGVQY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "M4WP2RF278FEGVQY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-EBS:VolumeP-IOPS.gp3",
+    "volumeApiName": "gp3"
+   },
+   "productFamily": "System Operation",
+   "sku": "RC6HKYUDYUP35XBV"
+  },
+  "terms": {
+   "OnDemand": {
+    "RC6HKYUDYUP35XBV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RC6HKYUDYUP35XBV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0055 per provisioned IOPS-month of gp3 - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0055000000"
+       },
+       "rateCode": "RC6HKYUDYUP35XBV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "RC6HKYUDYUP35XBV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "multi-az-1",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-EBS:VolumeP-IOPS.MULTI_AZ_1.gp3",
+    "volumeApiName": "gp3"
+   },
+   "productFamily": "System Operation",
+   "sku": "RSEHY5RC45MNZDJJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "RSEHY5RC45MNZDJJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RSEHY5RC45MNZDJJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0110 per provisioned IOPS-month of gp3 with multi-az-1 configuration - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0110000000"
+       },
+       "rateCode": "RSEHY5RC45MNZDJJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "RSEHY5RC45MNZDJJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "multi-az-1",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-EBS:VolumeP-IOPS.MULTI_AZ_1.io2",
+    "volumeApiName": "io2"
+   },
+   "productFamily": "System Operation",
+   "sku": "X3S8NBCRDXCUVS4J"
+  },
+  "terms": {
+   "OnDemand": {
+    "X3S8NBCRDXCUVS4J.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "X3S8NBCRDXCUVS4J.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1440 per IOPS-month provisioned (io2) with multi-az-1 configuration - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1440000000"
+       },
+       "rateCode": "X3S8NBCRDXCUVS4J.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "X3S8NBCRDXCUVS4J",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

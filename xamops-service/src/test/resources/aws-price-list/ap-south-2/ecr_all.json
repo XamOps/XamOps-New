@@ -1,0 +1,117 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonECR",
+    "servicename": "Amazon EC2 Container Registry (ECR)",
+    "storageType": "S3",
+    "usagetype": "APS5-TimedStorage-ByteHrs"
+   },
+   "productFamily": "EC2 Container Registry",
+   "sku": "KVZ275F2XVTR6BUQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "KVZ275F2XVTR6BUQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KVZ275F2XVTR6BUQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD0.1 per GB-Mo for TimedStorage-ByteHrs in Asia Pacific (HYD)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "KVZ275F2XVTR6BUQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "KVZ275F2XVTR6BUQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonECR",
+    "servicename": "Amazon EC2 Container Registry (ECR)",
+    "usagetype": "APS5-TimedStorage-Archive-ByteHrs"
+   },
+   "productFamily": "EC2 Container Registry",
+   "sku": "T5N4P7DTJPSU9PXJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "T5N4P7DTJPSU9PXJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "T5N4P7DTJPSU9PXJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.04 per GB-Mo for TimedStorage-Archive-ByteHrs in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0400000000"
+       },
+       "rateCode": "T5N4P7DTJPSU9PXJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "T5N4P7DTJPSU9PXJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonECR",
+    "servicename": "Amazon EC2 Container Registry (ECR)",
+    "usagetype": "APS5-Retrieval-Archive"
+   },
+   "productFamily": "EC2 Container Registry",
+   "sku": "W5F7XCB58XCEFXGW"
+  },
+  "terms": {
+   "OnDemand": {
+    "W5F7XCB58XCEFXGW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "W5F7XCB58XCEFXGW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per GB for Retrieval-Archive in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0300000000"
+       },
+       "rateCode": "W5F7XCB58XCEFXGW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "W5F7XCB58XCEFXGW",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

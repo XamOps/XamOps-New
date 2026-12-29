@@ -1,0 +1,49 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Storage",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "maxIopsBurstPerformance": "Hundreds",
+    "maxIopsvolume": "40 - 200",
+    "maxThroughputvolume": "40 - 90 MB/sec",
+    "maxVolumeSize": "1 TiB",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "HDD-backed",
+    "usagetype": "EBS:VolumeUsage",
+    "volumeApiName": "standard",
+    "volumeType": "Magnetic"
+   },
+   "productFamily": "Storage",
+   "sku": "269VXUCZZ7E6JNXT"
+  },
+  "terms": {
+   "OnDemand": {
+    "269VXUCZZ7E6JNXT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "269VXUCZZ7E6JNXT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-month of Magnetic provisioned storage - US East (Northern Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "269VXUCZZ7E6JNXT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "269VXUCZZ7E6JNXT",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

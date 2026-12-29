@@ -1,0 +1,48 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Storage",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "maxIopsvolume": "250 - based on 1 MiB I/O size",
+    "maxThroughputvolume": "250 MiB/s",
+    "maxVolumeSize": "16 TiB",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "HDD-backed",
+    "usagetype": "APS3-EBS:VolumeUsage.sc1",
+    "volumeApiName": "sc1",
+    "volumeType": "Cold HDD"
+   },
+   "productFamily": "Storage",
+   "sku": "NPB5DA8ZMZ2C2GCY"
+  },
+  "terms": {
+   "OnDemand": {
+    "NPB5DA8ZMZ2C2GCY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NPB5DA8ZMZ2C2GCY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0174 per GB-month of Cold HDD (sc1) provisioned storage - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0174000000"
+       },
+       "rateCode": "NPB5DA8ZMZ2C2GCY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "NPB5DA8ZMZ2C2GCY",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

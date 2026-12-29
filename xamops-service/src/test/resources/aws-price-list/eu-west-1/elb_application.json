@@ -1,0 +1,122 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "LoadBalancer hourly usage by Application Load Balancer",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing:Application",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "EU-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Application",
+   "sku": "T29JAP5UEZ7HXAM7"
+  },
+  "terms": {
+   "OnDemand": {
+    "T29JAP5UEZ7HXAM7.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "T29JAP5UEZ7HXAM7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0252 per Application LoadBalancer-hour (or partial hour)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0252000000"
+       },
+       "rateCode": "T29JAP5UEZ7HXAM7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "T29JAP5UEZ7HXAM7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "LoadBalancer hourly usage by Application Load Balancer on Outposts",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Outposts",
+    "operation": "LoadBalancing:Application",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "EU-Outposts-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Application",
+   "sku": "X2ZVYJYXHU7M3G46"
+  },
+  "terms": {
+   "OnDemand": {
+    "X2ZVYJYXHU7M3G46.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "X2ZVYJYXHU7M3G46.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0252 per Hrs for Outposts-LoadBalancerUsage:LoadBalancing:Application in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0252000000"
+       },
+       "rateCode": "X2ZVYJYXHU7M3G46.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "X2ZVYJYXHU7M3G46",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "TS hourly usage by Application Load Balancer",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing:Application",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "EU-TS-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Application",
+   "sku": "YCS3FNXJKNW68VN4"
+  },
+  "terms": {
+   "OnDemand": {
+    "YCS3FNXJKNW68VN4.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YCS3FNXJKNW68VN4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0056 per associated Application load balancer Trust Store unit-hour ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0056000000"
+       },
+       "rateCode": "YCS3FNXJKNW68VN4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "YCS3FNXJKNW68VN4",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

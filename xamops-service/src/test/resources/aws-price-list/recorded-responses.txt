@@ -1,0 +1,6 @@
+Responses of the AWS Price List API (GetProducts), recorded live on 2026-12-29 for us-east-1, ap-south-1
+(Mumbai), ap-south-2 (Hyderabad) and eu-west-1 (Ireland). Each file is one GetProducts call, trimmed to the
+fields the price selector reads (product sku, productFamily, attributes and the OnDemand terms).
+
+The calls used broader filters than the catalog's own queries, so a test applies each query's filters to
+these products the way GetProducts does (see FixturePriceListSource).

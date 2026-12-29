@@ -1,0 +1,155 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonECR",
+    "servicename": "Amazon EC2 Container Registry (ECR)",
+    "storageType": "S3",
+    "usagetype": "EU-TimedStorage-ByteHrs"
+   },
+   "productFamily": "EC2 Container Registry",
+   "sku": "4NWTEXUZBWQH8MDW"
+  },
+  "terms": {
+   "OnDemand": {
+    "4NWTEXUZBWQH8MDW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4NWTEXUZBWQH8MDW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per GB-month of data storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "4NWTEXUZBWQH8MDW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "4NWTEXUZBWQH8MDW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonECR",
+    "servicename": "Amazon EC2 Container Registry (ECR)",
+    "usagetype": "EU-TimedStorage-Archive-ByteHrs"
+   },
+   "productFamily": "EC2 Container Registry",
+   "sku": "CNDANEDK5BTWBRYP"
+  },
+  "terms": {
+   "OnDemand": {
+    "CNDANEDK5BTWBRYP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CNDANEDK5BTWBRYP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.04 per GB-Mo for TimedStorage-Archive-ByteHrs in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0400000000"
+       },
+       "rateCode": "CNDANEDK5BTWBRYP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "CNDANEDK5BTWBRYP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonECR",
+    "servicename": "Amazon EC2 Container Registry (ECR)",
+    "usagetype": "EU-AsyncActions-ImageSigning"
+   },
+   "productFamily": "EC2 Container Registry",
+   "sku": "CXCEF4GBEVV3R84D"
+  },
+  "terms": {
+   "OnDemand": {
+    "CXCEF4GBEVV3R84D.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CXCEF4GBEVV3R84D.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.02 per Count for AsyncActions-ImageSigning in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0200000000"
+       },
+       "rateCode": "CXCEF4GBEVV3R84D.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Count"
+      }
+     },
+     "sku": "CXCEF4GBEVV3R84D",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonECR",
+    "servicename": "Amazon EC2 Container Registry (ECR)",
+    "usagetype": "EU-Retrieval-Archive"
+   },
+   "productFamily": "EC2 Container Registry",
+   "sku": "XX8Y78326SGWFEJV"
+  },
+  "terms": {
+   "OnDemand": {
+    "XX8Y78326SGWFEJV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XX8Y78326SGWFEJV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per GB for Retrieval-Archive in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0300000000"
+       },
+       "rateCode": "XX8Y78326SGWFEJV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "XX8Y78326SGWFEJV",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

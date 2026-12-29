@@ -1,8 +1,10 @@
 package com.xammer.cloud.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xammer.cloud.domain.CloudAccount;
+import com.xammer.cloud.service.pricing.AwsPriceCatalog;
+import com.xammer.cloud.service.pricing.AwsPriceQueries;
+import com.xammer.cloud.service.pricing.CatalogPrice;
+import com.xammer.cloud.service.pricing.PriceQuery;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,74 +12,56 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.ec2.Ec2Client;
 import software.amazon.awssdk.services.ec2.model.DescribeSpotPriceHistoryRequest;
-import software.amazon.awssdk.services.ec2.model.SpotPrice;
 import software.amazon.awssdk.services.ec2.model.InstanceType;
-import software.amazon.awssdk.services.pricing.PricingClient;
-import software.amazon.awssdk.services.pricing.model.Filter;
-import software.amazon.awssdk.services.pricing.model.GetProductsRequest;
-import software.amazon.awssdk.services.pricing.model.GetProductsResponse;
+import software.amazon.awssdk.services.ec2.model.SpotPrice;
 import software.amazon.awssdk.services.rds.model.DBInstance;
 
-import java.io.IOException;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Iterator;
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.function.Function;
 
+/**
+ * AWS prices for the Waste page and the rightsizing views, in the resource's own region.
+ *
+ * <p>Every on-demand list price comes from {@link AwsPriceCatalog}: read once from the Price List API,
+ * stored for all accounts, re-checked monthly and whenever AWS republishes. Each lookup names exactly one
+ * product ({@link AwsPriceQueries}); when AWS lists no single price for it, or cannot be reached, the
+ * answer is {@link #PRICE_UNAVAILABLE} and the caller shows the figure as unpriced. No method here returns
+ * a constant in place of a price AWS did not give.
+ */
 @Service
 public class PricingService {
 
     private static final Logger logger = LoggerFactory.getLogger(PricingService.class);
-    private final PricingClient pricingClient;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final AwsPriceCatalog catalog;
     private final AwsClientProvider awsClientProvider;
     private final CostMockService costMockService;
 
     @Value("${aws.costexplorer.mock:false}")
     private boolean useMockData;
 
-    @Value("${pricing.ebs.fallback-price:0.10}")
-    private double ebsFallbackPrice;
-
     /** AWS bills on a 730-hour month (365 * 24 / 12), not 720. */
     private static final double HOURS_PER_MONTH = 730.0;
 
-    /**
-     * Message appended to every "price unavailable" warning, so the operator reading the log knows
-     * the consequence rather than just the cause.
-     *
-     * <p>There used to be a flat {@code RDS_FALLBACK_MONTHLY_PRICE = 20.0} here, returned whenever a
-     * catalog lookup failed. Twenty dollars is a plausible RDS bill, so it could not be told apart
-     * from a real one: an unpriced db.r5.4xlarge and a genuinely cheap db.t3.micro both reported $20,
-     * and both fed the waste total as if measured. Callers now get {@link #PRICE_UNAVAILABLE} and are
-     * expected to exclude the resource via {@link #isPriceAvailable(double)}.
-     */
-    private static final String UNPRICED_CONSEQUENCE =
-            "reporting the price as unavailable so the resource is excluded from savings totals "
-            + "rather than counted at a guessed rate";
-
-    /**
-     * Standard public IPv4 address rate, $0.005/hour. Since February 2024 AWS bills this for
-     * every public IPv4 address, whether associated with a running resource or not.
-     */
-    private static final double DEFAULT_PUBLIC_IPV4_HOURLY = 0.005;
+    /** gp3 includes 3,000 IOPS and 125 MiB/s in its storage price; only more is billed. */
+    static final int GP3_FREE_IOPS = 3_000;
+    static final int GP3_FREE_THROUGHPUT_MIBPS = 125;
+    private static final double MIB_PER_GIB = 1024.0;
 
     // ---------------------------------------------------------------------------------------------
     // Mock-mode rates.
     //
     // Reachable only when aws.costexplorer.mock=true, which ships false and which MockDataGuard
-    // refuses to start with in a real profile. These are the same numbers that used to serve as
-    // production fallbacks; keeping them for mock mode preserves local development while removing
-    // them from every path a customer can see.
+    // refuses to start with in a real profile. Keeping them for mock mode preserves local
+    // development while removing them from every path a customer can see.
     // ---------------------------------------------------------------------------------------------
     private static final double MOCK_NAT_GATEWAY_HOURLY = 0.045;
     private static final double MOCK_EBS_SNAPSHOT_GB_MONTH = 0.05;
+    private static final double MOCK_EBS_SNAPSHOT_ARCHIVE_GB_MONTH = 0.0125;
     private static final double MOCK_CW_LOGS_GB_MONTH = 0.03;
-    private static final double MOCK_RDS_SNAPSHOT_GB_MONTH = 0.095;
     private static final double MOCK_S3_STANDARD_GB_MONTH = 0.023;
     private static final double MOCK_S3_IA_GB_MONTH = 0.0125;
     private static final double MOCK_ELASTICACHE_NODE_HOURLY = 0.034;
@@ -100,9 +84,9 @@ public class PricingService {
         return price > PRICE_UNAVAILABLE;
     }
 
-    public PricingService(PricingClient pricingClient, AwsClientProvider awsClientProvider,
+    public PricingService(AwsPriceCatalog catalog, AwsClientProvider awsClientProvider,
             CostMockService costMockService) {
-        this.pricingClient = pricingClient;
+        this.catalog = catalog;
         this.awsClientProvider = awsClientProvider;
         this.costMockService = costMockService;
     }
@@ -138,70 +122,124 @@ public class PricingService {
         return 0.0;
     }
 
-    @Cacheable(value = "ebsPrice", key = "#region + '-' + #volumeType")
+    // ── EBS ─────────────────────────────────────────────────────────────────────────
+
+    /** GB-month storage rate of an EBS volume type (storage only; see {@link #getEbsVolumeMonthlyCost}). */
     public double getEbsGbMonthPrice(String region, String volumeType) {
-        // Use mock data if enabled
         if (useMockData) {
-            logger.info("[MOCK] Using mock data for getEbsGbMonthPrice");
             return costMockService.getMockEbsGbMonthPrice(region, volumeType);
         }
+        if (!hasRegion(region, "EBS " + volumeType)) {
+            return PRICE_UNAVAILABLE;
+        }
+        Optional<PriceQuery> query = AwsPriceQueries.ebsStorage(region, volumeType);
+        if (query.isEmpty()) {
+            logger.warn("No Price List product known for EBS volume type '{}'; reported unpriced", volumeType);
+            return PRICE_UNAVAILABLE;
+        }
+        return rate(query.get(), CatalogPrice::singleRate);
+    }
 
-        logger.info("Fetching live EBS price for region: {}, type: {}", region, volumeType);
-        Filter regionFilter = Filter.builder().field("regionCode").value(region).type("TERM_MATCH").build();
-        Filter volumeApiNameFilter = Filter.builder().field("volumeApiName").value(volumeType).type("TERM_MATCH")
-                .build();
-        // productFamily is essential: without it, volumeApiName=gp3 also matches the
-        // provisioned-IOPS SKU ($/IOPS-mo) and the throughput SKU ($/MBps-mo), and
-        // priceList ordering is not contractual — so we could return either as GB-month.
-        Filter productFamilyFilter = Filter.builder().field("productFamily").value("Storage").type("TERM_MATCH")
-                .build();
-
-        GetProductsRequest request = GetProductsRequest.builder()
-                .serviceCode("AmazonEC2")
-                .filters(regionFilter, volumeApiNameFilter, productFamilyFilter)
-                .build();
-
-        try {
-            GetProductsResponse response = pricingClient.getProducts(request);
-            if (response.priceList().isEmpty()) {
-                logger.warn("No price list found for EBS volume type {} in region {}. Using fallback price.",
-                        volumeType, region);
-                return ebsFallbackPrice;
+    /**
+     * What an EBS volume costs a month: storage, plus the IOPS and throughput it is billed for. gp3 pays
+     * for IOPS above 3,000 and throughput above 125 MiB/s; io1 pays for every provisioned IOPS; io2 pays
+     * per IOPS in three tiers (to 32,000, to 64,000, above). Other types are billed for storage alone.
+     *
+     * @param iops           the volume's provisioned IOPS, as EC2 reports it ({@code Volume.iops()})
+     * @param throughputMiBps the volume's throughput ({@code Volume.throughput()}); gp3 only
+     * @return the monthly cost, or {@link #PRICE_UNAVAILABLE} when any part of it has no price
+     */
+    public double getEbsVolumeMonthlyCost(String region, String volumeType, Integer sizeGb, Integer iops,
+                                          Integer throughputMiBps) {
+        if (sizeGb == null || sizeGb < 0) {
+            return PRICE_UNAVAILABLE;
+        }
+        double gbMonth = getEbsGbMonthPrice(region, volumeType);
+        if (!isPriceAvailable(gbMonth)) {
+            return PRICE_UNAVAILABLE;
+        }
+        double cost = sizeGb * gbMonth;
+        if (useMockData) {
+            return cost;
+        }
+        String type = volumeType == null ? "" : volumeType.trim().toLowerCase(Locale.ROOT);
+        switch (type) {
+            case "gp3": {
+                int extraIops = Math.max(0, (iops == null ? GP3_FREE_IOPS : iops) - GP3_FREE_IOPS);
+                if (extraIops > 0) {
+                    double r = rate(AwsPriceQueries.ebsGp3Iops(region), CatalogPrice::singleRate);
+                    if (!isPriceAvailable(r)) {
+                        return PRICE_UNAVAILABLE;
+                    }
+                    cost += extraIops * r;
+                }
+                int extraThroughput = Math.max(0,
+                        (throughputMiBps == null ? GP3_FREE_THROUGHPUT_MIBPS : throughputMiBps) - GP3_FREE_THROUGHPUT_MIBPS);
+                if (extraThroughput > 0) {
+                    double perGibps = rate(AwsPriceQueries.ebsGp3Throughput(region), CatalogPrice::singleRate);
+                    if (!isPriceAvailable(perGibps)) {
+                        return PRICE_UNAVAILABLE;
+                    }
+                    cost += extraThroughput / MIB_PER_GIB * perGibps;
+                }
+                return cost;
             }
-
-            JsonNode priceList = objectMapper.readTree(response.priceList().get(0));
-            JsonNode terms = priceList.path("terms").path("OnDemand");
-            if (terms.isMissingNode() || terms.isEmpty()) {
-                return ebsFallbackPrice;
+            case "io1": {
+                if (iops == null || iops < 0) {
+                    return PRICE_UNAVAILABLE;
+                }
+                double r = rate(AwsPriceQueries.ebsIo1Iops(region), CatalogPrice::singleRate);
+                return isPriceAvailable(r) ? cost + iops * r : PRICE_UNAVAILABLE;
             }
-
-            JsonNode priceDimensions = terms.elements().next().path("priceDimensions");
-            if (priceDimensions.isMissingNode() || priceDimensions.isEmpty()) {
-                return ebsFallbackPrice;
+            case "io2": {
+                if (iops == null || iops < 0) {
+                    return PRICE_UNAVAILABLE;
+                }
+                AwsPriceQueries.Io2IopsTier[] tiers = AwsPriceQueries.Io2IopsTier.values();
+                for (int i = 0; i < tiers.length; i++) {
+                    int from = tiers[i].startsAbove;
+                    int to = i + 1 < tiers.length ? tiers[i + 1].startsAbove : Integer.MAX_VALUE;
+                    int inTier = Math.max(0, Math.min(iops, to) - from);
+                    if (inTier == 0) {
+                        continue;
+                    }
+                    double r = rate(AwsPriceQueries.ebsIo2Iops(region, tiers[i]), CatalogPrice::singleRate);
+                    if (!isPriceAvailable(r)) {
+                        return PRICE_UNAVAILABLE;
+                    }
+                    cost += inTier * r;
+                }
+                return cost;
             }
-
-            JsonNode pricePerUnit = priceDimensions.elements().next().path("pricePerUnit").path("USD");
-            return pricePerUnit.asDouble(ebsFallbackPrice);
-
-        } catch (IOException e) {
-            logger.error("Failed to parse pricing JSON for EBS", e);
-            return ebsFallbackPrice;
-        } catch (Exception e) {
-            logger.error("Failed to fetch price for EBS volume type {} in region {}", volumeType, region, e);
-            return ebsFallbackPrice;
+            default:
+                return cost;
         }
     }
 
-    @Cacheable(value = "ec2Price", key = "#region + '-' + #instanceType")
-    public double getEc2InstanceMonthlyPrice(String instanceType, String region) {
-        // Use mock data if enabled
+    /** GB-month rate of EBS snapshot data in the standard tier. */
+    public double getEbsSnapshotGbMonthPrice(String region) {
+        return getEbsSnapshotGbMonthPrice(region, false);
+    }
+
+    /** GB-month rate of EBS snapshot data in the standard or the archive tier. */
+    public double getEbsSnapshotGbMonthPrice(String region, boolean archive) {
         if (useMockData) {
-            logger.info("[MOCK] Using mock data for getEc2InstanceMonthlyPrice");
+            return archive ? MOCK_EBS_SNAPSHOT_ARCHIVE_GB_MONTH : MOCK_EBS_SNAPSHOT_GB_MONTH;
+        }
+        if (!hasRegion(region, "EBS snapshot")) {
+            return PRICE_UNAVAILABLE;
+        }
+        return rate(AwsPriceQueries.ebsSnapshot(region, archive), CatalogPrice::singleRate);
+    }
+
+    // ── EC2 ─────────────────────────────────────────────────────────────────────────
+
+    /** On-demand monthly price of a Linux instance (shared tenancy, no bundled software). */
+    public double getEc2InstanceMonthlyPrice(String instanceType, String region) {
+        if (useMockData) {
             return costMockService.getMockEc2InstanceMonthlyPrice(instanceType, region);
         }
-
-        logger.info("Fetching live EC2 price for region: {}, type: {}", region, instanceType);
-        return fetchEc2MonthlyPrice(instanceType, region, Ec2PriceProduct.LINUX);
+        return ec2MonthlyPrice(instanceType, region, Ec2PriceProduct.LINUX);
     }
 
     /**
@@ -264,14 +302,10 @@ public class PricingService {
     }
 
     /**
-     * On-demand monthly price for an instance running {@code platformDetails}.
-     *
-     * <p>{@link #getEc2InstanceMonthlyPrice(String, String)} is Linux-only, so a Windows instance
-     * was priced at a fraction of its real rate and its rightsizing saving understated. Returns
+     * On-demand monthly price for an instance running {@code platformDetails}. Returns
      * {@link #PRICE_UNAVAILABLE} for a platform that cannot be mapped, so the caller reports the
      * saving as unknown rather than at a Linux rate.
      */
-    @Cacheable(value = "ec2PlatformPrice", key = "#region + '-' + #instanceType + '-' + #platformDetails")
     public double getEc2InstanceMonthlyPrice(String instanceType, String region, String platformDetails) {
         if (useMockData) {
             return costMockService.getMockEc2InstanceMonthlyPrice(instanceType, region);
@@ -282,359 +316,63 @@ public class PricingService {
                     platformDetails, instanceType, region);
             return PRICE_UNAVAILABLE;
         }
-        return fetchEc2MonthlyPrice(instanceType, region, product.get());
+        return ec2MonthlyPrice(instanceType, region, product.get());
     }
 
-    private double fetchEc2MonthlyPrice(String instanceType, String region, Ec2PriceProduct product) {
-        // Use regionCode (the raw region id) instead of location (human-readable description)
-        // so that all regions — including newer ones not in any hardcoded map — work correctly.
-        List<Filter> filters = new ArrayList<>(List.of(
-                Filter.builder().field("regionCode").value(region).type("TERM_MATCH").build(),
-                Filter.builder().field("instanceType").value(instanceType).type("TERM_MATCH").build(),
-                Filter.builder().field("tenancy").value("Shared").type("TERM_MATCH").build(),
-                Filter.builder().field("operatingSystem").value(product.operatingSystem()).type("TERM_MATCH").build(),
-                Filter.builder().field("capacitystatus").value("Used").type("TERM_MATCH").build(),
-                Filter.builder().field("preInstalledSw").value(product.preInstalledSw()).type("TERM_MATCH").build()));
-        if (product.licenseModel() != null) {
-            filters.add(Filter.builder().field("licenseModel").value(product.licenseModel()).type("TERM_MATCH").build());
-        }
-
-        GetProductsRequest request = GetProductsRequest.builder()
-                .serviceCode("AmazonEC2")
-                .filters(filters)
-                .build();
-
-        try {
-            GetProductsResponse response = pricingClient.getProducts(request);
-            List<String> priceList = response.priceList();
-
-            // Previously this retried with capacitystatus and preInstalledSw dropped, which
-            // admits UnusedCapacityReservation SKUs and SQL-licensed SKUs — both priced far
-            // above on-demand Linux. Those two filters are what make the result correct, so
-            // they are never relaxed. Instead we scan all returned SKUs and pick the cheapest
-            // valid on-demand rate, which is deterministic regardless of priceList ordering.
-            if (priceList.isEmpty()) {
-                logger.warn("No on-demand price found for EC2 instance type {} in region {} "
-                                + "(tenancy=Shared, os={}, capacitystatus=Used, preInstalledSw={})",
-                        instanceType, region, product.operatingSystem(), product.preInstalledSw());
-                return PRICE_UNAVAILABLE;
-            }
-
-            double cheapest = Double.MAX_VALUE;
-            for (String priceJson : priceList) {
-                double hourly = extractOnDemandPrice(objectMapper.readTree(priceJson));
-                if (hourly > 0 && hourly < cheapest) {
-                    cheapest = hourly;
-                }
-            }
-            if (cheapest < Double.MAX_VALUE) {
-                return cheapest * HOURS_PER_MONTH;
-            }
-            logger.warn("EC2 price list for {} in {} contained no positive on-demand rate", instanceType, region);
-        } catch (Exception e) {
-            logger.error("Failed to fetch or parse price for EC2 instance type {} in region {}", instanceType, region, e);
-        }
-        return PRICE_UNAVAILABLE;
-    }
-
-    @Cacheable(value = "elasticIpPrice", key = "#region")
-    public double getElasticIpMonthlyPrice(String region) {
-        // Use mock data if enabled
-        if (useMockData) {
-            logger.info("[MOCK] Using mock data for getElasticIpMonthlyPrice");
-            return costMockService.getMockElasticIpMonthlyPrice(region);
-        }
-
-        logger.info("Fetching live Elastic IP price for region: {}", region);
-
-        // *** CHANGED: Using more specific filters for Elastic IPs ***
-        // regionCode rather than the human-readable location: the 16-entry map this
-        // previously used guaranteed a miss for any region outside it, which meant every
-        // lookup in an unmapped region silently returned a hardcoded fallback.
-        Filter regionFilter = Filter.builder().field("regionCode").value(region).type("TERM_MATCH")
-                .build();
-        Filter productFamilyFilter = Filter.builder().field("productFamily").value("IP Address").type("TERM_MATCH")
-                .build();
-
-        // The previous third filter was usagetype = "<region>-UnusedAddr", which can never
-        // match: AWS usage types use short prefixes (USE1-, APS1-) and carry no prefix at
-        // all in us-east-1. Every call therefore fell through to the hardcoded fallback.
-        //
-        // Since February 2024 AWS charges for ALL public IPv4 addresses, attached or not, so
-        // the relevant meter is the general IPv4 address charge rather than an idle-only one.
-        // Scanning the returned SKUs by usagetype substring is prefix-independent.
-        GetProductsRequest request = GetProductsRequest.builder()
-                .serviceCode("AmazonEC2")
-                .filters(regionFilter, productFamilyFilter)
-                .build();
-        try {
-            GetProductsResponse response = pricingClient.getProducts(request);
-            if (response.priceList().isEmpty()) {
-                logger.warn("No IP Address price list found for region {}; using the standard IPv4 rate", region);
-                return DEFAULT_PUBLIC_IPV4_HOURLY * HOURS_PER_MONTH;
-            }
-
-            // Prefer an explicit in-use IPv4 meter, then any address meter.
-            Double idleRate = null;
-            Double anyRate = null;
-            for (String priceJson : response.priceList()) {
-                JsonNode node = objectMapper.readTree(priceJson);
-                String usageType = node.path("product").path("attributes").path("usagetype").asText("");
-                double price = extractOnDemandPrice(node);
-                if (price <= 0) {
-                    continue;
-                }
-                if (usageType.contains("PublicIPv4:InUseAddress") || usageType.contains("InUseAddress")) {
-                    idleRate = idleRate == null ? price : Math.min(idleRate, price);
-                } else if (usageType.contains("Addr")) {
-                    anyRate = anyRate == null ? price : Math.min(anyRate, price);
-                }
-            }
-
-            Double resolved = idleRate != null ? idleRate : anyRate;
-            if (resolved != null) {
-                return resolved * HOURS_PER_MONTH;
-            }
-            logger.warn("No usable IPv4 address rate found for region {}; using the standard rate", region);
-            return DEFAULT_PUBLIC_IPV4_HOURLY * HOURS_PER_MONTH;
-        } catch (Exception e) {
-            logger.error("Failed to fetch price for Elastic IP in region {}", region, e);
-            return DEFAULT_PUBLIC_IPV4_HOURLY * HOURS_PER_MONTH;
-        }
-    }
-
-    @Cacheable(value = "rdsPrice", key = "#region + '-' + #dbInstance.dbInstanceClass()")
-    public double getRdsInstanceMonthlyPrice(DBInstance dbInstance, String region) {
-        // Use mock data if enabled
-        if (useMockData) {
-            logger.info("[MOCK] Using mock data for getRdsInstanceMonthlyPrice");
-            return costMockService.getMockRdsInstanceMonthlyPrice(dbInstance, region);
-        }
-
-        logger.info("Fetching live RDS price for region: {}, type: {}", region, dbInstance.dbInstanceClass());
-        // regionCode works for every region, including ones absent from the location map.
-        Filter regionFilter = Filter.builder().field("regionCode").value(region).type("TERM_MATCH").build();
-        Filter instanceClassFilter = Filter.builder().field("instanceType").value(dbInstance.dbInstanceClass())
-                .type("TERM_MATCH").build();
-        // The RDS API reports engines as "postgres"/"mysql"; the Pricing API expects the
-        // display form "PostgreSQL"/"MySQL". Without this mapping no SKU ever matched and
-        // every instance fell through to the flat fallback below.
-        Filter engineFilter = Filter.builder().field("databaseEngine")
-                .value(toPricingDatabaseEngine(dbInstance.engine())).type("TERM_MATCH").build();
-        // Single-AZ vs Multi-AZ is roughly a 2x difference, so it must be pinned.
-        Filter deploymentFilter = Filter.builder().field("deploymentOption")
-                .value(Boolean.TRUE.equals(dbInstance.multiAZ()) ? "Multi-AZ" : "Single-AZ")
-                .type("TERM_MATCH").build();
-
-        GetProductsRequest request = GetProductsRequest.builder()
-                .serviceCode("AmazonRDS")
-                .filters(regionFilter, instanceClassFilter, engineFilter, deploymentFilter)
-                .build();
-        try {
-            GetProductsResponse response = pricingClient.getProducts(request);
-            List<String> priceList = response.priceList();
-
-            // Retry without deploymentOption: some engines (e.g. Aurora Serverless) do not
-            // publish that dimension.
-            if (priceList.isEmpty()) {
-                priceList = pricingClient.getProducts(GetProductsRequest.builder()
-                        .serviceCode("AmazonRDS")
-                        .filters(regionFilter, instanceClassFilter, engineFilter)
-                        .build()).priceList();
-            }
-
-            if (priceList.isEmpty()) {
-                logger.warn("No price list found for RDS instance type {} engine {} in region {}; {}",
-                        dbInstance.dbInstanceClass(), dbInstance.engine(), region, UNPRICED_CONSEQUENCE);
-                return PRICE_UNAVAILABLE;
-            }
-            JsonNode priceListNode = objectMapper.readTree(priceList.get(0));
-            double hourlyPrice = extractOnDemandPrice(priceListNode);
-            if (hourlyPrice <= 0) {
-                logger.warn("RDS price lookup returned a non-positive rate for {} in {}; {}",
-                        dbInstance.dbInstanceClass(), region, UNPRICED_CONSEQUENCE);
-                return PRICE_UNAVAILABLE;
-            }
-            return hourlyPrice * HOURS_PER_MONTH;
-        } catch (Exception e) {
-            logger.error("Failed to fetch price for RDS instance {} in region {}; {}",
-                    dbInstance.dbInstanceIdentifier(), region, UNPRICED_CONSEQUENCE, e);
+    private double ec2MonthlyPrice(String instanceType, String region, Ec2PriceProduct product) {
+        if (!hasRegion(region, "EC2 " + instanceType) || instanceType == null || instanceType.isBlank()) {
             return PRICE_UNAVAILABLE;
         }
+        double hourly = rate(AwsPriceQueries.ec2Instance(region, instanceType, product.operatingSystem(),
+                product.preInstalledSw(), product.licenseModel()), CatalogPrice::singleRate);
+        return isPriceAvailable(hourly) ? hourly * HOURS_PER_MONTH : PRICE_UNAVAILABLE;
     }
+
+    // ── network ─────────────────────────────────────────────────────────────────────
 
     /**
-     * Translates an RDS API engine identifier into the {@code databaseEngine} value used
-     * by the AWS Pricing API.
-     *
-     * <p>The two vocabularies differ: {@code DBInstance.engine()} returns values like
-     * {@code postgres} and {@code aurora-postgresql}, while the price catalog uses
-     * {@code PostgreSQL} and {@code Aurora PostgreSQL}. An unmapped engine is returned
-     * unchanged so a newly launched engine degrades to the fallback rather than throwing.
+     * Monthly charge of a public IPv4 address that is not associated with a running resource: the
+     * meter an unassociated Elastic IP runs on (every public IPv4 address is billed since February 2024).
      */
-    private String toPricingDatabaseEngine(String rdsEngine) {
-        if (rdsEngine == null || rdsEngine.isBlank()) {
-            return "MySQL";
+    public double getElasticIpMonthlyPrice(String region) {
+        if (useMockData) {
+            return costMockService.getMockElasticIpMonthlyPrice(region);
         }
-        switch (rdsEngine.toLowerCase()) {
-            case "postgres":
-            case "postgresql":
-                return "PostgreSQL";
-            case "mysql":
-                return "MySQL";
-            case "mariadb":
-                return "MariaDB";
-            case "aurora":
-            case "aurora-mysql":
-                return "Aurora MySQL";
-            case "aurora-postgresql":
-                return "Aurora PostgreSQL";
-            case "oracle-se2":
-            case "oracle-se2-cdb":
-            case "oracle-se":
-            case "oracle-se1":
-            case "oracle-ee":
-            case "oracle-ee-cdb":
-                return "Oracle";
-            case "sqlserver-ex":
-            case "sqlserver-web":
-            case "sqlserver-se":
-            case "sqlserver-ee":
-                return "SQL Server";
-            case "db2-se":
-            case "db2-ae":
-                return "Db2";
-            default:
-                logger.warn("Unmapped RDS engine '{}' for pricing lookup; passing through unchanged", rdsEngine);
-                return rdsEngine;
+        if (!hasRegion(region, "public IPv4")) {
+            return PRICE_UNAVAILABLE;
         }
+        double hourly = rate(AwsPriceQueries.publicIpv4Idle(region), CatalogPrice::singleRate);
+        return isPriceAvailable(hourly) ? hourly * HOURS_PER_MONTH : PRICE_UNAVAILABLE;
     }
 
-    @Cacheable(value = "natGatewayPrice", key = "#region")
+    /** Hourly charge of a NAT gateway, before data processing. */
     public double getNatGatewayHourlyPrice(String region) {
         if (useMockData) {
             return MOCK_NAT_GATEWAY_HOURLY;
         }
-        logger.info("Fetching live NAT Gateway price for region: {}", region);
-        // regionCode rather than the human-readable location: the 16-entry map this
-        // previously used guaranteed a miss for any region outside it, which meant every
-        // lookup in an unmapped region silently returned a hardcoded fallback.
-        Filter regionFilter = Filter.builder().field("regionCode").value(region).type("TERM_MATCH")
-                .build();
-        Filter groupFilter = Filter.builder().field("group").value("NAT Gateway").type("TERM_MATCH").build();
-
-        GetProductsRequest request = GetProductsRequest.builder()
-                .serviceCode("AmazonVPC")
-                .filters(regionFilter, groupFilter)
-                .build();
-        try {
-            GetProductsResponse response = pricingClient.getProducts(request);
-            for (String priceJson : response.priceList()) {
-                JsonNode priceListNode = objectMapper.readTree(priceJson);
-                String usageType = priceListNode.path("product").path("attributes").path("usagetype").asText("");
-                if (usageType.contains("NatGateway-Hours")) {
-                    double price = extractOnDemandPrice(priceListNode);
-                    if (price > 0) {
-                        return price;
-                    }
-                }
-            }
-            logger.warn("No NAT Gateway hourly price found for region {}; {}", region, UNPRICED_CONSEQUENCE);
-        } catch (Exception e) {
-            logger.error("Failed to fetch NAT Gateway price for region {}; {}", region, UNPRICED_CONSEQUENCE, e);
+        if (!hasRegion(region, "NAT gateway")) {
+            return PRICE_UNAVAILABLE;
         }
-        return PRICE_UNAVAILABLE;
+        return rate(AwsPriceQueries.natGateway(region), CatalogPrice::singleRate);
     }
 
     /**
-     * Hourly Kinesis Data Streams charge that runs regardless of traffic: per shard for a
-     * provisioned stream, per stream for an on-demand one.
-     *
-     * <p>Attribute values are those in the AmazonKinesis offer file: provisioned shards are
-     * group {@code "Provisioned shard hour"}, on-demand streams are operation
-     * {@code "OnDemandStreamHr"}. The idle-stream detector used a flat $15.12 per shard, about
-     * 38% above the us-east-1 rate and wrong outright for on-demand streams.
-     *
-     * @param onDemand true for an ON_DEMAND stream's per-stream hour, false for a provisioned shard-hour
+     * Hourly charge of a load balancer, before LCUs. An unknown type is unpriced: it used to get the
+     * Application Load Balancer rate.
      */
-    @Cacheable(value = "kinesisPrice", key = "#region + '-' + #onDemand")
-    public double getKinesisHourlyPrice(String region, boolean onDemand) {
-        if (useMockData) {
-            return onDemand ? 0.04 : 0.015;
-        }
-        Filter regionFilter = Filter.builder().field("regionCode").value(region).type("TERM_MATCH").build();
-        Filter kindFilter = onDemand
-                ? Filter.builder().field("operation").value("OnDemandStreamHr").type("TERM_MATCH").build()
-                : Filter.builder().field("group").value("Provisioned shard hour").type("TERM_MATCH").build();
-        GetProductsRequest request = GetProductsRequest.builder()
-                .serviceCode("AmazonKinesis")
-                .filters(regionFilter, kindFilter)
-                .build();
-        try {
-            GetProductsResponse response = pricingClient.getProducts(request);
-            for (String priceJson : response.priceList()) {
-                double price = extractOnDemandPrice(objectMapper.readTree(priceJson));
-                if (price > 0) {
-                    return price;
-                }
-            }
-            logger.warn("No Kinesis {} price found for region {}; {}", onDemand ? "stream-hour" : "shard-hour",
-                    region, UNPRICED_CONSEQUENCE);
-        } catch (Exception e) {
-            logger.error("Failed to fetch Kinesis price for region {}; {}", region, UNPRICED_CONSEQUENCE, e);
-        }
-        return PRICE_UNAVAILABLE;
-    }
-
-    @Cacheable(value = "elbPrice", key = "#region + '-' + #lbType")
     public double getElbHourlyPrice(String region, String lbType) {
         if (useMockData) {
             return mockElbHourlyPrice(lbType);
         }
-        logger.info("Fetching live ELB price for region: {}, type: {}", region, lbType);
-        // regionCode rather than the human-readable location: the 16-entry map this
-        // previously used guaranteed a miss for any region outside it, which meant every
-        // lookup in an unmapped region silently returned a hardcoded fallback.
-        Filter regionFilter = Filter.builder().field("regionCode").value(region).type("TERM_MATCH")
-                .build();
-        Filter usageTypeFilter = Filter.builder().field("usagetype").value("LoadBalancerUsage").type("TERM_MATCH")
-                .build();
-        Filter operationFilter = Filter.builder().field("operation").value(mapElbOperation(lbType)).type("TERM_MATCH")
-                .build();
-
-        GetProductsRequest request = GetProductsRequest.builder()
-                .serviceCode("AWSELB")
-                .filters(regionFilter, usageTypeFilter, operationFilter)
-                .build();
-        try {
-            GetProductsResponse response = pricingClient.getProducts(request);
-            for (String priceJson : response.priceList()) {
-                double price = extractOnDemandPrice(objectMapper.readTree(priceJson));
-                if (price > 0) {
-                    return price;
-                }
-            }
-            logger.warn("No ELB price found for type {} in region {}, using fallback", lbType, region);
-        } catch (Exception e) {
-            logger.error("Failed to fetch ELB price for type {} in region {}", lbType, region, e);
+        if (!hasRegion(region, "load balancer")) {
+            return PRICE_UNAVAILABLE;
         }
-        return PRICE_UNAVAILABLE;
-    }
-
-    private String mapElbOperation(String lbType) {
-        if (lbType == null) {
-            return "LoadBalancing:Application";
+        Optional<PriceQuery> query = AwsPriceQueries.loadBalancer(region, lbType);
+        if (query.isEmpty()) {
+            logger.warn("No Price List product known for load balancer type '{}'; reported unpriced", lbType);
+            return PRICE_UNAVAILABLE;
         }
-        switch (lbType.toLowerCase()) {
-            case "network":
-                return "LoadBalancing:Network";
-            case "gateway":
-                return "LoadBalancing:Gateway";
-            case "classic":
-                return "LoadBalancing";
-            default:
-                return "LoadBalancing:Application";
-        }
+        return rate(query.get(), CatalogPrice::singleRate);
     }
 
     /** Mock-mode ELB rate. Only reachable when {@code aws.costexplorer.mock} is enabled. */
@@ -642,7 +380,7 @@ public class PricingService {
         if (lbType == null) {
             return 0.0225;
         }
-        switch (lbType.toLowerCase()) {
+        switch (lbType.toLowerCase(Locale.ROOT)) {
             case "gateway":
                 return 0.0125;
             case "classic":
@@ -652,302 +390,181 @@ public class PricingService {
         }
     }
 
-    @Cacheable(value = "ebsSnapshotPrice", key = "#region")
-    public double getEbsSnapshotGbMonthPrice(String region) {
-        if (useMockData) {
-            return MOCK_EBS_SNAPSHOT_GB_MONTH;
-        }
-        logger.info("Fetching live EBS snapshot price for region: {}", region);
-        Filter regionFilter = Filter.builder().field("regionCode").value(region).type("TERM_MATCH").build();
-        Filter productFamilyFilter = Filter.builder().field("productFamily").value("Storage Snapshot")
-                .type("TERM_MATCH").build();
+    // ── databases and caches ─────────────────────────────────────────────────────────
 
-        GetProductsRequest request = GetProductsRequest.builder()
-                .serviceCode("AmazonEC2")
-                .filters(regionFilter, productFamilyFilter)
-                .build();
-        try {
-            GetProductsResponse response = pricingClient.getProducts(request);
-            if (!response.priceList().isEmpty()) {
-                double price = extractOnDemandPrice(objectMapper.readTree(response.priceList().get(0)));
-                if (price > 0) {
-                    return price;
-                }
-            }
-            logger.warn("No EBS snapshot price found for region {}; {}", region, UNPRICED_CONSEQUENCE);
-        } catch (Exception e) {
-            logger.error("Failed to fetch EBS snapshot price for region {}; {}", region, UNPRICED_CONSEQUENCE, e);
+    /**
+     * On-demand monthly price of an RDS instance for its engine, edition, licence, deployment (Single-AZ,
+     * Multi-AZ; Aurora instances are priced one by one) and Aurora storage mode. Unpriced for Aurora
+     * Serverless, RDS Custom, Db2 and engines with no known product.
+     */
+    public double getRdsInstanceMonthlyPrice(DBInstance dbInstance, String region) {
+        if (useMockData) {
+            return costMockService.getMockRdsInstanceMonthlyPrice(dbInstance, region);
         }
-        return PRICE_UNAVAILABLE;
+        if (dbInstance == null || !hasRegion(region, "RDS")) {
+            return PRICE_UNAVAILABLE;
+        }
+        Optional<PriceQuery> query = AwsPriceQueries.rdsInstance(region, dbInstance.dbInstanceClass(),
+                dbInstance.engine(), dbInstance.licenseModel(), Boolean.TRUE.equals(dbInstance.multiAZ()),
+                dbInstance.storageType());
+        if (query.isEmpty()) {
+            logger.warn("No Price List product known for RDS {} ({} {}, licence {}); reported unpriced",
+                    dbInstance.dbInstanceIdentifier(), dbInstance.engine(), dbInstance.dbInstanceClass(),
+                    dbInstance.licenseModel());
+            return PRICE_UNAVAILABLE;
+        }
+        double hourly = rate(query.get(), CatalogPrice::singleRate);
+        return isPriceAvailable(hourly) ? hourly * HOURS_PER_MONTH : PRICE_UNAVAILABLE;
     }
 
     /**
-     * GB-month rate for CloudWatch Logs stored data in a region.
-     *
-     * <p>Needed so a stale log group holding real data reports its actual carrying cost.
-     * The idle-log-group detector previously reported {@code 0.0} for every group, which
-     * made a multi-gigabyte abandoned group look free to keep.
+     * Hourly charge of one ElastiCache node of {@code engine} ({@code redis}, {@code valkey},
+     * {@code memcached}, as the ElastiCache API reports it). Valkey nodes cost less than Redis ones.
      */
-    @Cacheable(value = "cloudWatchLogsStoragePrice", key = "#region")
+    public double getElastiCacheNodeHourlyPrice(String region, String nodeType, String engine) {
+        if (useMockData) {
+            return MOCK_ELASTICACHE_NODE_HOURLY;
+        }
+        if (!hasRegion(region, "ElastiCache")) {
+            return PRICE_UNAVAILABLE;
+        }
+        Optional<PriceQuery> query = AwsPriceQueries.elastiCacheNode(region, nodeType, engine);
+        if (query.isEmpty()) {
+            logger.warn("No Price List product known for ElastiCache {} node {}; reported unpriced", engine, nodeType);
+            return PRICE_UNAVAILABLE;
+        }
+        return rate(query.get(), CatalogPrice::singleRate);
+    }
+
+    /**
+     * GB-month rate of DynamoDB Standard table storage past the free 25 GB a region gets: what one
+     * more GB costs once the allowance is used.
+     */
+    public double getDynamoDbGbMonthPrice(String region) {
+        if (useMockData) {
+            return 0.25;
+        }
+        if (!hasRegion(region, "DynamoDB")) {
+            return PRICE_UNAVAILABLE;
+        }
+        return rate(AwsPriceQueries.dynamoDbStorage(region), CatalogPrice::firstPaidTierRate);
+    }
+
+    // ── other services ──────────────────────────────────────────────────────────────
+
+    /**
+     * Hourly Kinesis Data Streams charge that runs regardless of traffic: per shard for a
+     * provisioned stream, per stream for an on-demand one.
+     *
+     * @param onDemand true for an ON_DEMAND stream's per-stream hour, false for a provisioned shard-hour
+     */
+    public double getKinesisHourlyPrice(String region, boolean onDemand) {
+        if (useMockData) {
+            return onDemand ? 0.04 : 0.015;
+        }
+        if (!hasRegion(region, "Kinesis")) {
+            return PRICE_UNAVAILABLE;
+        }
+        return rate(onDemand ? AwsPriceQueries.kinesisOnDemandStream(region) : AwsPriceQueries.kinesisShard(region),
+                CatalogPrice::singleRate);
+    }
+
+    /** GB-month rate of CloudWatch Logs Standard stored data. */
     public double getCloudWatchLogsStorageGbMonthPrice(String region) {
         if (useMockData) {
             return MOCK_CW_LOGS_GB_MONTH;
         }
-        logger.info("Fetching live CloudWatch Logs storage price for region: {}", region);
-        Filter regionFilter = Filter.builder().field("regionCode").value(region).type("TERM_MATCH").build();
-        Filter productFamilyFilter = Filter.builder().field("productFamily").value("Storage Snapshot")
-                .type("TERM_MATCH").build();
-
-        try {
-            GetProductsResponse response = pricingClient.getProducts(GetProductsRequest.builder()
-                    .serviceCode("AmazonCloudWatch")
-                    .filters(regionFilter, productFamilyFilter)
-                    .build());
-            if (!response.priceList().isEmpty()) {
-                double price = extractOnDemandPrice(objectMapper.readTree(response.priceList().get(0)));
-                if (price > 0) {
-                    return price;
-                }
-            }
-            logger.warn("No CloudWatch Logs storage price found for region {}; {}", region, UNPRICED_CONSEQUENCE);
-        } catch (Exception e) {
-            logger.error("Failed to fetch CloudWatch Logs storage price for region {}; {}", region, UNPRICED_CONSEQUENCE, e);
-        }
-        return PRICE_UNAVAILABLE;
-    }
-
-    @Cacheable(value = "rdsSnapshotPrice", key = "#region + '-' + #engine")
-    public double getRdsSnapshotGbMonthPrice(String region, String engine) {
-        if (useMockData) {
-            return MOCK_RDS_SNAPSHOT_GB_MONTH;
-        }
-        logger.info("Fetching live RDS snapshot price for region: {}, engine: {}", region, engine);
-        // regionCode rather than the human-readable location: the 16-entry map this
-        // previously used guaranteed a miss for any region outside it, which meant every
-        // lookup in an unmapped region silently returned a hardcoded fallback.
-        Filter regionFilter = Filter.builder().field("regionCode").value(region).type("TERM_MATCH")
-                .build();
-        Filter productFamilyFilter = Filter.builder().field("productFamily").value("Storage Snapshot")
-                .type("TERM_MATCH").build();
-        Filter engineFilter = Filter.builder().field("databaseEngine").value(engine).type("TERM_MATCH").build();
-
-        try {
-            GetProductsResponse response = pricingClient.getProducts(GetProductsRequest.builder()
-                    .serviceCode("AmazonRDS")
-                    .filters(regionFilter, productFamilyFilter, engineFilter)
-                    .build());
-            List<String> priceList = response.priceList();
-            if (priceList.isEmpty()) {
-                // Snapshot storage pricing is often engine-agnostic; retry without the engine filter.
-                priceList = pricingClient.getProducts(GetProductsRequest.builder()
-                        .serviceCode("AmazonRDS")
-                        .filters(regionFilter, productFamilyFilter)
-                        .build()).priceList();
-            }
-            if (!priceList.isEmpty()) {
-                double price = extractOnDemandPrice(objectMapper.readTree(priceList.get(0)));
-                if (price > 0) {
-                    return price;
-                }
-            }
-            logger.warn("No RDS snapshot price found for region {}, engine {}; {}", region, engine, UNPRICED_CONSEQUENCE);
-        } catch (Exception e) {
-            logger.error("Failed to fetch RDS snapshot price for region {}, engine {}; {}", region, engine, UNPRICED_CONSEQUENCE, e);
-        }
-        return PRICE_UNAVAILABLE;
-    }
-
-    @Cacheable(value = "s3StoragePrice", key = "#region + '-' + #storageClass")
-    public double getS3StorageClassGbMonthPrice(String region, String storageClass) {
-        if (useMockData) {
-            return "Standard-IA".equals(storageClass) ? MOCK_S3_IA_GB_MONTH : MOCK_S3_STANDARD_GB_MONTH;
-        }
-        logger.info("Fetching live S3 {} price for region: {}", storageClass, region);
-        String volumeType = "Standard-IA".equals(storageClass) ? "Standard - Infrequent Access" : "Standard";
-        // regionCode rather than the human-readable location: the 16-entry map this
-        // previously used guaranteed a miss for any region outside it, which meant every
-        // lookup in an unmapped region silently returned a hardcoded fallback.
-        Filter regionFilter = Filter.builder().field("regionCode").value(region).type("TERM_MATCH")
-                .build();
-        Filter volumeTypeFilter = Filter.builder().field("volumeType").value(volumeType).type("TERM_MATCH").build();
-        Filter usageTypeFilter = Filter.builder().field("usagetype").value("TimedStorage-ByteHrs").type("TERM_MATCH")
-                .build();
-
-        GetProductsRequest request = GetProductsRequest.builder()
-                .serviceCode("AmazonS3")
-                .filters(regionFilter, volumeTypeFilter, usageTypeFilter)
-                .build();
-        try {
-            GetProductsResponse response = pricingClient.getProducts(request);
-            if (!response.priceList().isEmpty()) {
-                double price = extractOnDemandPrice(objectMapper.readTree(response.priceList().get(0)));
-                if (price > 0) {
-                    return price;
-                }
-            }
-            logger.warn("No S3 {} price found for region {}; {}", storageClass, region, UNPRICED_CONSEQUENCE);
-        } catch (Exception e) {
-            logger.error("Failed to fetch S3 {} price for region {}; {}", storageClass, region, UNPRICED_CONSEQUENCE, e);
-        }
-        return PRICE_UNAVAILABLE;
-    }
-
-    @Cacheable(value = "elastiCachePrice", key = "#region + '-' + #nodeType")
-    public double getElastiCacheNodeHourlyPrice(String region, String nodeType) {
-        if (useMockData) {
-            return MOCK_ELASTICACHE_NODE_HOURLY;
-        }
-        logger.info("Fetching live ElastiCache price for region: {}, node type: {}", region, nodeType);
-        Filter regionFilter = Filter.builder().field("regionCode").value(region).type("TERM_MATCH").build();
-        Filter instanceTypeFilter = Filter.builder().field("instanceType").value(nodeType).type("TERM_MATCH").build();
-
-        GetProductsRequest request = GetProductsRequest.builder()
-                .serviceCode("AmazonElastiCache")
-                .filters(regionFilter, instanceTypeFilter)
-                .build();
-        try {
-            GetProductsResponse response = pricingClient.getProducts(request);
-            if (!response.priceList().isEmpty()) {
-                double price = extractOnDemandPrice(objectMapper.readTree(response.priceList().get(0)));
-                if (price > 0) {
-                    return price;
-                }
-            }
-            logger.warn("No ElastiCache price found for node type {} in region {}; {}", nodeType, region, UNPRICED_CONSEQUENCE);
-        } catch (Exception e) {
-            logger.error("Failed to fetch ElastiCache price for node type {} in region {}; {}", nodeType, region, UNPRICED_CONSEQUENCE, e);
-        }
-        return PRICE_UNAVAILABLE;
-    }
-
-    /**
-     * Hourly rate for an EKS cluster control plane in a region.
-     *
-     * <p>Replaces a flat {@code 73.0} monthly constant in the idle-cluster detector, which was
-     * $0.10/hour x 730 for us-east-1 and wrong wherever the rate differs.
-     */
-    @Cacheable(value = "eksClusterPrice", key = "#region")
-    public double getEksClusterHourlyPrice(String region) {
-        return firstOnDemandPrice("AmazonEKS", region, 0.10,
-                Filter.builder().field("usagetype").value("USE1-AmazonEKS-Hours:perCluster")
-                        .type("TERM_MATCH").build());
-    }
-
-    /**
-     * GB-month rate for EFS Standard storage in a region. Replaces a hardcoded $0.30/GB.
-     */
-    @Cacheable(value = "efsPrice", key = "#region")
-    public double getEfsGbMonthPrice(String region) {
-        return firstOnDemandPrice("AmazonEFS", region, 0.30,
-                Filter.builder().field("storageClass").value("General Purpose").type("TERM_MATCH").build());
-    }
-
-    /**
-     * GB-month rate for DynamoDB table storage in a region. Replaces a hardcoded $0.25/GB.
-     */
-    @Cacheable(value = "dynamoDbStoragePrice", key = "#region")
-    public double getDynamoDbGbMonthPrice(String region) {
-        return firstOnDemandPrice("AmazonDynamoDB", region, 0.25,
-                Filter.builder().field("productFamily").value("Database Storage").type("TERM_MATCH").build());
-    }
-
-    /**
-     * GB-month rate for ECR image storage in a region. Replaces a hardcoded $0.10/GB.
-     */
-    @Cacheable(value = "ecrStoragePrice", key = "#region")
-    public double getEcrGbMonthPrice(String region) {
-        return firstOnDemandPrice("AmazonECR", region, 0.10,
-                Filter.builder().field("productFamily").value("Storage").type("TERM_MATCH").build());
-    }
-
-    /**
-     * Shared shape for the simple "one region filter plus one discriminator" lookups above.
-     *
-     * <p>Returns {@link #PRICE_UNAVAILABLE} rather than a us-east-1 constant when the lookup yields
-     * nothing. The constant was indistinguishable from a real rate, so an EFS filesystem in Mumbai
-     * whose SKU failed to match was silently billed at the Virginia rate and counted in the waste
-     * total as though measured. Callers gate on {@link #isPriceAvailable(double)} and report the
-     * resource as unpriced instead.
-     *
-     * @param serviceCode Price List service code, e.g. {@code AmazonEFS}
-     * @param mockPrice   rate used only when {@code aws.costexplorer.mock} is enabled
-     * @param extra       additional filters narrowing the SKU
-     */
-    private double firstOnDemandPrice(String serviceCode, String region, double mockPrice, Filter... extra) {
-        if (useMockData) {
-            return mockPrice;
-        }
-        if (region == null || region.isBlank()) {
-            logger.warn("No region supplied for {} price lookup; {}", serviceCode, UNPRICED_CONSEQUENCE);
+        if (!hasRegion(region, "CloudWatch Logs")) {
             return PRICE_UNAVAILABLE;
         }
-        List<Filter> filters = new java.util.ArrayList<>();
-        filters.add(Filter.builder().field("regionCode").value(region).type("TERM_MATCH").build());
-        filters.addAll(java.util.Arrays.asList(extra));
-
-        try {
-            GetProductsResponse response = pricingClient.getProducts(GetProductsRequest.builder()
-                    .serviceCode(serviceCode)
-                    .filters(filters)
-                    .build());
-
-            List<String> priceList = response.priceList();
-            if (priceList.isEmpty() && extra.length > 0) {
-                // The discriminator may not apply in this region or partition; retry on region
-                // alone rather than silently falling back to a us-east-1 constant.
-                priceList = pricingClient.getProducts(GetProductsRequest.builder()
-                        .serviceCode(serviceCode)
-                        .filters(filters.get(0))
-                        .build()).priceList();
-            }
-            for (String entry : priceList) {
-                double price = extractOnDemandPrice(objectMapper.readTree(entry));
-                if (price > 0) {
-                    return price;
-                }
-            }
-            logger.warn("No {} price found for region {}; {}", serviceCode, region, UNPRICED_CONSEQUENCE);
-        } catch (Exception e) {
-            logger.error("Failed to fetch {} price for region {}: {}; {}",
-                    serviceCode, region, e.getMessage(), UNPRICED_CONSEQUENCE);
-        }
-        return PRICE_UNAVAILABLE;
+        return rate(AwsPriceQueries.cloudWatchLogsStorage(region), CatalogPrice::singleRate);
     }
 
     /**
-     * Extracts the first OnDemand price-per-unit (USD) from a Pricing API price-list entry.
+     * GB-month rate of S3 storage: {@code "Standard"} (the first 50 TB tier) or {@code "Standard-IA"}.
+     * Any other class is unpriced.
      */
-    private double extractOnDemandPrice(JsonNode priceListNode) {
-        JsonNode onDemandTerms = priceListNode.path("terms").path("OnDemand");
-        Iterator<JsonNode> termElements = onDemandTerms.elements();
-        if (termElements.hasNext()) {
-            JsonNode priceDimensions = termElements.next().path("priceDimensions");
-            Iterator<JsonNode> dimElements = priceDimensions.elements();
-            if (dimElements.hasNext()) {
-                return dimElements.next().path("pricePerUnit").path("USD").asDouble(0.0);
-            }
+    public double getS3StorageClassGbMonthPrice(String region, String storageClass) {
+        boolean ia = "Standard-IA".equals(storageClass);
+        if (useMockData) {
+            return ia ? MOCK_S3_IA_GB_MONTH : MOCK_S3_STANDARD_GB_MONTH;
         }
-        return 0.0;
+        if (!ia && !"Standard".equals(storageClass)) {
+            logger.warn("No Price List product known for S3 storage class '{}'; reported unpriced", storageClass);
+            return PRICE_UNAVAILABLE;
+        }
+        if (!hasRegion(region, "S3")) {
+            return PRICE_UNAVAILABLE;
+        }
+        return rate(AwsPriceQueries.s3Storage(region, ia),
+                ia ? CatalogPrice::singleRate : CatalogPrice::firstTierRate);
     }
 
-    private String getRegionDescription(String regionCode) {
-        Map<String, String> regionMap = Map.ofEntries(
-                Map.entry("us-east-1", "US East (N. Virginia)"),
-                Map.entry("us-east-2", "US East (Ohio)"),
-                Map.entry("us-west-1", "US West (N. California)"),
-                Map.entry("us-west-2", "US West (Oregon)"),
-                Map.entry("ap-south-1", "Asia Pacific (Mumbai)"),
-                Map.entry("ap-northeast-2", "Asia Pacific (Seoul)"),
-                Map.entry("ap-southeast-1", "Asia Pacific (Singapore)"),
-                Map.entry("ap-southeast-2", "Asia Pacific (Sydney)"),
-                Map.entry("ap-northeast-1", "Asia Pacific (Tokyo)"),
-                Map.entry("ca-central-1", "Canada (Central)"),
-                Map.entry("eu-central-1", "EU (Frankfurt)"),
-                Map.entry("eu-west-1", "EU (Ireland)"),
-                Map.entry("eu-west-2", "EU (London)"),
-                Map.entry("eu-west-3", "EU (Paris)"),
-                Map.entry("eu-north-1", "EU (Stockholm)"),
-                Map.entry("sa-east-1", "South America (Sao Paulo)"));
-        return regionMap.getOrDefault(regionCode, regionCode);
+    /** Hourly charge of an EKS cluster's control plane in standard support. */
+    public double getEksClusterHourlyPrice(String region) {
+        if (useMockData) {
+            return 0.10;
+        }
+        if (!hasRegion(region, "EKS")) {
+            return PRICE_UNAVAILABLE;
+        }
+        return rate(AwsPriceQueries.eksCluster(region), CatalogPrice::singleRate);
+    }
+
+    /** GB-month rate of EFS Standard storage. */
+    public double getEfsGbMonthPrice(String region) {
+        if (useMockData) {
+            return 0.30;
+        }
+        if (!hasRegion(region, "EFS")) {
+            return PRICE_UNAVAILABLE;
+        }
+        return rate(AwsPriceQueries.efsStandard(region), CatalogPrice::singleRate);
+    }
+
+    /** GB-month rate of ECR image storage. */
+    public double getEcrGbMonthPrice(String region) {
+        if (useMockData) {
+            return 0.10;
+        }
+        if (!hasRegion(region, "ECR")) {
+            return PRICE_UNAVAILABLE;
+        }
+        return rate(AwsPriceQueries.ecrStorage(region), CatalogPrice::singleRate);
+    }
+
+    // ── internals ───────────────────────────────────────────────────────────────────
+
+    /**
+     * The rate {@code rule} reads from the catalog's price for {@code query}, or
+     * {@link #PRICE_UNAVAILABLE} when there is no price, AWS lists none or several, or the rule finds no
+     * single rate (a tiered price asked for one number).
+     */
+    private double rate(PriceQuery query, Function<CatalogPrice, OptionalDouble> rule) {
+        Optional<CatalogPrice> price;
+        try {
+            price = catalog.price(query);
+        } catch (RuntimeException e) {
+            logger.warn("Price catalog failed for {}; reported unpriced: {}", query.key(), e.toString());
+            return PRICE_UNAVAILABLE;
+        }
+        if (price.isEmpty() || !price.get().found()) {
+            return PRICE_UNAVAILABLE;
+        }
+        OptionalDouble r = rule.apply(price.get());
+        if (r.isEmpty() || !(r.getAsDouble() > 0) || Double.isInfinite(r.getAsDouble())) {
+            logger.warn("AWS price {} has no single positive rate ({}); reported unpriced", query.key(),
+                    price.get().tiers());
+            return PRICE_UNAVAILABLE;
+        }
+        return r.getAsDouble();
+    }
+
+    private static boolean hasRegion(String region, String what) {
+        if (region == null || region.isBlank()) {
+            logger.warn("No region supplied for {} price lookup; reported unpriced", what);
+            return false;
+        }
+        return true;
     }
 }

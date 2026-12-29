@@ -1,0 +1,262 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "cacheEngine": "Redis",
+    "currentGeneration": "Yes",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "cache.r6g.large",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "13.07 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateCacheCluster:0002",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonElastiCache",
+    "servicename": "Amazon ElastiCache",
+    "usagetype": "APS5-NodeUsage:cache.r6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Cache Instance",
+   "sku": "2RAGT5V3RFM7AARK"
+  },
+  "terms": {
+   "OnDemand": {
+    "2RAGT5V3RFM7AARK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2RAGT5V3RFM7AARK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.211 per cache.r6g.large node hour running Redis (APS5)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2110000000"
+       },
+       "rateCode": "2RAGT5V3RFM7AARK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "2RAGT5V3RFM7AARK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheEngine": "Redis",
+    "instanceType": "cache.r6g.large",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateCacheCluster:0002",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonElastiCache",
+    "servicename": "Amazon ElastiCache",
+    "usagetype": "APS5-ExtendedSupportYr3-NodeUsage:cache.r6g.large",
+    "year_number": "Yr3"
+   },
+   "productFamily": "Cache Instance",
+   "sku": "2VHYJYZTB9K2J8PA"
+  },
+  "terms": {
+   "OnDemand": {
+    "2VHYJYZTB9K2J8PA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2VHYJYZTB9K2J8PA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.338 per Hr for ExtendedSupportYr3-NodeUsage:cache.r6g.large in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3380000000"
+       },
+       "rateCode": "2VHYJYZTB9K2J8PA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "2VHYJYZTB9K2J8PA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheEngine": "Memcached",
+    "currentGeneration": "Yes",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "cache.r6g.large",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "13.07 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateCacheCluster:0001",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonElastiCache",
+    "servicename": "Amazon ElastiCache",
+    "usagetype": "APS5-NodeUsage:cache.r6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Cache Instance",
+   "sku": "8YSYYFEDHST9QSYP"
+  },
+  "terms": {
+   "OnDemand": {
+    "8YSYYFEDHST9QSYP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8YSYYFEDHST9QSYP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.211 per cache.r6g.large node hour running Memcached (APS5)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2110000000"
+       },
+       "rateCode": "8YSYYFEDHST9QSYP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "8YSYYFEDHST9QSYP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheEngine": "Valkey",
+    "instanceType": "cache.r6g.large",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateCacheCluster:Valkey",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonElastiCache",
+    "servicename": "Amazon ElastiCache",
+    "usagetype": "APS5-SyncDurability-NodeUsage:cache.r6g.large"
+   },
+   "productFamily": "Cache Instance",
+   "sku": "9DZNB6BXTP487X4C"
+  },
+  "terms": {
+   "OnDemand": {
+    "9DZNB6BXTP487X4C.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9DZNB6BXTP487X4C.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0304 per Hr for SyncDurability-NodeUsage:cache.r6g.large in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0304000000"
+       },
+       "rateCode": "9DZNB6BXTP487X4C.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "9DZNB6BXTP487X4C",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheEngine": "Redis",
+    "instanceType": "cache.r6g.large",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateCacheCluster:0002",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonElastiCache",
+    "servicename": "Amazon ElastiCache",
+    "usagetype": "APS5-ExtendedSupportYr1_Yr2-NodeUsage:cache.r6g.large",
+    "year_number": "Yr1_Yr2"
+   },
+   "productFamily": "Cache Instance",
+   "sku": "EP4GHG9UUW9HYQDN"
+  },
+  "terms": {
+   "OnDemand": {
+    "EP4GHG9UUW9HYQDN.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EP4GHG9UUW9HYQDN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.169 per Hr for ExtendedSupportYr1_Yr2-NodeUsage:cache.r6g.large in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1690000000"
+       },
+       "rateCode": "EP4GHG9UUW9HYQDN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "EP4GHG9UUW9HYQDN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheEngine": "Valkey",
+    "currentGeneration": "Yes",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "cache.r6g.large",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "13.07 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "3.2",
+    "operation": "CreateCacheCluster:Valkey",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonElastiCache",
+    "servicename": "Amazon ElastiCache",
+    "usagetype": "APS5-NodeUsage:cache.r6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Cache Instance",
+   "sku": "WXJKBE6D2ZCR956J"
+  },
+  "terms": {
+   "OnDemand": {
+    "WXJKBE6D2ZCR956J.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WXJKBE6D2ZCR956J.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1688 per cache.r6g.large node hour running Valkey (APS5)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1688000000"
+       },
+       "rateCode": "WXJKBE6D2ZCR956J.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "WXJKBE6D2ZCR956J",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

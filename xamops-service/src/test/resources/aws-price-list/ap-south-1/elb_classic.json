@@ -1,0 +1,42 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "LoadBalancer hourly usage by Classic Load Balancer",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "APS3-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer",
+   "sku": "GW7GQSZ3UDNAPCRM"
+  },
+  "terms": {
+   "OnDemand": {
+    "GW7GQSZ3UDNAPCRM.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GW7GQSZ3UDNAPCRM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0266 per LoadBalancer-hour (or partial hour)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0266000000"
+       },
+       "rateCode": "GW7GQSZ3UDNAPCRM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "GW7GQSZ3UDNAPCRM",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

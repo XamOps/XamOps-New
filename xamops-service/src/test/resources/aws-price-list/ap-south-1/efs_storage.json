@@ -1,0 +1,353 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEFS",
+    "servicename": "Amazon Elastic File System",
+    "storageClass": "One Zone-Infrequent Access",
+    "usagetype": "APS3-IATimedStorage-Z-ByteHrs"
+   },
+   "productFamily": "Storage",
+   "sku": "354SVDZAPYE58FY2"
+  },
+  "terms": {
+   "OnDemand": {
+    "354SVDZAPYE58FY2.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "354SVDZAPYE58FY2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0145 per GB-Mo for One Zone-Infrequent Access Storage in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0145000000"
+       },
+       "rateCode": "354SVDZAPYE58FY2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "354SVDZAPYE58FY2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEFS",
+    "servicename": "Amazon Elastic File System",
+    "storageClass": "Archive",
+    "usagetype": "APS3-ArchiveTimedStorage-ByteHrs"
+   },
+   "productFamily": "Storage",
+   "sku": "3HB6PY9F9C3AAY29"
+  },
+  "terms": {
+   "OnDemand": {
+    "3HB6PY9F9C3AAY29.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3HB6PY9F9C3AAY29.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD $0.01 per GB-Mo for Archive storage (APS3)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "3HB6PY9F9C3AAY29.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "3HB6PY9F9C3AAY29",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "Overhead",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEFS",
+    "servicename": "Amazon Elastic File System",
+    "storageClass": "Infrequent Access-ET-SmallFiles",
+    "usagetype": "APS3-IATimedStorage-ET-SmallFiles"
+   },
+   "productFamily": "Storage",
+   "sku": "6ZPDJXGCHJ6VBPWS"
+  },
+  "terms": {
+   "OnDemand": {
+    "6ZPDJXGCHJ6VBPWS.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6ZPDJXGCHJ6VBPWS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD $0.02 per GB-Mo for Infrequent Access usage from small file rounding (<128 KB) with Elastic Throughput (APS3)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0200000000"
+       },
+       "rateCode": "6ZPDJXGCHJ6VBPWS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "6ZPDJXGCHJ6VBPWS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEFS",
+    "servicename": "Amazon Elastic File System",
+    "storageClass": "Infrequent Access",
+    "usagetype": "APS3-IATimedStorage-ByteHrs"
+   },
+   "productFamily": "Storage",
+   "sku": "76HT6HSJKT2M4JQ2"
+  },
+  "terms": {
+   "OnDemand": {
+    "76HT6HSJKT2M4JQ2.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "76HT6HSJKT2M4JQ2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD $0.0272 per GB-Mo for Standard-Infrequent Access storage (APS3)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0272000000"
+       },
+       "rateCode": "76HT6HSJKT2M4JQ2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "76HT6HSJKT2M4JQ2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEFS",
+    "servicename": "Amazon Elastic File System",
+    "storageClass": "One Zone-General Purpose",
+    "usagetype": "APS3-TimedStorage-Z-ByteHrs"
+   },
+   "productFamily": "Storage",
+   "sku": "8ZG8N86EXN2XFWSS"
+  },
+  "terms": {
+   "OnDemand": {
+    "8ZG8N86EXN2XFWSS.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8ZG8N86EXN2XFWSS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.176 per GB-Mo for One Zone Storage in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1760000000"
+       },
+       "rateCode": "8ZG8N86EXN2XFWSS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "8ZG8N86EXN2XFWSS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "Overhead",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEFS",
+    "servicename": "Amazon Elastic File System",
+    "storageClass": "Infrequent Access-SmallFiles",
+    "usagetype": "APS3-IATimedStorage-SmallFiles"
+   },
+   "productFamily": "Storage",
+   "sku": "9VP9YKCJ4R944YWC"
+  },
+  "terms": {
+   "OnDemand": {
+    "9VP9YKCJ4R944YWC.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9VP9YKCJ4R944YWC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD $0.0272 per GB-Mo for Infrequent Access usage from small file rounding (<128 KB) (APS3)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0272000000"
+       },
+       "rateCode": "9VP9YKCJ4R944YWC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "9VP9YKCJ4R944YWC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEFS",
+    "servicename": "Amazon Elastic File System",
+    "storageClass": "Infrequent Access-ET",
+    "usagetype": "APS3-IATimedStorage-ET-ByteHrs"
+   },
+   "productFamily": "Storage",
+   "sku": "B9NTEUQGZZD23H4E"
+  },
+  "terms": {
+   "OnDemand": {
+    "B9NTEUQGZZD23H4E.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "B9NTEUQGZZD23H4E.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD $0.02 per GB-Mo for Infrequent Access storage with Elastic Throughput (APS3)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0200000000"
+       },
+       "rateCode": "B9NTEUQGZZD23H4E.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "B9NTEUQGZZD23H4E",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "Overhead",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEFS",
+    "servicename": "Amazon Elastic File System",
+    "storageClass": "Archive-SmallFiles",
+    "usagetype": "APS3-ArchiveTimedStorage-SmallFiles"
+   },
+   "productFamily": "Storage",
+   "sku": "M369G6W4QC2A4M8D"
+  },
+  "terms": {
+   "OnDemand": {
+    "M369G6W4QC2A4M8D.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M369G6W4QC2A4M8D.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD $0.01 per GB-Mo for Archive usage from small file rounding (<128 KB) (APS3)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "M369G6W4QC2A4M8D.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "M369G6W4QC2A4M8D",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEFS",
+    "servicename": "Amazon Elastic File System",
+    "storageClass": "General Purpose",
+    "usagetype": "APS3-TimedStorage-ByteHrs"
+   },
+   "productFamily": "Storage",
+   "sku": "MY25JMZRMN4RTK9A"
+  },
+  "terms": {
+   "OnDemand": {
+    "MY25JMZRMN4RTK9A.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MY25JMZRMN4RTK9A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD $0.33 per GB-Mo for Standard storage (APS3)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3300000000"
+       },
+       "rateCode": "MY25JMZRMN4RTK9A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "MY25JMZRMN4RTK9A",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

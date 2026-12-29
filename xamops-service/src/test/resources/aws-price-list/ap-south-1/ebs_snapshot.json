@@ -1,0 +1,200 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "snapshotarchivefeetype": "SnapshotArchiveEarlyDelete",
+    "storageMedia": "Amazon S3",
+    "usagetype": "APS3-EBS:SnapshotArchiveEarlyDelete"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "4QV5C4NZQN237T7P"
+  },
+  "terms": {
+   "OnDemand": {
+    "4QV5C4NZQN237T7P.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4QV5C4NZQN237T7P.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0125 per GB-Month of snapshot archive data deleted earlier than 90 days - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0125000000"
+       },
+       "rateCode": "4QV5C4NZQN237T7P.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "4QV5C4NZQN237T7P",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Outposts",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "Amazon S3 Outpost",
+    "usagetype": "APS3-EBS:SnapshotUsage.outposts"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "987DMMNTSZMTCEPB"
+  },
+  "terms": {
+   "OnDemand": {
+    "987DMMNTSZMTCEPB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "987DMMNTSZMTCEPB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.027 per GB-Mo for EBS local snapshots on Outposts in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0270000000"
+       },
+       "rateCode": "987DMMNTSZMTCEPB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "987DMMNTSZMTCEPB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "snapshotarchivefeetype": "SnapshotArchiveStorage",
+    "storageMedia": "Amazon S3",
+    "usagetype": "APS3-EBS:SnapshotArchiveStorage"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "Q54HEHNUP9BNUFH7"
+  },
+  "terms": {
+   "OnDemand": {
+    "Q54HEHNUP9BNUFH7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Q54HEHNUP9BNUFH7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0125 per GB-Month of snapshot archive data stored - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0125000000"
+       },
+       "rateCode": "Q54HEHNUP9BNUFH7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "Q54HEHNUP9BNUFH7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "Amazon S3",
+    "usagetype": "APS3-EBS:SnapshotUsage"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "VDPTV7U529CYAXWY"
+  },
+  "terms": {
+   "OnDemand": {
+    "VDPTV7U529CYAXWY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VDPTV7U529CYAXWY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of snapshot data stored - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "VDPTV7U529CYAXWY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "VDPTV7U529CYAXWY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "snapshotarchivefeetype": "SnapshotArchiveRetrieval",
+    "storageMedia": "Amazon S3",
+    "usagetype": "APS3-EBS:SnapshotArchiveRetrieval"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "Z3GV2UH9A3WRG4Z8"
+  },
+  "terms": {
+   "OnDemand": {
+    "Z3GV2UH9A3WRG4Z8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Z3GV2UH9A3WRG4Z8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per GB of snapshot archive data retrieved - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0300000000"
+       },
+       "rateCode": "Z3GV2UH9A3WRG4Z8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "Z3GV2UH9A3WRG4Z8",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

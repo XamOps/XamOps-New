@@ -1,0 +1,70 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "availabilityzone": "NA",
+    "capacitystatus": "Used",
+    "classicnetworkingsupport": "false",
+    "clockSpeed": "3.2 GHz",
+    "currentGeneration": "Yes",
+    "dedicatedEbsThroughput": "Up to 10000 Mbps",
+    "dedicatedEbsThroughputDescription": "1250 Mbps",
+    "ecu": "NA",
+    "enhancedNetworkingSupported": "Yes",
+    "gpuMemory": "NA",
+    "instanceFamily": "General purpose",
+    "instanceFamilyCategory": "General Purpose",
+    "instanceType": "m7i.xlarge",
+    "intelAvx2Available": "Yes",
+    "intelAvxAvailable": "Yes",
+    "intelTurboAvailable": "Yes",
+    "licenseModel": "No License required",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "marketoption": "OnDemand",
+    "memory": "16 GiB",
+    "networkPerformance": "Up to 12500 Megabit",
+    "normalizationSizeFactor": "8",
+    "operatingSystem": "Linux",
+    "operation": "RunInstances",
+    "physicalProcessor": "Intel Xeon Scalable (Sapphire Rapids)",
+    "preInstalledSw": "NA",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "Intel AVX; Intel AVX2; Intel AVX512; Intel Turbo; Intel AMX",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storage": "EBS only",
+    "tenancy": "Shared",
+    "usagetype": "APS5-BoxUsage:m7i.xlarge",
+    "vcpu": "4",
+    "vpcnetworkingsupport": "true"
+   },
+   "productFamily": "Compute Instance",
+   "sku": "EN3BK2F3QHFHJMUN"
+  },
+  "terms": {
+   "OnDemand": {
+    "EN3BK2F3QHFHJMUN.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EN3BK2F3QHFHJMUN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.2121 per On Demand Linux m7i.xlarge Instance Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2121000000"
+       },
+       "rateCode": "EN3BK2F3QHFHJMUN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "EN3BK2F3QHFHJMUN",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

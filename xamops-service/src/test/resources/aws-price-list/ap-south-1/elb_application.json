@@ -1,0 +1,122 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "LoadBalancer hourly usage by Application Load Balancer on Outposts",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Outposts",
+    "operation": "LoadBalancing:Application",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "APS3-Outposts-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Application",
+   "sku": "47P5JUQVXYPSBXFF"
+  },
+  "terms": {
+   "OnDemand": {
+    "47P5JUQVXYPSBXFF.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "47P5JUQVXYPSBXFF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0239 per Hrs for Outposts-LoadBalancerUsage:LoadBalancing:Application in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0239000000"
+       },
+       "rateCode": "47P5JUQVXYPSBXFF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "47P5JUQVXYPSBXFF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "TS hourly usage by Application Load Balancer",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing:Application",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "APS3-TS-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Application",
+   "sku": "85KUR6TVZSMFSKY8"
+  },
+  "terms": {
+   "OnDemand": {
+    "85KUR6TVZSMFSKY8.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "85KUR6TVZSMFSKY8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0053 per associated Application load balancer Trust Store unit-hour ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0053000000"
+       },
+       "rateCode": "85KUR6TVZSMFSKY8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "85KUR6TVZSMFSKY8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "LoadBalancer hourly usage by Application Load Balancer",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing:Application",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "APS3-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Application",
+   "sku": "WJ2MHASNP2ZNKFXX"
+  },
+  "terms": {
+   "OnDemand": {
+    "WJ2MHASNP2ZNKFXX.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WJ2MHASNP2ZNKFXX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0239 per Application LoadBalancer-hour (or partial hour)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0239000000"
+       },
+       "rateCode": "WJ2MHASNP2ZNKFXX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "WJ2MHASNP2ZNKFXX",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

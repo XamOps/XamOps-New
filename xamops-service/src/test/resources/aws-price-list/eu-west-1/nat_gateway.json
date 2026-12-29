@@ -1,0 +1,482 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - CloudWAN",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CloudWANS2SVPN",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "6BR55UFW99NPUN2B"
+  },
+  "terms": {
+   "OnDemand": {
+    "6BR55UFW99NPUN2B.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6BR55UFW99NPUN2B.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.048 per Regional NAT Gateway Hour (CloudWANS2SVPN)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0480000000"
+       },
+       "rateCode": "6BR55UFW99NPUN2B.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6BR55UFW99NPUN2B",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - TransitGatewayPeering",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayPeering",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "BSAG6PPY4VQEWKER"
+  },
+  "terms": {
+   "OnDemand": {
+    "BSAG6PPY4VQEWKER.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BSAG6PPY4VQEWKER.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.048 per Regional NAT Gateway Hour (TransitGatewayPeering)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0480000000"
+       },
+       "rateCode": "BSAG6PPY4VQEWKER.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "BSAG6PPY4VQEWKER",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - CloudWANVPC",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CloudWANVPC",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "CAKAQJQW93UM28MW"
+  },
+  "terms": {
+   "OnDemand": {
+    "CAKAQJQW93UM28MW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CAKAQJQW93UM28MW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.048 per Regional NAT Gateway Hour (CloudWANVPC)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0480000000"
+       },
+       "rateCode": "CAKAQJQW93UM28MW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CAKAQJQW93UM28MW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "RegionalNatGateway",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "EQKFCWWHPDRFVY6T"
+  },
+  "terms": {
+   "OnDemand": {
+    "EQKFCWWHPDRFVY6T.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EQKFCWWHPDRFVY6T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Hourly charge for Regional NAT Gateways",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0480000000"
+       },
+       "rateCode": "EQKFCWWHPDRFVY6T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "EQKFCWWHPDRFVY6T",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - Transit Gateway",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayVPC",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "FQBNSERT9N2MJVGK"
+  },
+  "terms": {
+   "OnDemand": {
+    "FQBNSERT9N2MJVGK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FQBNSERT9N2MJVGK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.048 per Regional NAT Gateway Hour (TransitGatewayVPC)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0480000000"
+       },
+       "rateCode": "FQBNSERT9N2MJVGK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "FQBNSERT9N2MJVGK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - CloudWANDirectConnect",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CloudWANDirectConnect",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "G3HSZNPZN9T3H4HT"
+  },
+  "terms": {
+   "OnDemand": {
+    "G3HSZNPZN9T3H4HT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "G3HSZNPZN9T3H4HT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.048 per Regional NAT Gateway Hour (CloudWANDirectConnect)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0480000000"
+       },
+       "rateCode": "G3HSZNPZN9T3H4HT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "G3HSZNPZN9T3H4HT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - TransitGatewayDirectConnect",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayDirectConnect",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "HCU4J3HHBJQJXPHD"
+  },
+  "terms": {
+   "OnDemand": {
+    "HCU4J3HHBJQJXPHD.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HCU4J3HHBJQJXPHD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.048 per Regional NAT Gateway Hour (TransitGatewayDirectConnect)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0480000000"
+       },
+       "rateCode": "HCU4J3HHBJQJXPHD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "HCU4J3HHBJQJXPHD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for NAT Gateways",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "NatGateway",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-NatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "KFNSSCHWD43WZK2R"
+  },
+  "terms": {
+   "OnDemand": {
+    "KFNSSCHWD43WZK2R.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KFNSSCHWD43WZK2R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.048 per NAT Gateway Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0480000000"
+       },
+       "rateCode": "KFNSSCHWD43WZK2R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "KFNSSCHWD43WZK2R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - TransitGatewayConcentratorVPN",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayConcentratorVPN",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "KTXP9H7Y8GC48XYT"
+  },
+  "terms": {
+   "OnDemand": {
+    "KTXP9H7Y8GC48XYT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KTXP9H7Y8GC48XYT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.048 per Regional NAT Gateway Hour (TransitGatewayConcentratorVPN)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0480000000"
+       },
+       "rateCode": "KTXP9H7Y8GC48XYT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "KTXP9H7Y8GC48XYT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - TransitGatewayVPN",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayVPN",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "KVFN5SN5J9YR4W9M"
+  },
+  "terms": {
+   "OnDemand": {
+    "KVFN5SN5J9YR4W9M.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KVFN5SN5J9YR4W9M.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.048 per Regional NAT Gateway Hour (TransitGatewayVPN)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0480000000"
+       },
+       "rateCode": "KVFN5SN5J9YR4W9M.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "KVFN5SN5J9YR4W9M",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - CloudWANConnect",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CloudWANConnect",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "PUCGJYZNHM66DVBV"
+  },
+  "terms": {
+   "OnDemand": {
+    "PUCGJYZNHM66DVBV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PUCGJYZNHM66DVBV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.048 per Regional NAT Gateway Hour (CloudWANConnect)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0480000000"
+       },
+       "rateCode": "PUCGJYZNHM66DVBV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PUCGJYZNHM66DVBV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - TransitGatewayConnect",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayConnect",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "XG2TKV28EEPR4G5A"
+  },
+  "terms": {
+   "OnDemand": {
+    "XG2TKV28EEPR4G5A.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XG2TKV28EEPR4G5A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.048 per Regional NAT Gateway Hour (TransitGatewayConnect)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0480000000"
+       },
+       "rateCode": "XG2TKV28EEPR4G5A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "XG2TKV28EEPR4G5A",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

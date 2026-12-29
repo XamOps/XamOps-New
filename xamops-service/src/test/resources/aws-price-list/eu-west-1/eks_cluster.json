@@ -1,0 +1,236 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "ExtendedSupport",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEKS",
+    "servicename": "Amazon Elastic Container Service for Kubernetes",
+    "tiertype": "HAExtended",
+    "usagetype": "EU-AmazonEKS-Hours:extendedSupport"
+   },
+   "productFamily": "Compute",
+   "sku": "4W968U8SHGMMPK7D"
+  },
+  "terms": {
+   "OnDemand": {
+    "4W968U8SHGMMPK7D.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4W968U8SHGMMPK7D.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Amazon EKS extended support usage in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5000000000"
+       },
+       "rateCode": "4W968U8SHGMMPK7D.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hours"
+      }
+     },
+     "sku": "4W968U8SHGMMPK7D",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "ProvisionedControlPlaneUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEKS",
+    "servicename": "Amazon Elastic Container Service for Kubernetes",
+    "tiertype": "HAProvisioned2XL",
+    "usagetype": "EU-AmazonEKS-Hours:2XL-ProvisionedTier"
+   },
+   "productFamily": "Compute",
+   "sku": "BPAZR7C5KMS4PBBZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "BPAZR7C5KMS4PBBZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BPAZR7C5KMS4PBBZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.40 per Hour for 2XL Provisioned Tier in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.4000000000"
+       },
+       "rateCode": "BPAZR7C5KMS4PBBZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hours"
+      }
+     },
+     "sku": "BPAZR7C5KMS4PBBZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateOperation",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEKS",
+    "servicename": "Amazon Elastic Container Service for Kubernetes",
+    "tiertype": "HAStandard",
+    "usagetype": "EU-AmazonEKS-Hours:perCluster"
+   },
+   "productFamily": "Compute",
+   "sku": "HYMNGN7MKVJ8Y4HA"
+  },
+  "terms": {
+   "OnDemand": {
+    "HYMNGN7MKVJ8Y4HA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HYMNGN7MKVJ8Y4HA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Amazon EKS cluster usage in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "HYMNGN7MKVJ8Y4HA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hours"
+      }
+     },
+     "sku": "HYMNGN7MKVJ8Y4HA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "ProvisionedControlPlaneUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEKS",
+    "servicename": "Amazon Elastic Container Service for Kubernetes",
+    "tiertype": "HAProvisioned8XL",
+    "usagetype": "EU-AmazonEKS-Hours:8XL-ProvisionedTier"
+   },
+   "productFamily": "Compute",
+   "sku": "MY28NAW9VMENH2AR"
+  },
+  "terms": {
+   "OnDemand": {
+    "MY28NAW9VMENH2AR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MY28NAW9VMENH2AR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$13.90 per Hour for 8XL Provisioned Tier in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "13.9000000000"
+       },
+       "rateCode": "MY28NAW9VMENH2AR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hours"
+      }
+     },
+     "sku": "MY28NAW9VMENH2AR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "ProvisionedControlPlaneUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEKS",
+    "servicename": "Amazon Elastic Container Service for Kubernetes",
+    "tiertype": "HAProvisionedXL",
+    "usagetype": "EU-AmazonEKS-Hours:XL-ProvisionedTier"
+   },
+   "productFamily": "Compute",
+   "sku": "YF9MHX76GE6JBF32"
+  },
+  "terms": {
+   "OnDemand": {
+    "YF9MHX76GE6JBF32.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YF9MHX76GE6JBF32.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.65 per Hour for XL Provisioned Tier in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.6500000000"
+       },
+       "rateCode": "YF9MHX76GE6JBF32.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hours"
+      }
+     },
+     "sku": "YF9MHX76GE6JBF32",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "ProvisionedControlPlaneUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEKS",
+    "servicename": "Amazon Elastic Container Service for Kubernetes",
+    "tiertype": "HAProvisioned4XL",
+    "usagetype": "EU-AmazonEKS-Hours:4XL-ProvisionedTier"
+   },
+   "productFamily": "Compute",
+   "sku": "YZ786HG67SPNUJP8"
+  },
+  "terms": {
+   "OnDemand": {
+    "YZ786HG67SPNUJP8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YZ786HG67SPNUJP8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$6.90 per Hour for 4XL Provisioned Tier in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "6.9000000000"
+       },
+       "rateCode": "YZ786HG67SPNUJP8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hours"
+      }
+     },
+     "sku": "YZ786HG67SPNUJP8",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

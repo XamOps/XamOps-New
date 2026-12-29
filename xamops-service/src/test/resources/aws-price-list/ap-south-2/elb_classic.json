@@ -1,0 +1,42 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "LoadBalancer hourly usage by Classic Load Balancer",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing",
+    "regionCode": "ap-south-2",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "APS5-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer",
+   "sku": "XKQ7JBNZN6WMVET2"
+  },
+  "terms": {
+   "OnDemand": {
+    "XKQ7JBNZN6WMVET2.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XKQ7JBNZN6WMVET2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD0.0266 per Hrs for LoadBalancerUsage:LoadBalancing in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0266000000"
+       },
+       "rateCode": "XKQ7JBNZN6WMVET2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "XKQ7JBNZN6WMVET2",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

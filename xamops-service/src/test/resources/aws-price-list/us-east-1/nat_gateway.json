@@ -1,0 +1,482 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - Transit Gateway",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayVPC",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "USE1-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "8N9XU5B545ZWESS9"
+  },
+  "terms": {
+   "OnDemand": {
+    "8N9XU5B545ZWESS9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8N9XU5B545ZWESS9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.045 per Regional NAT Gateway Hour (TransitGatewayVPC)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0450000000"
+       },
+       "rateCode": "8N9XU5B545ZWESS9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "8N9XU5B545ZWESS9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - TransitGatewayConnect",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayConnect",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "USE1-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "AJ7PN4UK76UV3XAA"
+  },
+  "terms": {
+   "OnDemand": {
+    "AJ7PN4UK76UV3XAA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "AJ7PN4UK76UV3XAA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.045 per Regional NAT Gateway Hour (TransitGatewayConnect)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0450000000"
+       },
+       "rateCode": "AJ7PN4UK76UV3XAA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "AJ7PN4UK76UV3XAA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - CloudWANConnect",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CloudWANConnect",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "USE1-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "D9JXD7X9S6AXJHJ5"
+  },
+  "terms": {
+   "OnDemand": {
+    "D9JXD7X9S6AXJHJ5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "D9JXD7X9S6AXJHJ5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.045 per Regional NAT Gateway Hour (CloudWANConnect)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0450000000"
+       },
+       "rateCode": "D9JXD7X9S6AXJHJ5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "D9JXD7X9S6AXJHJ5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - CloudWANS2SVPN",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CloudWANS2SVPN",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "USE1-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "DDS5UD2KCEWARJXX"
+  },
+  "terms": {
+   "OnDemand": {
+    "DDS5UD2KCEWARJXX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DDS5UD2KCEWARJXX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.045 per Regional NAT Gateway Hour (CloudWANS2SVPN)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0450000000"
+       },
+       "rateCode": "DDS5UD2KCEWARJXX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "DDS5UD2KCEWARJXX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - CloudWANDirectConnect",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CloudWANDirectConnect",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "USE1-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "GUKGGHXDJZFXH86R"
+  },
+  "terms": {
+   "OnDemand": {
+    "GUKGGHXDJZFXH86R.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GUKGGHXDJZFXH86R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.045 per Regional NAT Gateway Hour (CloudWANDirectConnect)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0450000000"
+       },
+       "rateCode": "GUKGGHXDJZFXH86R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "GUKGGHXDJZFXH86R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - TransitGatewayConcentratorVPN",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayConcentratorVPN",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "USE1-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "JSMB5K5HRBVZPHGK"
+  },
+  "terms": {
+   "OnDemand": {
+    "JSMB5K5HRBVZPHGK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JSMB5K5HRBVZPHGK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.045 per Regional NAT Gateway Hour (TransitGatewayConcentratorVPN)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0450000000"
+       },
+       "rateCode": "JSMB5K5HRBVZPHGK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JSMB5K5HRBVZPHGK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "RegionalNatGateway",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "KVHMMSJX774M3XRN"
+  },
+  "terms": {
+   "OnDemand": {
+    "KVHMMSJX774M3XRN.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KVHMMSJX774M3XRN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Hourly charge for Regional NAT Gateways",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0450000000"
+       },
+       "rateCode": "KVHMMSJX774M3XRN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "KVHMMSJX774M3XRN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for NAT Gateways",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "NatGateway",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "NatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "M2YSHUBETB3JX4M4"
+  },
+  "terms": {
+   "OnDemand": {
+    "M2YSHUBETB3JX4M4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M2YSHUBETB3JX4M4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.045 per NAT Gateway Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0450000000"
+       },
+       "rateCode": "M2YSHUBETB3JX4M4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "M2YSHUBETB3JX4M4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - TransitGatewayVPN",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayVPN",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "USE1-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "MG9UKTH7JGHQJSF2"
+  },
+  "terms": {
+   "OnDemand": {
+    "MG9UKTH7JGHQJSF2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MG9UKTH7JGHQJSF2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.045 per Regional NAT Gateway Hour (TransitGatewayVPN)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0450000000"
+       },
+       "rateCode": "MG9UKTH7JGHQJSF2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "MG9UKTH7JGHQJSF2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - TransitGatewayDirectConnect",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayDirectConnect",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "USE1-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "Q6GVKAN2FQ4T35JV"
+  },
+  "terms": {
+   "OnDemand": {
+    "Q6GVKAN2FQ4T35JV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Q6GVKAN2FQ4T35JV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.045 per Regional NAT Gateway Hour (TransitGatewayDirectConnect)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0450000000"
+       },
+       "rateCode": "Q6GVKAN2FQ4T35JV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "Q6GVKAN2FQ4T35JV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - TransitGatewayPeering",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayPeering",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "USE1-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "WGB6A7JEVPA77R3M"
+  },
+  "terms": {
+   "OnDemand": {
+    "WGB6A7JEVPA77R3M.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WGB6A7JEVPA77R3M.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.045 per Regional NAT Gateway Hour (TransitGatewayPeering)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0450000000"
+       },
+       "rateCode": "WGB6A7JEVPA77R3M.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "WGB6A7JEVPA77R3M",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - CloudWANVPC",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "CloudWANVPC",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "USE1-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "ZHT2UHCQCAVHUJ7J"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZHT2UHCQCAVHUJ7J.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZHT2UHCQCAVHUJ7J.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.045 per Regional NAT Gateway Hour (CloudWANVPC)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0450000000"
+       },
+       "rateCode": "ZHT2UHCQCAVHUJ7J.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ZHT2UHCQCAVHUJ7J",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]
