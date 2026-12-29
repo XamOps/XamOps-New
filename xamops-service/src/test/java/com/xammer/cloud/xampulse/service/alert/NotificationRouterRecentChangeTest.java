@@ -153,6 +153,7 @@ class NotificationRouterRecentChangeTest {
         verify(email).send(emailCfg, fired);
         verify(webhook, times(2)).send(webhookCfg, fired); // the rule's and the predefined send, both without a line
     }
+
     @Test
     void withChatAndOtherTargetsOnlyTheChatChannelsGetTheLine() throws Exception {
         when(lookup.lineFor(7L, "i-1", firedAt)).thenReturn(Optional.of(LINE));
@@ -165,6 +166,7 @@ class NotificationRouterRecentChangeTest {
         assertEquals(LINE, sent(slack).recentChange());
         assertEquals(LINE, sent(teams).recentChange());
     }
+
     @Test
     void aDedupedRepeatDoesNotAskForALine() {
         when(lookup.lineFor(any(), any(), any())).thenReturn(Optional.empty());

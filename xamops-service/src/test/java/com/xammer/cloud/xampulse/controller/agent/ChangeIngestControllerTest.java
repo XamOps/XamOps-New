@@ -149,6 +149,7 @@ class ChangeIngestControllerTest {
         }
         return out.toByteArray();
     }
+
     /** Posts through the real GzipRequestFilter, as the servlet container does for /api/v1/agent/**. */
     private ResponseEntity<?> postGzip(String body) throws Exception {
         MockHttpServletRequest r = new MockHttpServletRequest("POST", "/api/v1/agent/xampulse/changes");
@@ -162,6 +163,7 @@ class ChangeIngestControllerTest {
                 (req, resp) -> res.set(controller.post((HttpServletRequest) req)));
         return res.get();
     }
+
     @Test
     void aGzipBodyThatInflatesPast64KbIs413() throws Exception {
         String big = "{\"title\":\"t\",\"pad\":\"" + "x".repeat(70 * 1024) + "\"}";
@@ -171,6 +173,7 @@ class ChangeIngestControllerTest {
         assertThat(postGzip("{\"id\":\"run-gz\",\"title\":\"Deploy api\"}").getStatusCode().value()).isEqualTo(202);
         assertThat(rows).hasSize(1);
     }
+
     @Test
     void aDeclaredContentLengthOver64KbIs413() {
         MockHttpServletRequest r = new MockHttpServletRequest("POST", "/api/v1/agent/xampulse/changes") {

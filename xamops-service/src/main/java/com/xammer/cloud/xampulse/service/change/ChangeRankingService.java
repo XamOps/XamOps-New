@@ -133,6 +133,7 @@ public class ChangeRankingService {
         private final Map<String, Boolean> serviceOnHosts = new HashMap<>();
         private Set<String> asgNames;
         private Set<String> hostRegions;
+        private boolean hostRegionsFailed;
 
         Mapper(Long accountId, Set<String> hosts, QueryScope scope) {
             this.accountId = accountId;
@@ -160,8 +161,14 @@ public class ChangeRankingService {
             if (region.isBlank()) {
                 return new Placement("ACCOUNT_REGION", 0.3);
             }
-            if (hostRegions().contains(region)) {
+            Set<String> regions = hostRegions();
+            if (regions.contains(region)) {
                 return new Placement("REGION", 0.3);
+            }
+            if (regions.isEmpty() && !hostRegionsFailed) {
+                // No host region to compare with (no hosts, or none reported one): as placed as a change without a
+                // region, so a pipeline that sends its region does not rank lower. A failed lookup still falls to OTHER.
+                return new Placement("ACCOUNT_REGION", 0.3);
             }
             return Placement.OTHER;
         }
@@ -222,6 +229,7 @@ public class ChangeRankingService {
                     } catch (RuntimeException e) {
                         log.warn("XamPulse change placement: host region lookup failed: {}", e.getClass().getSimpleName());
                         hostRegions.clear();
+                        hostRegionsFailed = true;
                     }
                 }
             }

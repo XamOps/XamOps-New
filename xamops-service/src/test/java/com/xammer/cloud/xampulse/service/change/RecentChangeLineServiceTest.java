@@ -101,6 +101,7 @@ class RecentChangeLineServiceTest {
         assertThat(service.lineFor(7L, HOST, AT)).isEqualTo(Optional.empty());
         assertThat(service.lineFor(null, HOST, AT)).isEmpty();
     }
+
     @Test
     void aFailureBacksOffTheAccountBrieflyThenTriesAgain() {
         AtomicLong nanos = new AtomicLong();

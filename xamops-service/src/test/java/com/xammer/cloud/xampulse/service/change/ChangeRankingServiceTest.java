@@ -208,6 +208,33 @@ class ChangeRankingServiceTest {
     }
 
     @Test
+    void withoutHostRegionsARegionTaggedChangeIsPlacedLikeOneWithoutARegion() {
+        change("tagged", minutesBefore(12), "DEPLOY", "checkout", "us-east-1");
+        change("untagged", minutesBefore(12), "DEPLOY", "checkout", "");
+        // An account-wide incident: no hosts, so no host regions to compare with.
+        Map<String, RankedChange> noHosts = rankById(List.of());
+        assertThat(noHosts.get("tagged").scope()).isEqualTo("ACCOUNT_REGION");
+        assertThat(noHosts.get("tagged").colocation()).isEqualTo(0.3);
+        assertThat(noHosts.get("tagged").score()).isEqualTo(noHosts.get("untagged").score());
+        // A host whose agent reported no region: the same.
+        XpAgent noRegion = new XpAgent();
+        noRegion.setCloudAccountId(ACCOUNT);
+        noRegion.setInstanceId("i-2");
+        when(agents.findByCloudAccountId(ACCOUNT)).thenReturn(List.of(noRegion));
+        assertThat(rankById(List.of("i-2")).get("tagged").scope()).isEqualTo("ACCOUNT_REGION");
+    }
+
+    @Test
+    void aRegionTaggedDeployOnAnAccountWideIncidentReachesTheChatThreshold() {
+        // 12 min before, DEPLOY: 0.35 x 0.9 + 0.25 x 1.0 + 0.30 x 0.3 = 0.655 (0.565 if it were placed OTHER).
+        change("tagged", minutesBefore(12), "DEPLOY", "checkout", "us-east-1");
+        RankedChange r = rankById(List.of()).get("tagged");
+        assertThat(r.score()).isCloseTo(0.655, within(0.001)).isGreaterThanOrEqualTo(0.6);
+        assertThat(new RecentChangeLineService(svc, 0.6).lineFor(ACCOUNT, null, T))
+                .contains("Recent change: tagged (12 min before)");
+    }
+
+    @Test
     void atMostTenServicesAreLookedUp() {
         for (int i = 0; i < 14; i++) {
             change("c" + i, minutesBefore(5L * i), "DEPLOY", "svc" + i, "");
