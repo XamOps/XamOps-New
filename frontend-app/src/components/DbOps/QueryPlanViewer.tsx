@@ -42,19 +42,19 @@ function PlanNodeRow({ node, depth, parentTime }: {
         onClick={() => children.length > 0 && setOpen(o => !o)}
       >
         {children.length > 0
-          ? <i className={`fas fa-chevron-${open ? 'down' : 'right'} text-[9px] text-gray-400 mt-1 shrink-0`} />
+          ? <i className={`fas fa-chevron-${open ? 'down' : 'right'} text-xs text-gray-400 mt-1 shrink-0`} />
           : <span className="w-3 shrink-0" />}
         <div className="min-w-0 flex-1">
           <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">{nodeType}</span>
           <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-0.5">
             {actualTime > 0 && (
-              <span className={`text-[11px] ${timeColor}`}>
-                <i className="fas fa-clock text-[9px] mr-0.5" />{actualTime.toFixed(2)} ms
+              <span className={`text-xs ${timeColor}`}>
+                <i className="fas fa-clock text-xs mr-0.5" />{actualTime.toFixed(2)} ms
               </span>
             )}
             {actualRows != null && (
-              <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                <i className="fas fa-table-rows text-[9px] mr-0.5" />
+              <span className="text-xs text-gray-500 dark:text-gray-400">
+                <i className="fas fa-table-rows text-xs mr-0.5" />
                 {actualRows.toLocaleString()} rows
                 {planRows != null && planRows !== actualRows && (
                   <span className="ml-1 text-amber-500">(est {planRows.toLocaleString()})</span>
@@ -62,13 +62,13 @@ function PlanNodeRow({ node, depth, parentTime }: {
               </span>
             )}
             {rowsRemoved != null && rowsRemoved > 0 && (
-              <span className="text-[11px] text-orange-500 dark:text-orange-400">
-                <i className="fas fa-filter text-[9px] mr-0.5" />{rowsRemoved.toLocaleString()} filtered
+              <span className="text-xs text-orange-500 dark:text-orange-400">
+                <i className="fas fa-filter text-xs mr-0.5" />{rowsRemoved.toLocaleString()} filtered
               </span>
             )}
             {cacheHitPct != null && (
-              <span className={`text-[11px] ${cacheHitPct < 80 ? 'text-red-500' : 'text-gray-400'}`}>
-                <i className="fas fa-database text-[9px] mr-0.5" />{cacheHitPct}% cache
+              <span className={`text-xs ${cacheHitPct < 80 ? 'text-red-500' : 'text-gray-400'}`}>
+                <i className="fas fa-database text-xs mr-0.5" />{cacheHitPct}% cache
               </span>
             )}
           </div>
@@ -105,7 +105,7 @@ export function QueryPlanViewer({ planJson, engine, onClose }: {
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-700 shrink-0">
           <div>
             <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">Query Execution Plan</p>
-            <p className="text-[11px] text-gray-400 mt-0.5">{engine} · EXPLAIN (no execution)</p>
+            <p className="text-xs text-gray-400 mt-0.5">{engine} · EXPLAIN (no execution)</p>
           </div>
           <button
             onClick={onClose}
@@ -120,10 +120,10 @@ export function QueryPlanViewer({ planJson, engine, onClose }: {
           {!parsed && !parseError && <p className="text-sm text-gray-400">No plan data</p>}
         </div>
         <details className="border-t border-gray-100 dark:border-gray-700 shrink-0">
-          <summary className="px-5 py-3 text-[11px] text-gray-400 cursor-pointer hover:text-gray-600 select-none">
+          <summary className="px-5 py-3 text-xs text-gray-400 cursor-pointer hover:text-gray-600 select-none">
             Show raw JSON
           </summary>
-          <pre className="px-5 pb-4 text-[10px] text-gray-500 overflow-x-auto max-h-48 bg-gray-50 dark:bg-gray-800">
+          <pre className="px-5 pb-4 text-xs text-gray-500 overflow-x-auto max-h-48 bg-gray-50 dark:bg-gray-800">
             {JSON.stringify(JSON.parse(planJson || '{}'), null, 2)}
           </pre>
         </details>

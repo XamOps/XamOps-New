@@ -38,8 +38,21 @@ function fmtWhen(iso?: string) {
 
 // ── Verdict + short list (Overview and landing page) ───────────────────────────
 
-/** "Needs attention" / "Watch" / "Healthy" from the open fixes. */
-export function fixVerdict(open: Fix[]): { word: string; tone: 'red' | 'amber' | 'green'; detail: string } {
+export type VerdictTone = 'red' | 'amber' | 'green' | 'grey';
+
+/**
+ * "Needs attention" / "Watch" / "Healthy" from the open fixes. Pass `checked: false` for a
+ * database with no data to judge, and `loading: true` while its data is still arriving, so
+ * neither reads as an all-clear.
+ */
+export function fixVerdict(
+  open: Fix[],
+  state: { checked?: boolean; loading?: boolean } = {},
+): { word: string; tone: VerdictTone; detail: string } {
+  if (state.loading) return { word: 'Checking', tone: 'grey', detail: 'reading the latest data' };
+  if (state.checked === false && open.length === 0) {
+    return { word: 'No data', tone: 'grey', detail: 'no agent data or checks for this database yet' };
+  }
   const high = open.filter(f => f.impact === 'high').length;
   if (high > 0) return { word: 'Needs attention', tone: 'red', detail: `${high} high-impact finding${high > 1 ? 's' : ''} open` };
   if (open.some(f => f.impact === 'medium')) return { word: 'Watch', tone: 'amber', detail: `${open.length} finding${open.length > 1 ? 's' : ''} open, none high impact` };
@@ -47,10 +60,11 @@ export function fixVerdict(open: Fix[]): { word: string; tone: 'red' | 'amber' |
   return { word: 'Healthy', tone: 'green', detail: 'no open findings' };
 }
 
-const TONE: Record<'red' | 'amber' | 'green', { text: string; dot: string }> = {
+const TONE: Record<VerdictTone, { text: string; dot: string }> = {
   red: { text: 'text-red-700', dot: 'bg-red-600' },
   amber: { text: 'text-amber-700', dot: 'bg-amber-500' },
   green: { text: 'text-[#0b8f5a]', dot: 'bg-[#0b8f5a]' },
+  grey: { text: 'text-[rgba(0,0,0,0.6)]', dot: 'bg-[rgba(0,0,0,0.3)]' },
 };
 
 export function VerdictLine({ open }: { open: Fix[] }) {
@@ -85,7 +99,7 @@ export function TopFixes({
           {headerRight}
         </div>
         <div className="flex items-baseline gap-3">
-          {note && <span className="text-[11px] text-[rgba(0,0,0,0.45)]">{note}</span>}
+          {note && <span className="text-xs text-[rgba(0,0,0,0.55)]">{note}</span>}
           {onAll && fixes.length > 0 && (
             <button onClick={onAll} className="text-[12px] font-semibold text-[rgba(0,0,0,0.88)] hover:underline underline-offset-2">
               All {fixes.length} finding{fixes.length > 1 ? 's' : ''}
@@ -104,7 +118,7 @@ export function TopFixes({
                 <ImpactLabel impact={f.impact} />
                 <span className="min-w-0 flex flex-col gap-0.5">
                   <span className="text-[13px] font-semibold text-[rgba(0,0,0,0.88)] truncate">{f.title}</span>
-                  <span className="text-[12px] text-[rgba(0,0,0,0.5)] truncate">
+                  <span className="text-[12px] text-[rgba(0,0,0,0.55)] truncate">
                     {showInstance ? `${f.instanceId} · ${f.type} · ` : ''}{f.reason}
                   </span>
                 </span>
@@ -154,9 +168,9 @@ export function FixesTab({
       <div className="bg-white border border-[rgba(0,0,0,0.08)] rounded-xl grid grid-cols-2 lg:grid-cols-4 divide-x divide-[rgba(0,0,0,0.06)]">
         {kpis.map(k => (
           <div key={k.label} className="px-5 py-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[rgba(0,0,0,0.45)]">{k.label}</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[rgba(0,0,0,0.55)]">{k.label}</p>
             <p className={`text-[24px] leading-8 font-bold tabular-nums ${k.tone || 'text-[rgba(0,0,0,0.88)]'}`}>{k.value}</p>
-            <p className="text-[11px] text-[rgba(0,0,0,0.45)] truncate">{k.sub}</p>
+            <p className="text-xs text-[rgba(0,0,0,0.55)] truncate">{k.sub}</p>
           </div>
         ))}
       </div>
@@ -164,12 +178,12 @@ export function FixesTab({
         <div role="group" aria-label="Status" className="inline-flex gap-0.5 p-0.5 rounded-lg border border-[rgba(0,0,0,0.08)] bg-[rgba(0,0,0,0.02)]">
           {([['open', `Open (${open.length})`], ['closed', `Snoozed or done (${closed.length})`], ['all', 'All']] as [Filter, string][]).map(([k, l]) => (
             <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}
-              className={`px-3 py-1.5 rounded-md text-[12px] font-semibold transition-colors ${filter === k ? 'bg-white text-[rgba(0,0,0,0.88)] shadow-[0_0_0_1px_rgba(0,0,0,0.08)]' : 'text-[rgba(0,0,0,0.5)] hover:text-[rgba(0,0,0,0.75)]'}`}>
+              className={`px-3 py-1.5 rounded-md text-[12px] font-semibold transition-colors ${filter === k ? 'bg-white text-[rgba(0,0,0,0.88)] shadow-[0_0_0_1px_rgba(0,0,0,0.08)]' : 'text-[rgba(0,0,0,0.55)] hover:text-[rgba(0,0,0,0.75)]'}`}>
               {l}
             </button>
           ))}
         </div>
-        <p className="text-[11px] text-[rgba(0,0,0,0.45)]">{sourcesNote}</p>
+        <p className="text-xs text-[rgba(0,0,0,0.55)]">{sourcesNote}</p>
       </div>
       <div className="bg-white border border-[rgba(0,0,0,0.08)] rounded-xl overflow-x-auto">
         {rows.length === 0 ? (
@@ -181,7 +195,7 @@ export function FixesTab({
         ) : (
           <table className="w-full text-[13px] min-w-[760px]">
             <thead>
-              <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-[rgba(0,0,0,0.45)] bg-[rgba(0,0,0,0.02)] border-b border-[rgba(0,0,0,0.06)]">
+              <tr className="text-left text-xs font-semibold uppercase tracking-wider text-[rgba(0,0,0,0.55)] bg-[rgba(0,0,0,0.02)] border-b border-[rgba(0,0,0,0.06)]">
                 <th scope="col" className="px-4 py-2.5 w-[11%]">Impact</th>
                 <th scope="col" className="px-4 py-2.5 w-[12%]">Type</th>
                 <th scope="col" className="px-4 py-2.5">Finding</th>
@@ -198,10 +212,10 @@ export function FixesTab({
                     <button className="text-left font-semibold text-[rgba(0,0,0,0.88)] hover:underline underline-offset-2" onClick={e => { e.stopPropagation(); onSelect(fix.id); }}>
                       {fix.title}
                     </button>
-                    <p className="text-[12px] text-[rgba(0,0,0,0.5)] mt-0.5">{fix.reason}</p>
+                    <p className="text-[12px] text-[rgba(0,0,0,0.55)] mt-0.5">{fix.reason}</p>
                   </td>
                   <td className="px-4 py-3 align-top text-[12px] text-[rgba(0,0,0,0.6)]">{fix.gain}</td>
-                  <td className={`px-4 py-3 align-top text-[12px] font-semibold ${status === 'done' ? 'text-[#0b8f5a]' : status === 'snoozed' ? 'text-[rgba(0,0,0,0.45)]' : stillDetected ? 'text-amber-700' : 'text-[rgba(0,0,0,0.88)]'}`}>
+                  <td className={`px-4 py-3 align-top text-[12px] font-semibold ${status === 'done' ? 'text-[#0b8f5a]' : status === 'snoozed' ? 'text-[rgba(0,0,0,0.55)]' : stillDetected ? 'text-amber-700' : 'text-[rgba(0,0,0,0.88)]'}`}>
                     {stillDetected ? 'Still detected' : STATUS_LABEL[status]}
                   </td>
                 </tr>
@@ -279,7 +293,7 @@ function FixDetail({ fix, status, stillDetected, at, until, onBack, onSetStatus 
             <p className="text-[13px] leading-relaxed text-[rgba(0,0,0,0.75)]">{fix.why}</p>
             <table className="w-full text-[13px] border border-[rgba(0,0,0,0.06)] rounded-lg overflow-hidden">
               <thead>
-                <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-[rgba(0,0,0,0.45)] bg-[rgba(0,0,0,0.02)]">
+                <tr className="text-left text-xs font-semibold uppercase tracking-wider text-[rgba(0,0,0,0.55)] bg-[rgba(0,0,0,0.02)]">
                   <th scope="col" className="px-3 py-2 w-[40%]">Evidence</th>
                   <th scope="col" className="px-3 py-2">Value</th>
                 </tr>
@@ -328,7 +342,7 @@ function FixDetail({ fix, status, stillDetected, at, until, onBack, onSetStatus 
             <h4 className="text-[13px] font-semibold text-[rgba(0,0,0,0.88)]">Risk</h4>
             <p className="text-[13px] leading-relaxed text-[rgba(0,0,0,0.75)]">{fix.risk}</p>
           </section>
-          <p className="text-[11px] leading-relaxed text-[rgba(0,0,0,0.45)] px-1">
+          <p className="text-xs leading-relaxed text-[rgba(0,0,0,0.55)] px-1">
             Nothing runs on your database from XamOps{fix.command ? ': copy the command and run it in your own client' : ''}. Thresholds: vacuum once dead rows pass the autovacuum trigger (50 + 20% of live rows), slow statements from {FIX_THRESHOLDS.slowAvgSeconds * 1000} ms average, cache hit below {FIX_THRESHOLDS.cacheHitWarn * 100}%.
           </p>
         </div>

@@ -35,7 +35,7 @@ export default function HealthView({ accountId }: { accountId: string }) {
 
   if (status === 'loading') return <Centered>Loading health…</Centered>;
   if (status === 'no-access') {
-    return <Centered>You don’t have access to this database’s health view.</Centered>;
+    return <Centered>Health checks show query text, so only this XamOps account’s primary user can open them. Ask them to open this view, or to share the findings with you.</Centered>;
   }
   if (status === 'error' || !view) {
     return (
@@ -59,10 +59,10 @@ export default function HealthView({ accountId }: { accountId: string }) {
           <span className={`w-2.5 h-2.5 rounded-full ${statusDot(view.status)}`} />
           <span className="text-sm font-semibold text-[rgba(0,0,0,0.85)]">{statusLabel(view.status)}</span>
           {view.collectedAt && (
-            <span className="text-[11px] text-[rgba(0,0,0,0.45)]">as of {fmtTime(view.collectedAt)}</span>
+            <span className="text-xs text-[rgba(0,0,0,0.55)]">as of {fmtTime(view.collectedAt)}</span>
           )}
           {view.stale && (
-            <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-700">STALE</span>
+            <span className="px-1.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700">STALE</span>
           )}
         </div>
         {view.availableDsnAliases.length > 1 && (
@@ -140,8 +140,8 @@ function FindingCard({ f }: { f: ConsoleFinding }) {
         <span className={`w-2 h-2 rounded-full shrink-0 ${statusDot(f.severity)}`} />
         <span className="text-xs font-semibold text-[rgba(0,0,0,0.85)]">{f.title}</span>
       </div>
-      <div className="mt-1 text-[11px] text-[rgba(0,0,0,0.6)] leading-relaxed break-words">{f.evidence}</div>
-      <div className="mt-1 text-[11px] text-[rgba(0,0,0,0.45)]">{f.recommendation}</div>
+      <div className="mt-1 text-xs text-[rgba(0,0,0,0.6)] leading-relaxed break-words">{f.evidence}</div>
+      <div className="mt-1 text-xs text-[rgba(0,0,0,0.55)]">{f.recommendation}</div>
     </div>
   );
 }
@@ -149,25 +149,25 @@ function FindingCard({ f }: { f: ConsoleFinding }) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-[rgba(0,0,0,0.45)] mb-1.5">{title}</div>
+      <div className="text-xs font-semibold uppercase tracking-wide text-[rgba(0,0,0,0.55)] mb-1.5">{title}</div>
       {children}
     </div>
   );
 }
 
 function EmptyState({ children }: { children: React.ReactNode }) {
-  return <div className="text-xs text-[rgba(0,0,0,0.45)] border border-dashed border-[rgba(0,0,0,0.12)] rounded-md px-3 py-4 text-center">{children}</div>;
+  return <div className="text-xs text-[rgba(0,0,0,0.55)] border border-dashed border-[rgba(0,0,0,0.12)] rounded-md px-3 py-4 text-center">{children}</div>;
 }
 
 function Centered({ children }: { children: React.ReactNode }) {
-  return <div className="flex items-center justify-center py-16 text-sm text-[rgba(0,0,0,0.5)]">{children}</div>;
+  return <div className="flex items-center justify-center py-16 text-sm text-[rgba(0,0,0,0.55)]">{children}</div>;
 }
 
 function statusDot(sev: string): string {
   switch (sev) {
     case 'critical': return 'bg-red-500';
     case 'warning': return 'bg-amber-400';
-    case 'info': case 'collecting': return 'bg-sky-400';
+    case 'info': case 'collecting': return 'bg-[rgba(0,0,0,0.45)]';
     case 'ok': return 'bg-emerald-500';
     default: return 'bg-[rgba(0,0,0,0.25)]';
   }
@@ -183,7 +183,7 @@ function statusLabel(s: string): string {
   }
 }
 function lockDot(category: string): string {
-  return category === 'blocked' ? 'bg-red-500' : category === 'blocking' ? 'bg-amber-400' : 'bg-sky-400';
+  return category === 'blocked' ? 'bg-red-500' : category === 'blocking' ? 'bg-amber-400' : 'bg-[rgba(0,0,0,0.45)]';
 }
 function lockLabel(category: string): string {
   switch (category) {

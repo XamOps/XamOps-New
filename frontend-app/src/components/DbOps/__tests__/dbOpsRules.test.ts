@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  fmtDurationMs, fmtShare, indexDropCandidate, indexEnforcesConstraint, isHiddenStatement, queryGrade, vacuumGrade,
+  fmtDurationMs, fmtShare, indexDropCandidate, indexEnforcesConstraint, isHiddenStatement, queryGrade, timeZoneLabel, vacuumGrade,
 } from '../dbOpsRules';
 
 describe('human units (review P0 #8)', () => {
@@ -76,5 +76,19 @@ describe('statement severity from impact (review rule 5)', () => {
   it('recognises statements hidden by missing privileges', () => {
     expect(isHiddenStatement('<insufficient privilege>')).toBe(true);
     expect(isHiddenStatement('SELECT 1')).toBe(false);
+  });
+});
+
+describe('time zone label', () => {
+  const winter = new Date('2026-01-15T12:00:00Z');
+  it('names India time IST, not GMT+5:30', () => {
+    expect(timeZoneLabel('Asia/Kolkata', winter)).toBe('IST');
+    expect(timeZoneLabel('Asia/Calcutta', winter)).toBe('IST');
+  });
+  it('keeps the short name Intl already gives', () => {
+    expect(timeZoneLabel('America/New_York', winter)).toBe('EST');
+  });
+  it('falls back to the offset for zones it does not know', () => {
+    expect(timeZoneLabel('Asia/Kabul', winter)).toMatch(/^GMT\+4:30$/);
   });
 });
