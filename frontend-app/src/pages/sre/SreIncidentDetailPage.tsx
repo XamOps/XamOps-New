@@ -13,6 +13,7 @@ import { HostList, IncidentActions } from './SreActions';
 import { SreIncidentSignals } from './SreIncidentSignals';
 import { ageText, ec2StatusLines, investigationStatus, nextStep, parseEvidence, progressSteps, StepStatus } from './sreModel';
 import { FoldedTimeline } from './SreTimeline';
+import { SreRemediation } from './SreRemediation';
 import { SreIncidentKnowledge, useIncidentKnowledge } from './SreIncidentKnowledge';
 import { RESPOND_INCIDENTS_TITLE } from '../../constants/xampulseNav';
 
@@ -29,6 +30,7 @@ const TOOL_LABELS: Record<string, string> = {
   get_similar_incidents: 'Similar incidents',
   search_runbooks: 'Runbooks',
   get_ec2_status: 'EC2 status',
+  get_recent_changes: 'Recent changes',
 };
 
 /**
@@ -228,6 +230,7 @@ const SreIncidentDetailPage: React.FC = () => {
                 )}
               </div>
             )}
+            <SreRemediation report={inv?.report} />
 
             {inv?.report && (
               <details className="mt-3">
