@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { resolveDemoResponse } from './demoRouter';
 import { DEMO_MODE_KEY, DEMO_ROLE_KEY } from './demoConfig';
@@ -64,43 +65,47 @@ describe('Agent Observability rendered on the demo data', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('shows four agents with run counts, then opens an agent and a failed run', async () => {
+  const BASE = '/aiops/agent-observability';
+  const renderAt = (path: string) => render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes><Route path={`${BASE}/*`} element={<AgentObservabilityTab />} /></Routes>
+    </MemoryRouter>,
+  );
+
+  it('shows four agents, then opens a failed run on its timeline', async () => {
     const user = userEvent.setup();
-    render(<AgentObservabilityTab />);
+    renderAt(`${BASE}/workflows`);
     for (const agent of ['sre_agent_useast', 'finops_cost_advisor', 'ticket_triage_agent', 'security_posture_agent']) {
       expect(await screen.findByText(agent)).toBeInTheDocument();
     }
-    await user.click(await screen.findByRole('tab', { name: /Executions/ }));
+    await user.click(screen.getByRole('link', { name: 'Executions' }));
+    await user.selectOptions(await screen.findByLabelText('Time range'), 'all');
+    await user.selectOptions(screen.getByLabelText('Completion'), 'failed');
     const failed = (await screen.findAllByText('Failed'))
       .map(el => el.closest('tr'))
-      .find((tr): tr is HTMLTableRowElement => !!tr && within(tr).queryByText(/runtime error|errors?$/) !== null);
+      .find((tr): tr is HTMLTableRowElement => !!tr && within(tr).queryByText(/errors$/) !== null);
     expect(failed).toBeTruthy();
     await user.click(failed!);
-    expect(await screen.findByText('Timeline')).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Timeline' })).toBeInTheDocument();
   });
 
   it('shows the full detector catalogue, with a switched-off judge', async () => {
-    const user = userEvent.setup();
-    render(<AgentObservabilityTab />);
-    await screen.findByText('sre_agent_useast');
-    await user.click(await screen.findByRole('tab', { name: /Detectors/ }));
+    renderAt(`${BASE}/detectors`);
     const judge = (await screen.findByText('Customer Outcome Judge', { selector: 'p' })).closest('tr')!;
-    expect(within(judge).getByText('Off')).toBeInTheDocument();
+    expect(within(judge).getByText('Retired')).toBeInTheDocument();
     expect(within(judge.closest('table')!).getByText('Prompt repeats a block verbatim', { selector: 'p' })).toBeInTheDocument();
-    expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/full catalogue did not load/)).not.toBeInTheDocument();
   });
 
   it('shows issues in several fix states and a populated clustering view', async () => {
     const user = userEvent.setup();
-    render(<AgentObservabilityTab />);
-    await screen.findByText('sre_agent_useast');
-    await user.click(await screen.findByRole('tab', { name: /Issues/ }));
+    renderAt(`${BASE}/issues`);
     const table = (await screen.findByText('Step failed at runtime')).closest('table')!;
     expect(within(table).getByText('Ready')).toBeInTheDocument();
     expect(within(table).getAllByText('Needs your call').length).toBeGreaterThanOrEqual(1);
     expect(within(table).getAllByText('Learning').length).toBeGreaterThanOrEqual(1);
-    await user.click(await screen.findByRole('tab', { name: /Clustering/ }));
+    await user.click(screen.getByRole('link', { name: 'Clustering' }));
     expect(await screen.findByText('Incident investigation')).toBeInTheDocument();
-    expect(screen.queryByText('Kytte is still grouping your requests')).not.toBeInTheDocument();
+    expect(screen.queryByText('Grouping your requests')).not.toBeInTheDocument();
   });
 });

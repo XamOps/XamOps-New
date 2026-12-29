@@ -142,6 +142,8 @@ export interface KytteRule {
   suspended_until?: string | null;
   suspended_reason?: string | null;
   runs_on?: string | null;
+  decides_label?: string | null;
+  raises_label?: string | null;
   finding_why?: string | null;
   finding_fix?: string | null;
 }
@@ -289,4 +291,48 @@ export async function fetchClusters(view: KytteClusterView, window: KytteCluster
   if (status !== 200 || body == null) throw new Error(`clusters ${status}`);
   if (Array.isArray(body)) return body;
   return body.clusters ?? body.items ?? [];
+}
+
+/** A query value sent to Kytte; undefined, null and '' are left out. */
+export type KytteParam = string | number | boolean | null | undefined;
+
+/**
+ * Any other Kytte read the console needs, through the proxy's fixed list of read paths
+ * (KytteUpstream on xamops-service). `path` is Kytte's own, such as /v2/workflows/agents. Resolves
+ * to null when the proxy or Kytte does not answer 200, so every caller has a fallback.
+ */
+export async function kytteUpstream<T>(path: string, params: Record<string, KytteParam> = {}): Promise<T | null> {
+  const q = Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+    .join('&');
+  try {
+    const { status, body } = await getJson<T>(`/upstream${path}${q ? `?${q}` : ''}`);
+    return status === 200 ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * kytteUpstream as a hook. `path` null skips the call. Reloads when the path, the params or the
+ * account selection change. `data` is null while loading and when the read fails.
+ */
+export function useKytteUpstream<T>(path: string | null, params: Record<string, KytteParam> = {}) {
+  const selection = useSelectionKey();
+  const key = path ? `${path}?${JSON.stringify(params)}` : '';
+  const [state, setState] = useState<{ key: string; data: T | null; loading: boolean }>({ key: '', data: null, loading: !!path });
+  useEffect(() => {
+    if (!path) {
+      setState({ key, data: null, loading: false });
+      return;
+    }
+    let live = true;
+    setState(s => ({ key, data: s.key === key ? s.data : null, loading: true }));
+    kytteUpstream<T>(path, params).then(data => { if (live) setState({ key, data, loading: false }); });
+    return () => { live = false; };
+    // params are folded into key, so the object itself need not be stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, selection]);
+  return { data: state.key === key ? state.data : null, loading: state.loading };
 }
