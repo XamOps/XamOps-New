@@ -118,9 +118,10 @@ public class ChangeIngestTokenService {
         }
         Instant now = clock.instant();
         if (t.getLastUsedAt() == null || t.getLastUsedAt().plus(LAST_USED_EVERY).isBefore(now)) {
-            t.setLastUsedAt(now);
             try {
-                repo.save(t);
+                // A targeted update, not save(t): merging the entity read above would write its revoked_at = NULL
+                // over a revoke committed since.
+                repo.touchLastUsed(t.getId(), now);
             } catch (RuntimeException ignored) {
                 // The last-used time is informational: a failed update must not refuse a valid token.
             }

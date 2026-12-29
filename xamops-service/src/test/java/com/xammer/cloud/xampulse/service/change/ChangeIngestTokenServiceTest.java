@@ -27,6 +27,8 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ChangeIngestTokenServiceTest {
@@ -64,6 +66,16 @@ class ChangeIngestTokenServiceTest {
         when(repo.findByIdAndCloudAccountIdIn(anyLong(), anyCollection())).thenAnswer(inv -> {
             Collection<Long> in = inv.getArgument(1);
             return rows.stream().filter(t -> t.getId().equals(inv.getArgument(0)) && in.contains(t.getCloudAccountId())).findFirst();
+        });
+        when(repo.touchLastUsed(anyLong(), any())).thenAnswer(inv -> {
+            int n = 0;
+            for (XpChangeIngestToken t : rows) {
+                if (t.getId().equals(inv.getArgument(0)) && t.getRevokedAt() == null) {
+                    t.setLastUsedAt(inv.getArgument(1));
+                    n++;
+                }
+            }
+            return n;
         });
         CloudAccount a = new CloudAccount();
         a.setId(A);
@@ -159,5 +171,27 @@ class ChangeIngestTokenServiceTest {
         service = new ChangeIngestTokenService(repo, guard, Clock.fixed(NOW.plusSeconds(301), ZoneOffset.UTC));
         service.authenticate(created.token());
         assertThat(rows.get(0).getLastUsedAt()).isEqualTo(NOW.plusSeconds(301));
+    }
+    @Test
+    void aRevokeThatLandsDuringAuthenticationStaysRevoked() {
+        XpChangeToken created = service.create(user, A, "ci");
+        XpChangeIngestToken stored = rows.get(0);
+        // The lookup hands back a detached copy; the admin's revoke commits before the last-used update runs.
+        when(repo.findByTokenHashAndRevokedAtIsNull(anyString())).thenAnswer(inv -> {
+            XpChangeIngestToken copy = new XpChangeIngestToken();
+            copy.setId(stored.getId());
+            copy.setCloudAccountId(stored.getCloudAccountId());
+            copy.setName(stored.getName());
+            copy.setTokenHash(stored.getTokenHash());
+            copy.setTokenPrefix(stored.getTokenPrefix());
+            copy.setCreatedAt(stored.getCreatedAt());
+            service.revoke(user, stored.getId());
+            return Optional.of(copy);
+        });
+        service.authenticate(created.token());
+        assertThat(stored.getRevokedAt()).isEqualTo(NOW);
+        assertThat(stored.getLastUsedAt()).as("the update skips a revoked row").isNull();
+        verify(repo, times(2)).save(any()); // create and revoke; authenticate never merges the entity
+        assertThat(service.list(user, A)).isEmpty();
     }
 }
