@@ -1,0 +1,316 @@
+package com.xammer.cloud.xampulse.service.change;
+
+import com.xammer.cloud.xampulse.domain.XpAgent;
+import com.xammer.cloud.xampulse.domain.XpIncident;
+import com.xammer.cloud.xampulse.dto.ChangeEvent;
+import com.xammer.cloud.xampulse.repository.XpAgentRepository;
+import com.xammer.cloud.xampulse.repository.XpIncidentRepository;
+import com.xammer.cloud.xampulse.service.aws.Ec2FactsService;
+import com.xammer.cloud.xampulse.service.insight.TopologyService;
+import com.xammer.cloud.xampulse.service.insight.WhatChangedService;
+import com.xammer.cloud.xampulse.service.insight.WhatChangedService.Placement;
+import com.xammer.cloud.xampulse.service.insight.WhatChangedService.RankedChange;
+import com.xammer.cloud.xampulse.service.query.ClickHouseExecutor;
+import com.xammer.cloud.xampulse.service.query.QueryScope;
+import com.xammer.cloud.xampulse.service.query.QueryScopeFactory;
+import com.xammer.cloud.xampulse.service.query.Rows;
+import com.xammer.cloud.xampulse.service.query.TenantScopedQueryBuilder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * The stored changes around one incident of one account, ranked by {@link WhatChangedService#rankChanges}. This class
+ * places each change relative to the incident's hosts (same host, a service running on them, their Auto Scaling
+ * group, their region) and counts how often the same kind of change preceded an earlier incident of the account.
+ *
+ * <p>The account is only ever the argument, taken by the caller from a stored incident or a routed alert; every
+ * ClickHouse read is scoped to it through {@link QueryScopeFactory#forStoredIncident}. A lookup that fails only lowers
+ * the placement or the history factor: it never fails the ranking.
+ */
+@Service("xpChangeRankingService")
+@ConditionalOnProperty(name = "xampulse.enabled", havingValue = "true")
+public class ChangeRankingService {
+
+    private static final Logger log = LoggerFactory.getLogger(ChangeRankingService.class);
+    /** Most services looked up in the span data per ranking. */
+    static final int MAX_SERVICES = 10;
+    /** How far back earlier incidents count as history (the query range limit). */
+    static final Duration HISTORY = Duration.ofDays(30);
+    static final int HISTORY_INCIDENTS = 200;
+    private static final String ASG_ARN_PART = "autoScalingGroupName/";
+
+    /**
+     * The ranked changes for one incident.
+     *
+     * @param from       start of the window read (first alert minus the lookback)
+     * @param to         end of the window read (first alert plus 5 min, at most now)
+     * @param considered changes read in the window before ranking
+     */
+    public record IncidentChanges(Instant firstAlertAt, Instant from, Instant to, int considered, List<RankedChange> changes) {}
+
+    private final ChangeQueryService changes;
+    private final WhatChangedService ranker;
+    private final QueryScopeFactory scopes;
+    private final ClickHouseExecutor executor;
+    private final XpAgentRepository agents;
+    private final XpIncidentRepository incidents;
+    private final Duration lookback;
+    private final TenantScopedQueryBuilder builder = new TenantScopedQueryBuilder();
+    private TopologyService topology;
+
+    public ChangeRankingService(ChangeQueryService changes, WhatChangedService ranker, QueryScopeFactory scopes,
+                                ClickHouseExecutor executor, XpAgentRepository agents, XpIncidentRepository incidents,
+                                @Value("${xampulse.changes.lookback-minutes:120}") long lookbackMinutes) {
+        this.changes = changes;
+        this.ranker = ranker;
+        this.scopes = scopes;
+        this.executor = executor;
+        this.agents = agents;
+        this.incidents = incidents;
+        this.lookback = Duration.ofMinutes(Math.max(1, lookbackMinutes));
+    }
+
+    @Autowired(required = false)
+    public void setTopology(TopologyService topology) {
+        this.topology = topology;
+    }
+
+    public Duration lookback() {
+        return lookback;
+    }
+
+    /**
+     * Ranks the account's changes from {@code firstAlertAt - lookback} to {@code firstAlertAt + 5 min} (at most now).
+     * Changes without a host are read too, so account-wide changes can be listed.
+     *
+     * @param hosts             the incident's instance ids (may be empty)
+     * @param excludeIncidentId the incident being explained, never counted as its own history (may be null)
+     */
+    public IncidentChanges rankForAccount(Long accountId, List<String> hosts, Instant firstAlertAt, Instant now,
+                                          Long excludeIncidentId, int limit) {
+        Instant from = firstAlertAt.minus(lookback);
+        Instant to = firstAlertAt.plus(WhatChangedService.AFTER_FIRST_ALERT);
+        if (now != null && now.isBefore(to)) {
+            to = now;
+        }
+        if (to.isBefore(from.plusSeconds(60))) {
+            to = from.plusSeconds(60);
+        }
+        QueryScope scope = scopes.forStoredIncident(accountId, from, to, List.of());
+        List<ChangeEvent> candidates = changes.changesInScope(scope, ChangeQueryService.MAX_CHANGES);
+        Set<String> hostSet = new LinkedHashSet<>();
+        if (hosts != null) {
+            hosts.stream().filter(h -> h != null && !h.isBlank()).forEach(hostSet::add);
+        }
+        Mapper mapper = new Mapper(accountId, hostSet, scope);
+        History history = new History(accountId, firstAlertAt, excludeIncidentId, candidates);
+        List<RankedChange> ranked = ranker.rankChanges(firstAlertAt, lookback, candidates, mapper::place, history::factor, limit);
+        return new IncidentChanges(firstAlertAt, from, to, candidates.size(), ranked);
+    }
+
+    /** Places changes for one ranking; each lookup runs at most once and a failed one counts as no match. */
+    private final class Mapper {
+        private final Long accountId;
+        private final Set<String> hosts;
+        private final QueryScope scope;
+        private final Map<String, Boolean> serviceOnHosts = new HashMap<>();
+        private Set<String> asgNames;
+        private Set<String> hostRegions;
+
+        Mapper(Long accountId, Set<String> hosts, QueryScope scope) {
+            this.accountId = accountId;
+            this.hosts = hosts;
+            this.scope = scope;
+        }
+
+        Placement place(ChangeEvent c) {
+            if (!hosts.isEmpty()) {
+                if (c.resources().stream().anyMatch(hosts::contains)) {
+                    return new Placement("HOST", 1.0);
+                }
+                if (c.service() != null && !c.service().isBlank() && serviceRunsOnHosts(c.service())) {
+                    return new Placement("SERVICE", 0.85);
+                }
+                Set<String> asgs = asgNames();
+                if (!asgs.isEmpty() && c.resources().stream().anyMatch(r -> inGroup(r, asgs))) {
+                    return new Placement("TIER", 0.7);
+                }
+            }
+            if ("IAM".equals(c.category())) {
+                return new Placement("ACCOUNT", 0.2);
+            }
+            String region = c.region() == null ? "" : c.region();
+            if (region.isBlank()) {
+                return new Placement("ACCOUNT_REGION", 0.3);
+            }
+            if (hostRegions().contains(region)) {
+                return new Placement("REGION", 0.3);
+            }
+            return Placement.OTHER;
+        }
+
+        private boolean serviceRunsOnHosts(String service) {
+            Boolean known = serviceOnHosts.get(service);
+            if (known != null) {
+                return known;
+            }
+            if (serviceOnHosts.size() >= MAX_SERVICES) {
+                return false;
+            }
+            boolean on = false;
+            try {
+                for (Map<String, Object> row : executor.query(builder.apmServicePlaces(scope, service))) {
+                    if (hosts.contains(Rows.s(row, "instance_id"))) {
+                        on = true;
+                        break;
+                    }
+                }
+            } catch (RuntimeException e) {
+                log.warn("XamPulse change placement: service lookup failed: {}", e.getClass().getSimpleName());
+            }
+            serviceOnHosts.put(service, on);
+            return on;
+        }
+
+        private Set<String> asgNames() {
+            if (asgNames == null) {
+                asgNames = new HashSet<>();
+                if (topology != null) {
+                    try {
+                        for (Ec2FactsService.PeerKey k : topology.keys(accountId, hosts).values()) {
+                            if (k != null && k.autoScalingGroup() != null && !k.autoScalingGroup().isBlank()) {
+                                asgNames.add(k.autoScalingGroup());
+                            }
+                        }
+                    } catch (RuntimeException e) {
+                        log.warn("XamPulse change placement: Auto Scaling group lookup failed: {}", e.getClass().getSimpleName());
+                        asgNames.clear();
+                    }
+                }
+            }
+            return asgNames;
+        }
+
+        private Set<String> hostRegions() {
+            if (hostRegions == null) {
+                hostRegions = new HashSet<>();
+                if (!hosts.isEmpty()) {
+                    try {
+                        for (XpAgent a : agents.findByCloudAccountId(accountId)) {
+                            if (accountId.equals(a.getCloudAccountId()) && hosts.contains(a.getInstanceId())
+                                    && a.getRegion() != null && !a.getRegion().isBlank()) {
+                                hostRegions.add(a.getRegion());
+                            }
+                        }
+                    } catch (RuntimeException e) {
+                        log.warn("XamPulse change placement: host region lookup failed: {}", e.getClass().getSimpleName());
+                        hostRegions.clear();
+                    }
+                }
+            }
+            return hostRegions;
+        }
+    }
+
+    private static boolean inGroup(String resource, Set<String> asgNames) {
+        for (String name : asgNames) {
+            if (resource.equals(name) || resource.endsWith(ASG_ARN_PART + name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * How often a change like this one (same category, and the same service or a shared resource) was followed within
+     * the lookback by an earlier incident of the same account in the last 30 days: {@code min(1, count/3)}. Loaded once
+     * per ranking, on first use; any failure gives 0.
+     */
+    private final class History {
+        private final Long accountId;
+        private final Instant firstAlertAt;
+        private final Long excludeIncidentId;
+        private final List<ChangeEvent> candidates;
+        private List<Instant> priorOpenedAt;
+        private List<ChangeQueryService.HistoryChange> stored;
+
+        History(Long accountId, Instant firstAlertAt, Long excludeIncidentId, List<ChangeEvent> candidates) {
+            this.accountId = accountId;
+            this.firstAlertAt = firstAlertAt;
+            this.excludeIncidentId = excludeIncidentId;
+            this.candidates = candidates;
+        }
+
+        double factor(ChangeEvent c) {
+            try {
+                load();
+                if (priorOpenedAt.isEmpty() || stored.isEmpty()) {
+                    return 0.0;
+                }
+                int count = 0;
+                for (Instant opened : priorOpenedAt) {
+                    if (stored.stream().anyMatch(h -> alike(c, h) && !opened.isBefore(h.ts()) && !opened.isAfter(h.ts().plus(lookback)))) {
+                        count++;
+                    }
+                }
+                return Math.min(1.0, count / 3.0);
+            } catch (RuntimeException e) {
+                log.warn("XamPulse change history failed: {}", e.getClass().getSimpleName());
+                return 0.0;
+            }
+        }
+
+        private void load() {
+            if (priorOpenedAt != null) {
+                return;
+            }
+            priorOpenedAt = List.of();
+            stored = List.of();
+            Instant since = firstAlertAt.minus(HISTORY);
+            List<Instant> opened = new ArrayList<>();
+            for (XpIncident i : incidents.findByCloudAccountIdIn(List.of(accountId),
+                    PageRequest.of(0, HISTORY_INCIDENTS, Sort.by(Sort.Direction.DESC, "openedAt"))).getContent()) {
+                if (accountId.equals(i.getCloudAccountId()) && !Objects.equals(i.getId(), excludeIncidentId)
+                        && i.getOpenedAt() != null && i.getOpenedAt().isAfter(since) && i.getOpenedAt().isBefore(firstAlertAt)) {
+                    opened.add(i.getOpenedAt());
+                }
+            }
+            if (opened.isEmpty()) {
+                return;
+            }
+            Set<String> categories = new LinkedHashSet<>();
+            candidates.forEach(c -> categories.add(c.category()));
+            QueryScope scope = scopes.forStoredIncident(accountId, since, firstAlertAt, List.of());
+            List<ChangeQueryService.HistoryChange> rows = changes.history(scope, categories);
+            stored = rows;
+            priorOpenedAt = List.copyOf(opened);
+        }
+
+        private static boolean alike(ChangeEvent c, ChangeQueryService.HistoryChange h) {
+            if (h.changeId().equals(c.changeId()) || !h.category().equals(c.category())) {
+                return false;
+            }
+            if (c.service() != null && !c.service().isBlank() && c.service().equals(h.service())) {
+                return true;
+            }
+            return !c.resources().isEmpty() && h.resources().stream().anyMatch(c.resources()::contains);
+        }
+    }
+}

@@ -19,7 +19,9 @@ class ChangeBeansContextTest {
             "xpChangeIngestRateLimiter", ChangeIngestRateLimiter.class,
             "xpChangeIngestService", ChangeIngestService.class,
             "xpChangeIngestController", XamPulseChangeIngestController.class,
-            "xpChangeTokensController", XamPulseChangeTokensController.class);
+            "xpChangeTokensController", XamPulseChangeTokensController.class,
+            "xpChangeQueryService", ChangeQueryService.class,
+            "xpChangeRankingService", ChangeRankingService.class);
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(BEANS.values().toArray(Class<?>[]::new));
 

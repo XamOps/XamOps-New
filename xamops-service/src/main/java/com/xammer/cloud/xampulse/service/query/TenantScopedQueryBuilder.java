@@ -528,6 +528,35 @@ public final class TenantScopedQueryBuilder {
         return q.build(scope);
     }
 
+    // ------------------------------------------------- deploys and configuration changes (xp_changes)
+
+    /**
+     * Stored changes in the range, newest first. FINAL plus LIMIT 1 BY change_id keep one row per change when a
+     * pipeline posted the same change again (a status update). Resources come back newline-joined in resources_txt.
+     * At most 500.
+     */
+    public ScopedSql changes(QueryScope scope, int limit) {
+        Q q = start("SELECT change_id, toUnixTimestamp64Milli(ts) AS ts_ms, source, category, status, title, service, "
+                + "environment, version, commit_sha, repo, actor, region, arrayStringConcat(resources, '\\n') AS resources_txt, "
+                + "url, detail FROM xp_changes FINAL", scope);
+        q.add(" AND ts >= fromUnixTimestamp64Milli(?) AND ts < fromUnixTimestamp64Milli(?)",
+                scope.from().toEpochMilli(), scope.to().toEpochMilli());
+        inList(q, "region", scope.regions());
+        q.add(" ORDER BY ts DESC LIMIT 1 BY change_id LIMIT ?", Math.max(1, Math.min(limit, 500)));
+        return q.build(scope);
+    }
+
+    /** The few columns change ranking compares with earlier incidents, for the given categories. At most 2000. */
+    public ScopedSql changeHistory(QueryScope scope, Collection<String> categories, int limit) {
+        Q q = start("SELECT change_id, toUnixTimestamp64Milli(ts) AS ts_ms, category, service, "
+                + "arrayStringConcat(resources, '\\n') AS resources_txt FROM xp_changes FINAL", scope);
+        q.add(" AND ts >= fromUnixTimestamp64Milli(?) AND ts < fromUnixTimestamp64Milli(?)",
+                scope.from().toEpochMilli(), scope.to().toEpochMilli());
+        inList(q, "category", categories == null ? List.of() : new ArrayList<>(categories));
+        q.add(" ORDER BY ts DESC LIMIT 1 BY change_id LIMIT ?", Math.max(1, Math.min(limit, 2000)));
+        return q.build(scope);
+    }
+
     public ScopedSql usageByDay(QueryScope scope) {
         Q q = start("SELECT toString(toDate(minute)) AS d, sum(bytes) AS b, sum(rows) AS r FROM xp_log_volume_1m", scope);
         q.add(" AND minute >= toDateTime(?, 'UTC') AND minute < toDateTime(?, 'UTC')",
