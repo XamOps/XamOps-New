@@ -101,6 +101,7 @@ class AsConnectionServiceTest {
     final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     final MovableClock clock = new MovableClock();
     final AsRoleMissingExit roleExit = mock(AsRoleMissingExit.class);
+    final AsControlGapRecorder gapRecorder = mock(AsControlGapRecorder.class);
     final ClientUserDetails user = mock(ClientUserDetails.class);
     AwsEventProperties eventProps = new AwsEventProperties(false, true,
             "https://sqs.ap-south-1.amazonaws.com/982534352845/xamops-autospotting-events-uat.fifo", false);
@@ -173,7 +174,7 @@ class AsConnectionServiceTest {
     private void build(AsConnectionProperties properties) {
         service = new AsConnectionService(repo, properties, sts, new AsStackLookup(views), views, reader, resolver,
                 factory, provider, coverage, eventProps, authorization, guard, audit,
-                new AuditRedactor(new com.fasterxml.jackson.databind.ObjectMapper()), events, tm(), roleExit, clock);
+                new AuditRedactor(new com.fasterxml.jackson.databind.ObjectMapper()), events, tm(), roleExit, gapRecorder, clock);
     }
 
     private static PlatformTransactionManager tm() {
@@ -457,6 +458,29 @@ class AsConnectionServiceTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.disconnect(account, user, "gone", true))
                 .isInstanceOf(AutoSpottingApiException.class);
         assertThat(rows.get(5L).getState()).isEqualTo("ROLE_MISSING");
+    }
+    @Test
+    void theControlGapFollowsEveryStateChangeOfTheConnection() {
+        connected();
+        org.mockito.Mockito.clearInvocations(gapRecorder);
+        assumeDenied();
+        for (int i = 0; i < 3; i++) {
+            clock.advance(Duration.ofMinutes(15));
+            service.verify(account, user);
+        }
+        org.mockito.ArgumentCaptor<FeatureConnection> seen = org.mockito.ArgumentCaptor.forClass(FeatureConnection.class);
+        verify(gapRecorder, org.mockito.Mockito.atLeast(3)).sync(seen.capture(), any());
+        assertThat(seen.getValue().getState()).isEqualTo("ROLE_MISSING");
+        service.disconnect(account, user, "gone", true);
+        verify(gapRecorder, org.mockito.Mockito.atLeast(4)).sync(any(), any());
+    }
+    @Test
+    void deletingTheAccountClosesTheOpenGapBeforeTheRowGoes() {
+        connected();
+        service.onAccountDeleted(5L, AWS_ID);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(gapRecorder, repo);
+        order.verify(gapRecorder).closeOnDeletion(org.mockito.ArgumentMatchers.eq(5L), anyString(), any());
+        order.verify(repo).deleteByCloudAccountId(5L);
     }
     @Test
     void d9QuickCreateOnRoleMissingKeepsTheStoredStackName() {
