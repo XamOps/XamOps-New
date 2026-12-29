@@ -1,5 +1,7 @@
 package com.xammer.cloud.xampulse.service.alert;
+import com.xammer.cloud.xampulse.domain.XpAccountConfig;
 import com.xammer.cloud.xampulse.domain.XpAgent;
+import com.xammer.cloud.xampulse.repository.XpAccountConfigRepository;
 import com.xammer.cloud.xampulse.repository.XpAgentRepository;
 import com.xammer.cloud.xampulse.service.query.Cgroups;
 import com.xammer.cloud.xampulse.service.query.ClickHouseExecutor;
@@ -16,9 +18,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -39,7 +43,8 @@ import java.util.function.Function;
  * <p>A process (host + cgroup + executable) is busy in a minute at 0.80 of a core or more (0.80 of the whole host when
  * its cores are unknown); sustained when busy in 13 of the last 15 complete minutes, one of the newest 2 among them. The
  * host is hit when a sustained process is on the miner list (R1), or overlaps a pool-port connection in 10 of the 15
- * minutes (R2), or a pool lookup in 10 of them, with the process new on the host or started within 10 minutes of the lookup
+ * minutes (R2: only a connection the agent ties to that process, or one it ties to no process while the process is new on
+ * the host), or a pool lookup in 10 of them, with the process new on the host or started within 10 minutes of the lookup
  * (R3). High CPU alone, a pool port or lookup alone, and pool ports to private addresses never fire. Everything is read
  * from stored data each minute, so a backend restart loses nothing but the first-seen time. A host whose agent is not
  * ACTIVE, is gone, or whose process data is older than 3 minutes is never judged.
@@ -60,10 +65,17 @@ public class CryptoMiningSignals {
     static final int COMBINED_MINUTES = 10;
     static final Duration LOOKUP_FOR = Duration.ofHours(6);
     static final Duration LOOKUP_BEFORE_RUN = Duration.ofMinutes(10);
-    /** Established: samples in 24 distinct hours between 7 days and 24 hours ago. */
+    /**
+     * Established: samples in 24 distinct hours between 7 days and 24 hours ago (144 hours). A tenant that keeps raw points
+     * for less than 7 days has less of that window, so it needs the same share of what it keeps (see {@link #establishedHours}).
+     */
     static final Duration HISTORY_FROM = Duration.ofDays(7);
     static final Duration HISTORY_UNTIL = Duration.ofHours(24);
     static final int ESTABLISHED_HOURS = 24;
+    /** Raw-point retention when the account has no settings row, and its bounds (as the ingest gateway stamps retain_days). */
+    static final int DEFAULT_RETAIN_DAYS = 14;
+    static final int MIN_RETAIN_DAYS = 3;
+    static final int MAX_RETAIN_DAYS = 30;
     static final Duration HISTORY_CACHE = Duration.ofHours(1);
     static final int HISTORY_NAMES = 50;
     /** A miner-named process or a pool connection seen this recently keeps the host from being healthy. */
@@ -71,6 +83,10 @@ public class CryptoMiningSignals {
     static final Duration CORES_FOR = Duration.ofMinutes(10);
     static final long FRESH_SEC = HostAppSignals.FRESH_SEC;
     static final int MAX_HOSTS = HostAppSignals.MAX_HOSTS;
+    /** Hosts per process CPU read, each with its own floor. */
+    static final int CPU_HOST_BATCH = TenantScopedQueryBuilder.PROCESS_CPU_MINUTES_HOSTS;
+    /** Extra process CPU reads a minute may spend narrowing reads that hit their row cap down to the host that filled it. */
+    static final int MAX_CPU_REREADS = 30;
     /** Systemd units that run short jobs: a process in one is never established. */
     static final Set<String> SHORT_RUN_UNITS = Set.of("cron.service", "crond.service", "atd.service");
     /** Supporting evidence: CPU 30 points busier than 24 hours ago with requests not above 1.2 times theirs. */
@@ -87,8 +103,11 @@ public class CryptoMiningSignals {
             return instanceId + "\u0000" + cg + "\u0000" + name;
         }
     }
-    /** An outbound connection series to a public address on a pool port: its port, local process (may be empty) and minutes. */
-    record Conn(int port, String process, TreeSet<Long> minutes) {}
+    /**
+     * An outbound connection series to a public address on a pool port: its port, local process and Docker container name
+     * (each may be empty) and minutes.
+     */
+    record Conn(int port, String process, String container, TreeSet<Long> minutes) {}
     /** A pool name the host looked up, and the minute (epoch seconds) of its latest lookup. */
     record Lookup(String name, long minute) {}
     /** A host's hit (text without the first-seen time). */
@@ -100,8 +119,11 @@ public class CryptoMiningSignals {
     /** What was read about one host. */
     private record HostView(int cores, Map<Identity, TreeMap<Long, Double>> busy, List<Conn> conns, List<Lookup> lookups, boolean minerSampled) {}
     private record CachedHours(Instant at, long hours) {}
+    /** The process CPU rows read and the hosts whose rows were cut at the row cap (no healthy entry for those). */
+    record CpuRead(List<Map<String, Object>> rows, Set<String> cut) {}
     private final ClickHouseExecutor executor;
     private final XpAgentRepository agents;
+    private final XpAccountConfigRepository configs;
     private final Clock clock;
     private final TenantScopedQueryBuilder builder = new TenantScopedQueryBuilder();
     /** Per account: when each host's hit was first seen in a row (its sourceAt). */
@@ -109,12 +131,13 @@ public class CryptoMiningSignals {
     /** Per account: each process identity's distinct hours of the history window. */
     private final Map<Long, Map<String, CachedHours>> history = new ConcurrentHashMap<>();
     @Autowired
-    public CryptoMiningSignals(ClickHouseExecutor executor, XpAgentRepository agents) {
-        this(executor, agents, Clock.systemUTC());
+    public CryptoMiningSignals(ClickHouseExecutor executor, XpAgentRepository agents, XpAccountConfigRepository configs) {
+        this(executor, agents, configs, Clock.systemUTC());
     }
-    CryptoMiningSignals(ClickHouseExecutor executor, XpAgentRepository agents, Clock clock) {
+    CryptoMiningSignals(ClickHouseExecutor executor, XpAgentRepository agents, XpAccountConfigRepository configs, Clock clock) {
         this.executor = executor;
         this.agents = agents;
+        this.configs = configs;
         this.clock = clock;
     }
     /**
@@ -135,9 +158,8 @@ public class CryptoMiningSignals {
             List<Map<String, Object>> fresh = executor.query(builder.processHostScrapes(scope(accountId, now.minus(RECENT), now, hosts)));
             List<Map<String, Object>> cores = executor.query(builder.latestMetrics(scope(accountId, now.minus(CORES_FOR), now, hosts),
                     now.minus(CORES_FOR).getEpochSecond(), List.of(CORE_METRIC)));
-            int maxCores = Math.max(1, cores(cores).values().stream().mapToInt(Integer::intValue).max().orElse(1));
-            List<Map<String, Object>> cpu = executor.query(builder.processCpuMinutes(scope(accountId, t.minus(RUN_READ), t, hosts),
-                    CORE_BAR / maxCores, TenantScopedQueryBuilder.PROCESS_CPU_MINUTES_LIMIT));
+            CpuRead cpuRead = cpuMinutes(accountId, t, hosts, cores(cores));
+            List<Map<String, Object>> cpu = cpuRead.rows();
             List<Map<String, Object>> miners = executor.query(builder.processNamesMatching(scope(accountId, now.minus(RECENT), now, hosts),
                     CryptoMiningCatalog.MINER_REGEX));
             List<Map<String, Object>> conns = executor.query(builder.poolConnectionMinutes(
@@ -145,7 +167,7 @@ public class CryptoMiningSignals {
             List<Map<String, Object>> lookups = executor.query(builder.poolDnsLookups(scope(accountId, now.minus(LOOKUP_FOR), now, hosts),
                     CryptoMiningCatalog.POOL_DOMAIN_SUFFIXES));
             Map<String, Long> hours = history(accountId, now, candidates(hosts, cores, cpu, miners, conns, lookups, now));
-            judgement = judge(hosts, fresh, cores, cpu, miners, conns, lookups, hours, now);
+            judgement = judge(hosts, fresh, cores, cpu, miners, conns, lookups, hours, cpuRead.cut(), establishedHours(retainDays(accountId)), now);
         } catch (RuntimeException e) {
             log.warn("XamPulse predefined {} failed for account {}: {}", KEY, accountId, e.getClass().getSimpleName());
             return new AppSignals.Reading(List.of(), Map.of(), Set.of());
@@ -180,6 +202,84 @@ public class CryptoMiningSignals {
         }
         Collections.sort(out);
         return out.size() > MAX_HOSTS ? out.subList(0, MAX_HOSTS) : out;
+    }
+    /**
+     * The last hour's process CPU minutes, read in batches of up to 50 hosts with each host's own floor (0.80 of a core:
+     * 0.80 / its cores, or 0.80 of the host when its cores are unknown), so one host's size never lowers another's bar. A
+     * read that hits its row cap keeps the hosts it read in full; the host it was cut in and the hosts after it are read
+     * again, that host on its own. A host that fills the cap on its own, or that could not be read again within the extra
+     * reads of this minute, is cut: its hits from what was read still count, but it gets no healthy entry.
+     */
+    private CpuRead cpuMinutes(Long accountId, Instant t, List<String> hosts, Map<String, Integer> cores) {
+        int limit = TenantScopedQueryBuilder.PROCESS_CPU_MINUTES_LIMIT;
+        List<Map<String, Object>> rows = new ArrayList<>();
+        Set<String> cut = new HashSet<>();
+        Deque<List<String>> batches = new ArrayDeque<>();
+        for (int i = 0; i < hosts.size(); i += CPU_HOST_BATCH) {
+            batches.add(hosts.subList(i, Math.min(hosts.size(), i + CPU_HOST_BATCH)));
+        }
+        int rereads = 0;
+        while (!batches.isEmpty()) {
+            List<String> batch = batches.poll();
+            Map<String, Double> floors = new LinkedHashMap<>();
+            for (String host : batch) {
+                floors.put(host, CORE_BAR / Math.max(1, cores.getOrDefault(host, 0)));
+            }
+            List<Map<String, Object>> part = executor.query(builder.processCpuMinutes(scope(accountId, t.minus(RUN_READ), t, batch), floors, limit));
+            if (part.size() < limit) {
+                rows.addAll(part);
+                continue;
+            }
+            // Rows come ordered by host: every host before the last row's host was read in full.
+            String last = Rows.s(part.get(part.size() - 1), "instance_id");
+            Set<String> complete = new HashSet<>();
+            for (Map<String, Object> r : part) {
+                complete.add(Rows.s(r, "instance_id"));
+            }
+            complete.remove(last);
+            List<String> rest = batch.stream().filter(h -> !complete.contains(h) && !h.equals(last)).toList();
+            boolean again = batch.size() > 1 && rereads + (rest.isEmpty() ? 1 : 2) <= MAX_CPU_REREADS;
+            for (Map<String, Object> r : part) {
+                if (complete.contains(Rows.s(r, "instance_id")) || !again) {
+                    rows.add(r);
+                }
+            }
+            if (!again) {
+                cut.addAll(batch.stream().filter(h -> !complete.contains(h)).toList());
+                continue;
+            }
+            if (!rest.isEmpty()) {
+                batches.addFirst(rest);
+                rereads++;
+            }
+            if (batch.contains(last)) {
+                batches.addFirst(List.of(last));
+                rereads++;
+            }
+        }
+        return new CpuRead(rows, cut);
+    }
+    /** The account's raw-point retention in days, as the ingest gateway stamps it (its hot days, 3 to 30, default 14). */
+    private int retainDays(Long accountId) {
+        int days = configs == null ? DEFAULT_RETAIN_DAYS
+                : configs.findByCloudAccountId(accountId).map(XpAccountConfig::getHotDays).orElse(DEFAULT_RETAIN_DAYS);
+        return Math.max(MIN_RETAIN_DAYS, Math.min(days, MAX_RETAIN_DAYS));
+    }
+    /**
+     * The distinct history hours a process needs to be established, for a tenant keeping raw points {@code retainDays} days:
+     * 24 of the 144 hours between 7 days and 24 hours ago, or the same share (one in six, rounded up) of the part of that
+     * window the tenant keeps (3 days: 8 of 48 hours). Being established only ever keeps R2 (a connection with no process)
+     * and R3 from firing, so this never asks for more than 24 hours and never adds an alert; without the scaling a short
+     * retention would leave nothing established and loosen those rules. With no history kept at all (under 2 days) it is 0:
+     * the cgroup alone decides.
+     */
+    static int establishedHours(int retainDays) {
+        long window = HISTORY_FROM.minus(HISTORY_UNTIL).toHours();
+        long kept = Math.max(0, Math.min(HISTORY_FROM.toHours(), Math.max(0, retainDays) * 24L) - HISTORY_UNTIL.toHours());
+        if (kept >= window) {
+            return ESTABLISHED_HOURS;
+        }
+        return (int) Math.min(ESTABLISHED_HOURS, (kept * ESTABLISHED_HOURS + window - 1) / window);
     }
     private static QueryScope scope(Long accountId, Instant from, Instant to, List<String> hosts) {
         return new QueryScope(List.of(accountId), from, to, List.of(), hosts, List.of(), List.of());
@@ -269,18 +369,26 @@ public class CryptoMiningSignals {
                            List<Map<String, Object>> lookupRows, List<Map<String, Object>> historyRows, Instant now) {
         return judge(hosts, freshRows, coreRows, cpuRows, minerRows, connRows, lookupRows, hours(historyRows), now);
     }
-    /**
-     * Each fresh host's hit (rules R1 to R3) or, when nothing points to mining any more, its healthy text (rows of
-     * processHostScrapes, latestMetrics for cores, processCpuMinutes, processNamesMatching, poolConnectionMinutes and
-     * poolDnsLookups; {@code historyHours} by identity key). A CPU read cut at its row limit gives hits but no healthy host.
-     */
+    /** As below, every host cut when the CPU rows reach the row cap, and established at 24 history hours. */
     static Judgement judge(List<String> hosts, List<Map<String, Object>> freshRows, List<Map<String, Object>> coreRows,
                            List<Map<String, Object>> cpuRows, List<Map<String, Object>> minerRows, List<Map<String, Object>> connRows,
                            List<Map<String, Object>> lookupRows, Map<String, Long> historyHours, Instant now) {
+        Set<String> cut = cpuRows.size() >= TenantScopedQueryBuilder.PROCESS_CPU_MINUTES_LIMIT ? new HashSet<>(hosts) : Set.of();
+        return judge(hosts, freshRows, coreRows, cpuRows, minerRows, connRows, lookupRows, historyHours, cut, ESTABLISHED_HOURS, now);
+    }
+    /**
+     * Each fresh host's hit (rules R1 to R3) or, when nothing points to mining any more, its healthy text (rows of
+     * processHostScrapes, latestMetrics for cores, processCpuMinutes, processNamesMatching, poolConnectionMinutes and
+     * poolDnsLookups; {@code historyHours} by identity key; established at {@code establishedHours}). A host in
+     * {@code cutHosts} (its CPU rows were cut at the row cap) gives hits but is never healthy.
+     */
+    static Judgement judge(List<String> hosts, List<Map<String, Object>> freshRows, List<Map<String, Object>> coreRows,
+                           List<Map<String, Object>> cpuRows, List<Map<String, Object>> minerRows, List<Map<String, Object>> connRows,
+                           List<Map<String, Object>> lookupRows, Map<String, Long> historyHours, Set<String> cutHosts, int establishedHours,
+                           Instant now) {
         long t = now.truncatedTo(ChronoUnit.MINUTES).getEpochSecond();
         long from = t - WINDOW_MINUTES * 60L;
         long readStart = t - RUN_READ.toSeconds();
-        boolean cut = cpuRows.size() >= TenantScopedQueryBuilder.PROCESS_CPU_MINUTES_LIMIT;
         Set<String> fresh = freshHosts(freshRows, now);
         Map<String, HostView> views = views(hosts, coreRows, cpuRows, minerRows, connRows, lookupRows, now);
         List<Finding> hits = new ArrayList<>();
@@ -300,12 +408,13 @@ public class CryptoMiningSignals {
                 Identity id = e.getKey();
                 java.util.NavigableMap<Long, Double> inWindow = high.subMap(from, true, t, false);
                 long runStart = runStart(high, t);
-                boolean established = established(id, historyHours);
+                boolean established = established(id, historyHours, establishedHours);
                 List<String> rules = new ArrayList<>();
                 if (CryptoMiningCatalog.minerName(id.name())) {
                     rules.add(R1);
                 }
-                long overlap = inWindow.keySet().stream().filter(pool::contains).count();
+                TreeSet<Long> own = r2Minutes(v.conns(), id, established, from, t);
+                long overlap = inWindow.keySet().stream().filter(own::contains).count();
                 if (overlap >= COMBINED_MINUTES) {
                     rules.add(R2);
                 }
@@ -329,8 +438,8 @@ public class CryptoMiningSignals {
             }
             if (!matches.isEmpty()) {
                 Match m = chosen(matches, v.conns(), from, t);
-                hits.add(new Finding(host, text(host, v, m, pool, historyHours, readStart, from, t)));
-            } else if (!cut && !v.minerSampled() && !recentPool(v.conns(), t)) {
+                hits.add(new Finding(host, text(host, v, m, pool, historyHours, establishedHours, readStart, from, t)));
+            } else if (!cutHosts.contains(host) && !v.minerSampled() && !recentPool(v.conns(), t)) {
                 healthy.put(AppSignals.healthKey(KEY, resourceKey(host)), "No crypto mining signs on " + host
                         + " any more: no miner process, no mining pool connection and no sustained unexplained CPU.");
             }
@@ -382,7 +491,7 @@ public class CryptoMiningSignals {
                 }
             }
             conns.computeIfAbsent(Rows.s(r, "instance_id"), k -> new ArrayList<>())
-                    .add(new Conn(port, labels.getOrDefault("process", ""), minutes));
+                    .add(new Conn(port, labels.getOrDefault("process", ""), labels.getOrDefault("container", ""), minutes));
         }
         long lookupFrom = now.minus(LOOKUP_FOR).toEpochMilli();
         Map<String, List<Lookup>> lookups = new HashMap<>();
@@ -443,12 +552,38 @@ public class CryptoMiningSignals {
             start = prev;
         }
     }
-    /** Runs in a container or a long-running systemd service, and was sampled in 24 distinct hours of the history window. */
-    static boolean established(Identity id, Map<String, Long> historyHours) {
+    /** Runs in a container or a long-running systemd service, and was sampled in {@code hours} distinct hours of the history window. */
+    static boolean established(Identity id, Map<String, Long> historyHours, int hours) {
         Cgroups.Where where = Cgroups.parse(id.cg());
         boolean longRunning = where.containerId() != null
                 || (where.unit() != null && !where.unit().startsWith("user@") && !SHORT_RUN_UNITS.contains(where.unit()));
-        return longRunning && historyHours.getOrDefault(id.key(), 0L) >= ESTABLISHED_HOURS;
+        return longRunning && historyHours.getOrDefault(id.key(), 0L) >= hours;
+    }
+    /**
+     * The window's pool connection minutes that count for R2 with process {@code id}: those of a connection the agent ties
+     * to that process (same executable name; when the connection names a Docker container, the process must run in one),
+     * and those of a connection tied to no process when {@code id} is not established. A connection from another process
+     * never counts: a busy service and some other program talking to a public 4444 or 7777 is no mining sign.
+     */
+    static TreeSet<Long> r2Minutes(List<Conn> conns, Identity id, boolean established, long from, long t) {
+        TreeSet<Long> out = new TreeSet<>();
+        for (Conn c : conns) {
+            boolean counts = c.process() == null || c.process().isBlank() ? !established : fromProcess(c, id);
+            if (counts) {
+                out.addAll(c.minutes().subSet(from, true, t, false));
+            }
+        }
+        return out;
+    }
+    /**
+     * The connection is held by process {@code id}. The connection names its container by Docker name and the process by
+     * the container id in its cgroup, which cannot be compared, so only "in a container" has to agree.
+     */
+    private static boolean fromProcess(Conn c, Identity id) {
+        if (!HostAppSignals.sameProcess(c.process(), id.name())) {
+            return false;
+        }
+        return c.container() == null || c.container().isBlank() || Cgroups.parse(id.cg()).containerId() != null;
     }
     private static TreeSet<Long> poolMinutes(List<Conn> conns, long from, long t) {
         TreeSet<Long> out = new TreeSet<>();
@@ -474,7 +609,7 @@ public class CryptoMiningSignals {
         }
         for (Match m : sorted) {
             for (Conn c : conns) {
-                if (!c.minutes().subSet(from, true, t, false).isEmpty() && HostAppSignals.sameProcess(c.process(), m.id().name())) {
+                if (!c.minutes().subSet(from, true, t, false).isEmpty() && fromProcess(c, m.id())) {
                     return m;
                 }
             }
@@ -490,12 +625,13 @@ public class CryptoMiningSignals {
      * "Possible crypto mining on i-1: process xmrig (no service; new on this host) has used 3.9 CPU cores (97% of the server)
      * since 09:41 UTC, with an outbound connection ... Rule matched: ...". Never an address: the agent stores none.
      */
-    private static String text(String host, HostView v, Match m, TreeSet<Long> pool, Map<String, Long> historyHours, long readStart, long from, long t) {
+    private static String text(String host, HostView v, Match m, TreeSet<Long> pool, Map<String, Long> historyHours, int establishedHours,
+                               long readStart, long from, long t) {
         Identity id = m.id();
         Cgroups.Where where = Cgroups.parse(id.cg());
         String place = where.containerId() != null ? "container " + where.containerId().substring(0, 12)
                 : where.unit() != null ? "service " + where.unit() : "no service";
-        String seenBefore = historyHours.getOrDefault(id.key(), 0L) >= ESTABLISHED_HOURS ? "seen on this host before" : "new on this host";
+        String seenBefore = historyHours.getOrDefault(id.key(), 0L) >= Math.max(1, establishedHours) ? "seen on this host before" : "new on this host";
         String cpu = v.cores() > 0
                 ? String.format(Locale.ROOT, "%.1f CPU cores (%d%% of the server)", m.avg() * v.cores(), Math.round(m.avg() * 100))
                 : String.format(Locale.ROOT, "%d%% of the server's CPU", Math.round(m.avg() * 100));

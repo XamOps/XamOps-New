@@ -1,5 +1,7 @@
 package com.xammer.cloud.xampulse.service.alert;
+import com.xammer.cloud.xampulse.domain.XpAccountConfig;
 import com.xammer.cloud.xampulse.domain.XpAgent;
+import com.xammer.cloud.xampulse.repository.XpAccountConfigRepository;
 import com.xammer.cloud.xampulse.repository.XpAgentRepository;
 import com.xammer.cloud.xampulse.service.query.ClickHouseExecutor;
 import com.xammer.cloud.xampulse.service.query.ScopedSql;
@@ -11,9 +13,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.*;
@@ -73,12 +77,15 @@ class CryptoMiningSignalsTest {
         }
     }
     private void conn(String peer, int port, String process, int... ago) {
+        connLabels("direction=out,peer=" + peer + ",port=" + port + ",process=" + process, ago);
+    }
+    /** A connection series with exactly these labels (no process label unless given). */
+    private void connLabels(String labelsKey, int... ago) {
         StringBuilder minutes = new StringBuilder();
         for (int a : ago) {
             minutes.append(minutes.length() == 0 ? "" : ",").append(T - a * 60L);
         }
-        conns.add(row("instance_id", "i-1", "labels_key", "direction=out,peer=" + peer + ",port=" + port + ",process=" + process,
-                "minutes", minutes.toString()));
+        conns.add(row("instance_id", "i-1", "labels_key", labelsKey, "minutes", minutes.toString()));
     }
     private void lookup(String name, Instant at) {
         lookups.add(row("instance_id", "i-1", "name", name, "seen_ms", at.toEpochMilli()));
@@ -140,8 +147,13 @@ class CryptoMiningSignalsTest {
         assertTrue(text.contains("from kworkerds in 12 of the last 15 minutes"), text);
         assertFalse(text.contains(CryptoMiningSignals.R1), text);
     }
+    /**
+     * An established busy service fires R2 only because the agent ties the pool-port connection to that very process:
+     * 4444, 5555 and 7777 have legitimate uses and the peer's address is not stored, so a connection from some other process,
+     * or from a process the agent could not name, says nothing about an established service.
+     */
     @Test
-    void r2AnEstablishedBusyServiceWithThePoolConnectionFromIt() {
+    void r2AnEstablishedBusyServiceFiresOnlyWithThePoolConnectionFromItself() {
         busy(APP, "java", 0.5, last(15));
         hours(APP, "java", 120);
         conn("public", 4444, "java", last(15));
@@ -149,6 +161,20 @@ class CryptoMiningSignalsTest {
         String text = judge().hits().get(0).text();
         assertTrue(text.contains("process java (service app.service; seen on this host before) has used 2.0 CPU cores"), text);
         assertTrue(text.contains("on port 4444 (a mining pool port) from java in 15 of the last 15 minutes"), text);
+    }
+    @Test
+    void r2AProcessInAContainerWithTheConnectionFromItsContainer() {
+        String cg = "0::/system.slice/docker-" + "ab".repeat(32) + ".scope";
+        busy(cg, "kworkerds", 0.25, last(15));
+        connLabels("container=web,direction=out,peer=public,port=3333,process=kworkerds", last(15));
+        assertFires(CryptoMiningSignals.R2);
+    }
+    @Test
+    void r2ANewProcessWithAPoolConnectionTheAgentCouldNotTieToAProcess() {
+        busy(SESSION, "kworkerds", 0.25, last(15));
+        connLabels("direction=out,peer=public,port=3333", last(15));
+        assertFires(CryptoMiningSignals.R2);
+        assertTrue(judge().hits().get(0).text().contains("from an unnamed process in 15 of the last 15 minutes"), judge().hits().get(0).text());
     }
     @Test
     void r3ANewProcessAndAPoolLookupJustBeforeItsRun() {
@@ -212,6 +238,33 @@ class CryptoMiningSignalsTest {
         conn("local", 4444, "kworkerds", last(15));
         assertQuiet();
         assertEquals(Set.of(healthKey()), judge().healthy().keySet(), "a private pool port is no mining sign");
+    }
+    @Test
+    void anEstablishedBusyServiceAndAnotherProcessOnAPoolPortNeverFires() {
+        busy(APP, "java", 0.5, last(15));
+        hours(APP, "java", 120);
+        conn("public", 4444, "chromedriver", last(15));
+        assertQuiet();
+        assertTrue(judge().healthy().isEmpty(), "the pool-port connection is recent");
+    }
+    @Test
+    void anEstablishedBusyServiceAndAPoolPortConnectionWithoutAProcessNeverFires() {
+        busy(APP, "java", 0.5, last(15));
+        hours(APP, "java", 120);
+        connLabels("direction=out,peer=public,port=4444", last(15));
+        assertQuiet();
+    }
+    @Test
+    void aNewBusyProcessAndAPoolPortConnectionFromAnotherProcessNeverFires() {
+        busy(SESSION, "kworkerds", 0.25, last(15));
+        conn("public", 3333, "curl", last(15));
+        assertQuiet();
+    }
+    @Test
+    void aConnectionFromAContainerNeverCountsForTheSameNameOnTheHost() {
+        busy(SESSION, "kworkerds", 0.25, last(15));
+        connLabels("container=web,direction=out,peer=public,port=3333,process=kworkerds", last(15));
+        assertQuiet();
     }
     @Test
     void anEstablishedProcessWithALookupHoursBeforeItsRunNeverFires() {
@@ -312,15 +365,46 @@ class CryptoMiningSignalsTest {
                 + " this server to compare.", CryptoMiningSignals.evidence(0.90, 0.10, true, null, null));
         assertEquals("", CryptoMiningSignals.evidence(null, null, false, null, null));
     }
+    // ---- retention: the established bar follows the raw points the tenant keeps ----
+    @Test
+    void theEstablishedBarIsTheSameShareOfTheHistoryTheTenantKeepsAndNeverAbove24Hours() {
+        assertEquals(24, CryptoMiningSignals.establishedHours(14));
+        assertEquals(24, CryptoMiningSignals.establishedHours(30));
+        assertEquals(24, CryptoMiningSignals.establishedHours(7));
+        assertEquals(20, CryptoMiningSignals.establishedHours(6)); // 120 of the 144 hours kept
+        assertEquals(8, CryptoMiningSignals.establishedHours(3)); // 48 hours kept
+        assertEquals(4, CryptoMiningSignals.establishedHours(2));
+        assertEquals(0, CryptoMiningSignals.establishedHours(1)); // nothing kept: the cgroup alone decides
+        assertEquals(0, CryptoMiningSignals.establishedHours(0));
+    }
+    private CryptoMiningSignals.Judgement judge(int establishedHours) {
+        return CryptoMiningSignals.judge(HOSTS, fresh, cores, cpu, miners, conns, lookups, CryptoMiningSignals.hours(history), Set.of(),
+                establishedHours, NOW);
+    }
+    @Test
+    void aShortRetentionStillLetsALongRunningServiceBeEstablished() {
+        busy(APP, "java", 0.5, last(15));
+        hours(APP, "java", 10); // all a 3-day tenant can show for a service that runs a few hours a day
+        lookup("pool.supportxmr.com", NOW.minus(Duration.ofHours(5)));
+        assertEquals(1, judge(24).hits().size(), "with 7 days kept, 10 hours is new on this host");
+        assertTrue(judge(CryptoMiningSignals.establishedHours(3)).hits().isEmpty(), "with 3 days kept, 10 of 48 hours is established");
+        assertTrue(judge(0).hits().isEmpty(), "nothing kept: a long-running service is established by its cgroup");
+        cpu.clear();
+        busy(SESSION, "java", 0.5, last(15));
+        assertEquals(1, judge(0).hits().size(), "a session process is never established");
+    }
     // ---- through read(): sourceAt, failures, tenants ----
     private final List<ScopedSql> executed = new ArrayList<>();
     private ClickHouseExecutor executor;
     private XpAgentRepository agents;
+    private XpAccountConfigRepository configs;
     private Set<Long> answering;
     private boolean fail;
     private CryptoMiningSignals signals() {
         executor = mock(ClickHouseExecutor.class);
         agents = mock(XpAgentRepository.class);
+        configs = mock(XpAccountConfigRepository.class);
+        when(configs.findByCloudAccountId(any())).thenReturn(Optional.empty());
         answering = new java.util.HashSet<>(Set.of(7L));
         for (long account : List.of(7L, 8L)) {
             XpAgent a = new XpAgent();
@@ -341,14 +425,136 @@ class CryptoMiningSignalsTest {
             String sql = q.sql();
             if (sql.contains("AS scrapes")) return fresh;
             if (sql.contains("argMaxMerge(last_state) AS v")) return cores;
-            if (sql.contains("avg(sv) AS v")) return cpu;
+            if (sql.contains("avg(sv) AS v")) return cpuAnswer(q);
             if (sql.contains("match(lower(")) return miners;
             if (sql.contains("FROM xp_dns_names")) return lookups;
             if (sql.contains("AS hours")) return history;
             if (sql.contains("labels_key, arrayStringConcat")) return conns;
             return List.of();
         });
-        return new CryptoMiningSignals(executor, agents, Clock.fixed(NOW, ZoneOffset.UTC));
+        return new CryptoMiningSignals(executor, agents, configs, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+    /** Hosts that each have more process CPU rows than the cap (made up when read). */
+    private final Set<String> flood = new java.util.HashSet<>();
+    /**
+     * As ClickHouse would answer processCpuMinutes: the statement's hosts, each at its bound floor or more, by host, up to
+     * the limit; a host in {@link #flood} fills whatever is left.
+     */
+    private List<Map<String, Object>> cpuAnswer(ScopedSql q) {
+        List<Object> p = q.params();
+        Map<String, Double> floors = new HashMap<>();
+        for (int i = 0; i + 1 < p.size(); i++) {
+            if (p.get(i) instanceof String host && p.get(i + 1) instanceof Double floor) {
+                floors.put(host, floor);
+            }
+        }
+        int limit = (Integer) p.get(p.size() - 1);
+        List<Map<String, Object>> out = new ArrayList<>(cpu.stream()
+                .filter(r -> floors.containsKey((String) r.get("instance_id")) && (Double) r.get("v") >= floors.get((String) r.get("instance_id")))
+                .sorted(Comparator.comparing(r -> (String) r.get("instance_id")))
+                .toList());
+        for (String host : new java.util.TreeSet<>(floors.keySet())) {
+            if (flood.contains(host)) {
+                int at = (int) out.stream().filter(r -> ((String) r.get("instance_id")).compareTo(host) <= 0).count();
+                Map<String, Object> filler = row("instance_id", host, "cg", APP, "name", "worker", "m", T - 60, "v", 1.0);
+                out.addAll(at, java.util.Collections.nCopies(limit, filler));
+            }
+        }
+        return out.size() > limit ? out.subList(0, limit) : out;
+    }
+    private List<String> fleet(int n) {
+        List<XpAgent> list = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
+        fresh.clear();
+        cores.clear();
+        for (int i = 1; i <= n; i++) {
+            String id = String.format("i-%03d", i);
+            XpAgent a = new XpAgent();
+            a.setCloudAccountId(7L);
+            a.setInstanceId(id);
+            a.setState("ACTIVE");
+            list.add(a);
+            ids.add(id);
+            fresh.add(row("instance_id", id, "scrapes", String.valueOf(NOW.getEpochSecond() - 30)));
+            cores.addAll(cores(id, 4));
+        }
+        when(agents.findByCloudAccountId(7L)).thenReturn(list);
+        return ids;
+    }
+    private static List<Map<String, Object>> hostCores(List<Map<String, Object>> all, String host, int n) {
+        all.removeIf(r -> host.equals(r.get("instance_id")));
+        all.addAll(cores(host, n));
+        return all;
+    }
+    @Test
+    void aHostThatFillsTheCpuCapIsCutAloneAndEveryOtherHostIsStillJudgedAndRecovers() {
+        CryptoMiningSignals s = signals();
+        List<String> ids = fleet(60);
+        hostCores(cores, "i-007", 64);
+        for (int a : last(15)) {
+            cpu.add(row("instance_id", "i-001", "cg", SESSION, "name", "xmrig", "m", T - a * 60L, "v", 0.97));
+        }
+        miners.add(row("instance_id", "i-001", "cg", SESSION, "name", "xmrig", "last_ts", NOW.getEpochSecond() - 30));
+        for (int p = 0; p < 400; p++) { // 400 workers at 1.3 cores each (of 64) for the hour: 24,000 rows, over the cap
+            for (int a : last(60)) {
+                cpu.add(row("instance_id", "i-007", "cg", APP, "name", "worker" + p, "m", T - a * 60L, "v", 0.02));
+            }
+        }
+        AppSignals.Reading r = s.read(7L, NOW, on(true));
+        assertEquals(List.of("i-001"), r.hits().stream().map(AppSignals.Hit::instanceId).toList());
+        Set<String> healthy = new java.util.HashSet<>();
+        for (String id : ids) {
+            if (r.healthy().containsKey(AppSignals.healthKey(PredefinedAlertCatalog.CRYPTO_MINING, id + "|mining"))) {
+                healthy.add(id);
+            }
+        }
+        Set<String> expected = new java.util.HashSet<>(ids);
+        expected.removeAll(Set.of("i-001", "i-007"));
+        assertEquals(expected, healthy, "only the host that filled the cap is withheld; hosts after it in its batch and the next batch recover");
+        long cpuReads = executed.stream().filter(q -> q.sql().contains("avg(sv) AS v")).count();
+        assertEquals(4, cpuReads, "two batches, then the rest of the first batch and the host that filled it, each read again once");
+    }
+    @Test
+    void aCappedReadThatCannotBeNarrowedWithholdsRecoveryOnlyForTheHostsOfItsBatch() {
+        CryptoMiningSignals s = signals();
+        List<String> ids = fleet(60);
+        flood.addAll(ids.subList(0, 20)); // more hosts filling the cap than the extra reads of a minute can single out
+        AppSignals.Reading r = s.read(7L, NOW, on(true));
+        assertTrue(r.hits().isEmpty());
+        Set<String> healthy = new java.util.HashSet<>();
+        for (String id : ids) {
+            if (r.healthy().containsKey(AppSignals.healthKey(PredefinedAlertCatalog.CRYPTO_MINING, id + "|mining"))) {
+                healthy.add(id);
+            }
+        }
+        assertEquals(Set.copyOf(ids.subList(50, 60)), healthy, "the first batch is withheld, the second recovers");
+        assertEquals(2 + CryptoMiningSignals.MAX_CPU_REREADS, executed.stream().filter(q -> q.sql().contains("avg(sv) AS v")).count(),
+                "the extra reads are bounded");
+    }
+    @Test
+    void aManyCoreHostDoesNotLowerTheFloorOfASmallHost() {
+        CryptoMiningSignals s = signals();
+        fleet(2);
+        hostCores(cores, "i-002", 64);
+        s.read(7L, NOW, on(true));
+        ScopedSql q = executed.stream().filter(x -> x.sql().contains("avg(sv) AS v")).findFirst().orElseThrow();
+        List<Object> p = q.params();
+        assertEquals(0.2, p.get(p.lastIndexOf("i-001") + 1), "0.80 of a core on 4 cores: " + p);
+        assertEquals(0.0125, p.get(p.lastIndexOf("i-002") + 1), "0.80 of a core on 64 cores: " + p);
+    }
+    @Test
+    void aThreeDayTenantJudgesEstablishedWithTheScaledBar() {
+        CryptoMiningSignals s = signals();
+        XpAccountConfig config = new XpAccountConfig();
+        config.setHotDays(3);
+        when(configs.findByCloudAccountId(7L)).thenReturn(Optional.of(config));
+        busy(APP, "java", 0.5, range(-2, 15));
+        fresh.add(row("instance_id", "i-1", "scrapes", String.valueOf(NOW.getEpochSecond() + 170)));
+        hours(APP, "java", 10);
+        lookup("pool.supportxmr.com", NOW.minus(Duration.ofHours(5)));
+        assertTrue(s.read(7L, NOW, on(true)).hits().isEmpty(), "10 of the 48 hours a 3-day tenant keeps: established");
+        config.setHotDays(14);
+        assertEquals(1, s.read(7L, NOW, on(true)).hits().size(), "10 of 144 hours: new on this host");
     }
     private static java.util.function.Function<String, Boolean> on(boolean value) {
         return key -> value;

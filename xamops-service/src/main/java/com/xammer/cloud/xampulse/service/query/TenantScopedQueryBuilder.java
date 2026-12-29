@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -1128,16 +1129,34 @@ public final class TenantScopedQueryBuilder {
     public static final String CONNECTIONS_METRIC = "xp.net.connections";
     /** Hard cap of {@link #processCpuMinutes}; a result this long is incomplete. */
     public static final int PROCESS_CPU_MINUTES_LIMIT = 20_000;
+    /** Most hosts one {@link #processCpuMinutes} statement may carry a floor for. */
+    public static final int PROCESS_CPU_MINUTES_HOSTS = 50;
     private static final Pattern DNS_SUFFIX = Pattern.compile("^[a-z0-9][a-z0-9.\\-]{0,252}$");
     /**
      * Per host, cgroup, executable and minute over the scope (raw process points): the CPU of all its pids, the states of
-     * one scrape added up first, averaged over the minute's scrapes, as a fraction of the whole host; only minutes at
-     * {@code minFraction} or more. Columns instance_id, cg, name, m (epoch seconds), v; ordered by host, cgroup, name, minute.
+     * one scrape added up first, averaged over the minute's scrapes, as a fraction of the whole host; only minutes at the
+     * host's own floor in {@code minFractionByHost} or more (1 to 50 hosts, each bound; a host not in it needs the highest
+     * floor given). Columns instance_id, cg, name, m (epoch seconds), v; ordered by host, cgroup, name, minute.
      */
-    public ScopedSql processCpuMinutes(QueryScope scope, double minFraction, int limit) {
-        if (!Double.isFinite(minFraction)) {
-            throw new IllegalArgumentException("minFraction");
+    public ScopedSql processCpuMinutes(QueryScope scope, Map<String, Double> minFractionByHost, int limit) {
+        if (minFractionByHost == null || minFractionByHost.isEmpty() || minFractionByHost.size() > PROCESS_CPU_MINUTES_HOSTS) {
+            throw new IllegalArgumentException("minFractionByHost");
         }
+        StringBuilder floor = new StringBuilder("multiIf(");
+        List<Object> floors = new ArrayList<>();
+        double highest = 0;
+        for (Map.Entry<String, Double> e : new java.util.TreeMap<>(minFractionByHost).entrySet()) {
+            if (e.getKey() == null || e.getKey().isBlank() || e.getValue() == null || !Double.isFinite(e.getValue())) {
+                throw new IllegalArgumentException("minFraction");
+            }
+            floor.append("instance_id = ?, ?, ");
+            floors.add(e.getKey());
+            floors.add(e.getValue());
+            highest = Math.max(highest, e.getValue());
+        }
+        floor.append("?)");
+        floors.add(highest);
+        floors.add(Math.max(1, Math.min(limit, PROCESS_CPU_MINUTES_LIMIT)));
         Q q = start("SELECT instance_id, cg, name, m, avg(sv) AS v FROM (SELECT instance_id, labels['process.cgroup'] AS cg, "
                 + "labels['process.executable.name'] AS name, toUnixTimestamp(toStartOfMinute(ts)) AS m, ts AS st, sum(value) AS sv "
                 + "FROM xp_metric_points", scope);
@@ -1145,8 +1164,8 @@ public final class TenantScopedQueryBuilder {
         q.add(" AND ts >= fromUnixTimestamp64Milli(?) AND ts < fromUnixTimestamp64Milli(?)", scope.from().toEpochMilli(), scope.to().toEpochMilli());
         inList(q, "instance_id", scope.instanceIds());
         q.add(" AND labels['process.pid'] != ''");
-        q.add(" GROUP BY instance_id, cg, name, m, st) GROUP BY instance_id, cg, name, m HAVING v >= ? ORDER BY instance_id, cg, name, m LIMIT ?",
-                minFraction, Math.max(1, Math.min(limit, PROCESS_CPU_MINUTES_LIMIT)));
+        q.add(" GROUP BY instance_id, cg, name, m, st) GROUP BY instance_id, cg, name, m HAVING v >= " + floor
+                + " ORDER BY instance_id, cg, name, m LIMIT ?", floors.toArray());
         return q.build(scope);
     }
     /**

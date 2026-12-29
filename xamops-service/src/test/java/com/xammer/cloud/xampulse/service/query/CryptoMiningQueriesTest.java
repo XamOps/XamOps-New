@@ -3,6 +3,7 @@ import com.xammer.cloud.xampulse.service.alert.CryptoMiningCatalog;
 import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -18,7 +19,7 @@ class CryptoMiningQueriesTest {
     }
     private List<ScopedSql> statements(List<Long> tenants) {
         QueryScope s = scope(tenants);
-        return List.of(b.processCpuMinutes(s, 0.2, 20_000), b.processNamesMatching(s, CryptoMiningCatalog.MINER_REGEX),
+        return List.of(b.processCpuMinutes(s, Map.of("i-1", 0.2, "i-2", 0.0125), 20_000), b.processNamesMatching(s, CryptoMiningCatalog.MINER_REGEX),
                 b.processHistoryHours(s, List.of("xmrig", "java")), b.poolConnectionMinutes(s, CryptoMiningCatalog.POOL_PORTS),
                 b.poolDnsLookups(s, CryptoMiningCatalog.POOL_DOMAIN_SUFFIXES), b.apmHostRequests(s));
     }
@@ -58,15 +59,24 @@ class CryptoMiningQueriesTest {
         }
     }
     @Test
-    void processCpuMinutesSumsTheStatesOfAScrapeAndBindsItsFloorAndLimit() {
-        ScopedSql q = b.processCpuMinutes(scope(List.of(7L)), 0.2, 50_000);
+    void processCpuMinutesSumsTheStatesOfAScrapeAndBindsEachHostsFloorAndTheLimit() {
+        ScopedSql q = b.processCpuMinutes(scope(List.of(7L)), Map.of("i-2", 0.0125, "i-1", 0.2), 50_000);
         assertTrue(q.sql().contains("FROM xp_metric_points"), q.sql());
         assertTrue(q.sql().contains("sum(value) AS sv"), q.sql());
-        assertTrue(q.sql().contains("GROUP BY instance_id, cg, name, m, st) GROUP BY instance_id, cg, name, m HAVING v >= ?"), q.sql());
+        assertTrue(q.sql().contains("GROUP BY instance_id, cg, name, m, st) GROUP BY instance_id, cg, name, m"
+                + " HAVING v >= multiIf(instance_id = ?, ?, instance_id = ?, ?, ?)"), q.sql());
         assertTrue(q.sql().endsWith("ORDER BY instance_id, cg, name, m LIMIT ?"), q.sql());
         List<Object> p = q.params();
-        assertEquals(List.of(0.2, TenantScopedQueryBuilder.PROCESS_CPU_MINUTES_LIMIT), p.subList(p.size() - 2, p.size()), "limit clamped");
-        assertEquals(1, b.processCpuMinutes(scope(List.of(7L)), 0.2, 0).params().get(p.size() - 1));
+        assertEquals(List.of("i-1", 0.2, "i-2", 0.0125, 0.2, TenantScopedQueryBuilder.PROCESS_CPU_MINUTES_LIMIT), p.subList(p.size() - 6, p.size()),
+                "each host its own floor, the highest for any other, limit clamped");
+        assertEquals(1, b.processCpuMinutes(scope(List.of(7L)), Map.of("i-1", 0.2, "i-2", 0.2), 0).params().get(p.size() - 1));
+        assertThrows(IllegalArgumentException.class, () -> b.processCpuMinutes(scope(List.of(7L)), Map.of(), 10));
+        assertThrows(IllegalArgumentException.class, () -> b.processCpuMinutes(scope(List.of(7L)), Map.of("i-1", Double.NaN), 10));
+        Map<String, Double> many = new java.util.HashMap<>();
+        for (int i = 0; i <= TenantScopedQueryBuilder.PROCESS_CPU_MINUTES_HOSTS; i++) {
+            many.put("i-" + i, 0.2);
+        }
+        assertThrows(IllegalArgumentException.class, () -> b.processCpuMinutes(scope(List.of(7L)), many, 10), "at most 50 hosts a statement");
         assertTrue(p.contains(TenantScopedQueryBuilder.PROCESS_CPU_METRIC));
         assertTrue(p.containsAll(List.of(TO.minusSeconds(3600).toEpochMilli(), TO.toEpochMilli())), String.valueOf(p));
         assertTrue(q.sql().contains("labels['process.pid'] != ''"), q.sql());
