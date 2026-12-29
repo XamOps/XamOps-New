@@ -3,7 +3,7 @@
  * proxy lets this user in with the current account selection, and folded away off the AIOps routes
  * like other nested entries.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -60,6 +60,23 @@ describe('Sidebar AIOps > Agent Observability', () => {
     renderAt('/aiops/agent-observability');
     await waitFor(() => expect(entry()).toHaveLength(1));
     expect(entry()[0].className).toContain('font-semibold');
+  });
+
+  it('lists the console pages under Agent Observability in Kytte order, and marks the current one', async () => {
+    renderAt('/aiops/agent-observability/issues/rule_runtime_failure');
+    const pages = await screen.findByRole('navigation', { name: 'Agent Observability pages' });
+    const links = within(pages).getAllByRole('link');
+    expect(links.map(a => a.textContent)).toEqual(['Home', 'Workflows', 'Executions', 'Analytics', 'Issues', 'Detectors', 'Clustering', 'Remediation']);
+    expect(links[0].getAttribute('href')).toBe('/aiops/agent-observability');
+    expect(links[4].getAttribute('href')).toBe('/aiops/agent-observability/issues');
+    expect(links[4].className).toContain('font-semibold');
+    expect(links[0].className).not.toContain('font-semibold');
+  });
+
+  it('folds the console pages away on the AIOps page itself', async () => {
+    renderAt('/aiops');
+    await waitFor(() => expect(entry()).toHaveLength(1));
+    expect(screen.queryByRole('navigation', { name: 'Agent Observability pages' })).not.toBeInTheDocument();
   });
 
   it('folds the entry away off the AIOps routes', async () => {

@@ -72,13 +72,16 @@ describe('Agent Observability rendered on the demo data', () => {
     </MemoryRouter>,
   );
 
-  it('shows four agents, then opens a failed run on its timeline', async () => {
-    const user = userEvent.setup();
+  it('shows four agents', async () => {
     renderAt(`${BASE}/workflows`);
     for (const agent of ['sre_agent_useast', 'finops_cost_advisor', 'ticket_triage_agent', 'security_posture_agent']) {
       expect(await screen.findByText(agent)).toBeInTheDocument();
     }
-    await user.click(screen.getByRole('link', { name: 'Executions' }));
+  });
+
+  it('opens a failed run on its timeline', async () => {
+    const user = userEvent.setup();
+    renderAt(`${BASE}/executions`);
     await user.selectOptions(await screen.findByLabelText('Time range'), 'all');
     await user.selectOptions(screen.getByLabelText('Completion'), 'failed');
     const failed = (await screen.findAllByText('Failed'))
@@ -97,14 +100,16 @@ describe('Agent Observability rendered on the demo data', () => {
     expect(screen.queryByText(/full catalogue did not load/)).not.toBeInTheDocument();
   });
 
-  it('shows issues in several fix states and a populated clustering view', async () => {
-    const user = userEvent.setup();
+  it('shows issues in several fix states', async () => {
     renderAt(`${BASE}/issues`);
     const table = (await screen.findByText('Step failed at runtime')).closest('table')!;
     expect(within(table).getByText('Ready')).toBeInTheDocument();
     expect(within(table).getAllByText('Needs your call').length).toBeGreaterThanOrEqual(1);
     expect(within(table).getAllByText('Learning').length).toBeGreaterThanOrEqual(1);
-    await user.click(screen.getByRole('link', { name: 'Clustering' }));
+  });
+
+  it('shows a populated clustering view', async () => {
+    renderAt(`${BASE}/clustering`);
     expect(await screen.findByText('Incident investigation')).toBeInTheDocument();
     expect(screen.queryByText('Grouping your requests')).not.toBeInTheDocument();
   });
