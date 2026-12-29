@@ -148,6 +148,7 @@ const DevOpsInTheBoxPage = lazy(() => import('./pages/DevOpsInTheBoxPage'));
 const CICDPipelinesPage = lazy(() => import('./pages/CICDPipelinesPage'));
 const SonarQubePage = lazy(() => import('./pages/SonarQubePage'));
 const AIOpsPage = lazy(() => import('./pages/AIOpsPage'));
+const XamAiPage = lazy(() => import('./pages/XamAiPage'));
 const AgentObservabilityPage = lazy(() => import('./pages/AgentObservabilityPage'));
 const DataOpsPage = lazy(() => import('./pages/DataOpsPage'));
 // SRE: XamPulse incidents with XamAI's view-only investigations. Replaces the earlier OpenSRE-based pages.
@@ -612,6 +613,7 @@ const AppContent: React.FC = () => {
                             <Route path="/cicd-pipelines" element={<CICDPipelinesPage />} />
                             <Route path="/sonarqube" element={<SonarQubePage />} />
                             <Route path="/aiops" element={<AIOpsPage />} />
+                            <Route path="/xamai" element={<XamAiPage />} />
                             <Route path="/aiops/agent-observability/*" element={<AgentObservabilityPage />} />
                             <Route path="/dataops" element={<DataOpsPage />} />
                             <Route path="/gcp-dataops" element={<GcpDataOpsPage />} />

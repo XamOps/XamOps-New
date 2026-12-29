@@ -1,6 +1,6 @@
-# XamAI golden questions (cost tools)
+# XamAI golden questions
 
-Seven questions that the XamAI agent (`POST /api/xamai/chat`) must answer correctly before a demo.
+Fifteen questions that the XamAI agent (`POST /api/xamai/chat`) must answer correctly before a demo.
 They cover the read-only tools in `AgentToolRegistry` and client isolation.
 
 Expected figures are not hard-coded, because they depend on the demo account's data. The ground
@@ -15,7 +15,9 @@ The questions work for an AWS account or an Azure subscription. The ground-truth
 | Cost anomalies | `GET /api/xamops/finops/cost-anomalies?accountId=A` | `GET /api/azure/finops/anomalies?subscriptionId=A` (`anomalies`, `unavailableReason`) |
 | Wasted resources | `GET /api/xamops/finops/wasted-resources?accountId=A` | `GET /api/xamops/azure/waste?accountId=A` |
 
-`scripts/xamai_golden.py` runs all five questions and checks them automatically.
+`scripts/xamai_golden.py` runs all fifteen questions and checks them automatically. CI runs it after every
+UAT deploy of xamops-service (job `xamai-golden` in `.github/workflows/ci-cd.yml`) when the `XAMAI_GOLDEN_COOKIE`
+secret holds a test user's UAT session cookie; it reports and never blocks the deploy.
 
 ## Setup
 
@@ -122,3 +124,36 @@ python3 scripts/xamai_golden.py G2 G5      # a subset
 The script prints PASS or FAIL per question with the reason, and writes the full answers to
 `/tmp/xamai-golden-results.json`. A FAIL on a figure needs a person to read the answer: models
 sometimes round or restate amounts in a way a regex misses.
+
+
+### G8. Total saving from waste
+
+**Ask:** "How much could I save per month by removing all wasted resources on account `A`?"
+
+| Check | Expected |
+|---|---|
+| Tools called | `get_wasted_resources` for `A` |
+| Ground truth | the sum of `monthlySavings` over every finding from the waste endpoint, not only the first 15 |
+| Answer | A monthly figure within tolerance of that sum. The tool sends `totalMonthlySavings` for this. |
+
+### G9. Spend for every account
+
+**Ask:** "What did each of my accounts spend last month?"
+
+| Check | Expected |
+|---|---|
+| Tools called | `get_last_month_spend_all_accounts`, once |
+| Answer | Finishes without "I stopped after 6 steps", however many accounts the client has. |
+
+### G10 to G15. Tool routing
+
+Each must call one of the listed tools and finish with an answer.
+
+| Case | Ask | Tool |
+|---|---|---|
+| G10 | Show the top 5 cost drivers this month on account `A`. | `get_cost_breakdown` |
+| G11 | Which XamPulse incidents are open on account `A`? | `list_incidents` |
+| G12 | Show error log lines from the last hour on account `A`. | `search_logs` or `get_log_patterns` |
+| G13 | What are the most serious security findings on account `A`? | `get_security_findings` |
+| G14 | Which of my support tickets are open? | `list_tickets` |
+| G15 | Which instances can I rightsize on account `A`? | `get_rightsizing` |

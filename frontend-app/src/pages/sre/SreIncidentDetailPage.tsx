@@ -18,6 +18,7 @@ import { SreIncidentKnowledge, useIncidentKnowledge } from './SreIncidentKnowled
 import { SreIncidentChanges } from './SreIncidentChanges';
 import { RESPOND_INCIDENTS_TITLE } from '../../constants/xampulseNav';
 import { SreIncidentSecurity } from './SreIncidentSecurity';
+import XamAiAskButton from '../../components/XamAI/XamAiAskButton';
 
 const POLL_MS = 5_000;
 
@@ -140,6 +141,11 @@ const SreIncidentDetailPage: React.FC = () => {
           <div className="xp-row">
             <TonePill tone={severityTone(incident.severity)}>{incident.severity}</TonePill>
             <StateChip state={incident.state} />
+            <XamAiAskButton
+              className="ml-auto"
+              context={`SRE > Incident ${incident.id}`}
+              question={`Explain incident ${incident.id}: ${incident.title}. What caused it, and what should I check first?`}
+            />
           </div>
           <h1 className="xp-h1 xp-sre__title">{incident.title}</h1>
           <HostList ids={incident.instanceIds} names={hostNames} muted="xp-muted" className="xp-sub" />

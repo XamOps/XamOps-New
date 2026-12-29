@@ -8,7 +8,8 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 const XamAiHeaderButton: React.FC<{ dark: boolean }> = ({ dark }) => {
   const xamai = useOptionalXamAi();
   // Hooks run before the early return; outside the provider the mark simply stays idle.
-  const markState = useXamAiMarkState(!!xamai?.busy);
+  const last = xamai?.messages[xamai.messages.length - 1];
+  const markState = useXamAiMarkState(!!xamai?.busy, { failed: last?.role === 'error' });
   if (!xamai) return null;
   const { open, toggle, support } = xamai;
   const unread = support.unreadFromAdmin > 0;
