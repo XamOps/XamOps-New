@@ -830,7 +830,8 @@ type DbQueryStat struct {
 	DBHost    string `json:"dbHost"`    // hostname extracted from DSN (no credentials)
 
 	// Query identity
-	QueryDigest string `json:"queryDigest"` // normalized query text (no literals)
+	QueryDigest string `json:"queryDigest"`       // normalized query text (no literals)
+	QueryID     string `json:"queryId,omitempty"` // PG: pg_stat_statements.queryid; MySQL: DIGEST
 
 	// Execution stats
 	CallCount        int64   `json:"callCount"`

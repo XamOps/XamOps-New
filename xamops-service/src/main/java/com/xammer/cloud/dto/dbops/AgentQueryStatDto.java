@@ -16,6 +16,8 @@ public class AgentQueryStatDto {
 
     // Query identity
     private String queryDigest;
+    /** PG: pg_stat_statements.queryid; MySQL: DIGEST. Null from agents older than this field. */
+    private String queryId;
 
     // Execution stats
     private long   callCount;
@@ -37,6 +39,15 @@ public class AgentQueryStatDto {
 
     // When the agent collected this batch (stamped by the server from the cache row)
     private String collectedAt;
+
+    // Set only by the time-window read (agent-query-stats-window): the counters above are then the
+    // change between windowStart and windowEnd instead of totals since the statistics were reset.
+    private String windowStart;
+    private String windowEnd;
+    /** The history did not reach back to the start of the window, or the statement was not in the top list there. */
+    private boolean windowPartial;
+    /** The counters went down inside the window (statistics reset or server restart). */
+    private boolean counterReset;
 
     // ── Getters / Setters ────────────────────────────────────────────────────
 
@@ -84,4 +95,19 @@ public class AgentQueryStatDto {
 
     public String getCollectedAt() { return collectedAt; }
     public void setCollectedAt(String collectedAt) { this.collectedAt = collectedAt; }
+
+    public String getQueryId() { return queryId; }
+    public void setQueryId(String queryId) { this.queryId = queryId; }
+
+    public String getWindowStart() { return windowStart; }
+    public void setWindowStart(String windowStart) { this.windowStart = windowStart; }
+
+    public String getWindowEnd() { return windowEnd; }
+    public void setWindowEnd(String windowEnd) { this.windowEnd = windowEnd; }
+
+    public boolean isWindowPartial() { return windowPartial; }
+    public void setWindowPartial(boolean windowPartial) { this.windowPartial = windowPartial; }
+
+    public boolean isCounterReset() { return counterReset; }
+    public void setCounterReset(boolean counterReset) { this.counterReset = counterReset; }
 }

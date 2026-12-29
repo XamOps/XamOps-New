@@ -361,6 +361,7 @@ func queryMySQL(ctx context.Context, db *sql.DB, alias, host string, limit int) 
 	const q = `
 SELECT
     COALESCE(DIGEST_TEXT, '(unknown)') AS query_digest,
+    COALESCE(DIGEST, '')               AS query_id,
     COUNT_STAR                         AS call_count,
     SUM_TIMER_WAIT  / 1e12             AS total_time_sec,
     AVG_TIMER_WAIT  / 1e12             AS avg_time_sec,
@@ -387,6 +388,7 @@ LIMIT ?`
 		var noIndexUsed int64
 		if err := rows.Scan(
 			&s.QueryDigest,
+			&s.QueryID,
 			&s.CallCount,
 			&s.TotalTimeSeconds,
 			&s.AvgTimeSeconds,
@@ -414,6 +416,7 @@ func queryPostgres(ctx context.Context, db *sql.DB, alias, host string, limit in
 	const q = `
 SELECT
     query,
+    COALESCE(queryid::text, '') AS query_id,
     calls,
     total_exec_time / 1000.0  AS total_time_sec,
     mean_exec_time  / 1000.0  AS avg_time_sec,
@@ -438,6 +441,7 @@ LIMIT $1`
 		var s DbQueryStat
 		if err := rows.Scan(
 			&s.QueryDigest,
+			&s.QueryID,
 			&s.CallCount,
 			&s.TotalTimeSeconds,
 			&s.AvgTimeSeconds,

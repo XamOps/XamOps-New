@@ -137,10 +137,12 @@ export function TopFixes({
 type Filter = 'open' | 'closed' | 'all';
 
 export function FixesTab({
-  fixes, statuses, onSetStatus, selectedId, onSelect, sourcesNote,
+  fixes, statuses, onSetStatus, selectedId, onSelect, sourcesNote, saveError,
 }: {
   fixes: Fix[];
   statuses: FixStatusMap;
+  /** A mark that could not be saved on the server. */
+  saveError?: string | null;
   onSetStatus: (fixId: string, status: StoredStatus | null) => void;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -154,6 +156,7 @@ export function FixesTab({
   const selected = selectedId ? withStatus.find(x => x.fix.id === selectedId) : undefined;
   if (selected) {
     return <FixDetail fix={selected.fix} status={selected.status} stillDetected={selected.stillDetected} at={selected.at} until={selected.until}
+      by={statuses[selected.fix.id]?.by} saveError={saveError}
       onBack={() => onSelect(null)} onSetStatus={s => onSetStatus(selected.fix.id, s)} />;
   }
   const rows = filter === 'open' ? open : filter === 'closed' ? closed : withStatus;
@@ -228,8 +231,8 @@ export function FixesTab({
   );
 }
 
-function FixDetail({ fix, status, stillDetected, at, until, onBack, onSetStatus }: {
-  fix: Fix; status: ShownStatus; stillDetected: boolean; at?: string; until?: string;
+function FixDetail({ fix, status, stillDetected, at, until, by, saveError, onBack, onSetStatus }: {
+  fix: Fix; status: ShownStatus; stillDetected: boolean; at?: string; until?: string; by?: string; saveError?: string | null;
   onBack: () => void; onSetStatus: (s: StoredStatus | null) => void;
 }) {
   const [confirm, setConfirm] = useState<StoredStatus | null>(null);
@@ -252,7 +255,7 @@ function FixDetail({ fix, status, stillDetected, at, until, onBack, onSetStatus 
               <span>{fix.type}</span>
               <span>From {fix.source}{fix.collectedAt ? `, collected ${fmtWhen(fix.collectedAt)}` : ''}</span>
               <span className={`font-semibold ${status === 'done' ? 'text-[#0b8f5a]' : stillDetected ? 'text-amber-700' : 'text-[rgba(0,0,0,0.88)]'}`}>
-                {stillDetected ? 'Still detected' : STATUS_LABEL[status]}{status === 'snoozed' && until ? ` until ${new Date(until).toLocaleDateString()}` : at && status !== 'open' ? ` ${fmtWhen(at)}` : ''}
+                {stillDetected ? 'Still detected' : STATUS_LABEL[status]}{status === 'snoozed' && until ? ` until ${new Date(until).toLocaleDateString()}` : at && status !== 'open' ? ` ${fmtWhen(at)}` : ''}{by && status !== 'open' ? ` by ${by}` : ''}
               </span>
             </div>
           </div>
@@ -271,7 +274,7 @@ function FixDetail({ fix, status, stillDetected, at, until, onBack, onSetStatus 
           <p className="text-[13px] text-[rgba(0,0,0,0.7)] max-w-[640px]">
             {confirm === 'done'
               ? 'XamOps checks this again once the agent sends newer data, and reopens it as "still detected" if the problem is still there. Nothing runs on your database from here.'
-              : `It leaves the open list for ${SNOOZE_DAYS} days and stops counting toward this database's state, then comes back if it is still detected. You can reopen it sooner. This is saved in this browser.`}
+              : `It leaves the open list for ${SNOOZE_DAYS} days and stops counting toward this database's state, then comes back if it is still detected. You can reopen it sooner. Everyone on this account sees it as snoozed.`}
           </p>
           <div className="flex gap-2">
             <button onClick={() => setConfirm(null)} className="h-8 px-3 rounded-md border border-[rgba(0,0,0,0.15)] bg-white text-[12px] font-semibold">Cancel</button>
@@ -281,9 +284,12 @@ function FixDetail({ fix, status, stillDetected, at, until, onBack, onSetStatus 
           </div>
         </div>
       )}
+      {saveError && (
+        <p role="alert" className="text-[12px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-2.5">{saveError}</p>
+      )}
       {stillDetected && (
         <p className="text-[12px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2.5">
-          You marked this done {fmtWhen(at)}, but data collected since then still shows the problem.
+          {by ? `${by} marked` : 'This was marked'} this done {fmtWhen(at)}, but data collected since then still shows the problem.
         </p>
       )}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
