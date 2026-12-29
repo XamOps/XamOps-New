@@ -316,6 +316,7 @@ class SreInvestigationServiceTest {
         assertEquals("HIGH", inv.getConfidence());
         assertTrue(SreInvestigationService.SECURITY_PROMPT.contains("Contain now:"));
         assertTrue(SreInvestigationService.SECURITY_PROMPT.contains("\"CloudTrail:\""));
+        assertTrue(SreInvestigationService.SECURITY_PROMPT.contains("get_recent_changes"));
     }
 
     @Test

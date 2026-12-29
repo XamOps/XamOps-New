@@ -517,6 +517,9 @@ describe('SRE security incidents', () => {
     const boxes = within(contain).getAllByRole('checkbox');
     expect(boxes).toHaveLength(2);
     expect(within(contain).getByLabelText('Disable access key AKIAEXAMPLE')).toBeTruthy();
+    // The page's own loads (incident, changes, knowledge) land first, so only a tick's call would be new.
+    await waitFor(() => expect(apiFetchJson.mock.calls.map((c) => String(c[0]))).toEqual(expect.arrayContaining([
+      '/api/xamops/xampulse/alerts/incidents/7/changes', '/api/xamai/knowledge/incidents/7'])));
     const calls = apiFetchJson.mock.calls.length;
     fireEvent.click(boxes[0]);
     expect((boxes[0] as HTMLInputElement).checked).toBe(true);
