@@ -14,11 +14,13 @@ on:
     paths:
       - 'cloudformation/**'
       - 'scripts/autospotting/**'
+      - 'scripts/publish-autospotting-only-template.sh'
       - '.github/workflows/cfn-validate.yml'
   pull_request:
     paths:
       - 'cloudformation/**'
       - 'scripts/autospotting/**'
+      - 'scripts/publish-autospotting-only-template.sh'
       - '.github/workflows/cfn-validate.yml'
 
 permissions:
@@ -64,3 +66,7 @@ jobs:
             cloudformation/xamops-xampulse-region-uat.yml \
             cloudformation/xamops-autospotting-events-nested.yaml \
             cloudformation/xamops-autospotting-only-role.yml
+      - name: Publish plan for the AutoSpotting-only templates (dry run, no AWS call)
+        # Checks that the template version, AsOnlyCapabilities.MINIMUM_VERSION and the UAT template URLs agree.
+        # Without --apply the script never calls aws.
+        run: ./scripts/publish-autospotting-only-template.sh uat
