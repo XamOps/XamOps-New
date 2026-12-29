@@ -27,10 +27,11 @@ class KafkaConfigConsumerToggleTest {
         assertThat(ReflectionTestUtils.getField(factory(false), "autoStartup")).isEqualTo(false);
     }
 
-    @Test
-    void uatDisablesTheConsumer() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"uat", "preprod", "prod"})
+    void deployedProfilesDisableTheConsumer(String profile) throws Exception {
         Properties p = new Properties();
-        try (InputStream in = getClass().getResourceAsStream("/application-uat.properties")) {
+        try (InputStream in = getClass().getResourceAsStream("/application-" + profile + ".properties")) {
             p.load(in);
         }
         assertThat(p.getProperty("sre.kafka.consumer.enabled")).isEqualTo("false");
