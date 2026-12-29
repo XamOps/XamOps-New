@@ -1,0 +1,172 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "currentGeneration": "Yes",
+    "databaseEngine": "PostgreSQL",
+    "dedicatedEbsThroughput": "Up to 2120 Mbps",
+    "deploymentOption": "Single-AZ",
+    "engineCode": "14",
+    "enhancedNetworkingSupported": "Yes",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateDBInstance:0014",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "Intel AVX, Intel AVX2, Intel AVX512, Intel Turbo",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "unbundledLicensing": "FALSE",
+    "usagetype": "APS3-InstanceUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "46MUKY7AHWQKHG66"
+  },
+  "terms": {
+   "OnDemand": {
+    "46MUKY7AHWQKHG66.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "46MUKY7AHWQKHG66.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.253 per db.m5.large Single-AZ instance hour (or partial hour) running PostgreSQL",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2530000000"
+       },
+       "rateCode": "46MUKY7AHWQKHG66.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "46MUKY7AHWQKHG66",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "databaseEngine": "PostgreSQL",
+    "dedicatedEbsThroughput": "Up to 2120 Mbps",
+    "deploymentOption": "Single-AZ",
+    "engineCode": "14",
+    "enhancedNetworkingSupported": "Yes",
+    "group": "On-demand capacity reservation",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateDBInstance:0014",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "usagetype": "APS3-UnusedBox:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "A7FD3SJ7XYQMK7JS"
+  },
+  "terms": {
+   "OnDemand": {
+    "A7FD3SJ7XYQMK7JS.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "A7FD3SJ7XYQMK7JS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.253 per db.m5.large Single-AZ unused capacity reservation hour (or partial hour) for PostgreSQL",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2530000000"
+       },
+       "rateCode": "A7FD3SJ7XYQMK7JS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "A7FD3SJ7XYQMK7JS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "currentGeneration": "Yes",
+    "databaseEngine": "PostgreSQL",
+    "dedicatedEbsThroughput": "Up to 2120 Mbps",
+    "deploymentOption": "Multi-AZ",
+    "engineCode": "14",
+    "enhancedNetworkingSupported": "Yes",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "8",
+    "operation": "CreateDBInstance:0014",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "Intel AVX, Intel AVX2, Intel AVX512, Intel Turbo",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "unbundledLicensing": "FALSE",
+    "usagetype": "APS3-Multi-AZUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "SMDNBX7FWC6X34DZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "SMDNBX7FWC6X34DZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SMDNBX7FWC6X34DZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.506 per db.m5.large Multi-AZ instance hour (or partial hour) running PostgreSQL",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5060000000"
+       },
+       "rateCode": "SMDNBX7FWC6X34DZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "SMDNBX7FWC6X34DZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

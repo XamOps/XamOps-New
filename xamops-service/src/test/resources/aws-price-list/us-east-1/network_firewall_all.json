@@ -1,0 +1,433 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "Operation:NormalUsage",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Throughput-Advanced",
+    "usagetype": "USE1-Advanced-Inspection-Traffic-GB-Processed"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "2S7HKK9N3AYGCJKB"
+  },
+  "terms": {
+   "OnDemand": {
+    "2S7HKK9N3AYGCJKB.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2S7HKK9N3AYGCJKB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0 per GB processed for Advanced Inspection Traffic GB Processed in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "2S7HKK9N3AYGCJKB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "2S7HKK9N3AYGCJKB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "billedquantity": "Traffic-GB-Processed",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "meteringoperation": "Operation:NormalUsage",
+    "operation": "Operation:NormalUsage",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "usagetype": "USE1-NFWProxyNAT-Secondary-Endpoint-Traffic-GB-Processed"
+   },
+   "productFamily": null,
+   "sku": "A4X89PEJBJ5RP63Q"
+  },
+  "terms": {
+   "OnDemand": {
+    "A4X89PEJBJ5RP63Q.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "A4X89PEJBJ5RP63Q.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per GB for NFWProxyNAT-Secondary-Endpoint-Traffic-GB-Processed in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "A4X89PEJBJ5RP63Q.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "A4X89PEJBJ5RP63Q",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "Operation:NormalUsage",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Throughput-TGW attached NFW",
+    "usagetype": "USE1-Traffic-Bytes-Processed-Transit-Gateway"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "BCH7SWVJ2MDF2XQU"
+  },
+  "terms": {
+   "OnDemand": {
+    "BCH7SWVJ2MDF2XQU.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BCH7SWVJ2MDF2XQU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.065 per GB traffic processed by AWS Network Firewall via Transit Gateway attachment in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0650000000"
+       },
+       "rateCode": "BCH7SWVJ2MDF2XQU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "BCH7SWVJ2MDF2XQU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "Operation:Metering",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Endpoint",
+    "usagetype": "USE1-Endpoint-Hour"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "HANDG4QVMZC2NMJY"
+  },
+  "terms": {
+   "OnDemand": {
+    "HANDG4QVMZC2NMJY.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HANDG4QVMZC2NMJY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.395 per endpoint hour for AWS Network Firewall in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3950000000"
+       },
+       "rateCode": "HANDG4QVMZC2NMJY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "HANDG4QVMZC2NMJY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "Operation:NormalUsage",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Throughput-Advanced",
+    "usagetype": "USE1-Advanced-Threat-Protection-Traffic-GB-Processed"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "JHNTUTWKR9BFBEVH"
+  },
+  "terms": {
+   "OnDemand": {
+    "JHNTUTWKR9BFBEVH.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JHNTUTWKR9BFBEVH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.005 per GB for USE1-Advanced-Threat-Protection-Traffic-GB-Processed in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0050000000"
+       },
+       "rateCode": "JHNTUTWKR9BFBEVH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "JHNTUTWKR9BFBEVH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "Operation:Metering",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Endpoint-Advanced",
+    "usagetype": "USE1-Advanced-Inspection-Endpoint-Hour"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "M2YB3S9RC6PQZW4H"
+  },
+  "terms": {
+   "OnDemand": {
+    "M2YB3S9RC6PQZW4H.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M2YB3S9RC6PQZW4H.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.380 per endpoint hour for Advanced Inspection Endpoint Hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3800000000"
+       },
+       "rateCode": "M2YB3S9RC6PQZW4H.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "M2YB3S9RC6PQZW4H",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "billedquantity": "Endpoint-Hour",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "InternetGatewayFirewall",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "usagetype": "USE1-IgwFirewall-Endpoint-Hour"
+   },
+   "productFamily": null,
+   "sku": "RM2HZP8V6UZ6CZH3"
+  },
+  "terms": {
+   "OnDemand": {
+    "RM2HZP8V6UZ6CZH3.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RM2HZP8V6UZ6CZH3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per Hourly for IgwFirewall-Endpoint-Hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "RM2HZP8V6UZ6CZH3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "RM2HZP8V6UZ6CZH3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "Operation:Metering",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Endpoint-Secondary",
+    "usagetype": "USE1-Secondary-Endpoint-Hour"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "VMYHJJHQX9MR5ZJZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "VMYHJJHQX9MR5ZJZ.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VMYHJJHQX9MR5ZJZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.158 per secondary endpoint hour for AWS Network Firewall in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1580000000"
+       },
+       "rateCode": "VMYHJJHQX9MR5ZJZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "VMYHJJHQX9MR5ZJZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "billedquantity": "Hour",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "meteringoperation": "Operation:Metering",
+    "operation": "Operation:Metering",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "usagetype": "USE1-NFWProxyNAT-Secondary-Endpoint-Hour"
+   },
+   "productFamily": null,
+   "sku": "WEXXZJKVGRJE9DGR"
+  },
+  "terms": {
+   "OnDemand": {
+    "WEXXZJKVGRJE9DGR.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WEXXZJKVGRJE9DGR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per Hour for NFWProxyNAT-Secondary-Endpoint-Hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "WEXXZJKVGRJE9DGR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hours"
+      }
+     },
+     "sku": "WEXXZJKVGRJE9DGR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "billedquantity": "Processed-Bytes",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "InternetGatewayFirewall",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "usagetype": "USE1-IgwFirewall-Processed-Bytes"
+   },
+   "productFamily": null,
+   "sku": "XR72TPF4RGHPS3JY"
+  },
+  "terms": {
+   "OnDemand": {
+    "XR72TPF4RGHPS3JY.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XR72TPF4RGHPS3JY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.065 per GB for IgwFirewall-Processed-Bytes in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0650000000"
+       },
+       "rateCode": "XR72TPF4RGHPS3JY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "XR72TPF4RGHPS3JY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "Operation:NormalUsage",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Throughput",
+    "usagetype": "USE1-Traffic-GB-Processed"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "XV96EJWPVQM4WXNF"
+  },
+  "terms": {
+   "OnDemand": {
+    "XV96EJWPVQM4WXNF.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XV96EJWPVQM4WXNF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.065 per GB processed by AWS Network Firewall in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0650000000"
+       },
+       "rateCode": "XV96EJWPVQM4WXNF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "XV96EJWPVQM4WXNF",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

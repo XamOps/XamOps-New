@@ -1,0 +1,94 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Storage",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "maxIopsvolume": "80000",
+    "maxThroughputvolume": "2000 MiB/s",
+    "maxVolumeSize": "64 TiB",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "SSD-backed",
+    "usagetype": "APS3-EBS:VolumeUsage.gp3",
+    "volumeApiName": "gp3",
+    "volumeType": "General Purpose"
+   },
+   "productFamily": "Storage",
+   "sku": "D7RMW443YWTMZ4V5"
+  },
+  "terms": {
+   "OnDemand": {
+    "D7RMW443YWTMZ4V5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "D7RMW443YWTMZ4V5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0912 per GB-month of General Purpose (gp3) provisioned storage - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0912000000"
+       },
+       "rateCode": "D7RMW443YWTMZ4V5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "D7RMW443YWTMZ4V5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "multi-az-1",
+    "group": "EBS Storage",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "maxIopsvolume": "80000",
+    "maxThroughputvolume": "2000 MiB/s",
+    "maxVolumeSize": "64 TiB",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "SSD-backed",
+    "usagetype": "APS3-EBS:VolumeUsage.MULTI_AZ_1.gp3",
+    "volumeApiName": "gp3",
+    "volumeType": "General Purpose"
+   },
+   "productFamily": "Storage",
+   "sku": "KNAREGM54J5KSH3F"
+  },
+  "terms": {
+   "OnDemand": {
+    "KNAREGM54J5KSH3F.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KNAREGM54J5KSH3F.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1824 per GB-month of General Purpose (gp3) with multi-az-1 configuration provisioned storage - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1824000000"
+       },
+       "rateCode": "KNAREGM54J5KSH3F.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "KNAREGM54J5KSH3F",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

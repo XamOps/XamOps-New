@@ -1,0 +1,48 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Storage",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "maxIopsvolume": "500 - based on 1 MiB I/O size",
+    "maxThroughputvolume": "500 MiB/s",
+    "maxVolumeSize": "16 TiB",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "HDD-backed",
+    "usagetype": "EBS:VolumeUsage.st1",
+    "volumeApiName": "st1",
+    "volumeType": "Throughput Optimized HDD"
+   },
+   "productFamily": "Storage",
+   "sku": "YQT3C842QHBG6XCU"
+  },
+  "terms": {
+   "OnDemand": {
+    "YQT3C842QHBG6XCU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YQT3C842QHBG6XCU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.045 per GB-month of Throughput Optimized HDD (st1) provisioned storage - US East (Northern Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0450000000"
+       },
+       "rateCode": "YQT3C842QHBG6XCU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "YQT3C842QHBG6XCU",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

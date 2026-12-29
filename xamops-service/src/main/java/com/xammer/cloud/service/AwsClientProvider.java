@@ -94,6 +94,9 @@ import software.amazon.awssdk.services.guardduty.GuardDutyClient;
 import software.amazon.awssdk.services.inspector2.Inspector2Client;
 import software.amazon.awssdk.services.macie2.Macie2Client;
 import software.amazon.awssdk.services.networkfirewall.NetworkFirewallClient;
+import software.amazon.awssdk.services.emr.EmrClient;
+import software.amazon.awssdk.services.route53resolver.Route53ResolverClient;
+import software.amazon.awssdk.services.elasticloadbalancing.ElasticLoadBalancingClient;
 
 @Service
 public class AwsClientProvider {
@@ -813,6 +816,19 @@ public class AwsClientProvider {
 
     public KafkaClient getKafkaClient(CloudAccount account, String region) {
         return getClient(KafkaClient.class, KafkaClient.builder(), account, region);
+    }
+
+    public EmrClient getEmrClient(CloudAccount account, String region) {
+        return getClient(EmrClient.class, EmrClient.builder(), account, region);
+    }
+
+    public Route53ResolverClient getRoute53ResolverClient(CloudAccount account, String region) {
+        return getClient(Route53ResolverClient.class, Route53ResolverClient.builder(), account, region);
+    }
+
+    /** Classic Load Balancers; ELBv2 ({@link #getElbv2Client}) does not list them. */
+    public ElasticLoadBalancingClient getElbClient(CloudAccount account, String region) {
+        return getClient(ElasticLoadBalancingClient.class, ElasticLoadBalancingClient.builder(), account, region);
     }
 
     // ================= WAR (Workload Attack-surface Review) clients =================

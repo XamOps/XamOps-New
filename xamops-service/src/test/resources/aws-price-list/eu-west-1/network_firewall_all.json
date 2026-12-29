@@ -1,0 +1,472 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "Operation:Metering",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Endpoint-Secondary",
+    "usagetype": "EU-Secondary-Endpoint-Hour"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "2Y8K6M8FEZSN8BDP"
+  },
+  "terms": {
+   "OnDemand": {
+    "2Y8K6M8FEZSN8BDP.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2Y8K6M8FEZSN8BDP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.158 per secondary endpoint hour for AWS Network Firewall in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1580000000"
+       },
+       "rateCode": "2Y8K6M8FEZSN8BDP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "2Y8K6M8FEZSN8BDP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "Operation:NormalUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Throughput",
+    "usagetype": "EU-Traffic-GB-Processed"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "4RSP654W45TP5D7U"
+  },
+  "terms": {
+   "OnDemand": {
+    "4RSP654W45TP5D7U.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4RSP654W45TP5D7U.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.065 per GB processed by AWS Network Firewall in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0650000000"
+       },
+       "rateCode": "4RSP654W45TP5D7U.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "4RSP654W45TP5D7U",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "billedquantity": "Endpoint-Hour",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "InternetGatewayFirewall",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "usagetype": "EU-IgwFirewall-Endpoint-Hour"
+   },
+   "productFamily": null,
+   "sku": "69PTZ8Y8M5B9T7RJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "69PTZ8Y8M5B9T7RJ.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "69PTZ8Y8M5B9T7RJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.107 per Hourly for IgwFirewall-Endpoint-Hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1070000000"
+       },
+       "rateCode": "69PTZ8Y8M5B9T7RJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "69PTZ8Y8M5B9T7RJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Throughput-Discounted",
+    "usagetype": "EU-NFW-Discount-Processed-Bytes"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "6M6ZDDUXGJQSFFGD"
+  },
+  "terms": {
+   "OnDemand": {
+    "6M6ZDDUXGJQSFFGD.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6M6ZDDUXGJQSFFGD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "**Eligible discount bytes processed. Discount applied on NAT Gateway charges when used with Network Firewall",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "6M6ZDDUXGJQSFFGD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "6M6ZDDUXGJQSFFGD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "Operation:Metering",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Endpoint",
+    "usagetype": "EU-Endpoint-Hour"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "7RY6A6RE9DGXC32Z"
+  },
+  "terms": {
+   "OnDemand": {
+    "7RY6A6RE9DGXC32Z.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7RY6A6RE9DGXC32Z.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.395 per endpoint hour for AWS Network Firewall in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3950000000"
+       },
+       "rateCode": "7RY6A6RE9DGXC32Z.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "7RY6A6RE9DGXC32Z",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "Operation:NormalUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Throughput-Advanced",
+    "usagetype": "EU-Advanced-Inspection-Traffic-GB-Processed"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "AEZ3KFP85XDFU7D8"
+  },
+  "terms": {
+   "OnDemand": {
+    "AEZ3KFP85XDFU7D8.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "AEZ3KFP85XDFU7D8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0 per GB processed for Advanced Inspection Traffic GB Processed in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "AEZ3KFP85XDFU7D8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "AEZ3KFP85XDFU7D8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "billedquantity": "Traffic-GB-Processed",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "meteringoperation": "Operation:NormalUsage",
+    "operation": "Operation:NormalUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "usagetype": "EU-NFWProxyNAT-Secondary-Endpoint-Traffic-GB-Processed"
+   },
+   "productFamily": null,
+   "sku": "BBERQMF2GTT78AG9"
+  },
+  "terms": {
+   "OnDemand": {
+    "BBERQMF2GTT78AG9.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BBERQMF2GTT78AG9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per GB for NFWProxyNAT-Secondary-Endpoint-Traffic-GB-Processed in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "BBERQMF2GTT78AG9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "BBERQMF2GTT78AG9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "billedquantity": "Processed-Bytes",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "InternetGatewayFirewall",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "usagetype": "EU-IgwFirewall-Processed-Bytes"
+   },
+   "productFamily": null,
+   "sku": "DBW8GVGYCKV5C9WY"
+  },
+  "terms": {
+   "OnDemand": {
+    "DBW8GVGYCKV5C9WY.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DBW8GVGYCKV5C9WY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.065 per GB for IgwFirewall-Processed-Bytes in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0650000000"
+       },
+       "rateCode": "DBW8GVGYCKV5C9WY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "DBW8GVGYCKV5C9WY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "billedquantity": "Hour",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "meteringoperation": "Operation:Metering",
+    "operation": "Operation:Metering",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "usagetype": "EU-NFWProxyNAT-Secondary-Endpoint-Hour"
+   },
+   "productFamily": null,
+   "sku": "FPRR38CVDHQEMXP7"
+  },
+  "terms": {
+   "OnDemand": {
+    "FPRR38CVDHQEMXP7.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FPRR38CVDHQEMXP7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per Hour for NFWProxyNAT-Secondary-Endpoint-Hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "FPRR38CVDHQEMXP7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hours"
+      }
+     },
+     "sku": "FPRR38CVDHQEMXP7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "Operation:NormalUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Throughput-Advanced",
+    "usagetype": "EU-Advanced-Threat-Protection-Traffic-GB-Processed"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "RD2FCCHFRUVK2YS5"
+  },
+  "terms": {
+   "OnDemand": {
+    "RD2FCCHFRUVK2YS5.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RD2FCCHFRUVK2YS5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.005 per GB for EU-Advanced-Threat-Protection-Traffic-GB-Processed in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0050000000"
+       },
+       "rateCode": "RD2FCCHFRUVK2YS5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "RD2FCCHFRUVK2YS5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "Operation:Metering",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Endpoint-Advanced",
+    "usagetype": "EU-Advanced-Inspection-Endpoint-Hour"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "U7QGCFBYU3BCT7TP"
+  },
+  "terms": {
+   "OnDemand": {
+    "U7QGCFBYU3BCT7TP.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "U7QGCFBYU3BCT7TP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.489 per endpoint hour for Advanced Inspection Endpoint Hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.4890000000"
+       },
+       "rateCode": "U7QGCFBYU3BCT7TP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "U7QGCFBYU3BCT7TP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "Operation:NormalUsage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSNetworkFirewall",
+    "servicename": "AWS Network Firewall",
+    "subcategory": "Throughput-TGW attached NFW",
+    "usagetype": "EU-Traffic-Bytes-Processed-Transit-Gateway"
+   },
+   "productFamily": "AWS Firewall",
+   "sku": "UGQK924NTV68X47J"
+  },
+  "terms": {
+   "OnDemand": {
+    "UGQK924NTV68X47J.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UGQK924NTV68X47J.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.065 per GB traffic processed by AWS Network Firewall via Transit Gateway attachment in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0650000000"
+       },
+       "rateCode": "UGQK924NTV68X47J.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "UGQK924NTV68X47J",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

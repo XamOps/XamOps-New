@@ -1,0 +1,49 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Storage",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxIopsBurstPerformance": "Hundreds",
+    "maxIopsvolume": "40 - 200",
+    "maxThroughputvolume": "40 - 90 MB/sec",
+    "maxVolumeSize": "1 TiB",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "HDD-backed",
+    "usagetype": "EU-EBS:VolumeUsage",
+    "volumeApiName": "standard",
+    "volumeType": "Magnetic"
+   },
+   "productFamily": "Storage",
+   "sku": "FKSBP9HGX7W4MAMJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "FKSBP9HGX7W4MAMJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FKSBP9HGX7W4MAMJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.055 per GB-month of Magnetic provisioned storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0550000000"
+       },
+       "rateCode": "FKSBP9HGX7W4MAMJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "FKSBP9HGX7W4MAMJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

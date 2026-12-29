@@ -1,0 +1,119 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "description": "Endpoint",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRoute53",
+    "servicename": "Amazon Route 53",
+    "usagetype": "APS3-ResolverNetworkInterface"
+   },
+   "productFamily": "DNS Query",
+   "sku": "27QVTMP5W59HWU7Z"
+  },
+  "terms": {
+   "OnDemand": {
+    "27QVTMP5W59HWU7Z.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "27QVTMP5W59HWU7Z.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.125 per hour per Resolver Network Interface",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1250000000"
+       },
+       "rateCode": "27QVTMP5W59HWU7Z.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hours"
+      }
+     },
+     "sku": "27QVTMP5W59HWU7Z",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "description": "Resolver on Outpost",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Outposts",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRoute53",
+    "servicename": "Amazon Route 53",
+    "usagetype": "APS3-Resolver:Outpost-Hours"
+   },
+   "productFamily": "AWS Outposts",
+   "sku": "G3AF88TQSCK6NKQR"
+  },
+  "terms": {
+   "OnDemand": {
+    "G3AF88TQSCK6NKQR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "G3AF88TQSCK6NKQR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.65 per hour for AWS Outposts in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.6500000000"
+       },
+       "rateCode": "G3AF88TQSCK6NKQR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hours"
+      }
+     },
+     "sku": "G3AF88TQSCK6NKQR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "description": "DoH Endpoint",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRoute53",
+    "servicename": "Amazon Route 53",
+    "usagetype": "APS3-ResolverNetworkInterface-SecurityEnabled"
+   },
+   "productFamily": "DNS Query",
+   "sku": "RDYBQ5CZ28XFSCGG"
+  },
+  "terms": {
+   "OnDemand": {
+    "RDYBQ5CZ28XFSCGG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RDYBQ5CZ28XFSCGG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.125 per hour per DoH Resolver Network Interface in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1250000000"
+       },
+       "rateCode": "RDYBQ5CZ28XFSCGG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hours"
+      }
+     },
+     "sku": "RDYBQ5CZ28XFSCGG",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

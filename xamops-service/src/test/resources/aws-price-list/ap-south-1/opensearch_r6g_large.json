@@ -1,0 +1,86 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "instanceType": "r6g.large.search",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "usagetype": "APS3-EnhancedOSExtendedSupport:r6g.large"
+   },
+   "productFamily": "Amazon OpenSearch Service Instance",
+   "sku": "KXW849DJHE8WS5EA"
+  },
+  "terms": {
+   "OnDemand": {
+    "KXW849DJHE8WS5EA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KXW849DJHE8WS5EA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.108 per Hr for EnhancedOSExtendedSupport:r6g.large in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1080000000"
+       },
+       "rateCode": "KXW849DJHE8WS5EA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "KXW849DJHE8WS5EA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "ecu": "variable",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "r6g.large.search",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memoryGib": "16",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storage": "EBS Only",
+    "usagetype": "APS3-ESInstance:r6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Amazon OpenSearch Service Instance",
+   "sku": "TS23Y67C9E36GPCH"
+  },
+  "terms": {
+   "OnDemand": {
+    "TS23Y67C9E36GPCH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TS23Y67C9E36GPCH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.108 per r6g.large.search instance hour (or partial hour) - APS3",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1080000000"
+       },
+       "rateCode": "TS23Y67C9E36GPCH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "TS23Y67C9E36GPCH",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

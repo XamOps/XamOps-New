@@ -1,0 +1,262 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "cacheEngine": "Memcached",
+    "currentGeneration": "Yes",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "cache.r6g.large",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "13.07 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateCacheCluster:0001",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonElastiCache",
+    "servicename": "Amazon ElastiCache",
+    "usagetype": "EU-NodeUsage:cache.r6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Cache Instance",
+   "sku": "5HFBQVVZ8GBVHSN2"
+  },
+  "terms": {
+   "OnDemand": {
+    "5HFBQVVZ8GBVHSN2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5HFBQVVZ8GBVHSN2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.229 per Memory optimized r6g.large node hour running Memcached",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2290000000"
+       },
+       "rateCode": "5HFBQVVZ8GBVHSN2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "5HFBQVVZ8GBVHSN2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheEngine": "Valkey",
+    "currentGeneration": "Yes",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "cache.r6g.large",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "13.07 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "3.2",
+    "operation": "CreateCacheCluster:Valkey",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonElastiCache",
+    "servicename": "Amazon ElastiCache",
+    "usagetype": "EU-NodeUsage:cache.r6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Cache Instance",
+   "sku": "CW3MMD9P4QCM3VTV"
+  },
+  "terms": {
+   "OnDemand": {
+    "CW3MMD9P4QCM3VTV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CW3MMD9P4QCM3VTV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1832 per Memory optimized r6g.large node hour running Valkey",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1832000000"
+       },
+       "rateCode": "CW3MMD9P4QCM3VTV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CW3MMD9P4QCM3VTV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheEngine": "Redis",
+    "currentGeneration": "Yes",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "cache.r6g.large",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "13.07 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateCacheCluster:0002",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonElastiCache",
+    "servicename": "Amazon ElastiCache",
+    "usagetype": "EU-NodeUsage:cache.r6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Cache Instance",
+   "sku": "FQHREBFZBQ25BR4G"
+  },
+  "terms": {
+   "OnDemand": {
+    "FQHREBFZBQ25BR4G.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FQHREBFZBQ25BR4G.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.229 per Memory optimized r6g.large node hour running Redis",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2290000000"
+       },
+       "rateCode": "FQHREBFZBQ25BR4G.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "FQHREBFZBQ25BR4G",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheEngine": "Valkey",
+    "instanceType": "cache.r6g.large",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateCacheCluster:Valkey",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonElastiCache",
+    "servicename": "Amazon ElastiCache",
+    "usagetype": "EU-SyncDurability-NodeUsage:cache.r6g.large"
+   },
+   "productFamily": "Cache Instance",
+   "sku": "NQR5RTZWJDKHEBQR"
+  },
+  "terms": {
+   "OnDemand": {
+    "NQR5RTZWJDKHEBQR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NQR5RTZWJDKHEBQR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.033 per Hr for SyncDurability-NodeUsage:cache.r6g.large in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0330000000"
+       },
+       "rateCode": "NQR5RTZWJDKHEBQR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "NQR5RTZWJDKHEBQR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheEngine": "Redis",
+    "instanceType": "cache.r6g.large",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateCacheCluster:0002",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonElastiCache",
+    "servicename": "Amazon ElastiCache",
+    "usagetype": "EU-ExtendedSupportYr1_Yr2-NodeUsage:cache.r6g.large",
+    "year_number": "Yr1_Yr2"
+   },
+   "productFamily": "Cache Instance",
+   "sku": "TWM4BG85S6FXBGPF"
+  },
+  "terms": {
+   "OnDemand": {
+    "TWM4BG85S6FXBGPF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TWM4BG85S6FXBGPF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.183 per Hr for ExtendedSupportYr1_Yr2-NodeUsage:cache.r6g.large in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1830000000"
+       },
+       "rateCode": "TWM4BG85S6FXBGPF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "TWM4BG85S6FXBGPF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheEngine": "Redis",
+    "instanceType": "cache.r6g.large",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateCacheCluster:0002",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonElastiCache",
+    "servicename": "Amazon ElastiCache",
+    "usagetype": "EU-ExtendedSupportYr3-NodeUsage:cache.r6g.large",
+    "year_number": "Yr3"
+   },
+   "productFamily": "Cache Instance",
+   "sku": "YAKAMGPHFZT2XHFZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "YAKAMGPHFZT2XHFZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YAKAMGPHFZT2XHFZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.366 per Hr for ExtendedSupportYr3-NodeUsage:cache.r6g.large in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3660000000"
+       },
+       "rateCode": "YAKAMGPHFZT2XHFZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "YAKAMGPHFZT2XHFZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

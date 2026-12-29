@@ -1,0 +1,161 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "snapshotarchivefeetype": "SnapshotArchiveEarlyDelete",
+    "storageMedia": "Amazon S3",
+    "usagetype": "APS5-EBS:SnapshotArchiveEarlyDelete"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "49U25VFFHPN7TEE9"
+  },
+  "terms": {
+   "OnDemand": {
+    "49U25VFFHPN7TEE9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "49U25VFFHPN7TEE9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0125 per GB-Month of snapshot archive data deleted earlier than 90 days - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0125000000"
+       },
+       "rateCode": "49U25VFFHPN7TEE9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "49U25VFFHPN7TEE9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "snapshotarchivefeetype": "SnapshotArchiveStorage",
+    "storageMedia": "Amazon S3",
+    "usagetype": "APS5-EBS:SnapshotArchiveStorage"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "6M3B2U633QK895MF"
+  },
+  "terms": {
+   "OnDemand": {
+    "6M3B2U633QK895MF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6M3B2U633QK895MF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0125 per GB-Month of snapshot archive data stored - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0125000000"
+       },
+       "rateCode": "6M3B2U633QK895MF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "6M3B2U633QK895MF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "Amazon S3",
+    "usagetype": "APS5-EBS:SnapshotUsage"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "RMZMRMG5YEF957HR"
+  },
+  "terms": {
+   "OnDemand": {
+    "RMZMRMG5YEF957HR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RMZMRMG5YEF957HR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of snapshot data stored - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "RMZMRMG5YEF957HR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "RMZMRMG5YEF957HR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "snapshotarchivefeetype": "SnapshotArchiveRetrieval",
+    "storageMedia": "Amazon S3",
+    "usagetype": "APS5-EBS:SnapshotArchiveRetrieval"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "S8BDCVYJX3A656MF"
+  },
+  "terms": {
+   "OnDemand": {
+    "S8BDCVYJX3A656MF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "S8BDCVYJX3A656MF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per GB of snapshot archive data retrieved - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0300000000"
+       },
+       "rateCode": "S8BDCVYJX3A656MF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "S8BDCVYJX3A656MF",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,84 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "description": "Storage-hours",
+    "group": "Storage",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "RunVolume",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonMSK",
+    "servicename": "Amazon Managed Streaming for Apache Kafka",
+    "storageFamily": "GP2",
+    "usagetype": "APS5-Kafka.Storage.GP2"
+   },
+   "productFamily": "Managed Streaming for Apache Kafka (MSK)",
+   "sku": "5XH68EGT85G8Y7SR"
+  },
+  "terms": {
+   "OnDemand": {
+    "5XH68EGT85G8Y7SR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5XH68EGT85G8Y7SR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.114 per GB-Mo for storage in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1140000000"
+       },
+       "rateCode": "5XH68EGT85G8Y7SR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "5XH68EGT85G8Y7SR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "description": "Throughput-hours",
+    "group": "Storage",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "RunVolume",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonMSK",
+    "servicename": "Amazon Managed Streaming for Apache Kafka",
+    "storageFamily": "General",
+    "usagetype": "APS5-Kafka.Throughput"
+   },
+   "productFamily": "Managed Streaming for Apache Kafka (MSK)",
+   "sku": "HA6RACRFKRBRY9P2"
+  },
+  "terms": {
+   "OnDemand": {
+    "HA6RACRFKRBRY9P2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HA6RACRFKRBRY9P2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0912 per MiBps-Mo for provisioned storage throughput in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0912000000"
+       },
+       "rateCode": "HA6RACRFKRBRY9P2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "HA6RACRFKRBRY9P2",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

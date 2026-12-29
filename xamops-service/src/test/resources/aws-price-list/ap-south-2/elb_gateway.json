@@ -1,0 +1,42 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "LoadBalancer hourly usage by Gateway Load Balancer",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing:Gateway",
+    "regionCode": "ap-south-2",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "APS5-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Gateway",
+   "sku": "R4XB72SZRPAZYFEX"
+  },
+  "terms": {
+   "OnDemand": {
+    "R4XB72SZRPAZYFEX.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "R4XB72SZRPAZYFEX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD0.0133 per Hrs for LoadBalancerUsage:LoadBalancing:Gateway in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0133000000"
+       },
+       "rateCode": "R4XB72SZRPAZYFEX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "R4XB72SZRPAZYFEX",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

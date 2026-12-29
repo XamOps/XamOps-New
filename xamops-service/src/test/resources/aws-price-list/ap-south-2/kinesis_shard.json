@@ -1,0 +1,86 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "Provisioned shard hour",
+    "groupDescription": "Number of standard shard hours",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "maximumExtendedStorage": "7 days",
+    "operation": "shardHourStorage",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonKinesis",
+    "servicename": "Amazon Kinesis",
+    "standardStorageRetentionIncluded": "1 day",
+    "usagetype": "APS5-Storage-ShardHour"
+   },
+   "productFamily": "Kinesis Streams",
+   "sku": "6QS8YFXTE6AXP6KV"
+  },
+  "terms": {
+   "OnDemand": {
+    "6QS8YFXTE6AXP6KV.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6QS8YFXTE6AXP6KV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD0.0175 per ShardHour for Storage-ShardHour:shardHourStorage in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0175000000"
+       },
+       "rateCode": "6QS8YFXTE6AXP6KV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "ShardHour"
+      }
+     },
+     "sku": "6QS8YFXTE6AXP6KV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "Addon shard hour",
+    "groupDescription": "Number of extended shard hours",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "maximumExtendedStorage": "7 days",
+    "operation": "shardHourStorage",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonKinesis",
+    "servicename": "Amazon Kinesis",
+    "standardStorageRetentionIncluded": "1 day",
+    "usagetype": "APS5-Extended-ShardHour"
+   },
+   "productFamily": "Kinesis Streams",
+   "sku": "KQMZQ9JHUM9JSMAV"
+  },
+  "terms": {
+   "OnDemand": {
+    "KQMZQ9JHUM9JSMAV.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KQMZQ9JHUM9JSMAV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD0.0238 per ShardHour for Extended-ShardHour:shardHourStorage in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0238000000"
+       },
+       "rateCode": "KQMZQ9JHUM9JSMAV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "ShardHour"
+      }
+     },
+     "sku": "KQMZQ9JHUM9JSMAV",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

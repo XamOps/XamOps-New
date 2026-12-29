@@ -1,0 +1,48 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Storage",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxIopsvolume": "250 - based on 1 MiB I/O size",
+    "maxThroughputvolume": "250 MiB/s",
+    "maxVolumeSize": "16 TiB",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "HDD-backed",
+    "usagetype": "EU-EBS:VolumeUsage.sc1",
+    "volumeApiName": "sc1",
+    "volumeType": "Cold HDD"
+   },
+   "productFamily": "Storage",
+   "sku": "V3WN4ZRCVEMX7VPK"
+  },
+  "terms": {
+   "OnDemand": {
+    "V3WN4ZRCVEMX7VPK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "V3WN4ZRCVEMX7VPK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0168 per GB-month of Cold HDD (sc1) provisioned storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0168000000"
+       },
+       "rateCode": "V3WN4ZRCVEMX7VPK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "V3WN4ZRCVEMX7VPK",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

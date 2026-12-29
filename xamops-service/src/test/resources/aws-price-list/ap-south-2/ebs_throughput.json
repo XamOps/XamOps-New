@@ -1,0 +1,131 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "multi-az-1",
+    "group": "EBS Throughput",
+    "groupDescription": "Charge per Provisioned mbps",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-EBS:VolumeP-Throughput.MULTI_AZ_1.gp3",
+    "volumeApiName": "gp3"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "98ME2BCEF996QJKB"
+  },
+  "terms": {
+   "OnDemand": {
+    "98ME2BCEF996QJKB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "98ME2BCEF996QJKB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09120 per provisioned MiBps-month of gp3 with multi-az-1 configuration - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "93.3888000000"
+       },
+       "rateCode": "98ME2BCEF996QJKB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GiBps-mo"
+      }
+     },
+     "sku": "98ME2BCEF996QJKB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Throughput",
+    "groupDescription": "Charge per Provisioned mbps",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-EBS:VolumeP-Throughput.gp3",
+    "volumeApiName": "gp3"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "G9JPGUB59TASMHPQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "G9JPGUB59TASMHPQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "G9JPGUB59TASMHPQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0456 per provisioned MiBps-month of gp3 - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "46.6944000000"
+       },
+       "rateCode": "G9JPGUB59TASMHPQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GiBps-mo"
+      }
+     },
+     "sku": "G9JPGUB59TASMHPQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Throughput",
+    "groupDescription": "Charge per Provisioned mbps",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-EBS:VolumeP-Throughput.gp3a",
+    "volumeApiName": "gp3a"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "Z7RCCX3XDBXTFY9Y"
+  },
+  "terms": {
+   "OnDemand": {
+    "Z7RCCX3XDBXTFY9Y.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Z7RCCX3XDBXTFY9Y.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0456 per provisioned MiBps-month of gp3a - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "46.6944000000"
+       },
+       "rateCode": "Z7RCCX3XDBXTFY9Y.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GiBps-mo"
+      }
+     },
+     "sku": "Z7RCCX3XDBXTFY9Y",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

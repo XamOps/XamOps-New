@@ -1,0 +1,122 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "APS5-TimedStorage-IA-ByteHrs",
+    "version": "Current"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "FBFJU32JSNXUXZZS"
+  },
+  "terms": {
+   "OnDemand": {
+    "FBFJU32JSNXUXZZS.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FBFJU32JSNXUXZZS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.018 per GB-Mo for TimedStorage-IA-ByteHrs in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0180000000"
+       },
+       "rateCode": "FBFJU32JSNXUXZZS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "FBFJU32JSNXUXZZS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "Amazon CloudWatch Standard Storage pricing current",
+    "groupDescription": "Amazon CloudWatch Logs Storage Current version",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "storageMedia": "Amazon S3",
+    "usagetype": "APS5-TimedStorage-ByteHrs",
+    "version": "Current"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "RWXUQY9X8YFV2UM3"
+  },
+  "terms": {
+   "OnDemand": {
+    "RWXUQY9X8YFV2UM3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RWXUQY9X8YFV2UM3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per GB-mo of log storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0300000000"
+       },
+       "rateCode": "RWXUQY9X8YFV2UM3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "RWXUQY9X8YFV2UM3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "APS5-TimedStorage-AIA-ByteHrs",
+    "version": "Current AIA"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "UZ73JTNK9WU66Y7C"
+  },
+  "terms": {
+   "OnDemand": {
+    "UZ73JTNK9WU66Y7C.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UZ73JTNK9WU66Y7C.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.006 per GB-Mo for TimedStorage-AIA-ByteHrs in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0060000000"
+       },
+       "rateCode": "UZ73JTNK9WU66Y7C.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "UZ73JTNK9WU66Y7C",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

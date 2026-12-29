@@ -127,6 +127,15 @@ export const WastePage: React.FC = () => {
           >
             <WasteKPICards wastedResources={wastedResources} isLoading={isLoading} />
 
+            <p className="flex items-start gap-1.5 text-[12px] text-[rgba(0,0,0,0.45)]" data-testid="waste-price-basis">
+              <Icon icon="mdi:information-outline" width={14} className="mt-[1px] shrink-0" />
+              <span>
+                Costs are AWS on-demand list prices for each resource&apos;s own region, from the AWS Price List and
+                re-checked at least monthly. They are before discounts, credits, Savings Plans, Reserved Instances
+                and taxes.
+              </span>
+            </p>
+
             {groupedResources.length === 0 ? (
               <div className="bg-white border border-[rgba(0,0,0,0.12)] rounded-xl shadow-sm p-10 text-center">
                 <div className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3" style={{ backgroundColor: '#16A34A14' }}>

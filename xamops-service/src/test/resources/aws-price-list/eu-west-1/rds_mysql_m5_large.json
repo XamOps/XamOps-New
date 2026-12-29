@@ -1,0 +1,172 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "currentGeneration": "Yes",
+    "databaseEngine": "MySQL",
+    "dedicatedEbsThroughput": "Up to 2120 Mbps",
+    "deploymentOption": "Single-AZ",
+    "engineCode": "2",
+    "enhancedNetworkingSupported": "Yes",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "No license required",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateDBInstance:0002",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "Intel AVX, Intel AVX2, Intel AVX512, Intel Turbo",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "unbundledLicensing": "FALSE",
+    "usagetype": "EU-InstanceUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "3QX5CT7T6GM9PH8R"
+  },
+  "terms": {
+   "OnDemand": {
+    "3QX5CT7T6GM9PH8R.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3QX5CT7T6GM9PH8R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.189 per RDS db.m5.large Single-AZ instance hour (or partial hour) running MySQL",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1890000000"
+       },
+       "rateCode": "3QX5CT7T6GM9PH8R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "3QX5CT7T6GM9PH8R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "currentGeneration": "Yes",
+    "databaseEngine": "MySQL",
+    "dedicatedEbsThroughput": "Up to 2120 Mbps",
+    "deploymentOption": "Multi-AZ",
+    "engineCode": "2",
+    "enhancedNetworkingSupported": "Yes",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "No license required",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "8",
+    "operation": "CreateDBInstance:0002",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "Intel AVX, Intel AVX2, Intel AVX512, Intel Turbo",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "unbundledLicensing": "FALSE",
+    "usagetype": "EU-Multi-AZUsage:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "CWX8VJJC7RHPGPN8"
+  },
+  "terms": {
+   "OnDemand": {
+    "CWX8VJJC7RHPGPN8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CWX8VJJC7RHPGPN8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.378 per RDS db.m5.large Multi-AZ instance hour (or partial hour) running MySQL",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3780000000"
+       },
+       "rateCode": "CWX8VJJC7RHPGPN8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CWX8VJJC7RHPGPN8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "databaseEngine": "MySQL",
+    "dedicatedEbsThroughput": "Up to 2120 Mbps",
+    "deploymentOption": "Single-AZ",
+    "engineCode": "2",
+    "enhancedNetworkingSupported": "Yes",
+    "group": "On-demand capacity reservation",
+    "instanceFamily": "General purpose",
+    "instanceType": "db.m5.large",
+    "instanceTypeFamily": "M5",
+    "licenseModel": "No license required",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateDBInstance:0002",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "usagetype": "EU-UnusedBox:db.m5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "XEN64K6MATYXWFFV"
+  },
+  "terms": {
+   "OnDemand": {
+    "XEN64K6MATYXWFFV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XEN64K6MATYXWFFV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.189 per RDS db.m5.large Single-AZ unused capacity reservation hour (or partial hour) for MySQL",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1890000000"
+       },
+       "rateCode": "XEN64K6MATYXWFFV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "XEN64K6MATYXWFFV",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

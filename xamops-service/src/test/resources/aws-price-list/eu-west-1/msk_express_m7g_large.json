@@ -1,0 +1,45 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "computeFamily": "express.m7g.large",
+    "description": "Broker-hours",
+    "group": "ExpressBroker",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memoryGib": "8",
+    "operation": "RunBroker",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonMSK",
+    "servicename": "Amazon Managed Streaming for Apache Kafka",
+    "usagetype": "EU-Express.m7g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Managed Streaming for Apache Kafka (MSK)",
+   "sku": "FH2W844K4NAHNW46"
+  },
+  "terms": {
+   "OnDemand": {
+    "FH2W844K4NAHNW46.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FH2W844K4NAHNW46.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.455 per broker hour for Express.m7g.large in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.4550000000"
+       },
+       "rateCode": "FH2W844K4NAHNW46.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hours"
+      }
+     },
+     "sku": "FH2W844K4NAHNW46",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,131 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "multi-az-1",
+    "group": "EBS Throughput",
+    "groupDescription": "Charge per Provisioned mbps",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EBS:VolumeP-Throughput.MULTI_AZ_1.gp3",
+    "volumeApiName": "gp3"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "BQQPRKXTWVXAMNPF"
+  },
+  "terms": {
+   "OnDemand": {
+    "BQQPRKXTWVXAMNPF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BQQPRKXTWVXAMNPF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0800 per provisioned MiBps-month of gp3 with multi-az-1 configuration - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "81.9200000000"
+       },
+       "rateCode": "BQQPRKXTWVXAMNPF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GiBps-mo"
+      }
+     },
+     "sku": "BQQPRKXTWVXAMNPF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Throughput",
+    "groupDescription": "Charge per Provisioned mbps",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EBS:VolumeP-Throughput.gp3",
+    "volumeApiName": "gp3"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "SQUFRQX4K92S4SBB"
+  },
+  "terms": {
+   "OnDemand": {
+    "SQUFRQX4K92S4SBB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SQUFRQX4K92S4SBB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.04 per provisioned MiBps-month of gp3 - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "40.9600000000"
+       },
+       "rateCode": "SQUFRQX4K92S4SBB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GiBps-mo"
+      }
+     },
+     "sku": "SQUFRQX4K92S4SBB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Throughput",
+    "groupDescription": "Charge per Provisioned mbps",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EBS:VolumeP-Throughput.gp3a",
+    "volumeApiName": "gp3a"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "WAXCCMGP7ZPB5CCT"
+  },
+  "terms": {
+   "OnDemand": {
+    "WAXCCMGP7ZPB5CCT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WAXCCMGP7ZPB5CCT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.04 per provisioned MiBps-month of gp3a - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "40.9600000000"
+       },
+       "rateCode": "WAXCCMGP7ZPB5CCT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GiBps-mo"
+      }
+     },
+     "sku": "WAXCCMGP7ZPB5CCT",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

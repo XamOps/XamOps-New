@@ -1,0 +1,86 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "Provisioned shard hour",
+    "groupDescription": "Number of standard shard hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "maximumExtendedStorage": "7 days",
+    "operation": "shardHourStorage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonKinesis",
+    "servicename": "Amazon Kinesis",
+    "standardStorageRetentionIncluded": "1 day",
+    "usagetype": "APS3-Storage-ShardHour"
+   },
+   "productFamily": "Kinesis Streams",
+   "sku": "4ZRP6XAJW75KY8RX"
+  },
+  "terms": {
+   "OnDemand": {
+    "4ZRP6XAJW75KY8RX.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4ZRP6XAJW75KY8RX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0175 per provisioned shard-hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0175000000"
+       },
+       "rateCode": "4ZRP6XAJW75KY8RX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "ShardHour"
+      }
+     },
+     "sku": "4ZRP6XAJW75KY8RX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "Addon shard hour",
+    "groupDescription": "Number of extended shard hours",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "maximumExtendedStorage": "7 days",
+    "operation": "shardHourStorage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonKinesis",
+    "servicename": "Amazon Kinesis",
+    "standardStorageRetentionIncluded": "1 day",
+    "usagetype": "APS3-Extended-ShardHour"
+   },
+   "productFamily": "Kinesis Streams",
+   "sku": "C8AFQZKSJ9PZNY4T"
+  },
+  "terms": {
+   "OnDemand": {
+    "C8AFQZKSJ9PZNY4T.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "C8AFQZKSJ9PZNY4T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0238 per extended shard-hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0238000000"
+       },
+       "rateCode": "C8AFQZKSJ9PZNY4T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "ShardHour"
+      }
+     },
+     "sku": "C8AFQZKSJ9PZNY4T",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

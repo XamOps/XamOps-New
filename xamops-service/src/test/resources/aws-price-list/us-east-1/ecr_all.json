@@ -1,0 +1,155 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonECR",
+    "servicename": "Amazon EC2 Container Registry (ECR)",
+    "usagetype": "USE1-AsyncActions-ImageSigning"
+   },
+   "productFamily": "EC2 Container Registry",
+   "sku": "3WTBBQ7F28GF3HND"
+  },
+  "terms": {
+   "OnDemand": {
+    "3WTBBQ7F28GF3HND.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3WTBBQ7F28GF3HND.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.02 per Count for AsyncActions-ImageSigning in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0200000000"
+       },
+       "rateCode": "3WTBBQ7F28GF3HND.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Count"
+      }
+     },
+     "sku": "3WTBBQ7F28GF3HND",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonECR",
+    "servicename": "Amazon EC2 Container Registry (ECR)",
+    "usagetype": "USE1-Retrieval-Archive"
+   },
+   "productFamily": "EC2 Container Registry",
+   "sku": "6M46VNSCC9YG2EZ8"
+  },
+  "terms": {
+   "OnDemand": {
+    "6M46VNSCC9YG2EZ8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6M46VNSCC9YG2EZ8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per GB for Retrieval-Archive in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0300000000"
+       },
+       "rateCode": "6M46VNSCC9YG2EZ8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "6M46VNSCC9YG2EZ8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonECR",
+    "servicename": "Amazon EC2 Container Registry (ECR)",
+    "storageType": "S3",
+    "usagetype": "TimedStorage-ByteHrs"
+   },
+   "productFamily": "EC2 Container Registry",
+   "sku": "KJC988R4J65BDMTQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "KJC988R4J65BDMTQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KJC988R4J65BDMTQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per GB-month of data storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "KJC988R4J65BDMTQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "KJC988R4J65BDMTQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonECR",
+    "servicename": "Amazon EC2 Container Registry (ECR)",
+    "usagetype": "USE1-TimedStorage-Archive-ByteHrs"
+   },
+   "productFamily": "EC2 Container Registry",
+   "sku": "ZUU4FVFHKGJ8R8XF"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZUU4FVFHKGJ8R8XF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZUU4FVFHKGJ8R8XF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.04 per GB-Mo for TimedStorage-Archive-ByteHrs in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0400000000"
+       },
+       "rateCode": "ZUU4FVFHKGJ8R8XF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "ZUU4FVFHKGJ8R8XF",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

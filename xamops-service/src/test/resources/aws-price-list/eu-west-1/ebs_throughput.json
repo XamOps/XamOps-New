@@ -1,0 +1,131 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Throughput",
+    "groupDescription": "Charge per Provisioned mbps",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-EBS:VolumeP-Throughput.gp3a",
+    "volumeApiName": "gp3a"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "D3BMBHRQVD8PCAA9"
+  },
+  "terms": {
+   "OnDemand": {
+    "D3BMBHRQVD8PCAA9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "D3BMBHRQVD8PCAA9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.044 per provisioned MiBps-month of gp3a - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "45.0560000000"
+       },
+       "rateCode": "D3BMBHRQVD8PCAA9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GiBps-mo"
+      }
+     },
+     "sku": "D3BMBHRQVD8PCAA9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Throughput",
+    "groupDescription": "Charge per Provisioned mbps",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-EBS:VolumeP-Throughput.gp3",
+    "volumeApiName": "gp3"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "RCDVGPFWPEZE4D4N"
+  },
+  "terms": {
+   "OnDemand": {
+    "RCDVGPFWPEZE4D4N.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RCDVGPFWPEZE4D4N.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.044 per provisioned MiBps-month of gp3 - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "45.0560000000"
+       },
+       "rateCode": "RCDVGPFWPEZE4D4N.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GiBps-mo"
+      }
+     },
+     "sku": "RCDVGPFWPEZE4D4N",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "multi-az-1",
+    "group": "EBS Throughput",
+    "groupDescription": "Charge per Provisioned mbps",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EU-EBS:VolumeP-Throughput.MULTI_AZ_1.gp3",
+    "volumeApiName": "gp3"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "UX2ZBKBZGQN6966A"
+  },
+  "terms": {
+   "OnDemand": {
+    "UX2ZBKBZGQN6966A.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UX2ZBKBZGQN6966A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0880 per provisioned MiBps-month of gp3 with multi-az-1 configuration - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "90.1120000000"
+       },
+       "rateCode": "UX2ZBKBZGQN6966A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GiBps-mo"
+      }
+     },
+     "sku": "UX2ZBKBZGQN6966A",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

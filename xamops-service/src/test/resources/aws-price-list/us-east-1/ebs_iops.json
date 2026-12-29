@@ -1,0 +1,475 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "multi-az-1",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EBS:VolumeP-IOPS.MULTI_AZ_1.io2",
+    "volumeApiName": "io2"
+   },
+   "productFamily": "System Operation",
+   "sku": "2SDDQM5SG6SKJF9E"
+  },
+  "terms": {
+   "OnDemand": {
+    "2SDDQM5SG6SKJF9E.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2SDDQM5SG6SKJF9E.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1300 per IOPS-month provisioned (io2) with multi-az-1 configuration - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1300000000"
+       },
+       "rateCode": "2SDDQM5SG6SKJF9E.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "2SDDQM5SG6SKJF9E",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EBS:VolumeP-IOPS.gp3",
+    "volumeApiName": "gp3"
+   },
+   "productFamily": "System Operation",
+   "sku": "7Q58NR58VQEASA4W"
+  },
+  "terms": {
+   "OnDemand": {
+    "7Q58NR58VQEASA4W.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7Q58NR58VQEASA4W.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.005 per provisioned IOPS-month of gp3 - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0050000000"
+       },
+       "rateCode": "7Q58NR58VQEASA4W.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "7Q58NR58VQEASA4W",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS Tier 3",
+    "groupDescription": "IOPS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EBS:VolumeP-IOPS.io2.tier3",
+    "volumeApiName": "io2"
+   },
+   "productFamily": "System Operation",
+   "sku": "AX8G343U7JZBRKJB"
+  },
+  "terms": {
+   "OnDemand": {
+    "AX8G343U7JZBRKJB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "AX8G343U7JZBRKJB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.032 per IOPS-month provisioned (io2) for over 64000 IOPS for a volume that has provisioned greater an 64000 IOPS",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0318500000"
+       },
+       "rateCode": "AX8G343U7JZBRKJB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "AX8G343U7JZBRKJB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS Tier 3",
+    "groupDescription": "IOPS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EBS:VolumeP-IOPS.io2a.tier3",
+    "volumeApiName": "io2a"
+   },
+   "productFamily": "System Operation",
+   "sku": "BRTVTMN43FEJPV64"
+  },
+  "terms": {
+   "OnDemand": {
+    "BRTVTMN43FEJPV64.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BRTVTMN43FEJPV64.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.032 per IOPS-month provisioned (io2a) for over 64000 IOPS for a volume that has provisioned greater than 64000 IOPS - US East (Northern Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0318500000"
+       },
+       "rateCode": "BRTVTMN43FEJPV64.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "BRTVTMN43FEJPV64",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "multi-az-1",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EBS:VolumeP-IOPS.MULTI_AZ_1.gp3",
+    "volumeApiName": "gp3"
+   },
+   "productFamily": "System Operation",
+   "sku": "CRKGYM46F4777KSC"
+  },
+  "terms": {
+   "OnDemand": {
+    "CRKGYM46F4777KSC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CRKGYM46F4777KSC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0100 per provisioned IOPS-month of gp3 with multi-az-1 configuration - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "CRKGYM46F4777KSC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "CRKGYM46F4777KSC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EBS:VolumeP-IOPS.piops",
+    "volumeApiName": "io1"
+   },
+   "productFamily": "System Operation",
+   "sku": "D8RDVC722HKNR55G"
+  },
+  "terms": {
+   "OnDemand": {
+    "D8RDVC722HKNR55G.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "D8RDVC722HKNR55G.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.065 per IOPS-month provisioned - US East (Northern Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0650000000"
+       },
+       "rateCode": "D8RDVC722HKNR55G.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "D8RDVC722HKNR55G",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS Tier 2",
+    "groupDescription": "IOPS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EBS:VolumeP-IOPS.io2.tier2",
+    "volumeApiName": "io2"
+   },
+   "productFamily": "System Operation",
+   "sku": "KDKG2R3W4NMV7CHP"
+  },
+  "terms": {
+   "OnDemand": {
+    "KDKG2R3W4NMV7CHP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KDKG2R3W4NMV7CHP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0455 per IOPS-month provisioned (io2) for 32001-64000 IOPS for a volume that has provisioned greater an 32000 IOPS",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0455000000"
+       },
+       "rateCode": "KDKG2R3W4NMV7CHP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "KDKG2R3W4NMV7CHP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EBS:VolumeP-IOPS.io2a",
+    "volumeApiName": "io2a"
+   },
+   "productFamily": "System Operation",
+   "sku": "MV8W2QBKXM47J75C"
+  },
+  "terms": {
+   "OnDemand": {
+    "MV8W2QBKXM47J75C.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MV8W2QBKXM47J75C.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.065 per IOPS-month provisioned (io2a) - US East (Northern Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0650000000"
+       },
+       "rateCode": "MV8W2QBKXM47J75C.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "MV8W2QBKXM47J75C",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS Tier 2",
+    "groupDescription": "IOPS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EBS:VolumeP-IOPS.io2a.tier2",
+    "volumeApiName": "io2a"
+   },
+   "productFamily": "System Operation",
+   "sku": "RQQEVC8E4ZE7N9AY"
+  },
+  "terms": {
+   "OnDemand": {
+    "RQQEVC8E4ZE7N9AY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RQQEVC8E4ZE7N9AY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0455 per IOPS-month provisioned (io2a) for 32001-64000 IOPS for a volume that has provisioned greater than 32000 IOPS - US East (Northern Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0455000000"
+       },
+       "rateCode": "RQQEVC8E4ZE7N9AY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "RQQEVC8E4ZE7N9AY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EBS:VolumeP-IOPS.gp3a",
+    "volumeApiName": "gp3a"
+   },
+   "productFamily": "System Operation",
+   "sku": "VHV982WPA9H8KRRN"
+  },
+  "terms": {
+   "OnDemand": {
+    "VHV982WPA9H8KRRN.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VHV982WPA9H8KRRN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.005 per provisioned IOPS-month of gp3a - US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0050000000"
+       },
+       "rateCode": "VHV982WPA9H8KRRN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "VHV982WPA9H8KRRN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "EBS:VolumeP-IOPS.io2",
+    "volumeApiName": "io2"
+   },
+   "productFamily": "System Operation",
+   "sku": "X9AGQNCQXFA9Q8XZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "X9AGQNCQXFA9Q8XZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "X9AGQNCQXFA9Q8XZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.065 per IOPS-month provisioned (io2) - US East (Northern Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0650000000"
+       },
+       "rateCode": "X9AGQNCQXFA9Q8XZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "X9AGQNCQXFA9Q8XZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

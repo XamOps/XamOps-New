@@ -1,0 +1,66 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "availability": "99.99%",
+    "durability": "99.999999999%",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonS3",
+    "servicename": "Amazon Simple Storage Service",
+    "storageClass": "General Purpose",
+    "usagetype": "APS5-TimedStorage-ByteHrs",
+    "volumeType": "Standard"
+   },
+   "productFamily": "Storage",
+   "sku": "47JTZ74APSFN3D35"
+  },
+  "terms": {
+   "OnDemand": {
+    "47JTZ74APSFN3D35.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "47JTZ74APSFN3D35.JRTCKXETXF.D42MF2PVJS": {
+       "appliesTo": [],
+       "beginRange": "51200",
+       "description": "$0.024 per GB-Mo for TimedStorage-ByteHrs in Asia Pacific (Hyderabad)",
+       "endRange": "512000",
+       "pricePerUnit": {
+        "USD": "0.0240000000"
+       },
+       "rateCode": "47JTZ74APSFN3D35.JRTCKXETXF.D42MF2PVJS",
+       "unit": "GB-Mo"
+      },
+      "47JTZ74APSFN3D35.JRTCKXETXF.PGHJ3S3EYE": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.025 per GB-Mo for TimedStorage-ByteHrs in Asia Pacific (Hyderabad)",
+       "endRange": "51200",
+       "pricePerUnit": {
+        "USD": "0.0250000000"
+       },
+       "rateCode": "47JTZ74APSFN3D35.JRTCKXETXF.PGHJ3S3EYE",
+       "unit": "GB-Mo"
+      },
+      "47JTZ74APSFN3D35.JRTCKXETXF.PXJDJ3YRG3": {
+       "appliesTo": [],
+       "beginRange": "512000",
+       "description": "$0.023 per GB-Mo for TimedStorage-ByteHrs in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0230000000"
+       },
+       "rateCode": "47JTZ74APSFN3D35.JRTCKXETXF.PXJDJ3YRG3",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "47JTZ74APSFN3D35",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

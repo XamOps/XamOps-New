@@ -1,0 +1,206 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "availabilityzone": "NA",
+    "capacitystatus": "Used",
+    "classicnetworkingsupport": "false",
+    "clockSpeed": "3.1 GHz",
+    "currentGeneration": "Yes",
+    "dedicatedEbsThroughput": "Up to 2085 Mbps",
+    "dedicatedEbsThroughputDescription": "347 Mbps",
+    "ecu": "NA",
+    "enhancedNetworkingSupported": "No",
+    "gpuMemory": "NA",
+    "instanceFamily": "General purpose",
+    "instanceFamilyCategory": "General Purpose",
+    "instanceType": "t3.medium",
+    "intelAvx2Available": "Yes",
+    "intelAvxAvailable": "Yes",
+    "intelTurboAvailable": "Yes",
+    "licenseModel": "Bring your own license",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "marketoption": "OnDemand",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "normalizationSizeFactor": "2",
+    "operatingSystem": "Windows",
+    "operation": "RunInstances:0800",
+    "physicalProcessor": "Intel Skylake E5 2686 v5",
+    "preInstalledSw": "NA",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "AVX; AVX2; Intel AVX; Intel AVX2; Intel AVX512; Intel Turbo",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storage": "EBS only",
+    "tenancy": "Shared",
+    "usagetype": "EU-BoxUsage:t3.medium",
+    "vcpu": "2",
+    "vpcnetworkingsupport": "true"
+   },
+   "productFamily": "Compute Instance",
+   "sku": "N9E8H8UMTKUYUPGP"
+  },
+  "terms": {
+   "OnDemand": {
+    "N9E8H8UMTKUYUPGP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "N9E8H8UMTKUYUPGP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0456 per On Demand Windows BYOL t3.medium Instance Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0456000000"
+       },
+       "rateCode": "N9E8H8UMTKUYUPGP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "N9E8H8UMTKUYUPGP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "availabilityzone": "NA",
+    "capacitystatus": "Used",
+    "classicnetworkingsupport": "false",
+    "clockSpeed": "3.1 GHz",
+    "currentGeneration": "Yes",
+    "dedicatedEbsThroughput": "Up to 2085 Mbps",
+    "dedicatedEbsThroughputDescription": "347 Mbps",
+    "ecu": "NA",
+    "enhancedNetworkingSupported": "No",
+    "gpuMemory": "NA",
+    "instanceFamily": "General purpose",
+    "instanceFamilyCategory": "General Purpose",
+    "instanceType": "t3.medium",
+    "intelAvx2Available": "Yes",
+    "intelAvxAvailable": "Yes",
+    "intelTurboAvailable": "Yes",
+    "licenseModel": "No License required",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "marketoption": "OnDemand",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "normalizationSizeFactor": "2",
+    "operatingSystem": "Windows",
+    "operation": "RunInstances:0002",
+    "physicalProcessor": "Intel Skylake E5 2686 v5",
+    "preInstalledSw": "NA",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "AVX; AVX2; Intel AVX; Intel AVX2; Intel AVX512; Intel Turbo",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storage": "EBS only",
+    "tenancy": "Shared",
+    "usagetype": "EU-BoxUsage:t3.medium",
+    "vcpu": "2",
+    "vpcnetworkingsupport": "true"
+   },
+   "productFamily": "Compute Instance",
+   "sku": "PT72F2VUWAQC5EWT"
+  },
+  "terms": {
+   "OnDemand": {
+    "PT72F2VUWAQC5EWT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PT72F2VUWAQC5EWT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.064 per On Demand Windows t3.medium Instance Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0640000000"
+       },
+       "rateCode": "PT72F2VUWAQC5EWT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PT72F2VUWAQC5EWT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "availabilityzone": "NA",
+    "capacitystatus": "Used",
+    "classicnetworkingsupport": "false",
+    "clockSpeed": "3.1 GHz",
+    "currentGeneration": "Yes",
+    "dedicatedEbsThroughput": "Up to 2085 Mbps",
+    "dedicatedEbsThroughputDescription": "347 Mbps",
+    "ecu": "NA",
+    "enhancedNetworkingSupported": "No",
+    "gpuMemory": "NA",
+    "instanceFamily": "General purpose",
+    "instanceFamilyCategory": "General Purpose",
+    "instanceType": "t3.medium",
+    "intelAvx2Available": "Yes",
+    "intelAvxAvailable": "Yes",
+    "intelTurboAvailable": "Yes",
+    "licenseModel": "License Included - Infrastructure",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "marketoption": "OnDemand",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "normalizationSizeFactor": "2",
+    "operatingSystem": "Windows",
+    "operation": "RunInstances:0002:box",
+    "physicalProcessor": "Intel Skylake E5 2686 v5",
+    "preInstalledSw": "NA",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "AVX; AVX2; Intel AVX; Intel AVX2; Intel AVX512; Intel Turbo",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storage": "EBS only",
+    "tenancy": "Shared",
+    "usagetype": "EU-BoxUsage:t3.medium",
+    "vcpu": "2",
+    "vpcnetworkingsupport": "true"
+   },
+   "productFamily": "Compute Instance",
+   "sku": "UKRGD8QRPS7YY275"
+  },
+  "terms": {
+   "OnDemand": {
+    "UKRGD8QRPS7YY275.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UKRGD8QRPS7YY275.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0456 per On Demand Windows without licenses t3.medium Instance Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0456000000"
+       },
+       "rateCode": "UKRGD8QRPS7YY275.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "UKRGD8QRPS7YY275",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

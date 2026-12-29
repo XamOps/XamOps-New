@@ -1,0 +1,86 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "Provisioned shard hour",
+    "groupDescription": "Number of standard shard hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maximumExtendedStorage": "7 days",
+    "operation": "shardHourStorage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonKinesis",
+    "servicename": "Amazon Kinesis",
+    "standardStorageRetentionIncluded": "1 day",
+    "usagetype": "EU-Storage-ShardHour"
+   },
+   "productFamily": "Kinesis Streams",
+   "sku": "C8T9ZXPQRX6FS23J"
+  },
+  "terms": {
+   "OnDemand": {
+    "C8T9ZXPQRX6FS23J.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "C8T9ZXPQRX6FS23J.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.017 per provisioned shard-hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0170000000"
+       },
+       "rateCode": "C8T9ZXPQRX6FS23J.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "ShardHour"
+      }
+     },
+     "sku": "C8T9ZXPQRX6FS23J",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "Addon shard hour",
+    "groupDescription": "Number of extended shard hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maximumExtendedStorage": "7 days",
+    "operation": "shardHourStorage",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonKinesis",
+    "servicename": "Amazon Kinesis",
+    "standardStorageRetentionIncluded": "1 day",
+    "usagetype": "EU-Extended-ShardHour"
+   },
+   "productFamily": "Kinesis Streams",
+   "sku": "DSK727HQAV732NNM"
+  },
+  "terms": {
+   "OnDemand": {
+    "DSK727HQAV732NNM.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DSK727HQAV732NNM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.023 per extended shard-hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0230000000"
+       },
+       "rateCode": "DSK727HQAV732NNM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "ShardHour"
+      }
+     },
+     "sku": "DSK727HQAV732NNM",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,94 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Storage",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxIopsvolume": "80000",
+    "maxThroughputvolume": "2000 MiB/s",
+    "maxVolumeSize": "64 TiB",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "SSD-backed",
+    "usagetype": "EU-EBS:VolumeUsage.gp3",
+    "volumeApiName": "gp3",
+    "volumeType": "General Purpose"
+   },
+   "productFamily": "Storage",
+   "sku": "TXACT7E3PV6ZX2NM"
+  },
+  "terms": {
+   "OnDemand": {
+    "TXACT7E3PV6ZX2NM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TXACT7E3PV6ZX2NM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.088 per GB-month of General Purpose (gp3) provisioned storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0880000000"
+       },
+       "rateCode": "TXACT7E3PV6ZX2NM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "TXACT7E3PV6ZX2NM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "multi-az-1",
+    "group": "EBS Storage",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxIopsvolume": "80000",
+    "maxThroughputvolume": "2000 MiB/s",
+    "maxVolumeSize": "64 TiB",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "SSD-backed",
+    "usagetype": "EU-EBS:VolumeUsage.MULTI_AZ_1.gp3",
+    "volumeApiName": "gp3",
+    "volumeType": "General Purpose"
+   },
+   "productFamily": "Storage",
+   "sku": "WK3SHDTNU5Q7T4WX"
+  },
+  "terms": {
+   "OnDemand": {
+    "WK3SHDTNU5Q7T4WX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WK3SHDTNU5Q7T4WX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1760 per GB-month of General Purpose (gp3) with multi-az-1 configuration provisioned storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1760000000"
+       },
+       "rateCode": "WK3SHDTNU5Q7T4WX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "WK3SHDTNU5Q7T4WX",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

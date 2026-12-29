@@ -1,0 +1,314 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "GP3-PIOPS-Storage",
+    "usagetype": "APS5-ES:GP3-PIOPS"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "3RAETMRJ322VR56K"
+  },
+  "terms": {
+   "OnDemand": {
+    "3RAETMRJ322VR56K.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3RAETMRJ322VR56K.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.0091/provisioned IOPS-month for gp3  - APS5",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0091000000"
+       },
+       "rateCode": "3RAETMRJ322VR56K.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "PIOPS-Mo"
+      }
+     },
+     "sku": "3RAETMRJ322VR56K",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "GP3-ThroughPut-Storage",
+    "usagetype": "APS5-ES:GP3-Provisioned-ThroughPut"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "5AVYV4KCQ4Q7Z68S"
+  },
+  "terms": {
+   "OnDemand": {
+    "5AVYV4KCQ4Q7Z68S.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5AVYV4KCQ4Q7Z68S.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.073/provisioned MB/s-month for gp3  - APS5",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0730000000"
+       },
+       "rateCode": "5AVYV4KCQ4Q7Z68S.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "5AVYV4KCQ4Q7Z68S",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "Magnetic",
+    "usagetype": "APS5-ES:Magnetic-Storage"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "9DKMBHZVW36AZVC8"
+  },
+  "terms": {
+   "OnDemand": {
+    "9DKMBHZVW36AZVC8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9DKMBHZVW36AZVC8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.108 per GB-month of magnetic storage - APS5",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1080000000"
+       },
+       "rateCode": "9DKMBHZVW36AZVC8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "9DKMBHZVW36AZVC8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "PIOPS",
+    "usagetype": "APS5-ES:PIOPS"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "BZ4PU3NJEJ39FKX4"
+  },
+  "terms": {
+   "OnDemand": {
+    "BZ4PU3NJEJ39FKX4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BZ4PU3NJEJ39FKX4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.092 per IOPS-month provisioned - APS5",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0920000000"
+       },
+       "rateCode": "BZ4PU3NJEJ39FKX4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "BZ4PU3NJEJ39FKX4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "GP3",
+    "usagetype": "APS5-ES:GP3-Storage"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "G67SWVXRPF46GGS9"
+  },
+  "terms": {
+   "OnDemand": {
+    "G67SWVXRPF46GGS9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "G67SWVXRPF46GGS9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.1391/GB-month provisioned gp3 storage - APS5",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1391000000"
+       },
+       "rateCode": "G67SWVXRPF46GGS9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "G67SWVXRPF46GGS9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "GP2",
+    "usagetype": "APS5-ES:GP2-Storage"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "MATHGZ3MBKTYZRUF"
+  },
+  "terms": {
+   "OnDemand": {
+    "MATHGZ3MBKTYZRUF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MATHGZ3MBKTYZRUF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.154 per GB-month of general purpose provisioned storage - APS5",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1540000000"
+       },
+       "rateCode": "MATHGZ3MBKTYZRUF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "MATHGZ3MBKTYZRUF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "Managed-Storage",
+    "usagetype": "APS5-ES:Managed-Storage"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "MWSG9X5TYW9XR3JH"
+  },
+  "terms": {
+   "OnDemand": {
+    "MWSG9X5TYW9XR3JH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MWSG9X5TYW9XR3JH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.026 per GB-month of Amazon OpenSearch Service Managed Storage - APS5",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0260000000"
+       },
+       "rateCode": "MWSG9X5TYW9XR3JH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GigaBytes"
+      }
+     },
+     "sku": "MWSG9X5TYW9XR3JH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storageMedia": "PIOPS-Storage",
+    "usagetype": "APS5-ES:PIOPS-Storage"
+   },
+   "productFamily": "Amazon OpenSearch Service Volume",
+   "sku": "SABKXSEFKWCFA4PN"
+  },
+  "terms": {
+   "OnDemand": {
+    "SABKXSEFKWCFA4PN.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SABKXSEFKWCFA4PN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.177 per GB-month of PIOPS provisioned storage - APS5",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1770000000"
+       },
+       "rateCode": "SABKXSEFKWCFA4PN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "SABKXSEFKWCFA4PN",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

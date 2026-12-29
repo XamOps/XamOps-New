@@ -1,0 +1,475 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-EBS:VolumeP-IOPS.io2",
+    "volumeApiName": "io2"
+   },
+   "productFamily": "System Operation",
+   "sku": "6GFK4ADWAQ57WKYB"
+  },
+  "terms": {
+   "OnDemand": {
+    "6GFK4ADWAQ57WKYB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6GFK4ADWAQ57WKYB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.068 per IOPS-month provisioned (io2) - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0680000000"
+       },
+       "rateCode": "6GFK4ADWAQ57WKYB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "6GFK4ADWAQ57WKYB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS Tier 3",
+    "groupDescription": "IOPS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-EBS:VolumeP-IOPS.io2a.tier3",
+    "volumeApiName": "io2a"
+   },
+   "productFamily": "System Operation",
+   "sku": "8K43YVQ5DJKDMHQF"
+  },
+  "terms": {
+   "OnDemand": {
+    "8K43YVQ5DJKDMHQF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8K43YVQ5DJKDMHQF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0333 per IOPS-month provisioned (io2a) for over 64000 IOPS for a volume that has provisioned greater than 64000 IOPS - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0333000000"
+       },
+       "rateCode": "8K43YVQ5DJKDMHQF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "8K43YVQ5DJKDMHQF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "multi-az-1",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-EBS:VolumeP-IOPS.MULTI_AZ_1.io2",
+    "volumeApiName": "io2"
+   },
+   "productFamily": "System Operation",
+   "sku": "9UQD93CCM4EP35K3"
+  },
+  "terms": {
+   "OnDemand": {
+    "9UQD93CCM4EP35K3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9UQD93CCM4EP35K3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1360 per IOPS-month provisioned (io2) with multi-az-1 configuration - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1360000000"
+       },
+       "rateCode": "9UQD93CCM4EP35K3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "9UQD93CCM4EP35K3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-EBS:VolumeP-IOPS.piops",
+    "volumeApiName": "io1"
+   },
+   "productFamily": "System Operation",
+   "sku": "ASVWJS594ACC8TQG"
+  },
+  "terms": {
+   "OnDemand": {
+    "ASVWJS594ACC8TQG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ASVWJS594ACC8TQG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.068 per IOPS-month provisioned - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0680000000"
+       },
+       "rateCode": "ASVWJS594ACC8TQG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "ASVWJS594ACC8TQG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-EBS:VolumeP-IOPS.gp3a",
+    "volumeApiName": "gp3a"
+   },
+   "productFamily": "System Operation",
+   "sku": "CNJAXP2HDZBKJ3KF"
+  },
+  "terms": {
+   "OnDemand": {
+    "CNJAXP2HDZBKJ3KF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CNJAXP2HDZBKJ3KF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0057 per provisioned IOPS-month of gp3a - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0057000000"
+       },
+       "rateCode": "CNJAXP2HDZBKJ3KF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "CNJAXP2HDZBKJ3KF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-EBS:VolumeP-IOPS.io2a",
+    "volumeApiName": "io2a"
+   },
+   "productFamily": "System Operation",
+   "sku": "GMPF8UC9TW4VXH52"
+  },
+  "terms": {
+   "OnDemand": {
+    "GMPF8UC9TW4VXH52.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GMPF8UC9TW4VXH52.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.068 per IOPS-month provisioned (io2a) - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0680000000"
+       },
+       "rateCode": "GMPF8UC9TW4VXH52.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "GMPF8UC9TW4VXH52",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS Tier 2",
+    "groupDescription": "IOPS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-EBS:VolumeP-IOPS.io2a.tier2",
+    "volumeApiName": "io2a"
+   },
+   "productFamily": "System Operation",
+   "sku": "P56ATX4JF7VPUNA8"
+  },
+  "terms": {
+   "OnDemand": {
+    "P56ATX4JF7VPUNA8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "P56ATX4JF7VPUNA8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0476 per IOPS-month provisioned (io2a) for 32001-64000 IOPS for a volume that has provisioned greater than 32000 IOPS - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0476000000"
+       },
+       "rateCode": "P56ATX4JF7VPUNA8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "P56ATX4JF7VPUNA8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-EBS:VolumeP-IOPS.gp3",
+    "volumeApiName": "gp3"
+   },
+   "productFamily": "System Operation",
+   "sku": "PGESGYQYYZPEARQK"
+  },
+  "terms": {
+   "OnDemand": {
+    "PGESGYQYYZPEARQK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PGESGYQYYZPEARQK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0057 per provisioned IOPS-month of gp3 - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0057000000"
+       },
+       "rateCode": "PGESGYQYYZPEARQK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "PGESGYQYYZPEARQK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS Tier 2",
+    "groupDescription": "IOPS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-EBS:VolumeP-IOPS.io2.tier2",
+    "volumeApiName": "io2"
+   },
+   "productFamily": "System Operation",
+   "sku": "PWAAR23UDVS3YTQS"
+  },
+  "terms": {
+   "OnDemand": {
+    "PWAAR23UDVS3YTQS.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PWAAR23UDVS3YTQS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0476 per IOPS-month provisioned (io2) for 32001-64000 IOPS for a volume that has provisioned greater an 32000 IOPS",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0476000000"
+       },
+       "rateCode": "PWAAR23UDVS3YTQS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "PWAAR23UDVS3YTQS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS IOPS Tier 3",
+    "groupDescription": "IOPS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-EBS:VolumeP-IOPS.io2.tier3",
+    "volumeApiName": "io2"
+   },
+   "productFamily": "System Operation",
+   "sku": "VWHS5AZYGKZMH47C"
+  },
+  "terms": {
+   "OnDemand": {
+    "VWHS5AZYGKZMH47C.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VWHS5AZYGKZMH47C.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0333 per IOPS-month provisioned (io2) for over 64000 IOPS for a volume that has provisioned greater an 64000 IOPS",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0333000000"
+       },
+       "rateCode": "VWHS5AZYGKZMH47C.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "VWHS5AZYGKZMH47C",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "multi-az-1",
+    "group": "EBS IOPS",
+    "groupDescription": "IOPS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "provisioned": "Yes",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-EBS:VolumeP-IOPS.MULTI_AZ_1.gp3",
+    "volumeApiName": "gp3"
+   },
+   "productFamily": "System Operation",
+   "sku": "ZF9ET4QYR7Y9DFDZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZF9ET4QYR7Y9DFDZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZF9ET4QYR7Y9DFDZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0114 per provisioned IOPS-month of gp3 with multi-az-1 configuration - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0114000000"
+       },
+       "rateCode": "ZF9ET4QYR7Y9DFDZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "ZF9ET4QYR7Y9DFDZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,122 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "EU-TimedStorage-AIA-ByteHrs",
+    "version": "Current AIA"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "D8WRNJMGYSRNPEER"
+  },
+  "terms": {
+   "OnDemand": {
+    "D8WRNJMGYSRNPEER.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "D8WRNJMGYSRNPEER.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.006 per GB-Mo for TimedStorage-AIA-ByteHrs in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0060000000"
+       },
+       "rateCode": "D8WRNJMGYSRNPEER.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "D8WRNJMGYSRNPEER",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "Amazon CloudWatch Standard Storage pricing current",
+    "groupDescription": "Amazon CloudWatch Logs Storage Current version",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "storageMedia": "Amazon S3",
+    "usagetype": "EU-TimedStorage-ByteHrs",
+    "version": "Current"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "M93YPPU987S2T6U9"
+  },
+  "terms": {
+   "OnDemand": {
+    "M93YPPU987S2T6U9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M93YPPU987S2T6U9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per GB-mo of log storage - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0300000000"
+       },
+       "rateCode": "M93YPPU987S2T6U9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "M93YPPU987S2T6U9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "EU-TimedStorage-IA-ByteHrs",
+    "version": "Current"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "PPHQV9E7X7VR7VB5"
+  },
+  "terms": {
+   "OnDemand": {
+    "PPHQV9E7X7VR7VB5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PPHQV9E7X7VR7VB5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.018 per GB-Mo for TimedStorage-IA-ByteHrs in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0180000000"
+       },
+       "rateCode": "PPHQV9E7X7VR7VB5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "PPHQV9E7X7VR7VB5",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

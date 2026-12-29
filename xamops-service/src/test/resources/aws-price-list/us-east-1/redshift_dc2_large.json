@@ -1,0 +1,132 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "ecu": "7",
+    "instanceType": "dc2.large",
+    "io": "0.60 GB/s",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "15 GiB",
+    "operation": "RunComputeNode:0001",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "storage": "0.16TB SSD",
+    "usageFamily": "Dense Compute",
+    "usagetype": "Node:dc2.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Compute Instance",
+   "sku": "HG8UH9XWXYJ697H2"
+  },
+  "terms": {
+   "OnDemand": {
+    "HG8UH9XWXYJ697H2.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HG8UH9XWXYJ697H2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.25 per Redshift Dense Compute dc2.large Compute Node-hour (or partial hour) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2500000000"
+       },
+       "rateCode": "HG8UH9XWXYJ697H2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "HG8UH9XWXYJ697H2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "concurrencyscalingfreeusage": "Yes",
+    "currentGeneration": "Yes",
+    "instanceType": "dc2.large",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "usageFamily": "Dense Compute",
+    "usagetype": "CSFreeUsage:dc2.large"
+   },
+   "productFamily": "Redshift Concurrency Scaling",
+   "sku": "M4DFHZCHKKBNGSBR"
+  },
+  "terms": {
+   "OnDemand": {
+    "M4DFHZCHKKBNGSBR.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M4DFHZCHKKBNGSBR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 per Redshift Concurrency Scaling dc2.large Node-second - Free Usage ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "M4DFHZCHKKBNGSBR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "seconds"
+      }
+     },
+     "sku": "M4DFHZCHKKBNGSBR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "concurrencyscalingfreeusage": "No",
+    "currentGeneration": "Yes",
+    "instanceType": "dc2.large",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonRedshift",
+    "servicename": "Amazon Redshift",
+    "usageFamily": "Dense Compute",
+    "usagetype": "CS:dc2.large"
+   },
+   "productFamily": "Redshift Concurrency Scaling",
+   "sku": "VB9BENVE2UGTG6YK"
+  },
+  "terms": {
+   "OnDemand": {
+    "VB9BENVE2UGTG6YK.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VB9BENVE2UGTG6YK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00007 per Redshift Concurrency Scaling dc2.large Node-second ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000700000"
+       },
+       "rateCode": "VB9BENVE2UGTG6YK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "seconds"
+      }
+     },
+     "sku": "VB9BENVE2UGTG6YK",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

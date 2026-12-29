@@ -1,0 +1,122 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "VPCIPv4ContiguousBlocks",
+    "groupDescription": "Hourly charge for IPv4 address in a contiguous block of IPv4 address",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "ProvisionIpamPoolCidr",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-PublicIPv4:ContiguousBlock"
+   },
+   "productFamily": null,
+   "sku": "AVY8BN54EJG5Y7K8"
+  },
+  "terms": {
+   "OnDemand": {
+    "AVY8BN54EJG5Y7K8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "AVY8BN54EJG5Y7K8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.008 per hour per IPv4 address in contiguous IPv4 block",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0080000000"
+       },
+       "rateCode": "AVY8BN54EJG5Y7K8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "AVY8BN54EJG5Y7K8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "VPCPublicIPv4Address",
+    "groupDescription": "Hourly charge for Idle Public IPv4 Addresses",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-PublicIPv4:IdleAddress"
+   },
+   "productFamily": null,
+   "sku": "CSRJTKHMAVNJSJAK"
+  },
+  "terms": {
+   "OnDemand": {
+    "CSRJTKHMAVNJSJAK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CSRJTKHMAVNJSJAK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.005 per Idle public IPv4 address per hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0050000000"
+       },
+       "rateCode": "CSRJTKHMAVNJSJAK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CSRJTKHMAVNJSJAK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "VPCPublicIPv4Address",
+    "groupDescription": "Hourly charge for In-use Public IPv4 Addresses",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-PublicIPv4:InUseAddress"
+   },
+   "productFamily": null,
+   "sku": "H6SHSM3KDNNZRM9E"
+  },
+  "terms": {
+   "OnDemand": {
+    "H6SHSM3KDNNZRM9E.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "H6SHSM3KDNNZRM9E.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.005 per In-use public IPv4 address per hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0050000000"
+       },
+       "rateCode": "H6SHSM3KDNNZRM9E.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "H6SHSM3KDNNZRM9E",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

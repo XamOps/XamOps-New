@@ -1,0 +1,86 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "instanceType": "m6g.large.search",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "usagetype": "EnhancedOSExtendedSupport:m6g.large"
+   },
+   "productFamily": "Amazon OpenSearch Service Instance",
+   "sku": "JM4XH24QM8QPG42N"
+  },
+  "terms": {
+   "OnDemand": {
+    "JM4XH24QM8QPG42N.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JM4XH24QM8QPG42N.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.128 per Hr for EnhancedOSExtendedSupport:m6g.large in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1280000000"
+       },
+       "rateCode": "JM4XH24QM8QPG42N.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JM4XH24QM8QPG42N",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "ecu": "variable",
+    "instanceFamily": "General purpose",
+    "instanceType": "m6g.large.search",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memoryGib": "8",
+    "operation": "ESDomain",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storage": "EBS Only",
+    "usagetype": "ESInstance:m6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Amazon OpenSearch Service Instance",
+   "sku": "PY9QTNQ6BKQJUSPG"
+  },
+  "terms": {
+   "OnDemand": {
+    "PY9QTNQ6BKQJUSPG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PY9QTNQ6BKQJUSPG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.128 per m6g.large.search instance hour (or partial hour)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1280000000"
+       },
+       "rateCode": "PY9QTNQ6BKQJUSPG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PY9QTNQ6BKQJUSPG",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

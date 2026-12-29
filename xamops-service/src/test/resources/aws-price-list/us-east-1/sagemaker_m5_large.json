@@ -1,0 +1,658 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "Hosting",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Hosting",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "None",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Hosting",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Host:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "4EXVMHA8CSKDZ59D"
+  },
+  "terms": {
+   "OnDemand": {
+    "4EXVMHA8CSKDZ59D.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4EXVMHA8CSKDZ59D.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.115 per Hosting ml.m5.large hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1150000000"
+       },
+       "rateCode": "4EXVMHA8CSKDZ59D.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "4EXVMHA8CSKDZ59D",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "studio-codeeditor",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "None",
+    "platoinstancename": "m5",
+    "platoinstancetype": "studio-codeeditor",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Studio:CodeEditor-ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "5BDEKHA5D9UE52ER"
+  },
+  "terms": {
+   "OnDemand": {
+    "5BDEKHA5D9UE52ER.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5BDEKHA5D9UE52ER.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.115 per CodeEditor ml.m5.large hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1150000000"
+       },
+       "rateCode": "5BDEKHA5D9UE52ER.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "5BDEKHA5D9UE52ER",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "Studio-Notebook",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Notebook",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "N/A",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "None",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Notebook",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Studio:KernelGateway-ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "9APDSJW7J546ZTJC"
+  },
+  "terms": {
+   "OnDemand": {
+    "9APDSJW7J546ZTJC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9APDSJW7J546ZTJC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.115 per Studio-Notebook ml.m5.large hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1150000000"
+       },
+       "rateCode": "9APDSJW7J546ZTJC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "9APDSJW7J546ZTJC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "component": "Cluster-Reserved",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Cluster",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "up to 10 gbps",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "N/A",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Cluster-Reserved",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Cluster:ml.m5.large-Reserved",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "9Z8U4HWEMHZRQW8U"
+  },
+  "terms": {
+   "OnDemand": {
+    "9Z8U4HWEMHZRQW8U.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9Z8U4HWEMHZRQW8U.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.115 per Hrs for Cluster:ml.m5.large-Reserved in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1150000000"
+       },
+       "rateCode": "9Z8U4HWEMHZRQW8U.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "9Z8U4HWEMHZRQW8U",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "component": "Cluster",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Cluster",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "up to 10 gbps",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "N/A",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Cluster",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Cluster:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "B8M9F5WVZ4NBAMQ2"
+  },
+  "terms": {
+   "OnDemand": {
+    "B8M9F5WVZ4NBAMQ2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "B8M9F5WVZ4NBAMQ2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.115 per Hrs for Cluster:ml.m5.large in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1150000000"
+       },
+       "rateCode": "B8M9F5WVZ4NBAMQ2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "B8M9F5WVZ4NBAMQ2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "RStudio:RSession",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-RSession",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "N/A",
+    "platoinstancename": "m5",
+    "platoinstancetype": "RStudio:RSession",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-RStudio:RSession-ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "DA57ES8BKJM6WVB9"
+  },
+  "terms": {
+   "OnDemand": {
+    "DA57ES8BKJM6WVB9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DA57ES8BKJM6WVB9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.115 per RStudio:RSession ml.m5.large hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1150000000"
+       },
+       "rateCode": "DA57ES8BKJM6WVB9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "DA57ES8BKJM6WVB9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "Processing",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Processing",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "None",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Processing",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Processing:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "GF9XXTQBJ8T8P22A"
+  },
+  "terms": {
+   "OnDemand": {
+    "GF9XXTQBJ8T8P22A.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GF9XXTQBJ8T8P22A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.115 per Processing ml.m5.large hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1150000000"
+       },
+       "rateCode": "GF9XXTQBJ8T8P22A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "GF9XXTQBJ8T8P22A",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "RStudio:RSessionGateway",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-RSessionGateway",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "N/A",
+    "platoinstancename": "m5",
+    "platoinstancetype": "RStudio:RSessionGateway",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-RStudio:RSessionGateway-ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "GHQD3XDDB7R3AJZ7"
+  },
+  "terms": {
+   "OnDemand": {
+    "GHQD3XDDB7R3AJZ7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GHQD3XDDB7R3AJZ7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.115 per RStudio:RSessionGateway ml.m5.large hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1150000000"
+       },
+       "rateCode": "GHQD3XDDB7R3AJZ7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "GHQD3XDDB7R3AJZ7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "AsyncInf",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-AsyncInf",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "N/A",
+    "platoinstancename": "m5",
+    "platoinstancetype": "AsyncInf",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-AsyncInf:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "HWVYDMBPYZ7TEXFS"
+  },
+  "terms": {
+   "OnDemand": {
+    "HWVYDMBPYZ7TEXFS.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HWVYDMBPYZ7TEXFS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.115 per AsyncInf ml.m5.large hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1150000000"
+       },
+       "rateCode": "HWVYDMBPYZ7TEXFS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "HWVYDMBPYZ7TEXFS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "Training",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-Training",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "None",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Training",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Train:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "JMCWJEAPVJNFJ5P4"
+  },
+  "terms": {
+   "OnDemand": {
+    "JMCWJEAPVJNFJ5P4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JMCWJEAPVJNFJ5P4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.115 per Training ml.m5.large hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1150000000"
+       },
+       "rateCode": "JMCWJEAPVJNFJ5P4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JMCWJEAPVJNFJ5P4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "BatchTransform",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large-BatchTransform",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "None",
+    "platoinstancename": "m5",
+    "platoinstancetype": "BatchTransform",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Tsform:ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "V842R3ZY3R8Z2FN2"
+  },
+  "terms": {
+   "OnDemand": {
+    "V842R3ZY3R8Z2FN2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "V842R3ZY3R8Z2FN2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.115 per BatchTransform Job ml.m5.large hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1150000000"
+       },
+       "rateCode": "V842R3ZY3R8Z2FN2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "V842R3ZY3R8Z2FN2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "studio-jupyterlab",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.m5.large",
+    "instanceType": "ml.m5.large",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "8 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum 8175 (Skylake)",
+    "physicalGpu": "None",
+    "platoinstancename": "m5",
+    "platoinstancetype": "Studio-JupyterLab",
+    "processorArchitecture": "64-bit",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "USE1-Studio:JupyterLab-ml.m5.large",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "WMP7UH8R3GFJ8Z4H"
+  },
+  "terms": {
+   "OnDemand": {
+    "WMP7UH8R3GFJ8Z4H.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WMP7UH8R3GFJ8Z4H.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.115 per JupyterLab ml.m5.large hour in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1150000000"
+       },
+       "rateCode": "WMP7UH8R3GFJ8Z4H.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "WMP7UH8R3GFJ8Z4H",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

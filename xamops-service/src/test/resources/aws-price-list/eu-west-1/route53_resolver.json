@@ -1,0 +1,119 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "description": "Resolver on Outpost",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Outposts",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonRoute53",
+    "servicename": "Amazon Route 53",
+    "usagetype": "EU-Resolver:Outpost-Hours"
+   },
+   "productFamily": "AWS Outposts",
+   "sku": "749Q3QTVQ3AY6DF9"
+  },
+  "terms": {
+   "OnDemand": {
+    "749Q3QTVQ3AY6DF9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "749Q3QTVQ3AY6DF9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.65 per hour for AWS Outposts in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.6500000000"
+       },
+       "rateCode": "749Q3QTVQ3AY6DF9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hours"
+      }
+     },
+     "sku": "749Q3QTVQ3AY6DF9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "description": "DoH Endpoint",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonRoute53",
+    "servicename": "Amazon Route 53",
+    "usagetype": "EU-ResolverNetworkInterface-SecurityEnabled"
+   },
+   "productFamily": "DNS Query",
+   "sku": "N3B3K9KBU8BCYDR4"
+  },
+  "terms": {
+   "OnDemand": {
+    "N3B3K9KBU8BCYDR4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "N3B3K9KBU8BCYDR4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.125 per hour per DoH Resolver Network Interface in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1250000000"
+       },
+       "rateCode": "N3B3K9KBU8BCYDR4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hours"
+      }
+     },
+     "sku": "N3B3K9KBU8BCYDR4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "description": "Endpoint",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonRoute53",
+    "servicename": "Amazon Route 53",
+    "usagetype": "EU-ResolverNetworkInterface"
+   },
+   "productFamily": "DNS Query",
+   "sku": "SQ7RSF95V6MHC55F"
+  },
+  "terms": {
+   "OnDemand": {
+    "SQ7RSF95V6MHC55F.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SQ7RSF95V6MHC55F.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.125 per hour per Resolver Network Interface",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1250000000"
+       },
+       "rateCode": "SQ7RSF95V6MHC55F.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hours"
+      }
+     },
+     "sku": "SQ7RSF95V6MHC55F",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

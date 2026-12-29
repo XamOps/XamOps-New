@@ -1,0 +1,86 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "ecu": "variable",
+    "instanceFamily": "General purpose",
+    "instanceType": "m6g.large.search",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memoryGib": "8",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storage": "EBS Only",
+    "usagetype": "APS3-ESInstance:m6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Amazon OpenSearch Service Instance",
+   "sku": "MACBTQ4A7NJ34K8X"
+  },
+  "terms": {
+   "OnDemand": {
+    "MACBTQ4A7NJ34K8X.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MACBTQ4A7NJ34K8X.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.084 per m6g.large.search instance hour (or partial hour) - APS3",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0840000000"
+       },
+       "rateCode": "MACBTQ4A7NJ34K8X.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "MACBTQ4A7NJ34K8X",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "instanceType": "m6g.large.search",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "usagetype": "APS3-EnhancedOSExtendedSupport:m6g.large"
+   },
+   "productFamily": "Amazon OpenSearch Service Instance",
+   "sku": "V29H8CYKSGV6SUG8"
+  },
+  "terms": {
+   "OnDemand": {
+    "V29H8CYKSGV6SUG8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "V29H8CYKSGV6SUG8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.084 per Hr for EnhancedOSExtendedSupport:m6g.large in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0840000000"
+       },
+       "rateCode": "V29H8CYKSGV6SUG8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "V29H8CYKSGV6SUG8",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

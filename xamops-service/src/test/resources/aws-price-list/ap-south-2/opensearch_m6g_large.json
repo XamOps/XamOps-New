@@ -1,0 +1,86 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "instanceType": "m6g.large.search",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "usagetype": "APS5-EnhancedOSExtendedSupport:m6g.large"
+   },
+   "productFamily": "Amazon OpenSearch Service Instance",
+   "sku": "DYBVJ8YVU2RCTZG3"
+  },
+  "terms": {
+   "OnDemand": {
+    "DYBVJ8YVU2RCTZG3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DYBVJ8YVU2RCTZG3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.084 per Hr for EnhancedOSExtendedSupport:m6g.large in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0840000000"
+       },
+       "rateCode": "DYBVJ8YVU2RCTZG3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "DYBVJ8YVU2RCTZG3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "ecu": "variable",
+    "instanceFamily": "General purpose",
+    "instanceType": "m6g.large.search",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memoryGib": "8",
+    "operation": "ESDomain",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storage": "EBS Only",
+    "usagetype": "APS5-ESInstance:m6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Amazon OpenSearch Service Instance",
+   "sku": "XMXUHKBV3CSXH5C2"
+  },
+  "terms": {
+   "OnDemand": {
+    "XMXUHKBV3CSXH5C2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XMXUHKBV3CSXH5C2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.084 per m6g.large.search instance hour (or partial hour) - APS5",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0840000000"
+       },
+       "rateCode": "XMXUHKBV3CSXH5C2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "XMXUHKBV3CSXH5C2",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,86 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "instanceType": "m6g.large.search",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "ESDomain",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "usagetype": "EU-EnhancedOSExtendedSupport:m6g.large"
+   },
+   "productFamily": "Amazon OpenSearch Service Instance",
+   "sku": "CFV28UMBHTQVFXZU"
+  },
+  "terms": {
+   "OnDemand": {
+    "CFV28UMBHTQVFXZU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CFV28UMBHTQVFXZU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.143 per Hr for EnhancedOSExtendedSupport:m6g.large in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1430000000"
+       },
+       "rateCode": "CFV28UMBHTQVFXZU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CFV28UMBHTQVFXZU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "ecu": "variable",
+    "instanceFamily": "General purpose",
+    "instanceType": "m6g.large.search",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memoryGib": "8",
+    "operation": "ESDomain",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonES",
+    "servicename": "Amazon OpenSearch Service",
+    "storage": "EBS Only",
+    "usagetype": "EU-ESInstance:m6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Amazon OpenSearch Service Instance",
+   "sku": "GK5K9BTVVZXZ8FDU"
+  },
+  "terms": {
+   "OnDemand": {
+    "GK5K9BTVVZXZ8FDU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GK5K9BTVVZXZ8FDU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.143 per m6g.large.search instance hour (or partial hour) - EU",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1430000000"
+       },
+       "rateCode": "GK5K9BTVVZXZ8FDU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "GK5K9BTVVZXZ8FDU",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

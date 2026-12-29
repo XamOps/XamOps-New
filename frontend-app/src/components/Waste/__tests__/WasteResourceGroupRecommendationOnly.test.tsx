@@ -29,3 +29,64 @@ describe('WasteResourceGroup', () => {
     },
   );
 });
+
+describe('WasteResourceGroup unpriced finding', () => {
+  it('explains that an unpriced resource still costs money and is left out of the totals', () => {
+    render(
+      <WasteResourceGroup
+        serviceType="RDS Instance"
+        resources={[{ ...row('RDS Instance'), monthlySavings: 0, savingsUnknown: true }]}
+        isOpen
+        onToggle={vi.fn()}
+      />,
+    );
+    const badge = screen.getByTitle(/AWS lists no single price for it in this region/);
+    expect(badge).toHaveTextContent('Unpriced');
+    expect(badge.getAttribute('title')).toContain('left out of the totals');
+  });
+});
+
+describe('WasteResourceGroup header total', () => {
+  const unpriced = { ...row('RDS Instance'), resourceId: 'db-2', monthlySavings: 0, savingsUnknown: true };
+
+  it('says Unpriced, not $0.00/mo, when every finding in the group is unpriced', () => {
+    render(<WasteResourceGroup serviceType="RDS Instance" resources={[unpriced]} isOpen={false} onToggle={vi.fn()} />);
+    expect(screen.queryByText('$0.00/mo')).toBeNull();
+    expect(screen.getAllByText('Unpriced').length).toBeGreaterThan(0);
+  });
+
+  it('shows the priced total and how many findings it leaves out', () => {
+    render(
+      <WasteResourceGroup serviceType="RDS Instance" resources={[row('RDS Instance'), unpriced]} isOpen={false} onToggle={vi.fn()} />,
+    );
+    expect(screen.getByText('$10.00/mo')).toBeInTheDocument();
+    expect(screen.getByText('+ 1 unpriced')).toBeInTheDocument();
+  });
+});
+
+describe('WasteResourceGroup managed-service icons', () => {
+  // The resource types the backend's managed-service checks report (ManagedServiceWasteChecks).
+  it.each([
+    ['Redshift Cluster', 'mdi:warehouse'],
+    ['OpenSearch Domain', 'mdi:text-search'],
+    ['SageMaker Endpoint', 'mdi:brain'],
+    ['MSK Cluster', 'mdi:apache-kafka'],
+    ['DocumentDB Cluster', 'mdi:file-document-multiple'],
+    ['Neptune Cluster', 'mdi:graph'],
+    ['MemoryDB Cluster', 'mdi:memory'],
+    ['EMR Cluster', 'mdi:cogs'],
+    ['Capacity Reservation', 'mdi:calendar-lock'],
+    ['Route 53 Resolver Endpoint', 'mdi:dns'],
+    ['Network Firewall', 'mdi:wall-fire'],
+    ['Classic Load Balancer', 'mdi:scale-balance'],
+    ['VPC Endpoint', 'mdi:connection'],
+    ['Transit Gateway Attachment', 'mdi:transit-connection-variant'],
+  ])('shows a %s group with its own icon, as a recommendation', (resourceType, icon) => {
+    const { container } = render(
+      <WasteResourceGroup serviceType={resourceType} resources={[row(resourceType)]} isOpen onToggle={vi.fn()} />,
+    );
+    expect(container.querySelector(`svg[data-icon="${icon}"]`)).not.toBeNull();
+    expect(container.querySelector('svg[data-icon="mdi:cube-outline"]')).toBeNull();
+    expect(screen.getByTitle(/Recommendation only/)).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,130 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonDynamoDB",
+    "servicename": "Amazon DynamoDB",
+    "usagetype": "EU-IA-TimedStorage-ByteHrs",
+    "volumeType": "Amazon DynamoDB - Indexed DataStore - IA"
+   },
+   "productFamily": "Database Storage",
+   "sku": "B2BBU98HJ8KQJDE2"
+  },
+  "terms": {
+   "OnDemand": {
+    "B2BBU98HJ8KQJDE2.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "B2BBU98HJ8KQJDE2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.11320 per GB-Month of IA storage in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1132000000"
+       },
+       "rateCode": "B2BBU98HJ8KQJDE2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "B2BBU98HJ8KQJDE2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonDynamoDB",
+    "servicename": "Amazon DynamoDB",
+    "usagetype": "EU-TimedStorage-ByteHrs",
+    "volumeType": "Amazon DynamoDB - Indexed DataStore"
+   },
+   "productFamily": "Database Storage",
+   "sku": "E6MS5SS3AMMHBJC6"
+  },
+  "terms": {
+   "OnDemand": {
+    "E6MS5SS3AMMHBJC6.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "E6MS5SS3AMMHBJC6.JRTCKXETXF.G2A93NZ7DT": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 per GB-Month of storage for first 25 free GB-Months",
+       "endRange": "25",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "E6MS5SS3AMMHBJC6.JRTCKXETXF.G2A93NZ7DT",
+       "unit": "GB-Mo"
+      },
+      "E6MS5SS3AMMHBJC6.JRTCKXETXF.VYAP54KATQ": {
+       "appliesTo": [],
+       "beginRange": "25",
+       "description": "$0.283 per GB-Month of storage used beyond first 25 free GB-Months",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2830000000"
+       },
+       "rateCode": "E6MS5SS3AMMHBJC6.JRTCKXETXF.VYAP54KATQ",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "E6MS5SS3AMMHBJC6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonDynamoDB",
+    "servicename": "Amazon DynamoDB",
+    "usagetype": "EU-TimedPITRStorage-ByteHrs",
+    "volumeType": "Amazon DynamoDB - Point-In-Time-Restore (PITR) Backup Storage"
+   },
+   "productFamily": "Database Storage",
+   "sku": "W73KZTNZ7UBXFD8S"
+  },
+  "terms": {
+   "OnDemand": {
+    "W73KZTNZ7UBXFD8S.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "W73KZTNZ7UBXFD8S.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.22 per GB-Month of storage used for DynamoDB PITR backup",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2200000000"
+       },
+       "rateCode": "W73KZTNZ7UBXFD8S.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "W73KZTNZ7UBXFD8S",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

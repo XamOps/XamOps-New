@@ -1,0 +1,82 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "TSM hourly usage by Network Load Balancer",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing:Network",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "TS-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Network",
+   "sku": "E5XGQ39XF9YKZHHT"
+  },
+  "terms": {
+   "OnDemand": {
+    "E5XGQ39XF9YKZHHT.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "E5XGQ39XF9YKZHHT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.005 per associated Network load balancer Trust Store unit-hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0050000000"
+       },
+       "rateCode": "E5XGQ39XF9YKZHHT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "E5XGQ39XF9YKZHHT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "LoadBalancer hourly usage by Network Load Balancer",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing:Network",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Network",
+   "sku": "YKBGGP5EBGDU9T5W"
+  },
+  "terms": {
+   "OnDemand": {
+    "YKBGGP5EBGDU9T5W.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YKBGGP5EBGDU9T5W.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0225 per Network LoadBalancer-hour (or partial hour)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0225000000"
+       },
+       "rateCode": "YKBGGP5EBGDU9T5W.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "YKBGGP5EBGDU9T5W",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

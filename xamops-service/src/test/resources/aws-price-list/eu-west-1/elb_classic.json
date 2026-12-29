@@ -1,0 +1,42 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "LoadBalancer hourly usage by Classic Load Balancer",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "EU-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer",
+   "sku": "PMVAP4E245MPBY22"
+  },
+  "terms": {
+   "OnDemand": {
+    "PMVAP4E245MPBY22.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PMVAP4E245MPBY22.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.028 per LoadBalancer-hour (or partial hour)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0280000000"
+       },
+       "rateCode": "PMVAP4E245MPBY22.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PMVAP4E245MPBY22",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

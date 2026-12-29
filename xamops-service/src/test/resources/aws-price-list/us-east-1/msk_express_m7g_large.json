@@ -1,0 +1,45 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "computeFamily": "express.m7g.large",
+    "description": "Broker-hours",
+    "group": "ExpressBroker",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memoryGib": "8",
+    "operation": "RunBroker",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonMSK",
+    "servicename": "Amazon Managed Streaming for Apache Kafka",
+    "usagetype": "USE1-Express.m7g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Managed Streaming for Apache Kafka (MSK)",
+   "sku": "PGY7H95GSQZZZ5U3"
+  },
+  "terms": {
+   "OnDemand": {
+    "PGY7H95GSQZZZ5U3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PGY7H95GSQZZZ5U3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.408 per broker hour for Express.m7g.large in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.4080000000"
+       },
+       "rateCode": "PGY7H95GSQZZZ5U3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hours"
+      }
+     },
+     "sku": "PGY7H95GSQZZZ5U3",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,155 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonECR",
+    "servicename": "Amazon EC2 Container Registry (ECR)",
+    "usagetype": "APS3-AsyncActions-ImageSigning"
+   },
+   "productFamily": "EC2 Container Registry",
+   "sku": "88DKS4229BUWF9JV"
+  },
+  "terms": {
+   "OnDemand": {
+    "88DKS4229BUWF9JV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "88DKS4229BUWF9JV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.02 per Count for AsyncActions-ImageSigning in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0200000000"
+       },
+       "rateCode": "88DKS4229BUWF9JV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Count"
+      }
+     },
+     "sku": "88DKS4229BUWF9JV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonECR",
+    "servicename": "Amazon EC2 Container Registry (ECR)",
+    "usagetype": "APS3-TimedStorage-Archive-ByteHrs"
+   },
+   "productFamily": "EC2 Container Registry",
+   "sku": "PRBP6N2S2RHM9JMD"
+  },
+  "terms": {
+   "OnDemand": {
+    "PRBP6N2S2RHM9JMD.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PRBP6N2S2RHM9JMD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.04 per GB-Mo for TimedStorage-Archive-ByteHrs in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0400000000"
+       },
+       "rateCode": "PRBP6N2S2RHM9JMD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "PRBP6N2S2RHM9JMD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonECR",
+    "servicename": "Amazon EC2 Container Registry (ECR)",
+    "usagetype": "APS3-Retrieval-Archive"
+   },
+   "productFamily": "EC2 Container Registry",
+   "sku": "UC9VM8KZ3U5SPBUY"
+  },
+  "terms": {
+   "OnDemand": {
+    "UC9VM8KZ3U5SPBUY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UC9VM8KZ3U5SPBUY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per GB for Retrieval-Archive in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0300000000"
+       },
+       "rateCode": "UC9VM8KZ3U5SPBUY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "UC9VM8KZ3U5SPBUY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonECR",
+    "servicename": "Amazon EC2 Container Registry (ECR)",
+    "storageType": "S3",
+    "usagetype": "APS3-TimedStorage-ByteHrs"
+   },
+   "productFamily": "EC2 Container Registry",
+   "sku": "WRGBK4S2T45GRPMB"
+  },
+  "terms": {
+   "OnDemand": {
+    "WRGBK4S2T45GRPMB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WRGBK4S2T45GRPMB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per GB-month of data storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "WRGBK4S2T45GRPMB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "WRGBK4S2T45GRPMB",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

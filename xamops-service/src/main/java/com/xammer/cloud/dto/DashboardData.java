@@ -749,7 +749,12 @@ public class DashboardData {
     public static final java.util.Set<String> RECOMMENDATION_ONLY_TYPES = java.util.Set.of(
         "EC2 Instance", "RDS Instance", "EKS Cluster", "Auto Scaling Group",
         "S3 Bucket", "DynamoDB Table", "ECR Repository", "ElastiCache Cluster",
-        "EBS Volume", "Snapshot", "DB Snapshot");
+        "EBS Volume", "Snapshot", "DB Snapshot",
+        // Idle managed services: each holds data or carries traffic, and XamOps has no delete for them.
+        "Redshift Cluster", "OpenSearch Domain", "SageMaker Endpoint", "MSK Cluster", "DocumentDB Cluster",
+        "Neptune Cluster", "MemoryDB Cluster", "EMR Cluster", "Capacity Reservation",
+        "Route 53 Resolver Endpoint", "Network Firewall", "Classic Load Balancer", "VPC Endpoint",
+        "Transit Gateway Attachment");
 
     /** Marks this finding as a recommendation only; see {@link #advisoryOnly}. */
     public WastedResource advisory() {

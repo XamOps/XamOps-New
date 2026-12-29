@@ -1,0 +1,113 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "Up to 3.1 GHz",
+    "currentGeneration": "Yes",
+    "databaseEngine": "Amazon DocumentDB",
+    "engineCode": "23",
+    "instanceFamily": "Memory optimized",
+    "instanceStorage": "EBS-Only",
+    "instanceType": "db.r5.large",
+    "instanceTypeFamily": "R5",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateDBInstance:0023",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonDocDB",
+    "servicename": "Amazon DocumentDB (with MongoDB compatibility)",
+    "storageType": "I/O-Optimized",
+    "usagetype": "APS3-InstanceUsageIOOptimized:db.r5.large",
+    "vcpu": "2",
+    "volumeType": "IO-Optimized-DocDB",
+    "volume_optimization": "IO-Optimized"
+   },
+   "productFamily": "Database Instance",
+   "sku": "TNY8CMZDB9C7WA74"
+  },
+  "terms": {
+   "OnDemand": {
+    "TNY8CMZDB9C7WA74.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TNY8CMZDB9C7WA74.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3465 per db.r5.large IO-Optimized instance hour (or partial hour) running Amazon DocumentDB",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3465000000"
+       },
+       "rateCode": "TNY8CMZDB9C7WA74.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "TNY8CMZDB9C7WA74",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "Up to 3.1 GHz",
+    "currentGeneration": "Yes",
+    "databaseEngine": "Amazon DocumentDB",
+    "engineCode": "23",
+    "enhancedNetworkingSupported": "Yes",
+    "instanceFamily": "Memory optimized",
+    "instanceStorage": "EBS-Only",
+    "instanceType": "db.r5.large",
+    "instanceTypeFamily": "R5",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateDBInstance:0023",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonDocDB",
+    "servicename": "Amazon DocumentDB (with MongoDB compatibility)",
+    "storageType": "Standard",
+    "usagetype": "APS3-InstanceUsage:db.r5.large",
+    "vcpu": "2",
+    "volumeType": "General Purpose",
+    "volume_optimization": "General"
+   },
+   "productFamily": "Database Instance",
+   "sku": "YXZK9RXFQPBA8WCG"
+  },
+  "terms": {
+   "OnDemand": {
+    "YXZK9RXFQPBA8WCG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YXZK9RXFQPBA8WCG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.315 per db.r5.large instance hour (or partial hour) running Amazon DocumentDB",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3150000000"
+       },
+       "rateCode": "YXZK9RXFQPBA8WCG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "YXZK9RXFQPBA8WCG",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

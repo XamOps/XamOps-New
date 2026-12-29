@@ -1,0 +1,119 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "description": "Endpoint",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonRoute53",
+    "servicename": "Amazon Route 53",
+    "usagetype": "USE1-ResolverNetworkInterface"
+   },
+   "productFamily": "DNS Query",
+   "sku": "GZT83HBHCE5EGFNH"
+  },
+  "terms": {
+   "OnDemand": {
+    "GZT83HBHCE5EGFNH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GZT83HBHCE5EGFNH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.125 per hour per Resolver Network Interface",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1250000000"
+       },
+       "rateCode": "GZT83HBHCE5EGFNH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hours"
+      }
+     },
+     "sku": "GZT83HBHCE5EGFNH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "description": "Resolver on Outpost",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Outposts",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonRoute53",
+    "servicename": "Amazon Route 53",
+    "usagetype": "USE1-Resolver:Outpost-Hours"
+   },
+   "productFamily": "AWS Outposts",
+   "sku": "VQY8W9PWSQCBMWKK"
+  },
+  "terms": {
+   "OnDemand": {
+    "VQY8W9PWSQCBMWKK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VQY8W9PWSQCBMWKK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.65 per hour for AWS Outposts in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.6500000000"
+       },
+       "rateCode": "VQY8W9PWSQCBMWKK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hours"
+      }
+     },
+     "sku": "VQY8W9PWSQCBMWKK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "description": "DoH Endpoint",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonRoute53",
+    "servicename": "Amazon Route 53",
+    "usagetype": "USE1-ResolverNetworkInterface-SecurityEnabled"
+   },
+   "productFamily": "DNS Query",
+   "sku": "YHS3962AE82BQTS9"
+  },
+  "terms": {
+   "OnDemand": {
+    "YHS3962AE82BQTS9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YHS3962AE82BQTS9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.125 per hour per DoH Resolver Network Interface in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1250000000"
+       },
+       "rateCode": "YHS3962AE82BQTS9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hours"
+      }
+     },
+     "sku": "YHS3962AE82BQTS9",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

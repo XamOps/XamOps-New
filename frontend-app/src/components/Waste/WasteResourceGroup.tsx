@@ -38,6 +38,20 @@ const SERVICE_ICONS: Record<string, string> = {
   'DB Snapshot':         '/icons/ebs-snapshot.svg',
   'Log Group':           '/icons/aws-cloudwatch-logs.svg',
   'EFS File System':     '/icons/aws-efs.svg',
+  'Redshift Cluster':    'mdi:warehouse',
+  'OpenSearch Domain':   'mdi:text-search',
+  'SageMaker Endpoint':  'mdi:brain',
+  'MSK Cluster':         'mdi:apache-kafka',
+  'DocumentDB Cluster':  'mdi:file-document-multiple',
+  'Neptune Cluster':     'mdi:graph',
+  'MemoryDB Cluster':    'mdi:memory',
+  'EMR Cluster':         'mdi:cogs',
+  'Capacity Reservation':'mdi:calendar-lock',
+  'Route 53 Resolver Endpoint': 'mdi:dns',
+  'Network Firewall':    'mdi:wall-fire',
+  'Classic Load Balancer': 'mdi:scale-balance',
+  'VPC Endpoint':        'mdi:connection',
+  'Transit Gateway Attachment': 'mdi:transit-connection-variant',
 };
 
 const WasteResourceGroup: React.FC<WasteResourceGroupProps> = ({
@@ -107,6 +121,8 @@ const WasteResourceGroup: React.FC<WasteResourceGroupProps> = ({
     .filter(r => !r.noCostImpact && !r.savingsUnknown)
     .reduce((sum, r) => sum + (r.monthlySavings || 0), 0);
   const allFree = resources.length > 0 && resources.every(r => r.noCostImpact);
+  const pricedCount = resources.filter(r => !r.noCostImpact && !r.savingsUnknown).length;
+  const unpricedCount = resources.filter(r => !r.noCostImpact && r.savingsUnknown).length;
   const icon = SERVICE_ICONS[serviceType] || 'mdi:cube-outline';
 
   const toggleResource = (id: string) => {
@@ -149,9 +165,24 @@ const WasteResourceGroup: React.FC<WasteResourceGroupProps> = ({
             >
               No cost impact
             </span>
+          ) : pricedCount === 0 && unpricedCount > 0 ? (
+            // Every billable finding is unpriced: a "$0.00/mo" total would read as free.
+            <span
+              className="text-[12px] font-medium text-amber-600"
+              title="These resources cost money, but AWS lists no single price for them in their region, or the price could not be read just now"
+            >
+              Unpriced
+            </span>
           ) : (
-            <span className="text-[12px] font-semibold text-rose-600">
-              ${totalSavings.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/mo
+            <span className="flex items-baseline gap-1.5">
+              <span className="text-[12px] font-semibold text-rose-600">
+                ${totalSavings.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/mo
+              </span>
+              {unpricedCount > 0 && (
+                <span className="text-[11px] font-medium text-amber-600" title="Not included in the total">
+                  + {unpricedCount} unpriced
+                </span>
+              )}
             </span>
           )}
           <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-100">
@@ -205,7 +236,7 @@ const WasteResourceGroup: React.FC<WasteResourceGroupProps> = ({
                   ) : resource.savingsUnknown ? (
                     <span
                       className="text-[12px] font-medium text-amber-600"
-                      title="This resource does cost money, but its price could not be resolved"
+                      title="This resource costs money, but AWS lists no single price for it in this region, or the price could not be read just now. It is left out of the totals."
                     >
                       Unpriced
                     </span>

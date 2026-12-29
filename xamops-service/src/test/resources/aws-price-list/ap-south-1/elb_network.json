@@ -1,0 +1,82 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "TSM hourly usage by Network Load Balancer",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing:Network",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "APS3-TS-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Network",
+   "sku": "7YU4EWGKPA9Z7PMB"
+  },
+  "terms": {
+   "OnDemand": {
+    "7YU4EWGKPA9Z7PMB.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7YU4EWGKPA9Z7PMB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0053 per associated Network load balancer Trust Store unit-hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0053000000"
+       },
+       "rateCode": "7YU4EWGKPA9Z7PMB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "7YU4EWGKPA9Z7PMB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "ELB:Balancing",
+    "groupDescription": "LoadBalancer hourly usage by Network Load Balancer",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "LoadBalancing:Network",
+    "regionCode": "ap-south-1",
+    "servicecode": "AWSELB",
+    "servicename": "Elastic Load Balancing",
+    "usagetype": "APS3-LoadBalancerUsage"
+   },
+   "productFamily": "Load Balancer-Network",
+   "sku": "9NWEG8RPMZ9GY4E9"
+  },
+  "terms": {
+   "OnDemand": {
+    "9NWEG8RPMZ9GY4E9.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9NWEG8RPMZ9GY4E9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0239per Network LoadBalancer-hour (or partial hour)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0239000000"
+       },
+       "rateCode": "9NWEG8RPMZ9GY4E9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "9NWEG8RPMZ9GY4E9",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

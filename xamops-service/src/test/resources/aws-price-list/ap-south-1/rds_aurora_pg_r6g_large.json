@@ -1,0 +1,160 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "databaseEngine": "Aurora PostgreSQL",
+    "deploymentOption": "Single-AZ",
+    "engineCode": "21",
+    "group": "On-demand capacity reservation",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "db.r6g.large",
+    "instanceTypeFamily": "R6G",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16 GiB",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateDBInstance:0021",
+    "physicalProcessor": "AWS Graviton2",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "usagetype": "APS3-UnusedBox:db.r6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "3S2WYCMCSW3AFBAB"
+  },
+  "terms": {
+   "OnDemand": {
+    "3S2WYCMCSW3AFBAB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3S2WYCMCSW3AFBAB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$ 0.295 per RDS db.r6g.large Single-AZ unused capacity reservation hour (or partial hour) for Aurora PostgreSQL",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2950000000"
+       },
+       "rateCode": "3S2WYCMCSW3AFBAB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "3S2WYCMCSW3AFBAB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "databaseEngine": "Aurora PostgreSQL",
+    "deploymentOption": "Single-AZ",
+    "engineCode": "21",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "db.r6g.large",
+    "instanceTypeFamily": "R6G",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "5.2",
+    "operation": "CreateDBInstance:0021",
+    "physicalProcessor": "AWS Graviton2",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "Aurora IO Optimization Mode",
+    "usagetype": "APS3-InstanceUsageIOOptimized:db.r6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "BHAUFP8GM9XUNPHX"
+  },
+  "terms": {
+   "OnDemand": {
+    "BHAUFP8GM9XUNPHX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BHAUFP8GM9XUNPHX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "USD 0.384 per RDS db.r6g.large IO-optimized Single-AZ instance hour (or partial hour) running Aurora PostgreSQL.",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3840000000"
+       },
+       "rateCode": "BHAUFP8GM9XUNPHX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "BHAUFP8GM9XUNPHX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "databaseEngine": "Aurora PostgreSQL",
+    "deploymentOption": "Single-AZ",
+    "engineCode": "21",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "db.r6g.large",
+    "instanceTypeFamily": "R6G",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "16 GiB",
+    "networkPerformance": "Up to 10 Gigabit",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateDBInstance:0021",
+    "physicalProcessor": "AWS Graviton2",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonRDS",
+    "servicename": "Amazon Relational Database Service",
+    "storage": "EBS Only",
+    "unbundledLicensing": "FALSE",
+    "usagetype": "APS3-InstanceUsage:db.r6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Database Instance",
+   "sku": "XK573953UMW8EFSV"
+  },
+  "terms": {
+   "OnDemand": {
+    "XK573953UMW8EFSV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XK573953UMW8EFSV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$ 0.295 per RDS db.r6g.large Single-AZ instance hour (or partial hour) running Aurora PostgreSQL",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2950000000"
+       },
+       "rateCode": "XK573953UMW8EFSV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "XK573953UMW8EFSV",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

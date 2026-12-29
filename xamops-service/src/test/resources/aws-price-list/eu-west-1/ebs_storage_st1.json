@@ -1,0 +1,48 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Storage",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxIopsvolume": "500 - based on 1 MiB I/O size",
+    "maxThroughputvolume": "500 MiB/s",
+    "maxVolumeSize": "16 TiB",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "HDD-backed",
+    "usagetype": "EU-EBS:VolumeUsage.st1",
+    "volumeApiName": "st1",
+    "volumeType": "Throughput Optimized HDD"
+   },
+   "productFamily": "Storage",
+   "sku": "CRDDQ58VQ7DU7373"
+  },
+  "terms": {
+   "OnDemand": {
+    "CRDDQ58VQ7DU7373.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CRDDQ58VQ7DU7373.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.050 per GB-month of Throughput Optimized HDD (st1) provisioned storage  - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "CRDDQ58VQ7DU7373.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "CRDDQ58VQ7DU7373",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

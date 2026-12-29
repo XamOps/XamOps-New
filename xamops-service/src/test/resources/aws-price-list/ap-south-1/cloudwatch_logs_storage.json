@@ -1,0 +1,122 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "Amazon CloudWatch Standard Storage pricing current",
+    "groupDescription": "Amazon CloudWatch Logs Storage Current version",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "storageMedia": "Amazon S3",
+    "usagetype": "APS3-TimedStorage-ByteHrs",
+    "version": "Current"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "M9PG5USRE2QBB6FU"
+  },
+  "terms": {
+   "OnDemand": {
+    "M9PG5USRE2QBB6FU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M9PG5USRE2QBB6FU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per GB-mo of log storage - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0300000000"
+       },
+       "rateCode": "M9PG5USRE2QBB6FU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "M9PG5USRE2QBB6FU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "APS3-TimedStorage-AIA-ByteHrs",
+    "version": "Current AIA"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "WWDS9PE2PZJ2ZBNA"
+  },
+  "terms": {
+   "OnDemand": {
+    "WWDS9PE2PZJ2ZBNA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WWDS9PE2PZJ2ZBNA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.006 per GB-Mo for TimedStorage-AIA-ByteHrs in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0060000000"
+       },
+       "rateCode": "WWDS9PE2PZJ2ZBNA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "WWDS9PE2PZJ2ZBNA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "APS3-TimedStorage-IA-ByteHrs",
+    "version": "Current"
+   },
+   "productFamily": "Storage Snapshot",
+   "sku": "ZQM53HG8BZ5XNN4P"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZQM53HG8BZ5XNN4P.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZQM53HG8BZ5XNN4P.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.018 per GB-Mo for TimedStorage-IA-ByteHrs in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0180000000"
+       },
+       "rateCode": "ZQM53HG8BZ5XNN4P.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "ZQM53HG8BZ5XNN4P",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

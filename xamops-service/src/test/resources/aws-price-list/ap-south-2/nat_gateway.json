@@ -1,0 +1,482 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - TransitGatewayConcentratorVPN",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayConcentratorVPN",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "4CP2V229SU2JFCX9"
+  },
+  "terms": {
+   "OnDemand": {
+    "4CP2V229SU2JFCX9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4CP2V229SU2JFCX9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.056 per Regional NAT Gateway Hour (TransitGatewayConcentratorVPN)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0560000000"
+       },
+       "rateCode": "4CP2V229SU2JFCX9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "4CP2V229SU2JFCX9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - CloudWANDirectConnect",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CloudWANDirectConnect",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "4FDZRU5FTXANRE4G"
+  },
+  "terms": {
+   "OnDemand": {
+    "4FDZRU5FTXANRE4G.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4FDZRU5FTXANRE4G.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.056 per Regional NAT Gateway Hour (CloudWANDirectConnect)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0560000000"
+       },
+       "rateCode": "4FDZRU5FTXANRE4G.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "4FDZRU5FTXANRE4G",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "RegionalNatGateway",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "6RXHHCC3BNQB74A8"
+  },
+  "terms": {
+   "OnDemand": {
+    "6RXHHCC3BNQB74A8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6RXHHCC3BNQB74A8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Hourly charge for Regional NAT Gateways",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0560000000"
+       },
+       "rateCode": "6RXHHCC3BNQB74A8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6RXHHCC3BNQB74A8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - TransitGatewayConnect",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayConnect",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "B4CN92ET7TG2XT3M"
+  },
+  "terms": {
+   "OnDemand": {
+    "B4CN92ET7TG2XT3M.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "B4CN92ET7TG2XT3M.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.056 per Regional NAT Gateway Hour (TransitGatewayConnect)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0560000000"
+       },
+       "rateCode": "B4CN92ET7TG2XT3M.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "B4CN92ET7TG2XT3M",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for NAT Gateways",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "NatGateway",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-NatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "ESWE55Y6N5NZHMEQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "ESWE55Y6N5NZHMEQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ESWE55Y6N5NZHMEQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.056 per NAT gateway Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0560000000"
+       },
+       "rateCode": "ESWE55Y6N5NZHMEQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ESWE55Y6N5NZHMEQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - TransitGatewayDirectConnect",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayDirectConnect",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "GWQEDNTDTRC7C8F2"
+  },
+  "terms": {
+   "OnDemand": {
+    "GWQEDNTDTRC7C8F2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GWQEDNTDTRC7C8F2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.056 per Regional NAT Gateway Hour (TransitGatewayDirectConnect)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0560000000"
+       },
+       "rateCode": "GWQEDNTDTRC7C8F2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "GWQEDNTDTRC7C8F2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - Transit Gateway",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayVPC",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "GXQHUPTSBZ285T9P"
+  },
+  "terms": {
+   "OnDemand": {
+    "GXQHUPTSBZ285T9P.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GXQHUPTSBZ285T9P.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.056 per Regional NAT Gateway Hour (TransitGatewayVPC)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0560000000"
+       },
+       "rateCode": "GXQHUPTSBZ285T9P.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "GXQHUPTSBZ285T9P",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - TransitGatewayVPN",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayVPN",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "Q56QHS7GAVFPWXD9"
+  },
+  "terms": {
+   "OnDemand": {
+    "Q56QHS7GAVFPWXD9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Q56QHS7GAVFPWXD9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.056 per Regional NAT Gateway Hour (TransitGatewayVPN)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0560000000"
+       },
+       "rateCode": "Q56QHS7GAVFPWXD9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "Q56QHS7GAVFPWXD9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - CloudWANConnect",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CloudWANConnect",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "Q79G2XGGKV9PM8JB"
+  },
+  "terms": {
+   "OnDemand": {
+    "Q79G2XGGKV9PM8JB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Q79G2XGGKV9PM8JB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.056 per Regional NAT Gateway Hour (CloudWANConnect)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0560000000"
+       },
+       "rateCode": "Q79G2XGGKV9PM8JB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "Q79G2XGGKV9PM8JB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - CloudWANS2SVPN",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CloudWANS2SVPN",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "QBXYM86UUFY73HFU"
+  },
+  "terms": {
+   "OnDemand": {
+    "QBXYM86UUFY73HFU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QBXYM86UUFY73HFU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.056 per Regional NAT Gateway Hour (CloudWANS2SVPN)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0560000000"
+       },
+       "rateCode": "QBXYM86UUFY73HFU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "QBXYM86UUFY73HFU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - TransitGatewayPeering",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "TransitGatewayPeering",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "WZP5M9T8P6NYKPN8"
+  },
+  "terms": {
+   "OnDemand": {
+    "WZP5M9T8P6NYKPN8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WZP5M9T8P6NYKPN8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.056 per Regional NAT Gateway Hour (TransitGatewayPeering)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0560000000"
+       },
+       "rateCode": "WZP5M9T8P6NYKPN8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "WZP5M9T8P6NYKPN8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "NGW:NatGateway",
+    "groupDescription": "Hourly charge for Regional NAT Gateways - CloudWAN",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CloudWANVPC",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "usagetype": "APS5-RegionalNatGateway-Hours"
+   },
+   "productFamily": "NAT Gateway",
+   "sku": "YBTTA5RHU7CF3Z8U"
+  },
+  "terms": {
+   "OnDemand": {
+    "YBTTA5RHU7CF3Z8U.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YBTTA5RHU7CF3Z8U.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.056 per Regional NAT Gateway Hour (CloudWANVPC)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0560000000"
+       },
+       "rateCode": "YBTTA5RHU7CF3Z8U.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "YBTTA5RHU7CF3Z8U",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

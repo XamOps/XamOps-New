@@ -1578,7 +1578,7 @@ jobs:
               --memory=512m --memory-swap=512m \
               -e LOG_LEVEL=INFO \
               -e PORT=5003 \
-              -e KYTTE_URL=https://xammer-prod.kytte.ai/api \
+              -e KYTTE_URL=https://connect.kytte.ai \
               -e KYTTE_ENVIRONMENT=uat \
               -e KYTTE_AGENT_NAME=xamai-uat \
               -e KYTTE_SECRET_ID=uat/xamops_app \

@@ -1,0 +1,49 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "ebsAzConfiguration": "single-az",
+    "group": "EBS Storage",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "maxIopsBurstPerformance": "Hundreds",
+    "maxIopsvolume": "40 - 200",
+    "maxThroughputvolume": "40 - 90 MB/sec",
+    "maxVolumeSize": "1 TiB",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storageMedia": "HDD-backed",
+    "usagetype": "APS5-EBS:VolumeUsage",
+    "volumeApiName": "standard",
+    "volumeType": "Magnetic"
+   },
+   "productFamily": "Storage",
+   "sku": "QNQP2WYNT5DT9AKC"
+  },
+  "terms": {
+   "OnDemand": {
+    "QNQP2WYNT5DT9AKC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QNQP2WYNT5DT9AKC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.08 per GB-month of Magnetic provisioned storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0800000000"
+       },
+       "rateCode": "QNQP2WYNT5DT9AKC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "QNQP2WYNT5DT9AKC",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

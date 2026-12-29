@@ -1,0 +1,43 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "instanceFamily": "General purpose",
+    "instanceType": "m5.xlarge",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "ElasticMapReduce",
+    "servicename": "Amazon Elastic MapReduce",
+    "softwareType": "EMR",
+    "usagetype": "BoxUsage:m5.xlarge"
+   },
+   "productFamily": "Elastic Map Reduce Instance",
+   "sku": "394XAA9GGEC5BPZG"
+  },
+  "terms": {
+   "OnDemand": {
+    "394XAA9GGEC5BPZG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "394XAA9GGEC5BPZG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.048 per hour for EMR m5.xlarge",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0480000000"
+       },
+       "rateCode": "394XAA9GGEC5BPZG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "394XAA9GGEC5BPZG",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

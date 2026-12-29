@@ -1,0 +1,42 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "description": "per stream hour",
+    "group": "OnDemand",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "OnDemandStreamHr",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonKinesis",
+    "servicename": "Amazon Kinesis",
+    "usagetype": "APS3-OnDemand-StreamHour"
+   },
+   "productFamily": "Kinesis Streams",
+   "sku": "6X8DQFWK9MZS49XV"
+  },
+  "terms": {
+   "OnDemand": {
+    "6X8DQFWK9MZS49XV.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6X8DQFWK9MZS49XV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.0517 per Stream Hour Used",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0517000000"
+       },
+       "rateCode": "6X8DQFWK9MZS49XV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "StreamHr"
+      }
+     },
+     "sku": "6X8DQFWK9MZS49XV",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

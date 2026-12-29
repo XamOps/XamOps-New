@@ -1,0 +1,352 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Gateway Load Balancer Endpoint",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Hourly charge for AWS Gateway Load Balancer VPC Endpoint",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-VpcEndpoint-GWLBE-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "2UPPN2A5H3ZH39RH"
+  },
+  "terms": {
+   "OnDemand": {
+    "2UPPN2A5H3ZH39RH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2UPPN2A5H3ZH39RH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.013 per Hrs for VpcEndpoint-GWLBE-Hours:VpcEndpoint in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0130000000"
+       },
+       "rateCode": "2UPPN2A5H3ZH39RH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "2UPPN2A5H3ZH39RH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Resource",
+    "group": "VpcResources",
+    "groupDescription": "Hourly charge to access ODB Network Resource through Resource-endpoint",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "VpcResourceConsumer",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-VpcEndpoint-ODB-Resource-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "F4K5PFPNRXQAZWQ5"
+  },
+  "terms": {
+   "OnDemand": {
+    "F4K5PFPNRXQAZWQ5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "F4K5PFPNRXQAZWQ5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.026 - Hourly charge to access ODB Network Resource through Resource-endpoint",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0260000000"
+       },
+       "rateCode": "F4K5PFPNRXQAZWQ5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "F4K5PFPNRXQAZWQ5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "PrivateLink",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Charge for per GB data processed by VPC Endpoints",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-VpcEndpoint-Bytes"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "KTBKXTWD4BQ95TXA"
+  },
+  "terms": {
+   "OnDemand": {
+    "KTBKXTWD4BQ95TXA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KTBKXTWD4BQ95TXA.JRTCKXETXF.D7RZ6WCPVW": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per GB for upto 1 PB monthly data processed by VPC Endpoints",
+       "endRange": "1048576",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "KTBKXTWD4BQ95TXA.JRTCKXETXF.D7RZ6WCPVW",
+       "unit": "GB"
+      },
+      "KTBKXTWD4BQ95TXA.JRTCKXETXF.RBMR72YW69": {
+       "appliesTo": [],
+       "beginRange": "1048576",
+       "description": "$0.006 per GB for more than 1 PB and less than 5 PB monthly data processed by VPC Endpoints",
+       "endRange": "5242880",
+       "pricePerUnit": {
+        "USD": "0.0060000000"
+       },
+       "rateCode": "KTBKXTWD4BQ95TXA.JRTCKXETXF.RBMR72YW69",
+       "unit": "GB"
+      },
+      "KTBKXTWD4BQ95TXA.JRTCKXETXF.SW9U2ZKBYX": {
+       "appliesTo": [],
+       "beginRange": "5242880",
+       "description": "$0.004 per GB for more than 5 PB monthly data processed by VPC Endpoints",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0040000000"
+       },
+       "rateCode": "KTBKXTWD4BQ95TXA.JRTCKXETXF.SW9U2ZKBYX",
+       "unit": "GB"
+      }
+     },
+     "sku": "KTBKXTWD4BQ95TXA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Resource",
+    "group": "VpcResources",
+    "groupDescription": "Hourly charge to access VPC Resource through Resource-endpoint",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "VpcResourceConsumer",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-VpcEndpoint-Resource-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "P8JCP6PD89W6QVCT"
+  },
+  "terms": {
+   "OnDemand": {
+    "P8JCP6PD89W6QVCT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "P8JCP6PD89W6QVCT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.026 per hour per VPC resource for VPC endpoint of type 'resource' in  Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0260000000"
+       },
+       "rateCode": "P8JCP6PD89W6QVCT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "P8JCP6PD89W6QVCT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Gateway Load Balancer Endpoint",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Charge for per GB data processed by AWS Gateway Load Balancer VPC Endpoint",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-VpcEndpoint-GWLBE-Bytes"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "PWNQZ3EJ76DJK3N8"
+  },
+  "terms": {
+   "OnDemand": {
+    "PWNQZ3EJ76DJK3N8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PWNQZ3EJ76DJK3N8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Charge for per GB data processed by AWS Gateway Load Balancer VPC Endpoint",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0035000000"
+       },
+       "rateCode": "PWNQZ3EJ76DJK3N8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB"
+      }
+     },
+     "sku": "PWNQZ3EJ76DJK3N8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "PrivateLink",
+    "group": "VPCE:VpcEndpoint",
+    "groupDescription": "Hourly charge for VPC Endpoints",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-VpcEndpoint-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "RZP4UFE8YBANMG22"
+  },
+  "terms": {
+   "OnDemand": {
+    "RZP4UFE8YBANMG22.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RZP4UFE8YBANMG22.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.013 per VPC Endpoint Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0130000000"
+       },
+       "rateCode": "RZP4UFE8YBANMG22.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "RZP4UFE8YBANMG22",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Tunnel",
+    "group": "VpcResources",
+    "groupDescription": "Hourly charge to access CIDR resources through Tunnel endpoint",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "VpcResourceConsumer",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-VpcEndpoint-Tunnel-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "T4E62UP5YGM89VV9"
+  },
+  "terms": {
+   "OnDemand": {
+    "T4E62UP5YGM89VV9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "T4E62UP5YGM89VV9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.026 - Hourly charge to access CIDR resources through Tunnel endpoint",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0260000000"
+       },
+       "rateCode": "T4E62UP5YGM89VV9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "T4E62UP5YGM89VV9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "Endpoint Service",
+    "group": "VPCE:VPCEnpoint",
+    "groupDescription": "Charge per hour per active remote region for a VPCE service",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "VpcEndpoint",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-VpcEndpoint-Service-Hours"
+   },
+   "productFamily": "VpcEndpoint",
+   "sku": "W5DHSY94NJSY9KD4"
+  },
+  "terms": {
+   "OnDemand": {
+    "W5DHSY94NJSY9KD4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "W5DHSY94NJSY9KD4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per hour per active remote region for a VPCE service",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "W5DHSY94NJSY9KD4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "W5DHSY94NJSY9KD4",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,130 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonDynamoDB",
+    "servicename": "Amazon DynamoDB",
+    "usagetype": "APS5-TimedStorage-ByteHrs",
+    "volumeType": "Amazon DynamoDB - Indexed DataStore"
+   },
+   "productFamily": "Database Storage",
+   "sku": "DJKSM635QTGNY7NA"
+  },
+  "terms": {
+   "OnDemand": {
+    "DJKSM635QTGNY7NA.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DJKSM635QTGNY7NA.JRTCKXETXF.G2A93NZ7DT": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 per GB-Month of storage for first 25 free GB-Monthsin Asia Pacific (Hyderabad)",
+       "endRange": "25",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "DJKSM635QTGNY7NA.JRTCKXETXF.G2A93NZ7DT",
+       "unit": "GB-Mo"
+      },
+      "DJKSM635QTGNY7NA.JRTCKXETXF.VYAP54KATQ": {
+       "appliesTo": [],
+       "beginRange": "25",
+       "description": "$0.285 per GB-Month of storage used beyond first 25 free GB-Months (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2850000000"
+       },
+       "rateCode": "DJKSM635QTGNY7NA.JRTCKXETXF.VYAP54KATQ",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "DJKSM635QTGNY7NA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonDynamoDB",
+    "servicename": "Amazon DynamoDB",
+    "usagetype": "APS5-IA-TimedStorage-ByteHrs",
+    "volumeType": "Amazon DynamoDB - Indexed DataStore - IA"
+   },
+   "productFamily": "Database Storage",
+   "sku": "ENXB5QJ7FUAFBBYS"
+  },
+  "terms": {
+   "OnDemand": {
+    "ENXB5QJ7FUAFBBYS.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ENXB5QJ7FUAFBBYS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.11400 per GB-Month of IA storage in (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1140000000"
+       },
+       "rateCode": "ENXB5QJ7FUAFBBYS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "ENXB5QJ7FUAFBBYS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonDynamoDB",
+    "servicename": "Amazon DynamoDB",
+    "usagetype": "APS5-TimedPITRStorage-ByteHrs",
+    "volumeType": "Amazon DynamoDB - Point-In-Time-Restore (PITR) Backup Storage"
+   },
+   "productFamily": "Database Storage",
+   "sku": "SSCGTKT93HV4UV5U"
+  },
+  "terms": {
+   "OnDemand": {
+    "SSCGTKT93HV4UV5U.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SSCGTKT93HV4UV5U.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.228 per GB-Month of storage used for DynamoDB PITR backup in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2280000000"
+       },
+       "rateCode": "SSCGTKT93HV4UV5U.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "SSCGTKT93HV4UV5U",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

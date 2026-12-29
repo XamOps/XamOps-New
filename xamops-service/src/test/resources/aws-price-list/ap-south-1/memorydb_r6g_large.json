@@ -1,0 +1,94 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "engine": "Redis",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "db.r6g.large",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "13.07",
+    "networkPerformance": "Up to 10",
+    "normalizationSizeFactor": "4",
+    "operation": "CreateCluster",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonMemoryDB",
+    "servicename": "Amazon MemoryDB",
+    "usagetype": "APS3-NodeUsage:db.r6g.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Amazon MemoryDB",
+   "sku": "8AHZSKVV39HJGJNV"
+  },
+  "terms": {
+   "OnDemand": {
+    "8AHZSKVV39HJGJNV.JRTCKXETXF": {
+     "effectiveDate": "2026-07-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8AHZSKVV39HJGJNV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.317 per Memory optimized r6g.large node hour in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3170000000"
+       },
+       "rateCode": "8AHZSKVV39HJGJNV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "8AHZSKVV39HJGJNV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "currentGeneration": "Yes",
+    "engine": "Valkey",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "db.r6g.large",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "13.07",
+    "networkPerformance": "Up to 10",
+    "normalizationSizeFactor": "2.8",
+    "operation": "CreateCluster",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonMemoryDB",
+    "servicename": "Amazon MemoryDB",
+    "usagetype": "APS3-NodeUsage:db.r6g.large:Valkey",
+    "vcpu": "2"
+   },
+   "productFamily": "Amazon MemoryDB",
+   "sku": "JG59J9MB6HV9AQ3T"
+  },
+  "terms": {
+   "OnDemand": {
+    "JG59J9MB6HV9AQ3T.JRTCKXETXF": {
+     "effectiveDate": "2026-07-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JG59J9MB6HV9AQ3T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.2219 per Memory optimized r6g.large node hour in Asia Pacific (Mumbai) running Valkey",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2219000000"
+       },
+       "rateCode": "JG59J9MB6HV9AQ3T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JG59J9MB6HV9AQ3T",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

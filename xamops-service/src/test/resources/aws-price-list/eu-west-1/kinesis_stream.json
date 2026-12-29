@@ -1,0 +1,42 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "description": "per stream hour",
+    "group": "OnDemand",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "OnDemandStreamHr",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonKinesis",
+    "servicename": "Amazon Kinesis",
+    "usagetype": "EU-OnDemand-StreamHour"
+   },
+   "productFamily": "Kinesis Streams",
+   "sku": "A5KDB4JKH32JPEYZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "A5KDB4JKH32JPEYZ.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "A5KDB4JKH32JPEYZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.045 per Stream Hour Used",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0450000000"
+       },
+       "rateCode": "A5KDB4JKH32JPEYZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "StreamHr"
+      }
+     },
+     "sku": "A5KDB4JKH32JPEYZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]
